@@ -51,7 +51,7 @@ public struct MainView<Picture: View>: View {
     .frame(width: PreviewStates.narrowSize.width, height: PreviewStates.narrowSize.height)
   }
 
-  #Preview("Every state") {
+  @MainActor private func mainWindows() -> some View {
     ScrollView {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.mains, id: \.name) { sample in
@@ -66,19 +66,12 @@ public struct MainView<Picture: View>: View {
     .frame(height: PreviewStates.mainSize.height)
   }
 
+  #Preview("Every state") {
+    mainWindows()
+  }
+
   #Preview("Every state, dark") {
-    ScrollView {
-      VStack(spacing: Spacing.l) {
-        ForEach(PreviewStates.mains, id: \.name) { sample in
-          MainView(state: sample.state) { _ in
-          } picture: {
-            PreviewStates.wallpaper
-          }
-          .frame(width: PreviewStates.mainSize.width, height: PreviewStates.mainSize.height)
-        }
-      }
-    }
-    .frame(height: PreviewStates.mainSize.height)
-    .preferredColorScheme(.dark)
+    mainWindows()
+      .preferredColorScheme(.dark)
   }
 #endif

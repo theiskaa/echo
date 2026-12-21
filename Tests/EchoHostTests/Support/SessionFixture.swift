@@ -45,9 +45,33 @@ enum SessionFixture {
       mayControl: mayControl,
       pause: { try await clock.sleep(for: $0) },
       ended: ended,
-      told: { _ in },
       device: device
     )
+  }
+
+  /// Run one visit over an in-memory link, closing it before waiting for the shared Mac.
+  static func visit(
+    screen: FakeScreen = FakeScreen(),
+    hands: FakeHands = FakeHands(),
+    sounding: Sounding = .none,
+    soundGrant: SoundGrant = SoundGrant(leave: true),
+    mayControl: Bool = true,
+    on clock: ManualClock = ManualClock(),
+    _ test: (Link) async throws -> Void
+  ) async rethrows {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    async let session: Void = run(
+      host,
+      screen: screen,
+      hands: hands,
+      sounding: sounding,
+      soundGrant: soundGrant,
+      mayControl: mayControl,
+      on: clock
+    )
+    try await test(viewer)
+    close()
+    await session
   }
 
   /// A session on `host` posting through `hands`, never run, for a test that calls its tasks one at a time: its

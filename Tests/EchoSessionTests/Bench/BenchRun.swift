@@ -66,10 +66,7 @@
             capturing: capturing,
             posting: posting,
             sounding: sound?.sounding ?? .none,
-            mayControl: true,
-            pause: { try await clock.sleep(for: $0) },
-            ended: AsyncStream { _ in },
-            told: { _ in }
+            pause: { try await clock.sleep(for: $0) }
           )
         }
       }
@@ -309,13 +306,6 @@
             scene.typed()
           }
         },
-        show: { _ in },
-        mayControl: { true },
-        point: { _, _ in nil },
-        drop: { _, _ in false },
-        copied: { nil },
-        again: {},
-        drags: .still,
         locks: locks,
         finish: {}
       )

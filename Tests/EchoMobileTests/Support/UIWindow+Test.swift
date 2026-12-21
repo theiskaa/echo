@@ -2,6 +2,8 @@
   import Testing
   import UIKit
 
+  @testable import EchoMobile
+
   extension UIWindow {
     // A workaround: a test's process has no app, so no scene is connected and none can be asked for. The one way to a
     // scene here is a window made without one, which UIKit puts in a scene of the screen's own; that way is deprecated
@@ -27,6 +29,19 @@
       let window = UIWindow(windowScene: scene)
       window.frame = scene.screen.bounds
       return try body(window)
+    }
+
+    func withStage<Result>(
+      _ pane: StagePane,
+      size: CGSize,
+      _ body: (StageView) throws -> Result
+    ) rethrows -> Result {
+      let stage = StageView(pane: pane)
+      stage.frame = CGRect(origin: .zero, size: size)
+      addSubview(stage)
+      isHidden = false
+      defer { isHidden = true }
+      return try body(stage)
     }
   }
 #endif

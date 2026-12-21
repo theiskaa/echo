@@ -113,13 +113,11 @@
     )
 
     /// Setup with everything done.
-    static let setupReady: SetupState = {
-      var ready = setup
+    static let setupReady = variant(setup) { ready in
       ready.permissions = [screenRecording, accessibilityOn]
       ready.status = "Ready. Echo is in the menu bar."
       ready.later = nil
-      return ready
-    }()
+    }
 
     static let nothingNearby = FinderRowState(
       symbol: "wifi",
@@ -130,8 +128,7 @@
     )
 
     /// Setup on a Mac without Tailscale, with nothing found nearby.
-    static let setupNoTailscale: SetupState = {
-      var state = setup
+    static let setupNoTailscale = variant(setup) { state in
       state.tailscale = FinderRowState(
         symbol: "point.3.connected.trianglepath.dotted",
         title: "Tailscale",
@@ -140,12 +137,10 @@
         action: RowAction(title: "Get Tailscale", event: .getTailscale)
       )
       state.network = nothingNearby
-      return state
-    }()
+    }
 
     /// Setup with Tailscale and no other Mac online yet.
-    static let setupNoneOnline: SetupState = {
-      var state = setupReady
+    static let setupNoneOnline = variant(setupReady) { state in
       state.tailscale = FinderRowState(
         symbol: "point.3.connected.trianglepath.dotted",
         title: "Tailscale",
@@ -154,8 +149,7 @@
         action: RowAction(title: "Open Tailscale", event: .openTailscale)
       )
       state.network = nothingNearby
-      return state
-    }()
+    }
 
     static let cantListen = WarningRowState(
       text: "Sharing couldn't start. Another copy of Echo may be open.",
@@ -168,13 +162,11 @@
     )
 
     /// Setup when sharing couldn't start and both permissions were turned down.
-    static let setupCantListen: SetupState = {
-      var state = setup
+    static let setupCantListen = variant(setup) { state in
       state.share.isOn = false
       state.shareProblem = cantListen
       state.permissions = [screenRecordingTurnedDown, accessibilityTurnedDown]
       state.status = "Left to do: allow Screen & System Audio Recording and Accessibility."
-      return state
-    }()
+    }
   }
 #endif

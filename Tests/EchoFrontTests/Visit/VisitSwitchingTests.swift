@@ -20,7 +20,6 @@ struct VisitSwitchingTests {
   }
 
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
   private let studioKey = KeyHash.sample("Studio")
 
   @Test(
@@ -28,10 +27,9 @@ struct VisitSwitchingTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func publishedInside() async throws {
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     front.facts.here = .iPad
     let seen = Seen()
     front.switching = { body in
@@ -42,9 +40,7 @@ struct VisitSwitchingTests {
     let visit = Visit(front: front.front, clock: clock)
     seen.visit = visit
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.welcome()
-    try await mac.startPicture()
-    try await mac.video.send(.picture())
+    try await mac.letInWithPicture()
     await untilObserved { visit.shown?.chrome.hasPicture == true }
     #expect(visit.shown?.chrome.chosen == .watching)
     #expect(seen.modes.isEmpty)

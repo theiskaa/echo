@@ -125,14 +125,7 @@ struct ViewerPresenterTests {
     var one = Watching.sample()
     one.displays = [.builtIn]
     #expect(ChromeFacts.chrome(.connected(one)).displays.isEmpty)
-    let studio = DisplayInfo(
-      id: 2,
-      name: "Studio",
-      pixelWidth: 5120,
-      pixelHeight: 2880,
-      pointWidth: 2560,
-      pointHeight: 1440
-    )
+    let studio = DisplayInfo.retina(id: 2, name: "Studio", width: 2560, height: 1440)
     var two = Watching.sample()
     two.displays = [.builtIn, studio]
     two.display = studio

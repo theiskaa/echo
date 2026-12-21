@@ -211,10 +211,7 @@ extension MobilePresenterTests {
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     )
     #expect(shown.picture == picture)
-    guard case .add(let page) = shown.stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
+    let page = try #require(addPage(shown.stage))
     #expect(shown.selected == .add)
     #expect(shown.bar == nil)
     #expect(!shown.isOnStage)

@@ -45,7 +45,7 @@ struct SwitchPrompt: View {
 }
 
 #if DEBUG
-  #Preview("Over the picture") {
+  @MainActor private func switchOverPicture() -> some View {
     SwitchPrompt(prompt: PreviewStates.switchPrompt) { _ in }
       .padding(.top, MainLayout.promptTop)
       .frame(width: 640, height: 400, alignment: .top)
@@ -57,16 +57,12 @@ struct SwitchPrompt: View {
       }
   }
 
+  #Preview("Over the picture") {
+    switchOverPicture()
+  }
+
   #Preview("Over the picture, dark") {
-    SwitchPrompt(prompt: PreviewStates.switchPrompt) { _ in }
-      .padding(.top, MainLayout.promptTop)
-      .frame(width: 640, height: 400, alignment: .top)
-      .background {
-        ZStack {
-          PreviewStates.wallpaper
-          Colors.scrim
-        }
-      }
+    switchOverPicture()
       .preferredColorScheme(.dark)
   }
 #endif

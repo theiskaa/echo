@@ -12,15 +12,16 @@ extension HostSession {
   /// the viewer may hear this Mac. Unless said: no files land, nothing is kept of transfers from the session before,
   /// files are read from the disk, this Mac has no Tailscale, the wait at the side pace returns at once, the viewer is
   /// never too quiet, and no time passes on the clock each transfer is timed by.
+  /// The default screen and input are still. Control is allowed, waits never expire, and notices are ignored.
   static func run(
     _ link: Link,
-    capturing: Capturing,
-    posting: Posting,
+    capturing: Capturing = .still,
+    posting: Posting = .still,
     sounding: Sounding = .none,
-    mayControl: Bool,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    ended: AsyncStream<Closing>,
-    told: @escaping @Sendable (Notice) async -> Void,
+    mayControl: Bool = true,
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    ended: AsyncStream<Closing> = AsyncStream { _ in },
+    told: @escaping @Sendable (Notice) async -> Void = { _ in },
     landing: Landing = .refusing,
     arrived: @escaping @Sendable (String, Int) async -> Void = { _, _ in },
     drops: HeldTransfers<HeldDrop>? = nil,

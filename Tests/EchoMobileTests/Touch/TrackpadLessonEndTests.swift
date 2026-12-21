@@ -79,16 +79,14 @@ struct TrackpadLessonEndTests {
   }
 
   private func trackpad() -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = StageInput.controlling()
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true)
     return (input, sent)
   }
 
   // The trackpad's lesson under way at its first step, seen, so what the pad does is practice.
   private func lesson() -> (StageInput, Recorder<InputMessage>) {
     let clock = ManualClock()
-    let (input, sent) = StageInput.controlling(clock: clock)
-    input.touchMode = .trackpad
+    let (input, sent) = StageInput.controlling(trackpad: true, clock: clock)
     input.startLesson()
     clock.advance(by: TrackpadLesson.seen)
     return (input, sent)

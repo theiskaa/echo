@@ -107,8 +107,7 @@ struct ArrowJoystickFace: View {
           .environment(\.arrowsHeld, lit != nil)
         }
       }
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

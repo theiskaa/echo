@@ -22,8 +22,7 @@ struct CountBadge: View {
         CountBadge(count: "1")
         CountBadge(count: "12")
       }
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

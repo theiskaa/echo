@@ -34,9 +34,7 @@ struct ActionRow: View {
           ActionRow(title: macs.forgetMac, isDestructive: true) {}
         }
       }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.page)
+      .sampleColumn(on: Colors.page)
     }
   }
 #endif

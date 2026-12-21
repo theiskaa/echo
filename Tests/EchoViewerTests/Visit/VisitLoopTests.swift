@@ -6,6 +6,31 @@ import Testing
 @testable import EchoViewer
 
 struct VisitLoopTests {
+  private static func firstFour(_ attempts: Int) -> Bool {
+    attempts < 4
+  }
+
+  private func retrying(
+    whileCurrent: (Int) -> Bool = { _ in true },
+    _ attempt: (Int, inout Duration, inout Watching) -> SessionEnd
+  ) async -> (ViewerEnding?, Int) {
+    var time = Duration.zero
+    var attempts = 0
+    var shown = Watching(name: "work")
+    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
+    let ending = await loop.run(
+      isCurrent: { whileCurrent(attempts) },
+      attempt: { _ in
+        attempts += 1
+        shown = Watching(name: "work")
+        return attempt(attempts, &time, &shown)
+      },
+      watched: { shown },
+      pausing: { _ in }
+    )
+    return (ending, attempts)
+  }
+
   @Test("a visit disconnected while it waits to try again changes nothing more, and ends without an ending")
   func disconnectedWhileWaiting() async {
     var current = true
@@ -44,18 +69,9 @@ struct VisitLoopTests {
 
   @Test("a dropped visit tries again until two minutes after the drop, by the clock it is given")
   func triesForTwoMinutes() async {
-    var time = Duration.zero
-    var attempts = 0
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        return .ended(.unreachable("work"), inFor: attempts == 1 ? .seconds(30) : nil)
-      },
-      watched: { Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { attempts, _, _ in
+      return .ended(.unreachable("work"), inFor: attempts == 1 ? .seconds(30) : nil)
+    }
     #expect(ending == .cantReach(afterDrop: true))
     // The first try at once, then one every two seconds, the last starting at 118 s.
     #expect(attempts == 61)
@@ -86,19 +102,10 @@ struct VisitLoopTests {
 
   @Test("a visit whose every connection gets in and drops at once still ends two minutes after the first drop")
   func flapping() async {
-    var time = Duration.zero
-    var attempts = 0
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        // In, but for no time at all, as a Mac that keeps ending the session at once.
-        return .ended(.garbled, inFor: .zero)
-      },
-      watched: { Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { _, _, _ in
+      // In, but for no time at all, as a Mac that keeps ending the session at once.
+      return .ended(.garbled, inFor: .zero)
+    }
     #expect(ending == .cantReach(afterDrop: true))
     // The first try at once, then one every two seconds, as for any drop: the two minutes never start again.
     #expect(attempts == 61)
@@ -106,44 +113,25 @@ struct VisitLoopTests {
 
   @Test("a visit whose every connection answers a few seconds and drops before its picture ends two minutes after")
   func inButNeverDrawn() async {
-    var time = Duration.zero
-    var attempts = 0
-    var shown = Watching(name: "work")
-    shown.pictureShown = true
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        time += .seconds(3)
-        return .ended(.closed, inFor: .seconds(3))
-      },
-      watched: { attempts == 1 ? shown : Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { attempts, time, shown in
+      shown.pictureShown = attempts == 1
+      time += .seconds(3)
+      return .ended(.closed, inFor: .seconds(3))
+    }
     #expect(ending == .cantReach(afterDrop: true))
     #expect(attempts < 30)
   }
 
   @Test("a connection that lasted once in starts a new two minutes when it drops")
   func lastedStartsAgain() async {
-    var time = Duration.zero
-    var attempts = 0
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        // Tries in the first two minutes fail; the fifth gets in and lasts a minute; the rest fail.
-        if attempts == 5 {
-          time += .seconds(60)
-          return .ended(.closed, inFor: .seconds(60))
-        }
-        return .ended(.unreachable("work"), inFor: attempts == 1 ? .seconds(30) : nil)
-      },
-      watched: { Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { attempts, time, _ in
+      // Tries in the first two minutes fail; the fifth gets in and lasts a minute; the rest fail.
+      if attempts == 5 {
+        time += .seconds(60)
+        return .ended(.closed, inFor: .seconds(60))
+      }
+      return .ended(.unreachable("work"), inFor: attempts == 1 ? .seconds(30) : nil)
+    }
     #expect(ending == .cantReach(afterDrop: true))
     // Four, then the one that lasted, then a fresh two minutes: one at once and fifty-nine more.
     #expect(attempts == 5 + 1 + 59)
@@ -151,82 +139,49 @@ struct VisitLoopTests {
 
   @Test("an end that follows Screen Recording off there is taken as a reopen, and the copy quitting there can't end it")
   func reopenLatch() async {
-    var time = Duration.zero
-    var attempts = 0
-    var shown = Watching(name: "work")
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { attempts < 4 },
-      attempt: { _ in
-        attempts += 1
-        shown = Watching(name: "work")
-        switch attempts {
-        case 1:
-          // Screen Recording was off there; turning it on makes Echo there quit, saying goodbye.
-          shown.note(.screenRecordingOff)
-          shown.note(.ended)
-          return .ended(.closed, inFor: .seconds(30))
-        case 2:
-          // The copy still quitting there lets this one in and says goodbye at once.
-          shown.note(.ended)
-          return .ended(.closed, inFor: .zero)
-        default:
-          return .ended(.unreachable("work"), inFor: nil)
-        }
-      },
-      watched: { shown },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying(whileCurrent: Self.firstFour) { attempts, _, shown in
+      switch attempts {
+      case 1:
+        // Screen Recording was off there; turning it on makes Echo there quit, saying goodbye.
+        shown.note(.screenRecordingOff)
+        shown.note(.ended)
+        return .ended(.closed, inFor: .seconds(30))
+      case 2:
+        // The copy still quitting there lets this one in and says goodbye at once.
+        shown.note(.ended)
+        return .ended(.closed, inFor: .zero)
+      default:
+        return .ended(.unreachable("work"), inFor: nil)
+      }
+    }
     #expect(ending == nil)
     #expect(attempts == 4)
   }
 
   @Test("a Mac that says goodbye again while Echo reopens there was stopped, before its hold on this one runs out")
   func goodbyeAgainIsStop() async {
-    var time = Duration.zero
-    var attempts = 0
-    var shown = Watching(name: "work")
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        shown = Watching(name: "work")
-        if attempts == 1 {
-          // Stop there while Screen Recording was off looks like a reopen.
-          shown.note(.screenRecordingOff)
-        }
-        // Then every try is let in and turned away with a goodbye, as after a Stop.
-        shown.note(.ended)
-        return .ended(.closed, inFor: attempts == 1 ? .seconds(30) : .zero)
-      },
-      watched: { shown },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { attempts, _, shown in
+      if attempts == 1 {
+        // Stop there while Screen Recording was off looks like a reopen.
+        shown.note(.screenRecordingOff)
+      }
+      // Then every try is let in and turned away with a goodbye, as after a Stop.
+      shown.note(.ended)
+      return .ended(.closed, inFor: attempts == 1 ? .seconds(30) : .zero)
+    }
     #expect(ending == .stopped)
     #expect(attempts == 3)
   }
 
   @Test("a connection that lasted after a reopen lets a Stop there end the visit")
   func stopAfterReopen() async {
-    var time = Duration.zero
-    var attempts = 0
-    var shown = Watching(name: "work")
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        shown = Watching(name: "work")
-        if attempts == 1 {
-          shown.note(.screenRecordingOff)
-        }
-        shown.note(.ended)
-        return .ended(.closed, inFor: .seconds(30))
-      },
-      watched: { shown },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { attempts, _, shown in
+      if attempts == 1 {
+        shown.note(.screenRecordingOff)
+      }
+      shown.note(.ended)
+      return .ended(.closed, inFor: .seconds(30))
+    }
     #expect(ending == .stopped)
     #expect(attempts == 2)
   }
@@ -260,19 +215,10 @@ struct VisitLoopTests {
     let host = KeyHash.sample("host")
     let viewer = KeyHash.sample("viewer")
     let (standby, _, close) = Link.memoryPair(viewer: viewer, host: host)
-    var time = Duration.zero
-    var attempts = 0
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        time += .milliseconds(1_750)
-        return .handedOver(standby, inFor: .milliseconds(1_750))
-      },
-      watched: { Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { _, time, _ in
+      time += .milliseconds(1_750)
+      return .handedOver(standby, inFor: .milliseconds(1_750))
+    }
     #expect(ending == .cantReach(afterDrop: true))
     #expect(attempts < 80)
     close()
@@ -283,26 +229,17 @@ struct VisitLoopTests {
     let host = KeyHash.sample("host")
     let viewer = KeyHash.sample("viewer")
     let (standby, _, close) = Link.memoryPair(viewer: viewer, host: host)
-    var time = Duration.zero
-    var attempts = 0
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { attempts < 4 },
-      attempt: { _ in
-        attempts += 1
-        switch attempts {
-        case 1:
-          return .ended(.closed, inFor: .zero)
-        case 2:
-          time += .seconds(3_600)
-          return .handedOver(standby, inFor: .seconds(3_600))
-        default:
-          return .ended(.unreachable("work"), inFor: nil)
-        }
-      },
-      watched: { Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying(whileCurrent: Self.firstFour) { attempts, time, _ in
+      switch attempts {
+      case 1:
+        return .ended(.closed, inFor: .zero)
+      case 2:
+        time += .seconds(3_600)
+        return .handedOver(standby, inFor: .seconds(3_600))
+      default:
+        return .ended(.unreachable("work"), inFor: nil)
+      }
+    }
     #expect(ending == nil)
     #expect(attempts == 4)
     close()
@@ -310,19 +247,10 @@ struct VisitLoopTests {
 
   @Test("a link given up again and again after answering nothing ends the visit two minutes after the first")
   func givenUpAgain() async {
-    var time = Duration.zero
-    var attempts = 0
-    let loop = VisitLoop(rule: ReconnectRule(), pause: { time += $0 }, now: { time })
-    let ending = await loop.run(
-      isCurrent: { true },
-      attempt: { _ in
-        attempts += 1
-        time += .seconds(5)
-        return attempts == 1 ? .ended(.closed, inFor: .seconds(30)) : .givenUp(inFor: .zero)
-      },
-      watched: { Watching(name: "work") },
-      pausing: { _ in }
-    )
+    let (ending, attempts) = await retrying { attempts, time, _ in
+      time += .seconds(5)
+      return attempts == 1 ? .ended(.closed, inFor: .seconds(30)) : .givenUp(inFor: .zero)
+    }
     #expect(ending == .cantReach(afterDrop: true))
     #expect(attempts < 25)
   }

@@ -22,7 +22,7 @@ struct ViewerSessionTests {
     let session = try makeSession { reports.record($0) }
     session.showStats(true)
     async let run: Void? = try? session.run(viewer, name: "work")
-    let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
+    let display = DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
     guard case .clockProbe(let probe) = try await host.control.receive() else {
       Issue.record("no clock probe")
@@ -54,10 +54,7 @@ struct ViewerSessionTests {
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in try await session.run(viewer, name: "work") }
     // Just past five seconds, a quarter second at a time; the session then ends by itself.
-    for _ in 0..<21 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
+    await advance(clock, quarters: 21)
     let ended = await run
     #expect(throws: LinkError.closed) { try ended.get() }
     close()
@@ -81,79 +78,58 @@ struct ViewerSessionTests {
     // Kind 200, with three bytes of body.
     try toViewer(Data([3, 0, 0, 0, 200, 1, 2, 3]))
     async let run: Void? = try? session.run(viewer, name: "work")
-    try await host.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
-    var reply: ClockReply?
-    while reply == nil {
-      if case .clockReply(let answer) = try await host.control.receive() {
-        reply = answer
-      }
-    }
-    #expect(reply?.id == 7)
+    let reply = try await probe(on: host)
+    #expect(reply.id == 7)
     close()
     _ = await run
   }
 
   @Test("the shared Mac's clock probes are answered at once, with its own send time back")
   func answersProbes() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    async let run: Void? = try? session.run(viewer, name: "work")
-    try await host.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
-    var reply: ClockReply?
-    while reply == nil {
-      if case .clockReply(let answer) = try await host.control.receive() {
-        reply = answer
-      }
+    try await withSession(session) { host in
+      let reply = try await probe(on: host)
+      #expect(reply.id == 7)
+      #expect(reply.sent == 42)
     }
-    #expect(reply?.id == 7)
-    #expect(reply?.sent == 42)
-    close()
-    _ = await run
   }
 
   @Test("input sent from the viewer leaves stamped with when it was sent, so the shared Mac can judge it")
   func stamped() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }
-    async let run: Void? = try? session.run(viewer, name: "work")
-    let before = HostTime.now()
-    session.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
-    var sent: UInt64?
-    while sent == nil {
-      let message = try await host.input.receive()
-      sent = message.sent
+    try await withSession(session) { host in
+      let before = HostTime.now()
+      session.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
+      var sent: UInt64?
+      while sent == nil {
+        let message = try await host.input.receive()
+        sent = message.sent
+      }
+      #expect(try #require(sent) >= before)
+      #expect(try #require(sent) <= HostTime.now())
     }
-    #expect(try #require(sent) >= before)
-    #expect(try #require(sent) <= HostTime.now())
-    close()
-    _ = await run
   }
 
   @Test("a second without a clock reply pauses the picture as silent, and the next reply brings it back")
   func silence() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock) { reports.record($0) }
-    async let run: Void? = try? session.run(viewer, name: "work")
-    let silent = { @Sendable () -> Bool? in
-      guard case .connected(let watching) = reports.last else {
-        return nil
+    try await withSession(session) { host in
+      let silent = { @Sendable () -> Bool? in
+        guard case .connected(let watching) = reports.last else {
+          return nil
+        }
+        return watching.silent
       }
-      return watching.silent
+      await reports.until { silent() == false }
+      // All three of the session's loops asleep before each step (probes, stats, silence), so none misses one.
+      await advance(clock, quarters: 6)
+      await reports.until { silent() == true }
+      try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
+      await reports.until { silent() == false }
+      #expect(silent() == false)
     }
-    await reports.until { silent() == false }
-    // All three of the session's loops asleep before each step (probes, stats, silence), so none misses one.
-    for _ in 0..<6 {
-      await loopsAsleep(on: clock)
-      clock.advance(by: .milliseconds(250))
-    }
-    await reports.until { silent() == true }
-    try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
-    await reports.until { silent() == false }
-    #expect(silent() == false)
-    close()
-    _ = await run
   }
 
   @Test("told the session ended, the viewer shows it and leaves at once, without the shared Mac closing the link")
@@ -200,8 +176,7 @@ struct ViewerSessionTests {
       host: hostKey,
       quiet: { quieted.withLock { $0 += 1 } }
     )
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work")
     let isIn = Told<Bool>()
     let session = try makeSession(
       store: store,
@@ -240,40 +215,33 @@ struct ViewerSessionTests {
 
   @Test("the routes the shared Mac tells are kept with it, each telling in place of the last")
   func keepsRoutes() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let session = try makeSession(store: store) { _ in }
-    async let run: Void? = try? session.run(viewer, name: "work")
-    let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
-    try await host.control.send(.routes(Routes(firstOf: [route])))
-    await eventually { await store.mac(with: hostKey)?.routes == [route] }
-    try await host.control.send(.routes(Routes(firstOf: [])))
-    await eventually { await store.mac(with: hostKey)?.routes == [] }
-    #expect(await store.mac(with: hostKey)?.address == "work.local")
-    close()
-    _ = await run
+    try await withSession(session) { host in
+      let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
+      try await host.control.send(.routes(Routes(firstOf: [route])))
+      await eventually { await store.mac(with: hostKey)?.routes == [route] }
+      try await host.control.send(.routes(Routes(firstOf: [])))
+      await eventually { await store.mac(with: hostKey)?.routes == [] }
+      #expect(await store.mac(with: hostKey)?.address == "work.local")
+    }
   }
 
   @Test("of the routes the shared Mac tells, only a tailnet device's own are kept: no address written as a name")
   func keepsOnlyTailnetRoutes() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let store = try await pairedStore(at: "work.local")
     let session = try makeSession(store: store) { _ in }
-    async let run: Void? = try? session.run(viewer, name: "work")
-    let outside = try #require(TailnetRoute(.name, bytes: Array("8.8.8.8".utf8)))
-    let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
-    try await host.control.send(.routes(Routes(firstOf: [outside, route])))
-    await eventually { await store.mac(with: hostKey)?.routes.isEmpty == false }
-    #expect(await store.mac(with: hostKey)?.routes == [route])
-    close()
-    _ = await run
+    try await withSession(session) { host in
+      let outside = try #require(TailnetRoute(.name, bytes: Array("8.8.8.8".utf8)))
+      let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
+      try await host.control.send(.routes(Routes(firstOf: [outside, route])))
+      await eventually { await store.mac(with: hostKey)?.routes.isEmpty == false }
+      #expect(await store.mac(with: hostKey)?.routes == [route])
+    }
   }
 
   @Test("the Mac's pointer shape and an action refused there are told on their own, never reporting the session")
   func toldApart() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
     let shapes = Told<PointerShape>()
     let refusals = Recorder<SystemAction>()
@@ -282,25 +250,24 @@ struct ViewerSessionTests {
       refused: { refusals.record($0) },
       report: { reports.record($0) }
     )
-    async let run: Void? = try? session.run(viewer, name: "work")
-    let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
-    try await host.control.send(.displays(Displays(firstOf: [display])))
-    await reports.until {
-      guard case .connected(let watching) = reports.last else {
-        return false
+    try await withSession(session) { host in
+      let display = DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
+      try await host.control.send(.displays(Displays(firstOf: [display])))
+      await reports.until {
+        guard case .connected(let watching) = reports.last else {
+          return false
+        }
+        return watching.display == display
       }
-      return watching.display == display
+      let before = reports.all.count
+      try await host.control.send(.pointerShape(.iBeam))
+      try await host.control.send(.actionOff(ActionOff(.notificationCenter)))
+      try await host.control.send(.pointerShape(.arrow))
+      await shapes.until { shapes.all.count == 2 }
+      #expect(shapes.all == [.iBeam, .arrow])
+      #expect(refusals.all == [.notificationCenter])
+      #expect(reports.all.count == before)
     }
-    let before = reports.all.count
-    try await host.control.send(.pointerShape(.iBeam))
-    try await host.control.send(.actionOff(ActionOff(.notificationCenter)))
-    try await host.control.send(.pointerShape(.arrow))
-    await shapes.until { shapes.all.count == 2 }
-    #expect(shapes.all == [.iBeam, .arrow])
-    #expect(refusals.all == [.notificationCenter])
-    #expect(reports.all.count == before)
-    close()
-    _ = await run
   }
 
   @Test("the Mac's word that nothing was copied answers only the newest let go sent, however many went before")
@@ -311,6 +278,38 @@ struct ViewerSessionTests {
     session.send(.letGo(LetGo()))
     #expect(!session.answersNewest(NothingCopied(heard: 1)))
     #expect(session.answersNewest(NothingCopied(heard: 2)))
+  }
+
+  private func probe(on host: Link) async throws -> ClockReply {
+    try await host.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
+    while true {
+      if case .clockReply(let answer) = try await host.control.receive() {
+        return answer
+      }
+    }
+  }
+
+  func pairedStore(at address: String) async throws -> PairedMacsStore {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: address, key: hostKey, mayConnectHere: false))
+    return store
+  }
+
+  func withSession(_ session: ViewerSession, _ body: (Link) async throws -> Void) async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let run: Void? = try? session.run(viewer, name: "work")
+    do {
+      defer { close() }
+      try await body(host)
+    }
+    _ = await run
+  }
+
+  func advance(_ clock: ManualClock, quarters: Int) async {
+    for _ in 0..<quarters {
+      await loopsAsleep(on: clock)
+      clock.advance(by: .milliseconds(250))
+    }
   }
 
   // Waits until the session's three loops sleep: its clock probes, its stats tick and its silence check.

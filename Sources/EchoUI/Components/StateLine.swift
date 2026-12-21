@@ -41,8 +41,7 @@ struct StateLine: View {
       }
       .font(Typography.caption)
       .foregroundStyle(.secondary)
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

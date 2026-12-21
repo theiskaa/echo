@@ -8,18 +8,9 @@ import Testing
 
 @MainActor
 struct VisitWaitTests {
-  private let display = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-
   private func watching(_ notice: Notice? = nil, drawn: Bool = true) -> Watching {
     var watching = Watching(name: "work")
-    watching.display = display
+    watching.display = .builtIn
     watching.pictureShown = drawn
     if let notice {
       watching.note(notice)

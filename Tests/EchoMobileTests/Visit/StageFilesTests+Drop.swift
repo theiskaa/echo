@@ -11,10 +11,7 @@ import Testing
 /// other end of a link in memory: taken while the person controls the Mac, and, let go while they watch it, once Echo
 /// took control for them.
 extension StageFilesTests {
-  @Test(
-    "files dragged over a picture watched light its edge, say letting go takes control, and let go there take it",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files dragged over a picture watched light its edge, say letting go takes control, and let go there take it")
   func dropWhileWatching() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -34,8 +31,7 @@ extension StageFilesTests {
   }
 
   @Test(
-    "files over a picture being controlled light its edge, and let go they go to the Mac where they were let go, the drawn pointer to be told again",
-    .enabled(if: Frame.pictureDecodes)
+    "files over a picture being controlled light its edge, and let go they go to the Mac where they were let go, the drawn pointer to be told again"
   )
   func dropWhileControlling() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

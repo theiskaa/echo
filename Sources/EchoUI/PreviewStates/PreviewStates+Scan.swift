@@ -110,7 +110,13 @@
     }
 
     /// How a visit a scan began ended, with Scan Again.
-    static func mobileScanEnded(title: String, body: String, status: String, symbol: String) -> MobileMainState {
+    private static func scanEnding(
+      _ name: String,
+      title: String,
+      body: String,
+      status: String,
+      symbol: String
+    ) -> PreviewSample<MobileMainState> {
       var bar = headerHome
       bar.status = status
       bar.dot = .resting
@@ -123,7 +129,7 @@
         action: ViewerAction(title: "Scan Again", event: .scanAgain, isDefault: true),
         escape: .close
       )
-      return mobileScanned(message, bar: bar)
+      return PreviewSample(name: name, state: mobileScanned(message, bar: bar))
     }
 
     /// A code for a different Mac than the Studio paired at its address: on Studio's page, with Close alone.
@@ -145,59 +151,47 @@
     static var mobileScanEndings: [PreviewSample<MobileMainState>] {
       let device = SampleDevice.current.name
       return [
-        PreviewSample(
-          name: "code-ran-out",
-          state: mobileScanEnded(
-            title: "That code ran out",
-            body: "A code works once, for a minute. Show a new code on Studio, then scan again.",
-            status: "Not allowed",
-            symbol: "hand.raised.fill"
-          )
+        scanEnding(
+          "code-ran-out",
+          title: "That code ran out",
+          body: "A code works once, for a minute. Show a new code on Studio, then scan again.",
+          status: "Not allowed",
+          symbol: "hand.raised.fill"
         ),
-        PreviewSample(
-          name: "code-used",
-          state: mobileScanEnded(
-            title: "Another device used this code",
-            body: "Click Don't Allow on Studio, then scan a new code.",
-            status: "Not allowed",
-            symbol: "hand.raised.fill"
-          )
+        scanEnding(
+          "code-used",
+          title: "Another device used this code",
+          body: "Click Don't Allow on Studio, then scan a new code.",
+          status: "Not allowed",
+          symbol: "hand.raised.fill"
         ),
-        PreviewSample(
-          name: "scan-cant-reach",
-          state: mobileScanEnded(
-            title: "Can't reach Studio",
-            body: "Make sure this \(device) is on Studio's network, or that Tailscale is on here and on Studio.",
-            status: "Can't reach",
-            symbol: "wifi.slash"
-          )
+        scanEnding(
+          "scan-cant-reach",
+          title: "Can't reach Studio",
+          body: "Make sure this \(device) is on Studio's network, or that Tailscale is on here and on Studio.",
+          status: "Can't reach",
+          symbol: "wifi.slash"
         ),
-        PreviewSample(
-          name: "scan-tailscale-off",
-          state: mobileScanEnded(
-            title: "Can't reach Studio",
-            body: "Tailscale is off here. If Studio isn't on this network, turn on Tailscale to reach it.",
-            status: "Can't reach",
-            symbol: "wifi.slash"
-          )
+        scanEnding(
+          "scan-tailscale-off",
+          title: "Can't reach Studio",
+          body: "Tailscale is off here. If Studio isn't on this network, turn on Tailscale to reach it.",
+          status: "Can't reach",
+          symbol: "wifi.slash"
         ),
-        PreviewSample(
-          name: "scan-another-mac",
-          state: mobileScanEnded(
-            title: "Another Mac answered",
-            body: "A Mac other than the one you scanned answered at Studio's address. Scan its code again.",
-            status: "Can't reach",
-            symbol: "exclamationmark"
-          )
+        scanEnding(
+          "scan-another-mac",
+          title: "Another Mac answered",
+          body: "A Mac other than the one you scanned answered at Studio's address. Scan its code again.",
+          status: "Can't reach",
+          symbol: "exclamationmark"
         ),
-        PreviewSample(
-          name: "scan-not-allowed",
-          state: mobileScanEnded(
-            title: "Studio didn't allow this \(device)",
-            body: "Nobody allowed it there in time. Show a new code on Studio, then scan again.",
-            status: "Not allowed",
-            symbol: "hand.raised.fill"
-          )
+        scanEnding(
+          "scan-not-allowed",
+          title: "Studio didn't allow this \(device)",
+          body: "Nobody allowed it there in time. Show a new code on Studio, then scan again.",
+          status: "Not allowed",
+          symbol: "hand.raised.fill"
         ),
       ]
     }

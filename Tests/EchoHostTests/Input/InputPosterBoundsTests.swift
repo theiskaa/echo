@@ -23,57 +23,51 @@ final class InputPosterBoundsTests {
 
   @Test("a scroll after the display shown moved lands where the viewer's pointer is on it now")
   func moved() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.show(1)
-    poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
-    poster.post(.scroll(Self.scroll(.began)))
-    await settle(poster)
-    screen.record(CGRect(x: 2000, y: 0, width: 1000, height: 1000))
-    poster.post(.scroll(Self.scroll(.changed)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.show(1)
+      poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
+      poster.post(.scroll(Self.scroll(.began)))
+      await settle(poster)
+      screen.record(CGRect(x: 2000, y: 0, width: 1000, height: 1000))
+      poster.post(.scroll(Self.scroll(.changed)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["move 500 500", "began 500 500", "changed 2500 500", "ended 2500 500"])
   }
 
   @Test("with the display shown gone, a scroll moves nothing, and the one open closes with no movement")
   func gone() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.show(1)
-    poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
-    poster.post(.scroll(Self.scroll(.began)))
-    await settle(poster)
-    screen.record(.null)
-    poster.post(.scroll(Self.scroll(.changed)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.show(1)
+      poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
+      poster.post(.scroll(Self.scroll(.began)))
+      await settle(poster)
+      screen.record(.null)
+      poster.post(.scroll(Self.scroll(.changed)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["move 500 500", "began 500 500", "cancelled 500 500 still"])
   }
 
   @Test("a move while the display shown is away is kept, so a scroll once it is back lands where it went")
   func movedWhileAway() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.show(1)
-    poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
-    await settle(poster)
-    screen.record(.null)
-    poster.post(.pointer(try #require(Pointer(x: 16384, y: 16384, buttons: []))))
-    await settle(poster)
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.post(.scroll(Self.scroll(.began)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.show(1)
+      poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
+      await settle(poster)
+      screen.record(.null)
+      poster.post(.pointer(try #require(Pointer(x: 16384, y: 16384, buttons: []))))
+      await settle(poster)
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.post(.scroll(Self.scroll(.began)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["move 500 500", "began 250 250", "ended 250 250"])
   }
 
@@ -81,56 +75,50 @@ final class InputPosterBoundsTests {
     "a desktop switch after the display shown moved takes the pointer to where the viewer put it there, and keeps it"
   )
   func desktopAfterAMove() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    // Far from wherever this Mac's own pointer is.
-    screen.record(CGRect(x: 50_000, y: 50_000, width: 1000, height: 1000))
-    poster.show(1)
-    poster.post(.pointer(try #require(Pointer(x: 16384, y: 16384, buttons: []))))
-    await settle(poster)
-    screen.record(CGRect(x: 60_000, y: 60_000, width: 1000, height: 1000))
-    poster.post(.systemAction(SystemActionRequest(.desktopRight)))
-    poster.post(.scroll(Self.scroll(.began)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      // Far from wherever this Mac's own pointer is.
+      screen.record(CGRect(x: 50_000, y: 50_000, width: 1000, height: 1000))
+      poster.show(1)
+      poster.post(.pointer(try #require(Pointer(x: 16384, y: 16384, buttons: []))))
+      await settle(poster)
+      screen.record(CGRect(x: 60_000, y: 60_000, width: 1000, height: 1000))
+      poster.post(.systemAction(SystemActionRequest(.desktopRight)))
+      poster.post(.scroll(Self.scroll(.began)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["move 50250 50250", "move 60250 60250", "began 60250 60250", "ended 60250 60250"])
   }
 
   @Test("a drop that never moved the pointer leaves it where the viewer put it, and one that did leaves it there")
   func dropMovesOnlyWhenPosted() async throws {
-    let poster = try makePoster(dropping: .notPosted)
-    async let working: Void = poster.work()
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.show(1)
-    poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
-    _ = await poster.drop([], at: CGPoint(x: 100, y: 100))
-    poster.post(.scroll(Self.scroll(.began)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster(dropping: .notPosted)) { poster in
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.show(1)
+      poster.post(.pointer(try #require(Pointer(x: 32768, y: 32768, buttons: []))))
+      _ = await poster.drop([], at: CGPoint(x: 100, y: 100))
+      poster.post(.scroll(Self.scroll(.began)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["move 500 500", "began 500 500", "ended 500 500"])
   }
 
   @Test("a release at the place shown while its display is away keeps where the viewer let go, for a scroll once back")
   func releasedWhileAway() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.show(1)
-    poster.post(try Self.primary(down: true, at: 32768))
-    await settle(poster)
-    screen.record(.null)
-    poster.post(try Self.primary(down: false, at: 16384))
-    await settle(poster)
-    screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    poster.post(.scroll(Self.scroll(.began)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.show(1)
+      poster.post(try Self.primary(down: true, at: 32768))
+      await settle(poster)
+      screen.record(.null)
+      poster.post(try Self.primary(down: false, at: 16384))
+      await settle(poster)
+      screen.record(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+      poster.post(.scroll(Self.scroll(.began)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["began 250 250", "ended 250 250"])
   }
 

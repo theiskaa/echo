@@ -2,6 +2,15 @@ import EchoLink
 import EchoWire
 
 extension Link {
+  /// Reads input up to the release that follows a hold.
+  package func awaitRelease() async throws(LinkError) {
+    while true {
+      if case .letGo = try await input.receive() {
+        return
+      }
+    }
+  }
+
   /// What the viewer said on the control lane until it answered a clock probe sent now. Its reader takes what comes in
   /// order and answers the probe once it has read all said before it, so whatever it sends as it reads those, as the
   /// ask for the tailnet's Macs it sends as it reads a welcome, comes before the answer. Only for a Mac nothing else

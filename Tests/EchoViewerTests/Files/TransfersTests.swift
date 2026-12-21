@@ -11,6 +11,25 @@ import Testing
 // A wait for what never comes is cancelled at the time limit, which fails the test that waited.
 @Suite(.timeLimit(.minutes(1)))
 struct TransfersTests {
+  static func sending() -> (Told<TransferReport>, Transfers) {
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    return (reports, transfers)
+  }
+
+  func serving(
+    _ transfers: Transfers,
+    _ test: (() async -> SideStream<FileMessage>?) async throws -> Void
+  ) async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    // Close the link before cancelling and waiting for the sender, even when the test throws.
+    async let _: Void = transfers.serve(viewer)
+    defer { close() }
+    try await test { await streams.next(isolation: #isolation) }
+  }
+
   let keys = (
     viewer: KeyHash.sample("viewer"),
     host: KeyHash.sample("host")
@@ -63,23 +82,17 @@ struct TransfersTests {
 
   @Test("a second drop waits its turn, and the first says one more is after it")
   func secondWaits() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
-    let first = try #require(await streams.next())
-    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 3, y: 4))
-    #expect(try await Self.land(first)?.name == "a.txt")
-    let second = try #require(await streams.next())
-    #expect(try await Self.land(second)?.name == "b.txt")
-    await reports.until { reports.all.filter { if case .ended = $0.stage { true } else { false } }.count == 2 }
-    #expect(reports.all.contains { $0.name == "a.txt" && $0.waiting == 1 })
-    close()
-    serving.cancel()
-    await serving.value
+    let (reports, transfers) = Self.sending()
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+      let first = try #require(await nextStream())
+      transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 3, y: 4))
+      #expect(try await Self.land(first)?.name == "a.txt")
+      let second = try #require(await nextStream())
+      #expect(try await Self.land(second)?.name == "b.txt")
+      await reports.until { reports.all.filter { if case .ended = $0.stage { true } else { false } }.count == 2 }
+      #expect(reports.all.contains { $0.name == "a.txt" && $0.waiting == 1 })
+    }
   }
 
   @Test("a drop lands at a pace that never waits with neither its own clock nor the quiet one moving")
@@ -109,124 +122,96 @@ struct TransfersTests {
 
   @Test("a file that can't be read once offered is named by what was dropped that holds it, not by the first")
   func unreadableNamed() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let tree = Self.tree()
     let reports = Told<TransferReport>()
     let transfers = Transfers(source: tree.source, pause: Self.graceHeld, report: { reports.record($0) })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt"), URL(filePath: "/d/b.txt")], x: 1, y: 2))
-    let stream = try #require(await streams.next())
-    // Emptied after it was offered, so its byte can't be read.
-    tree.put(.file(Data(), runs: false), at: "/d/b.txt")
-    _ = try await Self.land(stream)
-    await reports.until { reports.all.contains { $0.stage == .ended(.failed(.couldntRead)) } }
-    #expect(reports.all.last { $0.stage == .ended(.failed(.couldntRead)) }?.name == "b.txt")
-    close()
-    serving.cancel()
-    await serving.value
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt"), URL(filePath: "/d/b.txt")], x: 1, y: 2))
+      let stream = try #require(await nextStream())
+      // Emptied after it was offered, so its byte can't be read.
+      tree.put(.file(Data(), runs: false), at: "/d/b.txt")
+      _ = try await Self.land(stream)
+      await reports.until { reports.all.contains { $0.stage == .ended(.failed(.couldntRead)) } }
+      #expect(reports.all.last { $0.stage == .ended(.failed(.couldntRead)) }?.name == "b.txt")
+    }
   }
 
   @Test("a drop missing items an app never handed over says so as it ends")
   func missedReported() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2, missed: 2))
-    _ = try await Self.land(try #require(await streams.next()))
-    await reports.until { reports.all.contains { if case .ended = $0.stage { $0.missed == 2 } else { false } } }
-    close()
-    serving.cancel()
-    await serving.value
+    let (reports, transfers) = Self.sending()
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2, missed: 2))
+      _ = try await Self.land(try #require(await nextStream()))
+      await reports.until { reports.all.contains { if case .ended = $0.stage { $0.missed == 2 } else { false } } }
+    }
   }
 
   @Test("progress is the bytes handed to the link over the bytes offered, reported a whole percent at a time")
   func progress() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
-    _ = try await Self.land(try #require(await streams.next()))
-    await reports.until { if case .ended = reports.last?.stage { true } else { false } }
-    let sent = reports.all.compactMap { report -> UInt64? in
-      guard case .sending(let sent, let total) = report.stage, total == 300_000 else {
-        return nil
+    let (reports, transfers) = Self.sending()
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+      _ = try await Self.land(try #require(await nextStream()))
+      await reports.until { if case .ended = reports.last?.stage { true } else { false } }
+      let sent = reports.all.compactMap { report -> UInt64? in
+        guard case .sending(let sent, let total) = report.stage, total == 300_000 else {
+          return nil
+        }
+        return sent
       }
-      return sent
+      #expect(sent.first == 0)
+      #expect(sent.last == 300_000)
+      #expect(sent == sent.sorted())
+      #expect(reports.last?.stage == .ended(.landed(FileLanding(outcome: .saved, name: "a.txt"))))
     }
-    #expect(sent.first == 0)
-    #expect(sent.last == 300_000)
-    #expect(sent == sent.sorted())
-    #expect(reports.last?.stage == .ended(.landed(FileLanding(outcome: .saved, name: "a.txt"))))
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("cancelling tells the other Mac and ends the transfer; the next drop still goes")
   func cancelling() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let reports = Told<TransferReport>()
     let transfers = Transfers(source: Self.tree().source, pause: Self.graceHeld, report: { reports.record($0) })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
-    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2))
-    let first = try #require(await streams.next())
-    _ = try await first.next()
-    try await first.send(.accept)
-    // No credit comes back: the sender waits at the edge of what its pace lets sit unread, as behind a stalled Mac.
-    // With no probe heard the pace stays where it starts, and once less than a piece is left below the edge, the
-    // sender has sent all it may.
-    let pace = SidePace()
-    var read = 0
-    while read <= pace.unread - (Framing.headerSize + pace.piece) {
-      if let message = try await first.next() {
-        read += SideCredit.cost(of: message)
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+      transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2))
+      let first = try #require(await nextStream())
+      _ = try await first.next()
+      try await first.send(.accept)
+      // No credit comes back: the sender waits at the edge of what its pace lets sit unread, as behind a stalled Mac.
+      // With no probe heard the pace stays where it starts, and once less than a piece is left below the edge, the
+      // sender has sent all it may.
+      let pace = SidePace()
+      var read = 0
+      while read <= pace.unread - (Framing.headerSize + pace.piece) {
+        if let message = try await first.next() {
+          read += SideCredit.cost(of: message)
+        }
       }
+      transfers.cancel()
+      var last: FileMessage?
+      while let message = try await first.next() {
+        last = message
+      }
+      #expect(last == .failed(.cancelled))
+      await first.end()
+      await reports.until { reports.all.contains { $0.stage == .ended(.failed(.cancelled)) } }
+      #expect(try await Self.land(try #require(await nextStream()))?.name == "b.txt")
     }
-    transfers.cancel()
-    var last: FileMessage?
-    while let message = try await first.next() {
-      last = message
-    }
-    #expect(last == .failed(.cancelled))
-    await first.end()
-    await reports.until { reports.all.contains { $0.stage == .ended(.failed(.cancelled)) } }
-    #expect(try await Self.land(try #require(await streams.next()))?.name == "b.txt")
-    close()
-    serving.cancel()
-    await serving.value
   }
 
   @Test("a cancel while the offer waits for its answer ends the transfer at once, whether or not an answer comes")
   func cancelledBeforeAnswer() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let serving = Task { await transfers.serve(viewer) }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
-    let first = try #require(await streams.next())
-    guard case .offer = try await first.next() else {
-      Issue.record("no offer came")
-      return
+    let (reports, transfers) = Self.sending()
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+      let first = try #require(await nextStream())
+      guard case .offer = try await first.next() else {
+        Issue.record("no offer came")
+        return
+      }
+      transfers.cancel()
+      await reports.until { reports.all.contains { $0.stage == .ended(.failed(.cancelled)) } }
+      await first.end()
     }
-    transfers.cancel()
-    await reports.until { reports.all.contains { $0.stage == .ended(.failed(.cancelled)) } }
-    await first.end()
-    close()
-    serving.cancel()
-    await serving.value
     #expect(Self.ended(reports) == ["a.txt": .failed(.cancelled)])
   }
 

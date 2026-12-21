@@ -119,31 +119,12 @@ extension MainControllerTests {
 
   // The visit to Office with this serial, which let this Mac in, as the window shows it.
   private static func officeVisit(serial: Int, onStage: Bool) -> VisitShown {
-    VisitShown(
+    VisitShown.office(
+      serial: serial,
+      onStage: onStage,
       address: "Office.local",
       choiceID: ListedMac.choiceID(key: office.key),
-      serial: serial,
-      chrome: ViewerPresenter.chrome(
-        ChromeFacts(
-          macs: VisitMacs(own: "Office", id: "", thisDevice: "home", looks: MacLooks(), here: .mac),
-          phase: .connecting,
-          mode: .watching,
-          scale: .fit,
-          showsStats: false,
-          connectingShown: true,
-          reconnectingShown: false,
-          stillWaiting: false,
-          passingNote: nil,
-          pairAgainFailed: nil,
-          routed: false,
-          keys: ControlShortcut.standard.shown,
-          keysCapped: ControlShortcut.standard.capped
-        )
-      ),
-      letIn: true,
-      ended: false,
-      onStage: onStage,
-      pulse: 0
+      device: "home"
     )
   }
 }

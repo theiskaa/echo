@@ -37,9 +37,7 @@ struct SliderRow: View {
       FormGroup(look: .sheet) {
         SliderRow(row: PreviewStates.mobileSettings.touch.trackingSpeed) { _ in }
       }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.page)
+      .sampleColumn(on: Colors.page)
     }
   }
 #endif

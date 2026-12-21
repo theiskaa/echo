@@ -172,7 +172,6 @@ struct CommandPanelView: View {
         )
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

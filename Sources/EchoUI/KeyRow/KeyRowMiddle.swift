@@ -54,14 +54,7 @@ struct KeyRowMiddle<Fixed: View>: View {
   #Preview("A phone's middle, with ⌃ pinned at its edge, and the shortcut keys swapped in, More at its end") {
     VStack(spacing: Spacing.l) {
       ForEach([PreviewStates.keyRowPinned, PreviewStates.keyRowSwapped], id: \.swapped) { row in
-        let layout = KeyRowFit.layout(
-          width: PreviewStates.phoneWidth,
-          key: KeyRowLayout.key,
-          left: row.left,
-          middle: row.middle,
-          right: row.right,
-          shortcuts: row.shortcuts
-        )
+        let layout = PreviewStates.phoneLayout(row)
         KeyRowMiddle(layout: layout, state: row, corner: KeyRowFit.height(key: KeyRowLayout.key) / 2) { _ in
         } fixed: {
           ForEach(row.caps(layout.fixed), id: \.key) { cap in
@@ -70,7 +63,6 @@ struct KeyRowMiddle<Fixed: View>: View {
         }
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

@@ -18,22 +18,10 @@ import Testing
 final class PicturePaneZoomTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   let clock = ManualClock()
-  let display = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-  let other = DisplayInfo(
-    id: 2,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
+  let display = DisplayInfo.retina(id: 1, name: "Built-in Retina Display", width: 1512, height: 982)
+  let other = DisplayInfo.retina(id: 2, name: "Studio Display", width: 2560, height: 1440)
+  // Fit is a little above 100% on this display.
+  let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
   // What the pane told: the viewports asked, where its zoom stands, the zoom kept for each display, each display
   // of a new shape the window was asked to follow, and what went to the other Mac.
   var told: [Viewport] = []

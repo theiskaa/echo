@@ -1,49 +1,45 @@
 #if DEBUG
   extension PreviewStates {
+    static func panelMac(
+      _ id: String,
+      _ name: String,
+      symbol: String,
+      detail: String = "Sharing",
+      hint: String? = nil,
+      isDimmed: Bool = false
+    ) -> PanelMac {
+      PanelMac(
+        id: id,
+        name: name,
+        detail: detail,
+        symbol: symbol,
+        dot: hint == nil ? .live : nil,
+        hint: hint,
+        isDimmed: isDimmed,
+        reach: hint == nil ? .open : .closed,
+        open: "Open"
+      )
+    }
+
+    static let studioRow = panelMac("studio", "Studio", symbol: "macstudio")
+
     static let macs = [
-      PanelMac(
-        id: "imac",
-        name: "Maya's iMac",
-        detail: "Sharing",
-        symbol: "display",
-        dot: .live,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Open"
-      ),
-      PanelMac(
-        id: "studio",
-        name: "Studio",
-        detail: "Sharing",
-        symbol: "macstudio",
-        dot: .live,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Open"
-      ),
-      PanelMac(
-        id: "work",
-        name: "Work MacBook",
+      panelMac("imac", "Maya's iMac", symbol: "display"),
+      studioRow,
+      panelMac(
+        "work",
+        "Work MacBook",
+        symbol: "laptopcomputer",
         detail: "Not sharing",
-        symbol: "laptopcomputer",
-        dot: nil,
-        hint: "Turn on sharing on \("Work MacBook".inSentence) to open it",
-        isDimmed: false,
-        reach: .closed,
-        open: "Open"
+        hint: "Turn on sharing on \("Work MacBook".inSentence) to open it"
       ),
-      PanelMac(
-        id: "air",
-        name: "Old MacBook Air",
-        detail: "Offline",
+      panelMac(
+        "air",
+        "Old MacBook Air",
         symbol: "laptopcomputer",
-        dot: nil,
+        detail: "Offline",
         hint: "Offline. Wake it, or check Tailscale.",
-        isDimmed: true,
-        reach: .closed,
-        open: "Open"
+        isDimmed: true
       ),
     ]
 
@@ -71,8 +67,7 @@
     )
 
     /// A Mac allowed to control, with Accessibility off here.
-    static var panelWatchingOnly: PanelState {
-      var state = panelInUse
+    static let panelWatchingOnly = variant(panelInUse) { state in
       state.person = PanelPerson(
         name: "MacBook Pro",
         symbol: "laptopcomputer",
@@ -80,56 +75,42 @@
         stop: "Stop",
         fix: "To let it control this Mac, turn on Accessibility for Echo."
       )
-      return state
     }
 
     /// A Mac using this one that hears its sound.
-    static var panelHearing: PanelState {
-      var state = panelInUse
+    static let panelHearing = variant(panelInUse) { state in
       state.person?.hearing = "Hears this Mac's sound"
       state.person?.stopSound = "Stop Sound"
-      return state
     }
 
-    static var panelOpening: PanelState {
-      var state = panelInUse
+    static let panelOpening = variant(panelInUse) { state in
       state.person = nil
       state.macs[0].detail = "Connecting…"
       state.macs[0].dot = nil
       state.macs[0].reach = .opening
-      return state
     }
 
     /// Sharing off, and no other Mac found.
-    static var panelEmpty: PanelState {
-      var state = panelInUse
+    static let panelEmpty = variant(panelInUse) { state in
       state.shareDetail = "Off. No other Mac can see it."
       state.isSharing = false
       state.person = nil
       state.macs = []
-      return state
     }
 
     /// The list empty while a look is under way.
-    static var panelLooking: PanelState {
-      var state = panelEmpty
-      state.isLooking = true
-      return state
-    }
+    static let panelLooking = variant(panelEmpty) { $0.isLooking = true }
 
-    static var panelCantListen: PanelState {
-      var state = panelEmpty
+    static let panelCantListen = variant(panelEmpty) { state in
       state.callout = PanelCallout(
         title: "Sharing couldn't start",
         detail: "Another copy of Echo may be open. Quit it, then try again.",
         actions: [.init(title: "Try Again", event: .share(true), isPrimary: true)]
       )
-      state.macs = [macs[1]]
-      return state
+      state.macs = [studioRow]
     }
 
-    static var panelPairAgain: PanelState {
-      var state = panelCantListen
+    static let panelPairAgain = variant(panelCantListen) { state in
       state.shareDetail = "On. Macs you approved can open it."
       state.isSharing = true
       state.callout = PanelCallout(
@@ -137,41 +118,30 @@
         detail: "Echo keeps this Mac's key safer now, so earlier pairings ended.",
         actions: [.init(title: "Show Macs", event: .showMacs), .init(title: "Done", event: .pairAgainSeen)]
       )
-      return state
     }
 
-    static var panelReopenFailed: PanelState {
-      var state = panelCantListen
+    static let panelReopenFailed = variant(panelCantListen) { state in
       state.callout = PanelCallout(
         title: "Echo couldn't reopen",
         detail: "Quit it, then open it again.",
         actions: [.init(title: "Quit Echo", event: .quit)]
       )
-      return state
     }
 
     /// Studio open here: every other Mac that opens says Switch; one answered with another key; one offline,
     /// under the pointer.
-    static var panelVisiting: PanelState {
-      var state = panelInUse
+    static let panelVisiting = variant(panelInUse) { state in
       state.person = nil
       state.macs[0].open = "Switch"
       state.macs[1].detail = "Open here"
       state.macs[1].dot = .open
       state.macs[1].open = "Show"
-      state.macs[2] = PanelMac(
-        id: "work",
-        name: "Work MacBook",
-        detail: "Not the Mac you paired",
-        symbol: "laptopcomputer",
-        dot: .caution,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Check…"
-      )
+      state.macs[2].detail = "Not the Mac you paired"
+      state.macs[2].dot = .caution
+      state.macs[2].hint = nil
+      state.macs[2].reach = .open
+      state.macs[2].open = "Check…"
       state.macs[3].detail = "Offline. Wake it, or check Tailscale."
-      return state
     }
   }
 #endif

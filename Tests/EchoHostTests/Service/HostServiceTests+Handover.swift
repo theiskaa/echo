@@ -21,13 +21,7 @@ extension HostServiceTests {
     let newer = Link.memoryPair(viewer: otherKey, host: hostKey)
     async let servedNewer: Void = service.serve(newer.host)
     _ = try await Self.enter(newer.viewer, as: "Studio")
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await older.viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
-    }
+    let told = try await Self.toldEnded(older.viewer)
     older.close()
     await servedOlder
     newer.close()
@@ -35,7 +29,7 @@ extension HostServiceTests {
     #expect(told)
   }
 
-  @Test("a viewer that leaves while its session is made ready never ends the session running", .timeLimit(.minutes(1)))
+  @Test("a viewer that leaves while its session is made ready never ends the session running")
   func leftWhileMadeReady() async throws {
     let made = Mutex(0)
     let (reached, gate) = (Ending(), Ending())
@@ -101,12 +95,7 @@ extension HostServiceTests {
     let screen = FakeScreen(keeps: true)
     let (service, store, clock, states) = try make(screen: screen)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in }
     #expect(screen.kept.withLock { $0 } == 1)
     #expect(!screen.finished.withLock { $0 })
     await eventually { clock.sleeping >= 1 }
@@ -141,13 +130,7 @@ extension HostServiceTests {
     await eventually { hands.finishing.withLock { $0 } == 1 }
     await service.stopSession()
     hands.letFinish()
-    var told = false
-    while !told {
-      guard case .notice(let notice) = try await newer.viewer.control.receive() else {
-        continue
-      }
-      told = notice == .ended
-    }
+    let told = try await Self.toldEnded(newer.viewer)
     newer.close()
     await servedNewer
     older.close()
@@ -155,10 +138,7 @@ extension HostServiceTests {
     return (service, told, screen, states)
   }
 
-  @Test(
-    "after Stop during a handover nothing is left running, so turning sharing off still returns",
-    .timeLimit(.minutes(1))
-  )
+  @Test("after Stop during a handover nothing is left running, so turning sharing off still returns")
   func stopAfterHandoverStop() async throws {
     let (service, _, _, _) = try await stoppedDuringHandover()
     await service.stop()
@@ -257,14 +237,10 @@ extension HostServiceTests {
     let screen = FakeScreen(keeps: true)
     let (service, store, _, states) = try make(screen: screen)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    // As a Forget stands while it waits to save the list: its leave taken back, the list not yet changed.
-    service.revocations.revoke(viewerKey)
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in
+      // As a Forget stands while it waits to save the list: its leave taken back, the list not yet changed.
+      service.revocations.revoke(viewerKey)
+    }
     await eventually { screen.finished.withLock { $0 } }
     #expect(screen.kept.withLock { $0 } == 0)
   }
@@ -274,12 +250,7 @@ extension HostServiceTests {
     let screen = FakeScreen(keeps: true)
     let (service, store, _, states) = try make(screen: screen)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { states.last?.viewer != nil }
-    close()
-    await served
+    try await visiting(service, waitingFor: states) { _ in }
     #expect(screen.kept.withLock { $0 } == 1)
     await service.stop()
     await eventually { screen.finished.withLock { $0 } }

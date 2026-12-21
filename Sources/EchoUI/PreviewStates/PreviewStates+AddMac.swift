@@ -49,9 +49,7 @@
 
     /// The page while no Mac is found, as a look is under way or once it found none: no section.
     static var addMacNone: AddMacPageState {
-      var page = addMacFound
-      page.groups = []
-      return page
+      variant(addMacFound) { $0.groups = [] }
     }
 
     /// The page once a look found Local Network off for Echo.
@@ -71,9 +69,7 @@
     /// A look that found only Macs already paired, once this device has paired: no line about its name, and no Macs
     /// nearby to say.
     static var addMacOnlyPaired: AddMacPageState {
-      var page = addMacNone
-      page.seenAs = nil
-      return page
+      variant(addMacNone) { $0.seenAs = nil }
     }
 
     /// What to do on the Mac and Scan Code, as a device that can scan shows them under the title.
@@ -89,9 +85,7 @@
 
     /// The page with Scan Code under the title.
     static var addMacScan: AddMacPageState {
-      var page = addMacFound
-      page.scan = addMacScanOffer
-      return page
+      variant(addMacFound) { $0.scan = addMacScanOffer }
     }
 
     /// What the page says under its title while the camera can't scan.

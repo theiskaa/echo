@@ -8,38 +8,11 @@ import Testing
 
 @MainActor
 struct ViewerFilesTests {
-  private let display = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-
   private func chrome(_ mode: ViewerMode, control: Notice? = nil) -> ViewerChromeState {
-    var watching = Watching(name: "work")
-    watching.display = display
-    watching.pictureShown = true
-    if let control {
-      watching.note(control)
-    }
-    return ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: .mac),
-        phase: .connected(watching),
-        mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
+    ChromeFacts.window(
+      .connected(.sample(control)),
+      macs: VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: .mac),
+      mode: mode
     )
   }
 

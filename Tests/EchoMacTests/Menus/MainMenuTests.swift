@@ -102,8 +102,8 @@ struct MainMenuTests {
     let menu = MainMenu.make(actions(viewer: { viewer }, zoom: { zooms.append($0) }))
     let settings = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
     settings.contentView = NSView()
-    let plus = try Self.command("+", shift: true, code: 24)
-    let minus = try Self.command("-", shift: false, code: 27)
+    let plus = try NSEvent.command("+", shift: true, code: 24)
+    let minus = try NSEvent.command("-", shift: false, code: 27)
     // As AppKit sends a key with Command: to the key window first, then to the main menu.
     let typed = { (event: NSEvent) in
       settings.performKeyEquivalent(with: event) || menu.performKeyEquivalent(with: event)
@@ -133,7 +133,7 @@ struct MainMenuTests {
     // As App Shortcuts sets ⌘J for it.
     zoomOut.keyEquivalent = "j"
     zoomOut.keyEquivalentModifierMask = .command
-    let remapped = try Self.command("j", shift: false, code: 38)
+    let remapped = try NSEvent.command("j", shift: false, code: 38)
     #expect(!menu.performKeyEquivalent(with: remapped))
     #expect(zooms.isEmpty)
     viewer.controlling = false
@@ -142,22 +142,6 @@ struct MainMenuTests {
   }
 
   // A key typed with Command, and Shift where `shift` says.
-  private static func command(_ key: String, shift: Bool, code: UInt16) throws -> NSEvent {
-    try #require(
-      NSEvent.keyEvent(
-        with: .keyDown,
-        location: .zero,
-        modifierFlags: shift ? [.command, .shift] : [.command],
-        timestamp: .zero,
-        windowNumber: .zero,
-        context: nil,
-        characters: key,
-        charactersIgnoringModifiers: key,
-        isARepeat: false,
-        keyCode: code
-      )
-    )
-  }
 
   @Test("between Fit and 100% neither Fit nor Actual Size is ticked, and at 100% Actual Size is")
   func zoomTicks() throws {

@@ -5,10 +5,6 @@ import Testing
 @testable import EchoMobile
 
 struct KeyRowSwitcherTests {
-  private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
-    try #require(Key(code: code, down: down, modifiers: modifiers))
-  }
-
   // Switch Apps pressed at `time`: ⌘ down and the switcher showing.
   private func holding(at time: Duration = .zero) -> KeyRowPresses {
     var row = KeyRowPresses()

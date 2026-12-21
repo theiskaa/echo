@@ -17,18 +17,7 @@ struct KeyRepeatAskTests {
   private let quick = KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000)
 
   private func session(heard: Recorder<KeyRepeatPace>) -> ViewerSession {
-    ViewerSession(
-      identity: Identity.sample("iPhone"),
-      name: "iPhone",
-      device: .iPhone,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      keyRepeat: { heard.record($0) },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
+    ViewerSession.sample(seal: seal, name: "iPhone", device: .iPhone, keyRepeat: { heard.record($0) })
   }
 
   // The next `count` keys the shared Mac reads, past any other input.
@@ -42,21 +31,6 @@ struct KeyRepeatAskTests {
     return keys
   }
 
-  // The viewer's side of a visit to a Mac it knows: let in, then its session.
-  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
-    _ = try await Admission.enter(
-      link,
-      calling: "work",
-      as: "iPhone",
-      device: .iPhone,
-      knowsMac: true,
-      pause: ManualClock.never
-    ) { _ in
-      true
-    }
-    try await session.run(link, name: "work")
-  }
-
   // The shared Mac's side for a viewer it knows, which may control it: let in, then its session, its key repeat read
   // by `read`, until `ended`.
   private static func serve(
@@ -68,29 +42,7 @@ struct KeyRepeatAskTests {
     _ = try await Admission.admit(link, as: "work", paired: true, approval: known, pause: ManualClock.never)
     var posting = Posting.still
     posting.keyRepeat = read
-    try await HostSession.run(
-      link,
-      capturing: .still,
-      posting: posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in }
-    )
-  }
-
-  // What the viewer sends on the control lane until it answers a clock probe: its reader takes what comes in order, and
-  // asks as it reads a welcome, so by its reply everything before was read and any ask sent.
-  private func heard(on host: Link) async throws -> [ControlMessage] {
-    try await host.control.send(.clockProbe(ClockProbe(id: 9, sent: 1)))
-    var heard: [ControlMessage] = []
-    while true {
-      let message = try await host.control.receive()
-      if case .clockReply(let reply) = message, reply.id == 9 {
-        return heard
-      }
-      heard.append(message)
-    }
+    try await HostSession.run(link, posting: posting, ended: ended)
   }
 
   @Test("a viewer let in by a shared Mac of this build asks once, and hears how a held key repeats there")
@@ -100,7 +52,7 @@ struct KeyRepeatAskTests {
     let session = session(heard: heard)
     let pace = try #require(quick)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? session.visitWork(on: viewer)
     async let shared: Void? = try? Self.serve(host, ended: ended) { pace }
     await eventually { heard.all == [pace] }
     end.yield(.goodbye)
@@ -121,7 +73,7 @@ struct KeyRepeatAskTests {
     )
     let heard = Recorder<KeyRepeatPace>()
     let session = session(heard: heard)
-    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? session.visitWork(on: viewer)
     try await host.welcome(as: "work")
     try await host.control.send(.routes(Routes(firstOf: [])))
     let down = try #require(Key(code: 51, down: true, modifiers: []))
@@ -136,7 +88,7 @@ struct KeyRepeatAskTests {
     // Each read stamped with when it was sent, so only which key and which way are compared.
     #expect(keys.map(\.code) == [51, 51, 51])
     #expect(keys.map(\.down) == [true, true, false])
-    let asks = try await self.heard(on: host)
+    let asks = try await host.saidUntilAnswered()
     #expect(!asks.contains(.keyRepeatWanted(KeyRepeatWanted())))
     close()
     _ = await watching

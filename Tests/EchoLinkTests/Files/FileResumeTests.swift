@@ -10,22 +10,7 @@ import Testing
 // A transfer cut short, then taken up on a new stream: the receiver says where it stands, the sender proves the bytes
 // held are its file's, and what lands is the file whole.
 struct FileResumeTests {
-  private static let pace = FileSending.Pace(
-    piece: { FileData.longest },
-    sent: { _ in 0 },
-    wait: { _ in },
-    now: { .zero },
-    quiet: ManualClock.never
-  )
-  // The receiver here always ends its direction, so the wait for it never has to run out.
-  private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
   private static let size = 1_000_000
-
-  private static func offer(_ walk: FileWalk) throws -> FileOffer {
-    try #require(
-      FileOffer(purpose: .dropped, items: UInt32(walk.items.count), bytes: walk.bytes, name: walk.roots.first ?? "")
-    )
-  }
 
   // A store that counts the bytes written and calls `written` with the count so far after each write.
   private static func counting(_ store: FileStore, _ written: @escaping @Sendable (Int) -> Void) -> FileStore {
@@ -66,17 +51,8 @@ struct FileResumeTests {
     after cut: Int
   ) async throws -> (sent: FileEnd, received: FileArrival) {
     let (viewer, host, close) = SideStream<FileMessage>.memoryPair()
-    let offer = try offer(walk)
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
-      on: viewer,
-      source: source.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: never,
-      progress: { _ in }
-    )
+    let offer = try walk.dropOffer()
+    async let sent = walk.send(.offer(offer), on: viewer, from: source.source)
     guard case .offer(let offered) = try await host.next() else {
       Issue.record("no offer came")
       return (await sent, .failed(.badEntry))
@@ -103,16 +79,7 @@ struct FileResumeTests {
   ) async throws -> (sent: FileEnd, received: FileArrival, written: Int) {
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     try await viewer.send(.resume(FileResume(offer: partial.offer)))
-    async let sent = FileSending.resume(
-      walk,
-      as: FileResume(offer: partial.offer),
-      on: viewer,
-      source: source.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: never,
-      progress: { _ in }
-    )
+    async let sent = walk.send(.resume(FileResume(offer: partial.offer)), on: viewer, from: source.source)
     guard case .resume = try await host.next() else {
       Issue.record("no resume came")
       return (await sent, .failed(.badEntry), 0)
@@ -195,7 +162,7 @@ struct FileResumeTests {
     let (first, cut, _) = SideStream<FileMessage>.memoryPair()
     try await first.send(.entry(walk.items[0].entry))
     try await first.finish()
-    let received = await FileReceiving.receive(try Self.offer(walk), on: cut, into: target.store(at: "/in"))
+    let received = await FileReceiving.receive(try walk.dropOffer(), on: cut, into: target.store(at: "/in"))
     let partial = try Self.partial(received)
     #expect(partial.held == (0, 0))
     source.put(.file(.noise(Self.size + 1), runs: false), at: "/d/a")
@@ -211,7 +178,7 @@ struct FileResumeTests {
     let source = FileTree(["/d": .folder, "/d/a": .file(bytes, runs: false)])
     let target = FileTree()
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let offer = try walk.dropOffer()
     let entry = try #require(walk.items.first?.entry)
     let messages: [FileMessage] = [.entry(entry), .data(try #require(FileData(bytes.prefix(FileData.longest))))]
     let unpacked = FileBlock.bytes(of: messages)
@@ -239,7 +206,7 @@ struct FileResumeTests {
     try await viewer.send(.data(try #require(FileData(Data("abc".utf8)))))
     try await viewer.finish()
     let partial = try Self.partial(
-      await FileReceiving.receive(try Self.offer(walk), on: host, into: target.store(at: "/in"))
+      await FileReceiving.receive(try walk.dropOffer(), on: host, into: target.store(at: "/in"))
     )
     #expect(partial.held == (1, 0))
     let resumed = try await Self.resume(walk, from: source, partial)
@@ -292,16 +259,7 @@ struct FileResumeTests {
     ] {
       let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
       try await host.send(.held(held))
-      let end = await FileSending.resume(
-        walk,
-        as: FileResume(offer: try Self.offer(walk)),
-        on: viewer,
-        source: source.source,
-        pace: Self.pace,
-        cancelling: { _ in },
-        lingering: Self.never,
-        progress: { _ in }
-      )
+      let end = await walk.send(.resume(FileResume(offer: try walk.dropOffer())), on: viewer, from: source.source)
       #expect(end == .failed(.badEntry))
     }
   }
@@ -364,7 +322,7 @@ struct FileResumeTests {
   func firstAnswer() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("abc".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let drop = FileResume(offer: try Self.offer(walk))
+    let drop = FileResume(offer: try walk.dropOffer())
     let copy = FileResume(
       offer: try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 3, name: "a"))
     )
@@ -380,16 +338,7 @@ struct FileResumeTests {
         try await host.send(answer)
       }
       try await host.finish()
-      let end = await FileSending.resume(
-        walk,
-        as: resume,
-        on: viewer,
-        source: source.source,
-        pace: Self.pace,
-        cancelling: { _ in },
-        lingering: Self.never,
-        progress: { _ in }
-      )
+      let end = await walk.send(.resume(resume), on: viewer, from: source.source)
       #expect(end == expected)
     }
   }

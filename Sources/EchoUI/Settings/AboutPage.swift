@@ -37,9 +37,7 @@ struct AboutPage: View {
   #Preview("About, light and dark") {
     LightAndDark {
       AboutPage(state: PreviewStates.settingsAbout) { _ in }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Colors.settingsPane)
+        .sampleColumn()
     }
   }
 #endif

@@ -35,8 +35,7 @@ struct IconChoice: View {
           IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {}
         }
       }
-      .padding(Spacing.l)
-      .background(Colors.groundRecessed)
+      .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

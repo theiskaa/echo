@@ -147,16 +147,7 @@ struct PairCodePresenterTests {
         sharing: true,
         name: "Home",
         macs: [],
-        preferences: PreferenceValues(
-          newMacsControl: true,
-          showStats: false,
-          saveEnergy: true,
-          systemShortcuts: true,
-          zoomsToType: false,
-          checksForUpdates: true,
-          controlShortcut: .standard,
-          asked: []
-        ),
+        preferences: PreferenceValues.standard,
         permissions: [:],
         openAtLogin: false,
         version: ("1.0", "1"),

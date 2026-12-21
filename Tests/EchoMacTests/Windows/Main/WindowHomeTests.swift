@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoTestSupport
 import EchoWire
 import Testing
 
@@ -7,22 +8,8 @@ import Testing
 @MainActor
 struct WindowHomeTests {
   private let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
-  private let display = DisplayInfo(
-    id: 1,
-    name: "D",
-    pixelWidth: 2000,
-    pixelHeight: 1000,
-    pointWidth: 1000,
-    pointHeight: 500
-  )
-  private let wider = DisplayInfo(
-    id: 2,
-    name: "W",
-    pixelWidth: 4000,
-    pixelHeight: 1000,
-    pointWidth: 2000,
-    pointHeight: 500
-  )
+  private let display = DisplayInfo.retina(id: 1, name: "D", width: 1000, height: 500)
+  private let wider = DisplayInfo.retina(id: 2, name: "W", width: 2000, height: 500)
 
   @Test("leaving mid-visit keeps the frame macOS gives back when it already has the Mac's shape")
   func keepsShape() {

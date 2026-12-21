@@ -13,27 +13,25 @@ struct HostSessionRepeatTests {
     "how a held key repeats here goes once the viewer asks, and a change goes at the first key down after all were up"
   )
   func paceSent() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
-    async let session: Void = SessionFixture.run(host, hands: hands)
-    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
-    #expect(try await pace(on: viewer) == .standard)
-    let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
-    hands.repeating.withLock { $0.now = quick }
-    try await viewer.input.send(SessionFixture.fresh(try key(1, down: true)))
-    #expect(try await pace(on: viewer) == quick)
-    // Read again only once every key is up: not for a second key while the first is held.
-    hands.repeating.withLock { $0.now = .off }
-    try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
-    await eventually { hands.posted.withLock { $0.count } == 2 }
-    #expect(hands.repeating.withLock { $0.reads } == 2)
-    for message in [try key(1, down: false), try key(2, down: false), try key(3, down: true)] {
-      try await viewer.input.send(SessionFixture.fresh(message))
+    try await SessionFixture.visit(hands: hands) { viewer in
+      try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
+      #expect(try await pace(on: viewer) == .standard)
+      let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+      hands.repeating.withLock { $0.now = quick }
+      try await viewer.input.send(SessionFixture.fresh(try key(1, down: true)))
+      #expect(try await pace(on: viewer) == quick)
+      // Read again only once every key is up: not for a second key while the first is held.
+      hands.repeating.withLock { $0.now = .off }
+      try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
+      await eventually { hands.posted.withLock { $0.count } == 2 }
+      #expect(hands.repeating.withLock { $0.reads } == 2)
+      for message in [try key(1, down: false), try key(2, down: false), try key(3, down: true)] {
+        try await viewer.input.send(SessionFixture.fresh(message))
+      }
+      #expect(try await pace(on: viewer) == .off)
+      #expect(hands.repeating.withLock { $0.reads } == 3)
     }
-    #expect(try await pace(on: viewer) == .off)
-    #expect(hands.repeating.withLock { $0.reads } == 3)
-    close()
-    _ = await session
   }
 
   @Test("a viewer let to watch only is never told how keys repeat here, and nothing is read for it, though it presses")
@@ -62,29 +60,24 @@ struct HostSessionRepeatTests {
     #expect(hands.posted.withLock { $0 }.isEmpty)
   }
 
-  @Test(
-    "a read that finds the pace unchanged tells the viewer nothing, and the next change still goes",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a read that finds the pace unchanged tells the viewer nothing, and the next change still goes")
   func unchangedSaysNothing() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
-    async let session: Void = SessionFixture.run(host, hands: hands)
-    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
-    #expect(try await pace(on: viewer) == .standard)
-    for message in [try key(1, down: true), try key(1, down: false)] {
-      try await viewer.input.send(SessionFixture.fresh(message))
+    try await SessionFixture.visit(hands: hands) { viewer in
+      try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
+      #expect(try await pace(on: viewer) == .standard)
+      for message in [try key(1, down: true), try key(1, down: false)] {
+        try await viewer.input.send(SessionFixture.fresh(message))
+      }
+      await eventually { hands.repeating.withLock { $0.reads } == 2 }
+      hands.repeating.withLock { $0.now = .off }
+      try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
+      #expect(try await pace(on: viewer) == .off)
+      #expect(hands.repeating.withLock { $0.reads } == 3)
     }
-    await eventually { hands.repeating.withLock { $0.reads } == 2 }
-    hands.repeating.withLock { $0.now = .off }
-    try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
-    #expect(try await pace(on: viewer) == .off)
-    #expect(hands.repeating.withLock { $0.reads } == 3)
-    close()
-    _ = await session
   }
 
-  @Test("a session started with Accessibility on lets go as its first check finds it off", .timeLimit(.minutes(1)))
+  @Test("a session started with Accessibility on lets go as its first check finds it off")
   func firstCheckOff() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
@@ -102,22 +95,11 @@ struct HostSessionRepeatTests {
     _ = await session
   }
 
-  @Test(
-    "a key held as Accessibility went off is forgotten, so after it comes back the next press reads the pace",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a key held as Accessibility went off is forgotten, so after it comes back the next press reads the pace")
   func accessibilityBackRereads() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { _ in await Task.yield() },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void? = try? HostSession.run(host, posting: hands.posting, pause: { _ in await Task.yield() })
     try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     #expect(try await pace(on: viewer) == .standard)
     try await viewer.input.send(SessionFixture.fresh(try key(1, down: true)))
@@ -143,15 +125,7 @@ struct HostSessionRepeatTests {
   func letGoAsControlGoesOff() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { _ in await Task.yield() },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void? = try? HostSession.run(host, posting: hands.posting, pause: { _ in await Task.yield() })
     let down = SessionFixture.fresh(try key(51, down: true))
     try await viewer.input.send(down)
     await eventually { hands.posted.withLock { $0 } == [down] }
@@ -168,28 +142,25 @@ struct HostSessionRepeatTests {
     _ = await session
   }
 
-  @Test("Caps Lock on is not a key held, so the first press after it still reads the pace", .timeLimit(.minutes(1)))
+  @Test("Caps Lock on is not a key held, so the first press after it still reads the pace")
   func capsLockNotHeld() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
-    async let session: Void = SessionFixture.run(host, hands: hands)
-    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
-    #expect(try await pace(on: viewer) == .standard)
-    let capsLock = try #require(Key(code: 57, down: true, modifiers: .capsLock))
-    for message in [capsLock, try key(1, down: true), try key(1, down: false)] {
-      try await viewer.input.send(SessionFixture.fresh(message))
+    try await SessionFixture.visit(hands: hands) { viewer in
+      try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
+      #expect(try await pace(on: viewer) == .standard)
+      let capsLock = try #require(Key(code: 57, down: true, modifiers: .capsLock))
+      for message in [capsLock, try key(1, down: true), try key(1, down: false)] {
+        try await viewer.input.send(SessionFixture.fresh(message))
+      }
+      await eventually { hands.repeating.withLock { $0.reads } == 2 }
+      hands.repeating.withLock { $0.now = .off }
+      try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
+      #expect(try await pace(on: viewer) == .off)
     }
-    await eventually { hands.repeating.withLock { $0.reads } == 2 }
-    hands.repeating.withLock { $0.now = .off }
-    try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
-    #expect(try await pace(on: viewer) == .off)
-    close()
-    _ = await session
   }
 
   @Test(
-    "the screen locking lets go of the keys held here, and a key sent while locked counts as none, so the first press after it unlocks reads the pace",
-    .timeLimit(.minutes(1))
+    "the screen locking lets go of the keys held here, and a key sent while locked counts as none, so the first press after it unlocks reads the pace"
   )
   func lockForgetsHeld() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

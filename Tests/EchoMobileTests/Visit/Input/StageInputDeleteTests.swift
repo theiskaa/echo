@@ -11,6 +11,7 @@ import Testing
 /// The on-screen keyboard's Delete held, as one held Delete on the Mac.
 @MainActor
 struct StageInputDeleteTests {
+  private let clock = ManualClock()
   // `UIKeyModifierFlags`' bits, and HID usages, as UIKit gives them.
   private let shift = 1 << 17
   private let option = 1 << 19
@@ -32,7 +33,6 @@ struct StageInputDeleteTests {
 
   @Test("a held Delete comes up once its wait passes with no call, and nothing here repeats it meanwhile")
   func deleteEndsAfterTheWait() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.typeDelete()
     await eventually { clock.sleeping == 1 }
@@ -46,7 +46,6 @@ struct StageInputDeleteTests {
 
   @Test("a held Delete's wait counts from its call, however late the wait itself begins")
   func waitCountsFromTheCall() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.typeDelete()
     clock.advance(by: DeleteRun.firstWait - .milliseconds(1))
@@ -58,7 +57,6 @@ struct StageInputDeleteTests {
 
   @Test("control stopping ends a held Delete by its let go, and no up of it comes after")
   func letGoEndsDelete() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.typeDelete()
     input.draw(.studio(.watching))
@@ -87,7 +85,6 @@ struct StageInputDeleteTests {
 
   @Test("a modifier held once goes with one Delete alone, its whole press; the calls after it are plain Deletes")
   func onceGoesWithOneDelete() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.toggleKeyboard()
     input.tapRow(.option)
@@ -167,7 +164,6 @@ struct StageInputDeleteTests {
 
   @Test("a call while the row's Delete is held and repeating leaves its repeats going, timed from its own down")
   func rowRepeatGoesOn() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.row(.press(.delete), at: .zero)
     await eventually { clock.sleeping == 1 }
@@ -250,7 +246,6 @@ struct StageInputDeleteTests {
 
   @Test("held 2 s past all typed here, the keyboard's Delete goes one press a call and one up after the last")
   func heldTwoSecondsPastTheTail() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.type("hi")
     let before = sent.all.count
@@ -279,7 +274,6 @@ struct StageInputDeleteTests {
 
   @Test("the row's Delete held 2 s goes down once, repeats at the Mac's pace, and comes up once at the lift")
   func rowDeleteHeldTwoSeconds() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     let pace = KeyRepeatPace.standard
     input.row(.press(.delete), at: .zero)

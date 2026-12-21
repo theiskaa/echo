@@ -53,17 +53,15 @@ extension HostServiceTests {
     let held = HeldTailnet([answer], heldFrom: 2)
     let (service, store, _, _) = try make(tailnet: held.tailnet)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
-    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    await eventually { held.asked == 2 }
-    await service.stopSession()
-    held.letGo()
-    await settle()
-    close()
-    await served
+    let viewer = try await visiting(service) { viewer in
+      try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+      try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+      await eventually { held.asked == 2 }
+      await service.stopSession()
+      held.letGo()
+      await settle()
+      return viewer
+    }
     let heard = await Self.rest(of: viewer)
     #expect(!heard.contains(where: Self.isMacs))
   }
@@ -74,17 +72,15 @@ extension HostServiceTests {
     let held = HeldTailnet([answer], heldFrom: 2)
     let (service, store, _, _) = try make(tailnet: held.tailnet)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
-    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    await eventually { held.asked == 2 }
-    try await service.stopAllowing(viewerKey)
-    held.letGo()
-    await settle()
-    close()
-    await served
+    let viewer = try await visiting(service) { viewer in
+      try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+      try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+      await eventually { held.asked == 2 }
+      try await service.stopAllowing(viewerKey)
+      held.letGo()
+      await settle()
+      return viewer
+    }
     let heard = await Self.rest(of: viewer)
     #expect(!heard.contains(where: Self.isMacs))
   }
@@ -95,19 +91,17 @@ extension HostServiceTests {
     let held = HeldTailnet([answer], heldFrom: 2)
     let (service, store, _, _) = try make(tailnet: held.tailnet)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
-    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    await eventually { held.asked == 2 }
-    try await store.stopAllowing(viewerKey)
-    held.letGo()
-    // Time for the answer to reach the session and be sent, were it to be, before the session ends.
-    await settle()
-    await service.endSession()
-    close()
-    await served
+    let viewer = try await visiting(service) { viewer in
+      try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+      try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+      await eventually { held.asked == 2 }
+      try await store.stopAllowing(viewerKey)
+      held.letGo()
+      // Time for the answer to reach the session and be sent, were it to be, before the session ends.
+      await settle()
+      await service.endSession()
+      return viewer
+    }
     let heard = await Self.rest(of: viewer)
     #expect(!heard.contains(where: Self.isMacs))
   }
@@ -120,15 +114,13 @@ extension HostServiceTests {
     let held = HeldTailnet([first, second])
     let (service, store, _, _) = try make(tailnet: held.tailnet)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: [route])) }
-    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    let told = try await Self.read(viewer, until: Self.isMacs)
-    await service.endSession()
-    close()
-    await served
+    let told = try await visiting(service) { viewer in
+      try await Self.read(viewer) { $0 == .routes(Routes(firstOf: [route])) }
+      try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+      let told = try await Self.read(viewer, until: Self.isMacs)
+      await service.endSession()
+      return told
+    }
     #expect(told == .tailnetMacs(TailnetMacs(firstOf: second.macs)))
     #expect(held.asked == 2)
   }
@@ -192,13 +184,10 @@ extension HostServiceTests {
     first.close()
     await firstServed
     // Let in while the first session's ask is still under way, so it waits that ask out for one of its own.
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await settle()
-    await service.endSession()
-    close()
-    await served
+    try await visiting(service) { _ in
+      await settle()
+      await service.endSession()
+    }
     held.letGo()
     await settle()
     #expect(held.asked == 1)

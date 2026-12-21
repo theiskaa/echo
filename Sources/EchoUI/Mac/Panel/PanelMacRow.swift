@@ -51,8 +51,7 @@ struct PanelMacRow: View {
       PanelMacRow(mac: PreviewStates.macs[0], isHighlighted: true, isPointed: false, hover: { _ in }) {}
       PanelMacRow(mac: PreviewStates.macs[3], isHighlighted: false, isPointed: true, hover: { _ in }) {}
     }
-    .frame(width: PanelLayout.width)
-    .padding()
+    .samplePanelRow()
   }
 
   #Preview("Open here, Switch, and the caution, dark") {
@@ -61,8 +60,7 @@ struct PanelMacRow: View {
         PanelMacRow(mac: mac, isHighlighted: mac.id == "work", isPointed: false, hover: { _ in }) {}
       }
     }
-    .frame(width: PanelLayout.width)
-    .padding()
+    .samplePanelRow()
     .preferredColorScheme(.dark)
   }
 #endif

@@ -141,124 +141,83 @@ public struct CornerCard: View {
 }
 
 #if DEBUG
-  #Preview("Sending one file, light") {
-    CornerCard(state: PreviewStates.sendingOne, primary: {}, cancel: {})
+  @MainActor private func transferCard(_ state: CornerCardState) -> some View {
+    CornerCard(state: state, primary: {}, cancel: {})
       .frame(maxWidth: CornerCardLayout.width)
       .padding()
       .background(.teal)
+  }
+
+  #Preview("Sending one file, light") {
+    transferCard(PreviewStates.sendingOne)
       .preferredColorScheme(.light)
   }
 
   #Preview("Sending one file, dark") {
-    CornerCard(state: PreviewStates.sendingOne, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.sendingOne)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Sending several, one more waiting") {
-    CornerCard(state: PreviewStates.sendingSeveral, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.sendingSeveral)
   }
 
   #Preview("Getting promised files") {
-    CornerCard(state: PreviewStates.gettingPromised, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.gettingPromised)
   }
 
   #Preview("Dropped where it was let go, light") {
-    CornerCard(state: PreviewStates.droppedThere, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.droppedThere)
       .preferredColorScheme(.light)
   }
 
   #Preview("Dropped where it was let go, dark") {
-    CornerCard(state: PreviewStates.droppedThere, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.droppedThere)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Saved into the folder there, links left out") {
-    CornerCard(state: PreviewStates.savedThere, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.savedThere)
   }
 
   #Preview("Shown in Finder there") {
-    CornerCard(state: PreviewStates.shownThere, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.shownThere)
   }
 
   #Preview("A paste on its way") {
-    CornerCard(state: PreviewStates.pasteSending, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.pasteSending)
   }
 
   #Preview("Pasted there, light") {
-    CornerCard(state: PreviewStates.pastedThere, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.pastedThere)
       .preferredColorScheme(.light)
   }
 
   #Preview("Pasted there, dark") {
-    CornerCard(state: PreviewStates.pastedThere, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.pastedThere)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Over what comes by itself: Bring, light") {
-    CornerCard(state: PreviewStates.offeredToBring, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.offeredToBring)
       .preferredColorScheme(.light)
   }
 
   #Preview("Over what comes by itself: Bring, dark") {
-    CornerCard(state: PreviewStates.offeredToBring, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.offeredToBring)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Getting a copy from the other Mac") {
-    CornerCard(state: PreviewStates.gettingCopy, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.gettingCopy)
   }
 
   #Preview("Copied from the other Mac") {
-    CornerCard(state: PreviewStates.copiedFrom, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.copiedFrom)
   }
 
   #Preview("Not sent") {
-    CornerCard(state: PreviewStates.transferFailed, primary: {}, cancel: {})
-      .frame(maxWidth: CornerCardLayout.width)
-      .padding()
-      .background(.teal)
+    transferCard(PreviewStates.transferFailed)
   }
 
   #Preview("Updating: every step, light and dark") {

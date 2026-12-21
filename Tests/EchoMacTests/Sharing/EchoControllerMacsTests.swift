@@ -1,6 +1,5 @@
 import EchoFront
 import EchoFrontTestSupport
-import EchoHost
 import EchoLink
 import EchoTestSupport
 import Foundation
@@ -16,33 +15,12 @@ struct EchoControllerMacsTests {
 
   // Echo with a key and these Macs paired, its preferences the test's, not sharing.
   private func keyed(_ paired: [PairedMac], _ preferences: Preferences) async throws -> EchoController {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let identity = Identity.sample("home")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     for mac in paired {
       try await store.remember(mac)
     }
-    return EchoController(
-      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
-      tailnet: Tailnet { [] },
-      nearby: Nearby { [] },
-      preferences: preferences,
-      hidden: HiddenWindows(),
-      makeViewer: { thisMac, onChange in
-        ViewerController(
-          thisMac: thisMac,
-          preferences: preferences,
-          pane: .bare(preferences),
-          signals: .coolMac,
-          asks: ViewerAsks(present: {}, download: {}, changed: onChange)
-        )
-      },
-      folders: DropFolders(
-        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
-        sent: folder.appending(path: "Sent", directoryHint: .isDirectory)
-      )
-    )
+    return EchoController.keyed(store, preferences: preferences, identity: identity)
   }
 
   @Test("a read of the paired list gives a Mac the name chosen at its address before it paired, by its key")

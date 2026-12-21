@@ -17,22 +17,8 @@ final class PicturePaneTypingTests {
   private let clock = ManualClock()
   private let window = KeyWindow()
   // A 5K display: at Fit in the pane its 13-point text shows at about 5 points.
-  let display = DisplayInfo(
-    id: 1,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
-  private let other = DisplayInfo(
-    id: 2,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  let display = DisplayInfo.retina(id: 1, name: "Studio Display", width: 2560, height: 1440)
+  private let other = DisplayInfo.retina(id: 2, name: "Built-in Retina Display", width: 1512, height: 982)
   // What the pane asked the visit for, Fit or 100%, what it kept for the next picture, and whether it wanted focus, in
   // turn; and whether the visit refuses a change of scale, as while it reconnects.
   var scales: [ViewerScale] = []
@@ -101,24 +87,6 @@ final class PicturePaneTypingTests {
     return chrome
   }
 
-  // A field whose caret stands at a place, `height` tall, all as shares of the display.
-  func field(at x: Double, _ y: Double, height: Double = 0.02, turn: UInt8 = 0) throws -> Focus {
-    let caret = try #require(
-      Region(x: Pointer.position(x), y: Pointer.position(y), width: 20, height: Pointer.position(height))
-    )
-    return Focus(window: nil, caret: caret, field: .text, turn: turn)
-  }
-
-  func box(_ focus: Focus) throws -> CGRect {
-    let caret = try #require(focus.caret)
-    return CGRect(
-      x: Pointer.share(caret.x),
-      y: Pointer.share(caret.y),
-      width: Pointer.share(caret.width),
-      height: Pointer.share(caret.height)
-    )
-  }
-
   // The pane controlling at Fit with Zoom to Type on, zoomed to type by a key.
   private func zoomedToType() -> PicturePane {
     let pane = pane()
@@ -135,9 +103,9 @@ final class PicturePaneTypingTests {
     pane.apply(controlling)
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds
-    let far = try field(at: 0.9, 0.9)
+    let far = try Focus.field(at: 0.9, 0.9)
     let expected = try #require(
-      CaretClip.origin(keeping: try box(far), shown: before, picture: pane.picture.frame.size)
+      CaretClip.origin(keeping: try far.caretBox(), shown: before, picture: pane.picture.frame.size)
     )
     pane.input.typed()
     pane.heard(far)
@@ -151,7 +119,7 @@ final class PicturePaneTypingTests {
     pane.apply(controlling)
     pane.show(scale: .actual)
     pane.input.typed()
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     #expect(pane.caretScroll.target != nil)
   }
 
@@ -166,7 +134,7 @@ final class PicturePaneTypingTests {
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds.origin
     pane.input.typed()
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     places = true
     pane.apply(controlling)
     #expect(pane.scroller.contentView.bounds.origin == before)
@@ -182,14 +150,14 @@ final class PicturePaneTypingTests {
     pane.apply(controlling)
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds
-    let far = try field(at: 0.9, 0.9)
+    let far = try Focus.field(at: 0.9, 0.9)
     pane.input.typed()
     pane.heard(far)
     #expect(pane.scroller.contentView.bounds.origin == before.origin)
     places = true
     pane.apply(controlling)
     let expected = try #require(
-      CaretClip.origin(keeping: try box(far), shown: before, picture: pane.picture.frame.size)
+      CaretClip.origin(keeping: try far.caretBox(), shown: before, picture: pane.picture.frame.size)
     )
     #expect(pane.scroller.contentView.bounds.origin == expected)
   }
@@ -205,7 +173,7 @@ final class PicturePaneTypingTests {
     window.key = false
     pane.route()
     #expect(focusWanted == [true, false])
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     #expect(pane.typing.caret == nil)
     window.key = true
     pane.route()
@@ -246,7 +214,7 @@ final class PicturePaneTypingTests {
     defer { pane.end() }
     pane.zoomsToType = true
     pane.apply(controlling)
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     pane.input.typed()
     #expect(scales == [.actual])
     #expect(pane.scale == .actual)
@@ -268,10 +236,10 @@ final class PicturePaneTypingTests {
     defer { pane.end() }
     pane.zoomsToType = true
     pane.apply(controlling)
-    let small = try field(at: 0.5, 0.5, height: 12 / Double(display.pointHeight))
+    let small = try Focus.field(at: 0.5, 0.5, height: 12 / Double(display.pointHeight))
     pane.heard(small)
     pane.input.typed()
-    let caret = try box(small).height * CGFloat(display.pointHeight)
+    let caret = try small.caretBox().height * CGFloat(display.pointHeight)
     #expect(scales == [.actual])
     #expect(pane.zooms.zoom == .zoomed(TypingZoom.lineCaret / caret))
   }
@@ -283,7 +251,7 @@ final class PicturePaneTypingTests {
     #expect(await pane.started(StreamStarted(generation: 1, display: display.id, width: 1280, height: 720)))
     pane.zoomsToType = true
     pane.apply(controlling)
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     pane.input.typed()
     #expect(scales == [.actual])
     guard case .settling(_, _, _, .typing) = pane.zooms.phase else {
@@ -313,7 +281,7 @@ final class PicturePaneTypingTests {
     let pane = pane()
     defer { pane.end() }
     pane.apply(controlling)
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     pane.input.typed()
     #expect(scales.isEmpty)
     #expect(pane.scale == .fit)
@@ -379,7 +347,7 @@ final class PicturePaneTypingTests {
   func otherDisplay() throws {
     let pane = zoomedToType()
     defer { pane.end() }
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     #expect(pane.typing.caret != nil)
     pane.show(display: other)
     #expect(pane.typing.caret == nil)
@@ -393,14 +361,14 @@ final class PicturePaneTypingTests {
     defer { pane.end() }
     pane.apply(controlling)
     pane.show(scale: .actual)
-    let far = try field(at: 0.9, 0.9)
+    let far = try Focus.field(at: 0.9, 0.9)
     pane.input.typed()
     pane.heard(far)
     pane.show(display: other)
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds
     let expected = try #require(
-      CaretClip.origin(keeping: try box(far), shown: before, picture: pane.picture.frame.size)
+      CaretClip.origin(keeping: try far.caretBox(), shown: before, picture: pane.picture.frame.size)
     )
     pane.input.typed()
     pane.heard(far)
@@ -439,14 +407,14 @@ final class PicturePaneTypingTests {
     pane.apply(controlling)
     pane.show(scale: .actual)
     pane.input.typed()
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     #expect(pane.caretScroll.target != nil)
     let wheel = try #require(
       CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0)
     )
     pane.picture.scrollWheel(with: try #require(NSEvent(cgEvent: wheel)))
     #expect(pane.caretScroll.target == nil)
-    pane.heard(try field(at: 0.1, 0.9))
+    pane.heard(try Focus.field(at: 0.1, 0.9))
     #expect(pane.caretScroll.target == nil)
   }
 
@@ -471,14 +439,14 @@ final class PicturePaneTypingTests {
     defer { pane.end() }
     pane.apply(controlling)
     pane.show(scale: .actual)
-    let far = try field(at: 0.9, 0.9)
+    let far = try Focus.field(at: 0.9, 0.9)
     pane.input.typed()
     pane.heard(far)
     let wide = try #require(pane.caretScroll.target)
     pane.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
     pane.layoutSubtreeIfNeeded()
     let shown = pane.scroller.contentView.bounds
-    let caret = try box(far)
+    let caret = try far.caretBox()
     let expected = try #require(
       CaretClip.origin(keeping: caret, after: caret, shown: shown, picture: pane.picture.frame.size)
     )
@@ -492,14 +460,14 @@ final class PicturePaneTypingTests {
     defer { pane.end() }
     pane.apply(controlling)
     pane.show(scale: .actual)
-    let far = try field(at: 0.9, 0.9)
+    let far = try Focus.field(at: 0.9, 0.9)
     pane.input.typed()
     pane.heard(far)
     let size = pane.picture.frame.size
     pane.picture.frame.size = CGSize(width: size.width * 2, height: size.height * 2)
     pane.viewDidChangeBackingProperties()
     #expect(pane.picture.frame.size == size)
-    let caret = try box(far)
+    let caret = try far.caretBox()
     let shown = pane.scroller.contentView.bounds
     let place = CGPoint(x: caret.midX * size.width, y: (1 - caret.midY) * size.height)
     #expect(shown.contains(place))
@@ -512,12 +480,12 @@ final class PicturePaneTypingTests {
     pane.apply(controlling)
     pane.show(scale: .actual)
     pane.input.typed()
-    pane.heard(try field(at: 0.9, 0.9))
+    pane.heard(try Focus.field(at: 0.9, 0.9))
     #expect(pane.caretScroll.target != nil)
     pane.apply(watching)
     #expect(pane.caretScroll.target == nil)
     pane.apply(controlling)
-    pane.heard(try field(at: 0.1, 0.9))
+    pane.heard(try Focus.field(at: 0.1, 0.9))
     #expect(pane.caretScroll.target == nil)
   }
 }

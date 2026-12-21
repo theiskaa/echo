@@ -27,16 +27,12 @@ struct MacsPage: View {
 #if DEBUG
   #Preview("Each list, with Macs") {
     MacsPage(state: PreviewStates.settingsMacs) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
   }
 
   #Preview("Each list empty, dark") {
     MacsPage(state: PreviewStates.settingsNoMacs) { _ in }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.settingsPane)
+      .sampleColumn()
       .preferredColorScheme(.dark)
   }
 #endif

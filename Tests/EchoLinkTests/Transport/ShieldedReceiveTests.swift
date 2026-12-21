@@ -4,8 +4,9 @@ import Testing
 
 @testable import EchoLink
 
+@Suite(.timeLimit(.minutes(1)))
 struct ShieldedReceiveTests {
-  @Test("a cancelled caller returns at once, while its receive runs on", .timeLimit(.minutes(1)))
+  @Test("a cancelled caller returns at once, while its receive runs on")
   func callerReturns() async {
     let stream = FakeStream()
     let shield = Self.shield()
@@ -21,10 +22,7 @@ struct ShieldedReceiveTests {
     #expect(stream.cancels == 0)
   }
 
-  @Test(
-    "a receive given up on is never cancelled, so nothing can cut into a connection Network is ending",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a receive given up on is never cancelled, so nothing can cut into a connection Network is ending")
   func neverCut() async {
     let stream = FakeStream()
     await Self.giveUp(on: stream, with: Self.shield())
@@ -35,10 +33,7 @@ struct ShieldedReceiveTests {
     #expect(stream.cancels == 0)
   }
 
-  @Test(
-    "a chunk that comes after its reader gave up is read, and the stream is read and dropped to its end",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a chunk that comes after its reader gave up is read, and the stream is read and dropped to its end")
   func lateChunkDrained() async {
     let stream = FakeStream()
     await Self.giveUp(on: stream, with: Self.shield())
@@ -53,7 +48,7 @@ struct ShieldedReceiveTests {
     #expect(stream.cancels == 0)
   }
 
-  @Test("a receive given up on that then fails reads its stream no more", .timeLimit(.minutes(1)))
+  @Test("a receive given up on that then fails reads its stream no more")
   func failedStops() async {
     let stream = FakeStream()
     await Self.giveUp(on: stream, with: Self.shield())
@@ -63,7 +58,7 @@ struct ShieldedReceiveTests {
     #expect(!stream.isWaiting)
   }
 
-  @Test("a stream whose reader gave up is read by no one else", .timeLimit(.minutes(1)))
+  @Test("a stream whose reader gave up is read by no one else")
   func oneReader() async throws {
     let stream = FakeStream()
     let shield = Self.shield()
@@ -81,10 +76,7 @@ struct ShieldedReceiveTests {
     #expect(try await reading.value == false)
   }
 
-  @Test(
-    "a stream read to its end after its reader gave up weighs while that lasts, and nothing once it ended",
-    .timeLimit(.minutes(1))
-  )
+  @Test("a stream read to its end after its reader gave up weighs while that lasts, and nothing once it ended")
   func weighed() async {
     let kept = KeptParts(most: .max, forGood: true)
     let stream = FakeStream()
@@ -98,7 +90,7 @@ struct ShieldedReceiveTests {
     #expect(full.filled.hasEnded)
   }
 
-  @Test("a caller cancelled before it asks starts no receive", .timeLimit(.minutes(1)))
+  @Test("a caller cancelled before it asks starts no receive")
   func cancelledFirst() async {
     let stream = FakeStream()
     let shield = Self.shield()
@@ -113,7 +105,7 @@ struct ShieldedReceiveTests {
     #expect(stream.receives == 0)
   }
 
-  @Test("what a receive hands back, or its failure as closed, reaches the caller", .timeLimit(.minutes(1)))
+  @Test("what a receive hands back, or its failure as closed, reaches the caller")
   func answers() async throws {
     let shield = Self.shield()
     let stream = FakeStream()
@@ -134,7 +126,7 @@ struct ShieldedReceiveTests {
     }
   }
 
-  @Test("a plain receive is cancelled with its caller, as Network's own is", .timeLimit(.minutes(1)))
+  @Test("a plain receive is cancelled with its caller, as Network's own is")
   func plain() async {
     let stream = FakeStream()
     let caller = Task {

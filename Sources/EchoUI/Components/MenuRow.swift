@@ -51,9 +51,7 @@ struct MenuRow: View {
       FormGroup(look: .sheet) {
         MenuRow(row: PreviewStates.mobileSettings.keyboard.showKeys) { _ in }
       }
-      .padding(SettingsLayout.columnInset)
-      .frame(width: SettingsLayout.column)
-      .background(Colors.page)
+      .sampleColumn(on: Colors.page)
     }
   }
 #endif

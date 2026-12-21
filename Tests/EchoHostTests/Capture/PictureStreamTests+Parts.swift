@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoLink
 import EchoWire
 import Testing
 
@@ -15,13 +16,19 @@ extension PictureStreamTests {
     )
   }
 
+  private func startedOnLeft() async throws -> (Picture, FrameQueue<EncodedFrame>.Iterator, Viewport) {
+    let (left, right) = try parts()
+    let (picture, attached) = try await streams.started(for: left, hiding: hidden)
+    var frames = attached
+    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    return (picture, frames, right)
+  }
+
   @Test("another part of the same size goes on with the converter and encoder running, from a key frame of its own")
   func samePartSize() async throws {
     let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
+    let (picture, attached) = try await streams.started(for: left, hiding: hidden)
+    var frames = attached
     #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames)?.isKey == true)
     #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames)?.isKey == false)
     let started = try await picture.start(for: right)
@@ -40,10 +47,7 @@ extension PictureStreamTests {
     let picture = streams.picture(hiding: hidden)
     let resized = { [streams] in
       streams.asked.count { event in
-        guard case .resized = event else {
-          return false
-        }
-        return true
+        if case .resized = event { true } else { false }
       }
     }
     _ = try await picture.start(for: left)
@@ -57,12 +61,8 @@ extension PictureStreamTests {
 
   @Test("a picture shown before the stream took another part of the same size never goes as that part's first")
   func latePicture() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     streams.hold(.resize)
     async let moved = picture.start(for: right)
     let resize = try #require(await streams.waiting(.resize))
@@ -79,12 +79,8 @@ extension PictureStreamTests {
 
   @Test("a still screen that brings no picture of another part of the same size gets one taken afresh, as its first")
   func stillPart() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     _ = try await picture.start(for: right)
     let wait = try #require(await streams.sleeping(Picture.freshWithin))
     wait.open()
@@ -97,12 +93,8 @@ extension PictureStreamTests {
 
   @Test("a picture taken afresh for a part waits for a window being left out, and is taken with it left out")
   func freshLeavesOut() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     _ = try await picture.start(for: right)
     let wait = try #require(await streams.sleeping(Picture.freshWithin))
     streams.hold(.hide)
@@ -127,12 +119,8 @@ extension PictureStreamTests {
 
   @Test("a picture taken afresh while a window came to be left out never goes, and one is taken again with it left out")
   func freshTakenAgain() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     _ = try await picture.start(for: right)
     streams.hold(.snapshot)
     try #require(await streams.sleeping(Picture.freshWithin))
@@ -153,12 +141,8 @@ extension PictureStreamTests {
 
   @Test("a picture of a part before, on its way as the stream changes size to another, never goes as that part's first")
   func latePictureAcrossSizes() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     _ = try await picture.start(for: viewport)
     #expect(await streams.frame(of: picture, from: 1, on: &frames) != nil)
     streams.now.withLock { $0 = 6 }
@@ -178,12 +162,8 @@ extension PictureStreamTests {
 
   @Test("a first frame of another part that the encoder made to need the part before never goes, as that is gone")
   func reusedEncoderKey() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     _ = try await picture.start(for: right)
     streams.hold(.encode)
     streams.makesKeyFrames.withLock { $0 = false }
@@ -201,12 +181,8 @@ extension PictureStreamTests {
 
   @Test("another part's first encode waits for the one still out on the encoder they share")
   func oneEncodeOut() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     streams.hold(.encode)
     await streams.capture(from: 1, width: 32, height: 24)
     let out = try #require(await streams.waiting(.encode))
@@ -223,12 +199,7 @@ extension PictureStreamTests {
 
   @Test("an encoder that keeps failing is made again, however often the stream moves to another part meanwhile")
   func failuresCarry() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, _, right) = try await startedOnLeft()
     streams.hold(.encode)
     streams.failedEncodes.withLock { $0 = 100 }
     await streams.capture(from: 1, width: 32, height: 24)
@@ -250,12 +221,8 @@ extension PictureStreamTests {
 
   @Test("a picture shown before the one taken afresh for a part, and come after it, never goes")
   func olderAfterFresh() async throws {
-    let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
-    #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
+    let (picture, attached, right) = try await startedOnLeft()
+    var frames = attached
     streams.now.withLock { $0 = 10 }
     _ = try await picture.start(for: right)
     streams.now.withLock { $0 = 70 }
@@ -273,10 +240,8 @@ extension PictureStreamTests {
   @Test("a filter update still out for the display before keeps no picture from being taken afresh for this one")
   func freshPastOldUpdate() async throws {
     let (left, right) = try parts()
-    let picture = streams.picture(hiding: hidden)
-    let ends = picture.attach()
-    var frames = ends.frames.makeAsyncIterator()
-    _ = try await picture.start(for: left)
+    let (picture, attached) = try await streams.started(for: left, hiding: hidden)
+    var frames = attached
     #expect(await streams.frame(of: picture, from: 1, width: 32, height: 24, on: &frames) != nil)
     streams.hold(.list)
     hidden.hide(7)

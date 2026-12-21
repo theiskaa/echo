@@ -141,8 +141,7 @@ struct MessageTail: View {
             .frame(width: ViewerLayout.messageWidth)
         }
       }
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

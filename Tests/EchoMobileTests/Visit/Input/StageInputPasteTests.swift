@@ -46,19 +46,14 @@ final class StageInputPasteTests {
   // A clipboard holding one copy of the types given, whose picture is `png` and whose items are `handed`.
   private func copied(_ types: [String], handed: [HandedItem] = []) -> Pasteboard {
     let png = png
-    return Pasteboard(
-      changeCount: { 1 },
-      isPrivate: { false },
-      hasText: { false },
-      items: { 1 },
-      text: { nil },
-      put: { _ in },
-      hasPicture: { true },
-      putPicture: { _ in false },
-      types: { [types] },
-      picture: { png },
-      handed: { handed }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { 1 }
+    pasteboard.items = { 1 }
+    pasteboard.hasPicture = { true }
+    pasteboard.types = { [types] }
+    pasteboard.picture = { png }
+    pasteboard.handed = { handed }
+    return pasteboard
   }
 
   @Test("a ⌘V of a picture copied here sends it once, and no V; a ⌘V after it pastes what the Mac holds")

@@ -16,16 +16,7 @@ extension FileRepliesTests {
     let (held, _) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([], leading: 1, held: held, sent: sent, bytes: Recorder(), finishes: finishes)
     let cancels = Recorder<@Sendable () -> Void>()
-    async let end = FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: cancels.record,
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    async let end = walk.send(.offer(offer), on: stream, from: Self.small.source, cancelling: cancels.record)
     await eventually { sent.all == [.offer(offer)] }
     let cancel = try #require(cancels.last)
     cancel()
@@ -41,16 +32,7 @@ extension FileRepliesTests {
     let sent = Recorder<FileMessage>()
     let (held, _) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([], leading: 1, held: held, sent: sent, bytes: Recorder(), finishes: Recorder())
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: { $0() },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    let end = await walk.send(.offer(offer), on: stream, from: Self.small.source, cancelling: { $0() })
     #expect(end == .failed(.cancelled))
     #expect(sent.all.isEmpty)
   }
@@ -61,18 +43,9 @@ extension FileRepliesTests {
     let sent = Recorder<FileMessage>()
     let (held, _) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([], leading: 1, held: held, sent: sent, bytes: Recorder(), finishes: Recorder())
-    var pace = Self.pace
+    var pace = SideStream<FileMessage>.unpaced()
     pace.cancelled = { true }
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: Self.small.source,
-      pace: pace,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
+    let end = await walk.send(.offer(offer), on: stream, from: Self.small.source, pace: pace)
     #expect(end == .failed(.cancelled))
     #expect(sent.all.isEmpty)
   }
@@ -94,15 +67,11 @@ extension FileRepliesTests {
       finishes: finishes
     )
     let cancels = Recorder<@Sendable () -> Void>()
-    async let end = FileSending.resume(
-      walk,
-      as: FileResume(offer: offer),
+    async let end = walk.send(
+      .resume(FileResume(offer: offer)),
       on: stream,
-      source: Self.small.source,
-      pace: Self.pace,
-      cancelling: cancels.record,
-      lingering: Self.never,
-      progress: { _ in }
+      from: Self.small.source,
+      cancelling: cancels.record
     )
     await eventually { !reading.all.isEmpty }
     #expect(sent.all.isEmpty)
@@ -222,27 +191,7 @@ extension FileRepliesTests {
     source: FileTree = small,
     cancelling: (@escaping @Sendable () -> Void) -> Void = { _ in }
   ) async -> FileEnd {
-    guard resumed else {
-      return await FileSending.send(
-        walk,
-        as: offer,
-        on: stream,
-        source: source.source,
-        pace: pace,
-        cancelling: cancelling,
-        lingering: {},
-        progress: { _ in }
-      )
-    }
-    return await FileSending.resume(
-      walk,
-      as: FileResume(offer: offer),
-      on: stream,
-      source: source.source,
-      pace: pace,
-      cancelling: cancelling,
-      lingering: {},
-      progress: { _ in }
-    )
+    let opening: FileSending.Opening = resumed ? .resume(FileResume(offer: offer)) : .offer(offer)
+    return await walk.send(opening, on: stream, from: source.source, cancelling: cancelling, lingering: {})
   }
 }

@@ -58,9 +58,7 @@ struct SidebarRow<Content: View>: View {
           Text(String("Office"))
         }
       }
-      .padding(MainLayout.sidebarInset)
-      .frame(width: MainLayout.sidebarWidth)
-      .background(Colors.groundRecessed)
+      .sampleSidebar()
     }
   }
 #endif

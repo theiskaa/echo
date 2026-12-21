@@ -14,8 +14,7 @@ extension TransfersTests {
     _ send: (Transfers) -> Void
   ) async throws -> (offer: FileOffer?, card: TransferReport?) {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     transfers.otherMacKeeps(keeps)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -73,8 +72,7 @@ extension TransfersTests {
   @Test("files sent to be saved never go to a Mac that doesn't keep them, as they would be placed there instead")
   func savedRefusedOnOlderMac() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     transfers.otherMacKeeps(false)
     let streams = Recorder<Int>()
     let listening = Task {

@@ -81,8 +81,7 @@ extension TransfersTests {
 
   @Test("files pasted to be kept that the link cuts wait for the connection, and are taken up on the next session")
   func keptPasteResumes() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     transfers.otherMacKeeps(true)
     let partial = try await cutFirst(
       transfers,
@@ -97,20 +96,15 @@ extension TransfersTests {
       return
     }
     transfers.otherMacKeeps(true)
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    let resuming = try #require(await streams.next())
-    #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
+    try await serving(transfers) { nextStream in
+      let resuming = try #require(await nextStream())
+      #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
+    }
   }
 
   @Test("files pasted to be kept that the session ends before the other Mac took them fail, as any paste does")
   func keptPasteNotTakenFails() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     transfers.otherMacKeeps(true)
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var streams = host.fileStreams()
@@ -130,8 +124,7 @@ extension TransfersTests {
 
   @Test("a paste waiting as its session ends fails, and the drop waiting for the connection shows again")
   func pasteFailsBehindACut() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     _ = try await cutFirst(
       transfers,
       meanwhile: {
@@ -184,8 +177,7 @@ extension TransfersTests {
   @Test("a drop the session ended before the other Mac took it goes again from the start on the next")
   func notTakenAgain() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (_, transfers) = Self.sending()
     var streams = host.fileStreams()
       .makeAsyncIterator()
     do {
@@ -208,55 +200,45 @@ extension TransfersTests {
 
   @Test("a drop the link cut goes on from where it stopped on the next session, and its bar never moves back")
   func resumedNext() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     let partial = try await cutFirst(transfers)
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    let resuming = try #require(await streams.next())
-    #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
-    let arrival = await FileReceiving.resume(partial, on: resuming)
-    #expect(arrival == .arrived(["a.txt"]))
-    try await resuming.send(.landed(FileLanding(outcome: .saved, name: "a.txt")))
-    try await resuming.finish()
-    await resuming.end()
-    _ = try await Self.land(try #require(await streams.next()))
-    await reports.until { Self.ended(reports).count == 2 }
-    let saved: (String) -> FileEnd = { .landed(FileLanding(outcome: .saved, name: $0)) }
-    #expect(Self.ended(reports) == ["a.txt": saved("a.txt"), "b.txt": saved("b.txt")])
-    let sent = reports.all
-      .filter { $0.name == "a.txt" }
-      .compactMap { report -> UInt64? in
-        switch report.stage {
-        case .sending(let sent, _), .paused(let sent, _): sent
-        case .reading, .ended: nil
+    try await serving(transfers) { nextStream in
+      let resuming = try #require(await nextStream())
+      #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
+      let arrival = await FileReceiving.resume(partial, on: resuming)
+      #expect(arrival == .arrived(["a.txt"]))
+      try await resuming.send(.landed(FileLanding(outcome: .saved, name: "a.txt")))
+      try await resuming.finish()
+      await resuming.end()
+      _ = try await Self.land(try #require(await nextStream()))
+      await reports.until { Self.ended(reports).count == 2 }
+      let saved: (String) -> FileEnd = { .landed(FileLanding(outcome: .saved, name: $0)) }
+      #expect(Self.ended(reports) == ["a.txt": saved("a.txt"), "b.txt": saved("b.txt")])
+      let sent = reports.all
+        .filter { $0.name == "a.txt" }
+        .compactMap { report -> UInt64? in
+          switch report.stage {
+          case .sending(let sent, _), .paused(let sent, _): sent
+          case .reading, .ended: nil
+          }
         }
-      }
-    #expect(sent == sent.sorted())
+      #expect(sent == sent.sorted())
+    }
   }
 
   @Test("a drop the other Mac no longer holds goes again from the start")
   func notHeld() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (_, transfers) = Self.sending()
     _ = try await cutFirst(transfers)
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    let resuming = try #require(await streams.next())
-    _ = try await resuming.next()
-    try await resuming.send(.refuse(.gone))
-    try await resuming.finish()
-    await resuming.end()
-    let again = try await Self.land(try #require(await streams.next()))
-    #expect(again?.name == "a.txt")
+    try await serving(transfers) { nextStream in
+      let resuming = try #require(await nextStream())
+      _ = try await resuming.next()
+      try await resuming.send(.refuse(.gone))
+      try await resuming.finish()
+      await resuming.end()
+      let again = try await Self.land(try #require(await nextStream()))
+      #expect(again?.name == "a.txt")
+    }
   }
 
   @Test("a drop whose taking up meets no answer twice on a live session ends unconfirmed, and the one behind it goes")
@@ -270,31 +252,26 @@ extension TransfersTests {
       report: { reports.record($0) }
     )
     _ = try await cutFirst(transfers)
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    // Each time the shared Mac, still placing it, ends the resume without a word.
-    for _ in 0..<2 {
-      let resuming = try #require(await streams.next())
-      guard case .resume = try await resuming.next() else {
-        Issue.record("no resume came")
-        return
+    try await serving(transfers) { nextStream in
+      // Each time the shared Mac, still placing it, ends the resume without a word.
+      for _ in 0..<2 {
+        let resuming = try #require(await nextStream())
+        guard case .resume = try await resuming.next() else {
+          Issue.record("no resume came")
+          return
+        }
+        try await resuming.finish()
+        await resuming.end()
       }
-      try await resuming.finish()
-      await resuming.end()
+      let next = try await Self.land(try #require(await nextStream()))
+      #expect(next?.name == "b.txt")
+      #expect(Self.ended(reports)["a.txt"] == .unanswered)
     }
-    let next = try await Self.land(try #require(await streams.next()))
-    #expect(next?.name == "b.txt")
-    #expect(Self.ended(reports)["a.txt"] == .unanswered)
   }
 
   @Test("a drop sent whole before its link went is never sent afresh once the other Mac no longer holds it")
   func sentWholeNotSentAgain() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     let (first, firstHost, closeFirst) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var firstStreams = firstHost.fileStreams()
       .makeAsyncIterator()
@@ -304,23 +281,19 @@ extension TransfersTests {
     // The whole of it arrives, and the link goes before its landing is said.
     _ = try? await Self.land(try #require(await firstStreams.next()), before: { closeFirst() })
     await firstServing.value
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    let resuming = try #require(await streams.next())
-    guard case .resume = try await resuming.next() else {
-      Issue.record("no resume came")
-      return
+    try await serving(transfers) { nextStream in
+      let resuming = try #require(await nextStream())
+      guard case .resume = try await resuming.next() else {
+        Issue.record("no resume came")
+        return
+      }
+      try await resuming.send(.refuse(.gone))
+      try await resuming.finish()
+      await resuming.end()
+      let next = try await Self.land(try #require(await nextStream()))
+      #expect(next?.name == "b.txt")
+      #expect(Self.ended(reports)["a.txt"] == .unanswered)
     }
-    try await resuming.send(.refuse(.gone))
-    try await resuming.finish()
-    await resuming.end()
-    let next = try await Self.land(try #require(await streams.next()))
-    #expect(next?.name == "b.txt")
-    #expect(Self.ended(reports)["a.txt"] == .unanswered)
   }
 
   @Test("a drop the other Mac keeps losing goes again from the start once on a session, then ends as dropped")
@@ -334,54 +307,45 @@ extension TransfersTests {
       elapsed: { .zero },
       report: { reports.record($0) }
     )
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
-    // Each time, the shared Mac takes it, its stream ends partway, and asked to take it up, it no longer holds it.
-    for _ in 0..<2 {
-      let offered = try #require(await streams.next())
-      guard case .offer = try await offered.next() else {
-        Issue.record("no offer came")
-        return
+    try await serving(transfers) { nextStream in
+      transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+      // Each time, the shared Mac takes it, its stream ends partway, and asked to take it up, it no longer holds it.
+      for _ in 0..<2 {
+        let offered = try #require(await nextStream())
+        guard case .offer = try await offered.next() else {
+          Issue.record("no offer came")
+          return
+        }
+        try await offered.send(.accept)
+        _ = try await offered.next()
+        await offered.end()
+        let resuming = try #require(await nextStream())
+        guard case .resume = try await resuming.next() else {
+          Issue.record("no resume came")
+          return
+        }
+        try await resuming.send(.refuse(.gone))
+        try await resuming.finish()
+        await resuming.end()
       }
-      try await offered.send(.accept)
-      _ = try await offered.next()
-      await offered.end()
-      let resuming = try #require(await streams.next())
-      guard case .resume = try await resuming.next() else {
-        Issue.record("no resume came")
-        return
-      }
-      try await resuming.send(.refuse(.gone))
-      try await resuming.finish()
-      await resuming.end()
+      await reports.until { Self.ended(reports)["a.txt"] != nil }
+      #expect(Self.ended(reports) == ["a.txt": .dropped])
     }
-    await reports.until { Self.ended(reports)["a.txt"] != nil }
-    #expect(Self.ended(reports) == ["a.txt": .dropped])
   }
 
   @Test("a drop waiting for the connection can be cancelled, and the other Mac is told once it is back")
   func cancelledWaiting() async throws {
-    let reports = Told<TransferReport>()
-    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    let (reports, transfers) = Self.sending()
     let partial = try await cutFirst(transfers)
     transfers.cancel()
     #expect(Self.ended(reports) == ["a.txt": .failed(.cancelled)])
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    // Cancelled and waited for as the test ends, however it ends, once the link is closed.
-    async let _: Void = transfers.serve(viewer)
-    defer { close() }
-    let told = try #require(await streams.next())
-    #expect(try await told.next() == .resume(FileResume(offer: partial.offer)))
-    #expect(try await told.next() == .failed(.cancelled))
-    try await told.finish()
-    await told.end()
-    _ = try await Self.land(try #require(await streams.next()))
+    try await serving(transfers) { nextStream in
+      let told = try #require(await nextStream())
+      #expect(try await told.next() == .resume(FileResume(offer: partial.offer)))
+      #expect(try await told.next() == .failed(.cancelled))
+      try await told.finish()
+      await told.end()
+      _ = try await Self.land(try #require(await nextStream()))
+    }
   }
 }

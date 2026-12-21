@@ -34,19 +34,22 @@ struct StageControllerTests {
     let dials = Recorder<Int>()
     // The first dial reaches Studio. The second, as the visit reconnects, waits until the test lets it go, then finds
     // another Mac's key there, which ends the visit.
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in
-      dials.record(1)
-      guard dials.all.count > 1 else {
-        return viewer
+    let (stage, _) = try await makeStage(
+      paired: [studio],
+      dial: { _, _, _, _, _ throws(LinkError) in
+        dials.record(1)
+        guard dials.all.count > 1 else {
+          return viewer
+        }
+        for await _ in held {}
+        throw .otherKey("Studio")
       }
-      for await _ in held {}
-      throw .otherKey("Studio")
-    }
+    )
     let (visit, pane) = (stage.visit, stage.pane)
     visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     #expect(pane.shape == nil)
     try await host.welcome()
-    let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
+    let display = DisplayInfo.retina16
     try await host.control.send(.displays(Displays(firstOf: [display])))
     let shape = CGSize(width: 3456, height: 2234)
     await eventually { pane.shape == shape }
@@ -65,13 +68,9 @@ struct StageControllerTests {
     .timeLimit(.minutes(1))
   )
   func keepsWireVersion() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in viewer }
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await host.showPicture()
-    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    try await showPicture(on: stage, from: host)
     let id = try #require(stage.visit.shown?.choiceID)
     await eventually { preferences.shared.wireVersions[id] == Int(WireVersion.current) }
     #expect(preferences.lastOpened[id] != nil)
@@ -79,17 +78,9 @@ struct StageControllerTests {
 
   @Test("a scene that goes away and back in one turn carries its visit on, dialling the Mac again")
   func awayAndBackAtOnce() async throws {
-    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
-    let dials = Recorder<Int>()
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in
-      dials.record(1)
-      return dials.all.count == 1 ? first : second
-    }
+    let (dial, host, hostAgain, dials, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
     try await open(stage, at: host)
     stage.enter(.inactive)
     stage.enter(.background)
@@ -102,19 +93,11 @@ struct StageControllerTests {
 
   @Test("back while the paused link still closes, the visit carries on, and the paused link closes once done")
   func backWhileClosing() async throws {
-    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
-    let dials = Recorder<Int>()
+    let (dial, host, hostAgain, dials, close) = reconnecting()
+    defer { close() }
     let closed = Recorder<Int>()
     let system = SystemLog()
-    let (stage, _) = try await makeStage(paired: [studio], system: system) { _, _, _, _, _ throws(LinkError) in
-      dials.record(1)
-      return dials.all.count == 1 ? first : second
-    }
+    let (stage, _) = try await makeStage(paired: [studio], system: system, dial: dial)
     try await open(stage, at: host) { closed.record(1) }
     stage.enter(.inactive)
     stage.enter(.background)
@@ -135,11 +118,10 @@ struct StageControllerTests {
 
   @Test("the paused link closes at once when the system's time runs out before it has")
   func timeRunsOut() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let closed = Recorder<Int>()
     let system = SystemLog()
-    let (stage, _) = try await makeStage(paired: [studio], system: system) { _, _, _, _, _ throws(LinkError) in link }
+    let (stage, _, host, close) = try await pairedStage(system: system)
+    defer { close() }
     try await open(stage, at: host) { closed.record(1) }
     stage.enter(.background)
     let ranOut = try #require(system.ranOut.all.first)
@@ -153,9 +135,8 @@ struct StageControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func openAgainKeepsScale() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     stage.enter(.active)
     stage.open("Studio.local", called: "Studio", expecting: hostKey, at: .actual)
     stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil)
@@ -170,13 +151,9 @@ struct StageControllerTests {
     .timeLimit(.minutes(1))
   )
   func leavingLetsGoOnce() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await host.showPicture()
-    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    try await showPicture(on: stage, from: host)
     let input = stage.pane.input
     input.keyChanged(true, for: stage)
     stage.visit.send(.control)
@@ -206,9 +183,8 @@ struct StageControllerTests {
     .timeLimit(.minutes(1))
   )
   func inactiveThenBackgroundLetsGoOnce() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     let heard = try await controlling(stage, at: host)
     stage.enter(.inactive)
     stage.enter(.background)
@@ -221,9 +197,8 @@ struct StageControllerTests {
     .timeLimit(.minutes(1))
   )
   func leaveThenInactiveLetsGoOnce() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     let heard = try await controlling(stage, at: host)
     stage.visit.disconnect()
     stage.enter(.inactive)
@@ -236,9 +211,8 @@ struct StageControllerTests {
     .timeLimit(.minutes(1))
   )
   func eachGivingBackLetsGo() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     let heard = try await controlling(stage, at: host)
     let input = stage.pane.input
     stage.visit.toggleControl()
@@ -257,13 +231,9 @@ struct StageControllerTests {
     .timeLimit(.minutes(1))
   )
   func watchedLetsGoOfNothing() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await host.showPicture()
-    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    try await showPicture(on: stage, from: host)
     stage.pane.input.keyChanged(true, for: stage)
     let heard = Self.listen(host)
     stage.visit.disconnect()
@@ -272,9 +242,8 @@ struct StageControllerTests {
 
   @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
   func keptUntilBack() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     let studioMac = AnsweringMac(host)
     try await open(stage, answeredBy: studioMac)
     stage.enter(.background)
@@ -291,14 +260,11 @@ struct StageControllerTests {
 
   @Test("a visit left is kept by the device's date as the scene went, not as the visit opened")
   func leftAsTheSceneWent() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let elapsed = clock.elapsed()
-    let (stage, preferences) = try await makeStage(
-      paired: [studio],
-      now: { MobileSeams.testDate.addingTimeInterval(elapsed() / .seconds(1)) },
-      dial: { _, _, _, _, _ throws(LinkError) in link }
-    )
+    let (stage, preferences, host, close) = try await pairedStage {
+      MobileSeams.testDate.addingTimeInterval(elapsed() / .seconds(1))
+    }
+    defer { close() }
     let studioMac = AnsweringMac(host)
     try await open(stage, answeredBy: studioMac)
     let opened = MobileSeams.testDate.addingTimeInterval(elapsed() / .seconds(1))
@@ -309,9 +275,8 @@ struct StageControllerTests {
 
   @Test("the picture stays under Control Center or a notification, and hides only as the scene goes to the background")
   func pictureHidesOnlyInTheBackground() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     try await open(stage, at: host)
     stage.enter(.inactive)
     #expect(!stage.pane.metalLayer.isHidden)
@@ -324,9 +289,8 @@ struct StageControllerTests {
 
   @Test("the visit kept as left is forgotten as it carries on, and as the person leaves it")
   func forgottenAsItGoesOn() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
     try await open(stage, at: host)
     stage.enter(.background)
     stage.enter(.active)
@@ -339,16 +303,9 @@ struct StageControllerTests {
 
   @Test("a minute inactive pauses the visit, and a scene back sooner keeps it as it was")
   func inactiveForAMinute() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let system = SystemLog()
-    let (stage, preferences) = try await makeStage(paired: [studio], system: system) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in link
-    }
+    let (stage, preferences, host, close) = try await pairedStage(system: system)
+    defer { close() }
     let studioMac = AnsweringMac(host)
     try await open(stage, answeredBy: studioMac)
     // The visit's own waits beside the session's: the moment before Connecting would have shown, and the time
@@ -371,7 +328,7 @@ struct StageControllerTests {
 
   @Test("More swaps the shortcut keys in, the keys that send nothing stop there, and the row hiding swaps them back")
   func rowSwap() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     stage.keys(.press(.more))
     #expect(stage.pane.input.row.swapped)
     stage.keys(.press(.paste))
@@ -387,7 +344,7 @@ struct StageControllerTests {
 
   @Test("Paste among the shortcut keys pastes what was copied here, as the row's Paste does")
   func shortcutPaste() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     let sent = controlling(stage)
     stage.keys(.press(.macCommand(.paste)))
     stage.keys(.lift(.macCommand(.paste)))
@@ -397,9 +354,7 @@ struct StageControllerTests {
 
   @Test("the panel's Paste chosen reads what was copied here once and pastes it once, and later keys read nothing")
   func panelPasteOnce() async throws {
-    let (board, pasteboard) = copied("hello")
-    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
-    let sent = controlling(stage, reading: true)
+    let (stage, board, sent) = try await panelWithCopy()
     stage.keys(.showCommands)
     stage.keys(.command(.paste))
     let text = try #require(ClipboardText("hello"))
@@ -419,9 +374,7 @@ struct StageControllerTests {
     arguments: [false, true]
   )
   func panelPasteSlidOnto(taken: Bool) async throws {
-    let (board, pasteboard) = copied("hello")
-    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
-    let sent = controlling(stage, reading: true)
+    let (stage, board, sent) = try await panelWithCopy()
     stage.keys(.press(.command))
     stage.keys(.moved(.command, CGPoint(x: 10, y: 10)))
     await clock.until(asleep: CommandPanel.hold)
@@ -450,9 +403,7 @@ struct StageControllerTests {
 
   @Test("the panel closed with nothing chosen reads nothing and sends nothing, and its Undo goes once with no read")
   func panelClosedOrUndo() async throws {
-    let (board, pasteboard) = copied("hello")
-    let (stage, _) = try await makeStage(pasteboard: pasteboard) { _, _, _, _, _ throws(LinkError) in throw .closed }
-    let sent = controlling(stage, reading: true)
+    let (stage, board, sent) = try await panelWithCopy()
     stage.keys(.showCommands)
     stage.keys(.closeCommands)
     #expect(sent.all.isEmpty)
@@ -467,7 +418,7 @@ struct StageControllerTests {
 
   @Test("a shortcut of the person's own that is ⌘V pastes what was copied here, as the row's Paste does")
   func savedPasteShortcut() async throws {
-    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, preferences) = try await makeStage()
     let paste = RowShortcut(id: "p", name: "", modifiers: .command, key: .character("v"))
     preferences.keyRow = KeyRowChoice(shortcuts: [paste])
     let sent = controlling(stage)
@@ -479,7 +430,7 @@ struct StageControllerTests {
 
   @Test("the row's Paste with nothing to send shows why, not the paste tip, and sends nothing")
   func pasteMissedTip() async throws {
-    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, preferences) = try await makeStage()
     let sent = controlling(stage)
     stage.keys(.press(.paste))
     stage.keys(.lift(.paste))
@@ -492,7 +443,7 @@ struct StageControllerTests {
     "a ⌘V that sent nothing says why over the row while it shows, and at the picture's foot in its tip's place while it is away"
   )
   func pasteMissedWhereSeen() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     _ = controlling(stage)
     let why = ViewerWords.pasteMissed(.marked, here: .iPad, mac: "")
     stage.row(shows: true)
@@ -508,7 +459,7 @@ struct StageControllerTests {
   @Test("the row's Paste with nothing to send plays its key's tap, then a warning")
   func pasteMissedWarns() async throws {
     let heard = HapticsHeard()
-    let (stage, _) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage(heard: heard)
     _ = controlling(stage)
     stage.keys(.press(.paste))
     stage.keys(.lift(.paste))
@@ -518,7 +469,7 @@ struct StageControllerTests {
   @Test("a key of the row plays one tap for its touch, also where its press waits for the lift, and none for VoiceOver")
   func rowKeyTaps() async throws {
     let heard = HapticsHeard()
-    let (stage, _) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage(heard: heard)
     _ = controlling(stage)
     stage.keys(.landed(.tab))
     clock.advance(by: .milliseconds(300))
@@ -531,7 +482,7 @@ struct StageControllerTests {
   @Test("a key of the row plays nothing while the person keeps haptics off, and plays again once they turn them on")
   func rowKeyFollowsChoice() async throws {
     let heard = HapticsHeard()
-    let (stage, preferences) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, preferences) = try await makeStage(heard: heard)
     _ = controlling(stage)
     preferences.haptics = false
     stage.keys(.landed(.tab))
@@ -549,11 +500,13 @@ struct StageControllerTests {
   @Test("a Mac that never answers the open is felt once as failed")
   func unansweredFails() async throws {
     let heard = HapticsHeard()
-    let (stage, _) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in
-      throw .unreachable("Studio")
-    }
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    let (stage, _) = try await makeStage(
+      heard: heard,
+      dial: { _, _, _, _, _ throws(LinkError) in
+        throw .unreachable("Studio")
+      }
+    )
+    connect(stage)
     await eventually { stage.visit.shown?.ended == true }
     await eventually { heard.played == [.error] }
   }
@@ -565,13 +518,9 @@ struct StageControllerTests {
   )
   func switchesFelt() async throws {
     let heard = HapticsHeard()
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, host, close) = try await pairedStage(heard: heard)
     defer { close() }
-    let (stage, _) = try await makeStage(paired: [studio], heard: heard) { _, _, _, _, _ throws(LinkError) in link }
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await host.showPicture()
-    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    try await showPicture(on: stage, from: host)
     #expect(heard.played.isEmpty)
     stage.visit.send(.control)
     await eventually { heard.played == [.medium] }
@@ -581,7 +530,7 @@ struct StageControllerTests {
 
   @Test("the missed paste tip's button pastes what the Mac holds with a plain ⌘V, and goes")
   func pasteMacCopyFromTip() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     let sent = controlling(stage)
     stage.keys(.activate(.paste))
     stage.keys(.pasteMacCopy)
@@ -591,7 +540,7 @@ struct StageControllerTests {
 
   @Test("the row's Paste while watching shows no tip")
   func pasteWatchingNoTip() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     stage.keys(.press(.paste))
     stage.keys(.lift(.paste))
     #expect(stage.pane.rowTip == nil)
@@ -599,9 +548,8 @@ struct StageControllerTests {
 
   @Test("Use Touch or Use Trackpad switches how fingers point, and the pick is kept for the visit's Mac")
   func modeKeyKept() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
-    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in viewer }
     try await open(stage, at: host)
     let mac = try #require(stage.visit.shown?.choiceID)
     let first = stage.pane.input.touchMode
@@ -615,7 +563,7 @@ struct StageControllerTests {
 
   @Test("a system key asks the Mac for its action as it lands, and its lift sends nothing")
   func systemKeySends() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     let sent = controlling(stage)
     stage.keys(.press(.missionControl))
     stage.keys(.lift(.missionControl))
@@ -624,7 +572,7 @@ struct StageControllerTests {
 
   @Test("the gesture tip shows once on this device, the first time control starts by touch")
   func gestureTipOnce() async throws {
-    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, preferences) = try await makeStage()
     let input = stage.pane.input
     _ = controlling(stage)
     input.draw(.studio(.watching))
@@ -644,7 +592,7 @@ struct StageControllerTests {
 
   @Test("the trackpad's lesson begins the first time the room is a trackpad, and once skipped it is kept done")
   func lessonOnce() async throws {
-    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, preferences) = try await makeStage()
     let input = stage.pane.input
     _ = controlling(stage)
     #expect(input.lesson == nil)
@@ -661,7 +609,7 @@ struct StageControllerTests {
 
   @Test("the picture's facts carry the lesson's step only while the pad practises it, and the room as laid out")
   func pictureFactsLesson() async throws {
-    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, _) = try await makeStage()
     let (pane, input) = (stage.pane, stage.pane.input)
     _ = controlling(stage)
     #expect(pane.pictureFacts.lesson == nil)
@@ -684,7 +632,7 @@ struct StageControllerTests {
 
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
   func takesLeft() async throws {
-    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let (stage, preferences) = try await makeStage()
     let now = Date(timeIntervalSinceReferenceDate: 786_000_000)
     preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-60))
     #expect(stage.takeLeft(now: now)?.scale == .actual)
@@ -696,12 +644,9 @@ struct StageControllerTests {
 
   @Test("a hot iPad caps the visit at 15, and lifts it a step a minute as it cools")
   func capsAndCools() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let script = SignalScript()
-    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
-      link
-    }
+    let (stage, _, host, close) = try await pairedStage(signals: script.signals)
+    defer { close() }
     #expect(script.follows == 0)
     let studioMac = AnsweringMac(host)
     try await open(stage, answeredBy: studioMac)
@@ -727,8 +672,6 @@ struct StageControllerTests {
 
   @Test("Low Power Mode lets the screen sleep after the device's Low Power Mode quiet time")
   func lowPowerQuietTime() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let script = SignalScript()
     let kind = DeviceKind(
       here: .iPad,
@@ -738,13 +681,8 @@ struct StageControllerTests {
       heatAhead: 0,
       menuBar: true
     )
-    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals, kind: kind) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in link
-    }
+    let (stage, _, host, close) = try await pairedStage(signals: script.signals, kind: kind)
+    defer { close() }
     try await open(stage, at: host)
     await eventually { script.isFollowed }
     #expect(stage.visit.screenQuiet == nil)
@@ -756,18 +694,10 @@ struct StageControllerTests {
 
   @Test("the device's signals stop as the visit pauses and start again as it resumes")
   func signalsFollowTheVisit() async throws {
-    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
     let script = SignalScript()
-    let dials = Recorder<Int>()
-    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
-      dials.record(1)
-      return dials.all.count == 1 ? first : second
-    }
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals, dial: dial)
     stage.enter(.active)
     await settle(turns: 100)
     #expect(script.follows == 0)
@@ -790,19 +720,10 @@ struct StageControllerTests {
     arguments: [true, false]
   )
   func unwatchedThroughPause(sawBegin: Bool) async throws {
-    let (link, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let followed = FollowedSignals()
-    let (stage, _) = try await makeStage(paired: [studio], signals: followed.signals) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in
-      link
-    }
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    let (stage, _, _, close) = try await pairedStage(signals: followed.signals)
+    defer { close() }
+    connect(stage)
     let told = followed.told
     if sawBegin {
       await told.until { !told.all.isEmpty }
@@ -821,16 +742,9 @@ struct StageControllerTests {
 
   @Test("no step down is taken while nobody watches the device, even as Save Energy is turned off and on")
   func noStepDownUnwatched() async throws {
-    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { closeFirst() }
     let script = SignalScript()
-    let (stage, preferences) = try await makeStage(paired: [studio], signals: script.signals) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in first
-    }
+    let (stage, preferences, host, closeFirst) = try await pairedStage(signals: script.signals)
+    defer { closeFirst() }
     try await open(stage, at: host)
     await eventually { script.isFollowed }
     script.say { $0.heat = .hot }
@@ -852,17 +766,10 @@ struct StageControllerTests {
 
   @Test("turning Save Energy off lifts the cap at once")
   func saveEnergyOff() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let script = SignalScript()
     let caps = Recorder<FrameCap>()
-    let (stage, preferences) = try await makeStage(paired: [studio], signals: script.signals) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in link
-    }
+    let (stage, preferences, host, close) = try await pairedStage(signals: script.signals)
+    defer { close() }
     try await open(stage, at: host, caps: caps)
     await eventually { script.isFollowed }
     script.say { $0.lowPowerMode = true }
@@ -875,16 +782,9 @@ struct StageControllerTests {
 
   @Test("a metered network and Low Data Mode reach the sound's profile while the picture's steps stay as they were")
   func soundNetwork() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let script = SignalScript()
-    let (stage, preferences) = try await makeStage(paired: [studio], signals: script.signals) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in link
-    }
+    let (stage, preferences, host, close) = try await pairedStage(signals: script.signals)
+    defer { close() }
     try await open(stage, at: host)
     await eventually { script.isFollowed }
     #expect(stage.visit.soundNetwork == SoundNetwork())
@@ -906,16 +806,9 @@ struct StageControllerTests {
 
   @Test("coming to the front again and again while a visit is under way follows the device once")
   func repeatedForeground() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer { close() }
     let script = SignalScript()
-    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) {
-      _,
-      _,
-      _,
-      _,
-      _ throws(LinkError) in link
-    }
+    let (stage, _, host, close) = try await pairedStage(signals: script.signals)
+    defer { close() }
     try await open(stage, at: host)
     await eventually { script.isFollowed }
     stage.enter(.active)
@@ -964,18 +857,10 @@ struct StageControllerTests {
 
   @Test("a Mac opened an hour after a hot visit, on an iPad long cool, is not capped")
   func coolsWhileNobodyWatches() async throws {
-    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    defer {
-      closeFirst()
-      closeSecond()
-    }
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
     let script = SignalScript()
-    let dials = Recorder<Int>()
-    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
-      dials.record(1)
-      return dials.all.count == 1 ? first : second
-    }
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals, dial: dial)
     try await open(stage, at: host)
     await eventually { script.isFollowed }
     script.say { $0.heat = .hot }
@@ -994,6 +879,50 @@ struct StageControllerTests {
     #expect(caps.all.isEmpty)
   }
 
+  private func pairedStage(
+    system: SystemLog = SystemLog(),
+    signals: DeviceSignals = .cool,
+    kind: DeviceKind = .iPad,
+    heard: HapticsHeard? = nil,
+    now: @escaping @MainActor @Sendable () -> Date = { MobileSeams.testDate }
+  ) async throws -> (StageController, MobilePreferences, Link, @Sendable () -> Void) {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    do {
+      let (stage, preferences) = try await makeStage(
+        paired: [studio],
+        system: system,
+        signals: signals,
+        kind: kind,
+        heard: heard,
+        now: now
+      ) { _, _, _, _, _ throws(LinkError) in link }
+      return (stage, preferences, host, close)
+    } catch {
+      close()
+      throw error
+    }
+  }
+
+  private func reconnecting() -> (ViewerSession.Dial, Link, Link, Recorder<Int>, @Sendable () -> Void) {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let dials = Recorder<Int>()
+    let dial: ViewerSession.Dial = { _, _, _, _, _ throws(LinkError) in
+      dials.record(1)
+      return dials.all.count == 1 ? first : second
+    }
+    let close: @Sendable () -> Void = {
+      closeFirst()
+      closeSecond()
+    }
+    return (dial, host, hostAgain, dials, close)
+  }
+
+  private func connect(_ stage: StageController) {
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+  }
+
   // Opens Studio on the stage, its scene active, and waits until Studio lets it in.
   private func open(
     _ stage: StageController,
@@ -1001,27 +930,28 @@ struct StageControllerTests {
     caps: Recorder<FrameCap>? = nil,
     closed: @escaping @Sendable () -> Void = {}
   ) async throws {
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    connect(stage)
     try await host.letIn(caps: caps, closed: closed)
     await eventually { stage.visit.shown?.letIn == true }
   }
 
   // Opens Studio on the stage, `mac` letting it in and answering from then on.
   private func open(_ stage: StageController, answeredBy mac: AnsweringMac) async throws {
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    connect(stage)
     try await mac.letIn()
     await eventually { stage.visit.shown?.letIn == true }
+  }
+
+  private func showPicture(on stage: StageController, from host: Link) async throws {
+    connect(stage)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.chrome.hasPicture == true }
   }
 
   // Studio's picture on the stage, controlled, with its window key; what Studio hears on its input from then on is
   // kept.
   private func controlling(_ stage: StageController, at host: Link) async throws -> Heard {
-    stage.enter(.active)
-    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await host.showPicture()
-    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    try await showPicture(on: stage, from: host)
     stage.pane.input.keyChanged(true, for: stage)
     let heard = Self.listen(host)
     stage.visit.send(.control)
@@ -1076,22 +1006,23 @@ struct StageControllerTests {
     }
   }
 
+  private func panelWithCopy() async throws -> (StageController, Board, Recorder<InputMessage>) {
+    let (board, pasteboard) = copied("hello")
+    let (stage, _) = try await makeStage(pasteboard: pasteboard)
+    return (stage, board, controlling(stage, reading: true))
+  }
+
   // A pasteboard holding `text`, which counts its reads.
   private func copied(_ text: String) -> (Board, Pasteboard) {
     let board = Board(text)
-    let pasteboard = Pasteboard(
-      changeCount: { 1 },
-      isPrivate: { false },
-      hasText: { true },
-      items: { 1 },
-      text: {
-        board.reads += 1
-        return board.text
-      },
-      put: { _ in },
-      hasPicture: { false },
-      putPicture: { _ in false }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { 1 }
+    pasteboard.hasText = { true }
+    pasteboard.items = { 1 }
+    pasteboard.text = {
+      board.reads += 1
+      return board.text
+    }
     return (board, pasteboard)
   }
 
@@ -1116,7 +1047,7 @@ struct StageControllerTests {
     heard: HapticsHeard? = nil,
     pasteboard: Pasteboard = .empty,
     now: @escaping @MainActor @Sendable () -> Date = { MobileSeams.testDate },
-    dial: @escaping ViewerSession.Dial
+    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ throws(LinkError) in throw .closed }
   ) async throws -> (StageController, MobilePreferences) {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)

@@ -146,28 +146,20 @@ struct ViewerFetchesTests {
     #expect(needsAccessibility.line == ViewerWords.needsAccessibility("work"))
   }
 
-  @Test("the one card shows whichever of a transfer and a fetch began last")
-  func oneCard() throws {
+  static func controlled(here: Here) -> ViewerChromeState {
     var watching = Watching(name: "work")
     watching.display = DisplayInfo(id: 1, name: "", pixelWidth: 1, pixelHeight: 1, pointWidth: 1, pointHeight: 1)
     watching.pictureShown = true
-    let chrome = ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: .mac),
-        phase: .connected(watching),
-        mode: .controlling,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
+    return ChromeFacts.window(
+      .connected(watching),
+      macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: here),
+      mode: .controlling
     )
+  }
+
+  @Test("the one card shows whichever of a transfer and a fetch began last")
+  func oneCard() throws {
+    let chrome = Self.controlled(here: .mac)
     let transfer = TransferReport(name: "b.txt", count: 1, stage: .reading)
     let fetch = try Self.report(.asking)
     func shown(fetchFirst: Bool) -> String? {

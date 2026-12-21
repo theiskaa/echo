@@ -8,12 +8,7 @@ import Testing
 
 struct PairedMacsTests {
   private let seal = TestSeal.make()
-  private let work = PairedMac(
-    name: "work",
-    address: "work",
-    key: KeyHash(bytes: Data(repeating: 1, count: 32)),
-    mayConnectHere: false
-  )
+  private let work = PairedMac.sample("work", keyByte: 1, mayConnectHere: false)
 
   @Test("a scanned invite would take the place of a Mac of another key opened at its host, whatever the case, or route")
   func otherAtInvite() throws {

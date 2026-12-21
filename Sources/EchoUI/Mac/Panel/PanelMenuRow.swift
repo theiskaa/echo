@@ -39,7 +39,6 @@ struct PanelMenuRow: View {
       isLit: true,
       hover: { _ in }
     ) {}
-    .frame(width: PanelLayout.width)
-    .padding()
+    .samplePanelRow()
   }
 #endif

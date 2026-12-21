@@ -11,14 +11,7 @@ import Testing
 
 @MainActor
 struct StagePaneFirstPictureTests {
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let builtIn = DisplayInfo.retina14
   private let clock = ManualClock()
 
   @Test(
@@ -48,19 +41,11 @@ struct StagePaneFirstPictureTests {
   @Test("Try Again after no first picture drew waits for it afresh, and says so again if none draws, or shows it")
   func tryAgainWaitsAfresh() async throws {
     let (pane, _, lost) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    for _ in 0...StagePane.firstPictureTries {
-      await eventually { clock.sleeping == 1 }
-      clock.advance(by: Motion.firstPictureWait)
-    }
+    await start(pane)
+    await wait(0...StagePane.firstPictureTries)
     await eventually { lost.all.count == 1 }
     pane.askAgain()
-    for _ in 0...StagePane.firstPictureTries {
-      await eventually { clock.sleeping == 1 }
-      clock.advance(by: Motion.firstPictureWait)
-    }
+    await wait(0...StagePane.firstPictureTries)
     await eventually { lost.all.count == 2 }
     pane.askAgain()
     let image = try #require(CGImage.pixel())
@@ -71,18 +56,10 @@ struct StagePaneFirstPictureTests {
   @Test("a new session while the first picture is awaited waits for it with every try again")
   func newSessionWaitsAfresh() async throws {
     let (pane, _, lost) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    for _ in 1...StagePane.firstPictureTries {
-      await eventually { clock.sleeping == 1 }
-      clock.advance(by: Motion.firstPictureWait)
-    }
+    await start(pane)
+    await wait(1...StagePane.firstPictureTries)
     pane.newSession()
-    for _ in 1...StagePane.firstPictureTries {
-      await eventually { clock.sleeping == 1 }
-      clock.advance(by: Motion.firstPictureWait)
-    }
+    await wait(1...StagePane.firstPictureTries)
     await settle()
     #expect(lost.all.isEmpty)
   }
@@ -90,15 +67,10 @@ struct StagePaneFirstPictureTests {
   @Test("a wait for the first picture spends no ask while what is told is held, and asks once the hold lets go")
   func heldWaitSpendsNoAsk() async throws {
     let (pane, told, lost) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     let asked = told.all.count
     pane.resizing(true)
-    for _ in 1...5 {
-      await eventually { clock.sleeping == 1 }
-      clock.advance(by: Motion.firstPictureWait)
-    }
+    await wait(1...5)
     await eventually { clock.sleeping == 1 }
     #expect(told.all.count == asked)
     #expect(lost.all.isEmpty)
@@ -125,11 +97,9 @@ struct StagePaneFirstPictureTests {
   @Test("a display switched to says no picture drew in time while the Mac offers the one before again and again")
   func startOfferedAgainSpendsTheWait() async throws {
     let (pane, _, lost) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
-    let studio = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 2560, pointHeight: 1440)
+    let studio = DisplayInfo.screen(2, width: 2560, height: 1440, scale: 1)
     pane.show(display: studio)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     for _ in 1...((StagePane.firstPictureTries + 1) * 2) {
@@ -145,11 +115,9 @@ struct StagePaneFirstPictureTests {
   )
   func startAskedAgain() async throws {
     let (pane, told, lost) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     pane.drawn.drew(try #require(CGImage.pixel()), PictureTag(generation: 8, frame: 1, qp: 22))
-    let studio = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 2560, pointHeight: 1440)
+    let studio = DisplayInfo.screen(2, width: 2560, height: 1440, scale: 1)
     pane.show(display: studio)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     let asked = told.all.count
@@ -171,16 +139,13 @@ struct StagePaneFirstPictureTests {
   )
   func newSizeShowsAgain() async throws {
     let (pane, told, _) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     let image = try #require(CGImage.pixel())
     #expect(pane.metalLayer.opacity == 0)
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
     let asked = told.all.count
-    let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
-    pane.show(display: scaled)
+    pane.show(display: Self.scaled)
     #expect(pane.metalLayer.opacity == 0)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
     #expect(told.all.count == asked + 1)
@@ -201,14 +166,11 @@ struct StagePaneFirstPictureTests {
   @Test("a frame from before a new size of the display, landing late, brings nothing back, and a new one does")
   func lateFrameBeforeNewSize() async throws {
     let (pane, _, _) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 2, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
-    let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
-    pane.show(display: scaled)
+    pane.show(display: Self.scaled)
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await settle()
     #expect(pane.metalLayer.opacity == 0)
@@ -219,9 +181,7 @@ struct StagePaneFirstPictureTests {
   @Test("a frame drawn again after two new sizes in a row, with none drawn between, brings nothing back")
   func redrawAfterTwoNewSizes() async throws {
     let (pane, _, _) = pane()
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     let image = try #require(CGImage.pixel())
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 3, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
@@ -239,9 +199,7 @@ struct StagePaneFirstPictureTests {
   func revealOnItsWayAtNewSize() async throws {
     let (pane, _, _) = pane()
     pane.input.show(.controlling)
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await start(pane)
     let image = try #require(CGImage.pixel())
     // The frame lands, and its reveal waits for the main actor while the size changes.
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
@@ -249,6 +207,19 @@ struct StagePaneFirstPictureTests {
     await settle()
     #expect(pane.metalLayer.opacity == 0)
     #expect(pane.input.fence.awaits)
+  }
+
+  private func start(_ pane: StagePane) async {
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+  }
+
+  private func wait(_ attempts: ClosedRange<Int>) async {
+    for _ in attempts {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: Motion.firstPictureWait)
+    }
   }
 
   // The built-in display at a scaled resolution of the same shape.
@@ -262,14 +233,7 @@ struct StagePaneFirstPictureTests {
   )
 
   // The built-in display at a wider scaled resolution of the same shape.
-  private static let wider = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 2560,
-    pixelHeight: 1662,
-    pointWidth: 1280,
-    pointHeight: 831
-  )
+  private static let wider = DisplayInfo.screen(1, width: 1280, height: 831)
 
   // A pane over a visit, telling what it asks of the Mac, and each time it says no picture drew.
   private func pane() -> (StagePane, Recorder<Viewport>, Recorder<Bool>) {

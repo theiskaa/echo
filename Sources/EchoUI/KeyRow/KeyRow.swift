@@ -230,8 +230,7 @@ extension KeyRow where Strip == EmptyView {
           .frame(width: CGFloat(width))
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 
   #Preview("An iPhone's row, Actions on the left, at an iPhone 18 Pro's width and an iPhone SE's") {
@@ -241,8 +240,7 @@ extension KeyRow where Strip == EmptyView {
           .frame(width: CGFloat(width))
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 
   #Preview("At a phone's width without and with a hardware keyboard, at the default and the largest text") {
@@ -255,8 +253,7 @@ extension KeyRow where Strip == EmptyView {
         .dynamicTypeSize(size)
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 
   #Preview("An iPhone's row dimmed as the person watches, Actions live, and the tip after a tap on another key") {
@@ -266,8 +263,7 @@ extension KeyRow where Strip == EmptyView {
           .frame(width: 386)
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 
   #Preview("A modifier once and one locked, the shortcut keys swapped in, and paused, dark") {
@@ -277,8 +273,7 @@ extension KeyRow where Strip == EmptyView {
           .frame(width: 377)
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
     .preferredColorScheme(.dark)
   }
 #endif

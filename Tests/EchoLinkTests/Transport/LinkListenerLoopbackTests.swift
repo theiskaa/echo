@@ -18,36 +18,20 @@
       .timeLimit(.minutes(1))
     )
     func emptyStream() async throws {
-      let host = Identity.sample("host")
-      let viewer = Identity.sample("viewer")
-      let port = UInt16.random(in: 40_000...60_000)
-      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
-      // The sessions end with the listener, so one that can't listen fails the test rather than leaving it waiting.
-      let listening = Task {
-        defer { arrived.finish() }
-        try await Self.listener(as: host, on: port)
-          .run { link in arrived.yield(link.peer) }
+      try await Self.withProbes { makeProbe, expectSession in
+        let probe = makeProbe()
+        let empty = try await probe.openStream()
+        try await empty.send(Data(), endOfStream: true)
+        // The probe's own lanes come after its empty stream, so its session shows the empty one was read first.
+        var lanes = [empty]
+        for lane in [Lane.control, .input, .video] {
+          let stream = try await probe.openStream()
+          try await stream.send(Data([lane.rawValue]))
+          lanes.append(stream)
+        }
+        await expectSession()
+        withExtendedLifetime((probe, lanes)) {}
       }
-      defer { listening.cancel() }
-      var sessions = peers.makeAsyncIterator()
-      // Dialled first, so the listener is known to be up before the probe connects.
-      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
-      #expect(await sessions.next() == viewer.keyHash)
-      let probe = NetworkConnection<QUIC>(
-        to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
-        using: LinkParameters.parameters(viewer) { _ in true }
-      )
-      let empty = try await probe.openStream()
-      try await empty.send(Data(), endOfStream: true)
-      // The probe's own lanes come after its empty stream, so its session shows the empty one was read first.
-      var lanes = [empty]
-      for lane in [Lane.control, .input, .video] {
-        let stream = try await probe.openStream()
-        try await stream.send(Data([lane.rawValue]))
-        lanes.append(stream)
-      }
-      #expect(await sessions.next() == viewer.keyHash)
-      withExtendedLifetime((first, probe, lanes)) {}
     }
 
     @Test(
@@ -55,33 +39,17 @@
       .timeLimit(.minutes(1))
     )
     func keepsConnections() async throws {
-      let host = Identity.sample("host")
-      let viewer = Identity.sample("viewer")
-      let port = UInt16.random(in: 40_000...60_000)
-      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       let kept = Self.keeping()
-      let listening = Task {
-        defer { arrived.finish() }
-        try await Self.listener(as: host, on: port, keeping: kept)
-          .run { link in arrived.yield(link.peer) }
+      try await Self.withProbes(keeping: kept) { makeProbe, _ in
+        let before = kept.count
+        // Probes that connect and open a stream they never write to, so the shared Mac is given no stream it could
+        // keep, then hang up: their lanes never come, as a probe let go just as it connected leaves it.
+        for _ in 0..<3 {
+          let probe = makeProbe()
+          _ = try await probe.openStream()
+        }
+        await eventually(turns: 50_000_000) { kept.count - before >= 3 }
       }
-      defer { listening.cancel() }
-      var sessions = peers.makeAsyncIterator()
-      // Dialled first, so the listener is known to be up before the probes connect.
-      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
-      #expect(await sessions.next() == viewer.keyHash)
-      let before = kept.count
-      // Probes that connect and open a stream they never write to, so the shared Mac is given no stream it could
-      // keep, then hang up: their lanes never come, as a probe let go just as it connected leaves it.
-      for _ in 0..<3 {
-        let probe = NetworkConnection<QUIC>(
-          to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
-          using: LinkParameters.parameters(viewer) { _ in true }
-        )
-        _ = try await probe.openStream()
-      }
-      await eventually(turns: 50_000_000) { kept.count - before >= 3 }
-      withExtendedLifetime(first) {}
     }
 
     @Test(
@@ -89,55 +57,43 @@
       .timeLimit(.minutes(1))
     )
     func countedAlike() async throws {
-      let port = UInt16.random(in: 40_000...60_000)
-      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
-      let listening = Task {
-        defer { arrived.finish() }
-        try await Self.listener(as: Identity.sample("host"), on: port)
-          .run { link in
-            arrived.yield(link)
-            await link.untilClosed()
-          }
+      try await Self.withLinks("::1") { viewer, host in
+        var sides = host.fileStreams()
+          .makeAsyncIterator()
+        let probe = ControlMessage.clockProbe(ClockProbe(id: 1, sent: 0))
+        try await viewer.control.send(probe)
+        _ = try await host.control.receive()
+        let notice = ControlMessage.notice(.locked)
+        try await host.control.send(notice)
+        _ = try await viewer.control.receive()
+        let sending = try await viewer.openFileStream()
+        try await sending.send(.accept)
+        try await sending.finish()
+        let receiving = try #require(await sides.next())
+        #expect(try await receiving.next() == .accept)
+        #expect(try await receiving.next() == nil)
+        try await receiving.finish()
+        #expect(try await sending.next() == nil)
+        await sending.end()
+        await receiving.end()
+        // The three lanes' bytes, the probe, the side stream's lane byte, its message and its end; back, the notice and
+        // the side stream's end.
+        let outward = [1, 1, 1, probe.encoded().count, 1, FileMessage.accept.encoded().count, 0]
+        let back = [notice.encoded().count, 0]
+        let route = DataCount.Route(ipv6: true, tailnet: false)
+        var (sent, heard) = (StreamCount(route: route), StreamCount(route: route))
+        for bytes in outward {
+          sent.sent(bytes)
+          heard.received(bytes)
+        }
+        for bytes in back {
+          heard.sent(bytes)
+          sent.received(bytes)
+        }
+        #expect(viewer.tally.carried == DataCount(sent))
+        #expect(host.tally.carried == DataCount(heard))
+        #expect(viewer.tally.logLine == "\(DataCount(sent).logLine) over IPv6 on the LAN")
       }
-      defer { listening.cancel() }
-      let viewer = try await Self.dial("::1", port: port, as: Identity.sample("viewer"))
-      var arriving = links.makeAsyncIterator()
-      let host = try #require(await arriving.next())
-      var sides = host.fileStreams()
-        .makeAsyncIterator()
-      let probe = ControlMessage.clockProbe(ClockProbe(id: 1, sent: 0))
-      try await viewer.control.send(probe)
-      _ = try await host.control.receive()
-      let notice = ControlMessage.notice(.locked)
-      try await host.control.send(notice)
-      _ = try await viewer.control.receive()
-      let sending = try await viewer.openFileStream()
-      try await sending.send(.accept)
-      try await sending.finish()
-      let receiving = try #require(await sides.next())
-      #expect(try await receiving.next() == .accept)
-      #expect(try await receiving.next() == nil)
-      try await receiving.finish()
-      #expect(try await sending.next() == nil)
-      await sending.end()
-      await receiving.end()
-      // The three lanes' bytes, the probe, the side stream's lane byte, its message and its end; back, the notice and
-      // the side stream's end.
-      let outward = [1, 1, 1, probe.encoded().count, 1, FileMessage.accept.encoded().count, 0]
-      let back = [notice.encoded().count, 0]
-      let route = DataCount.Route(ipv6: true, tailnet: false)
-      var (sent, heard) = (StreamCount(route: route), StreamCount(route: route))
-      for bytes in outward {
-        sent.sent(bytes)
-        heard.received(bytes)
-      }
-      for bytes in back {
-        heard.sent(bytes)
-        sent.received(bytes)
-      }
-      #expect(viewer.tally.carried == DataCount(sent))
-      #expect(host.tally.carried == DataCount(heard))
-      #expect(viewer.tally.logLine == "\(DataCount(sent).logLine) over IPv6 on the LAN")
     }
 
     @Test(
@@ -145,43 +101,31 @@
       .timeLimit(.minutes(1))
     )
     func neverLetIn() async throws {
-      let port = UInt16.random(in: 40_000...60_000)
       let kept = Self.keeping()
-      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
       // A session that never takes the file lane's streams, as a Mac waiting at the door has none that does.
-      let listening = Task {
-        defer { arrived.finish() }
-        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept)
-          .run { link in
-            arrived.yield(link)
-            await link.untilClosed()
-          }
-      }
-      defer { listening.cancel() }
-      let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
-      var arriving = links.makeAsyncIterator()
-      let host = try #require(await arriving.next())
-      let before = kept.count
-      // Twice what it may open, all at once, each ended as it opens: those past what a connection starts with wait for
-      // a grant that never comes. The shared Mac keeps each it is given, so it counts them.
-      await withTaskGroup(of: Void.self) { group in
-        for _ in 0..<LinkParameters.streams * 2 {
-          group.addTask {
-            if let stream = try? await viewer.openFileStream() {
-              await stream.end()
+      try await Self.withLinks(keeping: kept) { viewer, host in
+        let before = kept.count
+        // Twice what it may open, all at once, each ended as it opens: those past what a connection starts with wait for
+        // a grant that never comes. The shared Mac keeps each it is given, so it counts them.
+        await withTaskGroup(of: Void.self) { group in
+          for _ in 0..<LinkParameters.streams * 2 {
+            group.addTask {
+              if let stream = try? await viewer.openFileStream() {
+                await stream.end()
+              }
             }
           }
         }
+        let allowed = LinkParameters.streams - Lane.session.count
+        // Over loopback Network itself now and then ends a connection whose streams churn like this, before all it may
+        // open have reached this Mac; that run shows only that no more arrived than it may open.
+        await eventually(turns: 50_000_000) { kept.count - before >= allowed || viewer.hasEnded }
+        #expect(kept.count - before >= 1)
+        #expect(kept.count - before <= allowed)
+        #expect(viewer.hasEnded || kept.count - before == allowed)
+        viewer.discard()
+        withExtendedLifetime(host) {}
       }
-      let allowed = LinkParameters.streams - Lane.session.count
-      // Over loopback Network itself now and then ends a connection whose streams churn like this, before all it may
-      // open have reached this Mac; that run shows only that no more arrived than it may open.
-      await eventually(turns: 50_000_000) { kept.count - before >= allowed || viewer.hasEnded }
-      #expect(kept.count - before >= 1)
-      #expect(kept.count - before <= allowed)
-      #expect(viewer.hasEnded || kept.count - before == allowed)
-      viewer.discard()
-      withExtendedLifetime(host) {}
     }
 
     @Test(
@@ -269,37 +213,22 @@
       .timeLimit(.minutes(1))
     )
     func unreadReadToEnd() async throws {
-      let viewer = Identity.sample("viewer")
-      let port = UInt16.random(in: 40_000...60_000)
       let kept = Self.keeping()
-      // The shared Mac's time, which only this test moves.
       let clock = ManualClock()
-      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
-      let listening = Task {
-        defer { arrived.finish() }
-        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept, clock: clock)
-          .run { link in arrived.yield(link.peer) }
+      try await Self.withProbes(keeping: kept, clock: clock) { makeProbe, _ in
+        let before = kept.count
+        let probe = makeProbe()
+        let ended = try await probe.openStream()
+        try await ended.send(Data([0xFF]) + Data(count: 8_000_000), endOfStream: true)
+        // The probe's connection, and the stream.
+        await eventually(turns: 50_000_000) { kept.count == before + 2 }
+        // One that goes on sending is weighed as it arrives, and read for as long as its second isn't up: far more than
+        // the stream's window gets through.
+        let sending = try await probe.openStream()
+        try await sending.send(Data([0xFF]) + Data(count: 16_000_000))
+        #expect(kept.count == before + 3)
+        withExtendedLifetime((probe, ended, sending)) {}
       }
-      defer { listening.cancel() }
-      var sessions = peers.makeAsyncIterator()
-      // Dialled first, so the listener is known to be up before the probe connects.
-      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
-      #expect(await sessions.next() == viewer.keyHash)
-      let before = kept.count
-      let probe = NetworkConnection<QUIC>(
-        to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
-        using: LinkParameters.parameters(viewer) { _ in true }
-      )
-      let ended = try await probe.openStream()
-      try await ended.send(Data([0xFF]) + Data(count: 8_000_000), endOfStream: true)
-      // The probe's connection, and the stream.
-      await eventually(turns: 50_000_000) { kept.count == before + 2 }
-      // One that goes on sending is weighed as it arrives, and read for as long as its second isn't up: far more than
-      // the stream's window gets through.
-      let sending = try await probe.openStream()
-      try await sending.send(Data([0xFF]) + Data(count: 16_000_000))
-      #expect(kept.count == before + 3)
-      withExtendedLifetime((first, probe, ended, sending)) {}
     }
 
     @Test(
@@ -307,39 +236,24 @@
       .timeLimit(.minutes(1))
     )
     func givenUpReadToEnd() async throws {
-      let viewer = Identity.sample("viewer")
-      let port = UInt16.random(in: 40_000...60_000)
       let kept = Self.keeping()
-      // The shared Mac's time, which only this test moves.
       let clock = ManualClock()
-      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
-      let listening = Task {
-        defer { arrived.finish() }
-        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept, clock: clock)
-          .run { link in arrived.yield(link.peer) }
+      try await Self.withProbes(keeping: kept, clock: clock) { makeProbe, _ in
+        let before = kept.bytes
+        let probe = makeProbe()
+        let sending = try await probe.openStream()
+        try await sending.send(Data([0xFF]) + Data(count: 1_000))
+        // The connection and the stream kept, then the stream read for its second, which ends as the clock moves.
+        let weighed = before + EndedConnections.connection + EndedConnections.unread
+        await eventually(turns: 50_000_000) { kept.bytes == weighed }
+        let second = clock.now.advanced(by: LinkListener.Taken.unreadLimit)
+        await eventually(turns: 50_000_000) { clock.sleeps(until: second) }
+        clock.advance(by: LinkListener.Taken.unreadLimit)
+        await eventually(turns: 50_000_000) { kept.bytes == weighed + EndedConnections.draining }
+        try await sending.send(Data(count: 200_000), endOfStream: true)
+        await eventually(turns: 50_000_000) { kept.bytes == weighed }
+        withExtendedLifetime((probe, sending)) {}
       }
-      defer { listening.cancel() }
-      var sessions = peers.makeAsyncIterator()
-      // Dialled first, so the listener is known to be up before the probe connects.
-      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
-      #expect(await sessions.next() == viewer.keyHash)
-      let before = kept.bytes
-      let probe = NetworkConnection<QUIC>(
-        to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
-        using: LinkParameters.parameters(viewer) { _ in true }
-      )
-      let sending = try await probe.openStream()
-      try await sending.send(Data([0xFF]) + Data(count: 1_000))
-      // The connection and the stream kept, then the stream read for its second, which ends as the clock moves.
-      let weighed = before + EndedConnections.connection + EndedConnections.unread
-      await eventually(turns: 50_000_000) { kept.bytes == weighed }
-      let second = clock.now.advanced(by: LinkListener.Taken.unreadLimit)
-      await eventually(turns: 50_000_000) { clock.sleeps(until: second) }
-      clock.advance(by: LinkListener.Taken.unreadLimit)
-      await eventually(turns: 50_000_000) { kept.bytes == weighed + EndedConnections.draining }
-      try await sending.send(Data(count: 200_000), endOfStream: true)
-      await eventually(turns: 50_000_000) { kept.bytes == weighed }
-      withExtendedLifetime((first, probe, sending)) {}
     }
 
     @Test(
@@ -598,42 +512,84 @@
       .timeLimit(.minutes(1))
     )
     func datagramsArrive() async throws {
+      try await Self.withLinks { dialled, shared in
+        #expect(await dialled.datagrams.open())
+        let sent = Mutex(0)
+        let heard = Mutex<Set<UInt8>>([])
+        // A real connection's time is real: the wait for what it carries is bounded on the system's clock.
+        let clock = ContinuousClock()
+        let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+        _ = try? await withDeadline(.seconds(5), failure: LinkError.closed, cancelled: .closed, pause: pause) {
+          () async throws(LinkError) -> Void in
+          for index in 0..<20 {
+            try await shared.datagrams.send(Data(repeating: UInt8(index), count: 200))
+            sent.withLock { $0 += 1 }
+          }
+          while heard.withLock({ $0.count }) < 15 {
+            let datagram = try await dialled.datagrams.receive()
+            heard.withLock { _ = $0.insert(datagram[datagram.startIndex]) }
+          }
+        }
+        #expect(sent.withLock { $0 } == 20)
+        #expect(heard.withLock { $0.count } >= 15)
+        withExtendedLifetime(dialled) {}
+      }
+    }
+
+    private static func withProbes(
+      keeping kept: KeptParts = Self.keeping(),
+      clock: some Clock<Duration> = ContinuousClock(),
+      _ test: (() -> NetworkConnection<QUIC>, () async -> Void) async throws -> Void
+    ) async throws {
       let host = Identity.sample("host")
       let viewer = Identity.sample("viewer")
       let port = UInt16.random(in: 40_000...60_000)
-      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
+      let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
+      // Unstructured: the listener runs beside the probes and is cancelled when the test ends.
       let listening = Task {
         defer { arrived.finish() }
-        try await Self.listener(as: host, on: port)
+        try await listener(as: host, on: port, keeping: kept, clock: clock)
+          .run { link in arrived.yield(link.peer) }
+      }
+      defer { listening.cancel() }
+      var sessions = peers.makeAsyncIterator()
+      func expectSession() async {
+        #expect(await sessions.next(isolation: #isolation) == viewer.keyHash)
+      }
+      func probe() -> NetworkConnection<QUIC> {
+        NetworkConnection<QUIC>(
+          to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
+          using: LinkParameters.parameters(viewer) { _ in true }
+        )
+      }
+      // Dial first so the listener is known to be up before the probes connect.
+      let first = try await dial("127.0.0.1", port: port, as: viewer)
+      await expectSession()
+      try await test(probe, expectSession)
+      withExtendedLifetime(first) {}
+    }
+
+    private static func withLinks(
+      _ address: String = "127.0.0.1",
+      keeping kept: KeptParts = Self.keeping(),
+      _ test: (Link, Link) async throws -> Void
+    ) async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
+      // Unstructured: the listener holds the link open until the test cancels it.
+      let listening = Task {
+        defer { arrived.finish() }
+        try await listener(as: Identity.sample("host"), on: port, keeping: kept)
           .run { link in
             arrived.yield(link)
             await link.untilClosed()
           }
       }
       defer { listening.cancel() }
-      let dialled = try await Self.dial("127.0.0.1", port: port, as: viewer)
-      var taken = links.makeAsyncIterator()
-      let shared = try #require(await taken.next())
-      #expect(await dialled.datagrams.open())
-      let sent = Mutex(0)
-      let heard = Mutex<Set<UInt8>>([])
-      // A real connection's time is real: the wait for what it carries is bounded on the system's clock.
-      let clock = ContinuousClock()
-      let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
-      _ = try? await withDeadline(.seconds(5), failure: LinkError.closed, cancelled: .closed, pause: pause) {
-        () async throws(LinkError) -> Void in
-        for index in 0..<20 {
-          try await shared.datagrams.send(Data(repeating: UInt8(index), count: 200))
-          sent.withLock { $0 += 1 }
-        }
-        while heard.withLock({ $0.count }) < 15 {
-          let datagram = try await dialled.datagrams.receive()
-          heard.withLock { _ = $0.insert(datagram[datagram.startIndex]) }
-        }
-      }
-      #expect(sent.withLock { $0 } == 20)
-      #expect(heard.withLock { $0.count } >= 15)
-      withExtendedLifetime(dialled) {}
+      let viewer = try await dial(address, port: port, as: Identity.sample("viewer"))
+      var arriving = links.makeAsyncIterator()
+      let host = try #require(await arriving.next())
+      try await test(viewer, host)
     }
 
     private static func keeping(most: Int = .max) -> KeptParts {

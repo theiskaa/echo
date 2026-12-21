@@ -1,3 +1,4 @@
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Testing
@@ -22,22 +23,8 @@ struct WatchingTests {
     #expect(watching.control == .allowed)
   }
 
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "Built-in",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-  private let studio = DisplayInfo(
-    id: 2,
-    name: "Studio",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
+  private let builtIn = DisplayInfo.retina(id: 1, name: "Built-in", width: 1512, height: 982)
+  private let studio = DisplayInfo.retina(id: 2, name: "Studio", width: 2560, height: 1440)
 
   @Test("a picture problem lasts until a picture starts")
   func pictureProblem() {

@@ -100,7 +100,7 @@ extension MacPage where Above == EmptyView, Below == EmptyView {
 }
 
 #if DEBUG
-  #Preview("Every Mac") {
+  @MainActor private func macPages() -> some View {
     ScrollView {
       VStack(spacing: 0) {
         ForEach(PreviewStates.macPages, id: \.name) { page in
@@ -114,18 +114,12 @@ extension MacPage where Above == EmptyView, Below == EmptyView {
     .frame(height: 800)
   }
 
+  #Preview("Every Mac") {
+    macPages()
+  }
+
   #Preview("Every Mac, dark") {
-    ScrollView {
-      VStack(spacing: 0) {
-        ForEach(PreviewStates.macPages, id: \.name) { page in
-          MacPage(page: page) { _ in }
-            .frame(width: 640, height: 400)
-            .background(Colors.card)
-          Divider()
-        }
-      }
-    }
-    .frame(height: 800)
-    .preferredColorScheme(.dark)
+    macPages()
+      .preferredColorScheme(.dark)
   }
 #endif

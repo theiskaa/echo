@@ -105,10 +105,7 @@
     static var mobileSavingStats: MobileMainState {
       var chrome = mobileWatched
       chrome.showsStats = true
-      chrome.statsLines =
-        controlling.statsLines + [
-          StatsLine(label: "Saving", value: "Low Power Mode is on"), StatsLine(label: "This visit", value: "38 MB"),
-        ]
+      chrome.statsLines = macSavingStats
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
       state.bar?.saving = savingMarks[0].state
       return state

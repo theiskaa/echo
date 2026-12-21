@@ -10,13 +10,7 @@ extension Posting {
   /// `finish` lets go of everything, nothing is pasted, and nothing is left to clean up after.
   init(
     post: @escaping @Sendable (InputMessage) -> Void,
-    show: @escaping @Sendable (_ display: UInt32) -> Void,
-    mayControl: @escaping @Sendable () -> Bool,
-    point: @escaping @Sendable (_ x: UInt16, _ y: UInt16) async -> CGPoint?,
-    drop: @escaping @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool,
-    copied: @escaping @Sendable () async -> ClipboardCopy?,
-    again: @escaping @Sendable () async -> Void,
-    drags: DragLook,
+    copied: @escaping @Sendable () async -> ClipboardCopy? = { nil },
     locks: AsyncStream<LockNotice>,
     finish: @escaping @Sendable () async -> Void
   ) {
@@ -25,14 +19,14 @@ extension Posting {
         post(message)
         return (false, 0)
       },
-      show: { display, _ in show(display) },
-      mayControl: mayControl,
-      point: point,
-      drop: drop,
+      show: { _, _ in },
+      mayControl: { true },
+      point: { _, _ in nil },
+      drop: { _, _ in false },
       copied: copied,
-      again: again,
+      again: {},
       paste: { _, _ in .couldntWrite },
-      drags: drags,
+      drags: .still,
       locks: locks,
       pointerShape: nil,
       follow: { _, _ in },

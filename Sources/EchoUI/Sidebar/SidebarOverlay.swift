@@ -21,7 +21,7 @@ struct SidebarOverlay<Content: View>: View {
 }
 
 #if DEBUG
-  #Preview("Over the dark card") {
+  @MainActor private func sidebarOverCard() -> some View {
     SidebarOverlay {
       PreviewStates.visitingSidebar
     }
@@ -30,13 +30,12 @@ struct SidebarOverlay<Content: View>: View {
     .background(Colors.cardOnStage)
   }
 
+  #Preview("Over the dark card") {
+    sidebarOverCard()
+  }
+
   #Preview("Over the dark card, dark") {
-    SidebarOverlay {
-      PreviewStates.visitingSidebar
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .frame(width: PreviewStates.mainSize.width / 2, height: PreviewStates.mainSize.height)
-    .background(Colors.cardOnStage)
-    .preferredColorScheme(.dark)
+    sidebarOverCard()
+      .preferredColorScheme(.dark)
   }
 #endif

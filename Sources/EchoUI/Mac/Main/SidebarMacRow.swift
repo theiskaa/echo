@@ -76,9 +76,7 @@ struct SidebarMacRow: View {
         ) { _ in }
       }
     }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
+    .sampleSidebar()
   }
 
   #Preview("Each kind, one selected, dark") {
@@ -95,9 +93,7 @@ struct SidebarMacRow: View {
         ) { _ in }
       }
     }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
+    .sampleSidebar()
     .preferredColorScheme(.dark)
   }
 #endif

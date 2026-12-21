@@ -1,5 +1,6 @@
 import EchoLink
 import EchoModel
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Testing
@@ -38,31 +39,12 @@ struct ControlNoteRuleTests {
   // A visit's chrome in `mode`, its picture drawn.
   private func chrome(_ mode: ViewerMode) -> ViewerChromeState {
     var watching = Watching(name: "Studio")
-    watching.display = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 3456,
-      pixelHeight: 2234,
-      pointWidth: 1728,
-      pointHeight: 1117
-    )
+    watching.display = DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
     watching.pictureShown = true
-    return ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
-        phase: .connected(watching),
-        mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
+    return ChromeFacts.window(
+      .connected(watching),
+      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
+      mode: mode
     )
   }
 }

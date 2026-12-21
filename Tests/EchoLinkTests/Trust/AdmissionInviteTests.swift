@@ -101,13 +101,7 @@ struct AdmissionInviteTests {
     let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let door = door(showing: invite)
     let steps = Recorder<String>()
-    async let viewerName = Admission.admit(
-      host,
-      as: "work",
-      paired: false,
-      approval: door.approval(for: host),
-      pause: ManualClock.never
-    )
+    async let viewerName = Admission.admitAtWork(host, paired: false, approval: door.approval(for: host))
     let hostName = try await enter(
       viewer,
       with: invite,
@@ -132,13 +126,7 @@ struct AdmissionInviteTests {
     let door = door()
     async let hostSide: Void = {
       await #expect(throws: LinkError.inviteSpent("Home", used: false)) {
-        try await Admission.admit(
-          host,
-          as: "work",
-          paired: false,
-          approval: door.approval(for: host),
-          pause: ManualClock.never
-        )
+        try await Admission.admitAtWork(host, paired: false, approval: door.approval(for: host))
       }
     }()
     await #expect(throws: LinkError.inviteSpent("work", used: false)) {
@@ -172,12 +160,10 @@ struct AdmissionInviteTests {
     )
     async let firstEntered = enter(first.viewer, with: invite)
     await eventually { door.asked.all.count == 1 }
-    async let secondAdmitted = try? Admission.admit(
+    async let secondAdmitted = try? Admission.admitAtWork(
       second.host,
-      as: "work",
       paired: false,
-      approval: door.approval(for: second.host),
-      pause: ManualClock.never
+      approval: door.approval(for: second.host)
     )
     await #expect(throws: LinkError.inviteSpent("work", used: true)) {
       try await enter(second.viewer, with: invite)
@@ -196,13 +182,7 @@ struct AdmissionInviteTests {
     door.exchanging.withLock { $0 = true }
     async let hostSide: Void = {
       await #expect(throws: LinkError.declined("Home")) {
-        try await Admission.admit(
-          host,
-          as: "work",
-          paired: false,
-          approval: door.approval(for: host),
-          pause: ManualClock.never
-        )
+        try await Admission.admitAtWork(host, paired: false, approval: door.approval(for: host))
       }
     }()
     await #expect(throws: LinkError.declined("work")) {
@@ -217,12 +197,10 @@ struct AdmissionInviteTests {
   func endedMeanwhile() async {
     let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let door = door(showing: invite)
-    async let hostSide = try? Admission.admit(
+    async let hostSide = try? Admission.admitAtWork(
       host,
-      as: "work",
       paired: false,
-      approval: door.approval(for: host, spend: { _ in .ranOut }),
-      pause: ManualClock.never
+      approval: door.approval(for: host, spend: { _ in .ranOut })
     )
     await #expect(throws: LinkError.inviteSpent("work", used: false)) {
       try await enter(viewer, with: invite)
@@ -235,13 +213,7 @@ struct AdmissionInviteTests {
   func relayed() async throws {
     let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let door = door(showing: invite)
-    async let hostSide = try? Admission.admit(
-      host,
-      as: "work",
-      paired: false,
-      approval: door.approval(for: host),
-      pause: ManualClock.never
-    )
+    async let hostSide = try? Admission.admitAtWork(host, paired: false, approval: door.approval(for: host))
     let secret = SymmetricKey(data: invite.secret)
     let others = InviteProof.make(with: secret, mac: hostKey, viewer: KeyHash.sample("the device that scanned"))
     try await viewer.control.send(.hello(Hello(name: "Home", device: .mac)))
@@ -257,13 +229,7 @@ struct AdmissionInviteTests {
   func anotherMacsInvite() async {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let door = door()
-    async let hostSide = try? Admission.admit(
-      host,
-      as: "work",
-      paired: false,
-      approval: door.approval(for: host),
-      pause: ManualClock.never
-    )
+    async let hostSide = try? Admission.admitAtWork(host, paired: false, approval: door.approval(for: host))
     await #expect(throws: LinkError.otherKey("work")) {
       try await enter(viewer, with: .sample(for: KeyHash.sample("another Mac")))
     }
@@ -276,22 +242,18 @@ struct AdmissionInviteTests {
   func forgottenHere() async throws {
     let door = door()
     let scanned = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let welcomed = try? Admission.admit(
+    async let welcomed = try? Admission.admitAtWork(
       scanned.host,
-      as: "work",
       paired: true,
-      approval: door.approval(for: scanned.host),
-      pause: ManualClock.never
+      approval: door.approval(for: scanned.host)
     )
     #expect(try await enter(scanned.viewer, with: invite) == "work")
     _ = await welcomed
     let other = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let welcomedAgain = try? Admission.admit(
+    async let welcomedAgain = try? Admission.admitAtWork(
       other.host,
-      as: "work",
       paired: true,
-      approval: door.approval(for: other.host),
-      pause: ManualClock.never
+      approval: door.approval(for: other.host)
     )
     await #expect(throws: LinkError.otherKey("work")) {
       try await enter(other.viewer, with: .sample(for: KeyHash.sample("another Mac")))
@@ -304,13 +266,7 @@ struct AdmissionInviteTests {
   func forgottenThere() async throws {
     let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let door = door(showing: invite)
-    async let viewerName = Admission.admit(
-      host,
-      as: "work",
-      paired: false,
-      approval: door.approval(for: host),
-      pause: ManualClock.never
-    )
+    async let viewerName = Admission.admitAtWork(host, paired: false, approval: door.approval(for: host))
     #expect(try await enter(viewer, knowsMac: true, with: invite) == "work")
     #expect(try await viewerName == Hello(name: "Home", device: .mac))
     #expect(door.asked.last?.code == nil)

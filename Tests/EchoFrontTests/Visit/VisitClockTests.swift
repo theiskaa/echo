@@ -14,20 +14,13 @@ import Testing
 struct VisitClockTests {
   // The visits' waits, which pass only as a test moves it.
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
-  private let studioKey = KeyHash.sample("Studio")
-
-  private var studio: PairedMac {
-    PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-  }
 
   @Test("a visit's session waits on its clock, so a Mac gone silent pauses the picture only as that clock moves")
   func sessionOnTheVisitsClock() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     await eventually { visit.shown?.letIn == true }
     // The moment before Connecting shows and the time it may take, then the session's own waits.
@@ -41,15 +34,9 @@ struct VisitClockTests {
 
   @Test("Try Again, pressed once or twice, that a Mac with no display never answers shows itself again after a while")
   func retryUnanswered() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    let studioMac = AnsweringMac(mac)
-    try await studioMac.letIn()
-    try await mac.control.send(.notice(.pictureFailed))
-    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    let (_, visit, studioMac) = try await pictureFailed(over: link, mac: mac)
     // A second press before the first was drawn is the same ask, and never sets the problem it brings back aside.
     visit.send(.retryPicture)
     visit.send(.retryPicture)
@@ -61,15 +48,9 @@ struct VisitClockTests {
 
   @Test("Try Again pressed just as the visit ends never asks the window for the picture after it ended")
   func retryThenDisconnect() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await AnsweringMac(mac)
-      .letIn()
-    try await mac.control.send(.notice(.pictureFailed))
-    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    let (front, visit, _) = try await pictureFailed(over: link, mac: mac)
     visit.send(.retryPicture)
     visit.disconnect()
     await visit.pictureAsked?.value
@@ -79,15 +60,9 @@ struct VisitClockTests {
 
   @Test("Try Again pressed just as the person there stops the visit never asks the window for the picture after it")
   func retryThenStopped() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await AnsweringMac(mac)
-      .letIn()
-    try await mac.control.send(.notice(.pictureFailed))
-    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    let (front, visit, _) = try await pictureFailed(over: link, mac: mac)
     visit.send(.retryPicture)
     // The visit ends by itself, its session and serial left as they were, before the ask comes back.
     visit.end(.stopped)
@@ -99,11 +74,10 @@ struct VisitClockTests {
 
   @Test("a picture that never drew here, asked for again, says this device can't show it, with Try Again")
   func pictureNeverDrew() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await AnsweringMac(mac)
       .letIn()
     await eventually { visit.shown?.letIn == true }
@@ -117,7 +91,7 @@ struct VisitClockTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func transfersOnTheVisitsClock() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
@@ -139,7 +113,7 @@ struct VisitClockTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func fetchesOnTheVisitsClock() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
@@ -156,22 +130,28 @@ struct VisitClockTests {
     try await mac.control.send(.filesOffered(try Self.offered(2)))
     // The first fetch the Mac is asked for is the offer made just after a let go.
     let stream = try #require(await streams.next())
-    guard case .fetch(let fetch) = try await stream.next() else {
-      Issue.record("no fetch was asked for")
-      return
-    }
+    let fetch = try await stream.nextFetch()
     #expect(fetch.id == 2)
     visit.disconnect()
+  }
+
+  private func pictureFailed(over link: Link, mac: Link) async throws -> (RecordedFront, Visit, AnsweringMac) {
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
+    let studioMac = AnsweringMac(mac)
+    try await studioMac.letIn()
+    try await mac.control.send(.notice(.pictureFailed))
+    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    return (front, visit, studioMac)
   }
 
   // A visit to Studio whose picture has drawn, on `link`, with `mac` answering for Studio and the moment before
   // Connecting would have shown passed, so only the session waits on the clock. Its picture draws the Mac's pointer,
   // so a pointer's shape tells when what the Mac said before it was heard.
   private func studioShown(by mac: Link, over link: Link) async throws -> (RecordedFront, Visit, AnsweringMac) {
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     front.drawsPointer = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     let studioMac = AnsweringMac(mac)
     try await studioMac.showPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }

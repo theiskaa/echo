@@ -60,19 +60,13 @@ final class StageInputPasteRaceTests {
   // Input controlling Studio over the board, and the visit's input under it.
   private func controlling() -> (StageInput, VisitInput) {
     let board = board
-    let pasteboard = Pasteboard(
-      changeCount: { board.count },
-      isPrivate: { false },
-      hasText: { false },
-      items: { board.types.count },
-      text: { nil },
-      put: { _ in },
-      hasPicture: { board.picture != nil },
-      putPicture: { _ in false },
-      types: { board.types },
-      picture: { board.picture },
-      handed: { board.handed }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { board.count }
+    pasteboard.items = { board.types.count }
+    pasteboard.hasPicture = { board.picture != nil }
+    pasteboard.types = { board.types }
+    pasteboard.picture = { board.picture }
+    pasteboard.handed = { board.handed }
     let clock = clock
     let clipboard = MobileClipboard(pasteboard, copies: copies) { try await clock.sleep(for: $0) }
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())

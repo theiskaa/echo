@@ -30,8 +30,7 @@ struct KeyRowTipView: View {
   #Preview("The paste tip, over a picture") {
     if let tip = PreviewStates.keyRowPasteTip.tip {
       KeyRowTipView(tip: tip) {}
-        .padding(Spacing.l)
-        .background(PreviewStates.wallpaper)
+        .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

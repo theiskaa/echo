@@ -16,11 +16,11 @@ struct PictureViewPaletteTests {
     picture.onKey = { key, _ in keys.record(key) }
     picture.onPalette = { opened += 1 }
     picture.isTakingInput = true
-    #expect(picture.performKeyEquivalent(with: try Self.k([.control, .command], isARepeat: false)))
-    #expect(picture.performKeyEquivalent(with: try Self.k([.control, .command], isARepeat: true)))
+    #expect(picture.performKeyEquivalent(with: try NSEvent.paletteKey([.control, .command], isARepeat: false)))
+    #expect(picture.performKeyEquivalent(with: try NSEvent.paletteKey([.control, .command], isARepeat: true)))
     #expect(opened == 1)
     #expect(keys.all.isEmpty)
-    #expect(picture.performKeyEquivalent(with: try Self.k(.command, isARepeat: false)))
+    #expect(picture.performKeyEquivalent(with: try NSEvent.paletteKey(.command, isARepeat: false)))
     #expect(keys.all == [try #require(Key(code: KeyCode.k, down: true, modifiers: .command))])
     #expect(opened == 1)
   }
@@ -30,26 +30,10 @@ struct PictureViewPaletteTests {
     let picture = PictureView(events: .none, shortcut: { .standard }, window: { nil })
     var opened = 0
     picture.onPalette = { opened += 1 }
-    #expect(!picture.performKeyEquivalent(with: try Self.k([.control, .command], isARepeat: false)))
-    #expect(!picture.performKeyEquivalent(with: try Self.k(.command, isARepeat: false)))
+    #expect(!picture.performKeyEquivalent(with: try NSEvent.paletteKey([.control, .command], isARepeat: false)))
+    #expect(!picture.performKeyEquivalent(with: try NSEvent.paletteKey(.command, isARepeat: false)))
     #expect(opened == 0)
   }
 
   // K pressed with `modifiers`.
-  private static func k(_ modifiers: NSEvent.ModifierFlags, isARepeat: Bool) throws -> NSEvent {
-    try #require(
-      NSEvent.keyEvent(
-        with: .keyDown,
-        location: .zero,
-        modifierFlags: modifiers,
-        timestamp: .zero,
-        windowNumber: .zero,
-        context: nil,
-        characters: modifiers.contains(.control) ? "\u{0B}" : "k",
-        charactersIgnoringModifiers: "k",
-        isARepeat: isARepeat,
-        keyCode: KeyCode.k
-      )
-    )
-  }
 }

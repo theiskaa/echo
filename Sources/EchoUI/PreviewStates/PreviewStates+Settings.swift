@@ -64,28 +64,20 @@
     )
 
     /// Both permissions asked for and still off.
-    static var settingsTurnedDown: SharingPageState {
-      var page = settingsSharing
+    static let settingsTurnedDown = variant(settingsSharing) { page in
       page.permissions = [screenRecordingTurnedDown, accessibilityTurnedDown]
-      return page
     }
 
     /// Sharing that couldn't start, and Open at login that didn't change.
-    static var settingsWarnings: SharingPageState {
-      var page = settingsSharing
+    static let settingsWarnings = variant(settingsSharing) { page in
       page.share.isOn = false
       page.shareProblem = cantListen
       page.openAtLogin.isOn = false
       page.openAtLoginProblem = openAtLoginProblem
-      return page
     }
 
     /// This Mac's name and icon being changed in the editor.
-    static var settingsEditingThisMac: SharingPageState {
-      var page = settingsSharing
-      page.editor = editorOwnName
-      return page
-    }
+    static let settingsEditingThisMac = variant(settingsSharing) { $0.editor = editorOwnName }
 
     static let settingsMacs = MacsPageState(
       allowed: MacListState(
@@ -152,12 +144,10 @@
     )
 
     /// No Mac in any list.
-    static var settingsNoMacs: MacsPageState {
-      var page = settingsMacs
+    static let settingsNoMacs = variant(settingsMacs) { page in
       page.allowed.macs = []
       page.opened.macs = []
       page.others.macs = []
-      return page
     }
 
     static let settingsPicture = PicturePageState(
@@ -207,23 +197,19 @@
     )
 
     /// Recording another control shortcut, after one macOS keeps was typed.
-    static var settingsRecording: KeyboardPageState {
-      var page = settingsKeyboard
+    static let settingsRecording = variant(settingsKeyboard) { page in
       page.shortcut.keys = ["Type a shortcut"]
       page.shortcut.spoken = "Type a shortcut"
       page.shortcut.isRecording = true
       page.shortcut.detail = "macOS keeps ⌘Tab for itself."
       page.shortcut.change = "Cancel"
-      return page
     }
 
     /// Another control shortcut chosen.
-    static var settingsOwnShortcut: KeyboardPageState {
-      var page = settingsKeyboard
+    static let settingsOwnShortcut = variant(settingsKeyboard) { page in
       page.shortcut.keys = ["⌃", "⌥", "C"]
       page.shortcut.spoken = "⌃⌥C"
       page.shortcut.reset = "Use ⌘Esc"
-      return page
     }
 
     static let settingsAbout = AboutPageState(
@@ -294,8 +280,7 @@
     static let settingsHome = settings(.sharing)
 
     /// "sh" searched: Sharing by its name, and the rows on Picture and Keyboard whose names hold it.
-    static var settingsSearched: SettingsState {
-      var state = settings(.sharing)
+    static let settingsSearched = variant(settings(.sharing)) { state in
       state.sidebar.search.query = "sh"
       state.sidebar.search.firstMatch = .sharing
       state.sidebar.sections = [
@@ -305,23 +290,16 @@
           SettingsSectionRow(section: .keyboard, title: "Keyboard", found: ["Send system shortcuts"]),
         ],
       ]
-      return state
     }
 
     /// Something searched that nothing holds.
-    static var settingsNothingFound: SettingsState {
-      var state = settings(.sharing)
+    static let settingsNothingFound = variant(settings(.sharing)) { state in
       state.sidebar.search.query = "zebra"
       state.sidebar.sections = []
-      return state
     }
 
     /// Keyboard with the sidebar folded away.
-    static var settingsFolded: SettingsState {
-      var state = settings(.keyboard)
-      state.sidebar.mode = .hidden
-      return state
-    }
+    static let settingsFolded = variant(settings(.keyboard)) { $0.sidebar.mode = .hidden }
 
     /// Each section, and each state of one worth seeing.
     static let settingsSections: [PreviewSample<SettingsState>] = [

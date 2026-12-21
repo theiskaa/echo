@@ -27,12 +27,49 @@ struct MobileControllerTests {
   private static let controlFlag = 1 << 18
   private static let commandFlag = 1 << 20
 
+  private let pairedStudio = PairedMac(
+    name: "Studio",
+    address: "Studio.local",
+    key: KeyHash.sample("Studio"),
+    mayConnectHere: false
+  )
+
+  private func studioPair() -> (EchoLink.Link, EchoLink.Link, @Sendable () -> Void) {
+    Link.memoryPair(viewer: KeyHash.sample("iPad"), host: pairedStudio.key)
+  }
+
+  private func studioController(
+    over viewer: EchoLink.Link,
+    signals: DeviceSignals = .cool,
+    kind: DeviceKind = .iPad
+  ) async throws -> MobileController {
+    try await controller(
+      paired: [pairedStudio],
+      dial: { _, _, _, _, _ in viewer },
+      signals: signals,
+      kind: kind
+    )
+  }
+
+  private func counting(
+    _ looks: Recorder<Int>,
+    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
+  ) async throws -> MobileController {
+    try await controller(
+      nearby: {
+        looks.record(1)
+        return []
+      },
+      dial: dial
+    )
+  }
+
   private func controller(
     paired: [PairedMac] = [],
     choice: MobileChoice? = nil,
     defaults: PreferenceStore? = nil,
     keeping: ListKeeping = .unsaved(),
-    nearby: @escaping @Sendable () async -> [FoundMac],
+    nearby: @escaping @Sendable () async -> [FoundMac] = { [] },
     browse: NearbyLook.Browse = .underWay(after: .zero),
     ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
@@ -67,11 +104,8 @@ struct MobileControllerTests {
   func localNetworkOnlyWhenRefused() async throws {
     let looks = Recorder<Int>()
     let other = PreferenceStore.inMemory()
-    let empty = try await controller {
-      looks.record(1)
-      return []
-    }
-    let refused = try await controller(defaults: other, nearby: { [] }, browse: .refused)
+    let empty = try await counting(looks)
+    let refused = try await controller(defaults: other, browse: .refused)
     empty.enter(.active)
     refused.enter(.active)
     await eventually { looks.all.count == 1 && empty.state.home.looking == nil }
@@ -90,14 +124,14 @@ struct MobileControllerTests {
   @Test("the paste tip's button opens Echo's page in the system's Settings")
   func tipOpensSettings() async throws {
     let opened = Recorder<Int>()
-    let controller = try await controller(nearby: { [] }, openSettings: { opened.record(1) })
+    let controller = try await controller(openSettings: { opened.record(1) })
     controller.send(.keys(.openSystemSettings))
     #expect(opened.all.count == 1)
   }
 
   @Test("a key held in the list of every key is added to the favorites, or taken off them, and kept")
   func favoriteKept() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.keys(.favorite(.macCommand(.redo), true)))
     let added = MobilePreferences(choices, kind: .iPad)
       .keyRow
@@ -111,7 +145,7 @@ struct MobileControllerTests {
 
   @Test("Customize in the list of every key and in the menus opens Settings at Customize Keys")
   func customizeOpens() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.keys(.activate(.customize)))
     #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
     controller.send(.closeSettings)
@@ -121,7 +155,7 @@ struct MobileControllerTests {
 
   @Test("a change in Customize Keys is kept, and a shortcut made there stands at the middle's end")
   func customizeKeeps() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.customizeKeys)
     controller.send(.keyEditor(.remove(.tab)))
     let removed = MobilePreferences(choices, kind: .iPad)
@@ -139,7 +173,7 @@ struct MobileControllerTests {
 
   @Test("a keyboard plugged in counts as typing on it, so the keys row gives way at once")
   func keyboardPluggedIn() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     let input = try #require(controller.stage?.pane.input)
     controller.keyboard(attached: false)
     #expect(input.lastInput == nil)
@@ -149,7 +183,7 @@ struct MobileControllerTests {
 
   @Test("told a keyboard is attached while one already was, the stage keeps what the person last used")
   func keyboardAttachedAgain() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     let input = try #require(controller.stage?.pane.input)
     controller.keyboard(attached: true)
     #expect(input.lastInput == nil)
@@ -157,7 +191,7 @@ struct MobileControllerTests {
 
   @Test("Help › Gestures opens from the menu bar over the window, and closes with Done")
   func gestures() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     #expect(controller.state.gestures == nil)
     controller.send(.showGestures)
     #expect(controller.state.gestures == GestureListPresenter.state(KeyboardChoice()))
@@ -169,7 +203,7 @@ struct MobileControllerTests {
   func showLessonAgain() async throws {
     let preferences = MobilePreferences(choices, kind: .iPad)
     preferences.trackpadLessonDone = true
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.showGestures)
     controller.send(.openSettings)
     controller.send(.showLesson)
@@ -181,7 +215,7 @@ struct MobileControllerTests {
   @Test("Show Me Again partway through the trackpad's lesson starts it over at its first step")
   func showLessonStartsOver() async throws {
     let clock = ManualClock()
-    let controller = try await controller(nearby: { [] }, clock: clock)
+    let controller = try await controller(clock: clock)
     let input = try #require(controller.stage?.pane.input)
     let picture = CGSize(width: 1000, height: 500)
     let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)
@@ -295,10 +329,7 @@ struct MobileControllerTests {
   @Test("no look starts for the page for adding a Mac once the scene went to the background before the list was read")
   func noAddLookInBackground() async throws {
     let looks = Recorder<Int>()
-    let controller = try await controller {
-      looks.record(1)
-      return []
-    }
+    let controller = try await counting(looks)
     controller.enter(.active)
     await eventually { looks.all.count == 1 && controller.state.home.looking == nil }
     controller.send(.main(.select(.add)))
@@ -317,10 +348,7 @@ struct MobileControllerTests {
   @Test("no look runs in the background")
   func noLookInBackground() async throws {
     let looks = Recorder<Int>()
-    let controller = try await controller {
-      looks.record(1)
-      return []
-    }
+    let controller = try await counting(looks)
     controller.enter(.background)
     controller.enter(.inactive)
     await settle()
@@ -329,16 +357,10 @@ struct MobileControllerTests {
 
   @Test("no look runs as the scene becomes active while a visit is under way")
   func noLookDuringVisit() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    let (viewer, host, close) = studioPair()
     defer { close() }
     let looks = Recorder<Int>()
-    let controller = try await controller(
-      nearby: {
-        looks.record(1)
-        return []
-      },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let controller = try await counting(looks) { _, _, _, _, _ in viewer }
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try #require(await host.saysHello())
     controller.enter(.inactive)
@@ -349,16 +371,10 @@ struct MobileControllerTests {
 
   @Test("a look runs as the person leaves a visit")
   func looksAsVisitLeaves() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    let (viewer, host, close) = studioPair()
     defer { close() }
     let looks = Recorder<Int>()
-    let controller = try await controller(
-      nearby: {
-        looks.record(1)
-        return []
-      },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let controller = try await counting(looks) { _, _, _, _, _ in viewer }
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try #require(await host.saysHello())
     controller.enter(.active)
@@ -373,10 +389,7 @@ struct MobileControllerTests {
   @Test("no look starts by itself once the scene is no longer active")
   func noLookOnceSceneLeft() async throws {
     let looks = Recorder<Int>()
-    let controller = try await controller {
-      looks.record(1)
-      return []
-    }
+    let controller = try await counting(looks)
     controller.enter(.active)
     controller.enter(.background)
     await settle()
@@ -391,10 +404,7 @@ struct MobileControllerTests {
   @Test("no look starts by itself once a visit is open")
   func noLookOnceVisitOpen() async throws {
     let looks = Recorder<Int>()
-    let controller = try await controller {
-      looks.record(1)
-      return []
-    }
+    let controller = try await counting(looks)
     controller.enter(.active)
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     await settle()
@@ -416,7 +426,6 @@ struct MobileControllerTests {
     }
     let dials = Recorder<Int>()
     let controller = try await controller(
-      nearby: { [] },
       dial: { _, _, _, _, _ in
         dials.record(1)
         return dials.all.count == 1 ? first : second
@@ -436,14 +445,12 @@ struct MobileControllerTests {
 
   @Test("a Mac typed by an address no look saw it at has its row chosen once it lets this iPad in")
   func typedAddressChoosesItsMac() async throws {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     defer { close() }
-    var studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    var studio = pairedStudio
     studio.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 7]))]
     let controller = try await controller(
       paired: [studio],
-      nearby: { [] },
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
@@ -555,10 +562,7 @@ struct MobileControllerTests {
 
   @Test("until the paired Macs are read, nothing is chosen and no page shows")
   func nothingBeforeMacsRead() async throws {
-    let controller = try await controller(
-      paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
-      nearby: { [] }
-    )
+    let controller = try await controller(paired: [work])
     #expect(controller.state.selected == nil)
     #expect(controller.state.stage == .ground)
     controller.enter(.active)
@@ -583,7 +587,7 @@ struct MobileControllerTests {
   @Test("a kept choice of a Mac that isn't paired is let go for the first Mac, which stays chosen once a look lists it")
   func keptUnpairedLetGo() async throws {
     let controller = try await controller(
-      paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
+      paired: [work],
       choice: MobileChoice(chosen: .mac(choiceID: "Den.local"), front: .page),
       nearby: { [FoundMac(name: "den", address: "Den.local", online: true)] },
       ask: { [denKey = KeyHash.sample("Den")] address, _, _ in address == "Den.local" ? .sharing(denKey) : .noAnswer }
@@ -605,23 +609,21 @@ struct MobileControllerTests {
 
   @Test("the row chosen and the column in front are where a controller made again over the same preferences opens")
   func choiceOutlivesController() async throws {
-    let defaults = choices
-    let first = try await twoPaired(defaults: defaults)
+    let first = try await twoPaired()
     first.send(.main(.select(.mac("Studio.local"))))
-    let next = try await twoPaired(defaults: defaults)
+    let next = try await twoPaired()
     #expect(next.state.selected == .mac("Studio.local"))
     #expect(next.state.front == .page)
   }
 
   @Test("the choice kept follows the row chosen and the column in front")
   func choiceToKeepFollows() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.main(.select(.mac("Studio.local"))))
     let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: KeyHash.sample("Studio")))
-    #expect(MobilePreferences(defaults, kind: .iPad).choice == MobileChoice(chosen: studio, front: .page))
+    #expect(MobilePreferences(choices, kind: .iPad).choice == MobileChoice(chosen: studio, front: .page))
     controller.send(.goBack)
-    #expect(MobilePreferences(defaults, kind: .iPad).choice == MobileChoice(chosen: studio, front: .list))
+    #expect(MobilePreferences(choices, kind: .iPad).choice == MobileChoice(chosen: studio, front: .list))
   }
 
   @Test("choosing Add a Mac opens its sheet, and what is chosen and in front stays")
@@ -636,7 +638,7 @@ struct MobileControllerTests {
 
   @Test("pairing with a Mac by the name typed puts its page in front")
   func pairingTypedShowsItsPage() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.typed("100.64.0.7"))
     controller.send(.pairTyped)
     #expect(controller.state.front == .page)
@@ -663,14 +665,9 @@ struct MobileControllerTests {
 
   @Test("a visit goes on while the list is in front")
   func visitGoesOnBehindList() async throws {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     defer { close() }
-    let controller = try await controller(
-      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let controller = try await studioController(over: viewer)
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
@@ -691,9 +688,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func homeInFrontCoversPicture() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     #expect(!input.covered)
     controller.send(.goBack)
     await eventually { input.covered }
@@ -707,11 +703,9 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteCoversPicture() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     #expect(controller.state.palette?.typing == true)
     #expect(input.covered)
     #expect(!input.controlling)
@@ -732,9 +726,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteClosedUnshown() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     controller.send(.openPalette)
     controller.send(.openPalette)
     #expect(input.controlling)
@@ -747,9 +740,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteHoldsInputAtOnce() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     #expect(!input.began(.test(Self.kUsage, Self.controlFlag | Self.commandFlag, "k")))
     #expect(controller.state.palette != nil)
     #expect(!input.controlling)
@@ -763,9 +755,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func actionsKeyOpensPalette() async throws {
-    let (controller, close) = try await controlling(kind: .iPhone)
+    let (controller, input, close) = try await controlledInput(kind: .iPhone)
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     #expect(controller.state.keys?.left == [.palette])
     #expect(controller.state.keys?.right.contains(.palette) == false)
     #expect(controller.state.keys?.cap(for: .palette)?.name == "Actions")
@@ -796,8 +787,7 @@ struct MobileControllerTests {
   func paletteRunsAfterLeaving() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     controller.send(.palette(.run(.sendFiles)))
     #expect(controller.state.palette == nil)
     #expect(controller.picking == nil)
@@ -814,8 +804,7 @@ struct MobileControllerTests {
   func paletteRemembersRun() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     controller.send(.palette(.run(.toggleStats)))
     controller.send(.palette(.dismissed))
     controller.send(.openPalette)
@@ -830,12 +819,10 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func pickerHoldsInput() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     let files = try #require(controller.stage?.visit.files)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     controller.send(.palette(.run(.sendPhotos)))
     controller.send(.palette(.dismissed))
     #expect(controller.picking == .photos)
@@ -856,13 +843,11 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteShowsTheKeyboard() async throws {
-    let (controller, close) = try await controlling(kind: .iPhone)
+    let (controller, input, close) = try await controlledInput(kind: .iPhone)
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     controller.keyboard(attached: false)
     controller.send(.toggleKeys)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     #expect(controller.state.palette?.rows.contains { $0.action == .toggleKeyboard && $0.runs } == true)
     controller.send(.palette(.run(.toggleKeyboard)))
     controller.send(.palette(.dismissed))
@@ -874,11 +859,9 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func paletteToggleKeepsItsAim() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     controller.send(.palette(.run(.toggleControl)))
     controller.send(.main(.viewer(.watch)))
     controller.send(.palette(.dismissed))
@@ -894,8 +877,7 @@ struct MobileControllerTests {
   func paletteRowRevalidates() async throws {
     let (controller, mac, close) = try await watching()
     defer { close() }
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     controller.send(.palette(.run(.sendFiles)))
     try await mac.control.send(.notice(.locked))
     await untilObserved { controller.stage?.visit.paletteStanding == .locked }
@@ -934,12 +916,7 @@ struct MobileControllerTests {
     let asked = Told<Int>()
     try pickFiles(controller)
     #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
-    controller.picked(
-      .promised(name: "Notes.txt", count: 1) {
-        asked.record(1)
-        return nil
-      }
-    )
+    promiseNotes(controller) { asked.record(1) }
     await asked.until { !asked.all.isEmpty }
     #expect(controller.stage?.visit.shown?.chrome.chosen == .controlling)
     #expect(controller.stage?.visit.shown?.takenFor == .files)
@@ -967,12 +944,7 @@ struct MobileControllerTests {
     try pickFiles(controller)
     try await mac.control.send(.notice(.locked))
     await untilObserved { controller.stage?.visit.paletteStanding == .locked }
-    controller.picked(
-      .promised(name: "Notes.txt", count: 1) {
-        asked.record(1)
-        return nil
-      }
-    )
+    promiseNotes(controller) { asked.record(1) }
     // Files that go are asked for from the app as they are taken, before it hands them over.
     #expect(controller.stage?.visit.files?.getting == nil)
     #expect(asked.all.isEmpty)
@@ -992,12 +964,7 @@ struct MobileControllerTests {
     await untilObserved { controller.stage?.visit.shown?.chrome.mode == .controlling }
     try pickFiles(controller)
     controller.send(.main(.viewer(.watch)))
-    controller.picked(
-      .promised(name: "Notes.txt", count: 1) {
-        asked.record(1)
-        return nil
-      }
-    )
+    promiseNotes(controller) { asked.record(1) }
     // Files that go are asked for from the app as they are taken, before it hands them over.
     #expect(controller.stage?.visit.files?.getting == nil)
     #expect(asked.all.isEmpty)
@@ -1021,10 +988,9 @@ struct MobileControllerTests {
 
   @Test("a Show row shows the display it names, asked for by its id", .enabled(if: Frame.pictureDecodes))
   func showRowAsksByID() async throws {
-    let (controller, close) = try await controllingTwoDisplays()
+    let (controller, close) = try await controlling(twoDisplays: true)
     defer { close() }
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     controller.send(.palette(.run(.showDisplay(2))))
     controller.send(.palette(.dismissed))
     await eventually { controller.stage?.visit.place?.display == 2 }
@@ -1036,21 +1002,13 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func pickedAfterAnotherDisplay() async throws {
-    let (controller, close) = try await controllingTwoDisplays()
+    let (controller, close) = try await controlling(twoDisplays: true)
     defer { close() }
     let asked = Recorder<Int>()
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
-    controller.send(.palette(.run(.sendFiles)))
-    controller.send(.palette(.dismissed))
+    sendFiles(controller)
     controller.send(.main(.viewer(.showDisplay(2))))
     await eventually { controller.stage?.visit.place?.display == 2 }
-    controller.picked(
-      .promised(name: "Notes.txt", count: 1) {
-        asked.record(1)
-        return nil
-      }
-    )
+    promiseNotes(controller) { asked.record(1) }
     await settle()
     #expect(asked.all.isEmpty)
     #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
@@ -1064,18 +1022,10 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     let asked = Recorder<Int>()
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
-    controller.send(.palette(.run(.sendFiles)))
-    controller.send(.palette(.dismissed))
+    sendFiles(controller)
     controller.send(.main(.viewer(.watch)))
     controller.send(.main(.viewer(.control)))
-    controller.picked(
-      .promised(name: "Notes.txt", count: 1) {
-        asked.record(1)
-        return nil
-      }
-    )
+    promiseNotes(controller) { asked.record(1) }
     await settle()
     #expect(asked.all.isEmpty)
     #expect(controller.stage?.visit.shown?.chrome.transfer != nil)
@@ -1088,16 +1038,9 @@ struct MobileControllerTests {
   func pickedCopiesDroppedAfterControlRetaken() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    let folder = FileManager.default.temporaryDirectory
-      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let file = folder.appending(path: "Notes.txt")
-    try Data("notes".utf8)
-      .write(to: file)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
-    controller.send(.palette(.run(.sendFiles)))
-    controller.send(.palette(.dismissed))
+    let file = try Self.notes()
+    let folder = file.deletingLastPathComponent()
+    sendFiles(controller)
     controller.picked(
       .promised(name: "Notes.txt", count: 1) { @MainActor in
         controller.send(.main(.viewer(.watch)))
@@ -1116,10 +1059,7 @@ struct MobileControllerTests {
   func failedPickerShowsOnTheCard() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
-    controller.send(.palette(.run(.sendFiles)))
-    controller.send(.palette(.dismissed))
+    sendFiles(controller)
     controller.pickFailed()
     await eventually { controller.stage?.visit.shown?.chrome.transfer != nil }
     let card = controller.stage?.visit.shown?.chrome.transfer
@@ -1135,22 +1075,18 @@ struct MobileControllerTests {
     let (controller, close) = try await controlling()
     defer { close() }
     controller.send(.goBack)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
-    controller.send(.palette(.run(.sendFiles)))
-    controller.send(.palette(.dismissed))
+    sendFiles(controller)
     #expect(controller.picking == .files)
     #expect(controller.state.front == .page)
   }
 
   @Test("a key from a keyboard GameController missed shows the palette's keyboard hints, as the stage knows it")
   func paletteHintsFollowAKeyTyped() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     let input = try #require(controller.stage?.pane.input)
     controller.send(.toggleKeys)
     controller.keyboard(attached: false)
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    showPalette(controller)
     #expect(controller.state.palette?.hints.isEmpty == true)
     controller.send(.palette(.close))
     controller.send(.palette(.dismissed))
@@ -1175,9 +1111,8 @@ struct MobileControllerTests {
 
   @Test("a palette opened by touch lights the first row that runs, as its field takes the keys, and Return runs it")
   func returnAfterTouchRunsChosen() async throws {
-    let controller = try await controller(nearby: { [] })
-    controller.send(.openPalette)
-    controller.send(.palette(.appeared))
+    let controller = try await controller()
+    showPalette(controller)
     let chosen = try #require(controller.state.palette?.chosen)
     #expect(chosen == .gestures)
     #expect(controller.state.palette?.lit == chosen)
@@ -1192,9 +1127,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func takeControlUncovers() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     controller.send(.main(.viewer(.watch)))
     await eventually { !input.controlling }
     controller.send(.columns(.both))
@@ -1222,12 +1156,10 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func asideOverPause() async throws {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     defer { close() }
     let controller = try await controller(
-      paired: [work, PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
+      paired: [work, pairedStudio],
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
@@ -1245,7 +1177,6 @@ struct MobileControllerTests {
 
   @Test("Show brings the visit back in front and puts the list away")
   func showBringsVisitBack() async throws {
-    let work = PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)
     let (controller, close) = try await visiting(with: [work])
     defer { close() }
     controller.send(.goBack)
@@ -1276,14 +1207,9 @@ struct MobileControllerTests {
 
   @Test("Disconnect lands on the home one column wide, and leaves the Mac's page beside the list with room for both")
   func disconnectLandsHome() async throws {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     defer { close() }
-    let controller = try await controller(
-      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let controller = try await studioController(over: viewer)
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.select(.mac("Studio.local"))))
@@ -1299,15 +1225,9 @@ struct MobileControllerTests {
 
   @Test("Cancel on a visit opened from a Mac's page comes back to that page")
   func cancelFromPageLandsOnPage() async throws {
-    let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    let (viewer, _, close) = studioPair()
     defer { close() }
-    let controller = try await controller(
-      paired: [
-        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false)
-      ],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let controller = try await studioController(over: viewer)
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.select(.mac("Studio.local"))))
@@ -1319,15 +1239,9 @@ struct MobileControllerTests {
 
   @Test("Cancel on a visit opened from its row lands on the home")
   func cancelFromRowLandsHome() async throws {
-    let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    let (viewer, _, close) = studioPair()
     defer { close() }
-    let controller = try await controller(
-      paired: [
-        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false)
-      ],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let controller = try await studioController(over: viewer)
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
@@ -1338,7 +1252,7 @@ struct MobileControllerTests {
 
   @Test("Cancel on a pairing begun in the sheet for adding a Mac comes back to the home")
   func cancelFromAddLandsHome() async throws {
-    let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    let (viewer, _, close) = studioPair()
     defer { close() }
     let controller = try await controller(
       nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
@@ -1360,7 +1274,7 @@ struct MobileControllerTests {
 
   @Test("with no paired Macs, once the list is read, the home is in front saying how to add one, nothing chosen")
   func homeInFrontWithNoMacs() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     #expect(controller.state.front == .list)
     controller.enter(.active)
     await eventually { controller.state.home.empty != nil }
@@ -1371,7 +1285,7 @@ struct MobileControllerTests {
 
   @Test("Change opens Settings on its first page with the editor of this device's name by its card")
   func changeOpensTheDeviceEditor() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.deviceName)
     #expect(controller.state.settings?.path == [])
     #expect(controller.state.settings?.deviceEditor?.shows(.thisMac, at: .onRow) == true)
@@ -1380,27 +1294,25 @@ struct MobileControllerTests {
 
   @Test("this device's name typed in its editor shows on its card as it is typed, and Save keeps it as its name")
   func deviceNameSaved() async throws {
-    let defaults = choices
-    let controller = try await controller(defaults: defaults, nearby: { [] })
+    let controller = try await controller()
     controller.send(.openSettings)
     controller.send(.deviceName)
     controller.send(.settings(.editor(.name("Maya's iPad"))))
     #expect(controller.state.settings?.device.name == "Maya's iPad")
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.settings?.deviceEditor == nil)
-    #expect(MobilePreferences(defaults, kind: .iPad).name == "Maya's iPad")
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Maya's iPad")
     #expect(controller.state.settings?.device.name == "Maya's iPad")
   }
 
   @Test("Cancel in this device's editor puts its name back, and Reset gives back its own")
   func deviceNameCancelAndReset() async throws {
-    let defaults = choices
-    let controller = try await controller(defaults: defaults, nearby: { [] })
+    let controller = try await controller()
     controller.send(.deviceName)
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.settings(.editor(.cancel)))
     #expect(controller.state.settings?.device.name == "iPad")
-    #expect(MobilePreferences(defaults, kind: .iPad).name == nil)
+    #expect(MobilePreferences(choices, kind: .iPad).name == nil)
     controller.send(.deviceName)
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.settings(.editor(.save)))
@@ -1408,12 +1320,12 @@ struct MobileControllerTests {
     controller.send(.settings(.editor(.reset)))
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.settings?.device.name == "iPad")
-    #expect(MobilePreferences(defaults, kind: .iPad).name == nil)
+    #expect(MobilePreferences(choices, kind: .iPad).name == nil)
   }
 
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")
   func settingsPages() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.openSettings)
     #expect(controller.state.settings?.path == [])
     controller.send(.settingsPath([.section(.keyboard)]))
@@ -1426,7 +1338,7 @@ struct MobileControllerTests {
 
   @Test("going back from Keyboard lets go of a shortcut being recorded")
   func leavingKeyboardStopsRecording() async throws {
-    let controller = try await controller(nearby: { [] })
+    let controller = try await controller()
     controller.send(.openSettings)
     controller.send(.settingsPath([.section(.keyboard)]))
     controller.send(.settings(.recordShortcut))
@@ -1478,27 +1390,25 @@ struct MobileControllerTests {
 
   @Test("Save Energy turned off on Settings' Picture page is kept, and the stats switch the page lacks changes nothing")
   func saveEnergyFromSettings() async throws {
-    let defaults = choices
-    let controller = try await controller(defaults: defaults, nearby: { [] })
+    let controller = try await controller()
     controller.send(.openSettings)
     let before = controller.state
     controller.send(.settings(.picture(.showStats(true))))
     #expect(controller.state == before)
     controller.send(.settings(.picture(.saveEnergy(false))))
-    #expect(!MobilePreferences(defaults, kind: .iPad).saveEnergy)
+    #expect(!MobilePreferences(choices, kind: .iPad).saveEnergy)
     #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
     controller.send(.settings(.picture(.saveEnergy(true))))
-    #expect(MobilePreferences(defaults, kind: .iPad).saveEnergy)
+    #expect(MobilePreferences(choices, kind: .iPad).saveEnergy)
   }
 
   @Test("Save Energy turned off is kept, and shows on Settings' Picture page and its row")
   func saveEnergyTurnedOff() async throws {
-    let defaults = choices
-    let controller = try await controller(defaults: defaults, nearby: { [] })
+    let controller = try await controller()
     controller.send(.openSettings)
     #expect(controller.state.settings?.picture.saveEnergy?.isOn == true)
     controller.send(.saveEnergy(false))
-    #expect(!MobilePreferences(defaults, kind: .iPad).saveEnergy)
+    #expect(!MobilePreferences(choices, kind: .iPad).saveEnergy)
     #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
     let picture = controller.state.settings?.sections
       .joined()
@@ -1516,9 +1426,8 @@ struct MobileControllerTests {
   func savingCardCoversStage() async throws {
     let script = SignalScript()
     script.say { $0.lowPowerMode = true }
-    let (controller, close) = try await controlling(signals: script.signals)
+    let (controller, input, close) = try await controlledInput(signals: script.signals)
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     await eventually { controller.state.bar?.saving != nil }
     #expect(controller.state.keys?.isEnabled == true)
     controller.send(.openSaving)
@@ -1540,9 +1449,8 @@ struct MobileControllerTests {
   func savingCardShutsWithMark() async throws {
     let script = SignalScript()
     script.say { $0.lowPowerMode = true }
-    let (controller, close) = try await controlling(signals: script.signals)
+    let (controller, input, close) = try await controlledInput(signals: script.signals)
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     await eventually { controller.state.bar?.saving != nil }
     controller.send(.openSaving)
     await eventually { !input.controlling }
@@ -1561,9 +1469,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func savingCardNeedsMark() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     let stops = Recorder<Bool>()
     input.follow(for: stops, StageFollower(controlChanged: { stops.record($0) }))
     controller.send(.openSaving)
@@ -1577,9 +1484,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func showKeysNever() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     #expect(controller.state.keys != nil)
     controller.send(.showKeys(2))
     #expect(controller.state.keys == nil)
@@ -1594,9 +1500,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func backgroundVeilsTyping() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     input.dictating(true)
     input.type("hello")
     controller.enter(.background)
@@ -1611,9 +1516,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func pressUncoversOnlyTheList() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     let picture = CGSize(width: 1000, height: 500)
     controller.send(.columns(.both))
     await eventually { !input.controlling }
@@ -1628,11 +1532,10 @@ struct MobileControllerTests {
 
   @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
   func pointingChosen() async throws {
-    let defaults = choices
-    let controller = try await controller(defaults: defaults, nearby: { [] })
+    let controller = try await controller()
     controller.send(.openSettings)
     controller.send(.pointing(2))
-    #expect(MobilePreferences(defaults, kind: .iPad).pointingDefault == nil)
+    #expect(MobilePreferences(choices, kind: .iPad).pointingDefault == nil)
     let touch = controller.state.settings?.sections
       .joined()
       .first { $0.section == .touch }
@@ -1641,25 +1544,23 @@ struct MobileControllerTests {
 
   @Test("Pointing on a Mac's page sets the way for that Mac alone, and Default gives it back to Settings › Touch")
   func macPointing() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
     controller.send(.macPointing(studio.id, 2))
     #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 2)
-    let picked = MobilePreferences(defaults, kind: .iPad)
+    let picked = MobilePreferences(choices, kind: .iPad)
     #expect(picked.pointing == [studio.id: .touch])
     #expect(picked.pointingDefault == .trackpad)
     controller.send(.macPointing(studio.id, 0))
     #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 0)
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.pointing.isEmpty)
   }
 
   @Test("a Mac renamed on its page in Settings shows its new name everywhere as it is typed, and Save keeps it")
   func renameAndSave() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
     controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
@@ -1672,7 +1573,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.mac(studio.id)?.symbol == MacIcon.iMac.symbol)
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.settings?.macs.editor == nil)
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk", icon: .iMac))
   }
 
@@ -1690,8 +1591,7 @@ struct MobileControllerTests {
 
   @Test("Rename… in a paired Mac's row's menu opens the editor beside the row, and Save keeps the name")
   func renameFromRow() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
     #expect(controller.state.home.editor?.shows(.mac("Studio.local"), at: .onRow) == true)
     #expect(controller.state.settings == nil)
@@ -1699,7 +1599,7 @@ struct MobileControllerTests {
     #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.home.editor == nil)
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
   }
 
@@ -1707,8 +1607,7 @@ struct MobileControllerTests {
     "the pencil on a paired Mac's page opens the editor there, which Settings over the page takes, and Save keeps it"
   )
   func renameFromPage() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.main(.select(.mac("Studio.local"))))
     controller.send(.main(.edit(.mac("Studio.local"), .onPage)))
     let editor = pageEditor(controller)
@@ -1717,7 +1616,7 @@ struct MobileControllerTests {
     #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
     controller.send(.main(.editor(.save)))
     #expect(pageEditor(controller) == nil)
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Desk" })
@@ -1746,23 +1645,21 @@ struct MobileControllerTests {
 
   @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
   func closingKeepsDraft() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
     controller.send(.editMac(studio.id))
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.closeSettings)
     #expect(controller.state.settings == nil)
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
     #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
   }
 
   @Test("starting to change a second Mac keeps the first one's name as it shows")
   func secondEditKeepsFirst() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.openSettings)
     let macs = try #require(controller.state.settings?.macs.list.macs)
     let studio = try #require(macs.first { $0.name == "Studio" })
@@ -1770,7 +1667,7 @@ struct MobileControllerTests {
     controller.send(.editMac(studio.id))
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.editMac(work.id))
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
     #expect(controller.state.settings?.macs.editor?.shows(.mac(work.id), at: .onPage) == true)
   }
@@ -1825,8 +1722,7 @@ struct MobileControllerTests {
 
   @Test("forgetting a Mac forgets the name chosen for it")
   func forgetForgetsLook() async throws {
-    let defaults = choices
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.openSettings)
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
     controller.send(.editMac(studio.id))
@@ -1834,36 +1730,34 @@ struct MobileControllerTests {
     controller.send(.settings(.editor(.save)))
     controller.send(.settings(.forgetOpened(studio.id)))
     await eventually { controller.state.settings?.macs.list.macs.count == 1 }
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook())
   }
 
   @Test("forgetting a Mac forgets the way fingers point on it, and leaves another Mac's")
   func forgetForgetsPointing() async throws {
-    let defaults = choices
     let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
     let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
-    let picked = MobilePreferences(defaults, kind: .iPad)
+    let picked = MobilePreferences(choices, kind: .iPad)
     picked.pointing = [studio: .trackpad, "Studio.local": .trackpad, work: .touch]
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.settings(.forgetOpened(studio)))
     await eventually { controller.state.home.everyMac.count == 1 }
-    let kept = MobilePreferences(defaults, kind: .iPad)
+    let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.pointing == [work: .touch])
   }
 
   @Test("Forget clears a Mac's kept zooms, and leaves another Mac's")
   func forgetForgetsZooms() async throws {
-    let defaults = choices
     let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
     let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
     let kept = KeptZoom(zoom: 1, middle: CGPoint(x: 0.5, y: 0.5))
-    let picked = MobilePreferences(defaults, kind: .iPad)
+    let picked = MobilePreferences(choices, kind: .iPad)
     picked.zooms = [studio: ["1": kept], "Studio.local": ["1": kept], work: ["1": kept]]
-    let controller = try await twoPaired(defaults: defaults)
+    let controller = try await twoPaired()
     controller.send(.settings(.forgetOpened(studio)))
     await eventually { controller.state.home.everyMac.count == 1 }
-    #expect(MobilePreferences(defaults, kind: .iPad).zooms == [work: ["1": kept]])
+    #expect(MobilePreferences(choices, kind: .iPad).zooms == [work: ["1": kept]])
   }
 
   @Test(
@@ -1934,9 +1828,8 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func addFromSettingsDuringVisit() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
-    let input = try #require(controller.stage?.pane.input)
     controller.send(.openSettings)
     controller.send(.addMac)
     #expect(controller.state.settings == nil)
@@ -1952,15 +1845,10 @@ struct MobileControllerTests {
     .enabled(if: Frame.pictureDecodes)
   )
   func anotherMacDuringVisit() async throws {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     defer { close() }
     let controller = try await controller(
-      paired: [
-        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
-        PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false),
-      ],
-      nearby: { [] },
+      paired: [work, pairedStudio],
       dial: { address, _, _, _, _ throws(LinkError) in
         guard address == "Studio.local" else {
           throw .closed
@@ -2054,11 +1942,9 @@ struct MobileControllerTests {
   // the visit shows that at once, with no picture to draw. For what holds of any visit under way. The other Macs can't
   // be reached.
   private func visiting(with others: [PairedMac] = []) async throws -> (MobileController, @Sendable () -> Void) {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     let controller = try await controller(
-      paired: others + [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
+      paired: others + [pairedStudio],
       dial: { address, _, _, _, _ throws(LinkError) in
         guard address == "Studio.local" else {
           throw .closed
@@ -2075,27 +1961,46 @@ struct MobileControllerTests {
     return (controller, close)
   }
 
-  // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
-  // row, with sent files placed. The device says what `signals` do.
-  private func controlling(
+  private func controlledInput(
     signals: DeviceSignals = .cool,
     kind: DeviceKind = .iPad
+  ) async throws -> (MobileController, StageInput, @Sendable () -> Void) {
+    let (controller, close) = try await controlling(signals: signals, kind: kind)
+    do {
+      return (controller, try #require(controller.stage?.pane.input), close)
+    } catch {
+      close()
+      throw error
+    }
+  }
+
+  // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
+  // row, with sent files placed. The device says what `signals` do.
+  // With two displays, Studio shows the first and answers each viewport told.
+  private func controlling(
+    signals: DeviceSignals = .cool,
+    kind: DeviceKind = .iPad,
+    twoDisplays: Bool = false
   ) async throws -> (MobileController, @Sendable () -> Void) {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
-    let controller = try await controller(
-      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer },
-      signals: signals,
-      kind: kind
-    )
+    let (viewer, host, close) = studioPair()
+    let controller = try await studioController(over: viewer, signals: signals, kind: kind)
     controller.preferences.sentFiles = .place
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
-    try await host.showPicture()
-    await eventually { controller.state.isOnStage }
+    if twoDisplays {
+      let displays = [1, 2].map { id in
+        DisplayInfo.retina(id: id, name: "", width: 32, height: 32)
+      }
+      try await StartingMac(host)
+        .letIn(showing: displays)
+      await eventually { controller.stage?.pane.shape != nil }
+      controller.stage?.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
+      await eventually { controller.stage?.visit.place != nil }
+    } else {
+      try await host.showPicture()
+      await eventually { controller.state.isOnStage }
+    }
     let input = try #require(controller.stage?.pane.input)
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
@@ -2111,13 +2016,8 @@ struct MobileControllerTests {
     keeps: Bool = false,
     sent: SentFiles = .save
   ) async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
-    let controller = try await controller(
-      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
+    let (viewer, host, close) = studioPair()
+    let controller = try await studioController(over: viewer)
     controller.preferences.sentFiles = sent
     controller.enter(.active)
     await untilObserved { controller.state.home.everyMac.count == 1 }
@@ -2140,12 +2040,29 @@ struct MobileControllerTests {
     return (controller, host, close)
   }
 
-  // Send Files run from the palette over the visit, its picker up.
-  private func pickFiles(_ controller: MobileController) throws {
+  private func showPalette(_ controller: MobileController) {
     controller.send(.openPalette)
     controller.send(.palette(.appeared))
+  }
+
+  private func sendFiles(_ controller: MobileController) {
+    showPalette(controller)
     controller.send(.palette(.run(.sendFiles)))
     controller.send(.palette(.dismissed))
+  }
+
+  private func promiseNotes(_ controller: MobileController, asked: @escaping @Sendable () -> Void) {
+    controller.picked(
+      .promised(name: "Notes.txt", count: 1) {
+        asked()
+        return nil
+      }
+    )
+  }
+
+  // Send Files run from the palette over the visit, its picker up.
+  private func pickFiles(_ controller: MobileController) throws {
+    sendFiles(controller)
     try #require(controller.picking == .files)
   }
 
@@ -2160,36 +2077,6 @@ struct MobileControllerTests {
     return file
   }
 
-  // A controlled visit to Studio, whose Mac lists two displays, shows the first, and answers each viewport told; sent
-  // files are placed.
-  private func controllingTwoDisplays() async throws -> (MobileController, @Sendable () -> Void) {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
-    let controller = try await controller(
-      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
-    controller.preferences.sentFiles = .place
-    controller.enter(.active)
-    await eventually { controller.state.home.everyMac.count == 1 }
-    controller.send(.main(.open(id: "Studio.local")))
-    let displays = [1, 2].map { id in
-      DisplayInfo(id: id, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-    }
-    try await StartingMac(host)
-      .letIn(showing: displays)
-    await eventually { controller.stage?.pane.shape != nil }
-    controller.stage?.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
-    await eventually { controller.stage?.visit.place != nil }
-    let input = try #require(controller.stage?.pane.input)
-    input.keyChanged(true, for: input)
-    controller.send(.toggleKeys)
-    controller.send(.toggleControl)
-    await eventually { input.controlling }
-    return (controller, close)
-  }
-
   // The editor on the page shown beside the Macs, if any.
   private func pageEditor(_ controller: MobileController) -> MacEditorState? {
     guard case .mac(let shown) = controller.state.stage else {
@@ -2201,19 +2088,9 @@ struct MobileControllerTests {
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,
-    defaults: PreferenceStore? = nil,
     keeping: ListKeeping = .unsaved()
   ) async throws -> MobileController {
-    let controller = try await controller(
-      paired: [
-        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
-        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false),
-      ],
-      choice: choice,
-      defaults: defaults,
-      keeping: keeping,
-      nearby: { [] }
-    )
+    let controller = try await controller(paired: [work, pairedStudio], choice: choice, keeping: keeping)
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 2 }
     return controller
@@ -2235,12 +2112,11 @@ struct MobileControllerTests {
   // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let
   // this iPad in; it is open here and has a paired Mac's menu once the paired list was read again.
   private func pairFound() async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (viewer, host, close) = studioPair()
     let controller = try await controller(
-      paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
+      paired: [work],
       nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
-      ask: { address, _, _ in address == "Studio.local" ? .sharing(studioKey) : .noAnswer },
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(KeyHash.sample("Studio")) : .noAnswer },
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
@@ -2264,10 +2140,7 @@ struct MobileControllerTests {
     let newKey = KeyHash.sample("Studio again")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: newKey)
     let controller = try await controller(
-      paired: [
-        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
-        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false),
-      ],
+      paired: [work, pairedStudio],
       nearby: { found },
       ask: { address, _, _ in address == "Studio.local" ? .sharing(newKey) : .noAnswer },
       dial: { _, _, _, expecting, _ throws(LinkError) in
