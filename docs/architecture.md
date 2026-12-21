@@ -1,30 +1,34 @@
 # How Echo works
 
-A Mac can share its screen and open another Mac at the same time. The iPhone and iPad apps can
-open a Mac. All three use the same code to find a Mac, pair with it, decode its picture and send
-input. The code that captures a screen and applies that input runs only on macOS.
+When you open your Mac mini from a MacBook, the mini captures its screen and the MacBook draws
+the picture. Swap the two Macs and the same app handles the other end of the connection. A Mac can
+even do both at once.
 
-## Follow a visit
+On an iPhone or iPad, Echo uses the same code as the MacBook to find the mini, pair with it,
+decode its picture and send input. Only the Mac app can share a screen and act on incoming input.
 
-A **visit** starts when you open a Mac and lasts until you leave or Echo gives up reconnecting.
-A **session** lasts for one connection. If Wi-Fi drops and Echo reconnects, the visit can span
-several sessions.
+## What happens when you open a Mac?
 
-1. [MacSearch](../Sources/EchoFront/Finding/MacSearch.swift) brings together Macs found nearby
-   and on Tailscale. The app shows them alongside the Macs it remembers.
+You'll see two terms in the code. A **visit** lasts from the moment you open a Mac until you
+leave or Echo gives up reconnecting. A **session** lasts for one connection. If Wi-Fi drops and
+Echo reconnects, you're still in the same visit, now with a new session.
+
+1. [MacSearch](../Sources/EchoFront/Finding/MacSearch.swift) looks for Macs nearby and on
+   Tailscale. You see the results alongside the Macs you've paired with.
 2. [ViewerSession](../Sources/EchoViewer/Session/ViewerSession.swift) connects to the Mac.
-   [HostService](../Sources/EchoHost/Service/HostService.swift) checks who is asking and handles
-   approval. The shared Mac serves one active viewer at a time.
+   [HostService](../Sources/EchoHost/Service/HostService.swift) checks which device is asking
+   to connect and whether it needs approval. One device can watch the shared Mac at a time.
 3. [HostSession](../Sources/EchoHost/Session/HostSession.swift) sends the picture and receives
    input. Each device uses the same [Link](../Sources/EchoLink/Transport/Link.swift) interface.
-4. [VisitLoop](../Sources/EchoViewer/Visit/VisitLoop.swift) decides when to start another session
-   after a drop. [ViewerPresenter](../Sources/EchoFront/Visit/ViewerPresenter.swift) turns that
-   state into what a person sees, such as a paused picture and **Reconnecting**.
+4. [VisitLoop](../Sources/EchoViewer/Visit/VisitLoop.swift) decides whether to try again if the
+   connection drops. [ViewerPresenter](../Sources/EchoFront/Visit/ViewerPresenter.swift) decides
+   what to show while you wait, such as a paused picture and **Reconnecting**.
 
 ## Where the code lives
 
-[Package.swift](../Package.swift) defines the dependency graph. Each target can depend only on
-lower levels. The two level 2 targets communicate through messages and never import each other.
+[Package.swift](../Package.swift) defines which targets can use each other. A target can only
+depend on targets below its level. For example, `EchoHost` and `EchoViewer` both use `EchoLink`
+to exchange messages. Neither imports the other.
 
 | Level | Target | Responsibility |
 | --- | --- | --- |
@@ -39,21 +43,23 @@ lower levels. The two level 2 targets communicate through messages and never imp
 | 4 | [EchoMobile](../Sources/EchoMobile) | Touch, keyboard, camera pairing and the iPhone and iPad interface |
 
 The Mac executable starts in [Main.swift](../Sources/EchoMac/App/Main.swift).
-[Apps/Mac](../Apps/Mac) holds its bundle metadata and icon. The small
-[mobile app](../Apps/Mobile/Shell/EchoMobileApp.swift) launches the `EchoMobile` library.
+[Apps/Mac](../Apps/Mac) holds its bundle metadata and icon. On iPhone and iPad,
+[EchoMobileApp.swift](../Apps/Mobile/Shell/EchoMobileApp.swift) starts the app and hands
+control to `EchoMobile`.
 
-## From a menu action to the screen
+## What happens when you choose Show Stats?
 
-For **View → Show Stats**, the app sends the `toggleStats` event defined in
+When you choose **View → Show Stats**, the app sends the `toggleStats` event defined in
 [ViewerEvent](../Sources/EchoModel/Viewer/ViewerEvent.swift).
 [Visit](../Sources/EchoFront/Visit/Visit+Controls.swift) handles it and
 [asks the presenter](../Sources/EchoFront/Visit/Visit+Drawing.swift) for an updated
 [ViewerChromeState](../Sources/EchoModel/Viewer/ViewerChromeState.swift).
 [ViewerOverlay](../Sources/EchoUI/Viewer/ViewerOverlay.swift) draws the result.
 
-That split lets you test [how the numbers are chosen](../Sources/EchoFront/Visit/ViewerPresenter+Stats.swift)
-without creating a SwiftUI view. Change [StatsView](../Sources/EchoUI/Viewer/StatsView.swift) for
-layout, or [ViewerMeasure](../Sources/EchoViewer/Timing/ViewerMeasure.swift) for frame timing.
+If a number is missing, you can test [which rows the presenter includes](../Sources/EchoFront/Visit/ViewerPresenter+Stats.swift)
+without creating a SwiftUI view. If the rows don't fit, look at
+[StatsView](../Sources/EchoUI/Viewer/StatsView.swift). For the frame timings themselves, start
+with [ViewerMeasure](../Sources/EchoViewer/Timing/ViewerMeasure.swift).
 
 ## Follow a frame and a keystroke
 
@@ -66,10 +72,13 @@ ScreenCaptureKit → Picture → HEVC  ─── video ────────�
 
 [Picture](../Sources/EchoHost/Capture/Picture.swift) asks
 [FrameSchedule](../Sources/EchoHost/Policy/FrameSchedule.swift) whether to encode the newest
-picture, sharpen a still one or wait. A newer capture replaces a waiting one. The viewer acknowledges
-frames as they arrive so the shared Mac can adjust the pace. [Playback](../Sources/EchoViewer/Render/Playback.swift)
-decodes and draws away from the main actor. The app supplies a
-[PictureSink](../Sources/EchoViewer/Render/PictureSink.swift) for its display.
+frame, sharpen a still picture or wait. If another frame arrives while one is waiting, the
+newer frame takes its place. The viewer acknowledges each frame as it arrives so the shared Mac
+can adjust the pace.
+
+On the viewing device, [Playback](../Sources/EchoViewer/Render/Playback.swift) decodes and draws
+frames off the main actor. Each app provides a [PictureSink](../Sources/EchoViewer/Render/PictureSink.swift)
+for its display.
 
 The front end translates a key or touch into an [input message](../Sources/EchoWire/Input).
 [InputPoster](../Sources/EchoHost/Input/InputPoster.swift) applies allowed events on the Mac.
@@ -78,24 +87,28 @@ releases held keys and buttons.
 
 A single [QUIC connection](../Sources/EchoLink/Transport/LinkParameters.swift) on UDP port 7678
 carries separate streams for control, input and video. File transfers use their own streams.
-Sound uses datagrams. This lets a file transfer proceed without putting its bytes ahead of a click
-in the same queue.
+Sound uses datagrams. If you click while copying a large file, the click can go through while
+the file is still on its way.
 
 ## Pairing and updates
 
-Discovery finds an address. Echo still checks the identity at that address, including on Tailscale.
-The connection uses TLS 1.3, and each device has its own P-256 identity in the Keychain.
-On Tailscale, the encrypted connection also travels inside the network's WireGuard tunnel.
-[Admission](../Sources/EchoLink/Trust/Admission.swift) handles pairing and recognition. When
-comparing codes, both devices derive a code from their keys and fresh random values. The viewer
-commits to its value before seeing the other one. Remembering a device authorizes it in the
-direction approved on the shared Mac. Sound and unlock permissions belong to that device.
-The shared Mac [blocks remote input to Echo's own windows](../Sources/EchoMac/App/PostedInputGuard.swift).
+Finding a Mac tells Echo where to connect. To check who's on the other end, each device proves
+its identity during the TLS 1.3 handshake using its own P-256 key, kept in its Keychain.
+Echo does this on Tailscale too, where the connection also travels through a WireGuard tunnel.
+
+[Admission](../Sources/EchoLink/Trust/Admission.swift) handles pairing. When you compare the codes
+on two screens, each device has calculated its code from both keys and fresh random values.
+The viewer commits to its value before it sees the other device's value.
+
+If you let the MacBook open the mini, the mini still needs permission to open the MacBook.
+The shared Mac keeps separate sound and unlock permissions for each remembered device.
+It also [blocks remote clicks and keystrokes in Echo's own windows](../Sources/EchoMac/App/PostedInputGuard.swift).
 
 Mac updates use a separate signing key. [UpdateRelease](../Sources/EchoMac/Updates/UpdateRelease.swift)
 verifies the feed signature before decoding the release details. The [updater](../Sources/EchoMac/Updates)
-checks the disk image against the signed record and checks the app's version, signature, signing team
-and notarization. The [privacy policy](https://echotail.net/privacy) describes what stays on each device.
+compares the disk image with the signed record, then checks the app's version, signature, signing
+team and notarization. See the [privacy policy](https://echotail.net/privacy) for what stays on
+each device.
 
 ## Pick a place to start
 
@@ -105,8 +118,8 @@ and notarization. The [privacy policy](https://echotail.net/privacy) describes w
 | What the window says during a reconnect | [ViewerPresenter](../Sources/EchoFront/Visit/ViewerPresenter.swift) | [ViewerPresenterTests](../Tests/EchoFrontTests/Visit/ViewerPresenterTests.swift) |
 | How a held key is released on disconnect | [Input handling](../Sources/EchoHost/Input) | [HeldKeyTests](../Tests/EchoSessionTests/Input/HeldKeyTests.swift) |
 
-For the last example, [Link.memoryPair](../Tests/EchoTestSupport/Memory/Link+Memory.swift)
-connects both sessions in one process. The test can drop the connection and check what happened
-to the held key without typing into a real window.
+In `HeldKeyTests`, [Link.memoryPair](../Tests/EchoTestSupport/Memory/Link+Memory.swift) connects
+both sides in one process. The test holds down a key, drops the connection and checks that the
+shared Mac releases the key. Nothing gets typed into a real window.
 
 [Run the tests](development.md) · [Contributing](../CONTRIBUTING.md) · [Report a security concern](../SECURITY.md)

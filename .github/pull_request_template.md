@@ -1,13 +1,16 @@
-<!-- Report security issues privately using https://github.com/theiskaa/echo/blob/main/SECURITY.md.
-Remove personal details, pairing codes and private screen contents from examples and screenshots. -->
+<!-- If this involves a security issue, contact us privately first.
+https://github.com/theiskaa/echo/blob/main/SECURITY.md
+Please remove private details and pairing codes from examples and screenshots. -->
 
 ## What changed and why
 
-<!-- Describe the problem, the approach you chose and anything left out. Link a related issue if there is one. -->
+<!-- What problem did you run into? Why did you choose this approach?
+Link the issue if there is one, and mention anything you left for another change. -->
 
-## How to verify
+## How to try it
 
-<!-- Include the steps to try it, expected result, checks you ran and anything still untested.
-For visible changes, include device results and a redacted screenshot when useful.
+<!-- What steps should we follow, and what should we see?
+Tell us which checks you ran, what passed and what you couldn't test.
+For interface changes, mention the devices you tried and include a screenshot if it helps.
 For frame or input changes, compare median and p95 delay on the same devices and network.
-For message changes, explain compatibility and point to the fixtures. -->
+If you changed a message format, explain which versions work together and link the fixtures. -->

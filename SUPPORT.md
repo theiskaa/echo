@@ -1,60 +1,61 @@
 # Getting help with Echo
 
-Start with the [user guide](docs/using-echo.md) for pairing, permissions and controls.
-For help building from source, see the [development guide](docs/development.md).
+Setting up Echo for the first time? The [user guide](docs/using-echo.md) walks you through
+pairing and permissions. If you're building Echo from source, start with the
+[development guide](docs/development.md).
 
-**If a device gained access you didn't allow, turn off Share this Mac and
-[report it privately](SECURITY.md).** For harassment or other conduct concerns, use the
-[code of conduct](CODE_OF_CONDUCT.md#report-a-concern).
+**If a device connected without your permission, turn off Share this Mac and
+[report it privately](SECURITY.md).** You can also [report a conduct concern](CODE_OF_CONDUCT.md#report-a-concern)
+without opening a public issue.
 
-## Common questions
+## I can't find my Mac
 
-### Why isn't my Mac in the list?
+Make sure the Mac is awake, Echo is running and **Share this Mac** is on. It's fine to close
+Echo's window. The app stays in the menu bar until you quit it.
 
-On the Mac you want to open, make sure it's awake, Echo is running and **Share this Mac** is on.
-Closing Echo's window leaves it running in the menu bar. Quitting Echo stops sharing.
+- **On the same network**, check that both devices let Echo use the local network.
+- **Over Tailscale**, check that both devices are online and on the same Tailscale network.
+- **On an iPhone or iPad**, you can also [scan a code on your Mac](docs/using-echo.md#from-an-iphone-or-ipad).
 
-- Nearby, check that both devices are on the same local network and that Echo has Local Network
-  permission on each device.
-- Away from home, check that both devices are online on the same Tailscale network.
-- On an iPhone or iPad, try **Scan Code** with the code displayed on the shared Mac.
-  [See the pairing steps](docs/using-echo.md#from-an-iphone-or-ipad).
+## I can see the screen but can't click or type
 
-### Why can I see the Mac but can't type?
+If you're watching from a Mac, press **⌘ Esc** to take control. If that doesn't work, check two
+things on the Mac you're sharing.
 
-On the Mac you're using, press **⌘ Esc** to take control. If Echo says **Watching only**, check
-what the shared Mac allows for your device in **Settings → Macs**. On the shared Mac, check
-**Settings → Sharing** for the permission to click and type. macOS calls this **Accessibility**
-or **Device Control and Data Access**.
+1. In **Settings → Macs**, check whether your device can control the Mac or just watch.
+2. In **Settings → Sharing**, check whether macOS lets Echo click and type. The permission is
+   called **Accessibility** or **Device Control and Data Access**, depending on your macOS version.
 
 If the Mac is locked, unlock it there first. To unlock it from another device, you'll need
 [separate permission](docs/using-echo.md#choose-what-a-device-can-do).
 
-### Why is there no sound?
+## I can't hear the Mac
 
-Each visit starts silent. On the shared Mac, open **Settings → Macs** and check **Sound** for the
-device you're using. Then choose the speaker button above the picture. Sound stops while the Mac
-is locked.
+Each connection starts muted. Try the speaker button above the picture. If you can't turn it on,
+open **Settings → Macs** on the shared Mac and check **Sound** for your device. Sound stops while
+the Mac is locked.
 
-### Echo says one device needs an update. Which one?
+## Echo says I need an update
 
-Update the device Echo names. On a Mac, choose **Check for Updates…** in Echo's menu.
-The [changelog](CHANGELOG.md) lists which releases work together and when the update order matters.
+Update the device named in the message. On a Mac, choose **Check for Updates…** in Echo's menu.
+The [changelog](CHANGELOG.md) tells you which versions work together and when it matters which
+Mac you update first.
 
-### What helps explain a delay?
+## The picture lags
 
-On the Mac showing the picture, choose **View → Show Stats**. While repeating the slow action, note
-the two **Delay** numbers, **Frames**, **Picture** and **Round trip**. Say what you were doing,
-whether the devices were nearby or using Tailscale, and whether it happens every time. The numbers
-are usually enough. You don't need to share a recording of your screen.
+On the Mac showing the picture, choose **View → Show Stats**. Repeat the action that felt slow
+and note both **Delay** numbers, along with **Frames**, **Picture** and **Round trip**.
+If you report the problem, tell us what you were doing, how often it happens and whether you were
+on the same network or using Tailscale. Those numbers usually tell us enough to get started.
+You can leave out the screen recording.
 
 ## Ask a question or report a bug
 
-[Search existing issues](https://github.com/theiskaa/echo/issues) for the words Echo showed you.
-If you don't find an answer, [open an issue](https://github.com/theiskaa/echo/issues/new/choose).
-Use a blank issue for a question. For a bug, include the Echo and operating system versions on
-both devices, which Mac was shared, the steps you took and what you expected to happen.
+Try [searching the issues](https://github.com/theiskaa/echo/issues) for the message you saw.
+If you can't find an answer, [open an issue](https://github.com/theiskaa/echo/issues/new/choose).
+Choose a blank issue for a question. For a bug, tell us which Mac you shared, the Echo and OS
+versions on both devices, what you did and what you expected to happen.
 
-**Issues are public.** Use names like “Mac A” and “iPad”. Leave out addresses, network names,
-pairing codes, passwords, private file names and clipboard contents. Crop screenshots to the
-relevant control and review them before uploading. Avoid posting full logs.
+**Issues are public.** Call your devices “Mac A” and “iPad”, for example. Leave out addresses,
+network names, pairing codes, passwords, private file names and clipboard contents. Crop screenshots
+to the part you want us to see and check them before uploading. Please don't post full logs.

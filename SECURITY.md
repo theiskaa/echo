@@ -1,30 +1,33 @@
 # Reporting a security issue
 
-Email [ismael@insanearts.io](mailto:ismael@insanearts.io) with the subject **Echo security report**.
-Keep the details out of public issues, pull requests and commit messages, including proposed fixes.
+Please email [ismael@insanearts.io](mailto:ismael@insanearts.io) with the subject
+**Echo security report**. If you're unsure whether the issue is sensitive, it's fine to start
+with an email.
 
-Use this route if a device can see, control, hear or unlock a Mac without permission, if private
-data reaches the wrong device, or if you suspect a problem with an Echo download or update.
-If you're unsure whether something is sensitive, start here.
+Get in touch if a device could see, control, hear or unlock a Mac without permission, if private
+data went to the wrong device, or if something seems wrong with a download or update.
+Please keep the details and any proposed fix out of public issues, pull requests and commits.
 
 ## What to include
 
-- The Echo version or commit and operating system on each affected device. Say which Mac was sharing.
-- What you expected Echo to allow, what happened instead and who could be affected.
-- The smallest set of steps that explains the problem, using devices you own or have permission to test.
-- Any relevant settings, such as whether the device was remembered and whether control was allowed.
+- Which Mac was sharing, which device connected and the Echo and OS versions on each. For a build
+  from source, include the commit if you know it.
+- What you expected Echo to allow, what actually happened and who might be affected.
+- The steps that led to the problem. Only test on devices you own or have permission to use.
+- Anything that seems relevant about the setup. For instance, had you asked Echo to remember
+  the device? Did you allow it to control the Mac?
 
-Use sample data. Leave out passwords, keys, pairing codes, private files and unedited logs. If the
-evidence itself is sensitive, describe it first so you can arrange a suitable way to share it.
+You can report a problem with an older release even if you can't reproduce it on the latest one.
+
+Use sample data. Please leave out passwords, keys, pairing codes, private files and unedited logs.
+If a screenshot or file contains sensitive information, describe it first so we can agree on a
+safe way to share it.
 
 ## What happens next
 
-The maintainer reviews the report privately, may ask for more information and coordinates a fix and
-disclosure with the reporter. Say whether you want credit and which name to use. Please give the
-maintainer time to investigate before publishing details.
+The maintainer will review your report privately and may ask for more details. We'll coordinate
+with you on a fix and when to share the details publicly. Please give us time to investigate.
+If you'd like credit, let us know what name to use.
 
-Reports about released builds and the current source are welcome. Identify the affected version even
-if you can't reproduce the issue on the latest release.
-
-For ordinary connection problems, see [Getting help](SUPPORT.md). For inappropriate behaviour,
-[report a conduct concern](CODE_OF_CONDUCT.md#report-a-concern).
+For help connecting to a Mac, see [Getting help](SUPPORT.md). To report someone's behaviour,
+[follow the code of conduct](CODE_OF_CONDUCT.md#report-a-concern).

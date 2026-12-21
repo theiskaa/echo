@@ -1,14 +1,16 @@
 # Developing Echo
 
-Use an Apple silicon Mac with macOS 26 or later and the full Xcode installation. The
-[check workflow](../.github/workflows/check.yml) uses Xcode 27.2. The [package](../Package.swift)
-declares Swift tools 6.2 and Swift 6 language mode. To test mobile code, install iOS platform support
-and an iOS simulator runtime in Xcode.
+You can build Echo and run the Mac tests on one Apple silicon Mac running macOS 26 or later.
+Install the full version of Xcode. If you plan to work on the iPhone or iPad app, install iOS
+platform support and an iOS simulator runtime in Xcode too.
 
-## Run one test suite
+We use Xcode 27.2 in [CI](../.github/workflows/check.yml). [Package.swift](../Package.swift)
+specifies Swift tools 6.2 and Swift 6 language mode.
 
-Use your fork's URL if you're preparing a pull request. Run the remaining commands from the
-repository root.
+## Run your first test suite
+
+Clone Echo, or use your fork's URL if you plan to open a pull request. Run the rest of the
+commands from the `echo` directory.
 
 ```sh
 git clone https://github.com/theiskaa/echo.git
@@ -18,11 +20,14 @@ swift --version
 swift test --filter FrameScheduleTests
 ```
 
-The first run compiles the package and its tests. Look for `FrameScheduleTests` in the result.
-Open [the tests](../Tests/EchoHostTests/Policy/FrameScheduleTests.swift) beside
-[FrameSchedule](../Sources/EchoHost/Policy/FrameSchedule.swift). In `window()`, the test fills the
-send window, supplies another picture and acknowledges the first one. Watch how the next decision
-changes from waiting to encoding. No display capture, second Mac or signing certificate is needed.
+The first run takes a little longer because Swift builds the package and its tests. Look for
+`FrameScheduleTests` in the results. You can run this suite without recording your screen,
+pairing another Mac or signing the app.
+
+Try reading [the test called `window()`](../Tests/EchoHostTests/Policy/FrameScheduleTests.swift)
+alongside [FrameSchedule](../Sources/EchoHost/Policy/FrameSchedule.swift). The shared Mac has
+sent a frame and is waiting for the viewer to acknowledge it. A new frame is ready. Should Echo
+encode it yet? The test asks that question twice, just before and just after the acknowledgment.
 
 ## Local checks
 
@@ -32,22 +37,27 @@ swift test
 swift build -c release -Xswiftc -warnings-as-errors
 ```
 
-These check formatting, run the test suites on macOS and compile the release executable. Maintainers
-package that executable into `Echo.app`, sign the bundle and arrange notarization separately.
-Use the [distributed Mac app](https://echotail.net) for ordinary use. The public checks work
-without the maintainers' `internal/` directory.
+These commands check formatting, run the Mac tests and build the release executable. Everything
+you need for these checks is in the public repository. You can ignore references to the
+maintainers' `internal/` directory.
 
-If `xcodebuild` reports that only Command Line Tools are selected, check `xcode-select -p`.
-To select a full installation for the current shell, set
-`export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` and adjust the path if needed.
+Maintainers package the executable into `Echo.app`, sign it and submit it to Apple for notarization.
+If you just want to use Echo, [download the signed app](https://echotail.net).
+
+### If a check fails
+
+If `xcodebuild` says you're using Command Line Tools, run `xcode-select -p` to see which
+installation is active. To use Xcode in this shell, run
+`export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Adjust the path if you keep
+Xcode somewhere else.
 
 If `FixtureBytesTests` reports truncated paths like `ixtures/v5/…` in a temporary checkout under
 `/private/tmp`, retry from a fresh checkout in your home directory. Leave the fixtures intact.
 
 ## Mobile builds and tests
 
-The package contains [EchoMobile](../Sources/EchoMobile). The Xcode project in
-[Apps/Mobile](../Apps/Mobile) wraps it in an app. Build both without signing for a device.
+First build the [EchoMobile library](../Sources/EchoMobile), then build the
+[app that runs it](../Apps/Mobile). You can do both without a signing identity.
 
 ```sh
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
@@ -59,7 +69,7 @@ xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile \
 
 The shared [EchoMobileTests scheme](../.swiftpm/xcode/xcshareddata/xcschemes/EchoMobileTests.xcscheme)
 runs `EchoMobileTests`, `EchoUITests` and `EchoModelTests` on iOS. Run it from the package root.
-This block creates a temporary iPad simulator and removes that simulator when the block exits.
+The commands below create a temporary iPad simulator and remove it when the tests finish.
 
 ```sh
 (
@@ -79,32 +89,36 @@ Release build of the mobile app for debug-only samples.
 
 - Keep each type in a file named after it. Use `Type+Role.swift` for extensions. Mirror the source
   folders in [Tests](../Tests).
-- Keep decisions in pure functions of values. Pass clocks, capture, input and network operations
-  into the code that needs them. Use structured concurrency and state the lifetime of an
-  unstructured task in a `// Unstructured:` comment.
+- Keep decisions in pure functions so you can test them without hardware. Pass in the clock and
+  the code that captures the screen, sends input or talks to the network.
+- Use structured concurrency. If you need an unstructured task, explain why and when it ends
+  in a `// Unstructured:` comment.
 - Use Swift Testing. Name each test with a sentence describing the rule. Avoid real time, network
   access, the Keychain and screen capture in default tests. See
   [EchoTestClock](../Tests/EchoTestClock) and [EchoTestSupport](../Tests/EchoTestSupport).
 - Keep views focused on rendering state and sending events. Test the presenter's decisions, use
   [design tokens](../Sources/EchoUI/DesignSystem) and keep previews inside `#if DEBUG`.
 - Keep typed text, clipboard contents, passwords and keys out of logs. Never automate consent.
-- Coordinate changes to the bytes exchanged between devices with maintainers. A format change needs
-  a [version bump](../Sources/EchoWire/Codec/WireVersion.swift), matching
-  [fixtures](../Tests/EchoWireTests/Fixtures), compatibility tests and a specification update.
-  Maintainers handle the private specification and fixture tooling.
+- Talk to the maintainers before changing a message format. We'll need to
+  [bump the version](../Sources/EchoWire/Codec/WireVersion.swift), update the
+  [fixtures](../Tests/EchoWireTests/Fixtures) and specification, and test compatibility.
+  Maintainers handle the private specification and fixture tools.
 
 See [AGENTS.md](../AGENTS.md) for the full engineering rules and the
 [architecture guide](architecture.md) for module boundaries.
 
 ## Measuring performance
 
-On the viewing Mac, open **View → Show Stats** while connected. Repeat the same action on the
-base revision and your change, using the same Macs, resolution, network and workload. Record both
-**Delay** values in milliseconds, the median and 95th percentile. Include **Frames**, **Round trip**
-and the duration of the run. Distinguish a local connection from one over Tailscale.
+On the Mac showing the picture, choose **View → Show Stats**. Try the same action before and
+after your change. Use the same Macs, screen resolution and network for both runs. For example,
+scroll through the same document for the same length of time. When you stop, check that the text
+gets sharp again.
 
-For example, scroll the same document for the same interval, stop and check that the final text
-becomes sharp. For an input change, also check that a held key releases when you give back control.
-Report what you measured and anything you couldn't test.
+Record both **Delay** numbers in milliseconds. The first is the median and the second is the
+95th percentile. Include **Frames**, **Round trip**, how long you ran the test and whether you
+used the local network or Tailscale.
+
+If you changed how input works, try holding a key while you give back control. Check that the
+other Mac releases it. Mention anything you couldn't test in your pull request.
 
 [Contributing](../CONTRIBUTING.md) · [Get help](../SUPPORT.md)

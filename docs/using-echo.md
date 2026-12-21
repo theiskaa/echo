@@ -1,87 +1,97 @@
 # Using Echo
 
-The Mac whose screen you want to see is the **shared Mac**. It can be on the same local network as
-the device in your hand, or both devices can be on your Tailscale network. Only the Mac you want to
-open needs sharing turned on.
+You only need to turn on sharing on the Mac whose screen you want to see. We'll call it the
+**shared Mac**. Keep both devices handy the first time you connect so you can approve the request.
 
 ## Prepare the shared Mac
 
-[Install Echo](../README.md#install), open it and turn on **Share this Mac**. Echo stays in the menu
-bar when you close its window. Start with both devices within reach so you can approve the first
-connection yourself.
+[Install Echo](../README.md#install) and turn on **Share this Mac**. Make sure both devices are on
+the same local network or connected to the same Tailscale network. You can close Echo's window
+and leave it running in the menu bar.
 
-| What you want to do | What to allow on the shared Mac |
+Echo will ask for a few permissions as you set it up.
+
+| To let Echo… | Allow… |
 | --- | --- |
-| See its screen | Screen & System Audio Recording |
-| Click and type | Accessibility, called Device Control and Data Access on newer versions of macOS |
-| Find devices nearby | Local Network when asked |
+| Show your screen | Screen & System Audio Recording |
+| Click and type on this Mac | Accessibility, called Device Control and Data Access on newer versions of macOS |
+| Find nearby devices | Local Network |
 
-Review permissions in **Echo → Settings → Sharing**. If Echo offers **Reopen** after a change, use
-it so the change takes effect.
+You can check the screen and control permissions in **Echo → Settings → Sharing**.
+If Echo offers to **Reopen**, click it to apply the change.
 
 ## From another Mac
 
-Choose **Pair…** in the sidebar and pick the shared Mac. When both Macs show a code, compare all
-six digits. If they differ, choose **They Don't Match** and decline the request. If they match,
-choose **They Match** on the Mac you're using and **Allow** on the shared Mac after reviewing the
-[permissions](#choose-what-a-device-can-do).
+1. Choose **Pair…** in Echo's sidebar and select the shared Mac.
+2. Compare all six digits on both screens. If they differ, choose **They Don't Match** and
+   decline the request. If they're the same, click **They Match**.
+3. On the shared Mac, [choose what to allow](#choose-what-a-device-can-do) and click **Allow**.
 
-Once paired, select the Mac in the sidebar and choose **Open**. Press **⌘ Esc** to switch between
-watching and controlling. You can change the shortcut in Settings.
+Next time, select the Mac in the sidebar and choose **Open**. You start out watching. Press
+**⌘ Esc** to take control, then press it again to go back to watching. You can change the
+shortcut in Settings.
 
 ## From an iPhone or iPad
 
-1. On the shared Mac, open Echo's menu bar item and choose **Pair iPhone or iPad…**.
-2. In Echo on your device, tap **Scan Code** and point the camera at the code on the Mac.
-3. Wait for your device to say **Click Allow**. Review the request on your Mac and click **Allow**
-   if you started it. Keep the code private.
-4. Select the Mac on your device to open it.
+1. On the shared Mac, click Echo in the menu bar and choose **Pair iPhone or iPad…**.
+2. On your iPhone or iPad, open Echo, tap **Scan Code** and point the camera at the code on the Mac.
+3. Wait until your iPhone or iPad says **Click Allow**. Check the request on the Mac, then click
+   **Allow** if it's yours. Keep the code private.
+4. Tap the Mac in Echo to open it.
 
-Without a camera, choose a Mac from the list or enter its Tailscale name. Follow the prompts to
-compare codes on both screens.
+Prefer to pair without the camera? Pick a Mac from the list or enter its Tailscale name.
+Echo will ask you to compare the codes on both screens.
 
-Touch the picture to point, or use the trackpad below it. You can type with the onscreen keyboard
-or a hardware keyboard. On the extra row of keys, tap a modifier such as **⌘** once for the next key
-or twice to lock it. On iPhone, **Settings → Keyboard → Zoom to Type** makes the picture follow
-where you're typing.
+### Point and type
 
-To choose where files you send or paste land on the Mac, open **Settings → Macs → Files** on your
-iPhone or iPad. Pick **Place where I'm working** or **Save to Downloads/Echo**. Files dragged onto
-the picture land where you drop them.
+Tap the picture directly or move the pointer with the trackpad below it. You can type with the
+onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with
+the next key or twice to hold it down. The other modifier keys work the same way.
+
+On iPhone, turn on **Settings → Keyboard → Zoom to Type** to zoom in on the text and follow it
+as you type.
+
+### Send files to your Mac
+
+On your iPhone or iPad, open **Settings → Macs → Files**. Choose **Place where I'm working**
+to put files you send or paste into the document or field you're using. To keep them in a folder
+on the Mac, choose **Save to Downloads/Echo**. When you drag a file onto the picture, it goes
+where you drop it.
 
 ## Choose what a device can do
 
 If you let a MacBook open your iMac, the iMac still needs your approval to open the MacBook.
-Review these choices on the Mac you're sharing.
+You make these choices on the Mac you're sharing.
 
-- **Control** allows clicks and typing. Leave it off if the other person only needs to watch.
-- **Remember** lets a device return without someone approving each visit.
-- **Sound** lets a remembered device hear what the Mac plays, including calls and alerts. To listen,
-  use the speaker button while connected. Each visit starts silent.
-- **Unlock** lets a remembered device with control permission enter the Mac's password at its lock
-  screen. Echo never saves the password. Sound and Unlock are both off until you allow them.
+- **Control** lets the device click and type. Leave it off if you only want to share the view.
+- **Remember** lets the device reconnect without asking you each time.
+- **Sound** lets a remembered device hear everything your Mac plays, including calls and alerts.
+  Each connection starts muted. Use the speaker button above the picture to listen.
+- **Unlock** lets you enter the Mac's password from a remembered device that can control it.
+  Echo never saves the password.
 
-When the Mac locks, ordinary input, file transfers, clipboard sharing and sound stop. Unlock it at
-the Mac, or use **Unlock** on a device you've allowed to do that.
+Sound and Unlock are off by default. When your Mac locks, file transfers, clipboard sharing and
+sound stop. Regular clicks and keystrokes won't go through until you unlock the Mac. You can do
+that at the Mac itself or use **Unlock** on a device you've approved.
 
 ## Work between Macs
 
 | To do this | On the Mac you're using |
 | --- | --- |
 | See the whole display | Choose **View → Fit** |
-| Inspect text at its original size | Choose **View → Actual Size** |
+| See text at its original size | Choose **View → Actual Size** |
 | Paste text into the other Mac | Take control, click where you want the text and press **⌘ V** |
-| Send a file to a folder | While controlling, drag the file from Finder onto that folder in the picture |
+| Send a file to a folder | Take control and drag the file from Finder onto the folder in the picture |
 | Choose files to send | Press **⌘ K** and choose **Send Files…** |
-| Check the picture's delay | Choose **View → Show Stats** or press **⌘ I** |
+| Check how long the picture takes to arrive | Choose **View → Show Stats** or press **⌘ I** |
 
-## End a visit or remove access
+## Disconnect or remove access
 
-**Disconnect** leaves the Mac. **Stop** in the shared Mac's banner ends the current visit.
-Neither removes a remembered device.
+Choose **Disconnect** on the device you're using or click **Stop** in the banner on the shared
+Mac. A remembered device can still reconnect.
 
-To require approval again, open **Settings → Macs** on the shared Mac. Find the device under
-**Allowed to open this Mac** and choose **Forget**. To stop sharing with everyone, switch off
+To make it ask again, open **Settings → Macs** on the shared Mac. Find the device under
+**Allowed to open this Mac** and choose **Forget**. To stop sharing with everyone, turn off
 **Share this Mac**.
 
 [Get help](../SUPPORT.md) · [Read the privacy policy](https://echotail.net/privacy) · [Back to Echo](../README.md)

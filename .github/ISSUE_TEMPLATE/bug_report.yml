@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This report will be public.** For unexpected access or a privacy concern, [report it privately](https://github.com/theiskaa/echo/blob/main/SECURITY.md).
+        **Anyone can read this issue.** If a device connected without your permission or you have a privacy concern, [tell us privately](https://github.com/theiskaa/echo/blob/main/SECURITY.md).
         Leave out pairing codes, passwords, addresses, personal device names, clipboard contents and full logs.
   - type: textarea
     id: behavior
@@ -17,14 +17,14 @@ body:
     id: steps
     attributes:
       label: How can we reproduce it?
-      description: Include the steps on each device, how often it happens and any message Echo showed.
+      description: Walk us through what you did on each device. Does it happen every time? Did Echo show a message?
     validations:
       required: true
   - type: textarea
     id: devices
     attributes:
       label: Devices and versions
-      description: Include the Echo and OS versions on each device, or the commit for a local build.
+      description: Which devices were you using? If you built Echo yourself, include the commit if you know it.
       placeholder: |
         Shared Mac — Mac model, macOS version, Echo version
         Viewing device — device model, OS version, Echo version
@@ -37,10 +37,10 @@ body:
       options:
         - Local network
         - Tailscale
-        - Happens on both
-        - Unsure or unrelated to a connection
+        - I've seen it on both
+        - I'm not sure or it doesn't apply
   - type: textarea
     id: details
     attributes:
       label: Anything else that might help?
-      description: For slowness, include the Delay and Round trip numbers from View → Show Stats. Redact screenshots before attaching them.
+      description: If the picture lagged, include the Delay and Round trip numbers from View → Show Stats. Hide private details in screenshots.

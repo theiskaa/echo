@@ -1,58 +1,58 @@
 # Contributing to Echo
 
-A clear bug report, a correction to the [user guide](docs/using-echo.md) or a test that reproduces
-a problem is a useful contribution. You can get started with one Mac. Please follow the
-[code of conduct](CODE_OF_CONDUCT.md).
+If you had to read a step twice, tell us where you got stuck. If you found a bug, a few steps
+we can follow to reproduce it are a big help. You can also send a fix, improve the
+[user guide](docs/using-echo.md) or add a test.
 
-## Choose a change
+Please follow our [code of conduct](CODE_OF_CONDUCT.md). If you think you've found a security or
+privacy issue, [email us privately](SECURITY.md) before sharing any details or code in public.
 
-- **Found a bug?** [Check the troubleshooting guide](SUPPORT.md), then
-  [search existing issues](https://github.com/theiskaa/echo/issues). If you can reproduce it,
-  include the smallest set of steps that shows the problem.
-- **Found a security or privacy issue?** [Report it privately](SECURITY.md) before posting code or
-  details anywhere public.
-- **Fixing a typo or a small, well-defined bug?** Open a pull request directly.
-- **Proposing a feature or a change to pairing, permissions or message formats?**
-  [Open an issue](https://github.com/theiskaa/echo/issues/new/choose) to discuss the use case,
-  compatibility and trade-offs before investing in the implementation.
+## Should I open an issue first?
 
-Echo prioritizes low latency, then a sharp picture, low resource use and a simple design. Explain
-the trade-off if a change helps one of these at the expense of another. Echo uses Apple frameworks
-and has no external package dependencies.
+For a typo or a small fix, go straight to a pull request.
 
-## Make the change
+For a bug, check [Getting help](SUPPORT.md) and [search the issues](https://github.com/theiskaa/echo/issues).
+If someone has already reported it, add anything that helped you narrow it down.
 
-1. Fork [theiskaa/echo](https://github.com/theiskaa/echo), clone your fork and create a branch
-   from the latest `main`. Keep unrelated changes in separate pull requests.
-2. Find the responsible module in the [architecture guide](docs/architecture.md). Follow the
-   [development guide](docs/development.md) to build and run tests from a public checkout.
-3. Write a test for the behaviour that changes. For a bug, check that the test fails before the
-   fix and passes afterwards. Update the relevant instructions when a workflow changes.
+For a new feature or a change to pairing, permissions or the messages devices exchange,
+[open an issue](https://github.com/theiskaa/echo/issues/new/choose) first. Tell us what you're
+trying to do and where Echo gets in the way. We can talk through compatibility and trade-offs
+before you spend time on the implementation.
 
-For example, if a slow connection leaves the Mac sending stale pictures, start with
-[FrameScheduleTests](Tests/EchoHostTests/Policy/FrameScheduleTests.swift). Exercise the sequence
-of captures and acknowledgments there before changing the encoder or adding a setting.
+## Working on the code
 
-## What reviewers look for
+1. Fork [theiskaa/echo](https://github.com/theiskaa/echo), clone your fork and start a branch
+   from the latest `main`.
+2. Use the [architecture guide](docs/architecture.md) to find the code you need. The
+   [development guide](docs/development.md) shows you how to build Echo and run the tests.
+3. Add a test for the behaviour you're changing. For a bug, run it before and after the fix so
+   you know it catches the problem. Update the guide if the steps a person follows have changed.
 
-For documentation alone, check the affected pages. For code changes, include the evidence that applies.
+For example, suppose you stop scrolling on a slow connection but still see old frames arriving.
+Start with [FrameScheduleTests](Tests/EchoHostTests/Policy/FrameScheduleTests.swift). You can
+recreate the timing of the captures and acknowledgments on one Mac, then check which frame Echo
+sends next.
 
-| Change | Evidence to include |
+When we have to make a trade-off, we put low latency first, followed by a sharp picture, low
+resource use and a simple design. Echo uses Apple frameworks and has no external package dependencies.
+
+## Sending a pull request
+
+Open the pull request against `main` and link the issue if there is one. Tell us what went wrong,
+why you chose this approach and what you left for another change. Keep unrelated work in separate
+pull requests.
+
+| If you changed… | Tell us how you checked it |
 | --- | --- |
-| Documentation | Check the links, labels and any commands you changed |
-| Swift code | Run the [local checks](docs/development.md#local-checks) and identify the regression test |
-| A visible or interactive change | Describe the before and after on two Macs and on affected mobile devices. Use sample data in screenshots |
-| Frame pacing, latency or input | Include [measurements](docs/development.md#measuring-performance) before and after on the same setup |
-| Messages exchanged between devices | Explain version compatibility and include corresponding fixtures and tests |
+| Documentation | Which links, labels and commands you checked |
+| Swift code | Which test covers the change and how the [local checks](docs/development.md#local-checks) went |
+| Something people see or interact with | What you saw before and after on two Macs and any affected mobile devices |
+| Frame timing, latency or input | [Measurements](docs/development.md#measuring-performance) before and after on the same setup |
+| Messages exchanged between devices | Which versions work together and where to find the fixtures and tests |
 
-If you can't run a device check, say which part still needs verification so a maintainer can help.
-A passing unit test alone can't tell us how a change feels over a real connection.
+If you only have one Mac, say what still needs a second device. A maintainer can help check it.
+Use sample data in screenshots, and look over your changes for personal details, local paths,
+signing files or generated output before you submit.
 
-## Open a pull request
-
-Target `main`. Describe the problem, why you chose this fix and what you deliberately left out.
-Link the issue if there is one. List the checks you ran and their results. Review your diff for
-unrelated formatting, local paths, personal data, signing material and generated files.
-
-Maintainers review the change and run additional checks before merging. Keep follow-up commits
-focused on review feedback. Contributions are made under Echo's [MIT license](LICENSE).
+Maintainers review each change and run additional checks before merging. Contributions are covered
+by Echo's [MIT license](LICENSE).
