@@ -13,7 +13,7 @@ struct NearbyMacsView: View {
         ForEach(nearby.macs) { mac in
           FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
             Button(nearby.pair) { send(mac.event) }
-              .formButton(.quiet)
+              .buttonStyle(.capsule(.quiet, .small))
               .disabled(!mac.canPair)
           }
           .opacity(mac.isDimmed ? MainLayout.dimmed : 1)

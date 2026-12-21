@@ -24,6 +24,6 @@ struct SwitchRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Colors.settingsPane)
+    .background(Colors.card)
   }
 #endif

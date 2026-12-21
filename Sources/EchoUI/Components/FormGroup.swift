@@ -24,17 +24,13 @@ struct FormGroup<Content: View>: View {
       }
       rows
         .environment(\.formLook, look)
-        .background(look.ground, in: RoundedRectangle(cornerRadius: look.corner))
+        .background(look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
         .overlay {
-          RoundedRectangle(cornerRadius: look.corner)
-            .strokeBorder(look.edge, lineWidth: ControlLayout.hairline)
+          RoundedRectangle(cornerRadius: Radius.group)
+            .strokeBorder(Colors.groupStroke, lineWidth: ControlLayout.hairline)
         }
       if let footnote {
-        Text(footnote)
-          .font(Typography.caption)
-          .lineSpacing(Typography.captionLeading)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
+        FormFootnote(text: footnote)
           .padding(.horizontal, look.titleInset)
       }
     }
@@ -45,7 +41,7 @@ struct FormGroup<Content: View>: View {
   @ViewBuilder private var rows: some View {
     if look.clipsRows {
       stack
-        .clipShape(RoundedRectangle(cornerRadius: look.corner))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
     } else {
       stack
     }
@@ -126,7 +122,7 @@ struct FormGroup<Content: View>: View {
 }
 
 #if DEBUG
-  #Preview("On the window and on Settings' pane, with a title and a footnote") {
+  #Preview("On the window and on Settings' card, with a title and a footnote") {
     let sharing = PreviewStates.settingsSharing
     HStack(spacing: 0) {
       ForEach([FormLook.window, .card], id: \.self) { look in
@@ -140,7 +136,7 @@ struct FormGroup<Content: View>: View {
         }
         .padding()
         .frame(width: SettingsLayout.setupWidth)
-        .background(look == .window ? Colors.window : Colors.settingsPane)
+        .background(look == .window ? Colors.window : Colors.card)
       }
     }
   }

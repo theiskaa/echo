@@ -38,7 +38,7 @@ struct PermissionRow: View {
     }
     .padding()
     .frame(width: SettingsLayout.setupWidth)
-    .background(Colors.settingsPane)
+    .background(Colors.card)
     .preferredColorScheme(.dark)
   }
 #endif

@@ -4,12 +4,11 @@ import SwiftUI
 /// Another stands on a page's ground with round tiles, where the group is itself the card and a row is a finger's
 /// height, as on iOS's pages. Another is a page's on a sheet that opens pages, as Settings' on iOS: its rows stand as
 /// close as a list's on iOS, with settings' icons, and their names are in running text. The Mac's Settings draws that
-/// sheet's look at the Mac's sizes: the same opaque groups, icons and labels, as macOS's own grouped form draws them,
-/// with its rows, type, corners and controls.
+/// sheet's icons and labels at the Mac's sizes, on the main window's card.
 enum FormLook {
   /// On the window's ground.
   case window
-  /// On the Mac's Settings' pane: a sheet's look as macOS's own grouped form.
+  /// On the Mac's Settings' card: a sheet's icons and labels at the Mac's sizes.
   case card
   /// On a page's ground.
   case page
@@ -27,25 +26,8 @@ enum FormLook {
   /// The group's ground.
   var ground: Color {
     switch self {
-    case .window: Colors.group
-    case .card: Colors.settingsGroup
+    case .window, .card: Colors.group
     case .page, .sheet: Colors.listCard
-    }
-  }
-
-  /// The group's hairline edge: none in the Mac's Settings, whose groups are told apart by their grey alone.
-  var edge: Color {
-    switch self {
-    case .window, .page, .sheet: Colors.groupStroke
-    case .card: .clear
-    }
-  }
-
-  /// The group's corner.
-  var corner: CGFloat {
-    switch self {
-    case .window, .page, .sheet: Radius.group
-    case .card: SettingsLayout.groupCorner
     }
   }
 
@@ -235,12 +217,6 @@ enum FormLook {
     case .window: .primary
     case .card, .page, .sheet: .quiet
     }
-  }
-
-  /// Whether its buttons are macOS's own push buttons, the one in the accent prominent, as in the Mac's Settings;
-  /// elsewhere they are Echo's capsules of their kind (``FormButton``).
-  var pushesButtons: Bool {
-    self == .card
   }
 
   /// Whether On, where a permission is allowed, has its green tick before it: in the Mac's Settings it is the word

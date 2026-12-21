@@ -91,7 +91,7 @@ Choose **Disconnect** on the device you're using or click **Stop** in the banner
 Mac. A remembered device can still reconnect.
 
 To make it ask again, open **Settings → Macs** on the shared Mac. Find the device under
-**Allowed to open this Mac** and choose **Forget**. To stop sharing with everyone, turn off
-**Share this Mac**.
+**Allowed to open this Mac** and choose **Forget** from the **⋯** menu on its card. To stop
+sharing with everyone, turn off **Share this Mac**.
 
 [Get help](../SUPPORT.md) · [Read the privacy policy](https://echotail.net/privacy) · [Back to Echo](../README.md)

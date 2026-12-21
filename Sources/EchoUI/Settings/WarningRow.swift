@@ -20,7 +20,7 @@ struct WarningRow: View {
       Spacer(minLength: Spacing.s)
       if let action = row.action {
         Button(action.title) { send(action.event) }
-          .formButton(look.button)
+          .buttonStyle(.capsule(look.button, .small))
       }
     }
     .padding(look.rowInset)

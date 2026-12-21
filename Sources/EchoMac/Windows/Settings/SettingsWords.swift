@@ -138,9 +138,18 @@ enum SettingsWords {
     comment: "Settings: the switch on a remembered Mac that lets it hear what this Mac plays"
   )
 
+  static let soundOn = String(localized: "Sound on", comment: "Settings: a remembered Mac may hear this Mac")
+  static let soundOff = String(localized: "Sound off", comment: "Settings: a remembered Mac may not hear this Mac")
+
   static let unlock = String(
     localized: "Unlock",
     comment: "Settings: the switch on a remembered device that lets it unlock this Mac from its lock screen"
+  )
+
+  static let unlockOn = String(localized: "Unlock on", comment: "Settings: a remembered device may unlock this Mac")
+  static let unlockOff = String(
+    localized: "Unlock off",
+    comment: "Settings: a remembered device may not unlock this Mac"
   )
 
   static func letUnlock(_ name: String) -> String {
@@ -181,6 +190,13 @@ enum SettingsWords {
     localized: "It has to ask again, and be allowed here, before it opens this Mac.",
     comment: "Settings: what forgetting a Mac does"
   )
+
+  static func more(_ name: String) -> String {
+    String(
+      localized: "More for \(name)",
+      comment: "Settings: what VoiceOver calls the menu on a remembered device's card, which holds Forget"
+    )
+  }
 
   static let showStats = String(localized: "Show stats", comment: "Settings switch")
   static let showStatsDetail = String(

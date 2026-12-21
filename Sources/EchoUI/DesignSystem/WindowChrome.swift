@@ -13,7 +13,7 @@ public enum WindowChrome {
   static let plainTitleBar: CGFloat = 32
   /// The line the window buttons, the sidebar toggle, the header's words and its controls all sit on.
   static let centreLine = titleBand / 2
-  /// The card's inset from the window's trailing and bottom edges, and the sidebar's from its top.
+  /// The card's inset from the window's trailing and bottom edges.
   static let cardInset = Spacing.s
   /// The window's own corner on macOS 26, measured.
   static let windowRadius: CGFloat = 16

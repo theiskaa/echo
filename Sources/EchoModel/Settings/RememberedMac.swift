@@ -5,6 +5,10 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
   public struct Switch: Equatable, Sendable {
     /// "Sound" or "Unlock".
     public var title: String
+    /// Its title and how it stands: "Sound on".
+    public var shown: String
+    /// Its symbol.
+    public var symbol: String
     /// What VoiceOver calls it: "Let Studio hear this Mac".
     public var label: String
     /// Whether it may.
@@ -13,8 +17,10 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
     public var row: String
 
     /// Creates the switch.
-    public init(title: String, label: String, isOn: Bool, row: String) {
+    public init(title: String, shown: String, symbol: String, label: String, isOn: Bool, row: String) {
       self.title = title
+      self.shown = shown
+      self.symbol = symbol
       self.label = label
       self.isOn = isOn
       self.row = row
@@ -29,6 +35,8 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
   public var detail: String
   /// Its symbol.
   public var symbol: String
+  /// What VoiceOver calls the menu that holds Forget: "More for Studio".
+  public var menuLabel: String
   /// What Forget asks first: "Forget Studio?".
   public var forgetQuestion: String
   /// Under Forget's question: what forgetting it does.
@@ -46,6 +54,7 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
     name: String,
     detail: String,
     symbol: String,
+    menuLabel: String = "",
     forgetQuestion: String = "",
     forgetDetail: String = "",
     forgetEvent: SettingsEvent? = nil,
@@ -56,6 +65,7 @@ public struct RememberedMac: Equatable, Sendable, Identifiable {
     self.name = name
     self.detail = detail
     self.symbol = symbol
+    self.menuLabel = menuLabel
     self.forgetQuestion = forgetQuestion
     self.forgetDetail = forgetDetail
     self.forgetEvent = forgetEvent

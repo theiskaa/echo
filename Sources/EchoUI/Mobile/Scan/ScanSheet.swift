@@ -130,7 +130,7 @@ struct ScanSheet<Camera: View>: View {
               .transition(leaving)
           }
         }
-        .padding(.horizontal, SettingsLayout.columnInset.leading)
+        .padding(.horizontal, SettingsLayout.columnInset)
         .frame(maxWidth: .infinity)
       }
       .scrollBounceBehavior(.basedOnSize)
@@ -171,7 +171,7 @@ struct ScanSheet<Camera: View>: View {
           }
           AddMacPage(page: state.page, inSheet: true, nameAsks: state.nameAsks, send: send)
         }
-        .padding(.horizontal, SettingsLayout.columnInset.leading)
+        .padding(.horizontal, SettingsLayout.columnInset)
         .frame(maxWidth: .infinity)
       }
     }
