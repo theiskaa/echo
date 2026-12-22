@@ -1,8 +1,10 @@
 /// What the window on iOS shows beside its Macs.
 public enum MobileStageState: Equatable, Sendable {
+  /// With no Mac known yet, what to do to add the first one, in the home's words (``HomeState/empty``).
+  case welcome
   /// The page of the Mac chosen, with what iOS adds to it.
   case mac(MobileMacPageState)
-  /// The page for adding a Mac, also shown while no Mac is known.
+  /// The page for adding a Mac.
   case add(AddMacPageState)
   /// Connecting to the Mac chosen, with its words. Its Cancel is the bar's.
   case connecting(ViewerMessage)

@@ -5,7 +5,8 @@ import SwiftUI
 /// is open to under "Open now", or else of the Mac opened last, with Watch; the other paired Macs under "Other Macs";
 /// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
 /// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
-/// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot. In a
+/// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot, or on
+/// the page beside the list, which then only says what it will hold. In a
 /// low room one column wide, as on a phone held sideways, and in one the list outgrows, the scan button stands in the
 /// bar beside Settings instead, where it is over no Mac, and the two end where the cards do. In a wide list the card
 /// takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows, at any width,
@@ -30,9 +31,9 @@ struct HomeList<Live: View>: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.verticalSizeClass) private var verticalSizeClass
-  @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
   // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
+  @ScaledMetric(relativeTo: .body) private var waitsWidth = HomeLayout.waitsWidth
   // The Mac whose Forget was tapped in its menu, while its question is up.
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
@@ -67,10 +68,17 @@ struct HomeList<Live: View>: View {
             card
             others
           }
+          if let waits = home.waits {
+            Text(waits)
+              .font(Typography.body)
+              .foregroundStyle(.secondary)
+              .multilineTextAlignment(.center)
+              .frame(maxWidth: waitsWidth)
+              .frame(maxWidth: .infinity)
+          }
           if let empty = home.empty {
             HomeEmpty(
               empty: empty,
-              notes: oneColumn,
               beside: besideActions(in: room.size),
               looking: home.looking,
               holdsLooking: home.nearby.isEmpty,
@@ -109,7 +117,7 @@ struct HomeList<Live: View>: View {
         .frame(
           maxWidth: .infinity,
           minHeight: emptyHeight(in: room.size) + HomeLayout.listPadding * 2,
-          alignment: home.empty == nil || !home.nearby.isEmpty ? .top : .center
+          alignment: home.waits != nil || home.empty != nil && home.nearby.isEmpty ? .center : .top
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
@@ -338,12 +346,12 @@ struct HomeList<Live: View>: View {
     !addInBar && textSize.isAccessibilitySize
   }
 
-  // What there is to do with no Mac; the way to the page for adding one only where that page isn't beside the list.
+  // What there is to do with no Mac, and under it the way to the page for adding one, where there is one.
   private var firstActions: HomeFirstActions? {
     guard home.addLabelled, let add = home.add else {
       return nil
     }
-    return HomeFirstActions(add: add, other: oneColumn ? home.empty?.other : nil, send: send)
+    return HomeFirstActions(add: add, other: home.empty?.other, send: send)
   }
 
   // The buttons under the words of the home with no Mac, where the words stand beside its steps and the Macs found
@@ -378,38 +386,11 @@ struct HomeList<Live: View>: View {
     return card && !(home.macs.isEmpty && home.nearby.isEmpty) && HomeLayout.cardBeside(in: room.width)
   }
 
-  // Macs: one column wide in one card with a thin line between them; with room for the list and the page each alone,
-  // the chosen one lit. A tap does what the row's end says, at any width, and the info button shows the Mac's page.
+  // Macs, each with a paired Mac's menu and editor, the chosen one lit.
   private func rows(_ macs: [HomeMacState]) -> some View {
-    VStack(spacing: oneColumn ? 0 : MainLayout.rowGap) {
-      ForEach(macs) { mac in
-        HomeMacRow(
-          mac: mac,
-          isChosen: chosen == .mac(mac.id),
-          nameLines: HomeLayout.nameLines(oneColumn: oneColumn),
-          corner: HomeLayout.pressCorner(oneColumn: oneColumn)
-        ) {
-          send(.main(mac.action.event(for: mac.id)))
-        } info: {
-          send(.main(.select(.mac(mac.id))))
-        }
-        .menuLift(corner: HomeLayout.pressCorner(oneColumn: oneColumn))
-        .contextMenu { menu(for: mac.id, details: true) }
-        .accessibilityActions { menu(for: mac.id, details: true) }
-        .macEditor(home.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
-          send(.settings(.editor($0)))
-        }
-        .overlay(alignment: .top) {
-          if oneColumn, mac.id != macs.first?.id {
-            Divider()
-              .padding(.leading, HomeLayout.lineInset(tileScale: tileScale))
-          }
-        }
-        .transition(.opacity)
-      }
+    HomeMacRows(macs: macs, chosen: chosen, oneCard: oneColumn, editor: home.editor, send: send) { id in
+      menu(for: id, details: true)
     }
-    .background(oneColumn ? Colors.listCard : .clear, in: RoundedRectangle(cornerRadius: Radius.group))
-    .clipShape(RoundedRectangle(cornerRadius: oneColumn ? Radius.group : 0))
   }
 
   // A paired Mac's menu, each item beside its symbol; a Mac not paired has none.

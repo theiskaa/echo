@@ -140,7 +140,8 @@ enum HomePresenter {
       steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
       other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .scan(.otherWays)) : nil,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },
-      openSettings: camera == .denied ? MobileWords.openSettings : nil
+      openSettings: camera == .denied ? MobileWords.openSettings : nil,
+      waits: HomeWords.macsShowHere
     )
   }
 

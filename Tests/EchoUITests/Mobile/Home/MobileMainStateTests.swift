@@ -49,6 +49,15 @@ struct MobileMainStateTests {
     #expect(locked.visitInSight(oneColumn: false))
   }
 
+  @Test("the page has the welcome beside the list, and the list alone has it one column wide or in a low room")
+  func welcome() throws {
+    let first = try #require(PreviewStates.mobileMains.first { $0.name == "home-empty" }?.state)
+    let places = [(true, false), (true, true), (false, true), (false, false)]
+    #expect(places.map { first.pageWelcomes(oneColumn: $0.0, lowRoom: $0.1) } == [false, false, false, true])
+    #expect(places.map { first.listHome(oneColumn: $0.0, lowRoom: $0.1).empty != nil } == [true, true, true, false])
+    #expect(places.map { first.listHome(oneColumn: $0.0, lowRoom: $0.1).waits != nil } == [false, false, false, true])
+  }
+
   @Test("one column wide no row is drawn chosen, as choosing one pushes its page; beside the page the chosen one is")
   func chosenRow() throws {
     let list = try #require(PreviewStates.mobileMains.first { $0.name == "home-few" }?.state)

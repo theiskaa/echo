@@ -16,6 +16,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   let live: Live
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.verticalSizeClass) private var heightClass
   @Environment(\.windowFillsScreen) private var fillsScreen
   @Environment(\.keyboardRoom) private var keyboardRoom
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -66,7 +67,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   public var body: some View {
     NavigationSplitView(columnVisibility: columns, preferredCompactColumn: front) {
       HomeList(
-        home: state.home,
+        home: state.listHome(oneColumn: oneColumn, lowRoom: lowRoom),
         chosen: state.chosenRow(oneColumn: oneColumn),
         oneColumn: oneColumn,
         inSight: state.listInSight(oneColumn: oneColumn),
@@ -316,6 +317,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     }
     switch state.stage {
+    case .welcome:
+      if state.pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom) {
+        HomeWelcome(home: state.home, send: send)
+          .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      }
     case .mac(let page):
       PageScroll(alignment: .top, inset: HomeLayout.inset, top: HomeLayout.pageTop) {
         HomeMacPage(shown: page, width: pageWidth, send: send)
@@ -557,6 +563,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
+  }
+
+  // As low as a phone held sideways.
+  private var lowRoom: Bool {
+    heightClass == .compact
   }
 
   // The split view's own measure: one column wide, it shows the list or the page.

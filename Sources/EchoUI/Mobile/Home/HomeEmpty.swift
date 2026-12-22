@@ -7,22 +7,23 @@ import SwiftUI
 /// It takes the whole height it is given, its words standing above the middle, over ``HomeFirstActions`` at the
 /// window's foot; in a low, wide room, as on a phone held sideways, its words stand beside the steps instead, those
 /// buttons under them, so all is in sight at once. There the Macs found nearby lead the steps, which follow under
-/// their own heading; elsewhere the home draws those Macs after it.
+/// their own heading; elsewhere the home draws those Macs after it. With room for the list and the page it is the page,
+/// the Macs found leading its steps and its buttons under them (``HomeWelcome``).
 struct HomeEmpty<Found: View>: View {
   let empty: HomeEmptyState
-  /// Whether why the camera can't scan shows: not where the page for adding a Mac, which says so, shows beside the
-  /// home.
-  let notes: Bool
   /// The buttons under its words, which then stand beside its steps rather than over them; nil where the window's foot
-  /// has them.
+  /// has them, or its page.
   var beside: HomeFirstActions?
+  /// The buttons under its steps on the page beside the list, where Echo's icon stands over its words; nil elsewhere.
+  var page: HomeFirstActions?
   /// That a look is under way, said under the steps; nil while none is.
   var looking: String?
   /// Whether the place under the steps that says a look is under way is kept: while no Mac is found nearby, so the
   /// look starting and ending moves nothing.
   var holdsLooking = false
   let send: (MobileEvent) -> Void
-  /// The Macs found nearby under their heading, drawn over the steps where the words stand beside them.
+  /// The Macs found nearby under their heading, drawn over the steps where the words stand beside them, and on the page
+  /// beside the list.
   @ViewBuilder let found: Found
 
   var body: some View {
@@ -40,15 +41,24 @@ struct HomeEmpty<Found: View>: View {
         .padding(.leading, HomeLayout.cardInset)
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           found
-          HomeSection(heading: empty.stepsHeading) {
-            MacSteps(steps: empty.steps)
-          }
+          steps
           cameraNote
           lookingSlot
         }
         .accessibilitySortPriority(1)
       }
       .accessibilityElement(children: .contain)
+    } else if let page {
+      VStack(spacing: Spacing.xl) {
+        AppIconArt(side: HomeLayout.welcomeIcon)
+          .accessibilityHidden(true)
+        intro(.center, words: .center)
+        found
+        steps
+        page
+        cameraNote
+        lookingSlot
+      }
     } else {
       VStack(spacing: .zero) {
         Spacer(minLength: .zero)
@@ -81,6 +91,13 @@ struct HomeEmpty<Found: View>: View {
     .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
   }
 
+  // What to do on the Mac, under their own heading where they follow the Macs found nearby.
+  private var steps: some View {
+    HomeSection(heading: empty.stepsHeading) {
+      MacSteps(steps: empty.steps)
+    }
+  }
+
   // That a look is under way, in the place kept for it under the steps.
   @ViewBuilder private var lookingSlot: some View {
     if holdsLooking {
@@ -95,7 +112,7 @@ struct HomeEmpty<Found: View>: View {
 
   // Why the camera can't scan, with Open Settings where the person can change that.
   @ViewBuilder private var cameraNote: some View {
-    if notes, let note = empty.note {
+    if let note = empty.note {
       FormGroup(look: .page) {
         NoteRow(text: note, action: empty.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
       }
@@ -107,7 +124,7 @@ struct HomeEmpty<Found: View>: View {
 #if DEBUG
   #Preview("Light and dark") {
     LightAndDark {
-      HomeEmpty(empty: PreviewStates.homeEmpty, notes: true) { _ in
+      HomeEmpty(empty: PreviewStates.homeEmpty) { _ in
       } found: {
       }
       .padding()
@@ -119,7 +136,6 @@ struct HomeEmpty<Found: View>: View {
   #Preview("Held sideways, its words beside its steps and buttons") {
     HomeEmpty(
       empty: PreviewStates.homeEmpty,
-      notes: true,
       beside: HomeFirstActions(add: PreviewStates.homeScanCode, other: PreviewStates.homeEmpty.other) { _ in }
     ) { _ in
     } found: {
@@ -133,7 +149,6 @@ struct HomeEmpty<Found: View>: View {
     let home = PreviewStates.mobileHomeFound(paired: false).home
     HomeEmpty(
       empty: PreviewStates.homeEmptyFound,
-      notes: true,
       beside: home.add.map { HomeFirstActions(add: $0, other: PreviewStates.homeEmpty.other) { _ in } }
     ) { _ in
     } found: {
@@ -153,7 +168,7 @@ struct HomeEmpty<Found: View>: View {
 
   #Preview("The camera denied, light and dark") {
     LightAndDark {
-      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied, notes: true) { _ in
+      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied) { _ in
       } found: {
       }
       .padding()

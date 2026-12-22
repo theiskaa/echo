@@ -3,8 +3,9 @@ import Testing
 @testable import EchoUI
 
 struct MobileStageStateTests {
-  @Test("a Mac's page and Add a Mac are pages of lists, and a visit is not")
+  @Test("the welcome, a Mac's page and Add a Mac are pages of lists, and a visit is not")
   func listPages() {
+    #expect(MobileStageState.welcome.isListPage)
     #expect(MobileStageState.mac(PreviewStates.mobilePage).isListPage)
     #expect(MobileStageState.add(PreviewStates.addMacFound).isListPage)
     #expect(MobileStageState.ground.isListPage)
@@ -21,5 +22,6 @@ struct MobileStageStateTests {
     #expect(MobileStageState.add(PreviewStates.addMacFound).note == nil)
     #expect(MobileStageState.picture.note == nil)
     #expect(MobileStageState.ground.note == nil)
+    #expect(MobileStageState.welcome.note == nil)
   }
 }

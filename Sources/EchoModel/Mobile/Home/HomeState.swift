@@ -8,7 +8,7 @@ public struct HomeState: Equatable, Sendable {
   /// The button at the list's foot, or in the bar in a low room or over a long list: it scans a Mac's code where the
   /// device can scan, and opens the page for adding a Mac where it can't. On the home with no Mac it shows its words,
   /// "Scan Code" or "Add a Mac", as the one thing to do unless a Mac found nearby is; with a Mac it is its symbol
-  /// alone, read as "Add a Mac". Nil before the Macs are read.
+  /// alone, read as "Add a Mac". Nil before the Macs are read, and beside a page that has it (``beside(_:)``).
   public var add: HomeAction?
   /// Whether the button stands across the foot with its words: on the home with no Mac.
   public var addLabelled: Bool
@@ -28,8 +28,11 @@ public struct HomeState: Equatable, Sendable {
   public var nearby: [HomeMacState]
   /// "Looking for your Macs…", while no Mac is listed yet and a look is under way, said under what to do on the Mac.
   public var looking: String?
-  /// What it says with no paired Mac, also while a look is under way; nil until the paired Macs are read.
+  /// What it says with no paired Mac, also while a look is under way; nil until the paired Macs are read,
+  /// and beside a page that says it (``beside(_:)``).
   public var empty: HomeEmptyState?
+  /// All it says where the page beside it has what there is to do with no Mac (``beside(_:)``); nil elsewhere.
+  public var waits: String?
   /// The menu of each paired Mac's row.
   public var menu: MacRowMenuState
   /// The editor of a Mac's name and icon, while one is changed anywhere, which the home draws by the Mac's row when it

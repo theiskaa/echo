@@ -306,7 +306,7 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan?.camera == true)
     #expect(controller.state.scan?.title == "Add a Mac")
     #expect(controller.state.front == .list)
-    #expect(controller.state.stage == .ground)
+    #expect(controller.state.stage == .welcome)
     controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
     #expect(!controller.scan.cameraRuns)

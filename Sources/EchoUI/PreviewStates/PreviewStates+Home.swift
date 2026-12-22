@@ -288,7 +288,8 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        other: HomeAction(title: "Other Ways to Add a Mac", symbol: nil, event: .scan(.otherWays))
+        other: HomeAction(title: "Other Ways to Add a Mac", symbol: nil, event: .scan(.otherWays)),
+        waits: "Your Macs show here once you pair one."
       )
     }
 
@@ -335,11 +336,11 @@
     }
 
     /// The home with no Mac yet, while a look is under way or once it ended, on a device that can scan: Scan Code at
-    /// its foot opens the sheet for adding a Mac, and beside it nothing is chosen.
+    /// its foot opens the sheet for adding a Mac, and with room for both the page says all of it.
     static func mobileHomeNone(looking: Bool) -> MobileMainState {
       var state = atHome(mobileAdd(addMacNone))
       state.selected = nil
-      state.stage = .ground
+      state.stage = .welcome
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = homeEmpty
       state.home.add = homeScanCode
@@ -352,7 +353,7 @@
     static var mobileHomeNoneCameraDenied: MobileMainState {
       var state = atHome(mobileAdd(addMacNone))
       state.selected = nil
-      state.stage = .ground
+      state.stage = .welcome
       state.home.empty = homeEmptyCameraDenied
       state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .scan(.open))
       state.home.addLabelled = true
@@ -371,6 +372,7 @@
         state.home.add = homeScanCode
         state.home.add?.isPrimary = false
         state.home.addLabelled = true
+        (state.selected, state.stage) = (nil, .welcome)
       }
       return state
     }

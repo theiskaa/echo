@@ -1120,8 +1120,13 @@ final class MobileController {
   }
 
   // A kept choice of a Mac that isn't paired is let go for the first Mac as the paired list is first read: kept, it
-  // would move the choice to that Mac once a look lists it, after the window showed the first Mac.
+  // would move the choice to that Mac once a look lists it, after the window showed the first Mac. With none paired
+  // any choice is, so the window opens on the welcome, unless a visit already shows by it.
   private func letGoUnpaired(_ paired: [PairedMac]) {
+    guard !paired.isEmpty else {
+      chosen = visit == nil ? nil : chosen
+      return
+    }
     guard case .mac(let choiceID) = chosen,
       paired.mac(choiceID: choiceID) == nil
     else {
@@ -1170,7 +1175,13 @@ final class MobileController {
     guard let shown = visit?.shown else {
       return false
     }
-    return shown.isSteppedAside(aside, chosen: chosen, visited: shown.listed(in: listed), in: listed)
+    return shown.isSteppedAside(
+      aside,
+      chosen: chosen,
+      visited: shown.listed(in: listed),
+      in: listed,
+      hasPaired: !search.directory.paired.isEmpty
+    )
   }
 
   // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show

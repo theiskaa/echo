@@ -504,11 +504,41 @@ struct MobilePresenterTests {
     #expect(kept.picture?.chrome.note == ViewerWords.watchOnly("Studio"))
   }
 
-  @Test("with no Mac known nothing is chosen and the page is bare, as a Mac is added in its sheet")
-  func bareWithNoMac() {
+  @Test("with no Mac known nothing is chosen and the page says how to add the first, with words for the list beside it")
+  func welcomeWithNoMac() throws {
     let shown = state([], looking: true)
     #expect(shown.selected == nil)
-    #expect(shown.stage == .ground)
+    #expect(shown.stage == .welcome)
+    #expect(shown.home.empty?.waits == "Your Macs show here once you pair one.")
+  }
+
+  @Test("before the first pairing a Mac found nearby is in the welcome, and shows its page once the person chose it")
+  func foundFirst() throws {
+    let found = state([studio])
+    #expect(found.selected == nil)
+    #expect(found.stage == .welcome)
+    let chosen = state([studio], chosen: .mac(choiceID: "Studio.local"))
+    #expect(chosen.selected == .mac("Studio.local"))
+    #expect(page(chosen)?.page.name == "Studio")
+    #expect(state([studio], chosen: .mac(choiceID: "gone")).stage == .welcome)
+  }
+
+  @Test("a first pairing by a name typed leaves the welcome up until it has something to say")
+  func firstBegins() {
+    var begins = visit(.connecting, typed: true)
+    begins.chrome.message = nil
+    #expect(state([], chosen: .add, visit: begins).stage == .welcome)
+    let connecting = visit(.connecting, typed: true)
+    #expect(state([], chosen: .add, visit: connecting).stage.note != nil)
+  }
+
+  @Test("before the first pairing, a chosen Mac that is gone gives way to the Mac being paired, not to the welcome")
+  func livePairingComesBack() {
+    let gone = Chosen.mac(choiceID: "gone")
+    let pairing = visit(.waiting(SampleCode.code, matched: false))
+    let shown = state([studio], chosen: gone, visit: pairing, aside: pairing.opening)
+    #expect(shown.selected == .mac("Studio.local"))
+    #expect(shown.stage.note?.code != nil)
   }
 
   @Test("the sheet for adding a Mac holds the page for adding one, whatever is chosen")

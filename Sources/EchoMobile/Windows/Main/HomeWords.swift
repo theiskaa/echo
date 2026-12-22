@@ -105,6 +105,10 @@ enum HomeWords {
     String(localized: "Details of \(name)", comment: "VoiceOver: the info button at the end of a Mac's row")
   }
 
+  static let macsShowHere = String(
+    localized: "Your Macs show here once you pair one.",
+    comment: "Home with no Mac yet, beside the page that says how to add one: what the list will hold"
+  )
   static let otherWays = String(
     localized: "Other Ways to Add a Mac",
     comment: "Under Scan Code on the home with no Mac; opens the page to add a Mac"

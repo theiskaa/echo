@@ -1312,15 +1312,15 @@ struct MobileControllerTests {
     #expect(controller.state.front == .list)
   }
 
-  @Test("with no paired Macs, once the list is read, the home is in front saying how to add one, nothing chosen")
+  @Test("with no paired Macs, once the list is read, the home is in front saying how to add one, a kept choice let go")
   func homeInFrontWithNoMacs() async throws {
-    let controller = try await controller()
+    let controller = try await controller(choice: MobileChoice(chosen: .add, front: .list))
     #expect(controller.state.front == .list)
     controller.enter(.active)
     await eventually { controller.state.home.empty != nil }
     #expect(controller.state.front == .list)
     #expect(controller.state.selected == nil)
-    #expect(controller.state.stage == .ground)
+    #expect(controller.state.stage == .welcome)
   }
 
   @Test("Change opens Settings on its first page with this device's name being changed, its words still in the field")

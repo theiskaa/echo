@@ -4,6 +4,7 @@ import Foundation
 /// What the home on iOS says while this device knows no Mac and no look is under way: what to do on the Mac, in two
 /// short steps, the other ways to add a Mac, and why the camera can't scan where it can't. The one thing to do here
 /// is the button at the list's foot (``HomeState/add``), unless a Mac found nearby is (``HomeMacState/isPrimary``).
+/// Where the window has room for the list and the page, the page says all this and the list what it will hold.
 public struct HomeEmptyState: Equatable, Sendable {
   /// "Add your first Mac".
   public var title: String
@@ -20,6 +21,8 @@ public struct HomeEmptyState: Equatable, Sendable {
   public var note: String?
   /// "Open Settings", under ``note``; nil where the person can't turn the camera on for Echo.
   public var openSettings: String?
+  /// "Your Macs show here once you pair one.", all the list says while the page beside it says the rest.
+  public var waits: String
 
   /// Creates the words.
   public init(
@@ -29,7 +32,8 @@ public struct HomeEmptyState: Equatable, Sendable {
     steps: [AttributedString],
     other: HomeAction?,
     note: String? = nil,
-    openSettings: String? = nil
+    openSettings: String? = nil,
+    waits: String
   ) {
     self.title = title
     self.detail = detail
@@ -38,5 +42,6 @@ public struct HomeEmptyState: Equatable, Sendable {
     self.other = other
     self.note = note
     self.openSettings = openSettings
+    self.waits = waits
   }
 }

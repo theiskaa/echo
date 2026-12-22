@@ -96,6 +96,12 @@ enum HomeLayout {
   /// How wide the home's column may grow while its words stand beside its steps.
   static let emptyWideColumn: CGFloat = 760
 
+  /// How wide what the list will hold stands, in the middle of the list beside the welcome, at the default text size:
+  /// two lines of about one length.
+  static let waitsWidth: CGFloat = 180
+  /// Echo's icon over the welcome on the page beside the list.
+  static let welcomeIcon: CGFloat = 72
+
   /// Over the tile on a Mac's page, at the least; and the height the tallest of its pages takes at the default text
   /// size, which says how far down the page starts in a taller room (``pageTop(in:)``).
   static let pageTopLeast = Spacing.xxl

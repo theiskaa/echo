@@ -12,7 +12,7 @@ public struct HomeMacState: Equatable, Sendable, Identifiable {
   /// What VoiceOver calls its info button: "Details of Studio".
   public var info: String
   /// Whether pairing it is what there is to do on the home, its word then drawn as the blue button: a Mac found
-  /// nearby while this device knows none.
+  /// nearby while this device knows none, but beside its own page, whose button pairs it.
   public var isPrimary: Bool
 
   /// Creates the row.

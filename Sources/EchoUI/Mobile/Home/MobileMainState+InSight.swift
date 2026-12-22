@@ -19,6 +19,31 @@ extension MobileMainState {
     oneColumn ? front == .list : columns == .both
   }
 
+  /// Whether the page beside the list welcomes the first Mac: with no Mac known, in a window with room for both that
+  /// isn't as low as a phone held sideways, whose page is too low and narrow for it.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Returns: Whether the page does, rather than the list.
+  func pageWelcomes(oneColumn: Bool, lowRoom: Bool) -> Bool {
+    stage == .welcome && !oneColumn && !lowRoom
+  }
+
+  /// The home as the list draws it: whole one column wide, and as it stands beside the page (``HomeState/beside(_:)``)
+  /// with room for both, but for the welcome where the page doesn't have it.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Returns: The home.
+  func listHome(oneColumn: Bool, lowRoom: Bool) -> HomeState {
+    if oneColumn || (stage == .welcome && !pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom)) {
+      return home
+    }
+    return home.beside(stage)
+  }
+
   /// The row the list draws as chosen: the one whose page shows beside it while the window has room for both. One
   /// column wide, choosing a row pushes its page over the list, so, as in iOS's own lists, none is kept chosen: a row
   /// shows only that it is pressed while it is.

@@ -62,11 +62,14 @@ enum MobilePresenter {
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
     let remembered = remembered(macs, paired: paired, looks: looks, here: facts.here)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
-    // it to another page; with no Mac to choose nothing is chosen and the page is bare, as a Mac is added in its sheet.
+    // it to another page; with no Mac paired or chosen, nothing is, and the page says how to add the first one.
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
     // is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by: that visit shows
     // there, not on the first Mac's page.
-    let steppedAside = visit?.isSteppedAside(selection.aside, chosen: chosen, visited: visited, in: macs) == true
+    let hasPaired = !paired.isEmpty
+    let steppedAside =
+      visit?
+      .isSteppedAside(selection.aside, chosen: chosen, visited: visited, in: macs, hasPaired: hasPaired) == true
     let isOnStage = visit?.onStage == true && !steppedAside
     let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
     let unlisted = visit != nil && visited == nil
@@ -74,7 +77,8 @@ enum MobilePresenter {
     // Until the paired Macs are read, as when iOS made the window again, no row is chosen: the first page shown is
     // the one the person chose.
     let reading = hasKey && !directory.pairedRead
-    let selected = reading ? nil : onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs))
+    let shows = Chosen.page(chosen, in: macs, hasPaired: hasPaired) ?? live.map(SidebarItem.mac)
+    let selected = reading ? nil : onStage ?? (choseUnlisted ? .add : shows)
     var bar: HeaderState?
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows where it was asked
@@ -84,6 +88,8 @@ enum MobilePresenter {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = picture.between
     }
+    // The first moments of a first pairing, by a name typed or a code scanned, say nothing yet: the welcome stays.
+    let firstBegins = !hasPaired && visit != nil && visit?.page == nil
     let unpaired = rows.filter { $0.mac.pairedKey == nil }
       .map(\.row)
     let seenAs = naming.map { typed in
@@ -155,10 +161,10 @@ enum MobilePresenter {
       }
       shown.page.facts = nil
       stage = .mac(shown)
-    } else if selected == .add {
+    } else if selected == .add, !firstBegins {
       stage = .add(adding)
     } else {
-      stage = .ground
+      stage = .welcome
     }
     let savingCard = overlays.savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
     var shownPicture = visit.map { MobilePicturePresenter.state($0, facts: picture, preferences: preferences) }
@@ -172,7 +178,7 @@ enum MobilePresenter {
         visit: visit,
         visitRow: visitRow,
         facts: facts,
-        hasPaired: !paired.isEmpty,
+        hasPaired: hasPaired,
         looking: directory.looking,
         read: hasKey && directory.pairedRead,
         menu: MacRowMenuState(
