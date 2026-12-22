@@ -3,8 +3,6 @@ import Network
 import Security
 
 /// How both Macs set up QUIC: one port, Echo's ALPN, this Mac's certificate, and a check of the other's key.
-///
-/// The `sec_*_copy_ref` calls hand back a retained reference, which `takeRetainedValue` balances.
 enum LinkParameters {
   static let port: UInt16 = 7678
   // Never versioned: a Mac of another version must still connect, so the hello can say it runs another version.
@@ -77,6 +75,7 @@ enum LinkParameters {
     var key: KeyHash?
     sec_protocol_metadata_access_peer_certificate_chain(connection.securityProtocolMetadata) { certificate in
       if key == nil {
+        // Unsafe: `sec_certificate_copy_ref` hands back one retain, which `takeRetainedValue` takes over.
         let reference = unsafe sec_certificate_copy_ref(certificate)
         key = KeyHash(of: unsafe reference.takeRetainedValue())
       }
@@ -85,6 +84,7 @@ enum LinkParameters {
   }
 
   private static func peer(in trust: sec_trust_t) -> KeyHash? {
+    // Unsafe: `sec_trust_copy_ref` hands back one retain, which `takeRetainedValue` takes over.
     let reference = unsafe sec_trust_copy_ref(trust)
     let chain = SecTrustCopyCertificateChain(unsafe reference.takeRetainedValue()) as? [SecCertificate]
     return chain?.first.flatMap(KeyHash.init(of:))
