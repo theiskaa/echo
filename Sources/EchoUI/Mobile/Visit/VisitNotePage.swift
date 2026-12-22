@@ -7,8 +7,10 @@ import SwiftUI
 /// in one place (``NoteStand``): as connecting gives way to how it ended, and Try Again brings connecting back, the
 /// figure changes in its room, the words cross-fade, and what is under them fades in or out below, all on one move, so
 /// nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is taller than its room, and
-/// stands above a fold across the room. A locked Mac's words stand beside its password field on a phone held sideways,
-/// where the keyboard leaves a strip, and either side of a fold down the middle.
+/// stands above a fold across the room. On a phone held sideways, whose room is too low for one under the other, and
+/// either side of a fold down the middle, the Mac and the words stand at the leading side and what the note has under
+/// them beside them: a locked Mac's password field, or the code over its two answers, or the steps over what goes on
+/// from them, so each shows whole with nothing to scroll.
 struct VisitNotePage: View {
   let note: ViewerMessage
   let send: (ViewerEvent) -> Void
@@ -17,7 +19,7 @@ struct VisitNotePage: View {
   @Environment(\.horizontalSizeClass) private var widthClass
   // Kept here, as turning the phone puts the field elsewhere on the page; let go of once the field goes.
   @State private var draft = ""
-  // When the foot's buttons last became others.
+  // When the note's buttons last became others.
   @State private var footChanged = ContinuousClock.now
 
   var body: some View {
@@ -40,13 +42,12 @@ struct VisitNotePage: View {
     .modifier(MessageEscape(escape: note.escape, send: send))
   }
 
-  // Over its tail, in the room above any fold across it; or, at a locked Mac in a short room or across a fold down the
-  // middle, beside its field.
+  // Over its tail, in the room above any fold across it; or, in a short room or across a fold down the middle, beside
+  // what it has under its words: a locked Mac's field, or a code or steps over the buttons.
   @ViewBuilder private func stand(in room: GeometryProxy) -> some View {
     let divisions = room.reserved(divisionsOnly: true)
-    if let unlock = note.unlock, ViewerLayout.unlockBeside(compactHeight: heightClass == .compact, divisions: divisions)
-    {
-      beside(unlock, room: room.size, divisions: divisions)
+    if ViewerLayout.noteBeside(note, compactHeight: heightClass == .compact, divisions: divisions) {
+      beside(room: room.size, divisions: divisions)
     } else {
       VisitNoteLayout(room: ViewerLayout.noteRoom(room.size.height, clear: divisions)) {
         figure
@@ -84,23 +85,49 @@ struct VisitNotePage: View {
     }
   }
 
-  // The Mac with its words beside it at the leading edge, so they take no more height than the strip a phone held
-  // sideways leaves over its keyboard, and the field beside them; each as wide as the other, so a fold in the middle
-  // falls in the gap between them.
-  private func beside(_ unlock: UnlockEntry, room: CGSize, divisions: [CGRect]) -> some View {
-    HStack(spacing: ViewerLayout.unlockBesideGap(clear: divisions)) {
+  // The Mac, where the note shows one, with its words beside it at the leading edge, so they take no more height than
+  // a phone held sideways has, and what the note has under them beside them; each as wide as the other, so a fold in
+  // the middle falls in the gap between them.
+  private func beside(room: CGSize, divisions: [CGRect]) -> some View {
+    HStack(spacing: ViewerLayout.besideGap(clear: divisions)) {
       HStack(spacing: Spacing.l) {
-        figure
+        if hasFigure {
+          figure
+        }
         MessageWords(message: note, heading: true, alignment: .leading, tail: false, send: send)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
       }
-      .frame(maxWidth: ViewerLayout.unlockBesideColumn, alignment: .leading)
-      UnlockField(entry: unlock, send: send)
-        .frame(maxWidth: ViewerLayout.unlockBesideColumn)
+      .frame(maxWidth: ViewerLayout.besideColumn, alignment: .leading)
+      more
+        .frame(maxWidth: ViewerLayout.besideColumn)
     }
     .padding(.horizontal, Spacing.xl)
     .frame(maxWidth: .infinity, minHeight: room.height)
+  }
+
+  // Whether the note has a figure to draw: Echo's mark while connecting, or the Mac.
+  private var hasFigure: Bool {
+    note.isBusy || note.device != nil
+  }
+
+  // What stands beside the words: a locked Mac's field, or the code or the steps over what goes on from them, each as
+  // wide as their column.
+  private var more: some View {
+    VStack(spacing: ViewerLayout.besideStack) {
+      if let unlock = note.unlock {
+        UnlockField(entry: unlock, send: send)
+      }
+      if let code = note.code {
+        MessageCode(code: code, label: note.codeLabel, fills: true)
+      }
+      if !note.steps.isEmpty {
+        MacSteps(steps: note.steps, ground: Colors.visitCard)
+      }
+      if hasActions {
+        MessageActions(message: note, atFoot: true, send: go)
+      }
+    }
   }
 
   // Whether what goes on from here stands at the page's foot: on a phone, where the message has any.
@@ -121,8 +148,8 @@ struct VisitNotePage: View {
       .geometryGroup()
   }
 
-  // The foot's buttons take each other's place, so the second tap of a double one is not the answer to what came under
-  // it.
+  // The note's buttons take each other's place, so the second tap of a double one is not the answer to what came
+  // under it.
   private func go(_ event: ViewerEvent) {
     if footChanged.duration(to: .now) > ViewerLayout.footSettles {
       send(event)
@@ -190,6 +217,20 @@ struct VisitNotePage: View {
           .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth / 2)
       }
       .environment(\.verticalSizeClass, .compact)
+      .background(Colors.page)
+    }
+  }
+
+  #Preview("The code and the steps on a phone held sideways, light and dark") {
+    LightAndDark {
+      VStack(spacing: 0) {
+        VisitNotePage(note: PreviewStates.mobileCompare) { _ in }
+          .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
+        VisitNotePage(note: PreviewStates.mobileLostPairing.asPage.message) { _ in }
+          .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
+      }
+      .environment(\.verticalSizeClass, .compact)
+      .environment(\.horizontalSizeClass, .compact)
       .background(Colors.page)
     }
   }

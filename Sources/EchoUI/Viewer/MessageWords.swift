@@ -7,7 +7,7 @@ struct MessageWords: View {
   let message: ViewerMessage
   /// Whether VoiceOver hears the title as a heading, as on iOS, where the message is a page of its own.
   var heading = false
-  /// Where the lines stand: in the middle, or at the leading edge where the words stand beside a field.
+  /// Where the lines stand: in the middle, or at the leading edge where the words stand beside what is under them.
   var alignment = HorizontalAlignment.center
   /// Whether what stands under the words is drawn here, or beside them, by whoever placed them.
   var tail = true

@@ -11,7 +11,8 @@ struct MessageTail: View {
   var body: some View {
     VStack(spacing: 0) {
       if let code = message.code {
-        codeBox(code)
+        MessageCode(code: code, label: message.codeLabel)
+          .padding(.top, ViewerLayout.codeGap)
       }
       if let unlock = message.unlock {
         UnlockField(entry: unlock, send: send)
@@ -48,27 +49,6 @@ struct MessageTail: View {
       MessageActions(message: message, send: send)
         .padding(.top, ViewerLayout.actionsGap)
     }
-  }
-
-  private func codeBox(_ code: String) -> some View {
-    VStack(spacing: Spacing.xxs) {
-      if let label = message.codeLabel {
-        Text(label)
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-      }
-      Text(code)
-        .font(Typography.viewerCode)
-        .tracking(Typography.viewerCodeSize * Typography.codeSpacing)
-        .lineLimit(ViewerLayout.codeShrinks ? 1 : nil)
-        .minimumScaleFactor(ViewerLayout.codeShrinks ? Typography.oneLineLeastScale : 1)
-        .padding(.leading, Typography.viewerCodeSize * Typography.codeSpacing)
-        .textSelection(.enabled)
-    }
-    .padding(ViewerLayout.codeBoxPadding)
-    .background(Colors.codeBox, in: RoundedRectangle(cornerRadius: Radius.group))
-    .accessibilityElement(children: .combine)
-    .padding(.top, ViewerLayout.codeGap)
   }
 
   // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: a wait's

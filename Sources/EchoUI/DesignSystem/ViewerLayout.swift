@@ -118,12 +118,14 @@ public enum ViewerLayout {
   static let unlockTop = Platform.pick(mac: Spacing.l, mobile: Spacing.xxl)
   /// From the field to the note under it that it is still locked, and to the footnote.
   static let unlockNoteGap = Platform.pick(mac: Spacing.s, mobile: Spacing.m)
-  /// On a phone held sideways, where the keyboard leaves a strip, the Mac and its words stand beside the field: this
-  /// wide each, this far apart, or as far as a fold between them reaches, so nothing stands on the hinge.
-  static let unlockBesideColumn: CGFloat = 340
-  static let unlockBesideLeast = Spacing.xxl * 2
   /// How far the box shakes each way when a try leaves the Mac locked, as a password box shakes at a wrong password.
   static let unlockShake: CGFloat = 10
+  /// On a phone held sideways a note's words stand beside what it has under them, a locked Mac's field, a code with
+  /// its answers or the steps: this wide each, this far apart, or as far as a fold between them reaches, so nothing
+  /// stands on the hinge; and how far apart what stands in the second one is, one over the other.
+  static let besideColumn: CGFloat = 340
+  static let besideLeast = Spacing.xxl * 2
+  static let besideStack = Spacing.l
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
   static let icon: CGFloat = Platform.pick(mac: 14, mobile: 17)
@@ -154,26 +156,30 @@ public enum ViewerLayout {
   /// The speaker's symbol while the other Mac's sound can't be had.
   static let soundDimmed = 0.5
 
-  /// Whether a locked Mac's words stand beside its password field rather than over it: on a phone held sideways,
-  /// where the keyboard leaves only a strip, or where a fold divides the room down its middle.
+  /// Whether a note's words stand beside what it has under them, a locked Mac's password field, a code with its
+  /// answers or the steps, rather than over it: on a phone held sideways, whose room is too low for one under the
+  /// other, or where a fold divides the room down its middle. A note with none of the three stands as ever, its words
+  /// in the middle.
   ///
   /// - Parameters:
+  ///   - note: The note.
   ///   - compactHeight: Whether the room is short, as a phone's held sideways is.
   ///   - divisions: The places the display reserves where it divides, with their margins.
   /// - Returns: Whether they stand beside it.
-  static func unlockBeside(compactHeight: Bool, divisions: [CGRect]) -> Bool {
-    compactHeight || divisions.contains { $0.height > $0.width }
+  static func noteBeside(_ note: ViewerMessage, compactHeight: Bool, divisions: [CGRect]) -> Bool {
+    let hasMore = note.unlock != nil || note.code != nil || !note.steps.isEmpty
+    return hasMore && (compactHeight || divisions.contains { $0.height > $0.width })
   }
 
-  /// How far apart the words and the field stand beside each other: as wide as a fold down the middle, so nothing
-  /// stands on the hinge, and never less than ``unlockBesideLeast``.
+  /// How far apart a note's words and what stands beside them are: as wide as a fold down the middle, so nothing
+  /// stands on the hinge, and never less than ``besideLeast``.
   ///
   /// - Parameter divisions: The places the display reserves where it divides, with their margins.
   /// - Returns: The gap.
-  static func unlockBesideGap(clear divisions: [CGRect]) -> CGFloat {
+  static func besideGap(clear divisions: [CGRect]) -> CGFloat {
     let folds = divisions.filter { $0.height > $0.width }
     let widest = folds.map(\.width)
-    return max(unlockBesideLeast, widest.max() ?? .zero)
+    return max(besideLeast, widest.max() ?? .zero)
   }
 
   /// The height a visit's note stands in: the room's, or only what is above a fold across it, so nothing stands on the
