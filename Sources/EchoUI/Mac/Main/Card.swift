@@ -19,7 +19,7 @@ struct Card<Picture: View>: View {
       if !state.layout.headerRidesInBar {
         // On the window's ground, never the card's, so it keeps its ink as the card darkens; over a message that takes
         // the screen, on the message's dark ground.
-        CardHeader(header: state.header, leading: headerLeading, hold: headerHold, onStage: takesScreen, send: sendMain)
+        CardHeader(header: state.header, leading: headerLeading, hold: headerHold, onStage: takesScreen, send: send)
           // Its last control as far from the window's edge with no card's inset beside it.
           .padding(.trailing, takesScreen ? WindowChrome.cardInset : .zero)
           // On the way out of full screen its band opens and its words come in with the window's move.

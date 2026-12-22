@@ -18,6 +18,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   /// The picture a visit shows on the card.
   let pane: PicturePane
   private let hosting: NSHostingView<MainView<PictureStage>>
+  // One for the window's life, so its header is handed the very same at every draw (`CardHeader.send`).
+  private let send: (MainWindowEvent) -> Void
   private let updates: UpdateController
   private let updateCard = CornerCardView()
   private var updateFollowing: Following?
@@ -25,9 +27,12 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   // Kept in every layout: taken off for full screen, it would leave a plain title bar after leaving.
   private let bar = NSToolbar()
   // In full screen with a picture taking the screen, the header and the toggle ride in the title bar.
-  private lazy var fullScreenBar = FullScreenBarAccessory(window: self, state: controller.state) { [weak self] in
-    self?.controller.measureFullScreenBar($0)
-  }
+  private lazy var fullScreenBar = FullScreenBarAccessory(
+    window: self,
+    state: controller.state,
+    send: send,
+    heightChanged: { [weak self] in self?.controller.measureFullScreenBar($0) }
+  )
   private var following: Following?
   private var isPresented = false
   // A title bar that stays in full screen shows as the layout rect falling short of the content.
@@ -68,10 +73,10 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     self.pane = pane
     let stage = PictureStage(pane: pane)
     self.stage = stage
-    let state = controller.state
+    let send: (MainWindowEvent) -> Void = { [weak controller] in controller?.send($0) }
+    self.send = send
     hosting = NSHostingView(
-      rootView: MainView(state: state) { _ in
-      } picture: {
+      rootView: MainView(state: controller.state, send: send) {
         stage
       }
     )
@@ -254,7 +259,6 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   ///
   /// - Parameter state: What the window draws.
   func draw(_ state: MainState) {
-    let send: (MainWindowEvent) -> Void = { [weak controller] in controller?.send($0) }
     hosting.rootView = MainView(state: state, send: send) { [stage] in
       stage
     }
@@ -265,7 +269,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     if appearance?.name != look?.name {
       appearance = look
     }
-    fullScreenBar.show(state, landed: controller.session.fullScreen.hasLanded) { send(.main($0)) }
+    fullScreenBar.show(state, landed: controller.session.fullScreen.hasLanded)
   }
 
   /// Where the window buttons end, measured (``NSWindow/buttonsEnd``): the toggle stands a gap after them.
