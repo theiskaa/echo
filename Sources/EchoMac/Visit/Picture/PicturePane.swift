@@ -483,13 +483,12 @@ final class PicturePane: NSView {
   ///
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
-    let chord = MacCommandKeys.chord(command)
-    input.send(letter: chord.letter, code: KeyCode.tab, modifiers: chord.modifiers)
+    input.send(MacCommandKeys.chord(command))
   }
 
   /// Opens the other Mac's Spotlight, as ⌘Space does there, from the menu named for it, while control reaches it.
   func spotlight() {
-    input.send(letter: nil, code: KeyCode.space, modifiers: .command)
+    input.send(MacCommandKeys.spotlight)
   }
 
   /// The shared Mac offered what its drag carries, as the press left the picture: a drag of it begins here, if the

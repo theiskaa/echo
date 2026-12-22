@@ -162,8 +162,7 @@ package enum KeyRowCapPresenter {
     let modifiers = RowShortcutRules.modifiers.filter { chord.modifiers.contains($0.modifier) }
       .map { look($0.key).1 }
     let written = MacCommandKeys.written(command)
-    let key = chord.letter.map { $0.uppercased() } ?? KeyRowKeyWords.tab
-    let spoken = modifiers + [key]
+    let spoken = modifiers + [look(chord.key).1]
     return CommandPanelState.Item(
       command: command,
       name: MacMenuWords.command(command),

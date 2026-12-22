@@ -1,3 +1,4 @@
+import EchoModel
 import EchoWire
 import Testing
 
@@ -6,7 +7,7 @@ import Testing
 struct ChordMessagesTests {
   @Test("a command goes with its own modifiers alone, pressed in Apple's order and let go in turn, its letter typed")
   func modifiersAroundTheLetter() throws {
-    let messages = ChordMessages.messages(letter: "5", code: KeyCode.tab, modifiers: [.command, .shift])
+    let messages = ChordMessages.messages((.character("5"), [.command, .shift]))
     let five = try #require(TypedText("5"))
     let expected: [InputMessage] = [
       .key(try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))),
@@ -20,7 +21,7 @@ struct ChordMessagesTests {
 
   @Test("a command with no letter presses its key, down and up, with its modifiers held")
   func keyWithoutLetter() throws {
-    let messages = ChordMessages.messages(letter: nil, code: KeyCode.space, modifiers: .command)
+    let messages = ChordMessages.messages(MacCommandKeys.spotlight)
     let expected: [InputMessage] = [
       .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))),
       .key(try #require(Key(code: KeyCode.space, down: true, modifiers: .command))),
@@ -30,13 +31,16 @@ struct ChordMessagesTests {
     #expect(messages == expected)
   }
 
+  @Test("every one of the Mac's commands presses a key besides its modifiers", arguments: MacCommand.allCases)
+  func everyCommandPresses(_ command: MacCommand) {
+    let chord = MacCommandKeys.chord(command)
+    let modifiersAlone = 2 * KeyCharacters.symbolList(chord.modifiers).count
+    #expect(ChordMessages.messages(chord).count > modifiersAlone)
+  }
+
   @Test("every modifier goes down by its left key in the order control, option, shift, command, and up in reverse")
   func everyModifierInOrder() throws {
-    let messages = ChordMessages.messages(
-      letter: nil,
-      code: KeyCode.tab,
-      modifiers: [.command, .shift, .option, .control]
-    )
+    let messages = ChordMessages.messages((.tab, [.command, .shift, .option, .control]))
     let all: Modifiers = [.control, .option, .shift, .command]
     let expected: [InputMessage] = [
       .key(try #require(Key(code: KeyCode.leftControl, down: true, modifiers: .control))),
@@ -50,9 +54,7 @@ struct ChordMessagesTests {
       .key(try #require(Key(code: KeyCode.leftOption, down: false, modifiers: .control))),
       .key(try #require(Key(code: KeyCode.leftControl, down: false, modifiers: .capsLock))),
     ]
-    #expect(
-      ChordMessages.messages(letter: nil, code: KeyCode.tab, modifiers: all, staying: .capsLock) == expected
-    )
+    #expect(ChordMessages.messages((.tab, all), staying: .capsLock) == expected)
     #expect(messages.count == expected.count)
   }
 }

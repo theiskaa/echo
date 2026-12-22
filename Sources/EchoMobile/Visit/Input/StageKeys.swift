@@ -589,19 +589,19 @@ final class StageKeys {
   ///
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
-    let (letter, modifiers) = MacCommandKeys.chord(command)
-    if let letter {
-      run(letter, with: modifiers)
+    let (pressed, modifiers) = MacCommandKeys.chord(command)
+    if case .character(let character) = pressed {
+      run(character, with: modifiers)
       return
     }
-    // A Tab already down here would go down twice.
-    guard isControlling, !held.isDown(KeyCode.tab) else {
+    // A key already down here would go down twice.
+    guard isControlling, let code = KeyRowCodes.code(pressed), !held.isDown(code) else {
       return
     }
     beginCommand()
     isolated(modifiers) { chord in
       for down in [true, false] {
-        if let key = Key(code: KeyCode.tab, down: down, modifiers: chord) {
+        if let key = Key(code: code, down: down, modifiers: chord) {
           go(key)
         }
       }

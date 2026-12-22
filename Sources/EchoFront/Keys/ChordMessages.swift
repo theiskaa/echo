@@ -7,19 +7,12 @@ package enum ChordMessages {
   /// The messages.
   ///
   /// - Parameters:
-  ///   - letter: The command's letter, as "f"; nil where it has none.
-  ///   - code: The key pressed where it has no letter, as Tab.
-  ///   - modifiers: The modifiers it goes with.
+  ///   - chord: The command's key and its modifiers.
   ///   - staying: What stays on at the Mac with no key held, as Caps Lock switched on there: its last key carries it,
   ///     so the Mac's modifiers are as before after it, while the command itself goes with its own alone.
   /// - Returns: The messages, in order.
-  package static func messages(
-    letter: Character?,
-    code: UInt16,
-    modifiers: Modifiers,
-    staying: Modifiers = []
-  ) -> [InputMessage] {
-    let pressed = ModifierSides.lefts.filter { modifiers.contains($0.modifier) }
+  package static func messages(_ chord: MacCommandKeys.Chord, staying: Modifiers = []) -> [InputMessage] {
+    let pressed = ModifierSides.lefts.filter { chord.modifiers.contains($0.modifier) }
     var held = Modifiers()
     var messages: [InputMessage] = []
     let press = { (code: UInt16, down: Bool) in
@@ -31,9 +24,9 @@ package enum ChordMessages {
       held.insert(side.modifier)
       press(side.code, true)
     }
-    if let letter, let text = TypedText(String(letter)) {
+    if case .character(let character) = chord.key, let text = TypedText(String(character)) {
       messages.append(.text(text))
-    } else {
+    } else if let code = KeyRowCodes.code(chord.key) {
       press(code, true)
       press(code, false)
     }
