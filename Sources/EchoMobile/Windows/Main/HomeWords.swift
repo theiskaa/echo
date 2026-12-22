@@ -29,7 +29,7 @@ enum HomeWords {
   static let ready = String(localized: "Ready", comment: "Home: a Mac's state, sharing and ready to open")
   static let sharingOff = String(
     localized: "Sharing is off",
-    comment: "Home: a Mac's state, there but with Share this Mac off"
+    comment: "Home, and the Mac's own page: a Mac's state, there but with Share this Mac off"
   )
   static let notPaired = String(localized: "Not paired", comment: "Home: a Mac's state, found nearby, never paired")
   static let didntAnswer = String(
@@ -60,6 +60,25 @@ enum HomeWords {
     localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(SettingLabelWords.shareThisMac)**.",
     comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
   )
+
+  /// What to do on a Mac that isn't sharing, a step each.
+  ///
+  /// - Parameter name: The Mac's name.
+  /// - Returns: The steps, the names of what to choose there in bold.
+  static func turnOnSharing(_ name: String) -> [AttributedString] {
+    let name = name.inSentence
+    return [
+      AttributedString(
+        localized: "On \(name), open **Echo's menu** in the menu bar.",
+        comment: "The page of a Mac that isn't sharing: the first step there; the words in ** are bold"
+      ),
+      AttributedString(
+        localized: "Turn on **\(SettingLabelWords.shareThisMac)**.",
+        comment: "The page of a Mac that isn't sharing: the second step there; the words in ** are bold"
+      ),
+    ]
+  }
+
   static func watch(_ name: String) -> String {
     String(localized: "Watch \(name)", comment: "Home: the button on the card of the Mac opened last; opens it")
   }

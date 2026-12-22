@@ -125,6 +125,7 @@ enum MobilePresenter {
           visiting: visiting,
           editor: overlays.settings == nil ? editor : nil
         ),
+        steps: turnsOnSharing(mac, opening: opening, visiting: visiting) ? HomeWords.turnOnSharing(row.name) : [],
         naming: field
       )
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
@@ -290,11 +291,11 @@ enum MobilePresenter {
     return rows
   }
 
-  // A Mac's page as iOS draws it: no badge on its corner and no pencil by its name, as the line under the name says
-  // its state with its row's dot, and how a sharing Mac is reached; the editor of its name and icon opens from the
-  // foot of the page, and Settings over the page shows its own. When it was last opened is among its facts, not a
-  // note under Open. Its button for a Mac that is away tries it again, or says Switch while another Mac is open here,
-  // which it leaves, and the line says what may help; it is off only where no address is known to try.
+  // A Mac's page as iOS draws it: no badge on its corner and no pencil by its name, as the line under the name says its
+  // state with its row's dot, and how a sharing Mac is reached; the editor of its name and icon opens from the foot of
+  // the page, and Settings over the page shows its own. When it was last opened is among its facts, not a note under
+  // Open. Its button for a Mac that is away or not sharing tries it again, or says Switch while another Mac is open
+  // here, which it leaves, and the line says what may help; it is off only where no address is known to try.
   private static func page(
     _ mac: ListedMac,
     row: PanelMac,
@@ -324,10 +325,17 @@ enum MobilePresenter {
       }
     case .outOfReach:
       (page.line, page.open, page.note) = (MobileWords.cantReachHere, tryAgain, nil)
-    case .opening, .visiting, .otherKey, .notSharing, .sharing, .unknown:
+    case .notSharing:
+      (page.line, page.open, page.canOpen, page.note) = (HomeWords.sharingOff, tryAgain, true, nil)
+    case .opening, .visiting, .otherKey, .sharing, .unknown:
       break
     }
     return page
+  }
+
+  // Whether the page says how to turn sharing on: a Mac there, but not sharing.
+  private static func turnsOnSharing(_ mac: ListedMac, opening: String?, visiting: String?) -> Bool {
+    MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) == .notSharing
   }
 
   // The field for this device's name, under what it is for.

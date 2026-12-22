@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// A Mac's page as the home on iOS opens it: the Mac on a tile as on the home's rows, its name and where it stands
-/// after its row's dot, then this device's name until it first pairs, the button that opens the Mac, as wide as the
-/// page, and what opening it asks. Under them, in groups, how to reach it away from home, a paired Mac's facts, and the
-/// rows that rename and forget it. Its top stands where the page puts it whatever the Mac's news is; what comes and
-/// goes, comes and goes below the button.
+/// after its row's dot, then what to do on a Mac that isn't sharing, or this device's name until it first pairs, the
+/// button that opens the Mac, as wide as the page, and what opening it asks. Under them, in groups, how to reach it
+/// away from home, a paired Mac's facts, and the rows that rename and forget it. Its top stands where the page puts it
+/// whatever the Mac's news is; what comes and goes, comes and goes below the button, but for how to
+/// turn sharing on, which goes before it.
 struct HomeMacPage: View {
   let shown: MobileMacPageState
   let send: (MobileEvent) -> Void
@@ -37,6 +38,7 @@ struct HomeMacPage: View {
     // Where the Mac stands changes in place: its line, its button's words, and what is under them.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.page.line)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.page.note)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.steps)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.away)
   }
 
@@ -67,6 +69,11 @@ struct HomeMacPage: View {
   // What is asked over the button, the button, and the note under it, which come clear of the keyboard together.
   private var open: some View {
     VStack(spacing: Spacing.m) {
+      if !shown.steps.isEmpty {
+        HomeSteps(steps: shown.steps)
+          .padding(.bottom, Spacing.xs)
+          .transition(.opacity)
+      }
       if let naming = shown.naming {
         NameField(field: naming, send: send)
       }

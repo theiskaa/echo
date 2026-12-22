@@ -33,7 +33,7 @@ struct HomeEmpty: View {
         // VoiceOver reads the words first, as it does with them over the steps, though the steps start higher.
         .accessibilitySortPriority(1)
         VStack(spacing: Spacing.l) {
-          steps
+          HomeSteps(steps: empty.steps)
           cameraNote
           lookingSlot
         }
@@ -44,7 +44,7 @@ struct HomeEmpty: View {
         Spacer(minLength: .zero)
         VStack(spacing: Spacing.xl) {
           intro
-          steps
+          HomeSteps(steps: empty.steps)
           lookingSlot
         }
         // Twice the room over the words, so they stand above the middle.
@@ -69,15 +69,6 @@ struct HomeEmpty: View {
     }
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
-  }
-
-  // What to do on the Mac, a numbered row each.
-  private var steps: some View {
-    FormGroup(look: .page, rowsLead: .icon) {
-      ForEach(Array(empty.steps.enumerated()), id: \.offset) { index, step in
-        HomeStep(number: index + 1, text: step)
-      }
-    }
   }
 
   // That a look is under way, in the place kept for it under the steps.

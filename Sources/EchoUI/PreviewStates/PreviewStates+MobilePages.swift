@@ -1,4 +1,6 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
     static func officeEditor(at place: EditPlace) -> MacEditorState {
       editor(
@@ -164,7 +166,13 @@
     }
 
     static var mobileNotSharingPage: MobileMacPageState {
-      mobileMacPage(notSharingPage, line: "Not sharing", note: notSharingPage.note)
+      var shown = mobileMacPage(notSharingPage, line: "Sharing is off")
+      (shown.page.open, shown.page.canOpen) = ("Try Again", true)
+      shown.steps = [
+        AttributedString(localized: "On \("Work MacBook".inSentence), open **Echo's menu** in the menu bar."),
+        AttributedString(localized: "Turn on **Share this Mac**."),
+      ]
+      return shown
     }
 
     static var mobileOtherKeyPage: MobileMacPageState {

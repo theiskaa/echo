@@ -1,9 +1,15 @@
-/// A Mac's page as iOS shows it: the page every front end draws, and what iOS adds to it. Above Open, the field for
-/// this device's name until it first pairs. Below it, for a Mac out of reach that can't be reached away, what it
-/// takes to reach it there; and for a paired Mac, its facts and the rows that rename and forget it.
+import Foundation
+
+/// A Mac's page as iOS shows it: the page every front end draws, and what iOS adds to it. Above Open, what to do on a
+/// Mac that isn't sharing, or the field for this device's name until it first pairs. Below it, for a Mac out of reach
+/// that can't be reached away, what it takes to reach it there; and for a paired Mac, its facts and the rows that
+/// rename and forget it.
 public struct MobileMacPageState: Equatable, Sendable {
   /// The page.
   public var page: MacPageState
+  /// What to do on a Mac that isn't sharing, a step each, with the names of what to choose there in bold; none
+  /// otherwise.
+  public var steps: [AttributedString]
   /// The field for this device's name, until it first pairs.
   public var naming: NameFieldState?
   /// How to reach a Mac out of reach away from its network, when no route there is kept.
@@ -16,12 +22,14 @@ public struct MobileMacPageState: Equatable, Sendable {
   /// Creates the page.
   public init(
     page: MacPageState,
+    steps: [AttributedString] = [],
     naming: NameFieldState? = nil,
     away: AwayNoteState? = nil,
     facts: MacFactsState? = nil,
     links: MacLinksState? = nil
   ) {
     self.page = page
+    self.steps = steps
     self.naming = naming
     self.away = away
     self.facts = facts

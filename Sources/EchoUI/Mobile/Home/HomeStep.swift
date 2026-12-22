@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One step on the Mac, in the home's card while this device knows no Mac: its number in a quiet circle,
+/// One step on the Mac, in a card of them (``HomeSteps``): its number in a quiet circle,
 /// where a row's icon stands, then what to do, with the names of what to choose there in bold. At the largest text
 /// sizes the number stands over the words, so they have the row's whole width and no word breaks inside itself.
 struct HomeStep: View {
@@ -35,16 +35,14 @@ struct HomeStep: View {
 }
 
 #if DEBUG
-  #Preview("Two steps, light and dark") {
+  #Preview("The first step, light and dark") {
     LightAndDark {
-      FormGroup(look: .page, rowsLead: .icon) {
-        ForEach(Array(PreviewStates.homeEmpty.steps.enumerated()), id: \.offset) { index, step in
-          HomeStep(number: index + 1, text: step)
-        }
+      if let step = PreviewStates.homeEmpty.steps.first {
+        HomeStep(number: 1, text: step)
+          .frame(width: PreviewStates.phoneWidth)
+          .background(Colors.listCard)
+          .environment(\.formLook, .page)
       }
-      .padding()
-      .frame(width: PreviewStates.phoneWidth)
-      .background(Colors.listGround)
     }
   }
 #endif

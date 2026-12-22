@@ -316,7 +316,7 @@ struct MobilePresenterTests {
     #expect(
       pages.map(\.line) == [
         "Sharing · over Tailscale", "Not the Mac you paired", "Offline. Wake it, or check Tailscale.",
-        MacWords.notSharing,
+        "Sharing is off",
         MacWords.looking,
       ]
     )
@@ -324,14 +324,37 @@ struct MobilePresenterTests {
     #expect(pages.map(\.badge) == [nil, nil, nil, nil, nil])
     #expect(
       pages.map(\.open) == [
-        "Open Studio", MacWords.check, "Try Again", MacWords.notSharingButton, "Open Studio",
+        "Open Studio", MacWords.check, "Try Again", "Try Again", "Open Studio",
       ]
     )
-    #expect(pages.map(\.canOpen) == [true, true, true, false, true])
-    #expect(pages.map(\.note) == [nil, nil, nil, MacWords.turnOnSharing("Studio"), nil])
+    #expect(pages.map(\.canOpen) == [true, true, true, true, true])
+    #expect(pages.map(\.note) == [nil, nil, nil, nil, nil])
   }
 
-  @Test("the page of a Mac that is away says Switch while another Mac is open, as opening it leaves that one")
+  @Test("the page of a Mac there but not sharing says how to turn sharing on, and no other page does")
+  func pageSteps() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    var off = paired
+    off.sharing = false
+    let shown = try #require(page(state([off], paired: [known], chosen: chosen)))
+    #expect(
+      shown.steps.map { String($0.characters) } == [
+        "On Studio, open Echo's menu in the menu bar.", "Turn on Share this Mac.",
+      ]
+    )
+    var offline = off
+    offline.online = false
+    var outOfReach = off
+    outOfReach.online = nil
+    for mac in [paired, offline, outOfReach] {
+      #expect(try #require(page(state([mac], paired: [known], chosen: chosen))).steps.isEmpty)
+    }
+  }
+
+  @Test(
+    "the page of a Mac that is away or not sharing says Switch while another Mac is open, as opening it leaves that one"
+  )
   func awaySwitches() throws {
     var offline = studio
     (offline.id, offline.address) = ("Work.local", "Work.local")
@@ -340,7 +363,9 @@ struct MobilePresenterTests {
     var outOfReach = offline
     outOfReach.online = nil
     outOfReach.sharing = false
-    for mac in [offline, outOfReach] {
+    var notSharing = offline
+    (notSharing.online, notSharing.sharing) = (true, false)
+    for mac in [offline, outOfReach, notSharing] {
       let chosen = Chosen.mac(choiceID: mac.choiceID)
       let open = visit(.connected(watching))
       let shown = try #require(page(state([studio, mac], chosen: chosen, visit: open, aside: open.serial)))
