@@ -131,6 +131,8 @@
     private(set) var pictureFrame: CGRect?
     // Where what covers the room's foot began as the pane was last read, which the pad's foot follows.
     private var padFoot: CGFloat?
+    // Where the pad starts under a fold as the pane was last read; nil with none.
+    private var padDesk: CGFloat?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
@@ -312,10 +314,12 @@
           reaim()
         }
       }
-      // The pad's foot moves with a keyboard or the strip though the picture lays out the same, and the map's buttons
-      // on the pad with it.
-      if pane.room?.cover != padFoot {
+      // The pad's foot moves with a keyboard or the strip though the picture lays out the same, as its top does under a
+      // fold as the keys row comes or goes, and the map's buttons on the pad with it.
+      let desk = pane.room?.halves?.desk
+      if pane.room?.cover != padFoot || desk != padDesk {
         padFoot = pane.room?.cover
+        padDesk = desk
         refreshMap()
       }
       apply(pane.input.touchMode)
@@ -352,10 +356,14 @@
       watchFingers()
     }
 
-    /// A touch over the room's foot, where the keys row, the strip of typed text or Echo's keyboard stand, is theirs
-    /// alone: the stage takes none there, so the row's middle scrolls under a finger in either way of pointing.
+    /// A touch where the keys row, the strip of typed text or Echo's keyboard stand is theirs alone, at the room's
+    /// foot or under a fold, and one on the crease is nobody's: the stage takes none there, so the row's middle scrolls
+    /// under a finger in either way of pointing, and a thumb between the keys never clicks the Mac.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-      super.point(inside: point, with: event) && point.y < bounds.maxY - cover
+      guard super.point(inside: point, with: event), point.y < bounds.maxY - cover else {
+        return false
+      }
+      return pane?.room?.halves?.between.contains(point.y) != true
     }
 
     /// Whether a point of the stage is on the picture, rather than in the room around it: on what shows of it, where

@@ -223,6 +223,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // The picture and the row under it go between the room's top and its middle as one move where the person changes
     // the way they point; watching and controlling move them on that switch's own spring.
     .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
+    // The same as a fold across the room comes or goes, or the row leaves it for the room's foot, on the change's own
+    // curve where it comes with one, as Echo's keyboard's.
+    .transaction(value: room.halves) { change in
+      change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
+    }
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -328,7 +333,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // The keys row's place, as wide as the picture's room, whose layout stands it across the room's foot: the keys row,
+  // The keys row's place, as wide as the picture's room, whose layout stands it (``PictureRoomLayout``): the keys row,
   // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
   // may control, the watching bar in the row's place, which Take Control turns into the row. While they
   // control with the row away, as with a hardware keyboard or Never, or watch with no Take Control at hand, the place
@@ -436,16 +441,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under
   // the picture where no place stands.
   private var stripRise: CGFloat {
-    guard restsAtFit else {
+    guard restsAtFit || room.rowTop != nil else {
       return .zero
     }
     return room.rowRise(display: state.picture?.shape ?? .zero)
   }
 
   // How much of the room over the row the strip takes while it shows, with the lift under it: none in the row's empty
-  // place, which it stands in.
+  // place, which it stands in, but where a fold runs across the room, as the strip takes that place down to the room's
+  // foot, where it has the room to grow clear of the crease.
   private var stripRoom: CGFloat {
-    state.strip == nil || !slot.stripOver ? .zero : stripHeight + KeyRowLayout.lift
+    let stands = slot.stripOver || foldAcross != nil
+    return state.strip != nil && stands ? stripHeight + KeyRowLayout.lift : .zero
   }
 
   // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.
@@ -487,8 +494,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       keyboard: keyboardReach,
       strip: stripRoom,
       rail: stand?.side,
-      deck: state.picture?.trackpadRoom ?? false
+      deck: state.picture?.trackpadRoom ?? false,
+      fold: foldAcross
     )
+  }
+
+  // The span of the picture's room a fold across it takes, while the device is partly open.
+  private var foldAcross: ClosedRange<CGFloat>? {
+    PictureRoom.fold(divisions, height: wholeRoom.height)
   }
 
   // Whether the picture rests at Fit (``MobilePictureState/restsAtFit``); the row's place goes to the room's foot, or
@@ -519,7 +532,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       whole: wholeRoom,
       row: rowLayout(stacks: stand == nil).height,
       rail: stand?.side,
-      deck: state.picture?.trackpadRoom ?? false
+      deck: state.picture?.trackpadRoom ?? false,
+      fold: foldAcross
     )
     return room.hasDeck(display: state.picture?.roomShape ?? .zero)
   }

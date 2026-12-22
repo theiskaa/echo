@@ -542,7 +542,12 @@
       if let pane, let zoomed = pane.zoomed, let split = pane.padSplit(at: zoomed) {
         return split.pad
       }
-      let deck = DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+      let deck = DeckRule.frame(
+        in: bounds.size,
+        picture: picture,
+        cover: pane?.room?.cover,
+        halves: pane?.room?.halves
+      )
       guard pane?.input.roomIsTrackpad == true, PicturePad.holds(room: bounds.size, deck: deck) else {
         return deck
       }

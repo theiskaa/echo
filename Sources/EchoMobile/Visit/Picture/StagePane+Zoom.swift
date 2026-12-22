@@ -17,9 +17,9 @@ extension StagePane {
   }
 
   /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, all the
-  /// room above the keys row, or above the trackpad where it stays (``padSplit(at:)``), less what a keyboard covers of
-  /// its foot, so all that shows with none up can be touched; at Fit, where the
-  /// room stands the picture (``PictureRoom/fitted(display:)``). Nil until the room and the display's shape are known.
+  /// room above the keys row or a fold, or above the trackpad where it stays (``padSplit(at:)``), less what a keyboard
+  /// covers of its foot, so all that shows with none up can be touched; at Fit, where the room stands the picture
+  /// (``PictureRoom/fitted(display:)``). Nil until the room and the display's shape are known.
   ///
   /// - Parameter zoom: The zoom.
   /// - Returns: The frame, and the size of what shows.
@@ -32,7 +32,7 @@ extension StagePane {
       return (frame, frame.size)
     }
     let split = padSplit(at: zoom.value(fit: fit ?? .zero))
-    let frame = split?.picture ?? CGRect(origin: .zero, size: room.fitting)
+    let frame = split?.picture ?? CGRect(origin: .zero, size: room.screen)
     let covered = room.cover.map { max(.zero, frame.maxY - $0) } ?? .zero
     return (frame, CGSize(width: frame.width, height: max(.zero, frame.height - covered)))
   }

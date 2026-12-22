@@ -7,7 +7,7 @@ import SwiftUI
 /// are the stage's, drawn round what it shows of the picture, so they follow a zoom as it moves; none is drawn here.
 /// Until the display's shape is known the picture has the whole room. It is fitted again whenever its room changes. The
 /// picture rounds its own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into. The
-/// control note shows as the state says, and the control hint plays at the picture's foot. Its room ends above the keys
+/// control note shows as the state says, and the control hint plays at the picture's foot. It stands clear of the keys
 /// row while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the
 /// card rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand
 /// above what covers its foot. While the room is a trackpad, the room under the picture is drawn as the pad
@@ -151,7 +151,8 @@ struct PictureCard<Picture: View>: View {
       }
       .overlay(alignment: .topLeading) {
         if padOnPicture, let places = padPlaces {
-          let pad = state?.restsZoomed == true ? CGRect(origin: .zero, size: room.size) : lifted(frame)
+          let whole = CGRect(origin: .zero, size: self.room.card(room.size).screen)
+          let pad = state?.restsZoomed == true ? whole : lifted(frame)
           PadPlacesView(state: places)
             .frame(width: pad.width, height: pad.height)
             .offset(x: pad.minX, y: pad.minY)
@@ -185,7 +186,14 @@ struct PictureCard<Picture: View>: View {
     in room: CGSize,
     @ViewBuilder content: () -> Content
   ) -> some View {
-    PadStand(deck: pad, room: room, display: state?.pinchShape, cover: cover, content: content)
+    PadStand(
+      deck: pad,
+      room: room,
+      display: state?.pinchShape,
+      cover: cover,
+      halves: self.room.card(room).halves,
+      content: content
+    )
   }
 
   // The cards at the pad's top: the stats, under them what the visit says, and the files card where it

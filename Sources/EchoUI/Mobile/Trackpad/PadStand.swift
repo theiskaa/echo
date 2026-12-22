@@ -14,6 +14,8 @@ struct PadStand<Content: View>: View {
   let display: CGSize?
   /// The top of what stands on a keyboard at the room's foot; nil while no keyboard is up.
   let cover: CGFloat?
+  /// The halves a fold across the room makes; nil for none.
+  var halves: FoldHalves?
   /// What stands there, given the pad's room.
   @ViewBuilder let content: Content
   @Environment(\.livePinch) private var pinch
@@ -40,7 +42,7 @@ struct PadStand<Content: View>: View {
     guard let zoom = pinch?.zoom, let display else {
       return nil
     }
-    return PadRoom.split(in: room, display: display, zoom: zoom, cover: cover)
+    return PadRoom.split(in: room, display: display, zoom: zoom, cover: cover, halves: halves)
   }
 }
 

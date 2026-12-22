@@ -12,7 +12,8 @@ import Foundation
 /// instead. Past Fit the picture has all the room above the row's place at the room's foot, so all of it that shows can
 /// be touched, and scrolls clear of a keyboard. At Fit the picture stands at the room's top only where a deck stands
 /// under it (``DeckRule``), a keyboard is up, or a rail stands beside it; anywhere else it and the row under it are one
-/// block, centred in the room. Pure.
+/// block, centred in the room. Where a fold runs across the room, the picture has the half above it, and the row and
+/// the deck the half below. Pure.
 public struct PictureRoom: Equatable, Sendable {
   /// The whole room, as the window measures it.
   public var whole: CGSize
@@ -32,6 +33,9 @@ public struct PictureRoom: Equatable, Sendable {
   /// Whether the room draws a deck under the picture where it has room for one: the trackpad while the person
   /// controls in Trackpad mode.
   public var deck: Bool
+  /// The span of the room's height a fold across it takes, with its margins, while the device is partly open; nil for
+  /// none.
+  public var fold: ClosedRange<CGFloat>?
 
   /// Creates the room.
   ///
@@ -43,6 +47,7 @@ public struct PictureRoom: Equatable, Sendable {
   ///   - strip: How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
   ///   - rail: Which side of the room the keys' rail stands beside it on; nil for none.
   ///   - deck: Whether the room draws a deck under the picture where it has room for one.
+  ///   - fold: The span of the room's height a fold across it takes; nil for none.
   public init(
     whole: CGSize,
     row: CGFloat? = nil,
@@ -50,7 +55,8 @@ public struct PictureRoom: Equatable, Sendable {
     keyboard: CGFloat = 0,
     strip: CGFloat = 0,
     rail: StageStand.Side? = nil,
-    deck: Bool = false
+    deck: Bool = false,
+    fold: ClosedRange<CGFloat>? = nil
   ) {
     self.whole = whole
     self.row = row
@@ -59,5 +65,6 @@ public struct PictureRoom: Equatable, Sendable {
     self.strip = strip
     self.rail = rail
     self.deck = deck
+    self.fold = fold
   }
 }

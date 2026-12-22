@@ -230,6 +230,22 @@ struct StagePaneTests {
     #expect(told.all.last == Viewport(display: 2, width: 2176, height: 1360))
   }
 
+  @Test("as a fold comes across the room with the keys row away, the size the stage ends at is told once it has stayed")
+  func foldAcrossSettles() async {
+    let (pane, told) = paneTelling()
+    let whole = CGSize(width: 653, height: 860)
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: whole))
+    pane.resize(CGSize(width: 1306, height: 816), window: window)
+    pane.room(PictureRoom(whole: whole, fold: 291...331))
+    pane.resize(CGSize(width: 900, height: 566), window: window)
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1306, height: 816)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 900, height: 566))
+  }
+
   @Test("a keys row that comes where the picture only centres again, its size as it was, tells nothing")
   func rowWithRoomToSpare() async {
     let (pane, told) = paneTelling()

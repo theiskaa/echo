@@ -5,16 +5,18 @@ extension PictureRoom {
   /// stands as clear of the row as of them.
   public static let gap = WindowChrome.cardInset
 
-  /// The room the picture fits in at Fit, and has all of past it: the whole room, or while the keys row shows, down to
-  /// ``gap`` above where the row rests at the room's foot.
+  /// The room the picture's card has: the whole room, or while the keys row shows, down to ``gap`` above where the row
+  /// rests at the room's foot. The picture fits in all of it at Fit and has all of it past Fit, but above a fold, where
+  /// it has ``screen``.
   public var fitting: CGSize {
     CGSize(width: whole.width, height: max(.zero, whole.height - rowTaken))
   }
 
   /// What the keys row takes of the picture's room, its height with no keyboard up and ``gap`` over it; none while it
-  /// is hidden, and none beside the rail, where it comes and goes with a keyboard, which takes none of the room.
+  /// is hidden, none beside the rail, where it comes and goes with a keyboard, which takes none of the room, and none
+  /// where a fold gives the picture the half above it, which the row is never in.
   public var rowTaken: CGFloat {
-    guard rail == nil else {
+    guard rail == nil, halves == nil else {
       return .zero
     }
     return row.map { max($0, rowAtRest) + Self.gap } ?? .zero
@@ -31,20 +33,21 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - (row ?? .zero) - strip)
   }
 
-  /// How far up from the whole room's foot the keyboard, the row and the strip reach.
+  /// How far up from the whole room's foot the keyboard, the row and the strip reach: not at all while the row stands
+  /// under a fold.
   public var foot: CGFloat {
-    keyboard + (row ?? .zero) + strip
+    rowTop == nil ? keyboard + (row ?? .zero) + strip : .zero
   }
 
   /// Whether the picture stands at the top of the room it fits in at Fit, rather than with the keys row under it as
   /// one block, centred in the room above what a keyboard takes: where a deck stands under it, so the pad has the
-  /// room under the thumb; beside the rail, which it stands level with; and where the block has no room above a
-  /// keyboard, so the picture rises clear of it as before.
+  /// room under the thumb; beside the rail, which it stands level with; above a fold, on the screen's half; and where
+  /// the block has no room above a keyboard, so the picture rises clear of it as before.
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
   /// - Returns: Whether it does.
   public func standsAtTop(display: CGSize) -> Bool {
-    guard rail == nil else {
+    guard rail == nil, halves == nil else {
       return true
     }
     guard !hasDeck(display: display) else {
@@ -63,17 +66,26 @@ extension PictureRoom {
     guard deck, rail == nil else {
       return false
     }
-    let top = PictureFit.frame(display: display, in: fitting, top: true)
-    return DeckRule.frame(in: fitting, picture: top) != nil
+    return deckAtFit(display: display) != nil
+  }
+
+  /// The deck the room has place for under the picture at Fit, whether or not it draws one, with nothing covering the
+  /// room's foot.
+  ///
+  /// - Parameter display: The display's size, in any unit: only its shape counts.
+  /// - Returns: The deck's frame; nil where there is no place for one.
+  public func deckAtFit(display: CGSize) -> CGRect? {
+    let top = PictureFit.frame(display: display, in: screen, top: true)
+    return DeckRule.frame(in: fitting, picture: top, halves: halves)
   }
 
   /// The picture's frame at Fit: at the top of ``fitting`` as ``standsAtTop(display:)`` says, else the top of the block
   /// it and the row under it make, centred in the room above what a keyboard takes.
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
-  /// - Returns: The frame, in whole points; the whole fitting room before the display's shape is known.
+  /// - Returns: The frame, in whole points; all of ``screen`` before the display's shape is known.
   public func fitted(display: CGSize) -> CGRect {
-    var frame = PictureFit.frame(display: display, in: fitting, top: true)
+    var frame = PictureFit.frame(display: display, in: screen, top: true)
     guard !standsAtTop(display: display), let top = blockTop(height: frame.height) else {
       return frame
     }
@@ -83,12 +95,16 @@ extension PictureRoom {
 
   /// How far the keys row rises at Fit from where it rests, at the room's foot or on a keyboard, to stand ``gap``
   /// under a picture centred with it, with the strip over it between the two; with no row, how far the strip rises to
-  /// stand ``gap`` under the picture itself. Zero where the picture stands at the top, where the margin under the
-  /// picture has no room for the strip, and while neither shows.
+  /// stand ``gap`` under the picture itself. Where the row stands under a fold, how far that is from the room's foot.
+  /// Zero elsewhere where the picture stands at the top, where the margin under the picture has no room for the strip,
+  /// and while neither shows.
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
   /// - Returns: How far, in points.
   public func rowRise(display: CGSize) -> CGFloat {
+    if let rowTop {
+      return whole.height - rowTop - (row ?? .zero)
+    }
     guard row != nil || strip > .zero, !standsAtTop(display: display) else {
       return .zero
     }

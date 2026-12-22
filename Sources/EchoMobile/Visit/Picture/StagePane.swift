@@ -501,16 +501,17 @@ final class StagePane {
     input.fieldKeyboard.startOver()
   }
 
-  /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture
-  /// fits its room afresh, gliding there: nothing is told meanwhile, and the size the stage ends at is told once the
-  /// room has stayed as it is for ``Motion/roomSettle``, so a row that comes and goes again at once tells nothing.
+  /// The window measured the picture's room and what stands at its foot. As the keys row or a fold comes or goes the
+  /// picture fits its room afresh, gliding there: nothing is told meanwhile, and the size the stage ends at is told
+  /// once the room has stayed as it is for ``Motion/roomSettle``, so a row that comes and goes again at once tells
+  /// nothing.
   ///
   /// - Parameter room: The room, in points.
   func room(_ room: PictureRoom) {
     guard room != self.room else {
       return
     }
-    let rowMoved = self.room.map { $0.rowTaken != room.rowTaken } ?? false
+    let rowMoved = self.room.map { $0.rowTaken != room.rowTaken || $0.halves?.screen != room.halves?.screen } ?? false
     self.room = room
     if rowMoved {
       settle()
