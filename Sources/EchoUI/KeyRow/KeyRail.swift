@@ -209,11 +209,11 @@ struct KeyRail: View {
     )
   }
 
-  // Where the keys of lines that scroll tell their touches, each key's its own; no line is ever cut at the edge.
+  // Where the keys of lines that scroll tell their touches, each key's its own.
   private var waiting: KeyRowWaiting {
     KeyRowWaiting(
       land: { key in
-        touch.land(key, moving: phase != .idle, cut: false)
+        touch.land(key, moving: phase != .idle)
           .forEach(send)
       },
       stay: { key in
@@ -221,8 +221,7 @@ struct KeyRail: View {
           .forEach(send)
       },
       lift: { key in
-        touch.lift(key, moving: phase != .idle, cut: false)
-          .events
+        touch.lift(key, moving: phase != .idle)
           .forEach(send)
       },
       end: { key in

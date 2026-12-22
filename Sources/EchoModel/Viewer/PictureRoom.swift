@@ -17,6 +17,9 @@ public struct PictureRoom: Equatable, Sendable {
   public var whole: CGSize
   /// The keys row's height, as it lays out; nil while it is hidden.
   public var row: CGFloat?
+  /// The keys row's height with no keyboard up, where that is more: at larger text it stands on two lines, and on one
+  /// over a keyboard. The picture's fit goes by it, so a keyboard changes nothing of the fit.
+  public var rowAtRest: CGFloat
   /// How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
   public var keyboard: CGFloat
   /// How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
@@ -34,6 +37,7 @@ public struct PictureRoom: Equatable, Sendable {
   /// - Parameters:
   ///   - whole: The whole room, as the window measures it.
   ///   - row: The keys row's height, as it lays out; nil while it is hidden.
+  ///   - rowAtRest: Its height with no keyboard up, where that is more.
   ///   - keyboard: How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
   ///   - strip: How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
   ///   - rail: Which side of the room the rail stands beside it on; nil for none.
@@ -41,6 +45,7 @@ public struct PictureRoom: Equatable, Sendable {
   public init(
     whole: CGSize,
     row: CGFloat? = nil,
+    rowAtRest: CGFloat = 0,
     keyboard: CGFloat = 0,
     strip: CGFloat = 0,
     rail: StageStand.Side? = nil,
@@ -48,6 +53,7 @@ public struct PictureRoom: Equatable, Sendable {
   ) {
     self.whole = whole
     self.row = row
+    self.rowAtRest = rowAtRest
     self.keyboard = keyboard
     self.strip = strip
     self.rail = rail

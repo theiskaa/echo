@@ -5,20 +5,22 @@ import SwiftUI
 /// the keys' with More fixed at its end, and the tools', the arrows and the on-screen keyboard's key, each side card a
 /// circle as tall as the row where one key stands alone, all on one centre line. Every key takes one cell, its face in
 /// one box, with room round its circle. Where every card fits they stand together, centred, the keys from their card's
-/// start; where they don't, the side cards stand at the ends and the middle's keys between them scroll under a fade
-/// before More, never squeezed (``KeyRowMiddle``). More swaps the middle's keys for the shortcut keys in place, and
-/// back, the middle taking room for the longer of the two so nothing round it moves; All Keys at their end opens the
-/// list of every key (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip. The
-/// panel of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told
-/// in the row's own room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows'
+/// start; where they don't, the side cards stand at the ends and the middle's keys between them show whole, or scroll
+/// under a fade before More where they can't (``KeyRowMiddle``), and at larger text, where the row may take two lines,
+/// they stand on a line of their own over the side cards. More swaps the middle's keys for the shortcut keys in place,
+/// and back, the middle taking room for the longer of the two so nothing round it moves; All Keys at their end opens
+/// the list of every key (``AllKeysAnchor``). `strip`, while there is one, stands right over the row, under the tip.
+/// The panel of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger
+/// told in the row's own room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows'
 /// joystick its other keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading
 /// as input stops going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the
-/// line, and as the person watches every key but Actions, are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's
-/// row is this one at their width.
+/// line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
   let strip: Strip?
+  /// Whether it may take two lines, in the height it is given then, as in its place under a picture.
+  var stacks = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // Whether a finger holds the arrows' joystick, as it says.
@@ -31,7 +33,7 @@ struct KeyRow<Strip: View>: View {
       row(layout(room.size.width), width: room.size.width, above: room.frame(in: KeyRowLayout.room).minY)
         .coordinateSpace(KeyRowLayout.rowSpace)
     }
-    .frame(height: KeyRowFit.height(key: scaled))
+    .frame(height: stacks ? nil : KeyRowFit.height(key: scaled))
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .modifier(KeyRowPopupLayer())
@@ -55,7 +57,8 @@ struct KeyRow<Strip: View>: View {
       left: state.left,
       middle: state.middle,
       right: state.right,
-      shortcuts: state.shortcuts
+      shortcuts: state.shortcuts,
+      stacks: stacks
     )
   }
 
@@ -116,10 +119,10 @@ struct KeyRow<Strip: View>: View {
       }
   }
 
-  // The cards: together and centred where they fit, else across the width with the middle's keys
-  // scrolling. The middle's card is as wide as its longer page, the person's keys or the shortcut keys, and More.
+  // The cards, on one line or, stacked, on two. The middle's card is as wide as its longer page, the person's keys or
+  // the shortcut keys, and More.
   private func cards(_ layout: KeyRowFit.Layout) -> some View {
-    HStack(spacing: KeyRowLayout.cardGap) {
+    KeyRowCardsLayout(stacked: layout.stacked) {
       if !layout.left.isEmpty {
         card(layout.left, cell: layout.leftCell, id: .left)
       }
@@ -135,7 +138,6 @@ struct KeyRow<Strip: View>: View {
           fixed(layout)
         }
         .id(layout.middle)
-        .frame(maxWidth: .infinity, alignment: .leading)
       } else if layout.middleCells > .zero {
         middle(layout)
       }
@@ -143,7 +145,6 @@ struct KeyRow<Strip: View>: View {
         card(layout.right, cell: layout.toolCell, id: .right)
       }
     }
-    .frame(maxWidth: .infinity)
   }
 
   private func card(_ keys: [KeyRowKey], cell: CGFloat, id: KeyRowGlassID) -> some View {
@@ -154,7 +155,7 @@ struct KeyRow<Strip: View>: View {
     }
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
-    .modifier(KeyRowGlassMark(id: id))
+    .keyRowCard(id)
   }
 
   // The middle's card where every key fits: the page showing in room for the longer, swapping in place, from the
@@ -173,7 +174,7 @@ struct KeyRow<Strip: View>: View {
     }
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
-    .modifier(KeyRowGlassMark(id: .middle))
+    .keyRowCard(.middle)
   }
 
   // The keys fixed at the middle card's end: More.
@@ -216,9 +217,10 @@ extension KeyRow where Strip == EmptyView {
   ///
   /// - Parameters:
   ///   - state: What it draws.
+  ///   - stacks: Whether it may take two lines.
   ///   - send: Receives what the person does.
-  init(state: KeyRowState, send: @escaping (KeyRowEvent) -> Void) {
-    self.init(state: state, send: send, strip: nil)
+  init(state: KeyRowState, stacks: Bool = false, send: @escaping (KeyRowEvent) -> Void) {
+    self.init(state: state, send: send, strip: nil, stacks: stacks)
   }
 }
 

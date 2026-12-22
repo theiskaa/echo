@@ -516,7 +516,7 @@ final class StagePane {
     guard room != self.room else {
       return
     }
-    let rowMoved = self.room.map { $0.row != room.row } ?? false
+    let rowMoved = self.room.map { $0.rowTaken != room.rowTaken } ?? false
     self.room = room
     if rowMoved {
       settle()

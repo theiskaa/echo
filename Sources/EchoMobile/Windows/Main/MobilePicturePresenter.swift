@@ -39,6 +39,7 @@ enum MobilePicturePresenter {
     picture.zoomedPad = fit ? nil : facts.zoomedPad
     picture.zoomMoves = facts.zoomMoves
     picture.watching = watching
+    picture.rowCards = preferences.rowCards
     return picture
   }
 

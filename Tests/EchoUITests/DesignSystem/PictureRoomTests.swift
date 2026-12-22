@@ -65,6 +65,15 @@ struct PictureRoomTests {
     #expect(withRow.cover == 388)
   }
 
+  @Test("a row that stands on one line over a keyboard and on two without it changes nothing of the picture's fit")
+  func rowShorterOverAKeyboard() {
+    let resting = PictureRoom(whole: whole, row: row * 2, rowAtRest: row * 2)
+    let typing = PictureRoom(whole: whole, row: row, rowAtRest: row * 2, keyboard: 300)
+    #expect(typing.fitting == resting.fitting)
+    #expect(typing.cover == PictureRoom(whole: whole, row: row, keyboard: 300).cover)
+    #expect(PictureRoom(whole: whole, rowAtRest: row * 2).fitting == whole)
+  }
+
   @Test("at 100% the picture scrolls clear of the row and the keyboard under it")
   func foot() {
     #expect(PictureRoom(whole: whole).foot == .zero)

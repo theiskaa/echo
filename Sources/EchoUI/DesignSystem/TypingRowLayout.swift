@@ -25,7 +25,8 @@ enum TypingRowLayout {
 
   /// How wide the row stands over the keys row: the row's cards' span, edge to edge, so the switch's leading edge is
   /// the first card's and the field's trailing edge the last card's, and both centre on one line, as the cards do
-  /// where they fit; the row's whole width where its middle scrolls.
+  /// where they fit; the row's whole width where its middle scrolls or stands
+  /// on a line of its own.
   ///
   /// - Parameters:
   ///   - row: The keys row's layout.

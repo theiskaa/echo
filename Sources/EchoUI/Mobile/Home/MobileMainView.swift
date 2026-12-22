@@ -328,6 +328,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         keys: slot.row ? keys : nil,
         watching: slot.take == .slot ? state.picture?.watching : nil,
         strip: strip,
+        stacks: rowStacks,
         send: { send(.keys($0)) },
         take: { send(.main(.viewer(.control))) }
       )
@@ -346,9 +347,21 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     paletteRisen ? nil : state.keys
   }
 
-  // The keys row's height at the person's text size, which the watching bar and an empty place take too.
+  // The height of the keys row's place as it stands now, on its one line or its two.
   private var slotHeight: CGFloat {
-    KeyRowFit.height(key: scaledKey)
+    rowLayout(stacks: rowStacks).height
+  }
+
+  // Whether the keys row may take two lines now: not while a keyboard takes the room.
+  private var rowStacks: Bool {
+    stand == nil && keyboardRoom == .zero
+  }
+
+  // How the row's cards lay out in the picture's room, by the person's cards alone, so its place is as tall with the
+  // row, the watching bar or nothing in it.
+  private func rowLayout(stacks: Bool) -> KeyRowFit.Layout {
+    let cards = state.picture?.rowCards ?? KeyRowCards(left: [], middle: [], right: [])
+    return KeyRowFit.layout(width: wholeRoom.width, key: scaledKey, cards: cards, stacks: stacks)
   }
 
   // The strip of typed text while it shows, measured for the picture's room.
@@ -380,11 +393,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How wide it stands: over Take Control as over the row's cards, which come there, so taking control moves nothing of
   // it; with nothing under it, its own column.
   private var loneStripWidth: CGFloat {
-    guard slot.take == .slot, let bar = state.picture?.watching else {
+    guard slot.take == .slot else {
       return TypingRowLayout.column
     }
-    let row = KeyRowFit.layout(width: wholeRoom.width, key: scaledKey, cards: bar.cards)
-    return TypingRowLayout.width(over: row, in: wholeRoom.width)
+    return TypingRowLayout.width(over: rowLayout(stacks: rowStacks), in: wholeRoom.width)
   }
 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under
@@ -437,6 +449,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     PictureRoom(
       whole: wholeRoom,
       row: slot.stands ? slotHeight : nil,
+      rowAtRest: rowLayout(stacks: stand == nil).height,
       keyboard: keyboardReach,
       strip: stripRoom,
       rail: stand?.side,
@@ -475,7 +488,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   private var deckStands: Bool {
     let room = PictureRoom(
       whole: wholeRoom,
-      row: slotHeight,
+      row: rowLayout(stacks: stand == nil).height,
       rail: stand?.side,
       deck: state.picture?.trackpadRoom ?? false
     )

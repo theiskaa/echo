@@ -62,7 +62,7 @@ public enum KeyRowSymbols {
   /// Switch Apps.
   public static let switchApps = "square.on.square"
   /// Spotlight.
-  public static let spotlight = "magnifyingglass"
+  public static let spotlight = "sparkle.magnifyingglass"
   /// Mission Control.
   public static let missionControl = "rectangle.3.group"
   /// The front app's windows.
@@ -94,10 +94,6 @@ public enum KeyRowSymbols {
   package static let moveMenu = "ellipsis.circle"
   /// A key's menu under Add Keys, which adds it to a part.
   package static let addMenu = "plus.circle.fill"
-  /// The mark in the cut's room at a scrolling middle's trailing edge, where Increase Contrast leaves out the fade.
-  package static let moreAfter = "chevron.compact.right"
-  /// The mark at its leading edge.
-  package static let moreBefore = "chevron.compact.left"
   /// The panel of the Mac's commands' Close.
   package static let closeCommands = "xmark"
 
@@ -113,7 +109,7 @@ public enum KeyRowSymbols {
     case .copy: "doc.on.doc"
     case .paste: paste
     case .selectAll: "selection.pin.in.out"
-    case .find: "text.magnifyingglass"
+    case .find: "magnifyingglass"
     case .save: "square.and.arrow.down"
     case .newTab: "plus.square.on.square"
     case .closeWindow: "xmark.square"

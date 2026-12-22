@@ -2,9 +2,10 @@ import SwiftUI
 
 /// A page of the keys row's middle where its keys don't all show, the person's keys or the shortcut keys, on the
 /// middle's glass (``KeyRowMiddle``): its keys, each one cell wide as on the other cards, scroll sideways and rest on
-/// whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and its presses waiting (``KeyRowTouch``); it
-/// stands still under a finger that held ⌘ until the panel of the Mac's commands opened, which slides to one. The
-/// person's page comes back where it rested, and slides once toward its keys waiting the first time it scrolls.
+/// whole keys, those cut at the edges fading as they scroll, its latches pinned (``KeyRowPins``) and its presses
+/// waiting (``KeyRowTouch``); it stands still under a finger that held ⌘ until the panel of the Mac's commands opened,
+/// which slides to one. The person's page comes back where it rested, and slides once toward its keys waiting the first
+/// time it scrolls.
 struct KeyRowMiddlePage: View {
   /// Its keys, in order.
   let keys: [KeyRowKey]
@@ -62,7 +63,7 @@ struct KeyRowMiddlePage: View {
   private var waiting: KeyRowWaiting {
     KeyRowWaiting(
       land: { key in
-        touch.land(key, moving: phase != .idle, cut: isCut(key))
+        touch.land(key, moving: phase != .idle)
           .forEach(send)
       },
       stay: { key in
@@ -70,11 +71,8 @@ struct KeyRowMiddlePage: View {
           .forEach(send)
       },
       lift: { key in
-        let (events, reveal) = touch.lift(key, moving: phase != .idle, cut: isCut(key))
-        events.forEach(send)
-        if let reveal {
-          bringIntoView(reveal)
-        }
+        touch.lift(key, moving: phase != .idle)
+          .forEach(send)
       },
       end: { key in
         touch.end(key, panel: state.panel != nil)
@@ -87,18 +85,11 @@ struct KeyRowMiddlePage: View {
     )
   }
 
-  // Whether a key shows only in part, cut at an edge.
-  private func isCut(_ key: KeyRowKey) -> Bool {
-    !cut.isWhole(keys.firstIndex(of: key) ?? .zero)
-  }
-
-  // What shows over the keys at the edges: the pins, and under Increase Contrast the chevrons in the cut's room.
+  // What shows over the keys at the edges: the pins.
   private var marks: some View {
     HStack(spacing: .zero) {
       pinned(pins.leading, dotted: pins.more && pins.trailing.isEmpty)
-      chevron(KeyRowSymbols.moreBefore, room: leadingCut)
       Spacer(minLength: .zero)
-      chevron(KeyRowSymbols.moreAfter, room: trailingCut)
       pinned(pins.trailing.reversed(), dotted: pins.more && !pins.trailing.isEmpty)
     }
   }
@@ -111,17 +102,6 @@ struct KeyRowMiddlePage: View {
           // The key reads once, where it stands in the middle.
           .accessibilityHidden(true)
       }
-    }
-  }
-
-  @ViewBuilder private func chevron(_ symbol: String, room: CGFloat) -> some View {
-    if contrast == .increased, room > .zero {
-      Image(systemName: symbol)
-        .font(Typography.rowEdgeMark)
-        .foregroundStyle(.secondary)
-        .frame(width: room)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
   }
 
@@ -181,24 +161,12 @@ struct KeyRowMiddlePage: View {
   }
 
   private var view: CGFloat {
-    (CGFloat(layout.whole) + layout.cut) * pitch
+    CGFloat(layout.whole) * pitch
   }
 
   // A key's width in it: a cell, as on every card.
   private var pitch: CGFloat {
     layout.cell
-  }
-
-  // A key cut at an edge comes whole into view: one after the part in view becomes its last whole key, one before
-  // becomes its first.
-  private func bringIntoView(_ key: KeyRowKey) {
-    guard let index = keys.firstIndex(of: key) else {
-      return
-    }
-    let first = cut.isAfter(index) ? max(index - layout.whole + 1, .zero) : index
-    withAnimation(reduceMotion ? nil : Motion.strong(Motion.crossFade)) {
-      position.scrollTo(id: keys[first], anchor: .leading)
-    }
   }
 
   // The person's page back where it rested; or, at its start, the first time it scrolls, its slide one key toward the
@@ -238,9 +206,9 @@ struct KeyRowMiddlePage: View {
     let room = layout.shortcutsRoom
     VStack(spacing: Spacing.l) {
       KeyRowMiddlePage(keys: layout.page(swapped: false), layout: layout, state: row, rests: true) { _ in }
-        .frame(width: (CGFloat(layout.whole) + layout.cut) * layout.cell)
+        .frame(width: CGFloat(layout.whole) * layout.cell)
       KeyRowMiddlePage(keys: layout.scrollingShortcuts, layout: room, state: row, rests: false) { _ in }
-        .frame(width: (CGFloat(room.whole) + room.cut) * room.cell)
+        .frame(width: CGFloat(room.whole) * room.cell)
     }
     .sampleOver(PreviewStates.wallpaper)
   }

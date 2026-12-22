@@ -15,6 +15,8 @@ struct KeyRowSlot<Strip: View>: View {
   let watching: WatchingBarState?
   /// The strip of typed text over the row, while there is one.
   let strip: Strip?
+  /// Whether the row may take two lines, which the bar then stands across the first of.
+  var stacks = false
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
@@ -24,10 +26,10 @@ struct KeyRowSlot<Strip: View>: View {
   var body: some View {
     GlassEffectContainer(spacing: KeyRowLayout.glassReach) {
       if let watching {
-        WatchingBar(bar: watching, take: take) { send(.activate(.palette)) }
+        WatchingBar(bar: watching, stacks: stacks, take: take) { send(.activate(.palette)) }
           .transition(swap)
       } else if let keys {
-        KeyRow(state: keys, send: send, strip: strip)
+        KeyRow(state: keys, send: send, strip: strip, stacks: stacks)
           .transition(swap)
       }
     }

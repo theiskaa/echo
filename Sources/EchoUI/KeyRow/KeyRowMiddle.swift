@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The middle of the keys row where its keys don't all show: a card of the side cards' glass, as wide as its longer
-/// page shows and the keys fixed at its end, holding its two pages of keys that scroll (``KeyRowMiddlePage``): the
-/// person's keys, and the shortcut keys, which show in their place while More has them swapped in, All Keys pinned at
-/// their end so it is always in view and only the keys before it scroll; then More, which stays where it stands as the
-/// keys scroll under the fade before it. A swap cross-fades the pages in place on the card (``KeysSwapPage``), which
-/// never moves, and each page keeps where it was scrolled to.
+/// page shows and the keys fixed at its end, holding its two pages of keys, which scroll where they don't all show
+/// (``KeyRowMiddlePage``): the person's keys, and the shortcut keys, which show in their place while More has them
+/// swapped in, All Keys pinned at their end so it is always in view and only the keys before it scroll; then More,
+/// which stays where it stands as the keys scroll under the fade before it. A swap cross-fades the pages in place on
+/// the card (``KeysSwapPage``), which never moves, and each page keeps where it was scrolled to.
 struct KeyRowMiddle<Fixed: View>: View {
   let layout: KeyRowFit.Layout
   let state: KeyRowState
@@ -20,12 +20,12 @@ struct KeyRowMiddle<Fixed: View>: View {
   var body: some View {
     HStack(spacing: .zero) {
       ZStack {
-        KeyRowMiddlePage(keys: layout.page(swapped: false), layout: layout, state: state, rests: true, send: send)
+        own
           .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
         shortcuts
           .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
       }
-      .frame(width: (CGFloat(layout.whole) + layout.cut) * layout.cell)
+      .frame(width: CGFloat(layout.whole) * layout.cell)
       .clipped()
       .opacity(dimmed ? KeyRowLayout.dimmedWhileHeld : 1)
       fixed
@@ -35,13 +35,29 @@ struct KeyRowMiddle<Fixed: View>: View {
     .modifier(KeyRowGlassMark(id: .middle))
   }
 
+  // The person's page: still where every key of it shows, its keys pressed at once, and else scrolling.
+  @ViewBuilder private var own: some View {
+    let keys = layout.page(swapped: false)
+    if layout.showsPersonsKeys {
+      HStack(spacing: .zero) {
+        ForEach(state.caps(keys), id: \.key) { cap in
+          KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key, send: send)
+            .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    } else {
+      KeyRowMiddlePage(keys: keys, layout: layout, state: state, rests: true, send: send)
+    }
+  }
+
   // The shortcut keys' page: the keys that scroll in the room the pinned ones leave, then the pinned ones, all on the
   // page's one pitch.
   private var shortcuts: some View {
     let room = layout.shortcutsRoom
     return HStack(spacing: .zero) {
       KeyRowMiddlePage(keys: layout.scrollingShortcuts, layout: room, state: state, rests: false, send: send)
-        .frame(width: (CGFloat(room.whole) + room.cut) * room.cell)
+        .frame(width: CGFloat(room.whole) * room.cell)
       ForEach(state.caps(layout.pinnedShortcuts), id: \.key) { cap in
         KeyRowKeyFace(cap: cap, width: room.cell, height: layout.key, send: send)
           .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))

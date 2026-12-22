@@ -8,10 +8,13 @@ extension PictureRoom {
   /// The room the picture fits in at Fit: the whole room, or while the keys row shows, down to ``gap`` above where the
   /// row rests at the room's foot.
   public var fitting: CGSize {
-    guard let row else {
-      return whole
-    }
-    return CGSize(width: whole.width, height: max(.zero, whole.height - row - Self.gap))
+    CGSize(width: whole.width, height: max(.zero, whole.height - rowTaken))
+  }
+
+  /// What the keys row takes of the picture's room at Fit, its height with no keyboard up and ``gap`` over it; none
+  /// while it is hidden.
+  public var rowTaken: CGFloat {
+    row.map { max($0, rowAtRest) + Self.gap } ?? .zero
   }
 
   /// The top of what the fitting room can't make way for, as a height in the room: the keyboard's, or the row's, and
@@ -99,8 +102,7 @@ extension PictureRoom {
   /// - Returns: The room, as the card's size says it is now.
   public func card(_ size: CGSize, fits: Bool) -> PictureRoom {
     var room = self
-    let taken = fits ? row.map { $0 + Self.gap } ?? .zero : .zero
-    room.whole = CGSize(width: size.width, height: size.height + taken)
+    room.whole = CGSize(width: size.width, height: size.height + (fits ? rowTaken : .zero))
     return room
   }
 

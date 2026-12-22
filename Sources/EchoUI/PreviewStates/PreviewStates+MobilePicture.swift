@@ -113,6 +113,7 @@
       state.picture = picture
       // The room is a trackpad wherever the device points that way, watching or controlling.
       state.picture?.trackpadRoom = SampleDevice.current.trackpad
+      state.picture?.rowCards = watchingBar.cards
       if picture.chrome.chosen == .watching, picture.chrome.canControl, picture.chrome.hasPicture {
         state.picture?.watching = watchingBar
       }

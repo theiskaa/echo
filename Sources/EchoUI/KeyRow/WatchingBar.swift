@@ -9,6 +9,8 @@ import SwiftUI
 /// (``TakeControlLabel``). While the link is tried again Take Control greys in place and Actions still opens.
 struct WatchingBar: View {
   let bar: WatchingBarState
+  /// Whether the row may take two lines, as ``KeyRow/stacks`` says.
+  var stacks = false
   let take: () -> Void
   /// Opens the command palette, as Actions on the row does.
   let actions: () -> Void
@@ -17,42 +19,47 @@ struct WatchingBar: View {
   var body: some View {
     // Laid out as the row lays out its cards, so the two stand in one place.
     GeometryReader { room in
-      let layout = KeyRowFit.layout(width: room.size.width, key: scaled, cards: bar.cards)
-      HStack(spacing: KeyRowLayout.cardGap) {
-        if let title = bar.actions {
-          actionsButton(title)
-        }
-        Button(action: take) {
-          TakeControlLabel(bar: bar)
-        }
-        .buttonStyle(TakeControlStyle())
-        .disabled(bar.reconnecting)
-        .accessibilityHint(bar.note)
-        .glassCard(radius: height / 2)
-        .modifier(KeyRowGlassMark(id: layout.widest))
+      let layout = KeyRowFit.layout(width: room.size.width, key: scaled, cards: bar.cards, stacks: stacks)
+      KeyRowCardsLayout(stacked: layout.stacked) {
+        actionsButton
+        takeControl(layout)
       }
-      .frame(width: layout.span(in: room.size.width), height: height)
+      .frame(width: layout.span(in: room.size.width))
       .frame(maxWidth: .infinity)
     }
-    .frame(height: height)
+    .frame(height: stacks ? nil : height)
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.strong(Motion.crossFade), value: bar.reconnecting)
   }
 
-  // Actions, on a round card of its own as on the row.
-  private func actionsButton(_ title: String) -> some View {
-    Button(action: actions) {
-      KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
-        .frame(width: height, height: height)
-        .contentShape(Circle())
+  private func takeControl(_ layout: KeyRowFit.Layout) -> some View {
+    Button(action: take) {
+      TakeControlLabel(bar: bar)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(TakeControlStyle())
+    .disabled(bar.reconnecting)
+    .accessibilityHint(bar.note)
+    .frame(height: height)
     .glassCard(radius: height / 2)
-    .modifier(KeyRowGlassMark(id: .left))
-    .help(title)
-    .accessibilityLabel(title)
-    .accessibilityShowsLargeContentViewer {
-      Label(title, systemImage: KeyRowSymbols.palette)
+    .modifier(KeyRowGlassMark(id: layout.widest))
+  }
+
+  // Actions, on a round card of its own as on the row.
+  @ViewBuilder private var actionsButton: some View {
+    if let title = bar.actions {
+      Button(action: actions) {
+        KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
+          .frame(width: height, height: height)
+          .contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .glassCard(radius: height / 2)
+      .keyRowCard(.left)
+      .help(title)
+      .accessibilityLabel(title)
+      .accessibilityShowsLargeContentViewer {
+        Label(title, systemImage: KeyRowSymbols.palette)
+      }
     }
   }
 

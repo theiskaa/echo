@@ -41,18 +41,18 @@ struct KeyRowCut: Equatable {
     }
   }
 
-  /// Whether the key at `index` shows whole.
+  /// Where the key at `index` stands against the part in view that the pins at the edges leave.
   ///
-  /// - Returns: Whether it does.
-  func isWhole(_ index: Int) -> Bool {
+  /// - Parameters:
+  ///   - index: The key's place among the middle's keys.
+  ///   - leading: How many keys are pinned over the leading edge.
+  ///   - trailing: How many keys are pinned over the trailing edge.
+  /// - Returns: Whether it shows whole, or the edge it is cut at or beyond.
+  func side(of index: Int, leading: Int, trailing: Int) -> KeyRowCutSide {
     let left = CGFloat(index) * key
-    return left >= start - Self.slack && left + key <= end + Self.slack
-  }
-
-  /// Whether the key at `index` lies after the part in view, cut at its trailing edge or beyond it.
-  ///
-  /// - Returns: Whether it does.
-  func isAfter(_ index: Int) -> Bool {
-    CGFloat(index + 1) * key > end + Self.slack
+    if left + key > end - CGFloat(trailing) * key + Self.slack {
+      return .after
+    }
+    return left < start + CGFloat(leading) * key - Self.slack ? .before : .inView
   }
 }

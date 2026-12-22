@@ -32,6 +32,9 @@ public struct MobilePictureState: Equatable, Sendable {
   /// What stands in the keys row's place while the person watches a Mac that lets this device control it, with Take
   /// Control; nil while controlling, and for a Mac that only lets this device watch.
   public var watching: WatchingBarState?
+  /// The keys row's cards as they stand once the person controls the Mac, by which the row's place is as tall whatever
+  /// stands in it.
+  public var rowCards = KeyRowCards(left: [], middle: [], right: [])
   /// The pad's corner as the person has it: on which side, and whether it was used.
   public var padPlaces = PadPlacesState()
   /// What the pad says while the drag lock holds its button down with no finger: "Dragging · Tap to drop"; nil

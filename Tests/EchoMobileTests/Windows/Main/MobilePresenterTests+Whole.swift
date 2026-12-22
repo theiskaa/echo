@@ -128,6 +128,7 @@ extension MobilePresenterTests {
       footCover: 40
     )
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
+    picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     picture.zoomMoves = true
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
@@ -175,6 +176,7 @@ extension MobilePresenterTests {
     picture.trackpadRoom = true
     picture.lesson = TrackpadLessonPresenter.state(.scroll, mac: "Studio")
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
+    picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     picture.padNote = "Dragging · Tap to drop"
     picture.shownHeight = 300
     picture.zoomedPad = pad
@@ -204,6 +206,7 @@ extension MobilePresenterTests {
     chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
     var picture = MobilePictureState(shape: shape, chrome: chrome, showsControlNote: true, lift: 24, footCover: 40)
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
+    picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
@@ -228,6 +231,7 @@ extension MobilePresenterTests {
     let shown = whole(visit, chosen: chosen, lines: StageLines(), last: .keyOrClick, settled: settled)
     var picture = MobilePictureState(shape: shape, chrome: visit.chrome, lift: 24, footCover: 40)
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
+    picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
@@ -248,6 +252,7 @@ extension MobilePresenterTests {
     let shown = whole(visit, chosen: chosen, lines: StageLines(noteShown: true), last: .keyOrClick)
     var picture = MobilePictureState(shape: shape, chrome: visit.chrome, lift: 24, footCover: 40)
     picture.padPlaces = PadPlacesState(leftHanded: true, cornerUsed: true)
+    picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     #expect(shown.picture == picture)
     #expect(shown.stage != .picture)
     #expect(shown.isOnStage)

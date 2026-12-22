@@ -73,8 +73,6 @@ enum Typography {
   static let rowCommandName = Font.caption.weight(.medium)
   /// A command's keys under its name, as a Mac's menu writes them.
   static let rowCommandKeys = Font.caption2
-  /// The marks at a scrolling middle's edges under Increase Contrast.
-  static let rowEdgeMark = Font.footnote.weight(.medium)
   /// The name in a pressed key's callout on the keys row.
   static let rowCallout = Font.subheadline.weight(.medium)
 

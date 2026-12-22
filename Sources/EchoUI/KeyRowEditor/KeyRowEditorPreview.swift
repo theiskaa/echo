@@ -11,14 +11,14 @@ struct KeyRowEditorPreview: View {
   @State private var room: CGFloat = 0
 
   var body: some View {
-    KeyRow(state: state) { event in
+    KeyRow(state: state, stacks: true) { event in
       if case .laidOut(let mode, _) = event {
         laidOut(mode)
       }
     }
-    .frame(width: fit.width)
+    .frame(width: fit.width, height: height)
     .scaleEffect(fit.scale)
-    .frame(width: room, height: KeyRowFit.height(key: scaled) * fit.scale)
+    .frame(width: room, height: height * fit.scale)
     .frame(maxWidth: .infinity)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.size.width
@@ -27,6 +27,13 @@ struct KeyRowEditorPreview: View {
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  // How tall the row stands, on its one line or, at larger text, its two.
+  private var height: CGFloat {
+    let cards = KeyRowCards(left: state.left, middle: state.middle, right: state.right, shortcuts: state.shortcuts)
+    return KeyRowFit.layout(width: fit.width, key: scaled, cards: cards, stacks: true)
+      .height
   }
 
   // The row at the window's width, made smaller where the page is narrower.
