@@ -52,7 +52,7 @@
         PreviewSample(name: "files-sending", state: mobileFiles(mobileSending)),
         PreviewSample(name: "files-bring", state: mobileFiles(mobileBring)),
         PreviewSample(name: "files-copied", state: mobileFiles(mobileCopied)),
-        PreviewSample(name: "files-failed", state: mobileFiles(transferFailed)),
+        PreviewSample(name: "files-failed", state: mobileFiles(transferNotSent)),
         PreviewSample(name: "files-coming", state: mobileFiles(mobileComing)),
         PreviewSample(name: "files-saved", state: mobileFiles(mobileSaved)),
         PreviewSample(name: "files-no-room", state: mobileFiles(mobileNoRoom)),
@@ -71,20 +71,20 @@
         $0.chrome.statsLines = controlling.statsLines
         $0.chrome.padStats = padStats
       }
-      let lifted = mobileFiles(transferFailed, lift: 160)
+      let lifted = mobileFiles(transferNotSent, lift: 160)
       return alone + [
         PreviewSample(name: "files-bring-stats", state: mobileFilesWindow(stats)),
         PreviewSample(name: "files-watching-stats", state: mobileFilesWatchingStats),
         PreviewSample(name: "files-failed-lifted", state: mobileFilesWindow(lifted)),
         PreviewSample(name: "files-bring-pad", state: mobileFilesPad(mobileBring, leftHanded: false)),
         PreviewSample(name: "files-bring-pad-left", state: mobileFilesPad(mobileBring, leftHanded: true)),
-        PreviewSample(name: "files-failed-pad", state: mobileFilesPad(transferFailed, leftHanded: false)),
+        PreviewSample(name: "files-failed-pad", state: mobileFilesPad(transferNotSent, leftHanded: false)),
       ]
     }
 
     // The files card under the stats while the person only watches.
     private static var mobileFilesWatchingStats: MobileMainState {
-      variant(mobileStats) { $0.picture?.chrome.transfer = transferFailed }
+      variant(mobileStats) { $0.picture?.chrome.transfer = transferNotSent }
     }
 
     // The window over `picture`, with the keys row at its foot.

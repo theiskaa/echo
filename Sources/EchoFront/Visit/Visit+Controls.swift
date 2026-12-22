@@ -88,6 +88,8 @@ extension Visit {
       break
     case .cancelTransfer:
       files?.cancel()
+    case .sendAgain:
+      files?.sendAgain()
     case .bringFiles:
       files?.bringShown(since: input?.count ?? 0)
     case .shareFiles:

@@ -48,7 +48,8 @@ struct PictureCard<Picture: View>: View {
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
   var take: () -> Void = {}
-  /// Does what the files card's action names: Bring for what the Mac copied, Share… for files saved here.
+  /// Does what the files card's action names: Bring for what the Mac copied, Share… for files saved here,
+  /// Send Again for files that failed.
   var act: () -> Void = {}
   /// The tip about the keys, which the pad says where it holds the visit's notes (``PadCards``).
   var tip: KeyRowTip?
@@ -56,7 +57,8 @@ struct PictureCard<Picture: View>: View {
   var tipActs = true
   /// Does what the tip's button or its ✕ asks.
   var answerTip: (KeyRowEvent) -> Void = { _ in }
-  /// Cancels the files going or coming, or puts away what waits for Bring, as the files card's ✕ asks.
+  /// Cancels the files going or coming, or puts away what waits for Bring or to be sent again, as the files card's ✕
+  /// asks.
   var cancelTransfer: () -> Void = {}
   @ViewBuilder let picture: Picture
   // The files card's height as it last showed, which the notes over it rise above and the pad's stand under.

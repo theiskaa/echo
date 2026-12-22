@@ -36,6 +36,8 @@ public struct TransferReport: Equatable, Sendable {
   /// Whether the person asked for it to be kept in the other Mac's Downloads, in Echo; it went so only when its
   /// purpose says it was kept.
   public var keepAsked = false
+  /// Whether it ended so that it may go again, and its files are held for that (``Transfers/takeFailed()``).
+  public var sendsAgain = false
   /// Where it comes among the reports of a visit's transfers, which only grows as they are made, so one made before
   /// a report shown already, though told after it, is known to be stale; 0 for one made outside them.
   public internal(set) var order = 0

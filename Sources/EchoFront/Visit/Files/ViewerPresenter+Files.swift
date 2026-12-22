@@ -5,8 +5,9 @@ import EchoWire
 import Foundation
 
 /// A visit's files: the lit edge and its note while files are dragged over the picture, and the card while they go and
-/// for a moment after; for a paste, only once its ⌘V stopped waiting for it, and not at all when it was pasted in time.
-/// The one card shows whichever of a transfer and a fetch began last.
+/// for a moment after, or until it is answered where files that failed may go again; for a paste, only once its ⌘V
+/// stopped waiting for it, and not at all when it was pasted in time. The one card shows whichever of a transfer and a
+/// fetch began last.
 extension ViewerPresenter {
   /// The chrome with the visit's files drawn in.
   ///
@@ -47,6 +48,9 @@ extension ViewerPresenter {
       }
     } else if let transfer = files.transfer {
       state.transfer = Self.transfer(transfer, to: chrome.name, control: control, here: here)
+      if transfer.sendsAgain {
+        state.transferAction = .sendAgain
+      }
     }
     return state
   }
@@ -137,6 +141,9 @@ extension ViewerPresenter {
     control: ControlLeave,
     here: Here
   ) -> CornerCardState {
+    if let card = notSent(end, report, to: name, here: here) {
+      return card
+    }
     let file = report.name
     let count = report.count
     // Files asked to be kept that a Mac from before placed, however they ended there.
@@ -194,6 +201,31 @@ extension ViewerPresenter {
     case .notControlled:
       return problem(ViewerWords.notControlled(name))
     }
+  }
+
+  // On an iPhone or iPad, files of which nothing went: which, then why, and Send Again where they may go again as they
+  // are, with the ✕ that lets them go; nil for any other end, and on a Mac, whose card says it in one sentence.
+  private static func notSent(
+    _ end: FileEnd,
+    _ report: TransferReport,
+    to name: String,
+    here: Here
+  ) -> CornerCardState? {
+    // A picture too big for the other Mac's clipboard says so, not that the Mac is full.
+    guard here.sendsAgain, report.purpose != .pastedPicture || end != .refused(.noRoom),
+      let why = ViewerWords.whyNotSent(end, bytes: report.bytes, name: name)
+    else {
+      return nil
+    }
+    var card = problem(ViewerWords.notSent(report.name, count: report.count))
+    card.detail = why
+    card.alsoSaid = why
+    if report.sendsAgain {
+      card.action = ViewerWords.sendAgain
+      card.actionIsQuiet = true
+      card.cancel = ViewerWords.dismissTransfer
+    }
+    return card
   }
 
   /// The card for a transfer or fetch that went wrong: its line shown whole, as what went wrong and what to do is cut

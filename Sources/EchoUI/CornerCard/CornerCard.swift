@@ -68,6 +68,14 @@ public struct CornerCard: View {
     }
   }
 
+  // Smaller on the pad, so a short reason keeps one line beside the buttons at a phone's width.
+  private var detailFont: Font {
+    switch face {
+    case .glass: Typography.small
+    case .solid: Typography.caption
+    }
+  }
+
   // A new message replaces the words whole, fading over the last; progress within one changes in place.
   private var changing: some View {
     ZStack(alignment: .leading) {
@@ -80,7 +88,7 @@ public struct CornerCard: View {
   @ViewBuilder private var buttons: some View {
     if let action = state.action {
       Button(action, action: primary)
-        .buttonStyle(.capsule(.quietDefault, .small))
+        .buttonStyle(.capsule(state.actionIsQuiet ? .quiet : .quietDefault, .small))
         .fixedSize(horizontal: true, vertical: false)
     }
     if let cancel = state.cancel {
@@ -109,7 +117,7 @@ public struct CornerCard: View {
           .lineLimit(fit.short ? 1 : state.lineLimit)
         if let detail = state.detail, !fit.short {
           Text(detail)
-            .font(Typography.small)
+            .font(detailFont)
             .foregroundStyle(.secondary)
         }
       }
@@ -235,7 +243,7 @@ public struct CornerCard: View {
   #Preview("On the pad: going, waiting for Bring, and not sent; light and dark") {
     LightAndDark(spacing: Spacing.l) {
       VStack(spacing: Spacing.m) {
-        ForEach([PreviewStates.sendingOne, PreviewStates.offeredToBring, PreviewStates.transferFailed], id: \.line) {
+        ForEach([PreviewStates.sendingOne, PreviewStates.offeredToBring, PreviewStates.transferNotSent], id: \.line) {
           CornerCard(state: $0, face: .solid, primary: {}, cancel: {})
         }
       }
