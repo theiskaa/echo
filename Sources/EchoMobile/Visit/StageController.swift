@@ -42,8 +42,6 @@ final class StageController {
   @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
-  // Whether a visit was under way when the visit last moved on.
-  @ObservationIgnored private var wasUnderWay = false
   // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
   // and not again as a reconnect hides and brings back why.
   @ObservationIgnored private var taken: (serial: Int, switches: Int)?
@@ -279,13 +277,7 @@ final class StageController {
         pane?.input.line = false
       }
     }
-    // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
-    let saveEnergy = follow { [weak preferences] in
-      preferences?.saveEnergy ?? true
-    } apply: { [weak saving] _ in
-      saving?.save()
-    }
-    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, lineTyping, saveEnergy]
+    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, lineTyping]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
@@ -300,7 +292,7 @@ final class StageController {
     if screenLit {
       system.keepsScreenLit(false)
     }
-    saving.stop()
+    saving.end()
     if scene.leftAt == nil {
       visit.disconnect()
     }
@@ -592,7 +584,7 @@ final class StageController {
         visit.disconnect()
         // The paused visit is over here and now: a Mac opened before the stage next looks at its visit is a visit
         // newly under way, whose device is followed again.
-        wasUnderWay = false
+        saving.visitMoved(underWay: false, left: false)
       }
     }
   }
@@ -642,22 +634,16 @@ final class StageController {
   }
 
   // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left, is
-  // no longer kept as left. A visit seen to begin only once the scene had left it, as a move queued before a pause, is
-  // followed from its resume.
+  // no longer kept as left.
   private func visitMoved() {
     restoreScale()
     // The interval to a first picture is over once the visit has the stage, ended or was left.
     if visit.shown.map({ $0.onStage || $0.ended }) ?? true {
       endCount()
     }
-    let underWay = visitUnderWay
-    if wasUnderWay, !underWay {
+    if saving.visitMoved(underWay: visitUnderWay, left: scene.leftAt != nil) {
       preferences.left = nil
-      saving.stop()
-    } else if underWay, !wasUnderWay, scene.leftAt == nil {
-      saving.follow()
     }
-    wasUnderWay = underWay
   }
 
   // Echo took control for something the person asked for while they watched: the note says why, and VoiceOver

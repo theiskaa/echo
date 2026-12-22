@@ -24,6 +24,10 @@ package final class VisitSaving {
   @ObservationIgnored private var saved: Saving
   // Follows the device's signals while a visit is under way.
   @ObservationIgnored private var following: Task<Void, Never>?
+  // Whether a visit was under way when it last moved on.
+  @ObservationIgnored private var wasUnderWay = false
+  // Follows Save Energy, between visits too, so the next one starts as the person last chose.
+  @ObservationIgnored private var choosing: Following?
   // Waits for the heat's next step down; stopped as the device says something new or the signals stop.
   @ObservationIgnored private let cooling: Hold
 
@@ -55,6 +59,31 @@ package final class VisitSaving {
     let nothing = SavingRule.saving(facts, heat: .cool, quiet: quiet)
     saved = nothing
     shown = nothing.shown(saveEnergy: facts.saveEnergy, usualQuiet: quiet?.usual)
+    // Save Energy, turned on or off, acts at once.
+    choosing = EchoFront.follow { [weak self] in
+      self?.saveEnergy() ?? true
+    } apply: { [weak self] _ in
+      self?.save()
+    }
+  }
+
+  /// The visit moved on: the device's signals are followed from a visit's start until it ends, and not between visits.
+  /// One seen to begin only once its scene had left it, as a move queued before a pause, is followed from its resume.
+  ///
+  /// - Parameters:
+  ///   - underWay: Whether a visit is under way, one that hasn't ended.
+  ///   - left: Whether its scene left it; never so on a Mac.
+  /// - Returns: Whether a visit ended with this move.
+  @discardableResult
+  package func visitMoved(underWay: Bool, left: Bool) -> Bool {
+    let ended = wasUnderWay && !underWay
+    if ended {
+      stop()
+    } else if underWay, !wasUnderWay, !left {
+      follow()
+    }
+    wasUnderWay = underWay
+    return ended
   }
 
   /// The device's signals are followed from here, the reading as it is now coming first; already followed, nothing
@@ -76,10 +105,14 @@ package final class VisitSaving {
     }
   }
 
-  // Nothing watches the device once its owner goes.
   isolated deinit {
-    following?.cancel()
-    cooling.stop()
+    end()
+  }
+
+  /// Nothing is followed from here on: called as its owner goes, as a visit that outlasts the owner holds this still.
+  package func end() {
+    choosing?.stop()
+    stop()
   }
 
   /// Nothing watches the device from here, and no step down is waited for; the heat step held stays until the next
@@ -91,9 +124,9 @@ package final class VisitSaving {
     heat.unwatched(at: elapsed())
   }
 
-  /// What the rules make of the device and of Save Energy now: given to the visit as it changes, shown and logged.
-  /// Then the heat's next step down is waited for, while the device is followed.
-  package func save() {
+  // What the rules make of the device and of Save Energy now: given to the visit as it changes, shown and logged.
+  // Then the heat's next step down is waited for, while the device is followed.
+  private func save() {
     var facts = said
     facts.saveEnergy = saveEnergy()
     let next = SavingRule.saving(facts, heat: heat.held, quiet: quiet)

@@ -124,6 +124,23 @@ final class ViewerControllerSavingTests {
     await eventually { !script.isFollowed }
   }
 
+  @Test("Save Energy turned off after its controller went changes nothing for a visit that outlasts the controller")
+  func choiceAfterTheController() async {
+    let preferences = Preferences(choices)
+    let visit = waiting(preferences, signals: SignalScript().signals).visit
+    // Told in the turn that would have brought the change to what the controller saved.
+    let told = Told<Bool>()
+    let choice = follow {
+      preferences.saveEnergy
+    } apply: {
+      told.record($0)
+    }
+    defer { choice.stop() }
+    preferences.saveEnergy = false
+    await told.until { told.last == false }
+    #expect(visit.front.facts().saving?.saveEnergy == true)
+  }
+
   // The main window's controller on a real pane, whose every dial waits until the visit is left.
   private func waiting(_ preferences: Preferences, signals: DeviceSignals) -> ViewerController {
     make(preferences, signals: signals) { [still] _, name, _, _, _ async throws(LinkError) in

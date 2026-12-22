@@ -11,10 +11,8 @@ final class ViewerController {
   /// Every visit in turn, on the window's card.
   let visit: Visit
   /// What this Mac saves while it shows another, as its heat, Low Power Mode and network ask, and Save Energy lets it:
-  /// followed while a visit is under way, and told at once as Save Energy changes.
+  /// told as a visit starts and ends, it follows the rest itself.
   let saving: VisitSaving
-  // Whether a visit was under way when the visit last moved on.
-  private var wasUnderWay = false
   // What the controller follows of the visit and the person's choices, which stops as it goes.
   private var followings: [Following] = []
   #if DEBUG
@@ -104,8 +102,8 @@ final class ViewerController {
     saving.visit = visit
     let underWay = follow { [weak visit] in
       visit?.shown.map { !$0.ended } ?? false
-    } apply: { [weak self] underWay in
-      self?.visitMoved(underWay: underWay)
+    } apply: { [weak saving] in
+      saving?.visitMoved(underWay: $0, left: false)
     }
     // The pane asks for the other Mac's focus through the visit, and takes a caret only once the display asked for
     // has drawn, keeping one told once the other Mac started it; Zoom to Type, turned on or off in Settings, acts at
@@ -121,13 +119,7 @@ final class ViewerController {
     } apply: { [weak pane] on in
       pane?.zoomsToType = on
     }
-    // Save Energy, turned on or off in Settings, acts at once.
-    let saveEnergy = follow { [weak preferences] in
-      preferences?.saveEnergy ?? true
-    } apply: { [weak saving] _ in
-      saving?.save()
-    }
-    followings = [underWay, zoomsToType, saveEnergy]
+    followings = [underWay, zoomsToType]
   }
 
   // Nothing is followed once the controller goes, and this Mac's signals stop with it, even where the visit ended
@@ -136,7 +128,7 @@ final class ViewerController {
     for following in followings {
       following.stop()
     }
-    saving.stop()
+    saving.end()
   }
 
   /// What the visit shows of what this Mac saves: the stats card's lines, why it saves and the data the visit used, and
@@ -148,16 +140,6 @@ final class ViewerController {
     var shown = saving
     shown.note = nil
     return shown
-  }
-
-  // This Mac's signals are followed from a visit's start until it ends, and not between visits.
-  private func visitMoved(underWay: Bool) {
-    if wasUnderWay, !underWay {
-      saving.stop()
-    } else if underWay, !wasUnderWay {
-      saving.follow()
-    }
-    wasUnderWay = underWay
   }
 
   #if DEBUG
