@@ -50,7 +50,7 @@ struct MobileToolbar: ToolbarContent {
         }
       case .segments:
         ToolbarItem(placement: .primaryAction) {
-          ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.middle) { send(.main($0)) }
+          ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly) { send(.main($0)) }
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .primaryAction) {

@@ -44,6 +44,9 @@ public enum ViewerLayout {
   /// The width under which a bar more than one column wide has the middle width (``MobileBarLayout/middle``): an
   /// upright iPad, a window beside another app, or one beside the list of Macs.
   static let middleBar: CGFloat = 900
+  /// The least width of a bar that shows Watch and Control by their words: every iPad upright, from an iPad mini's
+  /// 744 pt; narrower, as beside another app, their symbols leave the Mac's name and state their room.
+  static let wordsBar: CGFloat = 744
   /// The least width of a bar one column wide that shows Watch and Control as one button: every phone upright.
   static let leastModesBar: CGFloat = 375
   /// A button in the group of a narrow bar's controls, Watch or Control and the View menu: a finger's 44 each, side by

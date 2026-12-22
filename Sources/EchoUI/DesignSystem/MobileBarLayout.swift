@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The bar over a visit on iOS as its width arranges it: how Watch and Control show, whether the bar has the middle
-/// width, where the Mac's name stands over its state and Watch and Control show their symbols, and whether Disconnect,
-/// the system's close symbol in its own round button at the bar's trailing end on every width, stands in a glass of its
+/// The bar over a visit on iOS as its width arranges it: how Watch and Control show, and whether by their symbols
+/// alone, whether the bar has the middle width, where the Mac's name stands over its state, and whether Disconnect, the
+/// system's close symbol in its own round button at the bar's trailing end on every width, stands in a glass of its
 /// own, apart from them. Pure.
 struct MobileBarLayout: Equatable {
   /// Disconnect's symbol, on every width: the system's close mark, never its word.
@@ -11,8 +11,10 @@ struct MobileBarLayout: Equatable {
   /// How Watch and Control show.
   let modeSwitch: ModeSwitch
   /// Whether the bar has the middle width: more than one column wide but narrower than ``ViewerLayout/middleBar``, as
-  /// an upright iPad, or a window beside another app. Watch · Control stand as their symbols there.
+  /// an upright iPad, or a window beside another app.
   let middle: Bool
+  /// Whether Watch · Control show their symbols alone, on a bar narrower than ``ViewerLayout/wordsBar``.
+  let iconsOnly: Bool
   /// Whether Disconnect stands in a glass of its own: wherever the Mac's controls or Actions stand beside it, so a
   /// thumb going for them never lands on it.
   let leaveApart: Bool
@@ -26,6 +28,7 @@ struct MobileBarLayout: Equatable {
   init(width: CGFloat, oneColumn: Bool, controls: Bool) {
     modeSwitch = ViewerLayout.modeSwitch(width: width, oneColumn: oneColumn)
     middle = !oneColumn && width < ViewerLayout.middleBar
+    iconsOnly = width < ViewerLayout.wordsBar
     leaveApart = controls
   }
 
