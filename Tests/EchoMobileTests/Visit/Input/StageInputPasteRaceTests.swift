@@ -52,6 +52,15 @@ final class StageInputPasteRaceTests {
   private let dropped = Told<Void>()
   // Each transfer's copy, whose `done` the test calls as the transfer is over.
   private var transfers: [PasteCopy] = []
+  // A keyboard's left ⌘, by its HID usage, and the bit UIKit gives a press made with ⌘ held.
+  private let leftCommand = 0xE3
+  private let commandFlag = 1 << 20
+  // Studio's picture paused while it was controlled, as a link going quiet leaves it: control comes back with it.
+  private let paused = ViewerChromeState.studio(.controlling) { watching in
+    var silent = watching
+    silent.silent = true
+    return .connected(silent)
+  }
 
   isolated deinit {
     try? FileManager.default.removeItem(at: copies)
@@ -135,11 +144,6 @@ final class StageInputPasteRaceTests {
     let (input, _) = controlling()
     input.paste()
     await pasted.until { [pasted] in pasted.all.count == 1 }
-    let paused = ViewerChromeState.studio(.controlling) { watching in
-      var silent = watching
-      silent.silent = true
-      return .connected(silent)
-    }
     #expect(paused.controlReturns)
     input.draw(paused)
     #expect(!input.controlling)
@@ -148,6 +152,28 @@ final class StageInputPasteRaceTests {
     input.draw(.studio(.watching))
     #expect(dropped.all.count == 1)
     #expect(sent.all.contains(.letGo(LetGo())))
+  }
+
+  @Test(
+    "text typed after the Mac let go of ⌘ while the device stopped holding it does not put ⌘ back down",
+    arguments: [true, false]
+  )
+  func typedAfterMacLetGo(pictureOnItsWay: Bool) async throws {
+    let (input, _) = controlling()
+    _ = input.began(.test(leftCommand, commandFlag))
+    if pictureOnItsWay {
+      input.paste()
+      await pasted.until { [pasted] in pasted.all.count == 1 }
+    }
+    input.draw(paused)
+    // A ⌘ still held as control comes back goes down again, rightly.
+    _ = input.ended(.test(leftCommand))
+    input.draw(.studio(.controlling))
+    let before = sent.all.count
+    input.type("hello there")
+    let typed = Array(sent.all.dropFirst(before))
+    let text = InputMessage.text(try #require(TypedText("hello there")))
+    #expect(typed == [text])
   }
 
   @Test("a let go while an app hands a file over drops that paste; the next ⌘V reads it afresh and sends it alone")

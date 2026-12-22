@@ -69,9 +69,10 @@ package final class VisitInput {
   private var unsent: [UInt16] = []
   // The keys whose down went to the other Mac and whose up hasn't: their up always goes.
   private var held: Set<UInt16> = []
-  // The modifiers the person holds, as the newest key handed in said, a ⌘V and an up that goes nowhere among them;
-  // none once every key held came up there as this device stopped holding the Mac (``owe()``).
-  private var modifiers: Modifiers = []
+  /// The modifiers the other Mac holds for what follows, once all that was handed in has gone: those of the newest key
+  /// handed in, a ⌘V and an up that goes nowhere among them; none once everything held came up there, by a let go or
+  /// as this device stopped holding the Mac for a moment (``hold(_:)``, ``controlStopped(returns:)``).
+  package private(set) var modifiers: Modifiers = []
   // The buttons whose press went to the other Mac and whose release hasn't, each with the press, and where the pointer
   // last went with one held, where a release this device makes for them lands.
   private var pressed: [UInt8: Click] = [:]
@@ -187,6 +188,7 @@ package final class VisitInput {
       pressedAt = pointer
     case .letGo:
       held = []
+      modifiers = []
       pressed = [:]
       pressedAt = nil
     default:

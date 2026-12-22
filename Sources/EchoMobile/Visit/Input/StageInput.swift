@@ -247,9 +247,12 @@ final class StageInput {
   @ObservationIgnored var braked = false
   // Whether the Pencil's squeeze under way may click, settled as it began; nil with none, or one told only as it ends.
   @ObservationIgnored var squeezeGoes: Bool?
-  /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
-  /// after the remaps.
-  @ObservationIgnored private(set) var macModifiers: Modifiers = []
+  /// The modifiers the Mac holds down from here, as the visit's input alone keeps them: those of the last key sent,
+  /// which the shared Mac gives what follows, after the remaps; none once the input brought what was held up there, by
+  /// itself too.
+  var macModifiers: Modifiers {
+    visit?.modifiers ?? []
+  }
   /// What the trackpad's strokes and coasts did, for a debug build's log.
   @ObservationIgnored var padMeasure = PadMeasure()
   /// One finger's stroke on Trackpad mode's pad, and what it does as it landed.
@@ -971,8 +974,8 @@ final class StageInput {
   }
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
-  /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
-  /// and the modifiers the Mac holds are kept.
+  /// the let go: Trackpad mode's pointer stays where the Mac's was sent, and the system swipes forget what they left
+  /// open.
   func noted(_ message: InputMessage) {
     // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
     padDrag.disarm()
@@ -990,14 +993,6 @@ final class StageInput {
       for follower in followers.values {
         follower.sent(message, macModifiers)
       }
-    }
-    switch message {
-    case .key(let key):
-      macModifiers = key.modifiers
-    case .letGo:
-      macModifiers = []
-    default:
-      break
     }
   }
 }
