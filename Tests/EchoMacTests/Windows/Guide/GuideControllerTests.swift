@@ -9,8 +9,8 @@ import Testing
 
 /// The guide over a clock and a System Settings of the test's own: no list or window opens on this Mac, and no wait
 /// ends before the test ends it. Two things are still this Mac's own: the tick's words are announced, so VoiceOver,
-/// if it is on, speaks them, twice in the second test; and while a guide is open its permission watch listens for
-/// macOS's notices, until `close()`.
+/// if it is on, speaks them, twice in the second test and once in the third; and while a guide is open its permission
+/// watch listens for macOS's notices, until `close()`.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct GuideControllerTests {
@@ -26,6 +26,8 @@ struct GuideControllerTests {
   private let preferences = Preferences(PreferenceStore.inMemory())
   private let lists = Told<URL>()
   private let back = Told<GuideMark.Origin>()
+  // Each of the guide's waits whose time passed, told in the turn the guide takes it up again.
+  private let woke = Told<Duration>()
 
   private func watch() -> PermissionWatch {
     PermissionWatch(read: { [granted] in granted.on.contains($0) }, pause: { [pauses] in try await pauses.pause($0) })
@@ -40,7 +42,13 @@ struct GuideControllerTests {
       reopen: {},
       bringBack: { [back] in back.record($0) },
       openList: { [lists] in lists.record($0) },
-      clock: AppClock(now: { Self.morning }, pause: { [pauses] in try await pauses.pause($0) })
+      clock: AppClock(
+        now: { Self.morning },
+        pause: { [pauses, woke] in
+          try await pauses.pause($0)
+          woke.record($0)
+        }
+      )
     )
   }
 
@@ -84,5 +92,25 @@ struct GuideControllerTests {
     #expect(back.all == [.settings])
     #expect(lists.all.count == 2)
     #expect(preferences.guideMark == nil)
+  }
+
+  @Test("a permission chosen just as the tick's moment ran out is the one guided")
+  func chosenAsTheTickRanOut() async {
+    granted.on = [.accessibility]
+    let guide = guide(watch())
+    defer {
+      guide.close()
+      pauses.cancelAll()
+    }
+    guide.open(.accessibility, from: .settings)
+    await pauses.asked(for: Motion.guideTickShown)
+    // The tick's moment runs out, and the person chooses Screen Recording before the wait that ran out takes its turn.
+    pauses.end(Motion.guideTickShown)
+    guide.open(.screenRecording, from: .settings)
+    await woke.until { [woke] in woke.all.contains(Motion.guideTickShown) }
+    #expect(preferences.guideMark?.permission == .screenRecording)
+    #expect(lists.last == Permission.screenRecording.settingsURL)
+    #expect(lists.all.count == 2)
+    #expect(back.all.isEmpty)
   }
 }

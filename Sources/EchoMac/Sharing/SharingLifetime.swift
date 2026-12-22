@@ -1,3 +1,4 @@
+import EchoFront
 import EchoHost
 import EchoLink
 import Observation
@@ -15,9 +16,8 @@ final class SharingLifetime {
   @ObservationIgnored private var task: Task<Void, Never>?
   // Sharing that couldn't listen is started again later: how many times so far, and the wait for the next.
   @ObservationIgnored private var tries = 0
-  @ObservationIgnored private var again: Task<Void, Never>?
+  @ObservationIgnored private let again: Hold
   @ObservationIgnored private let serving: Serving
-  @ObservationIgnored private let pause: @Sendable (Duration) async throws -> Void
 
   /// No service yet.
   ///
@@ -26,7 +26,7 @@ final class SharingLifetime {
   ///   - pause: Waits.
   init(serving: Serving, pause: @escaping @Sendable (Duration) async throws -> Void) {
     self.serving = serving
-    self.pause = pause
+    again = Hold(pause: pause)
   }
 
   /// Makes the service and runs it once the run before has ended, held first when `held`. What it reports reaches
@@ -143,20 +143,13 @@ final class SharingLifetime {
   ///   - wait: How long to wait.
   ///   - start: What starts sharing.
   func after(_ wait: Duration, _ start: @escaping @MainActor () -> Void) {
-    let pause = pause
-    again?.cancel()
-    // Unstructured: the wait runs on its own; turning sharing off or on cancels it.
-    again = Task {
-      guard (try? await pause(wait)) != nil else {
-        return
-      }
-      start()
-    }
+    // Turning sharing off or on stops the wait.
+    again.start(for: wait, then: start)
   }
 
   /// Calls off a wait to start again and counts the tries from none, as the person switched sharing.
   func startOver() {
-    again?.cancel()
+    again.stop()
     tries = 0
   }
 }

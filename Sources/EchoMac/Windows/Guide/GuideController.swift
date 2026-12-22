@@ -36,7 +36,7 @@ final class GuideController {
   private var following: Following?
   // The quiet notices already counted, so only one that comes while this permission is guided marks an old entry.
   private var quietSeen = 0
-  private var moving: Task<Void, Never>?
+  private let moving: Hold
 
   /// Creates the guide, closed.
   ///
@@ -67,6 +67,7 @@ final class GuideController {
     self.bringBack = bringBack
     self.openList = openList
     self.clock = clock
+    moving = Hold(pause: clock.pause)
     let ghost = DragGhost(now: clock.now)
     self.ghost = ghost
     // The first drawing's icon does nothing yet: each drawing after hands it the guide's own.
@@ -102,8 +103,7 @@ final class GuideController {
 
   /// Closes the guide; the rows go on saying what's left, and nothing else asks.
   func close() {
-    moving?.cancel()
-    moving = nil
+    moving.stop()
     dock.stop()
     // A card taken off the screen under the pointer never hears it leave the icon: the next guide's ghost isn't held.
     ghost.pause(false)
@@ -138,8 +138,7 @@ final class GuideController {
 
   // A permission to guide: its list opens, the ghost starts over, and the card follows macOS from here.
   private func guide(_ next: GuideProgress) {
-    moving?.cancel()
-    moving = nil
+    moving.stop()
     progress = next
     quietSeen = permissions.quietNotices
     note()
@@ -205,13 +204,9 @@ final class GuideController {
       AccessibilityNotification.Announcement(text)
         .post()
     }
-    moving?.cancel()
-    // Unstructured: the tick's moment, owned by the guide and cancelled as it closes or guides another permission.
-    moving = Task { [weak self, pause = clock.pause] in
-      guard (try? await pause(Motion.guideTickShown)) != nil, let self else {
-        return
-      }
-      self.moveOn()
+    // The tick's moment, stopped as the guide closes or guides another permission.
+    moving.start(for: Motion.guideTickShown) { [weak self] in
+      self?.moveOn()
     }
   }
 
