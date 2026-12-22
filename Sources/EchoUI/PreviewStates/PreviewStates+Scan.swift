@@ -25,13 +25,9 @@
 
     /// The scan sheet after a read: connecting, then waiting for Allow.
     static var scanWaits: [PreviewSample<ScanSheetState>] {
-      var connecting = scanSheet
-      connecting.wait = scanConnecting
-      var allow = scanSheet
-      allow.wait = scanAllow
-      return [
-        PreviewSample(name: "Connecting", state: connecting),
-        PreviewSample(name: "Waiting for Allow", state: allow),
+      [
+        PreviewSample(name: "Connecting", state: variant(scanSheet) { $0.wait = scanConnecting }),
+        PreviewSample(name: "Waiting for Allow", state: variant(scanSheet) { $0.wait = scanAllow }),
       ]
     }
 
@@ -62,10 +58,10 @@
     }
 
     static var scanSheets: [PreviewSample<ScanSheetState>] {
-      var notEcho = scanSheet
-      notEcho.under = .note("That isn't an Echo code.")
-      var newer = scanSheet
-      newer.under = .note("This code is from a newer Echo. Update Echo, then scan again.")
+      let notEcho = variant(scanSheet) { $0.under = .note("That isn't an Echo code.") }
+      let newer = variant(scanSheet) {
+        $0.under = .note("This code is from a newer Echo. Update Echo, then scan again.")
+      }
       return [
         PreviewSample(name: "How to scan", state: scanSheet),
         PreviewSample(name: "Not an Echo code", state: notEcho),
@@ -117,9 +113,10 @@
       status: String,
       symbol: String
     ) -> PreviewSample<MobileMainState> {
-      var bar = headerHome
-      bar.status = status
-      bar.dot = .resting
+      let bar = variant(headerHome) {
+        $0.status = status
+        $0.dot = .resting
+      }
       let message = ViewerMessage(
         device: "macstudio",
         badge: ViewerBadge(symbol: symbol, tone: .ended),

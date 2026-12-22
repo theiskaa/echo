@@ -66,9 +66,10 @@
       let alone = mobileFilesCards.map { sample in
         PreviewSample(name: sample.name, state: mobileFilesWindow(sample.state))
       }
-      var stats = mobileFiles(mobileBring)
-      stats.chrome.showsStats = true
-      stats.chrome.statsLines = controlling.statsLines
+      let stats = variant(mobileFiles(mobileBring)) {
+        $0.chrome.showsStats = true
+        $0.chrome.statsLines = controlling.statsLines
+      }
       let lifted = mobileFiles(transferFailed, lift: 160)
       return alone + [
         PreviewSample(name: "files-bring-stats", state: mobileFilesWindow(stats)),
