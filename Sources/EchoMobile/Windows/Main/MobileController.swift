@@ -325,24 +325,25 @@ final class MobileController {
       overlays: OverlayFacts(
         settings: settings.isOpen
           ? MobileSettingsPresenter.state(
-            ownName: kind.defaultName,
-            paired: paired,
-            looks: looks,
-            editing: settings.editing,
-            forgetFailed: settings.forgetFailed,
-            keys: keysChoice,
-            pointing: preferences.pointingDefault,
-            tracking: preferences.trackingSpeed,
-            leftHanded: preferences.padPlaces.leftHanded,
-            dragLock: preferences.dragLock,
-            picks: preferences.pointing,
-            saveEnergy: preferences.saveEnergy,
-            sentFiles: preferences.sentFiles,
-            sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
-            path: settings.path,
-            version: version,
-            here: kind.here,
-            menuBar: kind.menuBar
+            session: settings,
+            facts: MobileSettingsFacts(
+              ownName: kind.defaultName,
+              paired: paired,
+              looks: looks,
+              keys: keysChoice,
+              pointing: preferences.pointingDefault,
+              tracking: preferences.trackingSpeed,
+              leftHanded: preferences.padPlaces.leftHanded,
+              dragLock: preferences.dragLock,
+              picks: preferences.pointing,
+              saveEnergy: preferences.saveEnergy,
+              sentFiles: preferences.sentFiles,
+              sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
+              version: version.number,
+              build: version.build,
+              here: kind.here,
+              menuBar: kind.menuBar
+            )
           ) : nil,
         gestures: gesturesOpen ? GestureListPresenter.state(preferences.keyboard) : nil,
         savingOpen: savingOpen,

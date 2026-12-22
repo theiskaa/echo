@@ -453,20 +453,25 @@ struct MobileSettingsPresenterTests {
       looks.thisDevice = MacLook(name: MacName.chosen(name, own: DeviceKind.iPad.defaultName), icon: .iPad)
     }
     return MobileSettingsPresenter.state(
-      ownName: DeviceKind.iPad.defaultName,
-      paired: paired,
-      looks: looks,
-      editing: editing,
-      forgetFailed: nil,
-      keys: keys,
-      pointing: pointing,
-      picks: picks,
-      saveEnergy: true,
-      sleepsSooner: false,
-      path: path,
-      version: ("1.0", "7"),
-      here: here,
-      menuBar: menuBar
+      session: MobileSettingsSession(path: path, editing: editing),
+      facts: MobileSettingsFacts(
+        ownName: DeviceKind.iPad.defaultName,
+        paired: paired,
+        looks: looks,
+        keys: keys,
+        pointing: pointing,
+        tracking: .standard,
+        leftHanded: false,
+        dragLock: false,
+        picks: picks,
+        saveEnergy: true,
+        sentFiles: .place,
+        sleepsSooner: false,
+        version: "1.0",
+        build: "7",
+        here: here,
+        menuBar: menuBar
+      )
     )
   }
 

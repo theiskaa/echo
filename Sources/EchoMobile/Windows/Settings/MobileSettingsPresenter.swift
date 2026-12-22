@@ -21,47 +21,16 @@ enum MobileSettingsPresenter {
   /// Settings.
   ///
   /// - Parameters:
-  ///   - ownName: What the Macs call this device until the person names it.
-  ///   - paired: The Macs this device is paired with.
-  ///   - looks: The names and icons shown, this device's and a Mac's being changed among them as the editor has them.
-  ///   - editing: This device's name, or a Mac's name and icon, while they are changed in Settings, if they are.
-  ///   - forgetFailed: Why the last Forget failed, if it did.
-  ///   - keys: The keyboard's choices, and the shortcut's recording.
-  ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
-  ///   - tracking: How fast Trackpad mode's pointer goes, as the person set it.
-  ///   - leftHanded: Whether the pad's corner stands on its left.
-  ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
-  ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
-  ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
-  ///   - sentFiles: Where files sent or pasted go on every Mac, as the person chose.
-  ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
-  ///   - path: The pages open over the first.
-  ///   - version: The app's version and build.
-  ///   - here: The device, which Settings' words name, and whose system a refused shortcut names.
-  ///   - menuBar: Whether the device has a menu bar; with none, Never says the keyboard comes from View in the bar.
+  ///   - session: What Settings keeps of its own: the pages open over the first, this device's name or a Mac's name
+  ///     and icon while they are changed, and why the last Forget failed.
+  ///   - facts: Everything else it draws from.
   /// - Returns: What Settings draws.
-  static func state(
-    ownName: String,
-    paired: [PairedMac],
-    looks: MacLooks,
-    editing: MacEdit?,
-    forgetFailed: String?,
-    keys: MobileKeysChoice,
-    pointing: TouchMode?,
-    tracking: TrackingSpeed = .standard,
-    leftHanded: Bool = false,
-    dragLock: Bool = false,
-    picks: [String: TouchMode],
-    saveEnergy: Bool,
-    sentFiles: SentFiles = .place,
-    sleepsSooner: Bool,
-    path: [MobileSettingsPage],
-    version: (number: String, build: String),
-    here: Here,
-    menuBar: Bool
-  ) -> MobileSettingsState {
-    let macs = paired.map { remembered($0, looks: looks, here: here) }
-    let pointingMenus = macs.map { ($0.id, pointingMenu(picked: picks[$0.id], symbol: SettingsRowSymbols.pointing)) }
+  static func state(session: MobileSettingsSession, facts: MobileSettingsFacts) -> MobileSettingsState {
+    let (keys, here, editing) = (facts.keys, facts.here, session.editing)
+    let macs = facts.paired.map { remembered($0, looks: facts.looks, here: here) }
+    let pointingMenus = macs.map { mac in
+      (mac.id, pointingMenu(picked: facts.picks[mac.id], symbol: SettingsRowSymbols.pointing))
+    }
     let shortcut = ShortcutCardPresenter.card(
       keys.keyboard.shortcut,
       standard: .standard,
@@ -73,22 +42,11 @@ enum MobileSettingsPresenter {
       title: MobileSettingsWords.title,
       close: MobileSettingsWords.close,
       closesOnEscape: !keys.recording && editing == nil,
-      path: shown(path, paired: macs),
-      sections: groups.map { group in
-        group.map { section in
-          row(
-            section,
-            paired: macs.count,
-            keys: keys.keyboard.shortcut,
-            pointing: pointing,
-            saveEnergy: saveEnergy,
-            version: version.number
-          )
-        }
-      },
+      path: shown(session.path, paired: macs),
+      sections: groups.map { group in group.map { row($0, facts) } },
       device: DeviceSummary(
-        name: looks.thisDevice.shownName(own: ownName),
-        symbol: (here.ownIcon ?? looks.thisDevice.shownIcon(own: ownName)).symbol,
+        name: facts.looks.thisDevice.shownName(own: facts.ownName),
+        symbol: (here.ownIcon ?? facts.looks.thisDevice.shownIcon(own: facts.ownName)).symbol,
         status: MobileSettingsWords.thisDevice(here),
         isLive: nil,
         edit: MacEditorWords.edit
@@ -99,7 +57,7 @@ enum MobileSettingsPresenter {
           title: MobileSettingsWords.pairedMacs,
           macs: macs,
           empty: MobileSettingsWords.none,
-          footnote: forgetFailed
+          footnote: session.forgetFailed
         ),
         add: MacWords.addMac,
         edit: MacEditorWords.edit,
@@ -109,16 +67,22 @@ enum MobileSettingsPresenter {
         pointingFootnote: MobileSettingsWords.macPointingFootnote,
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MacWords.forget,
-        sentFiles: sentFilesMenu(sentFiles),
+        sentFiles: sentFilesMenu(facts.sentFiles),
         sentFilesFootnote: MobileSettingsWords.sentFilesFootnote
       ),
-      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
-      keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: menuBar),
-      touch: touch(pointing, tracking: tracking, leftHanded: leftHanded, dragLock: dragLock, here: here),
+      picture: picture(saveEnergy: facts.saveEnergy, sleepsSooner: facts.sleepsSooner, here: here),
+      keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: facts.menuBar),
+      touch: touch(
+        facts.pointing,
+        tracking: facts.tracking,
+        leftHanded: facts.leftHanded,
+        dragLock: facts.dragLock,
+        here: here
+      ),
       gestures: GestureListPresenter.state(keys.keyboard),
       about: AboutPageState(
         name: MobileSettingsWords.appName,
-        version: AboutWords.version(version.number, version.build),
+        version: AboutWords.version(facts.version, facts.build),
         note: AboutWords.note,
         checksForUpdates: nil
       )
@@ -147,25 +111,22 @@ enum MobileSettingsPresenter {
 
   // A section's row on the first page, with where the section stands: how many Macs are paired, whether Echo saves
   // energy, the control shortcut's keys, how fingers point on a Mac with no pick, or the app's version.
-  private static func row(
-    _ section: SettingsSection,
-    paired: Int,
-    keys shortcut: ControlShortcut,
-    pointing: TouchMode?,
-    saveEnergy: Bool,
-    version: String
-  ) -> SettingsSectionRow {
+  private static func row(_ section: SettingsSection, _ facts: MobileSettingsFacts) -> SettingsSectionRow {
     switch section {
     case .macs:
-      SettingsSectionRow(section: section, title: section.title, badge: paired > .zero ? paired.formatted() : nil)
+      SettingsSectionRow(
+        section: section,
+        title: section.title,
+        badge: facts.paired.isEmpty ? nil : facts.paired.count.formatted()
+      )
     case .keyboard:
-      SettingsSectionRow(section: section, title: section.title, value: shortcut.capped)
+      SettingsSectionRow(section: section, title: section.title, value: facts.keys.keyboard.shortcut.capped)
     case .touch:
-      SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
+      SettingsSectionRow(section: section, title: section.title, value: pointingWord(facts.pointing))
     case .about:
-      SettingsSectionRow(section: section, title: section.title, value: version)
+      SettingsSectionRow(section: section, title: section.title, value: facts.version)
     case .picture:
-      SettingsSectionRow(section: section, title: section.title, value: saveEnergyWord(saveEnergy))
+      SettingsSectionRow(section: section, title: section.title, value: saveEnergyWord(facts.saveEnergy))
     case .sharing:
       SettingsSectionRow(section: section, title: section.title)
     }
