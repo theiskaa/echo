@@ -60,25 +60,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       NSApplication.shared.terminate(nil)
       return
     }
-    guard UpdateLaunch.isUnfinished(configuration) else {
-      start(configuration, handoff: handoff, recoveryFailure: nil)
-      return
-    }
-    // Unstructured: an update cut short is undone before startup, which waits for it; its signature checks
-    // run as child processes, off the main thread.
-    Task {
-      switch await UpdateLaunch.recover(configuration) {
-      case .start(let failure):
-        start(configuration, handoff: handoff, recoveryFailure: failure)
-      case .quit:
-        NSApplication.shared.terminate(nil)
-      }
-    }
+    UpdateLaunch.begin(
+      isAtLogin: { LoginLaunch.now },
+      recover: UpdateLaunch.isUnfinished(configuration) ? { await UpdateLaunch.recover(configuration) } : nil,
+      start: { [self] atLogin, failure in
+        start(configuration, handoff: handoff, atLogin: atLogin, recoveryFailure: failure)
+      },
+      quit: { NSApplication.shared.terminate(nil) }
+    )
   }
 
   // Builds the app's parts and opens what the launch calls for; a copy that finished an update then says it is ready,
   // shut until it takes over.
-  private func start(_ configuration: Configuration, handoff: Handoff?, recoveryFailure: UpdateFailure?) {
+  private func start(
+    _ configuration: Configuration,
+    handoff: Handoff?,
+    atLogin: Bool,
+    recoveryFailure: UpdateFailure?
+  ) {
     let container = AppContainer(
       configuration: configuration,
       handingOver: handoff != nil,
@@ -102,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       echo: container.echo,
       router: router(container, settings: settings, setup: setup) { controller.open($0) }
     )
-    open(container.preferences)
+    open(container.preferences, atLogin: atLogin)
     // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
     // tidying what earlier updates left then runs to its end on its own, off the main thread.
     Task {
@@ -308,13 +307,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // What opens as Echo starts: a guide cut short by Quit & Reopen picks up where the person was, with the window it
   // came from, an older mark being dropped; else Setup until it is done; else the main window, unless macOS opened
   // Echo at login, when only the menu bar item shows.
-  private func open(_ preferences: Preferences) {
+  private func open(_ preferences: Preferences, atLogin: Bool) {
     let mark = preferences.guideMark
     let resumes = mark?.resumes(now: .now) == true
     if mark != nil, !resumes {
       preferences.guideMark = nil
     }
-    let launch = Launch.opening(atLogin: LoginLaunch.now, setupDone: preferences.setupDone, resumesGuide: resumes)
+    let launch = Launch.opening(atLogin: atLogin, setupDone: preferences.setupDone, resumesGuide: resumes)
     switch launch {
     case .guide:
       if let mark {

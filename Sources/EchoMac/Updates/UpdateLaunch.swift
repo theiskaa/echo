@@ -74,6 +74,37 @@ enum UpdateLaunch {
     }
   }
 
+  /// Starts this copy: at once, or once the update left unfinished is undone, told whether macOS opened Echo at login.
+  /// That is read before anything is waited for, as the event that says so is gone once the launch has been handled.
+  ///
+  /// - Parameters:
+  ///   - isAtLogin: Whether the event being handled now says macOS opened Echo at login.
+  ///   - recover: Undoes the update left unfinished; nil when none was.
+  ///   - start: Starts this copy, told that and what recovery couldn't do, if anything.
+  ///   - quit: Quits, as the previous version was put back and opened in this copy's place.
+  static func begin(
+    isAtLogin: () -> Bool,
+    recover: (() async -> Outcome)?,
+    start: @escaping (_ atLogin: Bool, UpdateFailure?) -> Void,
+    quit: @escaping () -> Void
+  ) {
+    let atLogin = isAtLogin()
+    guard let recover else {
+      start(atLogin, nil)
+      return
+    }
+    // Unstructured: an update cut short is undone before startup, which waits for it; its signature checks
+    // run as child processes, off the main thread.
+    Task {
+      switch await recover() {
+      case .start(let failure):
+        start(atLogin, failure)
+      case .quit:
+        quit()
+      }
+    }
+  }
+
   /// Whether an update was left unfinished at this copy's location, so startup waits for ``recover(_:)``.
   static func isUnfinished(_ configuration: Configuration) -> Bool {
     FileManager.default.fileExists(atPath: UpdateFiles.pending(for: configuration.app).path)
