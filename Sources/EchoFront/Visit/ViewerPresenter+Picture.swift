@@ -21,7 +21,7 @@ extension ViewerPresenter {
       let says = facts.connectingShown || watching.retrying
       state.status = ViewerWords.connectingState
       state.dot = .waiting
-      state.message = says ? connecting(facts.name, still: facts.stillWaiting, cancel: false) : nil
+      state.message = says ? connecting(facts.name, still: facts.stillWaiting) : nil
       return
     }
     live(&state, watching, facts)

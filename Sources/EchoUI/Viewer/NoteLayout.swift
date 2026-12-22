@@ -3,7 +3,7 @@ import SwiftUI
 /// A visit's note laid out as ``NoteStand`` says: the figure's room first, at its own height, and the words with all
 /// that stands under them after it, both across the note's width, then what stands at the page's foot, where it has
 /// one. A change to what is under the words or at the foot, coming inside an animation, moves nothing above it.
-struct VisitNoteLayout: Layout {
+struct NoteLayout: Layout {
   /// The height of the room the note stands in.
   let room: CGFloat
 

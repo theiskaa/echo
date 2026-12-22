@@ -106,16 +106,10 @@ struct HereTests {
       onMac: "This Mac can't draw other screens"
     ),
     Said(
-      { ViewerWords.checkCode("Studio", here: $0) },
-      "Does Studio show this code?",
-      iPhone: "Does Studio show this code?",
-      onMac: "Check the code on Studio"
-    ),
-    Said(
       { ViewerWords.checkCodeBody("Studio", here: $0) },
       "Tap They Match, then click Allow on Studio.",
       iPhone: "Tap They Match, then click Allow on Studio.",
-      onMac: "If Studio shows the same code, click They Match, then Allow on Studio."
+      onMac: "Click They Match, then Allow on Studio."
     ),
     Said(
       { ViewerWords.codesDifferBody("Studio", here: $0) },

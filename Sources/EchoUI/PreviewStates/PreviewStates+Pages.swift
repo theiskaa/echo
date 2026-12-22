@@ -128,20 +128,18 @@
       notPairedPage, longNamePage,
     ]
 
-    /// Connecting, in the card, with Cancel under it.
+    /// Connecting, in the card.
     static let connecting = ViewerMessage(
       isBusy: true,
       title: "Connecting to MacBook Air",
-      body: "This takes a moment the first time.",
-      secondary: ViewerAction(title: "Cancel", event: .leave)
+      body: "This takes a moment the first time."
     )
 
     /// Connecting that has lasted, saying what to check.
     static let stillConnecting = ViewerMessage(
       isBusy: true,
       title: "Still connecting to MacBook Air",
-      body: "Make sure MacBook Air is awake and online.",
-      secondary: ViewerAction(title: "Cancel", event: .leave)
+      body: "Make sure MacBook Air is awake and online."
     )
 
     static let switchPrompt = SwitchPromptState(
@@ -168,11 +166,11 @@
     static let headerConnecting = variant(headerHome) { header in
       header.status = "Connecting…"
       header.dot = .waiting
+      header.leave = "Cancel"
     }
 
     static let headerChecking = variant(headerConnecting) { header in
       header.status = "Waiting for approval"
-      header.leave = "Cancel"
     }
 
     /// Studio on the stage, controlled.

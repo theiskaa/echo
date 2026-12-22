@@ -206,9 +206,8 @@
     )
 
     static let compare = ViewerMessage(
-      title: "Check the code on Studio",
-      body: "If Studio shows the same code, click They Match, then Allow on Studio.",
-      codeLabel: "This Mac shows",
+      title: "Does Studio show this code?",
+      body: "Click They Match, then Allow on Studio.",
       code: "471 905",
       secondary: ViewerAction(title: "They Don't Match", event: .codesDiffer),
       action: ViewerAction(title: "They Match", event: .codesMatch, isDefault: true)
@@ -216,10 +215,9 @@
 
     static let matched = ViewerMessage(
       device: "macstudio",
-      badge: ViewerBadge(symbol: "checkmark", tone: .waiting),
       title: "Waiting for Studio",
       body: "Someone at Studio needs to click Allow.",
-      waiting: "Code \("471 905".inSentence) matched"
+      done: "Code \("471 905".inSentence) matched"
     )
 
     static let codesDiffer = ViewerMessage(

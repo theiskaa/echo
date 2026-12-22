@@ -49,7 +49,7 @@ struct PageScroll<Page: View>: View {
     HStack(spacing: 0) {
       ForEach([CGFloat(480), 200], id: \.self) { height in
         PageScroll {
-          ViewerMessageView(message: PreviewStates.lostPairing, ground: Colors.page) { _ in }
+          MessageWords(message: PreviewStates.lostPairing) { _ in }
         }
         .frame(width: 320, height: height)
       }

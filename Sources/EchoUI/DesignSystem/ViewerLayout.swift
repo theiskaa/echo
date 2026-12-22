@@ -68,9 +68,14 @@ public enum ViewerLayout {
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64
-  /// The figure's room in a visit's note on iOS: the connecting mark's with its rings, in whose middle the Mac stands
-  /// once connecting gives way to a message, so the one takes the other's place.
+  /// The figure's room in a visit's note: the connecting mark's with its rings, in whose middle the Mac stands once
+  /// connecting gives way to a message, so the one takes the other's place.
   static let noteFigure = MainLayout.rings
+  /// What a note's room leaves at its foot before its words begin in the middle of the rest: a page's lift on iOS, and
+  /// nothing on the Mac's card.
+  static let noteLift = Platform.pick(mac: 0, mobile: MainLayout.pageLift)
+  /// The least left between a note's last line and the foot of the Mac's card, in a low window.
+  static let noteEdge = Spacing.l
   /// The widest the buttons at a note's foot stand: any phone upright, across; held sideways, a button's own size.
   static let noteFootWidth: CGFloat = 440
   /// How long new buttons at the foot take no tap: a double tap's time, so its second one never answers them.
@@ -82,18 +87,20 @@ public enum ViewerLayout {
   static let badgeRing: CGFloat = 3
   /// Where the badge sits: 6 pt past the Mac's right edge, 4 pt up from its bottom.
   static let badgeOffset = CGSize(width: 6, height: -4)
-  /// The gaps down a viewer state: the Mac to the title, the title to its line, the line to what follows it.
-  static let deviceGap: CGFloat = Platform.pick(mac: 14, mobile: 18)
+  /// The gaps down a viewer state: the title to its line, the line to what follows it.
   static let bodyGap: CGFloat = 6
   static let actionsGap: CGFloat = Platform.pick(mac: 20, mobile: 22)
   static let actionGap = Platform.pick(mac: Spacing.s, mobile: 10)
   static let helpGap = Spacing.l
   static let waitingGap: CGFloat = Platform.pick(mac: 18, mobile: 20)
+  static let doneGap = Spacing.m
   static let codeGap = Platform.pick(mac: Spacing.l, mobile: 22)
-  /// Around the code and its label.
+  /// Between the question about a code, the code, what comes after it and its answers, in the Mac's window.
+  static let questionGap = Spacing.xl
+  /// Around the code.
   static let codeBoxPadding = Platform.pick(
-    mac: EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22),
-    mobile: EdgeInsets(top: 14, leading: 40, bottom: 16, trailing: 40)
+    mac: EdgeInsets(top: 14, leading: 22, bottom: 14, trailing: 22),
+    mobile: EdgeInsets(top: 15, leading: 40, bottom: 15, trailing: 40)
   )
   /// Around the code on a page as wide as an iPad's.
   static let pageCodePadding = EdgeInsets(top: 28, leading: 32, bottom: 28, trailing: 32)

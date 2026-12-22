@@ -369,16 +369,12 @@ enum MobilePresenter {
     NameFieldState(label: label, text: text, placeholder: placeholder)
   }
 
-  // The visit's bar and stage as iOS draws them. The bar names the visit and is the one place that leaves it:
-  // while connecting, the page's Cancel is the bar's button, and once it ended Close is the bar's too, where no way
-  // back is beside it; the page has neither. Its controls are the Mac's.
+  // The visit's bar and stage as iOS draws them. The bar names the visit and is the one place that leaves it: once it
+  // ended Close is the bar's, where no way back is beside it, and the page has none. Its controls are the Mac's.
   private static func shown(_ header: HeaderState, _ stage: StageState) -> (HeaderState, MobileStageState?) {
     var header = header
     switch stage {
-    case .connecting(var message):
-      if let cancel = message.secondary, cancel.event == .leave {
-        (header.leave, message.secondary) = (cancel.title, nil)
-      }
+    case .connecting(let message):
       return (header, .connecting(message))
     case .message(let message):
       let (page, close) = message.asPage

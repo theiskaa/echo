@@ -835,19 +835,6 @@ struct MobilePresenterTests {
     #expect(shown.away == nil)
   }
 
-  @Test("while connecting, Cancel is in the bar and not on the page")
-  func connectingCancelsInTheBar() throws {
-    let cancel = try #require(visit(.connecting).chrome.message?.secondary)
-    let (bar, stage) = visiting(.connecting)
-    guard case .connecting(let message) = stage else {
-      Issue.record("connecting didn't show")
-      return
-    }
-    #expect(cancel.event == .leave)
-    #expect(bar?.leave == cancel.title)
-    #expect(message.secondary == nil)
-  }
-
   @Test("connecting, how it ended and connecting again are one note on the page, each saying its own")
   func connectingAndEndingAreOneNote() throws {
     let connecting = try #require(visiting(.connecting).stage.note)
@@ -858,17 +845,12 @@ struct MobilePresenterTests {
     #expect(ended.title != connecting.title)
   }
 
-  @Test("once the Mac lets this device in, the bar says Disconnect")
-  func letInDisconnectsInTheBar() throws {
-    let letIn = VisitPhase.connected(Watching(name: "Studio"))
-    let disconnect = try #require(visit(letIn).chrome.trailing)
-    let (bar, stage) = visiting(letIn)
-    guard case .connecting(let message) = stage else {
-      Issue.record("connecting didn't show")
-      return
+  @Test("while connecting, the bar's button is the visit's way out, before the Mac let this device in and after")
+  func leavesFromTheBar() throws {
+    for phase in [VisitPhase.connecting, .connected(Watching(name: "Studio"))] {
+      let wayOut = try #require(visit(phase).chrome.trailing)
+      #expect(visiting(phase).bar?.leave == wayOut)
     }
-    #expect(bar?.leave == disconnect)
-    #expect(message.secondary == nil)
   }
 
   @Test("an ended visit's page only goes on, and its Close is the bar's, apart from leaving a visit under way")

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What stands under a viewer message's words: the code to compare, then where a locked Mac's password is typed, a
-/// wait's spinner and words or the buttons that lead on, then the help line, each only where the message has it.
+/// What stands under a viewer message's words: the code to compare, then where a locked Mac's password is typed, what
+/// is done already beside a tick, a wait's words beside a spinner or the buttons that lead on, then the help line, each
+/// only where the message has it.
 struct MessageTail: View {
   let message: ViewerMessage
   /// Whether the buttons are drawn here, or at the page's foot, by whoever placed the words.
@@ -13,14 +14,14 @@ struct MessageTail: View {
   var body: some View {
     VStack(spacing: 0) {
       if let code = message.code {
-        MessageCode(code: code, label: message.codeLabel, fills: asks, large: asks)
+        MessageCode(code: code, fills: asks, large: asks)
           .padding(.top, ViewerLayout.codeGap)
       }
       if let unlock = message.unlock {
         UnlockField(entry: unlock, send: send)
           .padding(.top, ViewerLayout.unlockTop)
       }
-      waitOrActions
+      quietOrActions
       if let help = message.help {
         helpLine(help, path: message.helpPath)
           .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
@@ -30,22 +31,20 @@ struct MessageTail: View {
     }
   }
 
-  // Under the words: a wait's spinner and words, or the message's buttons.
-  @ViewBuilder private var waitOrActions: some View {
-    if let waiting = message.waiting {
-      fitted {
-        HStack(spacing: Spacing.s) {
-          wait(waiting)
-        }
-      } column: {
-        VStack(spacing: Spacing.s) {
-          wait(waiting)
-        }
-        .fixedSize(horizontal: false, vertical: true)
+  // Under the words: a quiet line, or the message's buttons.
+  @ViewBuilder private var quietOrActions: some View {
+    if let done = message.done {
+      quiet(done) {
+        Image(systemName: "checkmark")
+          .fontWeight(.semibold)
+          .accessibilityHidden(true)
       }
-      .font(Typography.small)
-      .foregroundStyle(.secondary)
-      .accessibilityElement(children: .combine)
+      .padding(.top, ViewerLayout.doneGap)
+    } else if let waiting = message.waiting {
+      quiet(waiting) {
+        ProgressView()
+          .controlSize(.small)
+      }
       .padding(.top, ViewerLayout.waitingGap)
     } else if actions, message.secondary != nil || message.action != nil {
       MessageActions(message: message, shares: asks, send: send)
@@ -53,26 +52,30 @@ struct MessageTail: View {
     }
   }
 
-  // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: a wait's
-  // words under its spinner, on as many lines as they take, so a word never breaks and none is cut.
-  @ViewBuilder private func fitted(
-    @ViewBuilder _ line: () -> some View,
-    @ViewBuilder column: () -> some View
-  ) -> some View {
-    if ControlLayout.growsWithText {
-      ViewThatFits(in: .horizontal) {
-        line()
-        column()
-      }
-    } else {
-      line()
+  // Words after their mark on one line where they fit, and otherwise, where text grows, under it, on as many lines as
+  // they take, so a word never breaks and none is cut.
+  private func quiet(_ words: String, @ViewBuilder mark: () -> some View) -> some View {
+    let line = HStack(spacing: Spacing.s) {
+      mark()
+      Text(words)
     }
-  }
-
-  @ViewBuilder private func wait(_ words: String) -> some View {
-    ProgressView()
-      .controlSize(.small)
-    Text(words)
+    return Group {
+      if ControlLayout.growsWithText {
+        ViewThatFits(in: .horizontal) {
+          line
+          VStack(spacing: Spacing.s) {
+            mark()
+            Text(words)
+          }
+          .fixedSize(horizontal: false, vertical: true)
+        }
+      } else {
+        line
+      }
+    }
+    .font(Typography.small)
+    .foregroundStyle(.secondary)
+    .accessibilityElement(children: .combine)
   }
 
   private func helpLine(_ lead: String, path: String?) -> Text {

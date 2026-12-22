@@ -2,13 +2,10 @@
   import SwiftUI
 
   extension PreviewStates {
-    /// Connecting to Office, with the message's words: its Cancel is the bar's button, and the page has none.
+    /// Connecting to Office, with the message's words: Cancel is the bar's button.
     static func mobileConnecting(_ message: ViewerMessage) -> MobileMainState {
       var state = mobileHome
-      var message = message
       state.bar = headerConnecting
-      state.bar?.leave = message.secondary?.title
-      message.secondary = nil
       state.stage = .connecting(message)
       return choosing("Office", saying: "Connecting…", action: .busy, in: state)
     }
@@ -26,12 +23,10 @@
       return state
     }
 
-    /// Comparing the code as iOS says it: a question, with no label over the digits, and They Match is tapped.
+    /// Comparing the code as iOS says it: They Match is tapped.
     static var mobileCompare: ViewerMessage {
       var message = compare
-      message.title = "Does Studio show this code?"
       message.body = "Tap They Match, then click Allow on Studio."
-      message.codeLabel = nil
       return message
     }
 

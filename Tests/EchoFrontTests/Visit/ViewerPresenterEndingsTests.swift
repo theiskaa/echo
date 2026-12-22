@@ -238,9 +238,8 @@ struct ViewerPresenterEndingsTests {
     let comparing = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad)
     #expect(comparing.status == ViewerWords.comparingState)
     let code = comparing.message
-    #expect(code?.title == ViewerWords.checkCode("work", here: .iPad))
+    #expect(code?.title == ViewerWords.checkCode("work"))
     #expect(code?.body == ViewerWords.checkCodeBody("work", here: .iPad))
-    #expect(code?.codeLabel == nil)
     #expect(
       ChromeFacts.chrome(.ended(.notApproved), here: .iPad).message?.title
         == ViewerWords.notAllowed("work", here: .iPad)
@@ -262,7 +261,6 @@ struct ViewerPresenterEndingsTests {
     #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .iPad))
     #expect(undecoded?.help == ViewerWords.cantDecodeHelp(.iPad))
     let differs = { (words: (Here) -> String) in words(.mac) != words(.iPad) }
-    #expect(differs { ViewerWords.checkCode("work", here: $0) })
     #expect(differs { ViewerWords.checkCodeBody("work", here: $0) })
     #expect(differs { ViewerWords.notAllowed("work", here: $0) })
     #expect(differs { ViewerWords.newerThereBody("work", here: $0) })

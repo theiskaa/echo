@@ -24,6 +24,12 @@ struct RingPulseTests {
     #expect(abs(second.opacity - first.opacity) < 0.000_001)
   }
 
+  @Test("a ring at its widest is still clear of the words under the mark")
+  func clearOfTheWords() {
+    let widest = (MainLayout.rings + MainLayout.ringWidth) / 2 * MainLayout.ringTo
+    #expect(widest < MainLayout.rings / 2 + MainLayout.connectingGap)
+  }
+
   @Test("a ring that has gone starts again from the mark")
   func again() {
     let again = RingPulse.at(Motion.ringPulse, ring: 0)

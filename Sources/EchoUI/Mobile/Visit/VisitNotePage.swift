@@ -49,7 +49,7 @@ struct VisitNotePage: View {
     if ViewerLayout.noteBeside(note, compactHeight: heightClass == .compact, divisions: divisions) {
       beside(room: room.size, divisions: divisions)
     } else {
-      VisitNoteLayout(room: ViewerLayout.noteRoom(room.size.height, clear: divisions)) {
+      NoteLayout(room: ViewerLayout.noteRoom(room.size.height, clear: divisions)) {
         figure
           .frame(width: ViewerLayout.noteFigure, height: ViewerLayout.noteFigure)
           .padding(.bottom, MainLayout.connectingGap)
@@ -94,7 +94,7 @@ struct VisitNotePage: View {
         if hasFigure {
           figure
         }
-        MessageWords(message: note, heading: true, alignment: .leading, tail: false, send: send)
+        MessageWords(message: note, alignment: .leading, tail: false, send: send)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -119,7 +119,7 @@ struct VisitNotePage: View {
         UnlockField(entry: unlock, send: send)
       }
       if let code = note.code {
-        MessageCode(code: code, label: note.codeLabel, fills: true)
+        MessageCode(code: code, fills: true)
       }
       if !note.steps.isEmpty {
         MacSteps(steps: note.steps, ground: Colors.visitCard)
@@ -161,33 +161,16 @@ struct VisitNotePage: View {
     }
   }
 
-  // Echo's mark while connecting, else the Mac on its tile, each in the middle of one room. What happened is in the
-  // title and in the bar, so the tile has no badge.
-  @ViewBuilder private var figure: some View {
-    ZStack {
-      if note.isBusy {
-        EchoRings()
-          .transition(swap)
-      } else if let device = note.device {
-        DeviceBadge(device: device, badge: nil, figure: .page, ground: .clear)
-          .transition(swap)
-      }
-    }
+  // Echo's mark, or the Mac on its tile. What happened is in the title and in the bar, so the tile has no badge.
+  private var figure: some View {
+    NoteFigure(note: note, badge: nil, figure: .page, ground: .clear)
   }
 
   // The words move as one: each line on its own slid its title over the line under it as the page came in.
   private var words: some View {
-    MessageWords(message: note, heading: true, actions: !hasFoot && note.steps.isEmpty, asks: asks, send: send)
+    MessageWords(message: note, actions: !hasFoot && note.steps.isEmpty, asks: asks, send: send)
       .fixedSize(horizontal: false, vertical: true)
       .geometryGroup()
-  }
-
-  // A figure giving way to the other: it fades as it shrinks a little, and the other grows from a little under its size
-  // as it fades in; with Reduce Motion they only fade.
-  private var swap: AnyTransition {
-    let grows = ScaleTransition(Motion.markFrom)
-      .combined(with: OpacityTransition())
-    return reduceMotion ? AnyTransition(.opacity) : AnyTransition(grows)
   }
 }
 

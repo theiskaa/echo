@@ -4,14 +4,12 @@ import EchoModel
 /// What a visit says while it waits on the other Mac: connecting, comparing the code, waiting for Allow there, and
 /// Echo reopening there.
 extension ViewerPresenter {
-  /// Connecting, with Cancel under its words only until the Mac lets this one in, when Disconnect in the header takes
-  /// its place.
-  static func connecting(_ name: String, still: Bool, cancel: Bool) -> ViewerMessage {
+  /// Connecting. The way out is the header's: Cancel until the Mac lets this one in, then Disconnect in its place.
+  static func connecting(_ name: String, still: Bool) -> ViewerMessage {
     ViewerMessage(
       isBusy: true,
       title: still ? ViewerWords.stillConnecting(name) : ViewerWords.connecting(name),
-      body: still ? ViewerWords.awakeAndOnline(name) : ViewerWords.connectingBody,
-      secondary: cancel ? ViewerAction(title: ViewerWords.cancel, event: .leave) : nil
+      body: still ? ViewerWords.awakeAndOnline(name) : ViewerWords.connectingBody
     )
   }
 
@@ -38,23 +36,21 @@ extension ViewerPresenter {
 
   private static func compare(_ name: String, code: PairingCode, here: Here) -> ViewerMessage {
     ViewerMessage(
-      title: ViewerWords.checkCode(name, here: here),
+      title: ViewerWords.checkCode(name),
       body: ViewerWords.checkCodeBody(name, here: here),
-      codeLabel: here.isTapped ? nil : ViewerWords.thisMacShows,
       code: code.grouped,
       secondary: ViewerAction(title: ViewerWords.theyDontMatch, event: .codesDiffer),
       action: next(ViewerWords.codesMatch, .codesMatch)
     )
   }
 
-  // After a scan there is no code to name: only the wait shows.
+  // After a scan there was no code to compare, so none is said to have matched.
   private static func allowThere(_ name: String, device: String, code: PairingCode?, here: Here) -> ViewerMessage {
     ViewerMessage(
       device: device,
-      badge: orange(ViewerFigure.matched),
       title: ViewerWords.allowTitle(name, here: here),
       body: ViewerWords.allowBody(name, here: here),
-      waiting: code.map { ViewerWords.codeMatched($0.grouped.inSentence) }
+      done: code.map { ViewerWords.codeMatched($0.grouped.inSentence) }
     )
   }
 }

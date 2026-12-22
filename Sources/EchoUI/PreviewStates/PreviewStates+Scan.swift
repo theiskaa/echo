@@ -100,16 +100,13 @@
     static var mobileScannedConnecting: MobileMainState {
       var message = connecting
       message.title = "Connecting to Studio"
-      message.secondary = nil
-      var bar = headerConnecting
-      bar.leave = "Cancel"
-      return mobileScanned(message, bar: bar)
+      return mobileScanned(message, bar: headerConnecting)
     }
 
     /// Waiting for Allow after a scan: no code to compare, and none named.
     static var mobileScannedWaiting: MobileMainState {
       var message = mobileMatched
-      message.waiting = nil
+      message.done = nil
       return mobileScanned(message, bar: mobileHeaderChecking)
     }
 

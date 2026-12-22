@@ -522,14 +522,11 @@ package enum ViewerWords {
     )
   }
 
-  /// The question the code asks: on a device that is tapped the question itself, on one line; on a Mac, where to look.
-  static func checkCode(_ name: String, here: Here) -> String {
-    here.isTapped
-      ? String(
-        localized: "Does \(name) show this code?",
-        comment: "Viewer on an iPad or iPhone: pairing, over the code to compare with the one on the other Mac"
-      )
-      : String(localized: "Check the code on \(name)", comment: "Viewer: pairing, compare the code on both Macs")
+  static func checkCode(_ name: String) -> String {
+    String(
+      localized: "Does \(name) show this code?",
+      comment: "Viewer: pairing, over the code to compare with the one on the other Mac"
+    )
   }
 
   static func checkCodeBody(_ name: String, here: Here) -> String {
@@ -539,12 +536,10 @@ package enum ViewerWords {
         comment: "Viewer on an iPad or iPhone: with the question Does Studio show this code?"
       )
       : String(
-        localized: "If \(name) shows the same code, click They Match, then Allow on \(name).",
-        comment: "Viewer: under Check the code"
+        localized: "Click They Match, then Allow on \(name).",
+        comment: "Viewer: with the question Does Studio show this code?"
       )
   }
-
-  static let thisMacShows = String(localized: "This Mac shows", comment: "Viewer: over the code this Mac shows")
 
   package static func waitingTitle(_ name: String) -> String {
     String(

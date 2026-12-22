@@ -299,13 +299,12 @@ struct MainMenuTests {
       let said = reason.isHidden ? nil : reason.title
       return Shown(leaves: applies(leave), title: leave.title, quits: applies(quit), reason: said)
     }
-    // Connecting: nothing to name the way out yet, so it keeps the title it starts with.
+    // Connecting: Cancel, from the first moment.
     visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
-    #expect(visit.leaveTitle == nil)
-    #expect(shown() == Shown(leaves: true, title: ViewerWords.disconnect, quits: false, reason: MacMenuWords.paused))
-    // Waiting for the person on the other Mac: Cancel.
+    #expect(shown() == Shown(leaves: true, title: ViewerWords.cancel, quits: false, reason: MacMenuWords.paused))
+    // Waiting for the person on the other Mac: still Cancel.
     try await office.pairByHand()
-    await eventually { visit.leaveTitle == ViewerWords.cancel }
+    await eventually { visit.shown?.pairing == true }
     #expect(shown() == Shown(leaves: true, title: ViewerWords.cancel, quits: false, reason: MacMenuWords.paused))
     // The visit ends there: greyed out, still saying Cancel.
     closeOffice()

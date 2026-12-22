@@ -96,6 +96,14 @@ struct PaletteSessionTests {
     #expect(!run.runs(among: []))
   }
 
+  @Test("Cancel run from the palette still leaves where it has turned into Disconnect meanwhile")
+  func leavingRunsByAnyName() {
+    let run = PaletteRun(PaletteRow(action: .disconnect, title: "Cancel", symbol: ""))
+    let disconnect = PaletteRow(action: .disconnect, title: "Disconnect", symbol: "")
+    #expect(run.runs(among: [disconnect]))
+    #expect(!run.runs(among: []))
+  }
+
   @Test("the run of a row is found by its action only where that row runs now")
   func runFoundWhereItRuns() {
     let giveBack = PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "")

@@ -4,7 +4,8 @@ import Testing
 @testable import EchoUI
 
 struct NoteStandTests {
-  // A phone's room under the bar, the figure's room with its gap, and the words of connecting and of how it ended.
+  // A room as tall as a phone's under the bar, the figure's room with its gap, and the words of connecting and of how
+  // it ended.
   private let room: CGFloat = 700
   private let figure = ViewerLayout.noteFigure + MainLayout.connectingGap
   private let connecting: CGFloat = 80
@@ -18,10 +19,10 @@ struct NoteStandTests {
     #expect(first.height == then.height)
   }
 
-  @Test("the words start in the middle of the room above the page's lift")
+  @Test("the words start in the middle of the room, above a page's lift")
   func wordsInTheMiddle() {
     let stand = NoteStand.place(room: room, figure: figure, words: connecting)
-    #expect(stand.top + figure == (room - MainLayout.pageLift) / 2)
+    #expect(stand.top + figure == (room - ViewerLayout.noteLift) / 2)
     #expect(stand.height == room)
   }
 
