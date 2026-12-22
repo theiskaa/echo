@@ -5,13 +5,12 @@ public enum PairCodeLayout {
   /// The least the code's modules take across, so a phone reads it off the screen at arm's length. Not measured
   /// yet: the code of the longest invite has 69 modules a side, which this draws at 4 points each.
   static let side: CGFloat = 220
-  /// The white margin a scanner needs on every side of a code, in modules, as the QR standard asks.
-  static let quietZone = 4
   static let tileRadius: CGFloat = 14
   /// The sheet's width.
   public static let width: CGFloat = 340
   /// The tile's side, the same with any code and with none, so the sheet holds its height: room for the code of every
-  /// size a QR code up to version 13 has, each with at least its quiet zone around it.
+  /// size a QR code up to version 13 has, the most an invite takes, each with at least its quiet zone around it: the
+  /// four modules of white a scanner needs on every side, as the QR standard asks. The layout's test checks each size.
   static let tile: CGFloat = 320
   /// The side the tile shows at on the sheet: the whole tile, its code and its quiet zone drawn smaller together.
   static let shown: CGFloat = 220
