@@ -350,7 +350,7 @@ final class MobileController {
             here: kind.here,
             menuBar: kind.menuBar
           ) : nil,
-        gestures: gesturesOpen ? GestureListPresenter.state(preferences.keyboard) : nil,
+        gestures: gesturesOpen ? gestureList : nil,
         savingOpen: savingOpen,
         keys: keyRow(covered: pictureCovered(in: listed, palette: false)),
         strip: strip(covered: covered),
@@ -1288,6 +1288,18 @@ final class MobileController {
     )
     strip?.veiled = inBackground
     return strip
+  }
+
+  // Help › Gestures, open on the way of pointing in use: the open Mac's, or with none open the one chosen for every
+  // Mac, Trackpad where that is Automatically. The stage keeps the way its last Mac had after that Mac is closed, so
+  // it is asked only while one is open.
+  private var gestureList: GestureListState {
+    let open = visit?.shown == nil ? nil : stage?.pane.input.touchMode
+    return GestureListPresenter.state(
+      preferences.keyboard,
+      inUse: open ?? preferences.pointingDefault ?? .trackpad,
+      here: kind.here
+    )
   }
 
   // Whether the list of Macs, a page chosen in its place, Settings, Help › Gestures or the sheet for adding a Mac is

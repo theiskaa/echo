@@ -172,7 +172,7 @@
           ),
           helpTitle: "Help",
           gestures: "Gestures",
-          playLesson: "Play the Trackpad Lesson",
+          playLesson: lessonAgain.again,
           lessonFootnote: lessonAgain.footnote
         ),
         gestures: gestures,

@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// The group that asks for the trackpad's lesson again, in Help › Gestures and Settings › Touch: its title, Show Me
-/// Again as a row in the accent, and when it plays under it.
+/// The group that asks for the trackpad's lesson again, under Trackpad's gestures in Help › Gestures: one plain row,
+/// and when it plays under it.
 struct LessonAgainGroup: View {
   let state: LessonAgainState
   let look: FormLook
   let again: () -> Void
 
   var body: some View {
-    FormGroup(title: state.title, footnote: state.footnote, look: look) {
-      ActionRow(symbol: KeyRowSymbols.trackpadMode, title: state.again, action: again)
+    FormGroup(footnote: state.footnote, look: look, rowsLead: .nothing) {
+      ActionRow(title: state.again, isPlain: true, action: again)
     }
   }
 }

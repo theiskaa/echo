@@ -820,8 +820,8 @@ final class StageInput {
     lessonEnded = false
   }
 
-  /// The trackpad's lesson again, from Show Me Again: one under way starts over at its first step; one that ended
-  /// starts as the room is next a trackpad.
+  /// The trackpad's lesson again, from Play the Trackpad Lesson: one under way starts over at its first step; one that
+  /// ended starts as the room is next a trackpad.
   func lessonAgain() {
     guard lesson != nil else {
       return

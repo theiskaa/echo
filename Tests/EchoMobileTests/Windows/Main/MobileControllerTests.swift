@@ -189,17 +189,36 @@ struct MobileControllerTests {
     #expect(input.lastInput == nil)
   }
 
-  @Test("Help › Gestures opens from the menu bar over the window, and closes with its ✕")
+  @Test("with no Mac open Help › Gestures opens on the way chosen for every Mac, not the last Mac's, and ✕ closes it")
   func gestures() async throws {
     let controller = try await controller()
+    let input = try #require(controller.stage?.pane.input)
     #expect(controller.state.gestures == nil)
+    input.touchMode = .touch
     controller.send(.showGestures)
-    #expect(controller.state.gestures == GestureListPresenter.state(KeyboardChoice()))
+    #expect(controller.state.gestures == GestureListPresenter.state(KeyboardChoice(), here: .iPad))
+    controller.send(.pointing(1))
+    #expect(controller.state.gestures?.opensOnTouch == true)
+    controller.send(.pointing(2))
+    #expect(controller.state.gestures?.opensOnTouch == false)
     controller.send(.closeGestures)
     #expect(controller.state.gestures == nil)
   }
 
-  @Test("Show Me Again closes Help › Gestures and Settings and puts the trackpad's lesson back, to play once more")
+  @Test("with a Mac open Help › Gestures opens on that Mac's way of pointing")
+  func gesturesOfTheOpenMac() async throws {
+    let (controller, close) = try await visiting()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.pointing(0))
+    controller.send(.showGestures)
+    input.touchMode = .touch
+    #expect(controller.state.gestures?.opensOnTouch == true)
+    input.touchMode = .trackpad
+    #expect(controller.state.gestures?.opensOnTouch == false)
+  }
+
+  @Test("Play the Trackpad Lesson closes Help › Gestures and Settings and puts the lesson back, to play once more")
   func showLessonAgain() async throws {
     let preferences = MobilePreferences(choices, kind: .iPad)
     preferences.trackpadLessonDone = true
@@ -212,7 +231,7 @@ struct MobileControllerTests {
     #expect(!MobilePreferences(choices, kind: .iPad).trackpadLessonDone)
   }
 
-  @Test("Show Me Again partway through the trackpad's lesson starts it over at its first step")
+  @Test("Play the Trackpad Lesson partway through the lesson starts it over at its first step")
   func showLessonStartsOver() async throws {
     let clock = ManualClock()
     let controller = try await controller(clock: clock)

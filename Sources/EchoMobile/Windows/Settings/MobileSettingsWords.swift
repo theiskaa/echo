@@ -179,10 +179,6 @@ enum MobileSettingsWords {
     localized: "Help",
     comment: "Settings › Touch: the group of Gestures and the trackpad's lesson"
   )
-  static let playLesson = String(
-    localized: "Play the Trackpad Lesson",
-    comment: "Settings › Touch, under Help: plays the trackpad's short hands-on lesson again"
-  )
 
   /// Speed's step as VoiceOver reads it: "3 of 5".
   static func trackingStep(_ step: Int, of steps: Int) -> String {

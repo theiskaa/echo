@@ -207,7 +207,7 @@ struct StageInputTouchTests {
     #expect(!sent.all.contains { if case .click = $0 { true } else { false } })
   }
 
-  @Test("Show Me Again starts a lesson under way over at its first step")
+  @Test("Play the Trackpad Lesson starts a lesson under way over at its first step")
   func lessonAgainStartsOver() {
     let (input, _) = lesson()
     clock.advance(by: TrackpadLesson.seen)

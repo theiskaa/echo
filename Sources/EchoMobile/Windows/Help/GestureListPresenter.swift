@@ -1,51 +1,79 @@
+import EchoFront
 import EchoUI
 
-/// Help › Gestures: each gesture on the Mac's picture in the order a person learns them, the Mac trackpad's own first,
-/// then how Trackpad mode points, with a symbol for each motion; what the glass doesn't do; where a keyboard's keys go,
-/// with the person's control shortcut; and, as the person's keyboard choices have them, the trackpad's swipes with a
-/// key held and the keys for switching apps and Spotlight;
-/// and the way to the trackpad's lesson again. Pure.
+/// Help › Gestures: the gestures of each way of pointing, Trackpad's and Touch's, in the order a person learns them,
+/// what they want beside what their fingers do; under Trackpad's, the way to the trackpad's lesson again; and at each
+/// way's end its longer ways, then what the glass doesn't do, where a keyboard's keys go, with the person's control
+/// shortcut, and, as the person's keyboard choices have them, the trackpad's swipes with a key held and the keys for
+/// switching apps and Spotlight. It opens on the way in use. Pure.
 nonisolated enum GestureListPresenter {
   /// The list.
   ///
-  /// - Parameter keyboard: The person's choices for the keys.
+  /// - Parameters:
+  ///   - keyboard: The person's choices for the keys.
+  ///   - inUse: The way of pointing in use, whose gestures it opens on.
+  ///   - here: The device it is read on, which decides where Trackpad's pad reaches.
   /// - Returns: The list.
-  static func state(_ keyboard: KeyboardChoice) -> GestureListState {
+  static func state(_ keyboard: KeyboardChoice, inUse: TouchMode = .trackpad, here: Here) -> GestureListState {
     let swipes = keyboard.swipeKey.symbol.map(GestureWords.trackpadSwipes)
     let switches = keyboard.remaps ? GestureWords.switchApps : nil
     let keys = GestureWords.keys(keyboard.shortcut.shown)
-    let notes = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches]
+    let always = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches]
+      .compactMap(\.self)
     return GestureListState(
       title: GestureWords.title,
       close: GestureWords.close,
-      lines: lines,
-      notes: notes.compactMap(\.self),
-      lesson: lessonAgain
+      trackpad: GestureWayState(
+        name: GestureWords.trackpadWay,
+        groups: [
+          GestureGroupState(title: GestureWords.onPad, rows: onPad),
+          GestureGroupState(title: GestureWords.onScreen, rows: withMoreFingers),
+        ],
+        lesson: LessonAgainState(again: GestureWords.playLesson, footnote: GestureWords.lessonFootnote),
+        notes: [GestureWords.padPicture(here), GestureWords.cornerRightClick, GestureWords.tapDrag] + always
+      ),
+      touch: GestureWayState(
+        name: GestureWords.touchWay,
+        groups: [
+          GestureGroupState(title: GestureWords.oneFinger, rows: oneFinger),
+          GestureGroupState(title: GestureWords.moreFingers, rows: [movePicture] + withMoreFingers),
+        ],
+        notes: [GestureWords.twoFingerRightClick] + always
+      ),
+      opensOnTouch: inUse == .touch
     )
   }
 
-  // Each gesture, with the symbol for its motion.
-  private static let lines: [GestureListState.Line] = [
-    .init(symbol: "hand.tap", words: GestureWords.tap),
-    .init(symbol: "hand.draw", words: GestureWords.slide),
-    .init(symbol: "hand.point.up", words: GestureWords.holdStill),
-    .init(symbol: "hand.point.up.left", words: GestureWords.hold),
-    .init(symbol: "hand.point.up.left.and.text", words: GestureWords.tapDrag),
-    .init(symbol: "scroll", words: GestureWords.scroll),
-    .init(symbol: "contextualmenu.and.cursorarrow", words: GestureWords.rightClick),
-    .init(symbol: "hand.pinch", words: GestureWords.pinch),
-    .init(symbol: "arrow.up.and.down.and.arrow.left.and.right", words: GestureWords.pan),
-    .init(symbol: "character.book.closed", words: GestureWords.lookUp),
-    .init(symbol: "rectangle.on.rectangle", words: GestureWords.desktops),
-    .init(symbol: KeyRowSymbols.missionControl, words: GestureWords.missionControl),
-    .init(symbol: KeyRowSymbols.notificationCenter, words: GestureWords.notificationCenter),
-    .init(symbol: KeyRowSymbols.trackpadMode, words: GestureWords.trackpad),
+  // What a finger or two do on Trackpad mode's pad.
+  private static let onPad: [GestureGroupState.Row] = [
+    .init(want: GestureWords.wantMove, fingers: GestureWords.bySlide),
+    .init(want: GestureWords.wantClick, fingers: GestureWords.byTap),
+    .init(want: GestureWords.wantRightClick, fingers: GestureWords.byTwoFingerTap),
+    .init(want: GestureWords.wantDrag, fingers: GestureWords.byHoldThenMove),
+    .init(want: GestureWords.wantScroll, fingers: GestureWords.bySlideTwo),
   ]
 
-  /// The way to the trackpad's lesson again, which Settings › Touch has too.
-  static let lessonAgain = LessonAgainState(
-    title: GestureWords.lessonTitle,
-    again: GestureWords.lessonAgain,
-    footnote: GestureWords.lessonFootnote
+  // What one finger does on the picture in Touch mode.
+  private static let oneFinger: [GestureGroupState.Row] = [
+    .init(want: GestureWords.wantClick, fingers: GestureWords.byTap),
+    .init(want: GestureWords.wantRightClick, fingers: GestureWords.byHoldThenLift),
+    .init(want: GestureWords.wantDrag, fingers: GestureWords.byHoldThenMove),
+    .init(want: GestureWords.wantScroll, fingers: GestureWords.bySlide),
+  ]
+
+  // Touch mode's own, where two fingers scroll nothing.
+  private static let movePicture = GestureGroupState.Row(
+    want: GestureWords.wantMovePicture,
+    fingers: GestureWords.bySlideTwo
   )
+
+  // What two and three fingers do in either way of pointing.
+  private static let withMoreFingers: [GestureGroupState.Row] = [
+    .init(want: GestureWords.wantZoom, fingers: GestureWords.byPinch),
+    .init(want: GestureWords.wantLookUp, fingers: GestureWords.byThreeFingerTap),
+    .init(want: GestureWords.wantDesktops, fingers: GestureWords.byThreeSideways),
+    .init(want: GestureWords.wantMissionControl, fingers: GestureWords.byThreeUp),
+    .init(want: GestureWords.wantAppWindows, fingers: GestureWords.byThreeDown),
+    .init(want: GestureWords.wantNotificationCenter, fingers: GestureWords.byTwoFromRight),
+  ]
 }

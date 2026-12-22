@@ -63,7 +63,7 @@ extension MobileSettingsPresenter {
       ),
       helpTitle: MobileSettingsWords.help,
       gestures: MobileSettingsWords.gestures,
-      playLesson: MobileSettingsWords.playLesson,
+      playLesson: GestureWords.playLesson,
       lessonFootnote: GestureWords.lessonFootnote
     )
   }

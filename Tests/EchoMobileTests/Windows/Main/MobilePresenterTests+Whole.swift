@@ -109,7 +109,7 @@ extension MobilePresenterTests {
   func wholeWatching() throws {
     let lowPower = SavingShown(reason: .lowPowerMode, cap: .thirty, sleepsSooner: false, saveEnergy: true)
     let visit = visit(.connected(watching), keys: "⌘ /", saving: lowPower)
-    let gestures = GestureListPresenter.state(KeyboardChoice())
+    let gestures = GestureListPresenter.state(KeyboardChoice(), here: .iPad)
     let lines = StageLines(noteShown: true, switchLine: .appSwitcher, plays: 2)
     let shown = whole(
       visit,

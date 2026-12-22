@@ -169,7 +169,9 @@ struct MobileSettingsPresenterTests {
     #expect(settings().touch.playLesson == "Play the Trackpad Lesson")
     #expect(settings().touch.lessonFootnote == GestureWords.lessonFootnote)
     #expect(settings().touch.gestures == "Gestures")
-    #expect(settings().gestures == GestureListPresenter.state(KeyboardChoice()))
+    #expect(settings().gestures == GestureListPresenter.state(KeyboardChoice(), here: .iPad))
+    #expect(settings(pointing: .touch).gestures.opensOnTouch)
+    #expect(!settings(pointing: nil).gestures.opensOnTouch)
   }
 
   @Test("About's row shows the version, and its page the app's name with the version and build, and the Mac's note")

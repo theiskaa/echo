@@ -14,6 +14,8 @@
     let menuBar: Bool
     /// Whether fingers point on it as a trackpad's while it controls a Mac, as its room's size says they do.
     let trackpad: Bool
+    /// What Help › Gestures says of where Trackpad mode's pad reaches on it.
+    let padPicture: String
     /// Whether the keys row's tools card holds Actions before the arrows, as an iPhone's does.
     let actionsKey: Bool
 
@@ -24,6 +26,9 @@
       symbol: MacIcon.iPad.symbol,
       menuBar: true,
       trackpad: false,
+      padPicture: """
+        Held sideways, the Mac's picture works like the pad too. Upright, a touch on the picture puts the pointer there.
+        """,
       actionsKey: false
     )
     /// An iPhone.
@@ -33,6 +38,7 @@
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
       trackpad: true,
+      padPicture: "The Mac's picture works like the pad too.",
       actionsKey: true
     )
 
@@ -47,6 +53,7 @@
         symbol: symbol,
         menuBar: menuBar,
         trackpad: trackpad,
+        padPicture: padPicture,
         actionsKey: actionsKey
       )
     }

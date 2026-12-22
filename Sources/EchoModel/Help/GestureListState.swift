@@ -1,37 +1,39 @@
-/// Help › Gestures on iOS: each gesture on the Mac's picture, a line each with its motion and what it does, then what
-/// the glass doesn't do and the ways round it.
+/// Help › Gestures on iOS: the gestures on the Mac's picture for each way of pointing, Trackpad and Touch, one shown at
+/// a time, the one in use until the person chooses the other.
 public struct GestureListState: Equatable, Sendable {
-  /// One gesture: a symbol for its motion, and its words, "Tap to click".
-  public struct Line: Equatable, Sendable {
-    /// The symbol.
-    public var symbol: String
-    /// The words.
-    public var words: String
-
-    /// Creates the line.
-    public init(symbol: String, words: String) {
-      self.symbol = symbol
-      self.words = words
-    }
-  }
-
   /// "Gestures".
   public var title: String
   /// "Close", what VoiceOver calls the round button that closes it.
   public var close: String
-  /// Each gesture, in the order a person learns them.
-  public var lines: [Line]
-  /// What the glass doesn't do, and the ways round it.
-  public var notes: [String]
-  /// The way to the trackpad's lesson again.
-  public var lesson: LessonAgainState
+  /// Trackpad's gestures.
+  public var trackpad: GestureWayState
+  /// Touch's gestures.
+  public var touch: GestureWayState
+  /// Whether it opens on Touch's: the way in use where it opens.
+  public var opensOnTouch: Bool
 
   /// Creates the list.
-  public init(title: String, close: String, lines: [Line], notes: [String], lesson: LessonAgainState) {
+  public init(title: String, close: String, trackpad: GestureWayState, touch: GestureWayState, opensOnTouch: Bool) {
     self.title = title
     self.close = close
-    self.lines = lines
-    self.notes = notes
-    self.lesson = lesson
+    self.trackpad = trackpad
+    self.touch = touch
+    self.opensOnTouch = opensOnTouch
+  }
+
+  /// Whether Touch's gestures show.
+  ///
+  /// - Parameter chosen: Whether the person chose Touch's; nil until they choose.
+  /// - Returns: Their choice, or the way it opens on.
+  public func showsTouch(_ chosen: Bool?) -> Bool {
+    chosen ?? opensOnTouch
+  }
+
+  /// The gestures that show.
+  ///
+  /// - Parameter chosen: Whether the person chose Touch's; nil until they choose.
+  /// - Returns: The chosen way's, or those of the way it opens on.
+  public func way(touch chosen: Bool?) -> GestureWayState {
+    showsTouch(chosen) ? touch : trackpad
   }
 }

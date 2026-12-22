@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A ``FormRow``, with its tile where it has a symbol and the line under its title where it has one, that ends in the
 /// system's menu of choices, the chosen one showing, at its own width: a pop-up button on the Mac. Where the menu may
-/// go under the row's name (``ControlLayout/controlMayGoUnder(at:menu:)``), as wherever text grows, the chosen one
+/// go under the row's name (``ControlLayout/controlMayGoUnder(at:wide:)``), as wherever text grows, the chosen one
 /// stands on one line, quietly, as a row's value, smaller where the row is narrower than it: the system's own menu
 /// keeps its room beside the name and breaks the name, or a long choice, inside a word there.
 struct MenuRow: View {
@@ -41,7 +41,7 @@ struct MenuRow: View {
           .fixedSize()
       }
     }
-    .endingInMenu()
+    .endingWide()
   }
 
   private var choices: some View {
