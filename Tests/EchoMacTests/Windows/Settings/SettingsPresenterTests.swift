@@ -43,7 +43,9 @@ struct SettingsPresenterTests {
     problem: Problem? = nil,
     openAtLoginFailed: Bool = false,
     openAtLoginWaits: Bool = false,
-    handingOver: Bool = false
+    handingOver: Bool = false,
+    reopening: Bool = false,
+    canLook: Bool = true
   ) -> SharingPageState {
     var facts = SettingsFacts(
       sharing: true,
@@ -60,6 +62,8 @@ struct SettingsPresenterTests {
       macOS: macOS
     )
     facts.handingOver = handingOver
+    facts.reopening = reopening
+    facts.canLook = canLook
     return SettingsPresenter.sharingPage(facts, editing: nil)
   }
 
@@ -89,6 +93,7 @@ struct SettingsPresenterTests {
     #expect(sharing().pairCode?.isEnabled == true)
     let page = sharing(handingOver: true)
     #expect(page.pairCode?.isEnabled == false)
+    #expect(sharing(canLook: false).pairCode?.isEnabled == false)
     let share = page.share
     #expect(!share.isEnabled)
     #expect(share.isOn)
@@ -249,7 +254,9 @@ struct SettingsPresenterTests {
     #expect(row(.accessibility, on: true, asked: true).hint == nil)
   }
 
-  @Test("sharing that couldn't start is its own row under the switch, with Try Again; another problem has no action")
+  @Test(
+    "sharing that couldn't start is its own row under the switch, with Try Again, or Reopen where only that lets it; another problem has no action"
+  )
   func shareProblem() {
     #expect(sharing().shareProblem == nil)
     let cantListen = sharing(problem: .link(.cantListen))
@@ -261,6 +268,10 @@ struct SettingsPresenterTests {
           action: RowAction(title: SettingsWords.tryAgain, event: .share(true))
         )
     )
+    let reopen = RowAction(title: SettingsWords.reopen, event: .reopen)
+    #expect(sharing(problem: .link(.overfull)).shareProblem?.action == reopen)
+    let reopening = sharing(problem: .link(.overfull), reopening: true).shareProblem
+    #expect(reopening == WarningRowState(text: SettingsWords.reopening, action: nil))
     let unsaved = sharing(problem: .link(.pairedMacsUnsaved))
     #expect(unsaved.shareProblem == WarningRowState(text: Problem.link(.pairedMacsUnsaved).description, action: nil))
   }

@@ -70,7 +70,7 @@
         action: nil,
         cantScanTitle: "Can't scan?",
         cantScan: "Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
-        done: "Done",
+        close: "Close",
         request: nil
       )
     }
@@ -81,13 +81,16 @@
     }
 
     /// Until the sheet is out of the picture this Mac shares: no code yet.
-    static let pairCodePreparing = variant(pairCode) { $0.tile = .preparing }
+    static let pairCodePreparing = variant(pairCode) { state in
+      state.tile = .preparing
+      state.line = "Getting the code ready…"
+    }
 
     /// Five minutes with no scan.
     static let pairCodeStopped = variant(pairCode) { state in
       state.tile = .empty
       state.line = "This code has stopped."
-      state.action = RowAction(title: "Show Code Again", event: .showPairCode)
+      state.action = RowAction(title: "Show a New Code", event: .showPairCode)
     }
 
     /// Share this Mac is off.

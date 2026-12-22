@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The sheet over Settings that pairs an iPhone or iPad: an iPhone and an iPad above the title, what to do with the
-/// code, the code on its white tile, and the ways without a camera; then, once a device scanned the code, whether to
-/// allow that device. Done is the default button while the code shows. While it asks, neither button is, so a Return
-/// meant for something else allows nothing, and Esc doesn't allow.
+/// code, the code on its white tile, the ways without a camera, and Close; then, once a device scanned the code,
+/// whether to allow that device. While a code shows, no button is filled, as the next step is on the other device; with
+/// none, the step that brings one back is, and it is Return's. While it asks, neither button is, so a Return meant for
+/// something else allows nothing, and Esc doesn't allow.
 struct PairCodeSheet: View {
   let state: PairCodeState
   let send: (SettingsEvent) -> Void
@@ -45,14 +46,28 @@ struct PairCodeSheet: View {
           .strokeBorder(Colors.groupStroke)
       }
       .padding(.vertical, Spacing.xs)
-    if let action = state.action {
-      Button(action.title) { send(action.event) }
-        .buttonStyle(.capsule(.quiet, .small))
+    VStack(spacing: Spacing.s) {
+      if let action = state.action {
+        Button(action.title) { send(action.event) }
+          .buttonStyle(.capsule(.primary, .large, fills: true))
+          .keyboardShortcut(.defaultAction)
+      } else {
+        ways
+      }
+      Button(state.close) { send(.closePairCode) }
+        .buttonStyle(.capsule(.quiet, .large, fills: true))
+        .keyboardShortcut(.cancelAction)
     }
+  }
+
+  // As tall as the button that takes its place, as the words beside each such button take one line, so Close stays
+  // where it is: a second click on that button never closes the sheet.
+  private var ways: some View {
     Button(state.cantScanTitle) { showsWays = true }
       .buttonStyle(.plain)
       .font(Typography.small)
       .foregroundStyle(Colors.acting)
+      .frame(height: ControlLayout.largeButton)
       .popover(isPresented: $showsWays) {
         Text(state.cantScan)
           .font(Typography.small)
@@ -61,31 +76,18 @@ struct PairCodeSheet: View {
           .frame(width: PairCodeLayout.helpWidth)
           .padding(Spacing.l)
       }
-    Button(state.done) { send(.closePairCode) }
-      .buttonStyle(.capsule(.primary, .large, fills: true))
-      .keyboardShortcut(.defaultAction)
-      .padding(.top, Spacing.s)
-      .background {
-        EscapeKey(title: state.done) { send(.closePairCode) }
-      }
   }
 
   @ViewBuilder private var tile: some View {
     switch state.tile {
     case .preparing:
-      ProgressView()
-        .controlSize(.small)
-        .frame(width: PairCodeLayout.shown, height: PairCodeLayout.shown)
-        .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: PairCodeLayout.shownRadius))
+      QRCodeGhost(isComing: true)
     case .code(let modules):
       QRCodeView(modules: modules, label: state.codeLabel, side: PairCodeLayout.shown)
         .id(modules)
         .transition(.opacity)
     case .empty:
-      RoundedRectangle(cornerRadius: PairCodeLayout.shownRadius)
-        .fill(Colors.fillSoft)
-        .frame(width: PairCodeLayout.shown, height: PairCodeLayout.shown)
-        .accessibilityHidden(true)
+      QRCodeGhost()
     }
   }
 

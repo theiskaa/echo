@@ -29,7 +29,7 @@ extension SettingsPresenter {
         tint: .green,
         isEnabled: !facts.handingOver
       ),
-      shareProblem: shareProblem(facts.problem),
+      shareProblem: shareProblem(facts.problem, reopening: facts.reopening),
       newMacs: NewMacsRowState(
         title: SettingsWords.newMacs,
         detail: SettingsWords.newMacsDetail,
@@ -56,7 +56,7 @@ extension SettingsPresenter {
           macOS: facts.macOS
         )
       },
-      pairCode: pairCodeRow(isEnabled: !facts.handingOver)
+      pairCode: pairCodeRow(isEnabled: !facts.handingOver && facts.canLook)
     )
   }
 
@@ -125,9 +125,10 @@ extension SettingsPresenter {
     }
   }
 
-  /// What went wrong, as its own row under the share switch: Try Again where sharing couldn't start, else the
-  /// problem's sentence alone.
-  static func shareProblem(_ problem: Problem?) -> WarningRowState? {
+  /// What went wrong, as its own row under the share switch, and on the sheet that pairs an iPhone or iPad: Try Again
+  /// where sharing couldn't start, Reopen where only that lets it, until Echo reopens, else the problem's sentence
+  /// alone.
+  static func shareProblem(_ problem: Problem?, reopening: Bool = false) -> WarningRowState? {
     guard let problem else {
       return nil
     }
@@ -137,6 +138,10 @@ extension SettingsPresenter {
         text: SettingsWords.sharingCouldntStart,
         action: RowAction(title: SettingsWords.tryAgain, event: .share(true))
       )
+    case .link(.overfull) where reopening:
+      WarningRowState(text: SettingsWords.reopening, action: nil)
+    case .link(.overfull):
+      WarningRowState(text: problem.description, action: RowAction(title: SettingsWords.reopen, event: .reopen))
     default:
       WarningRowState(text: problem.description, action: nil)
     }

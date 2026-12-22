@@ -37,6 +37,8 @@ enum SettingsPresenter {
       pairCode: Self.pairCode(
         facts.pairCode,
         sharing: facts.sharing,
+        problem: facts.problem,
+        reopening: facts.handingOver ? UpdateWords.reopening : facts.reopening ? SettingsWords.reopening : nil,
         request: facts.request,
         choice: facts.choice,
         left: facts.left

@@ -106,6 +106,21 @@ struct PairCodeControllerTests {
     #expect(bench.invites == PairCodeRule.most)
   }
 
+  @Test("sharing turned on with the sheet's own button starts a sheet that couldn't show a code over, and opens none")
+  func startsOver() async throws {
+    let bench = try PairCodeBench()
+    bench.controller.startOver()
+    #expect(bench.controller.session == nil)
+    bench.hasInvite = false
+    await bench.show()
+    await bench.drawn { $0?.trouble == .nowhere }
+    bench.sharing.isOn = false
+    bench.hasInvite = true
+    bench.sharing.isOn = true
+    bench.controller.startOver()
+    #expect(await bench.code()?.trouble == nil)
+  }
+
   @Test("a sheet that is no longer the one left out draws no new code")
   func anotherSheet() async throws {
     let (bench, _) = try await showingCode()
@@ -226,7 +241,19 @@ struct PairCodeControllerTests {
     #expect(!sharing.isClosed())
     echo.shutForUpdate(true)
     #expect(sharing.isClosed())
-    #expect(!sharing.takesCodes)
+  }
+
+  @Test("the app's sheet waits with a code until sharing listens, as while the last Stop still holds")
+  func liveListens() async {
+    await EchoController.withSharing { echo, _, _ in
+      let sharing = PairCodeSharing.live(echo, presence: Presence(from: .at(locked: false, onConsole: true)))
+      #expect(echo.sharing)
+      #expect(!sharing.takesCodes)
+      var listening = HostState()
+      listening.isListening = true
+      await echo.heard(listening)
+      #expect(sharing.takesCodes)
+    }
   }
 
   @Test("a device that scanned takes the code away while it waits, is said aloud, and its countdown draws each second")

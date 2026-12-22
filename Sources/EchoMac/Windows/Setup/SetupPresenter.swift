@@ -14,7 +14,7 @@ enum SetupPresenter {
     let needed = Permission.needed(sharing: facts.sharing)
     let on = needed.filter { facts.permissions[$0] == true }
     let steps = steps(needed.filter { !on.contains($0) }, facts)
-    let shareProblem = SettingsPresenter.shareProblem(facts.problem)
+    let shareProblem = SettingsPresenter.shareProblem(facts.problem, reopening: facts.reopening)
     // Sharing that couldn't start is one more thing left, never "Ready" over its row.
     let left = steps.count + (shareProblem != nil && !facts.sharing ? 1 : 0)
     return SetupState(

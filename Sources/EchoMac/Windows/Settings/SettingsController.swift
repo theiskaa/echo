@@ -229,7 +229,12 @@ final class SettingsController: NSObject, NSWindowDelegate {
       letHear(row, allows: allows)
     case .letUnlock(let row, let allows):
       letUnlock(row, allows: allows)
-    case .share, .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
+    case .share(let on):
+      handler.handle(event, from: .settings)
+      if on {
+        pairCode?.startOver()
+      }
+    case .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
       .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale, .openTailscale, .showInFinder,
       .openLoginItems:
       handler.handle(event, from: .settings)
@@ -335,6 +340,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       openAtLogin: handler.loginItem.isOn,
       openAtLoginFailed: handler.loginItem.failed,
       openAtLoginWaits: handler.loginItem.waits,
+      canLook: echo.canLook,
       problem: echo.problem,
       reopening: echo.reopening,
       handingOver: echo.handingOver,

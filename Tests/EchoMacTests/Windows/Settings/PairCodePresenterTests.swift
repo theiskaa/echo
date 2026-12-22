@@ -1,10 +1,11 @@
 import EchoLink
 import EchoTestSupport
-import EchoUI
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import EchoMac
+@testable import EchoUI
 
 @MainActor
 struct PairCodePresenterTests {
@@ -15,10 +16,20 @@ struct PairCodePresenterTests {
   private func state(
     _ session: PairCodeSession?,
     sharing: Bool = true,
+    problem: Problem? = nil,
+    reopening: String? = nil,
     request: PairingRequest? = nil,
     left: Duration = .seconds(52)
   ) -> PairCodeState? {
-    SettingsPresenter.pairCode(session, sharing: sharing, request: request, left: left, locale: english)
+    SettingsPresenter.pairCode(
+      session,
+      sharing: sharing,
+      problem: problem,
+      reopening: reopening,
+      request: request,
+      left: left,
+      locale: english
+    )
   }
 
   private func showing() -> PairCodeSession {
@@ -33,17 +44,19 @@ struct PairCodePresenterTests {
     #expect(state(showing())?.action == nil)
     #expect(state(PairCodeSession(leftOut: false, code: code))?.tile == .preparing)
     #expect(state(PairCodeSession())?.tile == .preparing)
+    #expect(state(PairCodeSession())?.line == PairCodeWords.preparing)
     #expect(state(nil) == nil)
   }
 
   @Test("the sheet offers Sound to a device that scanned the code, and Unlock only while it may control this Mac")
   func unlockOffered() {
-    let controls = SettingsPresenter.pairCode(showing(), sharing: true, request: scan, left: .seconds(52))
+    let controls = state(showing(), request: scan)
     #expect(controls?.request?.unlock?.title == ApprovalWords.unlock)
     #expect(controls?.request?.hear.isEnabled == true)
     let watches = SettingsPresenter.pairCode(
       showing(),
       sharing: true,
+      problem: nil,
       request: scan,
       choice: PromptChoice(control: false),
       left: .seconds(52)
@@ -111,7 +124,7 @@ struct PairCodePresenterTests {
     stopped.stopped = true
     #expect(state(stopped)?.tile == .empty)
     #expect(state(stopped)?.line == PairCodeWords.stopped)
-    #expect(state(stopped)?.action == RowAction(title: PairCodeWords.showAgain, event: .showPairCode))
+    #expect(state(stopped)?.action == RowAction(title: PairCodeWords.showNew, event: .showPairCode))
     let off = state(showing(), sharing: false)
     #expect(off?.tile == .empty)
     #expect(off?.line == PairCodeWords.sharingOff)
@@ -119,20 +132,69 @@ struct PairCodePresenterTests {
   }
 
   @Test(
-    "a sheet that couldn't be left out of the picture, or a Mac with nowhere to be dialled or full, shows no code and why"
+    "a sheet that couldn't be left out of the picture, or a Mac with nowhere to be dialled, says why and tries again"
   )
   func trouble() {
     var session = showing()
-    session.trouble = .inPicture
-    #expect(state(session)?.tile == .empty)
-    #expect(state(session)?.line == PairCodeWords.inPicture)
-    session.trouble = .nowhere
-    #expect(state(session)?.tile == .empty)
-    #expect(state(session)?.line == PairCodeWords.nowhere)
-    session.trouble = .full
-    #expect(state(session)?.tile == .empty)
-    #expect(state(session)?.line == LinkError.overfull.description)
-    #expect(state(session)?.action == RowAction(title: PairCodeWords.showAgain, event: .showPairCode))
+    for (trouble, line) in [
+      (PairCodeSession.Trouble.inPicture, PairCodeWords.inPicture), (.nowhere, PairCodeWords.nowhere),
+    ] {
+      session.trouble = trouble
+      #expect(state(session)?.tile == .empty)
+      #expect(state(session)?.line == line)
+      #expect(state(session)?.action == RowAction(title: SettingsWords.tryAgain, event: .showPairCode))
+    }
+  }
+
+  @Test("a step that brings a code back leaves Close where it is, so a second click on it never closes the sheet")
+  func closeStays() throws {
+    let height = { (state: PairCodeState?) in
+      NSHostingController(rootView: PairCodeSheet(state: try #require(state)) { _ in })
+        .sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity))
+        .height
+    }
+    var stopped = showing()
+    stopped.stopped = true
+    var inPicture = showing()
+    inPicture.trouble = .inPicture
+    var nowhere = showing()
+    nowhere.trouble = .nowhere
+    let waiting = try height(state(PairCodeSession()))
+    #expect(try height(state(showing())) == waiting)
+    #expect(try height(state(stopped)) == waiting)
+    #expect(try height(state(inPicture)) == waiting)
+    #expect(try height(state(nowhere)) == waiting)
+    #expect(try height(state(showing(), sharing: false)) == waiting)
+    #expect(try height(state(showing(), sharing: false, problem: .link(.cantListen))) == waiting)
+  }
+
+  @Test(
+    "sharing that couldn't start tries again, a Mac too full to share reopens, and no other problem is said here"
+  )
+  func cantShare() {
+    let cantListen = state(showing(), sharing: false, problem: .link(.cantListen))
+    #expect(cantListen?.line == SettingsWords.sharingCouldntStart)
+    #expect(cantListen?.action == RowAction(title: SettingsWords.tryAgain, event: .share(true)))
+    let unsaved = state(showing(), sharing: false, problem: .link(.pairedMacsUnsaved))
+    #expect(unsaved?.line == PairCodeWords.sharingOff)
+    var full = showing()
+    full.trouble = .full
+    for shown in [state(full), state(showing(), sharing: false, problem: .link(.overfull))] {
+      #expect(shown?.line == LinkError.overfull.description)
+      #expect(shown?.action == RowAction(title: SettingsWords.reopen, event: .reopen))
+    }
+  }
+
+  @Test("while Echo is about to open again the sheet says so, with nothing to press, whatever else is wrong")
+  func reopening() {
+    for shown in [
+      state(showing(), reopening: SettingsWords.reopening),
+      state(showing(), sharing: false, problem: .link(.overfull), reopening: SettingsWords.reopening),
+    ] {
+      #expect(shown?.tile == .preparing)
+      #expect(shown?.line == SettingsWords.reopening)
+      #expect(shown?.action == nil)
+    }
   }
 
   // Settings, made whole, with the sheet as `session` keeps it.

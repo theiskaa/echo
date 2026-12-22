@@ -29,6 +29,8 @@ struct SettingsFacts {
   var openAtLoginFailed = false
   /// Whether it is on but waits for approval in System Settings.
   var openAtLoginWaits = false
+  /// Whether Echo has this Mac's key, without which no code can be made.
+  var canLook = true
   /// What went wrong, if anything.
   var problem: Problem?
   /// Whether Echo is reopening.

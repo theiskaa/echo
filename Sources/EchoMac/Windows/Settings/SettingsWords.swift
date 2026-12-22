@@ -182,10 +182,10 @@ enum SettingsWords {
     comment: "Settings: opens Login Items in System Settings"
   )
   static let sharingCouldntStart = String(
-    localized: "Sharing couldn't start. Another copy of Echo may be open.",
-    comment: "Setup and Settings: under the share switch"
+    localized: "Sharing couldn't start. Quit other copies of Echo.",
+    comment: "Setup and Settings, under the share switch, and the pairing sheet, in one line; Try Again is beside it"
   )
-  static let tryAgain = String(localized: "Try Again", comment: "Setup and Settings: starts sharing again")
+  static let tryAgain = String(localized: "Try Again", comment: "Setup, Settings, pairing sheet: starts it again")
   static let forgetDetail = String(
     localized: "It has to ask again, and be allowed here, before it opens this Mac.",
     comment: "Settings: what forgetting a Mac does"

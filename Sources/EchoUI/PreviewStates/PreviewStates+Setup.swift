@@ -177,7 +177,7 @@
     }
 
     static let cantListen = WarningRowState(
-      text: "Sharing couldn't start. Another copy of Echo may be open.",
+      text: "Sharing couldn't start. Quit other copies of Echo.",
       action: RowAction(title: "Try Again", event: .share(true))
     )
 

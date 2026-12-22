@@ -73,6 +73,14 @@ final class PairCodeController {
     show(fromSheet: session?.isShown == true)
   }
 
+  /// The person turned sharing on, or tried it again, with the sheet's own button: a sheet that stopped, or couldn't
+  /// show a code, starts over with it. With no sheet up, nothing does.
+  func startOver() {
+    if session?.isShown == true {
+      ask()
+    }
+  }
+
   /// Allow, on the sheet, for the device that scanned a code and waits.
   func allow() {
     // The press is read while AppKit is still handling the click or key that ran the action, if one did.

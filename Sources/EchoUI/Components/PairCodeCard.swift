@@ -12,6 +12,7 @@ struct PairCodeCard: View {
         Image(systemName: "ipad")
       }
       .font(.system(size: PairCodeLayout.deviceGlyph, weight: .light))
+      .symbolRenderingMode(.monochrome)
       .foregroundStyle(.secondary)
       .accessibilityHidden(true)
       .padding(.top, Spacing.xs)
