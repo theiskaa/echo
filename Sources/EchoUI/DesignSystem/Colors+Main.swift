@@ -19,6 +19,9 @@ extension Colors {
     /// A group of rows or a card on ``listGround``: on the Mac, the card.
     static let listCard = card
   #endif
+  /// The ground of the list of Macs beside a visit on iOS: what the system's glass draws over ``page``, plain, so the
+  /// picture under the list never tints the Macs' names.
+  static let sidebar = adaptive(light: PlatformColor(hex: 0xE3E6ED), dark: PlatformColor(hex: 0x22262C))
   /// A card on a visit's page on iOS, such as the steps to do on the Mac: white on the page's light grey and a lift
   /// above its dark, where a list's card is the page's own colour.
   static let visitCard = adaptive(light: .white, dark: .white.withAlphaComponent(0.1))

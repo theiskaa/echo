@@ -13,8 +13,10 @@ public struct OpenNowState: Equatable, Sendable {
   public var status: String
   /// "Watching · this network", "Reconnecting", "Locked".
   public var line: String
-  /// "Show".
-  public var show: String
+  /// The visit's dot, as in its bar.
+  public var dot: ViewerDot
+  /// "Show"; nil beside the visit itself, which needs no showing (``HomeState/beside(_:adding:)``).
+  public var show: String?
   /// Whether a still of the visit's picture shows in the picture's place: not before its first picture, nor while a
   /// message stands in the picture's place, when the Mac's symbol stands there alone.
   public var showsPicture: Bool
@@ -25,6 +27,12 @@ public struct OpenNowState: Equatable, Sendable {
   /// What VoiceOver says its tap does: "Shows Studio."
   public var hint: String
 
+  /// The dot before the line: only where there is no Show, which leaves a phone's card no room for it and the whole
+  /// line.
+  public var lineDot: ViewerDot? {
+    show == nil ? dot : nil
+  }
+
   /// Creates the card.
   public init(
     heading: String,
@@ -33,7 +41,8 @@ public struct OpenNowState: Equatable, Sendable {
     symbol: String,
     status: String,
     line: String,
-    show: String,
+    dot: ViewerDot,
+    show: String?,
     showsPicture: Bool,
     isDimmed: Bool,
     spoken: String,
@@ -45,6 +54,7 @@ public struct OpenNowState: Equatable, Sendable {
     self.symbol = symbol
     self.status = status
     self.line = line
+    self.dot = dot
     self.show = show
     self.showsPicture = showsPicture
     self.isDimmed = isDimmed

@@ -57,6 +57,16 @@ struct HomeStateBesideTests {
     #expect(adding.nearby.isEmpty && adding.add == nil)
   }
 
+  @Test("beside the visit it is open to, a Mac's card has its dot and no Show, and beside any other page Show alone")
+  func openHere() {
+    let home = PreviewStates.homeOpen
+    #expect(home.beside(.picture, adding: false).openNow?.show == nil)
+    #expect(home.beside(.picture, adding: false).openNow?.lineDot == .live)
+    #expect(home.beside(.message(PreviewStates.lockedUnlock), adding: false).openNow?.show == nil)
+    let aside = home.beside(.mac(PreviewStates.mobilePage), adding: false)
+    #expect(aside.openNow?.show == "Show" && aside.openNow?.lineDot == nil)
+  }
+
   @Test("once a Mac is paired, the list is the same beside a Mac's page as alone")
   func paired() {
     let paired = PreviewStates.mobileHomeFound(paired: true).home

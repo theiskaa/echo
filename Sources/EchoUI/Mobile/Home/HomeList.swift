@@ -6,23 +6,25 @@ import SwiftUI
 /// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
 /// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
 /// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot, or on
-/// the page beside the list, which then only says what it will hold. In a
-/// low room one column wide, as on a phone held sideways, and in one the list outgrows, the scan button stands in the
-/// bar beside Settings instead, where it is over no Mac, and the two end where the cards do. In a wide list the card
-/// takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows, at any width,
-/// and a paired Mac's info button shows its page. One column wide the rows share a card and the home stands on the
-/// ground of a page of lists; with room for the list and the page each row stands alone, drawn chosen while its page
-/// shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a row or card lifting into
-/// it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details shows its page, and
-/// Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the list down looks for the
-/// Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list
-/// is, and the card is scrolled into it.
+/// the page beside the list, which then only says what it will hold. In a low room one column wide, as on a phone held
+/// sideways, and in one the list outgrows, the scan button stands in the bar beside Settings instead, where it is over
+/// no Mac, and the two end where the cards do. In a wide list the card takes the leading half and the other Macs the
+/// trailing half. A tap on a row does what its end shows, at any width, and a paired Mac's info button shows its page.
+/// One column wide the rows share a card and the home stands on the ground of a page of lists; with room for the list
+/// and the page each row stands alone, drawn chosen while its page shows beside, on the system's glass, or over a visit
+/// on a plain ground of its own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or
+/// card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details
+/// shows its page, and Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the
+/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it
+/// goes: while the list is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
   let chosen: SidebarItem?
   /// Whether the window is one column wide, the list alone in front of the pages.
   let oneColumn: Bool
+  /// Whether a visit stands beside the list, its picture partly under it.
+  let overVisit: Bool
   /// Whether the list is in sight.
   let inSight: Bool
   /// The still of the open visit's picture, for its card.
@@ -154,10 +156,8 @@ struct HomeList<Live: View>: View {
         .ignoresSafeArea(.keyboard)
     }
     .background {
-      if oneColumn {
-        Colors.listGround
-          .ignoresSafeArea()
-      }
+      ground
+        .ignoresSafeArea()
     }
     .forgetQuestion($forgetting, forget: home.menu.forget) { send(.settings($0)) }
     .onChange(of: inSight && home.openNow != nil && cardScrolledIn, initial: true) { _, cardInSight in
@@ -210,6 +210,15 @@ struct HomeList<Live: View>: View {
         }
       }
     }
+  }
+
+  // What the list stands on: the ground of a page of lists one column wide, a plain one over a visit, and the system's
+  // glass beside any other page.
+  private var ground: Color {
+    if oneColumn {
+      return Colors.listGround
+    }
+    return overVisit ? Colors.sidebar : .clear
   }
 
   // The card first: the Mac open here, or else the Mac opened last.
@@ -444,6 +453,7 @@ struct HomeList<Live: View>: View {
           home: PreviewStates.homeOpen,
           chosen: nil,
           oneColumn: true,
+          overVisit: false,
           inSight: true,
           live: PreviewStates.wallpaper
         ) { _ in }
@@ -458,6 +468,7 @@ struct HomeList<Live: View>: View {
         home: PreviewStates.home(PreviewStates.homeMacs),
         chosen: .mac("Office"),
         oneColumn: false,
+        overVisit: false,
         inSight: true,
         live: EmptyView()
       ) { _ in }

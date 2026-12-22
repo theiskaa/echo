@@ -169,7 +169,13 @@
     static func visiting(_ line: String, isDimmed: Bool = false, in state: MobileMainState) -> MobileMainState {
       var state = state
       state.selected = .mac("studio")
-      state.home = home(state.home, open: openNow(line, showsPicture: state.picture != nil, isDimmed: isDimmed))
+      let card = openNow(
+        line,
+        dot: state.bar?.dot ?? .live,
+        showsPicture: state.picture != nil,
+        isDimmed: isDimmed
+      )
+      state.home = home(state.home, open: card)
       return state
     }
 

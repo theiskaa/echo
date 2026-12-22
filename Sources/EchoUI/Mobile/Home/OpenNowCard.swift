@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The Mac a visit is open to, first on the home on iOS, one button that shows the visit again: the picture's place,
-/// its name, where the visit stands, and Show as a blue sign. The picture's place holds a small still of the visit's
-/// picture, which the front end gives, over the Mac's icon, which shows until there is a still and while the card
-/// says none shows; its size comes from the card's width alone. In a narrow card the visit's line keeps to its first
-/// half (``HomeLine``). Where text is at an accessibility size the three stand one under another.
+/// its name, where the visit stands, and Show as a blue sign, but beside the visit itself. The picture's place holds a
+/// small still of the visit's picture, which the front end gives, over the Mac's icon, which shows until there is a
+/// still and while the card says none shows; its size comes from the card's width alone. In a narrow card the visit's
+/// line keeps to its first half (``HomeLine``). Where text is at an accessibility size the three stand one under
+/// another.
 struct OpenNowCard<Live: View>: View {
   let card: OpenNowState
   /// The still of the visit's picture, which draws nothing while there is none.
@@ -23,17 +24,20 @@ struct OpenNowCard<Live: View>: View {
           Text(card.name)
             .font(Typography.headline)
             .lineLimit(2)
-          HomeLine(line: card.line, status: card.status)
+          HomeLine(line: card.line, status: card.status, dot: card.lineDot?.color)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        Button(card.show) {}
-          .buttonStyle(.capsule(.primary, .small))
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
+        if let show = card.show {
+          Button(show) {}
+            .buttonStyle(.capsule(.primary, .small))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
       }
       .padding(.horizontal, HomeLayout.cardInset)
       .padding(.vertical, HomeLayout.cardRise)
@@ -90,12 +94,22 @@ struct OpenNowCard<Live: View>: View {
 }
 
 #if DEBUG
-  #Preview("Watching, reconnecting and locked, light and dark") {
+  #Preview("Watching, reconnecting, locked and beside the visit, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.m) {
         OpenNowCard(card: PreviewStates.openNow("Watching · this network"), live: PreviewStates.wallpaper) {}
-        OpenNowCard(card: PreviewStates.openNow("Reconnecting", isDimmed: true), live: PreviewStates.wallpaper) {}
-        OpenNowCard(card: PreviewStates.openNow("Locked", showsPicture: false), live: PreviewStates.wallpaper) {}
+        OpenNowCard(
+          card: PreviewStates.openNow("Reconnecting", dot: .waiting, isDimmed: true),
+          live: PreviewStates.wallpaper
+        ) {}
+        OpenNowCard(
+          card: PreviewStates.openNow("Locked", dot: .waiting, showsPicture: false),
+          live: PreviewStates.wallpaper
+        ) {}
+        OpenNowCard(
+          card: PreviewStates.openNow("Watching · this network", show: nil),
+          live: PreviewStates.wallpaper
+        ) {}
       }
       .padding()
       .frame(width: PreviewStates.phoneWidth)

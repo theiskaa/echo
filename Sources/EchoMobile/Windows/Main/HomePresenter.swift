@@ -157,6 +157,7 @@ enum HomePresenter {
       symbol: visit.icon.symbol,
       status: chrome.status,
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
+      dot: chrome.dot,
       show: MacWords.show,
       showsPicture: HomeLive.picture(chrome) != nil,
       isDimmed: chrome.dimmed,

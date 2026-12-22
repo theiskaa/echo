@@ -79,6 +79,7 @@ struct HomePresenterTests {
     #expect(card.name == "Studio")
     #expect(card.heading == "Open now")
     #expect(card.show == "Show")
+    #expect(card.dot == .live)
     #expect(!shown.macs.contains { $0.id == studio.id })
   }
 

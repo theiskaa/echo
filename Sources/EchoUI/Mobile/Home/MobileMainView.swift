@@ -70,6 +70,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         home: state.listHome(oneColumn: oneColumn, lowRoom: lowRoom),
         chosen: state.chosenRow(oneColumn: oneColumn),
         oneColumn: oneColumn,
+        overVisit: !state.stage.isListPage,
         inSight: state.listInSight(oneColumn: oneColumn),
         live: live,
         send: send

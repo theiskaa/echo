@@ -197,7 +197,13 @@
 
     /// The card of Studio open here, saying where its visit stands, with a still of its picture unless a message
     /// stands in the picture's place.
-    static func openNow(_ line: String, showsPicture: Bool = true, isDimmed: Bool = false) -> OpenNowState {
+    static func openNow(
+      _ line: String,
+      dot: ViewerDot = .live,
+      show: String? = "Show",
+      showsPicture: Bool = true,
+      isDimmed: Bool = false
+    ) -> OpenNowState {
       OpenNowState(
         heading: "Open now",
         id: "studio",
@@ -205,7 +211,8 @@
         symbol: "macstudio",
         status: line.components(separatedBy: " · ")[0],
         line: line,
-        show: "Show",
+        dot: dot,
+        show: show,
         showsPicture: showsPicture,
         isDimmed: isDimmed,
         spoken: "Studio. \(spoken(line)).",
