@@ -160,7 +160,7 @@ enum SettingsWords {
   static let canWatch = String(localized: "Can watch", comment: "Settings: a remembered Mac")
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")
   static let needsApplications = String(
-    localized: "Echo needs to be in Applications for this.",
+    localized: "Quit Echo and move it to Applications for this.",
     comment: "Settings: Open at login couldn't change"
   )
   static let showInFinder = String(localized: "Show in Finder", comment: "Settings: shows Echo in Finder")

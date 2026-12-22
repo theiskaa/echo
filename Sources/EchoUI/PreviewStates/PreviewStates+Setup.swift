@@ -157,7 +157,7 @@
     )
 
     static let openAtLoginProblem = WarningRowState(
-      text: "Echo needs to be in Applications for this.",
+      text: "Quit Echo and move it to Applications for this.",
       action: RowAction(title: "Show in Finder", event: .showInFinder)
     )
 

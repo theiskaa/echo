@@ -8,14 +8,74 @@ enum OtherCopies {
   /// - Parameter bundle: The app bundle.
   /// - Returns: The copies.
   static func running(from bundle: URL) -> [NSRunningApplication] {
-    let copies = NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
-      .filter { has($0) && !$0.isTerminated }
+    let copies = running
     var paths: [pid_t: String] = [:]
     for copy in copies {
       paths[copy.processIdentifier] = RunningCopies.executable(of: copy.processIdentifier)
     }
     let inside = RunningCopies.inside(bundle.resolvingSymlinksInPath(), besides: getpid(), among: paths)
     return copies.filter { inside.contains($0.processIdentifier) }
+  }
+
+  /// The copy a launch gives way to: the first to have started of those running in this account, wherever they were
+  /// opened from.
+  ///
+  /// - Parameter opener: The process of the copy that opened this one in its place, if any did.
+  /// - Returns: The copy; nil when this one started first.
+  static func earlier(openedBy opener: pid_t?) -> EarlierCopy? {
+    let copies = running
+    var started: [pid_t: UInt64] = [:]
+    for pid in copies.map(\.processIdentifier) + [getpid()] {
+      started[pid] = RunningCopies.started(pid)
+    }
+    let first = first(of: started, besides: getpid(), openedBy: opener)
+    guard let copy = copies.first(where: { $0.processIdentifier == first }) else {
+      return nil
+    }
+    return EarlierCopy(
+      seen: GivingWay.Earlier(
+        pid: copy.processIdentifier,
+        unfinished: copy.bundleURL.flatMap { UpdateLaunch.isUnfinished(at: $0) ? $0 : nil }
+      ),
+      bringForward: { await bringForward(copy) },
+      ended: { await ended([copy]) }
+    )
+  }
+
+  /// The copy a launch gives way to, so that of copies opened together exactly one stays.
+  ///
+  /// - Parameters:
+  ///   - started: When each running copy started, this one's among them.
+  ///   - own: This process, which gives way to none when it started first.
+  ///   - opener: The copy that opened this one in its place, which quits.
+  /// - Returns: The first to have started; nil when that is this one.
+  nonisolated static func first(of started: [pid_t: UInt64], besides own: pid_t, openedBy opener: pid_t?) -> pid_t? {
+    let first = started.filter { $0.key != opener }
+      .min { ($0.value, $0.key) < ($1.value, $1.key) }
+    return first?.key == own ? nil : first?.key
+  }
+
+  /// Brings `copy` forward as opening Echo again does: macOS asks it for its window, which every version of Echo then
+  /// shows. When it has just quit, macOS opens another from its place, which gives way to this one as any does.
+  ///
+  /// - Parameter copy: The copy.
+  static func bringForward(_ copy: NSRunningApplication) async {
+    let options = NSWorkspace.OpenConfiguration()
+    // The copy running from there, never another in its stead, such as this one.
+    options.allowsRunningApplicationSubstitution = false
+    do {
+      if let app = copy.bundleURL,
+        try await NSWorkspace.shared.openApplication(at: app, configuration: options) == copy
+      {
+        return
+      }
+    } catch {
+      Log.updates.notice("The running copy couldn't be asked: \(error.localizedDescription, privacy: .public)")
+    }
+    // Both copies can run from one place, and macOS then may answer with this one: the other still comes forward, with
+    // the windows it has open.
+    NSApplication.shared.yieldActivation(to: copy)
+    copy.activate(from: .current)
   }
 
   /// Returns once each of `copies` has ended, or once cancelled: woken as each ends, never by asking again and again.
@@ -32,6 +92,12 @@ enum OtherCopies {
       for await _ in ends {}
       watch.invalidate()
     }
+  }
+
+  // Every copy of Echo but this one running in this account.
+  private static var running: [NSRunningApplication] {
+    NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
+      .filter { has($0) && !$0.isTerminated }
   }
 
   /// Whether a running app is a copy of Echo other than this one: the only apps an update waits for or stops.

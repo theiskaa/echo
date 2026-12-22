@@ -78,6 +78,19 @@ nonisolated enum RunningCopies {
     return paths
   }
 
+  /// When `pid` started, by the Mac's own count of time, which setting its clock doesn't move; nil when it can't be
+  /// read, as once it has ended.
+  static func started(_ pid: pid_t) -> UInt64? {
+    var usage = rusage_info_v0()
+    let result = withUnsafeMutablePointer(to: &usage) { usage in
+      // Unsafe: the kernel writes one struct of the version asked for, during this call.
+      unsafe usage.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+        unsafe proc_pid_rusage(pid, RUSAGE_INFO_V0, $0)
+      }
+    }
+    return result == 0 ? usage.ri_proc_start_abstime : nil
+  }
+
   /// The executable `pid` runs, as the kernel names it now; nil when it can't be read.
   static func executable(of pid: pid_t) -> String? {
     var path = [UInt8](repeating: 0, count: pathBytes)

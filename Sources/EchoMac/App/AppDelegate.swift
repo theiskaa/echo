@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     case .ordinary:
       handoff = nil
     case .handingOver(let registered):
+      // The copy before runs on until this one is ready.
       handoff = registered
     case .quit:
       NSApplication.shared.terminate(nil)
@@ -62,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     UpdateLaunch.begin(
       isAtLogin: { LoginLaunch.now },
-      recover: UpdateLaunch.isUnfinished(configuration) ? { await UpdateLaunch.recover(configuration) } : nil,
+      earlier: { handoff == nil ? OtherCopies.earlier(openedBy: configuration.openedBy) : nil },
+      recover: UpdateLaunch.isUnfinished(at: configuration.app) ? { await UpdateLaunch.recover(configuration) } : nil,
       start: { [self] atLogin, failure in
         start(configuration, handoff: handoff, atLogin: atLogin, recoveryFailure: failure)
       },
@@ -234,13 +236,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.note = note
     let posted = PostedInputGuard(opening: container.echo.opening) { note.show(at: $0) }
     self.posted = posted
-    // On while sharing, and until a service switched off has withdrawn its sessions' input, so no tagged event slips
-    // into Echo's windows as a session starts or ends; set again as each session starts, which makes a tap missing
-    // before.
+    // Armed again as each session starts, which makes a tap missing before.
     follow { [echo = container.echo] in
-      (echo.guarding, echo.host.viewer != nil)
-    } apply: { guarding, _ in
-      posted.set(guarding)
+      echo.host.viewer != nil
+    } apply: { _ in
+      posted.arm()
     }
   }
 

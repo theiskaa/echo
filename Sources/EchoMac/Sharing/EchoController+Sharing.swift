@@ -3,16 +3,6 @@ import EchoLink
 import EchoWire
 
 extension EchoController {
-  /// Whether Echo's own windows must drop posted input.
-  ///
-  /// - Parameters:
-  ///   - sharing: Whether this Mac is shared.
-  ///   - stopsUnderway: Services switched off whose sessions may still post until they end.
-  /// - Returns: Whether posted input is dropped.
-  static func guarding(sharing: Bool, stopsUnderway: Int) -> Bool {
-    sharing || stopsUnderway > 0
-  }
-
   /// Whether this copy shares as the person chose, so a copy an update opened may take over from the one before: not
   /// when their choices couldn't be read, nor when sharing is on and couldn't start, as without this Mac's key.
   var sharesAsChosen: Bool {

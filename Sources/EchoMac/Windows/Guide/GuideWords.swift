@@ -84,7 +84,7 @@ enum GuideWords {
   static let allSet = String(localized: "All set.", comment: "Permission guide: every permission is on")
   static let close = String(localized: "Close", comment: "Permission guide: closes it")
   static let moveFirst = String(
-    localized: "Move Echo to Applications first, then open it from there.",
+    localized: "Quit Echo, move it to Applications, then open it from there.",
     comment: "Permission guide: Echo runs from where macOS moves a downloaded app"
   )
 

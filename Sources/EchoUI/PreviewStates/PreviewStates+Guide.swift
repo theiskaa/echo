@@ -125,7 +125,10 @@
       hint: nil,
       status: .waiting("Waiting for you…"),
       close: "Close",
-      moveFirst: GuideMove(text: "Move Echo to Applications first, then open it from there.", action: "Show in Finder"),
+      moveFirst: GuideMove(
+        text: "Quit Echo, move it to Applications, then open it from there.",
+        action: "Show in Finder"
+      ),
       showsGhost: false
     )
 

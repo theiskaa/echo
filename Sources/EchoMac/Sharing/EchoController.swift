@@ -19,12 +19,6 @@ final class EchoController {
     lifetime.stopsUnderway
   }
 
-  /// Whether Echo's own windows must drop posted input: while sharing, and until every session of a service switched
-  /// off has withdrawn its input.
-  var guarding: Bool {
-    Self.guarding(sharing: sharing, stopsUnderway: stopsUnderway)
-  }
-
   /// The session this Mac shares, and the Mac asking for one, as the service last said.
   private(set) var host = HostState()
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.

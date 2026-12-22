@@ -3,17 +3,18 @@ import CoreGraphics
 import EchoHost
 import EchoLink
 
-/// While this Mac is shared, drops every event Echo posted for a viewer that reaches Echo's own windows, so a viewer
-/// can never click or type into them, such as to allow another Mac or to choose what new Macs may do. Off otherwise,
-/// so the person's own events are never looked at. Each click it drops is told, so Echo can say why nothing happened.
+/// Drops every event Echo posted for a viewer that reaches this copy's own windows, so a viewer can never click or type
+/// into them, such as to allow another Mac or to choose what new Macs may do. On for as long as the copy runs, whether
+/// or not it shares this Mac, as the viewer can be another copy's; the person's own events pass through as they are.
+/// Each click it drops is told, so Echo can say why nothing happened.
 ///
 /// One opening, ``DropOpening``: while a drop Echo began itself runs, its own one press into its drop panel's window,
 /// and the drags and release that carry the drag the panel starts, pass for at most a second.
 ///
 /// Two layers: a local monitor for events AppKit dispatches, and a tap on Echo's own process for the ones a menu, a
 /// pop-up or a held control reads in its own tracking loop, which no monitor sees. The tap needs Accessibility,
-/// which posting needs too: while the guard is on, every Accessibility change makes a missing or dead tap again, tried
-/// for a moment as trust can follow the notice, and so does each time the guard is set again.
+/// which posting needs too: every Accessibility change makes a missing or dead tap again, tried for a moment as trust
+/// can follow the notice, and each ``arm()`` makes a missing one.
 final class PostedInputGuard {
   nonisolated enum Decision: Equatable, Sendable {
     case pass
@@ -30,7 +31,7 @@ final class PostedInputGuard {
   private var tap: CFMachPort?
   private var source: CFRunLoopSource?
 
-  /// Creates the guard, off.
+  /// Creates the guard, on until it goes.
   ///
   /// - Parameters:
   ///   - opening: The one way posted events reach Echo: its own drop, while it runs.
@@ -38,55 +39,39 @@ final class PostedInputGuard {
   init(opening: DropOpening, clicked: @escaping (CGPoint) -> Void) {
     self.opening = opening
     self.clicked = clicked
-  }
-
-  isolated deinit {
-    set(false)
-  }
-
-  /// Starts or stops dropping them; set again while on, it makes the tap if it is still missing.
-  ///
-  /// - Parameter on: Whether this Mac is shared.
-  func set(_ on: Bool) {
-    if on {
-      if monitor == nil {
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .any) { [weak self, opening] event in
-          // AppKit names the window each event goes to, so here the drop's press must reach its panel's.
-          guard let quartz = event.cgEvent,
-            Self.decide(quartz.type, quartz, window: event.windowNumber, opening: opening) == .drop
-          else {
-            return event
-          }
-          self?.dropped(quartz.type, at: quartz.location)
-          return nil
-        }
+    monitor = NSEvent.addLocalMonitorForEvents(matching: .any) { [weak self, opening] event in
+      // AppKit names the window each event goes to, so here the drop's press must reach its panel's.
+      guard let quartz = event.cgEvent,
+        Self.decide(quartz.type, quartz, window: event.windowNumber, opening: opening) == .drop
+      else {
+        return event
       }
-      startTap()
-      awaitAccessibility()
-    } else {
-      if let monitor {
-        NSEvent.removeMonitor(monitor)
-      }
-      monitor = nil
-      stopTap()
-      stopAwaiting()
+      self?.dropped(quartz.type, at: quartz.location)
+      return nil
     }
-  }
-
-  // While the guard is on, Accessibility turned on, off and on again, which can be mid-session, makes the tap anew.
-  private func awaitAccessibility() {
-    guard accessibility == nil else {
-      return
-    }
+    // Accessibility turned on, off and on again, which can be mid-session, makes the tap anew.
     accessibility = DistributedNotificationCenter.default()
       .addObserver(forName: .accessibilityChanged, object: nil, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.rearm() }
       }
+    arm()
+  }
+
+  isolated deinit {
+    if let monitor {
+      NSEvent.removeMonitor(monitor)
+    }
+    if let accessibility {
+      DistributedNotificationCenter.default()
+        .removeObserver(accessibility)
+    }
+    rearming?.cancel()
+    stopTap()
   }
 
   private func rearm() {
     rearming?.cancel()
-    // Unstructured: a few tries a moment apart, cancelled when the guard goes off or the next change comes.
+    // Unstructured: a few tries a moment apart, cancelled when the guard goes or the next change comes.
     rearming = Task { [weak self] in
       for _ in 0..<AccessibilityNotice.tries {
         guard let self, !Task.isCancelled else {
@@ -95,23 +80,13 @@ final class PostedInputGuard {
         if let tap = self.tap, !CGEvent.tapIsEnabled(tap: tap) {
           self.stopTap()
         }
-        self.startTap()
+        self.arm()
         if self.tap != nil {
           return
         }
         try? await Task.sleep(for: AccessibilityNotice.every)
       }
     }
-  }
-
-  private func stopAwaiting() {
-    rearming?.cancel()
-    rearming = nil
-    if let accessibility {
-      DistributedNotificationCenter.default()
-        .removeObserver(accessibility)
-    }
-    accessibility = nil
   }
 
   /// What to do with an event on its way into Echo.
@@ -169,7 +144,8 @@ final class PostedInputGuard {
     }
   }
 
-  private func startTap() {
+  /// Makes the tap if it is still missing, once Accessibility is on.
+  func arm() {
     guard tap == nil else {
       return
     }
@@ -177,7 +153,8 @@ final class PostedInputGuard {
     // before the object goes.
     let me = unsafe Unmanaged.passUnretained(self)
       .toOpaque()
-    guard
+    // Accessibility is read first, as a tap asked for without it can bring up macOS's own prompt.
+    guard Permission.accessibility.isOn,
       let tap = unsafe CGEvent.tapCreateForPid(
         pid: ProcessInfo.processInfo.processIdentifier,
         place: .headInsertEventTap,

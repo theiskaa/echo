@@ -2,6 +2,12 @@ import AppKit
 
 /// Opens a new copy of Echo: to see a permission turned on, or to finish an update.
 enum Reopen {
+  /// What a copy that takes this one's place is opened with, so it doesn't give way to this one, still on its way out
+  /// (``OtherCopies/earlier(openedBy:)``).
+  nonisolated static var inThisPlace: [String] {
+    [Configuration.reopenArgument, String(getpid())]
+  }
+
   /// Opens the copy at `app` once this one has let go of what the new one needs, such as Echo's port, then quits.
   ///
   /// - Parameters:
@@ -18,7 +24,7 @@ enum Reopen {
       // Unstructured: the open runs to its end on its own; quitting, or carrying on, follows it.
       Task {
         do {
-          _ = try await open(app)
+          _ = try await open(app, arguments: inThisPlace)
           NSApplication.shared.terminate(nil)
         } catch {
           failed()
@@ -31,10 +37,10 @@ enum Reopen {
   ///
   /// - Parameters:
   ///   - app: Where Echo is.
-  ///   - arguments: What the new copy is opened with.
+  ///   - arguments: What the new copy is opened with, which says why it opens beside this one.
   /// - Returns: The new copy.
   /// - Throws: Why Launch Services couldn't open it, as when the person declined a prompt.
-  nonisolated static func open(_ app: URL, arguments: [String] = []) async throws -> NSRunningApplication {
+  nonisolated static func open(_ app: URL, arguments: [String]) async throws -> NSRunningApplication {
     let options = NSWorkspace.OpenConfiguration()
     options.createsNewApplicationInstance = true
     options.arguments = arguments
