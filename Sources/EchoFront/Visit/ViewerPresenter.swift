@@ -155,6 +155,7 @@ package enum ViewerPresenter {
       statsLines: []
     )
     state.between = facts.between
+    state.displayMenu = ViewerWords.displayMenu
     return state
   }
 

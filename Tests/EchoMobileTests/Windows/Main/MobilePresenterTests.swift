@@ -44,7 +44,7 @@ struct MobilePresenterTests {
     columns: MobileColumnsChoice = MobileColumnsChoice(),
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
-    windowItems: WindowItemsState = WindowItemsState(keys: "Show Keys", customize: "Customize Keys…"),
+    windowItems: WindowItemsState = WindowItemsState(keysMenu: "Keys", keys: "Show Keys", customize: "Customize Keys…"),
     lift: CGFloat = 0,
     last: LastInput? = nil,
     savingOpen: Bool = false,
@@ -59,6 +59,7 @@ struct MobilePresenterTests {
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+    actions: Bool = false,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -91,6 +92,7 @@ struct MobilePresenterTests {
         name: name,
         ownName: DeviceKind.iPad.defaultName,
         rowCards: rowCards,
+        actions: actions,
         picks: picks
       )
     )
@@ -232,7 +234,9 @@ struct MobilePresenterTests {
       selection: SelectionFacts(),
       visit: nil,
       picture: PictureFacts(),
-      overlays: OverlayFacts(windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…")),
+      overlays: OverlayFacts(
+        windowItems: WindowItemsState(keysMenu: "Keys", keys: "Show Keys", customize: "Customize Keys…")
+      ),
       preferences: PreferenceFacts(ownName: DeviceKind.iPhone.defaultName)
     )
     #expect(shown.front == .page)
@@ -731,6 +735,19 @@ struct MobilePresenterTests {
     let visiting = state([studio], chosen: chosen, visit: visit(.connected(watching)))
     #expect(visiting.windowItems?.keys == "Show Keys")
     #expect(state([studio], chosen: chosen).windowItems == nil)
+  }
+
+  @Test("Actions leaves the bar's menu while the page itself holds it, on the keys row or beside Take Control")
+  func actionsOnThePage() {
+    var items = WindowItemsState(keysMenu: "Keys", keys: "Hide Keys", customize: "Customize Keys…")
+    items.palette = "Actions"
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
+    let live = visit(.connected(watching), mode: .controlling)
+    #expect(state([studio], chosen: chosen, visit: live, keys: row, windowItems: items).windowItems?.menuPalette == nil)
+    #expect(state([studio], chosen: chosen, visit: live, windowItems: items).windowItems?.menuPalette == "Actions")
+    let watched = visit(.connected(watching))
+    let onBar = state([studio], chosen: chosen, visit: watched, windowItems: items, actions: true)
+    #expect(onBar.windowItems?.menuPalette == nil)
   }
 
   @Test("at 100% the picture has its whole room, and scrolls in it")

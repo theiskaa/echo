@@ -164,7 +164,9 @@
         answer(event)
       case .toggleKeys:
         state.keys = state.keys == nil ? keys : nil
-        state.windowItems?.keys = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+        let title = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+        let sends = state.picture?.chrome.mode == .controlling
+        state.windowItems = device.samples { PreviewStates.windowItems(keys: title, sends: sends) }
       case .closeGestures:
         state.gestures = nil
       case .scan(.open):

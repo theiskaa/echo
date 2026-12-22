@@ -5,7 +5,12 @@ import Testing
 
 struct PalettePresenterTests {
   private static let shortcut = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
-  private static let items = WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…", palette: "Actions")
+  private static let items = WindowItemsState(
+    keysMenu: "Keys",
+    keys: "Hide Keys",
+    customize: "Customize Keys…",
+    palette: "Actions"
+  )
   private static let needsControl: [PaletteAction] = [.sendFiles, .sendPhotos, .bringCopied, .toggleControl]
 
   @Test("with no visit only Send Files… and Send Photos… are listed under Files, greyed with the way to open a Mac")

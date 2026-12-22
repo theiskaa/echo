@@ -206,18 +206,21 @@ struct MobileMenuPresenterTests {
   }
 
   @Test("while the person controls a Mac, View offers the other way to point, and nothing while they only watch")
-  func otherWayToPoint() {
+  func otherWayToPoint() throws {
     let shown = visit(.connected(drawn))
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
+    let byTouch = try #require(menu(viewer: controlling, visit: shown, pointing: .touch).pointing)
+    #expect(byTouch.title == MobileMenuWords.useTrackpad)
+    #expect(byTouch.symbol == KeyRowSymbols.trackpadMode)
+    #expect(byTouch.now == PointingItemState.Way(title: MobileMenuWords.touch, symbol: KeyRowSymbols.touchMode))
+    #expect(byTouch.menu == MobileMenuWords.pointWith)
+    let byTrackpad = try #require(menu(viewer: controlling, visit: shown, pointing: .trackpad).pointing)
+    #expect(byTrackpad.title == MobileMenuWords.useTouch)
+    #expect(byTrackpad.symbol == KeyRowSymbols.touchMode)
     #expect(
-      menu(viewer: controlling, visit: shown, pointing: .touch).pointing
-        == PointingItemState(title: MobileMenuWords.useTrackpad, symbol: KeyRowSymbols.trackpadMode)
-    )
-    #expect(
-      menu(viewer: controlling, visit: shown, pointing: .trackpad).pointing
-        == PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.touchMode)
+      byTrackpad.now == PointingItemState.Way(title: MobileMenuWords.trackpad, symbol: KeyRowSymbols.trackpadMode)
     )
     #expect(menu(viewer: viewer, visit: shown, pointing: .touch).pointing == nil)
     #expect(menu(viewer: controlling, visit: visit(.ended(.stopped), ended: true), pointing: .touch).pointing == nil)

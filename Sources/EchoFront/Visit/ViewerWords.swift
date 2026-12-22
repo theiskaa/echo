@@ -4,6 +4,10 @@ import Foundation
 package enum ViewerWords {
   static let watch = String(localized: "Watch", comment: "Viewer: watch only")
   static let control = String(localized: "Control", comment: "Viewer: control the other Mac")
+  static let displayMenu = String(
+    localized: "Display",
+    comment: "Viewer: the menu of the other Mac's displays, the one shown said under it"
+  )
   static let stats = String(localized: "Stats", comment: "Viewer: shows the stats")
   static let fit = String(localized: "Fit", comment: "Viewer: the whole screen in the window")
   static let actual = String(localized: "100%", comment: "Viewer: one pixel there per pixel here")

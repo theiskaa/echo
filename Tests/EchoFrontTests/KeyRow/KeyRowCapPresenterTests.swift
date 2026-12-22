@@ -118,7 +118,9 @@ struct KeyRowCapPresenterTests {
     #expect(list.sections.map(\.title) == ["Favorites", "Commands", "Mac", "Moving", "Function Keys"])
     #expect(list.sections[0].keys.map(\.key) == KeyRowCatalog.standard.more)
     #expect(list.sections[1].keys.map(\.key) == KeyRowCommands.catalog.map(KeyRowKey.macCommand))
-    let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+    let mac: [KeyRowKey] = [
+      .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+    ]
     #expect(list.sections[2].keys.map(\.key) == mac)
     #expect(list.sections[3].keys.map(\.key) == [.forwardDelete, .home, .end, .pageUp, .pageDown])
     let functions = (1...12)

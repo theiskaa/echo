@@ -1,41 +1,45 @@
 #if DEBUG
   extension PreviewStates {
-    static let controlling = ViewerChromeState(
-      name: "Studio",
-      status: "Controlling",
-      screenLabel: "Studio's screen",
-      dot: .acting,
-      hasPicture: true,
-      mode: .controlling,
-      canControl: true,
-      watch: "Watch",
-      control: "Control",
-      stats: "Stats",
-      fit: "Fit",
-      actual: "100%",
-      scale: .fit,
-      modeLabel: "Watch or control",
-      watchHelp: "Watch  ⌘Esc",
-      controlHelp: "Control  ⌘Esc",
-      scaleLabel: "Picture size",
-      controlsMenu: "View",
-      fullScreen: "Full Screen",
-      fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
-      displays: ["Built-in Retina Display", "Studio Display"],
-      shownDisplayName: "Built-in Retina Display",
-      showsStats: true,
-      trailing: "Disconnect",
-      message: nil,
-      reconnecting: nil,
-      reconnectingDetail: nil,
-      note: nil,
-      controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ Esc", tail: "gives back"),
-      statsLines: [
-        ("Delay", "18ms · 31ms"), ("Frames", "60 fps"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
-        ("Round trip", "4ms"), ("Encode", "6ms"), ("Network", "5ms"), ("Decode", "2ms"), ("Draw", "8ms"),
-        ("Quality", "Sharp · 22"), ("Late", "0 in 5 s"),
-      ].map { StatsLine(label: $0, value: $1) }
-    )
+    static let controlling: ViewerChromeState = {
+      var chrome = ViewerChromeState(
+        name: "Studio",
+        status: "Controlling",
+        screenLabel: "Studio's screen",
+        dot: .acting,
+        hasPicture: true,
+        mode: .controlling,
+        canControl: true,
+        watch: "Watch",
+        control: "Control",
+        stats: "Stats",
+        fit: "Fit",
+        actual: "100%",
+        scale: .fit,
+        modeLabel: "Watch or control",
+        watchHelp: "Watch  ⌘Esc",
+        controlHelp: "Control  ⌘Esc",
+        scaleLabel: "Picture size",
+        controlsMenu: "View",
+        fullScreen: "Full Screen",
+        fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
+        displays: ["Built-in Retina Display", "Studio Display"],
+        shownDisplayName: "Built-in Retina Display",
+        showsStats: true,
+        trailing: "Disconnect",
+        message: nil,
+        reconnecting: nil,
+        reconnectingDetail: nil,
+        note: nil,
+        controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ Esc", tail: "gives back"),
+        statsLines: [
+          ("Delay", "18ms · 31ms"), ("Frames", "60 fps"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
+          ("Round trip", "4ms"), ("Encode", "6ms"), ("Network", "5ms"), ("Decode", "2ms"), ("Draw", "8ms"),
+          ("Quality", "Sharp · 22"), ("Late", "0 in 5 s"),
+        ].map { StatsLine(label: $0, value: $1) }
+      )
+      chrome.displayMenu = "Display"
+      return chrome
+    }()
 
     /// The stats a Mac shows while controlling Studio in Low Power Mode, their last lines saying why it saves and how
     /// much data the visit has used.

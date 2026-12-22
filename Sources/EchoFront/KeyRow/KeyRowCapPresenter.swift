@@ -136,7 +136,7 @@ package enum KeyRowCapPresenter {
 
   // The Mac's own keys the list of every key holds.
   private static let allKeysMac: [KeyRowKey] = [
-    .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+    .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
   ]
   // The keys that move through a document the list of every key holds.
   private static let allKeysMoving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]

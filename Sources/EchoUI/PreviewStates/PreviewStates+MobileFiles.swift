@@ -83,7 +83,7 @@
     private static func mobileFilesWindow(_ picture: MobilePictureState) -> MobileMainState {
       var state = mobileShowing(picture)
       state.keys = keyRow
-      state.windowItems?.keys = hideKeys
+      state.windowItems = windowItems(keys: hideKeys, sends: true)
       return state
     }
 

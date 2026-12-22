@@ -1,7 +1,10 @@
-/// What the window adds after a visit's controls in the bar's View menu, as the menu bar holds them where there is
-/// one: Show Keys or Hide Keys and Customize Keys, and, on a device with no menu bar, Show Keyboard or Hide Keyboard
-/// and the Mac's own items. One column wide they close the menu the controls fold into.
+/// What the window adds after a visit's controls in the bar's View menu, as the menu bar holds them where there is one:
+/// the way to point, and, in a menu of their own, Show Keys or Hide Keys and Customize Keys; and, on a device with no
+/// menu bar, Show Keyboard or Hide Keyboard among them, and the Mac's own items where nothing else on the page has
+/// them. One column wide they close the menu the controls fold into.
 public struct WindowItemsState: Equatable, Sendable {
+  /// "Keys", the menu that holds what is done with the keys row and the keyboard.
+  public var keysMenu: String
   /// "Show Keys", or "Hide Keys" while the person's choice shows the keys row.
   public var keys: String
   /// "Customize Keys…".
@@ -11,22 +14,26 @@ public struct WindowItemsState: Equatable, Sendable {
   public var keyboard: String?
   /// Whether Echo's keyboard is up, which Hide Keyboard puts away.
   public var keyboardUp: Bool
-  /// Use Trackpad or Use Touch, how fingers point on this Mac from now on, while controlling; nil otherwise.
+  /// How fingers point on this Mac from now on, while controlling; nil otherwise.
   public var pointing: PointingItemState?
-  /// The Mac's own items, in a menu named for it; nil while the menu bar holds them.
+  /// The Mac's own items, in a menu named for it; nil while the menu bar or the keys row's All Keys holds them, and
+  /// while none applies.
   public var mac: MacItemsState?
   /// Whether they stand in a View menu of their own after the controls while the window is two columns wide, as on a
   /// device with no menu bar to hold them.
   public var ownMenu: Bool
-  /// "Actions", the item that opens the command palette, first in the menu the controls fold into and in the rail's
-  /// name's menu; nil for none.
+  /// "Actions", which opens the command palette: the bar's button where it has the room, and otherwise an item first in
+  /// the menu the controls fold into and in the rail's name's menu; nil for none.
   public var palette: String?
+  /// Whether Actions stands in the menu too: not while the page holds it under the thumb, as the keys row does.
+  public var paletteInMenu = true
   /// "Back", the way back to the list, where the window's own items stand beside a picture in place of the system's
   /// bar, which holds it otherwise; nil for none.
   public var back: String?
 
   /// Creates the state.
   public init(
+    keysMenu: String,
     keys: String,
     customize: String,
     keyboard: String? = nil,
@@ -37,6 +44,7 @@ public struct WindowItemsState: Equatable, Sendable {
     palette: String? = nil,
     back: String? = nil
   ) {
+    self.keysMenu = keysMenu
     self.keys = keys
     self.customize = customize
     self.keyboard = keyboard

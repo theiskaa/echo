@@ -59,6 +59,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var fullScreenSymbol: String
   /// The other Mac's displays by name, when it has more than one.
   public var displays: [String]
+  /// "Display", the menu of them where the controls fold into one.
+  public var displayMenu = ""
   /// The shown display's name, when there is a choice.
   public var shownDisplayName: String?
   /// Which of `displays` shows, by place, as two displays may share a name.

@@ -155,6 +155,7 @@ enum MobilePresenter {
     } else {
       stage = .ground
     }
+    let shownPicture = visit.map { MobilePicturePresenter.state($0, facts: picture, preferences: preferences) }
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
@@ -176,7 +177,7 @@ enum MobilePresenter {
       selected: selected,
       stage: stage,
       bar: bar,
-      picture: visit.map { MobilePicturePresenter.state($0, facts: picture, preferences: preferences) },
+      picture: shownPicture,
       isOnStage: isOnStage,
       // With no key the home has nothing to list, so the page that says why is the one in front.
       front: hasKey ? selection.front : .page,
@@ -184,7 +185,13 @@ enum MobilePresenter {
       settings: overlays.settings,
       keys: stage == .picture ? overlays.keys : nil,
       strip: stage == .picture ? overlays.strip : nil,
-      windowItems: visit == nil ? nil : overlays.windowItems,
+      windowItems: visit == nil
+        ? nil
+        : WindowItems.beside(
+          overlays.windowItems,
+          keys: stage == .picture ? overlays.keys : nil,
+          watching: shownPicture?.watching
+        ),
       gestures: overlays.gestures,
       savingCard: overlays.savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
       scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,

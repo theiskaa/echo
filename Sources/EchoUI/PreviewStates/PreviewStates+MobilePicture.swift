@@ -117,6 +117,9 @@
         state.picture?.watching = watchingBar
       }
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
+      if state.picture?.watching?.actions != nil {
+        state.windowItems?.paletteInMenu = false
+      }
       let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed
       let line = steady ? "\(picture.chrome.status) · this network" : picture.chrome.status
       return visiting(line, isDimmed: picture.chrome.dimmed, in: state)
@@ -131,23 +134,33 @@
       keyboardUp: Bool = false,
       sends: Bool
     ) -> WindowItemsState {
-      // While controlling, the way to point switches to the other of the device's own.
-      let other =
-        SampleDevice.current.trackpad
-        ? PointingItemState(title: "Use Touch", symbol: KeyRowSymbols.touchMode)
-        : PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
+      // While controlling, how fingers point, as the device has it.
+      let trackpad = PointingItemState.Way(title: "Trackpad", symbol: KeyRowSymbols.trackpadMode)
+      let touch = PointingItemState.Way(title: "Touch", symbol: KeyRowSymbols.touchMode)
+      let pointing = PointingItemState(
+        title: SampleDevice.current.trackpad ? "Use Touch" : "Use Trackpad",
+        menu: "Point With",
+        trackpad: trackpad,
+        touch: touch,
+        isTrackpad: SampleDevice.current.trackpad
+      )
       let ownMenu = !SampleDevice.current.menuBar
-      return WindowItemsState(
+      // The keys row, while it shows, holds the Mac's keys in All Keys, and on an iPhone Actions.
+      let rowShows = keys == hideKeys
+      var items = WindowItemsState(
+        keysMenu: "Keys",
         keys: keys,
         customize: customizeKeys,
         keyboard: ownMenu ? keyboard : nil,
         keyboardUp: ownMenu && keyboardUp,
-        pointing: sends ? other : nil,
-        mac: ownMenu ? macItems(sends: sends) : nil,
+        pointing: sends ? pointing : nil,
+        mac: ownMenu && sends && !rowShows ? macItems(sends: true) : nil,
         ownMenu: ownMenu,
         palette: "Actions",
         back: "Back"
       )
+      items.paletteInMenu = !(rowShows && SampleDevice.current.actionsKey)
+      return items
     }
 
     /// Studio's picture while the person watches it, the watching bar at its room's foot.
@@ -191,7 +204,7 @@
     static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileControlled, lift: lift))
       state.keys = row
-      state.windowItems?.keys = hideKeys
+      state.windowItems = windowItems(keys: hideKeys, sends: true)
       return state
     }
 

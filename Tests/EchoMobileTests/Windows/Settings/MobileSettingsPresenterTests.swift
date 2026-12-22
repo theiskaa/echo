@@ -112,7 +112,7 @@ struct MobileSettingsPresenterTests {
         "Trackpad: slide to move a pointer, tap to click.",
         "Touch: tap what you want to click.",
         "Automatically: Trackpad on this iPhone.",
-        "Use Trackpad or Use Touch in the View menu sets it for one Mac.",
+        "The View menu can set it for one Mac.",
       ]
     )
     let iPad = settings(here: .iPad).touch.pointingFootnote

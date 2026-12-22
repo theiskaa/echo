@@ -75,7 +75,7 @@ struct StageRail: View {
   // window's items, the sound among them.
   private var name: some View {
     Menu {
-      PaletteMenuItem(title: items?.palette) { send(.openPalette) }
+      PaletteMenuItem(title: items?.menuPalette) { send(.openPalette) }
       if let controls = bar.controls {
         ControlsMenuItems(state: controls, modes: false) { send(.main($0)) }
       }

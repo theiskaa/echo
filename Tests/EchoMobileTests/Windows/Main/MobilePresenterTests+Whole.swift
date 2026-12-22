@@ -32,7 +32,7 @@ extension MobilePresenterTests {
 
   // The window's items in the bar's View menu.
   private var items: WindowItemsState {
-    WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…")
+    WindowItemsState(keysMenu: "Keys", keys: "Hide Keys", customize: "Customize Keys…")
   }
 
   // Settings as open over the window.

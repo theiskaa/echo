@@ -132,6 +132,7 @@ struct ViewerPresenterTests {
     let state = ChromeFacts.chrome(.connected(two))
     #expect(state.displays == ["Built-in Retina Display", "Studio"])
     #expect(state.shownDisplayName == "Studio")
+    #expect(state.displayMenu == "Display")
     #expect(state.displayIDs == [DisplayInfo.builtIn.id, studio.id])
     var unnamed = two
     unnamed.displays[1].name = ""

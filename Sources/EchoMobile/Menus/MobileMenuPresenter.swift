@@ -50,10 +50,7 @@ nonisolated enum MobileMenuPresenter {
     state.keysOn = true
     state.keyboardTitle = keyboard
     if viewer?.controlling == true, let pointing {
-      state.pointing =
-        pointing == .touch
-        ? PointingItemState(title: MobileMenuWords.useTrackpad, symbol: KeyRowSymbols.trackpadMode)
-        : PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.touchMode)
+      state.pointing = Self.pointing(pointing)
     }
     let chrome = visit.chrome
     state.mac = MobileMacMenu(
@@ -72,6 +69,25 @@ nonisolated enum MobileMenuPresenter {
       leave: leave
     )
     return state
+  }
+
+  /// How fingers point on the Mac, and the other way to.
+  ///
+  /// - Parameter mode: The way fingers point now.
+  /// - Returns: The menu bar's item that switches it, and the bar's menu of the two.
+  static func pointing(_ mode: TouchMode) -> PointingItemState {
+    let isTrackpad =
+      switch mode {
+      case .touch: false
+      case .trackpad: true
+      }
+    return PointingItemState(
+      title: isTrackpad ? MobileMenuWords.useTouch : MobileMenuWords.useTrackpad,
+      menu: MobileMenuWords.pointWith,
+      trackpad: PointingItemState.Way(title: MobileMenuWords.trackpad, symbol: KeyRowSymbols.trackpadMode),
+      touch: PointingItemState.Way(title: MobileMenuWords.touch, symbol: KeyRowSymbols.touchMode),
+      isTrackpad: isTrackpad
+    )
   }
 
   /// Show Keys, or Hide Keys while the person's choice shows the keys row: in the menu bar and in the bar's folded

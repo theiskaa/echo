@@ -227,7 +227,9 @@
     /// The list of every key, as All Keys opens it.
     static var allKeys: AllKeysState {
       let row = keyRow
-      let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+      let mac: [KeyRowKey] = [
+        .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+      ]
       let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
       let functions = (1...12)
         .map(KeyRowKey.function)

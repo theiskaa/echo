@@ -78,7 +78,7 @@ nonisolated enum GestureWords {
       sideways, the picture works like the pad; on an upright iPad, a touch on the picture puts the pointer there
       """,
     comment: """
-      Help › Gestures: how one finger points in Trackpad mode, which the View menu's Use Trackpad picks; the picture \
+      Help › Gestures: how one finger points in Trackpad mode, which the View menu picks; the picture \
       is part of the pad on a phone and on an iPad held sideways, and places the pointer on an upright iPad
       """
   )

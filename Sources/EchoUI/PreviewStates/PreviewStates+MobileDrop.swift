@@ -13,7 +13,7 @@
       watched.note = "Take control to drop files there."
       var dropping = mobileShowing(MobilePictureState(shape: displayShape, chrome: controlled))
       dropping.keys = keyRow
-      dropping.windowItems?.keys = hideKeys
+      dropping.windowItems = windowItems(keys: hideKeys, sends: true)
       let refused = mobileShowing(MobilePictureState(shape: displayShape, chrome: watched))
       return [
         PreviewSample(name: "drop-controlling", state: dropping),
