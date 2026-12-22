@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// Settings' first page on iOS: this device's card, the Mac's own from the top of its Settings, with Edit…, which opens
-/// the editor of its name by the card, as a Mac's page opens a Mac's; then a row for each section in its group, with
-/// the section's icon in its colour, its name and where it stands, each opening the section's page; and the button
-/// that closes Settings in the bar.
+/// Settings' first page on iOS: this device's name, changed where it stands (``DeviceNameRow``), with who sees it under
+/// it; then a row for each section in its group, with the section's icon in its colour, its name and where it stands,
+/// each opening the section's page; and the button that closes Settings in the bar.
 struct MobileSettingsHome: View {
   let state: MobileSettingsState
   let send: (SettingsSheetEvent) -> Void
 
   var body: some View {
     SheetPage(title: state.title) {
-      FormGroup(look: .sheet) {
-        DeviceSummaryCard(summary: state.device, inset: FormLook.sheet.rowInset) { send(.deviceName) }
+      FormGroup(footnote: state.device.footnote, look: .sheet) {
+        DeviceNameRow(
+          state: state.device,
+          begin: { send(.deviceName) },
+          change: { send(.settings(.editor(.name($0)))) },
+          end: { send(.settings(.editor($0 ? .save : .cancel))) }
+        )
       }
-      .macEditor(state.deviceEditor, for: .thisMac, at: .onRow, arrowEdge: .top) { send(.settings(.editor($0))) }
       ForEach(state.sections, id: \.first?.section) { group in
         FormGroup(look: .sheet, rowsLead: .icon) {
           ForEach(group) { row in

@@ -253,8 +253,20 @@ enum MobileSettingsWords {
   )
   static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
 
-  static func thisDevice(_ here: Here) -> String {
-    here.inHand.namedFirst
+  static let clearName = String(
+    localized: "Clear",
+    comment: "Settings: what VoiceOver reads for the button that empties the field of this device's name"
+  )
+
+  /// Under this device's name: who sees it, and what an empty field means.
+  ///
+  /// - Parameter own: The device's own name, "iPhone" or "iPad".
+  /// - Returns: The line.
+  static func nameFootnote(_ own: String) -> String {
+    String(
+      localized: "Your Macs see this name. Clear it to go back to \(own).",
+      comment: "Settings: under the field of this device's name, with the device's own name, iPhone or iPad"
+    )
   }
 
   /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen

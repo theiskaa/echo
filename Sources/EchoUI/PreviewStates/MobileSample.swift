@@ -151,16 +151,17 @@
         let editing = device.samples { PreviewStates.mobileSettingsDeviceEditing }
         state.settings = state.settings ?? settings
         state.settings?.device = editing.device
-        state.settings?.deviceEditor = editing.deviceEditor
         state.settings?.closesOnEscape = false
       case .closeSettings:
         state.settings = nil
       case .settingsPath(let path):
         state.settings?.path = path
+      case .settings(.editor(.name(let name))) where state.settings?.device.isEditing == true:
+        state.settings?.device.name = name
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
         state.home.editor = nil
         state.settings?.macs.editor = nil
-        state.settings?.deviceEditor = nil
+        state.settings?.device.isEditing = false
         state.settings?.closesOnEscape = true
       case .keys(let event):
         answer(event)

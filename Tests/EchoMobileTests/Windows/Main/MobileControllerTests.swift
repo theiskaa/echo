@@ -1331,16 +1331,17 @@ struct MobileControllerTests {
     #expect(controller.state.stage == .ground)
   }
 
-  @Test("Change opens Settings on its first page with the editor of this device's name by its card")
-  func changeOpensTheDeviceEditor() async throws {
+  @Test("Change opens Settings on its first page with this device's name being changed, its words still in the field")
+  func changeStartsOnTheName() async throws {
     let controller = try await controller()
     controller.send(.deviceName)
     #expect(controller.state.settings?.path == [])
-    #expect(controller.state.settings?.deviceEditor?.shows(.thisMac, at: .onRow) == true)
+    #expect(controller.state.settings?.device.isEditing == true)
     #expect(controller.state.settings?.device.name == "iPad")
+    #expect(controller.state.settings?.closesOnEscape == false)
   }
 
-  @Test("this device's name typed in its editor shows on its card as it is typed, and Save keeps it as its name")
+  @Test("this device's name shows as it is typed where it stands, and is kept as its name when the change ends")
   func deviceNameSaved() async throws {
     let controller = try await controller()
     controller.send(.openSettings)
@@ -1348,13 +1349,15 @@ struct MobileControllerTests {
     controller.send(.settings(.editor(.name("Maya's iPad"))))
     #expect(controller.state.settings?.device.name == "Maya's iPad")
     controller.send(.settings(.editor(.save)))
-    #expect(controller.state.settings?.deviceEditor == nil)
+    #expect(controller.state.settings?.device.isEditing == false)
     #expect(MobilePreferences(choices, kind: .iPad).name == "Maya's iPad")
+    #expect(controller.state.settings?.device.name == "Maya's iPad")
+    controller.send(.deviceName)
     #expect(controller.state.settings?.device.name == "Maya's iPad")
   }
 
-  @Test("Cancel in this device's editor puts its name back, and Reset gives back its own")
-  func deviceNameCancelAndReset() async throws {
+  @Test("Esc puts this device's name back, and a name cleared or left as iPad is no name of the person's")
+  func deviceNameCancelAndClear() async throws {
     let controller = try await controller()
     controller.send(.deviceName)
     controller.send(.settings(.editor(.name("Desk"))))
@@ -1364,11 +1367,56 @@ struct MobileControllerTests {
     controller.send(.deviceName)
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.settings(.editor(.save)))
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Desk")
     controller.send(.deviceName)
-    controller.send(.settings(.editor(.reset)))
+    controller.send(.settings(.editor(.name(""))))
+    #expect(controller.state.settings?.device.name.isEmpty == true)
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.settings?.device.name == "iPad")
     #expect(MobilePreferences(choices, kind: .iPad).name == nil)
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.save)))
+    #expect(MobilePreferences(choices, kind: .iPad).name == nil)
+  }
+
+  @Test("closing Settings while this device's name is changed keeps what was typed")
+  func deviceNameKeptOnClose() async throws {
+    let controller = try await controller()
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.closeSettings)
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Desk")
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.device.isEditing == false)
+    #expect(controller.state.settings?.device.name == "Desk")
+  }
+
+  @Test("this device's name asked for again while it is changed keeps what was typed in the field")
+  func deviceNameAskedTwice() async throws {
+    let controller = try await controller()
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.deviceName)
+    #expect(controller.state.settings?.device.name == "Desk")
+    #expect(controller.state.settings?.device.isEditing == true)
+    controller.send(.settings(.editor(.save)))
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Desk")
+  }
+
+  @Test("a page opening over the first, or Echo going to the background, keeps this device's name as typed")
+  func deviceNameKeptOutOfSight() async throws {
+    let controller = try await controller()
+    controller.send(.deviceName)
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settingsPath([.section(.keyboard)]))
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Desk")
+    #expect(controller.state.settings?.device.isEditing == false)
+    controller.send(.deviceName)
+    #expect(controller.state.settings?.path == [])
+    controller.send(.settings(.editor(.name("Shelf"))))
+    controller.enter(.background)
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Shelf")
+    #expect(controller.state.settings?.device.isEditing == false)
   }
 
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")

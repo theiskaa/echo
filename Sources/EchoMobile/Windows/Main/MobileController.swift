@@ -412,6 +412,8 @@ final class MobileController {
     stage?.enter(phase)
     if phase == .background {
       search.stop()
+      // A name in the field has no Save to press, so it is kept before the system may end Echo.
+      keepLook(settings.keepDeviceName())
     }
     if isActive {
       #if DEBUG
@@ -750,22 +752,32 @@ final class MobileController {
   }
 
   // The pages open in Settings now. Leaving the control shortcut's page lets go of a shortcut being recorded there, so
-  // the keys typed after are the page's in front.
+  // the keys typed after are the page's in front; and a page opening over the first keeps this device's name as it
+  // shows, as its field is out of sight.
   private func openPages(_ path: [MobileSettingsPage]) {
+    if !path.isEmpty {
+      keepLook(settings.keepDeviceName())
+    }
     settings.show(path)
     if !settings.showsControlShortcut {
       recorder.stop()
     }
   }
 
-  // Starts changing this device's name by its card on Settings' first page, opening Settings there first if it was
-  // closed.
+  // Starts changing this device's name where it stands on Settings' first page, opening Settings there first if it
+  // was closed or on another page. The draft begins as the name shown, the device's own where the person chose none,
+  // so the field keeps its words as it takes the keyboard; left as the device's own, or empty, it is no name of the
+  // person's. Asked again while the name is changed, it leaves what was typed.
   private func editDevice() {
+    guard !settings.namesThisDevice else {
+      return
+    }
     if !settings.isOpen {
       keepLook(settings.open())
     }
-    let own = MacLook(name: preferences.looks.thisDevice.name)
-    keepLook(settings.edit(MacEdit(.thisDevice, place: .onRow, own: kind.defaultName, look: own)))
+    openPages([])
+    let shown = MacLook(name: preferences.shownName)
+    keepLook(settings.edit(MacEdit(.thisDevice, place: .onRow, own: kind.defaultName, look: shown)))
   }
 
   // Starts changing a paired Mac's name and icon on its page in Settings.

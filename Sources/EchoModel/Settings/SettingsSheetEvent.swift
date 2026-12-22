@@ -8,7 +8,7 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case addMac
   /// Opens the editor of a paired Mac's name and icon, from its page, by its row's id.
   case editMac(String)
-  /// Opens the editor of this device's name by its card on the first page, from Edit… there.
+  /// Starts changing this device's name where it stands on the first page, as its field takes the keyboard.
   case deviceName
   /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice,
   /// and the control shortcut's card.

@@ -83,15 +83,16 @@ struct MobileSampleTests {
     #expect(macs.state.settings == own)
   }
 
-  @Test("changing this device's name opens Settings with its editor by the card, and Save or Cancel closes the editor")
+  @Test("changing this device's name opens Settings with the name being changed, and ending the change leaves it open")
   func deviceName() throws {
     var add = try sample("add-found")
     add.answer(.deviceName)
     #expect(add.state.settings?.path == [])
-    #expect(add.state.settings?.deviceEditor?.shows(.thisMac, at: .onRow) == true)
-    #expect(add.state.settings?.deviceEditor?.choices.isEmpty == true)
+    #expect(add.state.settings?.device.isEditing == true)
+    add.answer(.settings(.editor(.name("Desk"))))
+    #expect(add.state.settings?.device.name == "Desk")
     add.answer(.settings(.editor(.cancel)))
-    #expect(add.state.settings?.deviceEditor == nil)
+    #expect(add.state.settings?.device.isEditing == false)
     #expect(add.state.settings != nil)
   }
 

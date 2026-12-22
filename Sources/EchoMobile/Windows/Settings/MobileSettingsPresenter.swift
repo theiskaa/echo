@@ -86,14 +86,7 @@ enum MobileSettingsPresenter {
           )
         }
       },
-      device: DeviceSummary(
-        name: looks.thisDevice.shownName(own: ownName),
-        symbol: (here.ownIcon ?? looks.thisDevice.shownIcon(own: ownName)).symbol,
-        status: MobileSettingsWords.thisDevice(here),
-        isLive: nil,
-        edit: MacEditorWords.edit
-      ),
-      deviceEditor: deviceEditor(editing, here: here),
+      device: device(looks.thisDevice, ownName: ownName, editing: editing, here: here),
       macs: MobileMacsSettingsState(
         list: MacListState(
           title: MobileSettingsWords.pairedMacs,
@@ -171,12 +164,19 @@ enum MobileSettingsPresenter {
     }
   }
 
-  // The editor of this device's name by its card, while it is changed there.
-  private static func deviceEditor(_ edit: MacEdit?, here: Here) -> MacEditorState? {
-    guard let edit, edit.mac == .thisDevice else {
-      return nil
-    }
-    return MacEditorPresenter.state(edit, target: .thisMac, here: here)
+  // This device's name at the top of the first page: as the Macs see it, or, while it is changed, as typed so far,
+  // which may be nothing.
+  private static func device(_ look: MacLook, ownName: String, editing: MacEdit?, here: Here) -> DeviceNameState {
+    let typed = editing.flatMap { $0.mac == .thisDevice ? $0.name : nil }
+    return DeviceNameState(
+      symbol: (here.ownIcon ?? look.shownIcon(own: ownName)).symbol,
+      name: typed ?? look.shownName(own: ownName),
+      own: ownName,
+      label: MacEditorWords.name,
+      isEditing: typed != nil,
+      clear: MobileSettingsWords.clearName,
+      footnote: MobileSettingsWords.nameFootnote(ownName)
+    )
   }
 
   // The editor of a paired Mac's name and icon on its page, while the Mac is changed there and is still paired.

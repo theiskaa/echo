@@ -31,32 +31,40 @@ struct MobileSettingsPresenterTests {
     #expect(titles == ["Macs", "Picture", "Keyboard", "Touch", "About"])
   }
 
-  @Test("this iPad's card heads the first page with its name as the Macs see it, iPad until one is chosen, and Edit…")
-  func deviceCard() {
+  @Test("this iPad's name heads the first page as the Macs see it, iPad until one is chosen, with who sees it under it")
+  func deviceName() {
     let own = settings().device
     #expect(own.name == "iPad")
+    #expect(own.own == "iPad")
     #expect(own.symbol == MacIcon.iPad.symbol)
-    #expect(own.status == "This iPad")
-    #expect(own.isLive == nil)
-    #expect(own.edit == "Edit…")
+    #expect(own.label == "Name")
+    #expect(own.clear == "Clear")
+    #expect(own.footnote == "Your Macs see this name. Clear it to go back to iPad.")
+    #expect(!own.isEditing)
     #expect(settings(name: "Maya's iPad").device.name == "Maya's iPad")
   }
 
-  @Test("this iPad's name being changed shows on its card and opens its editor there, and no Mac's editor")
-  func deviceEditor() throws {
-    let draft = MacEdit(.thisDevice, place: .onRow, own: "iPad", look: MacLook(name: "Desk"))
-    var looks = MacLooks()
-    looks.thisDevice = draft.look
-    let state = settings(looks: looks, editing: draft)
-    let editor = try #require(state.deviceEditor)
-    #expect(editor.shows(.thisMac, at: .onRow))
-    #expect(editor.name == "Desk")
-    #expect(editor.icon == .iPad)
-    #expect(editor.choices.isEmpty)
+  @Test("this iPad's name being changed shows as typed, empty too, and opens no Mac's editor")
+  func deviceNameChanging() {
+    var draft = MacEdit(.thisDevice, place: .onRow, own: "iPad", look: MacLook(name: "Desk"))
+    let state = settings(editing: draft)
     #expect(state.device.name == "Desk")
+    #expect(state.device.isEditing)
     #expect(state.macs.editor == nil)
     #expect(!state.closesOnEscape)
-    #expect(settings().deviceEditor == nil)
+    draft.change(.name(""))
+    let emptied = settings(editing: draft).device
+    #expect(emptied.name.isEmpty)
+    #expect(emptied.own == "iPad")
+    #expect(emptied.isEditing)
+  }
+
+  @Test("a Mac's name being changed leaves this iPad's name at rest")
+  func macEditorLeavesTheDevice() {
+    let draft = MacEdit(.other(id: "studio"), place: .onPage, own: "Studio", look: MacLook(name: "Desk"))
+    let device = settings(editing: draft).device
+    #expect(!device.isEditing)
+    #expect(device.name == "iPad")
   }
 
   @Test("the rows of Picture and a Mac's page each have their symbol, and Keyboard's and Touch's rows are plain")
@@ -379,7 +387,6 @@ struct MobileSettingsPresenterTests {
   @Test("on an iPhone, Settings name this iPhone and iOS")
   func iPhone() throws {
     let state = settings(paired: [studio], here: .iPhone)
-    #expect(state.device.status == "This iPhone")
     #expect(state.device.symbol == MacIcon.iPhone.symbol)
     #expect(state.picture.saveEnergyNote?.hasSuffix("A warm iPhone slows the picture either way.") == true)
     let row = try #require(state.macs.list.macs.first)

@@ -27,14 +27,15 @@
           ],
           [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
         ],
-        device: DeviceSummary(
-          name: SampleDevice.current.name,
+        device: DeviceNameState(
           symbol: SampleDevice.current.symbol,
-          status: "This \(SampleDevice.current.name)",
-          isLive: nil,
-          edit: "Edit…"
+          name: SampleDevice.current.name,
+          own: SampleDevice.current.name,
+          label: "Name",
+          isEditing: false,
+          clear: "Clear",
+          footnote: "Your Macs see this name. Clear it to go back to \(SampleDevice.current.name)."
         ),
-        deviceEditor: nil,
         macs: MobileMacsSettingsState(
           list: MacListState(
             title: "Paired Macs",
@@ -178,19 +179,11 @@
       )
     }
 
-    /// Settings' first page with the editor of this device's name open by its card, a name typed.
+    /// Settings' first page with this device's name being changed where it stands, a name typed.
     static var mobileSettingsDeviceEditing: MobileSettingsState {
       var settings = mobileSettings
-      var editor = editor(
-        .thisMac,
-        name: "Maya's \(SampleDevice.current.name)",
-        own: SampleDevice.current.name,
-        icon: MacIcon(rawValue: SampleDevice.current.symbol) ?? .iPad,
-        note: "Your Macs see this name."
-      )
-      editor.choices = []
-      settings.deviceEditor = editor
-      settings.device.name = editor.name
+      settings.device.name = "Maya's \(SampleDevice.current.name)"
+      settings.device.isEditing = true
       settings.closesOnEscape = false
       return settings
     }

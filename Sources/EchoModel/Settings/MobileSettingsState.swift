@@ -1,4 +1,4 @@
-/// Settings on iOS: a first page with this device's card and a row for each section, where it stands at its end, in
+/// Settings on iOS: a first page with this device's name and a row for each section, where it stands at its end, in
 /// groups; each section's page; and the pages open over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
@@ -6,16 +6,14 @@ public struct MobileSettingsState: Equatable, Sendable {
   /// "Close", which VoiceOver reads for the button that closes Settings.
   public var close: String
   /// Whether Esc on a keyboard closes Settings: not while the control shortcut is recorded or a Mac's name and icon
-  /// are changed, where Esc stops the recording or cancels the change, and Settings stays.
+  /// are changed, or this device's name is, where Esc stops the recording or cancels the change, and Settings stays.
   public var closesOnEscape: Bool
   /// The pages open over the first, in the order they opened; the last shows.
   public var path: [MobileSettingsPage]
   /// The first page's rows, in their groups.
   public var sections: [[SettingsSectionRow]]
-  /// This device, on its card at the top of the first page, with Edit….
-  public var device: DeviceSummary
-  /// The editor of this device's name, opened from its card, while it is open.
-  public var deviceEditor: MacEditorState?
+  /// This device's name, at the top of the first page, changed where it stands.
+  public var device: DeviceNameState
   /// Macs: the paired Macs, each with a page of its own, and the way to add one.
   public var macs: MobileMacsSettingsState
   /// Picture: Save Energy.
@@ -36,8 +34,7 @@ public struct MobileSettingsState: Equatable, Sendable {
     closesOnEscape: Bool,
     path: [MobileSettingsPage],
     sections: [[SettingsSectionRow]],
-    device: DeviceSummary,
-    deviceEditor: MacEditorState?,
+    device: DeviceNameState,
     macs: MobileMacsSettingsState,
     picture: PicturePageState,
     keyboard: MobileKeyboardSettingsState,
@@ -51,7 +48,6 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.path = path
     self.sections = sections
     self.device = device
-    self.deviceEditor = deviceEditor
     self.macs = macs
     self.picture = picture
     self.keyboard = keyboard

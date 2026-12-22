@@ -2,9 +2,9 @@ import EchoFront
 import EchoUI
 
 /// What Settings keeps of its own on iOS: whether it is open, the pages open over its first page, why the last Forget
-/// failed, this device's name while the person changes it by its card, a paired Mac's name and icon while the person
-/// changes them, on the Mac's page in Settings or from its row in the sidebar or its page beside it, and a shortcut of
-/// the person's own while its form is open. Pure.
+/// failed, this device's name while the person changes it on the first page, a paired Mac's name and icon while the
+/// person changes them, on the Mac's page in Settings or from its row in the sidebar or its page beside it, and a
+/// shortcut of the person's own while its form is open. Pure.
 nonisolated struct MobileSettingsSession: Equatable {
   /// Whether Settings is open.
   private(set) var isOpen = false
@@ -83,6 +83,19 @@ nonisolated struct MobileSettingsSession: Equatable {
     let kept = answer(.save)
     editing = edit
     return kept
+  }
+
+  /// Whether this device's name is being changed, where it stands on the first page.
+  var namesThisDevice: Bool {
+    editing?.mac == .thisDevice
+  }
+
+  /// Ends a change of this device's name and keeps it as it shows, as the first page going out of sight does; a Mac's
+  /// name being changed stays open.
+  ///
+  /// - Returns: The draft to keep, if this device's name was being changed.
+  mutating func keepDeviceName() -> MacEdit? {
+    namesThisDevice ? answer(.save) : nil
   }
 
   /// Takes in what the person did in the editor.
