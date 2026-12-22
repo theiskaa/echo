@@ -90,7 +90,8 @@ nonisolated struct ItemHandOver: Sendable {
     let ending = ending
     // Unstructured: ends the wait if an app never hands over in time; cancelled once everything came.
     let waiting = Task {
-      guard (try? await pause(patience)) != nil else {
+      // A patience that ended just as everything came, and so was cancelled, didn't run out.
+      guard (try? await pause(patience)) != nil, !Task.isCancelled else {
         return false
       }
       ending.finish()

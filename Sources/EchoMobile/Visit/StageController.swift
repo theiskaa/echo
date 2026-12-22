@@ -31,7 +31,6 @@ final class StageController {
   @ObservationIgnored private var visitFeel = VisitFeel()
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
-  @ObservationIgnored private let clock: any Clock<Duration>
   // The time on the presses' clock, since the device started, which the scene's resign is told by.
   @ObservationIgnored private let uptime: @MainActor @Sendable () -> Duration
   // The date and time now, which the visit left is kept by.
@@ -39,8 +38,8 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
-  // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
-  @ObservationIgnored private var inactive: Task<Void, Never>?
+  // Waits out the scene's minute inactive; stopped as the scene comes back or leaves.
+  @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
   // Whether a visit was under way when the visit last moved on.
@@ -100,7 +99,7 @@ final class StageController {
     self.pane = pane
     self.preferences = preferences
     system = seams.system
-    self.clock = clock
+    inactive = Hold(on: clock)
     uptime = seams.uptime
     now = seams.now
     elapsed = clock.elapsed()
@@ -578,8 +577,7 @@ final class StageController {
       case .startWait:
         waitWhileInactive()
       case .cancelWait:
-        inactive?.cancel()
-        inactive = nil
+        inactive.stop()
       case .away:
         pane.hide(true)
         pane.away(true)
@@ -606,12 +604,10 @@ final class StageController {
   }
 
   private func waitWhileInactive() {
-    // Unstructured: waits out the minute; a wait cancelled as the scene came back or left does nothing.
-    inactive = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: SceneRule.inactiveLimit)) != nil, !Task.isCancelled, let self else {
+    inactive.start(for: SceneRule.inactiveLimit) { [weak self] in
+      guard let self else {
         return
       }
-      inactive = nil
       apply(scene.waitEnded(at: elapsed(), visitUnderWay: visitUnderWay))
     }
   }
