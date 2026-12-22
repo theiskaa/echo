@@ -408,8 +408,8 @@ final class StageController {
       if pane.rowTip == KeyRowPresenter.scrollTip {
         pane.hideRowTip()
       }
-    case .laidOut(let mode, let width):
-      pane.rowLaidOut(mode, width: width)
+    case .laidOut(let mode):
+      pane.rowLaidOut(mode)
     case .nudged(let slid):
       showedScrolling(slid: slid)
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .press(.palette),

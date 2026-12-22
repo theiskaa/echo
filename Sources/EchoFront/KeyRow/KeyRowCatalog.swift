@@ -3,7 +3,7 @@ import EchoModel
 /// Every key the person can place on the keys row, in its groups, each with the name it is kept by, and the row as it
 /// stands until the person changes it. Pure.
 package enum KeyRowCatalog {
-  /// A group of keys, as Add Keys lists them.
+  /// A group of keys, as Add lists them.
   package enum Group: CaseIterable {
     /// Esc, Tab, Space, Return, Delete, Paste and Actions, which opens the command palette.
     case keys

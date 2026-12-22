@@ -111,11 +111,8 @@ struct KeyRow<Strip: View>: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
           }
       }
-      .onChange(of: width, initial: true) {
-        send(.laidOut(layout.mode, width: width))
-      }
-      .onChange(of: layout.mode) { _, mode in
-        send(.laidOut(mode, width: width))
+      .onChange(of: layout.mode, initial: true) { _, mode in
+        send(.laidOut(mode))
       }
   }
 
@@ -217,10 +214,9 @@ extension KeyRow where Strip == EmptyView {
   ///
   /// - Parameters:
   ///   - state: What it draws.
-  ///   - stacks: Whether it may take two lines.
   ///   - send: Receives what the person does.
-  init(state: KeyRowState, stacks: Bool = false, send: @escaping (KeyRowEvent) -> Void) {
-    self.init(state: state, send: send, strip: nil, stacks: stacks)
+  init(state: KeyRowState, send: @escaping (KeyRowEvent) -> Void) {
+    self.init(state: state, send: send, strip: nil)
   }
 }
 

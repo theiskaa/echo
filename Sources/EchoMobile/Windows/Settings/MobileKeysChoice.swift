@@ -27,8 +27,6 @@ nonisolated struct MobileKeysChoice: Equatable {
   var lineTyping = false
   /// The keys row as the person arranged it, and their own shortcuts.
   var keyRow = KeyRowChoice()
-  /// How wide the keys row last laid out; nil before it first showed.
-  var rowWidth: CGFloat?
   /// A shortcut of the person's own as its form stands, while the form is open.
   var shortcut: ShortcutDraft?
   /// The visited Mac's name, which a shortcut's warning names; nil with no visit.

@@ -1,7 +1,7 @@
 #if DEBUG
   extension PreviewStates {
-    /// Customize Keys with the row as it comes: esc and ⌘ on the left, the other modifiers, tab, Paste and Pointing in
-    /// the middle, the favorites after, and the keys in no part to add.
+    /// Customize Keys with the sample's row: its left card full, the middle's keys, the favorites after, and the keys
+    /// in no part to add.
     static var keyRowEditor: KeyRowEditorState {
       let row = keyRow
       let cap = keyRowCap
@@ -28,37 +28,39 @@
         )
       }
       let more = row.shortcuts.filter { $0 != .allKeys }
+      let stays = { (key: KeyRowKey) in
+        KeyRowEditorState.Row(key: key, cap: cap(key), spoken: "\(cap(key).name), Right", removable: false, places: [])
+      }
       return KeyRowEditorState(
         title: "Customize Keys",
-        preview: row,
-        previewWidth: nil,
-        scrolls: "At this width, the middle scrolls.",
-        fits: "At this width, every key fits.",
+        yourKeys: "Your keys",
         parts: [
           KeyRowEditorState.Part(
             part: .left,
             title: "Left",
-            footnote: "Up to two keys, always at the left end. On a very narrow screen they scroll with the middle.",
-            rows: row.left.map { place($0, .left) }
+            footnote: "Always there",
+            rows: row.left.map { place($0, .left) },
+            takesMore: false
           ),
           KeyRowEditorState.Part(
             part: .middle,
             title: "Middle",
-            footnote: "Scrolls sideways when the keys don't fit.",
+            footnote: "Scrolls",
             rows: row.middle.map { place($0, .middle) }
           ),
           KeyRowEditorState.Part(
             part: .more,
             title: "Favorites",
-            footnote: "More swaps these in for your keys.",
+            footnote: "Behind More",
             rows: more.map { place($0, .more) }
           ),
         ],
         rightTitle: "Right",
-        more: KeyRowEditorState.Row(key: .more, cap: cap(.more), spoken: cap(.more).name, removable: false, places: []),
+        right: row.right.map(stays),
+        rightFootnote: "Always there",
         arrows: SwitchRowState(title: "Arrows", detail: nil, isOn: true),
-        rightFootnote: "Always in view.",
-        addTitle: "Add Keys",
+        dragHint: "Drag a key to move it. Drag it out to remove it.",
+        addTitle: "Add",
         groups: [
           KeyRowEditorState.Group(
             title: "Keys",
@@ -76,19 +78,13 @@
               add(.lookUp, "Look Up", .symbol(KeyRowSymbols.lookUp)),
             ]
           ),
-          KeyRowEditorState.Group(title: "Your Shortcuts", rows: [], new: "New Shortcut…"),
         ],
-        words: KeyRowEditorState.Words(
-          move: "Move",
-          remove: "Remove",
-          moveUp: "Move Up",
-          moveDown: "Move Down",
-          add: "Add"
-        ),
+        newShortcut: "New Shortcut…",
+        words: KeyRowEditorState.Words(remove: "Remove", moveUp: "Move Up", moveDown: "Move Down"),
         reset: "Reset to Default",
         resetQuestion: QuestionState(
           title: "Reset the keys row?",
-          message: "Your keys and their order go back to the default. Your shortcuts stay under Add Keys.",
+          message: "Your keys and their order go back to the default. Your shortcuts stay under Add.",
           confirm: "Reset",
           cancel: "Cancel"
         ),

@@ -51,7 +51,7 @@ struct ShortcutEditorPresenterTests {
     #expect(draft.shortcut == nil)
   }
 
-  @Test("editing a shortcut on the row, Delete asks first; one in Add Keys goes at once")
+  @Test("editing a shortcut on the row, Delete asks first; one in Add goes at once")
   func delete() {
     let shortcut = RowShortcut(id: "a", name: "", modifiers: .command, key: .left)
     let onRow = KeyRowEditing.save(shortcut, in: KeyRowChoice())

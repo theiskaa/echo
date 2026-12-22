@@ -38,7 +38,7 @@ public enum KeyRowLayout {
   /// How far a tile's fill on the panel of the Mac's commands stands in from its cell all round, so the panel's glass
   /// shows round it; the cell the finger touches keeps its whole size.
   static let fillInset: CGFloat = 4
-  /// A tile's corner on the panel of the Mac's commands.
+  /// A tile's corner: on the panel of the Mac's commands, and a key's in Customize Keys and in a shortcut's form.
   static let tileCorner: CGFloat = 12
   /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
   static let lockBar = CGSize(width: 12, height: 2)
@@ -142,8 +142,22 @@ public enum KeyRowLayout {
   static let panelLastCells = 3
   /// Around the panel's title and its Close, inside the panel.
   static let panelTitlePadding = EdgeInsets(top: 0, leading: 14, bottom: 2, trailing: 0)
-  /// A key's face beside its name in Customize Keys.
-  static let mark: CGFloat = 36
+  /// A key's tile in Customize Keys: a key's own size.
+  static let editorTile = key
+  /// Between two keys' tiles in Customize Keys, side by side or on two lines.
+  static let editorGap = Spacing.s
+  /// How far a key's place in a part reaches past its tile in Customize Keys, all round: half the gap, so the places
+  /// of two keys side by side meet and a key let go between them lands on one.
+  static let editorReach = editorGap / 2
+  /// The ring round a tile or an empty place in Customize Keys while a dragged key is over it.
+  static let editorRing: CGFloat = 2
+  /// The dashes of an empty place's outline in Customize Keys, and the gaps between them.
+  static let editorDash: [CGFloat] = [4, 3]
+  /// How wide a part's name stands before its keys in Customize Keys, at the standard text size: "Favorites" whole,
+  /// and four keys beside it on an iPhone.
+  static let editorLabel: CGFloat = 84
+  /// The least a key to add takes across in Customize Keys, its name under its tile: four across on an iPhone.
+  static let editorAddCell: CGFloat = 68
   /// The corners of the card of notes and sends over the typing row.
   static let stripCorner: CGFloat = 16
   /// Inside the card of notes and sends that may not have reached the Mac over the typing row, round its words and

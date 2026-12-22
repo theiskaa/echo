@@ -10,13 +10,13 @@ package enum KeyRowEditorWords {
     localized: "Customize Keys…",
     comment: "Menu bar's View, or View in the bar: opens Customize Keys"
   )
-  package static let scrolls = String(
-    localized: "At this width, the middle scrolls.",
-    comment: "Customize Keys: under the row's preview, where its middle's keys don't all fit"
+  package static let yourKeys = String(
+    localized: "Your keys",
+    comment: "Customize Keys: over the keys on the row, in the parts they stand in"
   )
-  package static let fits = String(
-    localized: "At this width, every key fits.",
-    comment: "Customize Keys: under the row's preview, where every key fits"
+  package static let dragHint = String(
+    localized: "Drag a key to move it. Drag it out to remove it.",
+    comment: "Customize Keys: under the keys on the row"
   )
   package static let commands = String(
     localized: "Hold ⌘ for Commands",
@@ -33,48 +33,44 @@ package enum KeyRowEditorWords {
     localized: "Favorites",
     comment: "Customize Keys: the favorites, the keys More swaps into the middle of the row in place of the person's"
   )
-  package static let leftFootnote = String(
-    localized: "Up to two keys, always at the left end. On a very narrow screen they scroll with the middle.",
-    comment: "Customize Keys: under the left card's keys"
+  package static let alwaysThere = String(
+    localized: "Always there",
+    comment: "Customize Keys: under Left and under Right, the cards whose keys stay in view"
   )
-  package static let middleFootnote = String(
-    localized: "Scrolls sideways when the keys don't fit.",
-    comment: "Customize Keys: under the middle's keys"
+  package static let scrolls = String(
+    localized: "Scrolls",
+    comment: "Customize Keys: under Middle, whose keys scroll sideways when they don't fit"
   )
-  package static let rightFootnote = String(
-    localized: "Always in view.",
-    comment: "Customize Keys: under the right card's keys"
-  )
-  package static let moreFootnote = String(
-    localized: "Tap More to swap these in for your keys.",
-    comment: "Customize Keys: under the favorites; More is the key, drawn as four squares, that swaps them in"
+  package static let behindMore = String(
+    localized: "Behind More",
+    comment:
+      "Customize Keys: under Favorites; More is the key, drawn as four squares, that swaps them in for the middle"
   )
   package static let arrows = String(
     localized: "Arrows",
     comment: "Customize Keys: the switch that shows the arrow keys"
   )
-  package static let addKeys = String(localized: "Add Keys", comment: "Customize Keys: the keys on no part, to add")
   package static let keys = String(
     localized: "Keys",
-    comment: "Customize Keys, Add Keys: esc, tab, space, return and the like"
+    comment: "Customize Keys, Add: esc, tab, space, return and the like"
   )
-  package static let modifiers = String(localized: "Modifiers", comment: "Customize Keys, Add Keys: ⌃ ⌥ ⌘ ⇧")
+  package static let modifiers = String(localized: "Modifiers", comment: "Customize Keys, Add: ⌃ ⌥ ⌘ ⇧")
   package static let moving = String(
     localized: "Moving",
-    comment: "Customize Keys, Add Keys: ⌦, home, end, page up and page down"
+    comment: "Customize Keys, Add: ⌦, home, end, page up and page down"
   )
-  package static let functionKeys = String(localized: "Function Keys", comment: "Customize Keys, Add Keys: F1 to F19")
+  package static let functionKeys = String(localized: "Function Keys", comment: "Customize Keys, Add: F1 to F19")
   package static let commandKeys = String(
     localized: "Commands",
-    comment: "Customize Keys, Add Keys: the Mac's commands, Undo, Copy, Find and the like"
+    comment: "Customize Keys, Add: the Mac's commands, Undo, Copy, Find and the like"
   )
   package static let mac = String(
     localized: "Mac",
-    comment: "Customize Keys, Add Keys: the Mac's own keys, Switch Apps, Spotlight, Mission Control and the like"
+    comment: "Customize Keys, Add: the Mac's own keys, Switch Apps, Spotlight, Mission Control and the like"
   )
   package static let yourShortcuts = String(
     localized: "Your Shortcuts",
-    comment: "Customize Keys, Add Keys: the person's own shortcuts"
+    comment: "Customize Keys, Add: the person's own shortcuts"
   )
   package static let newShortcut = String(
     localized: "New Shortcut…",
@@ -83,10 +79,6 @@ package enum KeyRowEditorWords {
   package static let editShortcut = String(
     localized: "Edit Shortcut…",
     comment: "Customize Keys: a shortcut's menu, opens its form"
-  )
-  package static let move = String(
-    localized: "Move",
-    comment: "Customize Keys: a key's menu, which moves it to another part"
   )
   package static let remove = String(localized: "Remove", comment: "Customize Keys: takes a key off the row")
   package static let moveUp = String(
@@ -97,7 +89,7 @@ package enum KeyRowEditorWords {
     localized: "Move Down",
     comment: "Customize Keys, VoiceOver: moves a key down its part"
   )
-  package static let add = String(localized: "Add", comment: "Customize Keys, VoiceOver: a key's menu under Add Keys")
+  package static let add = String(localized: "Add", comment: "Customize Keys: over the keys on no part, to add")
   package static let reset = String(
     localized: "Reset to Default",
     comment: "Customize Keys: puts the row back as it came"
@@ -107,7 +99,7 @@ package enum KeyRowEditorWords {
     comment: "Customize Keys: Reset's question"
   )
   package static let resetMessage = String(
-    localized: "Your keys and their order go back to the default. Your shortcuts stay under Add Keys.",
+    localized: "Your keys and their order go back to the default. Your shortcuts stay under Add.",
     comment: "Customize Keys: under Reset's question"
   )
   package static let resetConfirm = String(localized: "Reset", comment: "Customize Keys: Reset's question, the button")
@@ -171,7 +163,7 @@ package enum KeyRowEditorWords {
   package static func addTo(_ part: String) -> String {
     String(
       localized: "Add to \(part)",
-      comment: "Customize Keys, Add Keys: a key's menu, adds it to the end of that part; the part's name"
+      comment: "Customize Keys, Add: a key's menu, adds it to the end of that part; the part's name"
     )
   }
 

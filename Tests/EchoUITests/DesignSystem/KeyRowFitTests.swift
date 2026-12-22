@@ -285,20 +285,6 @@ struct KeyRowFitTests {
     #expect(phone.whole >= shortcuts.count)
   }
 
-  @Test("in Customize Keys the row lays out at the window's width and is drawn smaller where the page is narrower")
-  func previewShrinks() {
-    let fit = KeyRowFit.preview(width: 800, room: 400)
-    #expect(fit.width == 800)
-    #expect(fit.scale == 0.5)
-  }
-
-  @Test("in Customize Keys the row is never drawn larger, and with no window's width it takes the page's whole")
-  func previewNeverGrows() {
-    #expect(KeyRowFit.preview(width: 400, room: 800) == (400, 1))
-    #expect(KeyRowFit.preview(width: nil, room: 640) == (640, 1))
-    #expect(KeyRowFit.preview(width: nil, room: 0) == (0, 1))
-  }
-
   @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")
   func keyWidths() {
     #expect(KeyRowFit.key(30) == KeyRowLayout.key)

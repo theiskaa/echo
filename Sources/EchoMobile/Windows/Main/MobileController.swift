@@ -1176,7 +1176,6 @@ final class MobileController {
       zoomsToType: preferences.zoomsToType,
       lineTyping: preferences.lineTyping,
       keyRow: preferences.keyRow,
-      rowWidth: stage?.pane.rowWidth,
       shortcut: settings.shortcut,
       mac: visit?.shown?.chrome.name
     )

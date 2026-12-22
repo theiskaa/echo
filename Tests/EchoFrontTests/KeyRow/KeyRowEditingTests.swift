@@ -44,7 +44,7 @@ struct KeyRowEditingTests {
     #expect(KeyRowEditing.apply(.step(.escape, -1), to: standard) == standard)
   }
 
-  @Test("a key removed goes back to Add Keys")
+  @Test("a key removed goes back to Add")
   func remove() {
     let removed = KeyRowEditing.apply(.remove(.tab), to: standard)
     #expect(!removed.row.placed.contains(.tab))

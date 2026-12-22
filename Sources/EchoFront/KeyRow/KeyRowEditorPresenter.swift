@@ -1,54 +1,42 @@
-import CoreGraphics
 import EchoModel
 
-/// Customize Keys as it shows: the row as it lays out, the left card's keys, the middle's and More's, each with the
-/// parts it can move to, the left card's only while it has room; More, which stays, and the arrows' switch; and the
-/// keys in no part, in the catalog's groups, the person's shortcuts last with New Shortcut; and the Mac's commands,
-/// each on the panel shown while ⌘ is held or not. Pointing has no Remove. Pure.
+/// Customize Keys as it shows: the left card's keys, the middle's and the favorites, each with the parts it can move
+/// to, the left card's only while it has room; the right card's keys, which stay, and the arrows' switch; the keys in
+/// no part, in the catalog's groups, the person's shortcuts last, and New Shortcut; and the Mac's commands, each on the
+/// panel shown while ⌘ is held or not. Pure.
 package enum KeyRowEditorPresenter {
   /// Customize Keys' state.
   ///
-  /// - Parameters:
-  ///   - choice: The person's row and shortcuts.
-  ///   - width: The width the row last laid out at; nil before it showed.
-  ///   - here: The device the row shows on, whose row the preview is.
+  /// - Parameter choice: The person's row and shortcuts.
   /// - Returns: What it draws.
-  package static func state(_ choice: KeyRowChoice, width: CGFloat?, here: Here = .iPad) -> KeyRowEditorState {
+  package static func state(_ choice: KeyRowChoice) -> KeyRowEditorState {
     let row = choice.row
-    let more = KeyRowCapPresenter.cap(.more, shortcuts: [])
     let rowOf = { (key: KeyRowKey) in Self.row(key, in: choice) }
+    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + [.keyboard]
     return KeyRowEditorState(
       title: KeyRowEditorWords.title,
-      preview: KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, here: here),
-      previewWidth: width,
-      scrolls: KeyRowEditorWords.scrolls,
-      fits: KeyRowEditorWords.fits,
+      yourKeys: KeyRowEditorWords.yourKeys,
       parts: KeyRowPart.allCases.map { part in
         KeyRowEditorState.Part(
           part: part,
           title: title(part),
           footnote: footnote(part),
-          rows: row[part].map(rowOf)
+          rows: row[part].map(rowOf),
+          takesMore: KeyRowEditing.canTake(part, in: row)
         )
       },
       rightTitle: KeyRowEditorWords.right,
-      more: KeyRowEditorState.Row(
-        key: .more,
-        cap: more,
-        spoken: KeyRowEditorWords.spoken(more.name, in: KeyRowEditorWords.right),
-        removable: false,
-        places: []
-      ),
+      right: right.map(staying),
+      rightFootnote: KeyRowEditorWords.alwaysThere,
       arrows: SwitchRowState(title: KeyRowEditorWords.arrows, detail: nil, isOn: row.arrows),
-      rightFootnote: KeyRowEditorWords.rightFootnote,
-      addTitle: KeyRowEditorWords.addKeys,
+      dragHint: KeyRowEditorWords.dragHint,
+      addTitle: KeyRowEditorWords.add,
       groups: groups(choice),
+      newShortcut: KeyRowEditorWords.newShortcut,
       words: KeyRowEditorState.Words(
-        move: KeyRowEditorWords.move,
         remove: KeyRowEditorWords.remove,
         moveUp: KeyRowEditorWords.moveUp,
-        moveDown: KeyRowEditorWords.moveDown,
-        add: KeyRowEditorWords.add
+        moveDown: KeyRowEditorWords.moveDown
       ),
       reset: KeyRowEditorWords.reset,
       resetQuestion: QuestionState(
@@ -65,6 +53,18 @@ package enum KeyRowEditorPresenter {
         )
       },
       commandsFootnote: KeyRowEditorWords.commandsFootnote
+    )
+  }
+
+  // A key of the right card, which stays: its face and name, with nowhere to go.
+  private static func staying(_ key: KeyRowKey) -> KeyRowEditorState.Row {
+    let cap = KeyRowCapPresenter.cap(key, shortcuts: [])
+    return KeyRowEditorState.Row(
+      key: key,
+      cap: cap,
+      spoken: KeyRowEditorWords.spoken(cap.name, in: KeyRowEditorWords.right),
+      removable: false,
+      places: []
     )
   }
 
@@ -89,23 +89,22 @@ package enum KeyRowEditorPresenter {
     )
   }
 
-  // The catalog's keys in no part, by group, and the person's shortcuts in none, with New Shortcut.
+  // The catalog's keys in no part, by group, then the person's shortcuts in none; a group with none is left out.
   private static func groups(_ choice: KeyRowChoice) -> [KeyRowEditorState.Group] {
     let placed = Set(choice.row.placed)
     let free = { (keys: [KeyRowKey]) in
       keys.filter { !placed.contains($0) }
         .map { row($0, in: choice) }
     }
-    let catalog = KeyRowCatalog.groups.compactMap { group, keys -> KeyRowEditorState.Group? in
-      let rows = free(keys)
-      return rows.isEmpty ? nil : KeyRowEditorState.Group(title: title(group), rows: rows)
+    let catalog = KeyRowCatalog.groups.map { group, keys in
+      KeyRowEditorState.Group(title: title(group), rows: free(keys))
     }
     let shortcuts = KeyRowEditorState.Group(
       title: KeyRowEditorWords.yourShortcuts,
-      rows: free(choice.shortcuts.map { KeyRowKey.shortcut($0.id) }),
-      new: KeyRowEditorWords.newShortcut
+      rows: free(choice.shortcuts.map { KeyRowKey.shortcut($0.id) })
     )
-    return catalog + [shortcuts]
+    let groups = catalog + [shortcuts]
+    return groups.filter { !$0.rows.isEmpty }
   }
 
   private static func title(_ part: KeyRowPart) -> String {
@@ -118,9 +117,9 @@ package enum KeyRowEditorPresenter {
 
   private static func footnote(_ part: KeyRowPart) -> String {
     switch part {
-    case .left: KeyRowEditorWords.leftFootnote
-    case .middle: KeyRowEditorWords.middleFootnote
-    case .more: KeyRowEditorWords.moreFootnote
+    case .left: KeyRowEditorWords.alwaysThere
+    case .middle: KeyRowEditorWords.scrolls
+    case .more: KeyRowEditorWords.behindMore
     }
   }
 

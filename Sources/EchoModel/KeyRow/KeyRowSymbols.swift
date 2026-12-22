@@ -92,10 +92,6 @@ public enum KeyRowSymbols {
   public static let customize = "slider.horizontal.3"
   /// The command palette, Actions: a magnifying glass over lines of text, as it finds what Echo does by its name.
   public static let palette = "text.magnifyingglass"
-  /// A placed key's menu in Customize Keys, which moves or removes it.
-  package static let moveMenu = "ellipsis.circle"
-  /// A key's menu under Add Keys, which adds it to a part.
-  package static let addMenu = "plus.circle.fill"
   /// Add, after the favorites in the list of every key, which opens Customize Keys.
   package static let add = "plus"
   /// Close, on the panel of the Mac's commands and the list of every key.

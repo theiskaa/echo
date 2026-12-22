@@ -105,8 +105,6 @@ final class StagePane {
   private(set) var middleStart: KeyRowKey?
   /// How the keys row last laid out at its width.
   private var rowMode: KeyRowMode?
-  /// How wide the keys row last laid out, which Customize Keys shows it at; nil before it first showed.
-  private(set) var rowWidth: CGFloat?
   /// How far the picture's card rises at Fit, in points, clear of a keyboard; none with the keys row alone, which the
   /// picture's room ends above, and none at 100%, where the picture already fills its room.
   private(set) var lift: CGFloat = 0
@@ -300,14 +298,11 @@ final class StagePane {
     middleStart = key
   }
 
-  /// The keys row laid out anew at its width: where it changes between fitting and scrolling, or the left card joins
-  /// the middle or leaves it, the middle goes back to its start.
+  /// The keys row laid out anew: where it changes between fitting and scrolling, or the left card joins the middle or
+  /// leaves it, the middle goes back to its start.
   ///
-  /// - Parameters:
-  ///   - mode: How it laid out.
-  ///   - width: How wide.
-  func rowLaidOut(_ mode: KeyRowMode, width: CGFloat) {
-    rowWidth = width
+  /// - Parameter mode: How it laid out.
+  func rowLaidOut(_ mode: KeyRowMode) {
     if mode != rowMode {
       rowMode = mode
       middleStart = nil

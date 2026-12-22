@@ -36,8 +36,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   case favorite(KeyRowKey, Bool)
   /// The middle came to rest with this key first in view; nil at its start.
   case middleStart(KeyRowKey?)
-  /// The row laid out anew at a width: every key fitting, or a middle that scrolls.
-  case laidOut(KeyRowMode, width: CGFloat)
+  /// The row laid out anew: every key fitting, or a middle that scrolls.
+  case laidOut(KeyRowMode)
   /// The middle showed once that it scrolls, the first time it did: it slid toward its keys waiting and back, or,
   /// with Reduce Motion, it didn't slide, for a tip to say so instead.
   case nudged(slid: Bool)
