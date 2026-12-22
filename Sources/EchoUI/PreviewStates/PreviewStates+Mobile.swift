@@ -61,7 +61,7 @@
         PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
         PreviewSample(name: connectFails, state: mobileConnecting(connecting)),
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
-        PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
+        PreviewSample(name: "waiting-for-allow", state: mobilePairing(mobileMatched)),
         PreviewSample(name: "watching", state: mobileWatching),
         PreviewSample(name: "watching-reconnecting", state: mobileWatchingReconnecting),
         PreviewSample(name: "controlling", state: mobileControlling),
@@ -128,7 +128,7 @@
         PreviewSample(name: "unlock-still", state: mobileMidVisit(lockedUnlockStill, "Locked", dot: .waiting)),
         PreviewSample(
           name: "recording-off",
-          state: mobileMidVisit(mobileRecordingOff, "Waiting for Studio", dot: .waiting)
+          state: mobileMidVisit(mobileRecordingOff, "Waiting", dot: .waiting)
         ),
         PreviewSample(name: "reopening", state: mobileMidVisit(mobileReopening, "Reconnecting", dot: .waiting)),
         PreviewSample(name: "picture-stopped", state: mobileMidVisit(mobilePictureStopped, "No picture")),

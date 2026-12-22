@@ -23,6 +23,30 @@ struct HereTests {
   // Every sentence the shared words say differently for the device the person is at.
   private let visit: [Said] = [
     Said(
+      { ViewerWords.waitingState($0) },
+      "Waiting",
+      iPhone: "Waiting",
+      onMac: "Waiting for approval"
+    ),
+    Said(
+      { ViewerWords.waitingState(for: "Studio", here: $0) },
+      "Waiting",
+      iPhone: "Waiting",
+      onMac: "Waiting for Studio"
+    ),
+    Said(
+      { ViewerWords.allowTitle("Studio", here: $0) },
+      "Click Allow on Studio",
+      iPhone: "Click Allow on Studio",
+      onMac: "Waiting for Studio"
+    ),
+    Said(
+      { ViewerWords.allowBody("Studio", here: $0) },
+      "Studio is asking the person there to let this iPad in.",
+      iPhone: "Studio is asking the person there to let this iPhone in.",
+      onMac: "Someone at Studio needs to click Allow."
+    ),
+    Said(
       { ViewerWords.notAllowed("Studio", here: $0) },
       "Studio didn't allow this iPad",
       iPhone: "Studio didn't allow this iPhone",

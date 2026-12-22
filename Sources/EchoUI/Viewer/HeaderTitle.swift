@@ -82,7 +82,7 @@ struct HeaderTitle: View {
   #Preview("In the bar over a visit on iOS: the sound off, starting, playing, refused and unavailable") {
     VStack(alignment: .leading, spacing: Spacing.l) {
       ForEach(PreviewStates.soundButtons, id: \.label) { sound in
-        HeaderTitle(header: PreviewStates.headerChecking, stacked: true, sound: sound)
+        HeaderTitle(header: PreviewStates.mobileHeaderChecking, stacked: true, sound: sound)
       }
     }
     .sampleOver(Colors.page)

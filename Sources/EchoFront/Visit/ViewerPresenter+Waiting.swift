@@ -21,7 +21,7 @@ extension ViewerPresenter {
     if let code, !matched {
       compare(facts.macs.ownName, code: code, here: facts.here)
     } else {
-      allowThere(facts.macs.ownName, device: facts.otherFigure, code: code)
+      allowThere(facts.macs.ownName, device: facts.otherFigure, code: code, here: facts.here)
     }
   }
 
@@ -48,12 +48,12 @@ extension ViewerPresenter {
   }
 
   // After a scan there is no code to name: only the wait shows.
-  private static func allowThere(_ name: String, device: String, code: PairingCode?) -> ViewerMessage {
+  private static func allowThere(_ name: String, device: String, code: PairingCode?, here: Here) -> ViewerMessage {
     ViewerMessage(
       device: device,
       badge: orange(ViewerFigure.matched),
-      title: ViewerWords.waitingTitle(name),
-      body: ViewerWords.clickAllowThere(name),
+      title: ViewerWords.allowTitle(name, here: here),
+      body: ViewerWords.allowBody(name, here: here),
       waiting: code.map { ViewerWords.codeMatched($0.grouped.inSentence) }
     )
   }

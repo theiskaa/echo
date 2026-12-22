@@ -100,9 +100,24 @@
       return message
     }
 
+    /// The wait for Allow as iOS says it: the title is what to do.
+    static var mobileMatched: ViewerMessage {
+      var message = matched
+      message.title = "Click Allow on Studio"
+      message.body = "Studio is asking the person there to let this \(SampleDevice.current.name) in."
+      return message
+    }
+
+    /// The bar while Studio has yet to let this device in, its state in the one word iOS says.
+    static var mobileHeaderChecking: HeaderState {
+      var bar = headerChecking
+      bar.status = "Waiting"
+      return bar
+    }
+
     /// Pairing with Studio, which has yet to let this device in: Cancel in the bar.
     static func mobilePairing(_ message: ViewerMessage) -> MobileMainState {
-      choosing("studio", saying: "Waiting for approval", action: .busy, in: mobileVisit(message, bar: headerChecking))
+      choosing("studio", saying: "Waiting", action: .busy, in: mobileVisit(message, bar: mobileHeaderChecking))
     }
 
     /// A visit Studio let in, while it has no picture to show: Disconnect in the bar.

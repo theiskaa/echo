@@ -108,9 +108,9 @@
 
     /// Waiting for Allow after a scan: no code to compare, and none named.
     static var mobileScannedWaiting: MobileMainState {
-      var message = matched
+      var message = mobileMatched
       message.waiting = nil
-      return mobileScanned(message, bar: headerChecking)
+      return mobileScanned(message, bar: mobileHeaderChecking)
     }
 
     /// How a visit a scan began ended, with Scan Again.

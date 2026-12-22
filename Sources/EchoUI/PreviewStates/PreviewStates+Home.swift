@@ -400,7 +400,7 @@
         PreviewSample(name: "home-open-locked", state: atHome(mobileMidVisit(locked, "Locked", dot: .waiting))),
         PreviewSample(name: "home-open-only", state: atHome(mobileWatching, macs: [homeStudio])),
         PreviewSample(name: "home-connecting", state: atHome(mobileConnecting(connecting))),
-        PreviewSample(name: "home-waiting", state: atHome(mobilePairing(matched))),
+        PreviewSample(name: "home-waiting", state: atHome(mobilePairing(mobileMatched))),
         PreviewSample(
           name: "home-ended",
           state: atHome(choosing("studio", saying: "Connection lost", in: mobileEnded(lost, "Connection lost")))

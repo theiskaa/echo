@@ -108,7 +108,7 @@ extension ViewerPresenter {
         body: ViewerWords.noPictureBody(name, here: facts.here),
         waiting: ViewerWords.waitingFor(name)
       )
-      return Said(status: ViewerWords.waitingTitle(name), dot: .waiting, message: message)
+      return Said(status: ViewerWords.waitingState(for: name, here: facts.here), dot: .waiting, message: message)
     }
     if watching.pictureProblem != nil {
       let message = ViewerMessage(

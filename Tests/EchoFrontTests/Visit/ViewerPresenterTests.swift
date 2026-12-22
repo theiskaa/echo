@@ -77,6 +77,15 @@ struct ViewerPresenterTests {
     #expect(message?.secondary == nil)
   }
 
+  @Test("on an iPhone the wait for Allow is titled with what to do, under a state of one word")
+  func matchedOnAPhone() {
+    let state = ChromeFacts.chrome(.waiting(SampleCode.code, matched: true), here: .iPhone)
+    #expect(state.status == ViewerWords.waitingShort)
+    #expect(state.message?.title == ViewerWords.allowTitle("work", here: .iPhone))
+    #expect(state.message?.body == ViewerWords.allowBody("work", here: .iPhone))
+    #expect(state.message?.waiting == ViewerWords.codeMatched("599 397"))
+  }
+
   @Test("after a scan the window waits for Allow with no code to name, and nothing to compare")
   func scanned() {
     let message = ChromeFacts.chrome(.waiting(nil, matched: true)).message

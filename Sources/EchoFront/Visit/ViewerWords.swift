@@ -48,6 +48,13 @@ package enum ViewerWords {
   static let controlling = String(localized: "Controlling", comment: "Viewer state")
   static let connectingState = String(localized: "Connecting…", comment: "Viewer state")
   static let waitingState = String(localized: "Waiting for approval", comment: "Viewer state")
+  static let waitingShort = String(
+    localized: "Waiting",
+    comment: """
+      Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on a code to compare or on Allow, \
+      or on the other Mac's picture: one word, so it fits the narrowest bar
+      """
+  )
   static let reconnectingState = String(localized: "Reconnecting", comment: "Viewer state")
   static let lockedState = String(localized: "Locked", comment: "Viewer state")
   static let lidClosedState = String(localized: "Lid closed", comment: "Viewer state: the other Mac's lid is closed")
@@ -545,6 +552,40 @@ package enum ViewerWords {
     String(
       localized: "Someone at \(name) needs to click Allow.",
       comment: "Viewer: under Waiting for, after the codes matched"
+    )
+  }
+
+  /// The state while pairing waits, on the code being compared and then on Allow there: one word on a device that is
+  /// tapped, whose bar is narrow.
+  static func waitingState(_ here: Here) -> String {
+    here.isTapped ? waitingShort : waitingState
+  }
+
+  /// The state while the other Mac has no picture to send yet: one word on a device that is tapped, as its name is
+  /// over it in the bar; on a Mac, whom it waits for.
+  static func waitingState(for name: String, here: Here) -> String {
+    here.isTapped ? waitingShort : waitingTitle(name)
+  }
+
+  /// What the wait for Allow is called: what to do on a device that is tapped, where the title is the first thing
+  /// read; on a Mac, that it waits.
+  static func allowTitle(_ name: String, here: Here) -> String {
+    guard here.isTapped else {
+      return waitingTitle(name)
+    }
+    return String(
+      localized: "Click Allow on \(name)",
+      comment: "Viewer on an iPad or iPhone: the title while the other Mac asks its person to let this device in"
+    )
+  }
+
+  static func allowBody(_ name: String, here: Here) -> String {
+    guard here.isTapped else {
+      return clickAllowThere(name)
+    }
+    return String(
+      localized: "\(name) is asking the person there to let \(here.named) in.",
+      comment: "Viewer on an iPad or iPhone: under Click Allow on; the second name is this device, as \"this iPhone\""
     )
   }
 
