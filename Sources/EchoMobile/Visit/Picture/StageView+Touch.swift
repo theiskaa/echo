@@ -519,13 +519,14 @@
     }
 
     // Each finger on the pad shows a soft press and a short trail as it moves, the press in the accent while a hold
-    // drags; off the pad, over the picture or where no pad shows, none.
+    // drags; off the pad, over the picture, on the map's buttons or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
       guard let input = pane?.input, input.padIsLive, let pad else {
         marks.pad.light([:], on: nil, dragging: false)
         return
       }
-      marks.pad.light(fingers.filter { pad.contains($0.value) }, on: pad, dragging: self.fingers.held != nil)
+      let onPad = fingers.filter { pad.contains($0.value) && !mapButtons.reaches($0.value) }
+      marks.pad.light(onPad, on: pad, dragging: self.fingers.held != nil)
     }
 
     // The pad as the room under the picture draws it, on the stage: under the picture at Fit, and where a zoom past

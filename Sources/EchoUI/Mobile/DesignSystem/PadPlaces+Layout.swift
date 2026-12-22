@@ -74,4 +74,29 @@ extension PadPlaces {
     let x = leftHanded ? corner.minX + inset.width : corner.maxX - inset.width - size.width
     return CGRect(x: x, y: corner.maxY - inset.height - size.height, width: size.width, height: size.height)
   }
+
+  /// Where the zoom's quiet buttons stand on the pad: just above the corner and by the pad's own side, where the thumb
+  /// that right-clicks is, or on a pad too short for that, beside the corner at the pad's foot.
+  ///
+  /// - Parameters:
+  ///   - size: The buttons' size, side by side.
+  ///   - pad: The pad's frame.
+  /// - Returns: Their frame; nil where the pad has no room for them beside its corner either.
+  public func buttons(_ size: CGSize, on pad: CGRect) -> CGRect? {
+    let inset = ZoomHintLook.mapInset
+    let above = CGRect(
+      x: leftHanded ? pad.minX + inset : pad.maxX - inset - size.width,
+      y: corner.minY - inset - size.height,
+      width: size.width,
+      height: size.height
+    )
+    let beside = CGRect(
+      x: leftHanded ? corner.maxX + inset : corner.minX - inset - size.width,
+      y: pad.maxY - inset - size.height,
+      width: size.width,
+      height: size.height
+    )
+    let room = pad.insetBy(dx: inset, dy: inset)
+    return [above, beside].first { room.contains($0) }
+  }
 }

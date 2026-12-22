@@ -188,7 +188,9 @@
       }
     }
 
-    @Test("with Echo's keyboard up the map goes and Show Map stands in its corner; once asked the map is back")
+    @Test(
+      "with Echo's keyboard up the map goes and with no pad Show Map stands in its corner; once asked the map is back"
+    )
     func showMapWhileTyping() throws {
       try zoomed(pointing: .touch) { stage, pane in
         pane.keyboardUp = true
@@ -202,6 +204,37 @@
         #expect(stage.map.shows)
         pane.keyboardWent(byPerson: true)
         #expect(!pane.mapAsked)
+      }
+    }
+
+    @Test("over a trackpad Show Map stands on the pad under the zoomed picture, clear of the pad's corner")
+    func showMapOnThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.keyboardUp = true
+        stage.refreshMap()
+        let pad = try #require(pane.padSplit(at: 1)?.pad)
+        let frame = stage.mapButtons.frame
+        #expect(pad.contains(frame))
+        #expect(!frame.intersects(stage.padPlaces(pad).corner))
+        #expect(stage.mapButtons.reaches(CGPoint(x: frame.midX, y: frame.midY)))
+      }
+    }
+
+    @Test("Show Map stays on the pad as the strip of typed text shortens the pad and the picture lays out the same")
+    func showMapFollowsThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, deck: true))
+        pane.keyboardUp = true
+        stage.update()
+        stage.layoutIfNeeded()
+        let before = try #require(pane.padSplit(at: 1)?.pad)
+        #expect(before.contains(stage.mapButtons.frame))
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, strip: 40, deck: true))
+        stage.update()
+        let after = try #require(pane.padSplit(at: 1)?.pad)
+        #expect(after.maxY < before.maxY)
+        #expect(after.contains(stage.mapButtons.frame))
+        #expect(!stage.mapButtons.frame.intersects(stage.padPlaces(after).corner))
       }
     }
 

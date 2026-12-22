@@ -28,7 +28,7 @@
     let hint = StageZoomHint()
     /// The map of the display in the corner of what shows of the picture, while zoomed past Fit.
     let map = StageZoomMap()
-    /// Show Map and Back to Last Click, in the map's place while Echo's keyboard is up.
+    /// Show Map and Back to Last Click, on the pad or in the map's place while Echo's keyboard is up.
     let mapButtons = StageMapButtons()
     /// When the zoom hint shows.
     var hintRule = ZoomHint()
@@ -125,6 +125,8 @@
     }
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
+    // Where what covers the room's foot began as the pane was last read, which the pad's foot follows.
+    private var padFoot: CGFloat?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
@@ -304,6 +306,12 @@
         } else {
           reaim()
         }
+      }
+      // The pad's foot moves with a keyboard or the strip though the picture lays out the same, and the map's buttons
+      // on the pad with it.
+      if pane.room?.cover != padFoot {
+        padFoot = pane.room?.cover
+        refreshMap()
       }
       apply(pane.input.touchMode)
       watchFingers()

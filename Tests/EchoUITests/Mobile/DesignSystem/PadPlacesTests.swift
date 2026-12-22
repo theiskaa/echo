@@ -55,6 +55,30 @@ struct PadPlacesTests {
     }
   }
 
+  @Test("the zoom's buttons stand just above the corner on its side, beside it on a short pad, and nowhere on a sliver")
+  func buttonsAboveTheCorner() throws {
+    let size = CGSize(width: ZoomHintLook.button, height: ZoomHintLook.button)
+    for leftHanded in [false, true] {
+      let places = PadPlaces(pad: pad, leftHanded: leftHanded)
+      let buttons = try #require(places.buttons(size, on: pad))
+      #expect(buttons.maxY == places.corner.minY - ZoomHintLook.mapInset)
+      #expect(
+        leftHanded ? buttons.minX == pad.minX + ZoomHintLook.mapInset : buttons.maxX == pad.maxX - ZoomHintLook.mapInset
+      )
+    }
+    let least = TouchLayout.padCornerPlace.height + size.height + ZoomHintLook.mapInset * 2
+    let short = CGRect(x: 0, y: 0, width: 360, height: least - 1)
+    for leftHanded in [false, true] {
+      let places = PadPlaces(pad: short, leftHanded: leftHanded)
+      let buttons = try #require(places.buttons(size, on: short))
+      #expect(short.contains(buttons))
+      #expect(!buttons.intersects(places.corner))
+    }
+    let sliver = CGRect(x: 0, y: 0, width: 360, height: size.height)
+    let places = PadPlaces(pad: sliver, leftHanded: false)
+    #expect(places.buttons(size, on: sliver) == nil)
+  }
+
   @Test("on a pad smaller than its corner, the corner is no larger than the pad")
   func small() {
     let tiny = CGRect(x: 0, y: 0, width: 30, height: 40)

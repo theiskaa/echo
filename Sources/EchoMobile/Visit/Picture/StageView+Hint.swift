@@ -34,8 +34,8 @@
     /// The map in the corner shows what of the display shows with the picture's view at `scale` as if scrolled to
     /// `offset`, standing in the top trailing corner of what shows of the picture, or beside the rail in its top
     /// corner by the rail, while zoomed past Fit and Echo's keyboard is down, or the person asked for it back;
-    /// otherwise it goes. While the keyboard is up, Show Map stands in its place, and Back to Last Click beside it, or
-    /// beside the map, toward the picture's middle.
+    /// otherwise it goes. While the keyboard is up, Show Map and Back to Last Click stand on the pad under the picture,
+    /// or with no pad, in the map's place and beside it, toward the picture's middle.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
@@ -62,11 +62,12 @@
         y: shown.minY + ZoomHintLook.mapInset
       )
       let beside = showsMap ? mapWidth + ZoomHintLook.mapInset : .zero
-      let count = CGFloat([offersMap, offersBack].filter { $0 }.count)
-      let buttons = count * ZoomHintLook.button + max(.zero, count - 1) * ZoomHintLook.mapInset
-      let trailing = byRail ? corner.x - mapWidth + beside + buttons : corner.x - beside
       if offersMap || offersBack {
-        mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: trailing, y: corner.y))
+        let size = StageMapButtons.size([offersMap, offersBack].filter { $0 }.count)
+        let trailing = byRail ? corner.x - mapWidth + beside + size.width : corner.x - beside
+        let onPad = padButtons(size, zoom: picture.width / points.width)
+        let onPicture = CGRect(origin: CGPoint(x: trailing - size.width, y: corner.y), size: size)
+        mapButtons.show(map: offersMap, back: offersBack, in: onPad ?? onPicture, onPad: onPad != nil)
       } else {
         mapButtons.hide()
       }
@@ -76,6 +77,16 @@
       }
       let part = ShownPart(offset: CGPoint(x: offset.x, y: offset.y + coverTop), room: uncovered.size, picture: picture)
       map.show(part.rect, display: display, corner: corner, reduceMotion: marks.reduceMotion)
+    }
+
+    // Where the map's buttons stand on the pad under the picture at a zoom, a pinch's own while one moves it; nil where
+    // no pad stands under it, or it is too short.
+    private func padButtons(_ size: CGSize, zoom: CGFloat) -> CGRect? {
+      guard let pad = pane?.padSplit(at: zoom)?.pad else {
+        return nil
+      }
+      return padPlaces(pad)
+        .buttons(size, on: pad)
     }
 
     /// The map and its buttons follow what shows now, as the keyboard came or went or the person asked for the map.

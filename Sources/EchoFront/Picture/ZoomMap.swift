@@ -4,7 +4,7 @@ import EchoModel
 /// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's
 /// outline in its shape, with the part that shows outlined in it. It stays while zoomed, and goes at Fit and while
 /// Echo's keyboard is up, as the typing zoom follows the caret, unless the person asks for it back then; while it is
-/// away for the keyboard, a small button in its place brings it back, and another takes the view back to the person's
+/// away for the keyboard, a small button brings it back, and another takes the view back to the person's
 /// last click, moving only the view. A tap on it goes back to Fit; a drag in it moves the view to have the point under
 /// the finger in its middle. While Trackpad mode's pointer pushes the view along, the map's edge it pushes toward is
 /// lined in the accent. Pure.
