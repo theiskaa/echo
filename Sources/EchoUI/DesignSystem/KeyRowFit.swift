@@ -121,11 +121,16 @@ enum KeyRowFit {
       guard !scrolls, !stacked else {
         return width
       }
-      let cards = [(left.count, leftCell), (middleCells, cell), (right.count, toolCell)]
-        .filter { $0.0 > .zero }
-        .map { KeyRowFit.card($0.0, cell: $0.1) }
+      let cards = cardWidths
       let gaps = CGFloat(max(cards.count - 1, .zero)) * KeyRowLayout.cardGap
       return cards.reduce(gaps, +)
+    }
+
+    /// How wide each of the row's cards is where they fit, in the order they stand, those with no key left out.
+    var cardWidths: [CGFloat] {
+      [(left.count, leftCell), (middleCells, cell), (right.count, toolCell)]
+        .filter { $0.0 > .zero }
+        .map { KeyRowFit.card($0.0, cell: $0.1) }
     }
 
     /// A left key's cell across: a cell, as every key's, or, for a key standing alone there, as Actions does on an

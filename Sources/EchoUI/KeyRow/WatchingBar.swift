@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What stands in the keys row's place while the person watches a Mac they may control: Take Control under the thumb,
 /// as wide as the row's cards will stand, after Actions where the row holds it, each where the row's own cards come
-/// (``KeyRowFit``), at any width and text size. It belongs to the screen, not to the picture, so a zoom or a pan moves
+/// (``KeyRowFit``), at any width and text size, and either side of a fold down through the row, as the cards part there
+/// (``KeyRowParting``). It belongs to the screen, not to the picture, so a zoom or a pan moves
 /// nothing of it. Its glass is named as the row's cards are (``KeyRowGlassID``), so in the row's container Take Control
 /// opens into the keys as Actions stays where it is, and Watch closes them again. Take Control shows the control
 /// shortcut beside its words once a hardware keyboard was used, which gives way first where the bar is narrow
@@ -20,12 +21,19 @@ struct WatchingBar: View {
     // Laid out as the row lays out its cards, so the two stand in one place.
     GeometryReader { room in
       let layout = KeyRowFit.layout(width: room.size.width, key: scaled, cards: bar.cards, stacks: stacks)
-      KeyRowCardsLayout(stacked: layout.stacked) {
+      let stand = KeyRowParting.watching(
+        layout,
+        in: room.size.width,
+        fold: KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width),
+        actions: bar.actions == nil ? nil : height
+      )
+      KeyRowCardsLayout(stacked: layout.stacked, gap: stand.gap) {
         actionsButton
         takeControl(layout)
       }
-      .frame(width: layout.span(in: room.size.width))
-      .frame(maxWidth: .infinity)
+      .frame(width: stand.span.upperBound - stand.span.lowerBound)
+      .padding(.leading, stand.span.lowerBound)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .frame(height: stacks ? nil : height)
     .dynamicTypeSize(...KeyRowLayout.largestText)

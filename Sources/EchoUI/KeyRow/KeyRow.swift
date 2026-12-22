@@ -13,8 +13,10 @@ import SwiftUI
 /// The panel of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger
 /// told in the row's own room. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows'
 /// joystick its other keys dim. While input doesn't go to the Mac its keys and tip are dimmed and take no touch, fading
-/// as input stops going and comes back; the strip stays as it is. In Line the keys that act on the Mac and not on the
-/// line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
+/// as input stops going and comes back; the strip stays as it is. Where a fold runs down through the row, as on a Duo
+/// half open like a book, the cards part at it, so no key sits on the crease where the row has the room
+/// (``KeyRowParting``). In Line the keys that act on the Mac and not on the line are drawn quiet (``KeyRowCap``). A
+/// phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -30,8 +32,13 @@ struct KeyRow<Strip: View>: View {
 
   var body: some View {
     GeometryReader { room in
-      row(layout(room.size.width), width: room.size.width, above: room.frame(in: KeyRowLayout.room).minY)
-        .coordinateSpace(KeyRowLayout.rowSpace)
+      row(
+        layout(room.size.width),
+        width: room.size.width,
+        above: room.frame(in: KeyRowLayout.room).minY,
+        fold: KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width)
+      )
+      .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: stacks ? nil : KeyRowFit.height(key: scaled))
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
@@ -64,8 +71,13 @@ struct KeyRow<Strip: View>: View {
 
   // The row's cards; the tip, the panel of the Mac's commands and the strip above it while they show, the panel no
   // taller than the room `above` the row leaves it under the window's bar. Its mode is told as it changes.
-  private func row(_ layout: KeyRowFit.Layout, width: CGFloat, above: CGFloat) -> some View {
-    cards(layout)
+  private func row(
+    _ layout: KeyRowFit.Layout,
+    width: CGFloat,
+    above: CGFloat,
+    fold: ClosedRange<CGFloat>?
+  ) -> some View {
+    cards(layout, fold: fold)
       // Each key fades by its ink: in the row's container of glass the cards' own opacity doesn't show.
       .disabled(!state.isEnabled)
       .overlay(alignment: .top) {
@@ -95,15 +107,17 @@ struct KeyRow<Strip: View>: View {
               .disabled(!state.isEnabled)
               .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
-                // Across the row's cards, edge to edge, centred as they are where they fit.
+                // Across the row's cards, edge to edge, where they stand.
+                let span = KeyRowParting.span(layout, in: width, fold: fold)
                 strip
                   .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
                   } action: { height in
                     stripHeight = height
                   }
-                  .frame(width: TypingRowLayout.width(over: layout, in: width))
-                  .frame(maxWidth: .infinity)
+                  .frame(width: span.upperBound - span.lowerBound)
+                  .padding(.leading, span.lowerBound)
+                  .frame(maxWidth: .infinity, alignment: .leading)
                   .transition(panelMotion)
               }
             }
@@ -116,10 +130,10 @@ struct KeyRow<Strip: View>: View {
       }
   }
 
-  // The cards, on one line or, stacked, on two. The middle's card is as wide as its longer page, the person's keys or
-  // the shortcut keys, and More.
-  private func cards(_ layout: KeyRowFit.Layout) -> some View {
-    KeyRowCardsLayout(stacked: layout.stacked) {
+  // The cards, on one line, parted at a fold through it, or, stacked, on two. The middle's card is as wide as its
+  // longer page, the person's keys or the shortcut keys, and More.
+  private func cards(_ layout: KeyRowFit.Layout, fold: ClosedRange<CGFloat>?) -> some View {
+    KeyRowCardsLayout(stacked: layout.stacked, fold: fold) {
       if !layout.left.isEmpty {
         card(layout.left, cell: layout.leftCell, id: .left)
       }

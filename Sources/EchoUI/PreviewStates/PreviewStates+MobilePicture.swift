@@ -141,8 +141,7 @@
     }
 
     /// What the bar's View menu holds after a visit's controls, as the sample's device has it: the keys row's two
-    /// items, the way to point while controlling, and, with no menu bar, the keyboard's and Studio's own, in a View
-    /// menu of their own two columns wide.
+    /// items, the way to point while controlling, and, with no menu bar, the keyboard's and Studio's own.
     static func windowItems(
       keys: String,
       keyboard: String? = nil,
@@ -159,18 +158,17 @@
         touch: touch,
         isTrackpad: SampleDevice.current.trackpad
       )
-      let ownMenu = !SampleDevice.current.menuBar
+      let holdsMenuBar = !SampleDevice.current.menuBar
       // The keys row, while it shows, holds the Mac's keys in All Keys, and on an iPhone Actions.
       let rowShows = keys == hideKeys
       var items = WindowItemsState(
         keysMenu: "Keys",
         keys: keys,
         customize: customizeKeys,
-        keyboard: ownMenu ? keyboard : nil,
-        keyboardUp: ownMenu && keyboardUp,
+        keyboard: holdsMenuBar ? keyboard : nil,
+        keyboardUp: holdsMenuBar && keyboardUp,
         pointing: sends ? pointing : nil,
-        mac: ownMenu && sends && !rowShows ? macItems(sends: true) : nil,
-        ownMenu: ownMenu,
+        mac: holdsMenuBar && sends && !rowShows ? macItems(sends: true) : nil,
         palette: "Actions",
         back: "Back"
       )

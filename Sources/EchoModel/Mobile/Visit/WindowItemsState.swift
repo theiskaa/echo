@@ -1,7 +1,7 @@
 /// What the window adds after a visit's controls in the bar's View menu, as the menu bar holds them where there is one:
 /// the way to point, and, in a menu of their own, Show Keys or Hide Keys and Customize Keys; and, on a device with no
 /// menu bar, Show Keyboard or Hide Keyboard among them, and the Mac's own items where nothing else on the page has
-/// them. One column wide they close the menu the controls fold into.
+/// them. They close the menu the controls fold into.
 public struct WindowItemsState: Equatable, Sendable {
   /// "Keys", the menu that holds what is done with the keys row and the keyboard.
   public var keysMenu: String
@@ -19,11 +19,8 @@ public struct WindowItemsState: Equatable, Sendable {
   /// The Mac's own items, in a menu named for it; nil while the menu bar or the keys row's All Keys holds them, and
   /// while none applies.
   public var mac: MacItemsState?
-  /// Whether they stand in a View menu of their own after the controls while the window is two columns wide, as on a
-  /// device with no menu bar to hold them.
-  public var ownMenu: Bool
-  /// "Actions", which opens the command palette: the bar's button where it has the room, and otherwise an item first in
-  /// the menu the controls fold into and in the rail's menu; nil for none.
+  /// "Actions", which opens the command palette: an item first in the menu the controls fold into and in the rail's
+  /// menu; nil for none.
   public var palette: String?
   /// Whether Actions stands in the menu too: not while the page holds it under the thumb, as the keys row does.
   public var paletteInMenu = true
@@ -40,7 +37,6 @@ public struct WindowItemsState: Equatable, Sendable {
     keyboardUp: Bool = false,
     pointing: PointingItemState? = nil,
     mac: MacItemsState? = nil,
-    ownMenu: Bool = false,
     palette: String? = nil,
     back: String? = nil
   ) {
@@ -51,7 +47,6 @@ public struct WindowItemsState: Equatable, Sendable {
     self.keyboardUp = keyboardUp
     self.pointing = pointing
     self.mac = mac
-    self.ownMenu = ownMenu
     self.palette = palette
     self.back = back
   }

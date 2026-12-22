@@ -12,7 +12,7 @@
   /// adding a Mac, its ✕ puts it away, and this device's name there opens Settings with the editor of that name by its
   /// card, as the card's Edit… does. The gear shows Settings, its rows open their pages, an editor's Save and Cancel
   /// put it away, and its close button takes it away. More on the keys row opens or closes its tray, and the paste
-  /// tip's button takes the tip away. Hide Keys and Show Keys, in the bar's menu of a window one column wide, take the
+  /// tip's button takes the tip away. Hide Keys and Show Keys, in the bar's menu, take the
   /// sample's keys row away and bring it back. The saving mark opens its card, whose switch turns, as Settings' Save
   /// Energy does, and a tap away closes it. Everything else goes nowhere. Drawn narrower than the window, or one column
   /// wide, it stands for a narrower window, approximately: it is narrowed inside the window it is in. Given a live

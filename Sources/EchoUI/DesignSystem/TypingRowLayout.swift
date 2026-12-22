@@ -7,7 +7,9 @@ import SwiftUI
 /// stay on its last line. Pure.
 enum TypingRowLayout {
   /// The widest the row stands with no keys row under it, centred in its room, so on a wide one its words and its
-  /// buttons stay near each other rather than at the room's two ends. Over the keys row it takes the row's span.
+  /// buttons stay near each other rather than at the room's two ends. Over the keys row it takes the row's span
+  /// (``KeyRowParting/span(_:in:fold:)``), so the switch's leading edge is the first card's and the field's trailing
+  /// edge the last card's.
   static let column: CGFloat = 600
   /// Between the row's pieces: the switch and the field, Discard, the words and the circles, and the two circles;
   /// the gap between the keys row's cards, and between the row and the keys row.
@@ -28,17 +30,14 @@ enum TypingRowLayout {
   /// The caret's width.
   static let caret: CGFloat = 2
 
-  /// How wide the row stands over the keys row: the row's cards' span, edge to edge, so the switch's leading edge is
-  /// the first card's and the field's trailing edge the last card's, and both centre on one line, as the cards do
-  /// where they fit; the row's whole width where its middle scrolls or stands
-  /// on a line of its own.
+  /// Where the row stands with no keys row under it: centred, as wide as ``column`` or the room.
   ///
-  /// - Parameters:
-  ///   - row: The keys row's layout.
-  ///   - width: The keys row's width.
-  /// - Returns: The width.
-  static func width(over row: KeyRowFit.Layout, in width: CGFloat) -> CGFloat {
-    row.span(in: width)
+  /// - Parameter width: The room's width.
+  /// - Returns: The span.
+  static func column(in width: CGFloat) -> ClosedRange<CGFloat> {
+    let across = min(column, width)
+    let start = (width - across) / 2
+    return start...(start + across)
   }
 
   /// The switch's height, and the field's at one line: a segment's height, or a line of the words where that is more,

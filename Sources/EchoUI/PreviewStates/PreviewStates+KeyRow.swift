@@ -1,4 +1,6 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
     static func phoneLayout(_ row: KeyRowState) -> KeyRowFit.Layout {
       KeyRowFit.layout(
@@ -10,6 +12,12 @@
         shortcuts: row.shortcuts
       )
     }
+
+    /// A room for the row's cards with a fold 40 points wide down its middle: its width, the span the fold takes of it,
+    /// and how many keys the middle card holds.
+    static let rowFoldRoom: CGFloat = 600
+    static let rowFold: ClosedRange<CGFloat>? = 280...320
+    static let rowFoldKeys = 8
 
     /// The keys row as iOS shows it while the person controls the Mac: nothing latched, the person's keys in the
     /// middle.

@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Stands the keys row's three cards a gap apart, the side ones named by ``SwiftUICore/View/keyRowCard(_:)``: together
-/// on one line, centred, the middle offered the room the side cards leave; or, stacked, the middle on a line of its own
-/// across the top, and the side cards at the two ends of the line under it. The same cards either way, so going from
-/// one line to two moves them and makes none anew.
+/// on one line, centred, the middle offered the room the side cards leave, and parted at a fold that runs down through
+/// them (``KeyRowParting``); or, stacked, the middle on a line of its own across the top, and the side cards at the two
+/// ends of the line under it. The same cards either way, so going from one line to two moves them and makes none anew.
 struct KeyRowCardsLayout: Layout {
   /// Which card a view is: the middle where it doesn't say.
   struct Which: LayoutValueKey {
@@ -12,6 +12,10 @@ struct KeyRowCardsLayout: Layout {
 
   /// Whether the middle stands on a line of its own (``KeyRowFit/Layout/stacked``).
   let stacked: Bool
+  /// The span a fold down through the row takes of its width, or nil for none (``KeyRowParting/fold(_:width:)``).
+  var fold: ClosedRange<CGFloat>?
+  /// The gap between two cards on one line: more only where the watching bar's two stand either side of a fold.
+  var gap = KeyRowLayout.cardGap
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let height =
@@ -34,16 +38,20 @@ struct KeyRowCardsLayout: Layout {
     }
     let sides = [left, right]
       .compactMap { $0?.sizeThatFits(.unspecified).width }
-    let taken = sides.reduce(CGFloat(subviews.count - 1) * KeyRowLayout.cardGap, +)
+    let taken = sides.reduce(CGFloat(subviews.count - 1) * gap, +)
     let room = ProposedViewSize(width: max(bounds.width - taken, .zero), height: nil)
-    let across = taken + (middle?.sizeThatFits(room).width ?? .zero)
-    var x = bounds.midX - across / 2
-    for (card, offer) in [(left, ProposedViewSize.unspecified), (middle, room), (right, .unspecified)] {
-      guard let card else {
-        continue
+    let cards = [(left, ProposedViewSize.unspecified), (middle, room), (right, .unspecified)]
+      .compactMap { card, offer in
+        card.map { ($0, offer) }
       }
-      card.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: offer)
-      x += card.sizeThatFits(offer).width + KeyRowLayout.cardGap
+    let starts = KeyRowParting.starts(
+      widths: cards.map { $0.sizeThatFits($1).width },
+      in: bounds.width,
+      gap: gap,
+      fold: fold
+    )
+    for ((card, offer), start) in zip(cards, starts) {
+      card.place(at: CGPoint(x: bounds.minX + start, y: bounds.midY), anchor: .leading, proposal: offer)
     }
   }
 }
@@ -58,3 +66,25 @@ extension View {
       .layoutValue(key: KeyRowCardsLayout.Which.self, value: card)
   }
 }
+
+#if DEBUG
+  #Preview("Together, and parted at a fold down the middle") {
+    VStack(spacing: Spacing.l) {
+      ForEach([nil, PreviewStates.rowFold], id: \.self) { fold in
+        KeyRowCardsLayout(stacked: false, fold: fold) {
+          Capsule()
+            .frame(width: KeyRowLayout.key, height: KeyRowLayout.key)
+            .keyRowCard(.left)
+          Capsule()
+            .frame(width: KeyRowLayout.cell * CGFloat(PreviewStates.rowFoldKeys), height: KeyRowLayout.key)
+          Capsule()
+            .frame(width: KeyRowLayout.cell * 2, height: KeyRowLayout.key)
+            .keyRowCard(.right)
+        }
+        .foregroundStyle(.quaternary)
+        .frame(width: PreviewStates.rowFoldRoom)
+      }
+    }
+    .padding()
+  }
+#endif

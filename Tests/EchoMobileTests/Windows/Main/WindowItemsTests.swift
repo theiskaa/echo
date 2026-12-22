@@ -28,7 +28,7 @@ struct WindowItemsTests {
     WindowItems.state(keys: "Hide Keys", keyboard: nil, keyboardUp: false, pointing: nil, mac: mac, menuBar: false)
   }
 
-  @Test("with a menu bar the bar holds only the keys row's items, for the menu the controls fold into one column wide")
+  @Test("with a menu bar the bar holds only the keys row's items, for the menu the controls fold into")
   func withMenuBar() {
     let items = WindowItems.state(
       keys: "Hide Keys",
@@ -48,20 +48,6 @@ struct WindowItemsTests {
           back: "Back"
         )
     )
-    #expect(!items.ownMenu)
-  }
-
-  @Test("two columns wide with no menu bar they stand in a View menu of their own")
-  func ownMenu() {
-    let items = WindowItems.state(
-      keys: "Show Keys",
-      keyboard: nil,
-      keyboardUp: false,
-      pointing: nil,
-      mac: studio,
-      menuBar: false
-    )
-    #expect(items.ownMenu)
   }
 
   @Test("with no menu bar the Mac's own items and the keyboard's are there, sending only while controlling")

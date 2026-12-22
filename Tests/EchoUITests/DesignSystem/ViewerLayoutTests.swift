@@ -18,7 +18,7 @@ struct ViewerLayoutTests {
     #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: true) == .menu)
   }
 
-  @Test("a bar beside the list of Macs keeps watch and control as two segments among the controls")
+  @Test("a bar beside the list of Macs keeps watch and control as two segments before its menu")
   func modeSegments() {
     #expect(ViewerLayout.modeSwitch(width: least * 2, oneColumn: false) == .segments)
     #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: false) == .segments)

@@ -8,9 +8,6 @@ public enum ViewerLayout {
   /// Whether the header's controls stand on glass, as they float on the Mac's card, or on the neutral fill, as on
   /// iOS's bar, whose ground is the page's own.
   static let controlsOnGlass = Platform.pick(mac: true, mobile: false)
-  /// Whether the header's controls end with a full-screen button: on the Mac, where the window's own is Echo's; on
-  /// iOS the system's controls take a window into full screen and out, and no app is told which it is in.
-  static let windowHasFullScreen = Platform.pick(mac: true, mobile: false)
   /// How far past a header control's segment or button it takes a touch: on iOS, as far as makes its capsule a
   /// finger's 44.
   static let controlTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: Spacing.xs + Spacing.xxs)
@@ -28,8 +25,8 @@ public enum ViewerLayout {
   public static let draggedIcon: CGFloat = 32
   /// A note's distance from the bottom while the corner card sits there.
   static let noteOverCard: CGFloat = 64
-  /// How a bar shows Watch and Control: two segments among the controls where the window is more than one column
-  /// wide; one column wide, where the controls fold into a menu, one round button beside it on a bar as wide as every
+  /// How a bar shows Watch and Control beside the menu the controls fold into: two segments before it where the
+  /// window is more than one column wide; one column wide, one round button beside it on a bar as wide as every
   /// phone upright or wider, and in the menu on a narrower one. With the Mac's name over where it stands,
   /// "Controlling" stays whole beside the button there.
   ///

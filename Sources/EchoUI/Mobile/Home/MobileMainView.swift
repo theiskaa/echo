@@ -26,6 +26,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var windowInsets = EdgeInsets()
   // The picture's whole room, as it lays out.
   @State private var wholeRoom = CGSize.zero
+  // The places where the display divides, in that room's space, while the device is partly open.
+  @State private var divisions: [CGRect] = []
   // Whether the command palette is in sight or coming into it, which the keys row makes way for on the same curve.
   @State private var paletteRisen = false
   // The strip of typed text's height, as it last laid out.
@@ -228,6 +230,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     } action: { size in
       wholeRoom = size
     }
+    .onGeometryChange(for: [CGRect].self) { proxy in
+      proxy.reserved(divisionsOnly: true)
+    } action: { places in
+      divisions = places
+    }
     .overlay(alignment: .bottom) {
       loneStrip
     }
@@ -406,20 +413,24 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @ViewBuilder private var loneStrip: some View {
     if !slot.row, let strip {
       strip
-        .frame(maxWidth: loneStripWidth)
+        .frame(maxWidth: loneStripSpan.upperBound - loneStripSpan.lowerBound)
         .dynamicTypeSize(...(slot.take == .slot ? KeyRowLayout.largestText : .accessibility5))
         .padding(.bottom, keyboardReach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift)
         .offset(y: -stripRise)
+        .padding(.leading, loneStripSpan.lowerBound)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 
-  // How wide it stands: over Take Control as over the row's cards, which come there, so taking control moves nothing of
-  // it; with nothing under it, its own column.
-  private var loneStripWidth: CGFloat {
+  // Where it stands across the room: over Take Control as over the row's cards, which come there, so taking control
+  // moves nothing of it; with nothing under it, in its own column.
+  private var loneStripSpan: ClosedRange<CGFloat> {
+    let width = wholeRoom.width
     guard slot.take == .slot else {
-      return TypingRowLayout.column
+      return TypingRowLayout.column(in: width)
     }
-    return TypingRowLayout.width(over: rowLayout(stacks: rowStacks), in: wholeRoom.width)
+    let fold = KeyRowParting.fold(divisions, width: width)
+    return KeyRowParting.span(rowLayout(stacks: rowStacks), in: width, fold: fold)
   }
 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under

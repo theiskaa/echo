@@ -31,7 +31,6 @@ struct PreviewStatesMobileTests {
   func viewMenu() throws {
     let iPhone = try #require(SampleDevice.$current.withValue(.iPhone) { PreviewStates.mobileViewMenu.windowItems })
     let iPad = try #require(PreviewStates.mobileViewMenu.windowItems)
-    #expect(iPhone.ownMenu)
     #expect(iPhone.keyboard != nil)
     #expect(iPhone.mac != nil)
     #expect(iPad.keyboard == nil)
