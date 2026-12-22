@@ -40,11 +40,12 @@ struct MobileControllerTests {
 
   private func studioController(
     over viewer: EchoLink.Link,
+    beside others: [PairedMac] = [],
     signals: DeviceSignals = .cool,
     kind: DeviceKind = .iPad
   ) async throws -> MobileController {
     try await controller(
-      paired: [pairedStudio],
+      paired: others + [pairedStudio],
       dial: { _, _, _, _, _ in viewer },
       signals: signals,
       kind: kind
@@ -696,6 +697,30 @@ struct MobileControllerTests {
     #expect(controller.state.keys == nil)
     controller.send(.showVisit)
     await eventually { !input.covered }
+  }
+
+  @Test("Back to the list mutes the Mac's sound", .enabled(if: Frame.pictureDecodes))
+  func backToListMutes() async throws {
+    let (controller, close) = try await hearing()
+    defer { close() }
+    controller.send(.goBack)
+    await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .muted }
+  }
+
+  @Test("another Mac's page chosen over a visit mutes its Mac's sound", .enabled(if: Frame.pictureDecodes))
+  func otherPageMutes() async throws {
+    let (controller, close) = try await hearing()
+    defer { close() }
+    controller.send(.main(.select(.mac("Work.local"))))
+    await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .muted }
+  }
+
+  @Test("the scene leaving active mutes the Mac's sound", .enabled(if: Frame.pictureDecodes))
+  func sceneLeavingMutes() async throws {
+    let (controller, close) = try await hearing()
+    defer { close() }
+    controller.enter(.inactive)
+    await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .muted }
   }
 
   @Test(
@@ -2009,18 +2034,19 @@ struct MobileControllerTests {
     return (controller, close)
   }
 
-  // Studio is paired and visited, its picture drawn, in a key window; the person watches it and asked for the keys row,
-  // with sent files going as `sent`. Studio says it keeps files sent so when `keeps`, and otherwise answers nothing of
-  // it.
+  // Studio is paired, after `others`, and visited, its picture drawn, in a key window; the person watches it and asked
+  // for the keys row, with sent files going as `sent`. Studio says it keeps files sent so when `keeps`, and otherwise
+  // answers nothing of it.
   private func watching(
+    beside others: [PairedMac] = [],
     keeps: Bool = false,
     sent: SentFiles = .save
   ) async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
     let (viewer, host, close) = studioPair()
-    let controller = try await studioController(over: viewer)
+    let controller = try await studioController(over: viewer, beside: others)
     controller.preferences.sentFiles = sent
     controller.enter(.active)
-    await untilObserved { controller.state.home.everyMac.count == 1 }
+    await untilObserved { controller.state.home.everyMac.count == others.count + 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.welcome()
     if keeps {
@@ -2038,6 +2064,14 @@ struct MobileControllerTests {
     controller.send(.toggleKeys)
     await untilObserved { controller.stage?.visit.shown?.chrome.hasPicture == true }
     return (controller, host, close)
+  }
+
+  // Studio is watched as above, with Work listed beside it, and its sound asked for by a press of its speaker.
+  private func hearing() async throws -> (MobileController, @Sendable () -> Void) {
+    let (controller, _, close) = try await watching(beside: [work], keeps: true)
+    controller.send(.main(.viewer(.wantSound(true))))
+    await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .starting }
+    return (controller, close)
   }
 
   private func showPalette(_ controller: MobileController) {

@@ -3,6 +3,7 @@ import EchoHost
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
+import EchoViewer
 import Foundation
 
 @testable import EchoMac
@@ -28,18 +29,19 @@ extension EchoController {
     )
   }
 
-  /// Echo with a key and the paired Macs `store` keeps, over `preferences`, its service run and stopped by `serving`
-  /// and its waits `pause`'s when given.
+  /// Echo with a key and the paired Macs `store` keeps, over `preferences`, its service run and stopped by `serving`,
+  /// the Macs it opens reached by `dial` and its waits `pause`'s when given.
   static func keyed(
     _ store: PairedMacsStore,
     preferences: Preferences,
     identity: Identity = .sample("home"),
     keyMoved: Bool = false,
     serving: Serving = .live,
+    dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
   ) -> EchoController {
     let thisMac = ThisMac(name: "home", identity: identity, store: store, keyMoved: keyMoved)
-    return make(thisMac: .success(thisMac), preferences: preferences, serving: serving, pause: pause)
+    return make(thisMac: .success(thisMac), preferences: preferences, serving: serving, dial: dial, pause: pause)
   }
 
   static func sharing(
@@ -79,6 +81,7 @@ extension EchoController {
     now: @escaping () -> Date = { .now },
     elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
     serving: Serving = .live,
+    dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
     handingOver: Bool = false
   ) -> EchoController {
@@ -94,7 +97,9 @@ extension EchoController {
           thisMac: thisMac,
           preferences: preferences,
           pane: .bare(preferences),
+          dial: dial,
           signals: .coolMac,
+          clock: ManualClock(),
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },

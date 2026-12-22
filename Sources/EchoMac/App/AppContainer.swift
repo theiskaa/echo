@@ -77,8 +77,7 @@ final class AppContainer {
       handingOver: handingOver
     )
     let echo = echo
-    // Locked, asleep or another user in front: the other Mac's sound stops here, and only a press brings it back.
-    presence.wentAway = { echo.viewer?.visit.muteSound() }
+    presence.mutesVisit(of: echo)
     updates = UpdateController(
       configuration: configuration,
       preferences: preferences,
