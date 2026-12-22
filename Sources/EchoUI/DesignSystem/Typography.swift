@@ -53,9 +53,13 @@ enum Typography {
   /// The viewer's code's size, which its spacing follows. Fixed on iOS too, where it doesn't grow with the person's
   /// text size: larger, it wouldn't fit a message's width.
   static let viewerCodeSize: CGFloat = Platform.pick(mac: 28, mobile: 52)
-  /// The approval code in the viewer.
-  static let viewerCode = Font.system(size: viewerCodeSize, weight: .semibold)
-    .monospacedDigit()
+  /// The code's size where it has a page as wide as an iPad's, to read from the other Mac.
+  static let pageCodeSize: CGFloat = 64
+  /// The approval code in the viewer, at its size.
+  static func viewerCode(_ size: CGFloat) -> Font {
+    Font.system(size: size, weight: .semibold)
+      .monospacedDigit()
+  }
   /// The stats card.
   static let stats = Font.system(size: 11, weight: .medium)
     .monospacedDigit()

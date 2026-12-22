@@ -95,6 +95,8 @@ public enum ViewerLayout {
     mac: EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22),
     mobile: EdgeInsets(top: 14, leading: 40, bottom: 16, trailing: 40)
   )
+  /// Around the code on a page as wide as an iPad's.
+  static let pageCodePadding = EdgeInsets(top: 28, leading: 32, bottom: 28, trailing: 32)
   /// Whether the code stays on one line, shrinking where its room is narrow: on iOS, whose room can be as narrow as a
   /// phone's. The Mac's window is never too narrow for it.
   static let codeShrinks = Platform.pick(mac: false, mobile: true)

@@ -23,7 +23,13 @@ struct HereTests {
   // Every sentence the shared words say differently for the device the person is at.
   private let visit: [Said] = [
     Said(
-      { ViewerWords.waitingState($0) },
+      { ViewerWords.waitingState(comparing: true, here: $0) },
+      "Check the code",
+      iPhone: "Check the code",
+      onMac: "Waiting for approval"
+    ),
+    Said(
+      { ViewerWords.waitingState(comparing: false, here: $0) },
       "Waiting",
       iPhone: "Waiting",
       onMac: "Waiting for approval"
@@ -100,12 +106,17 @@ struct HereTests {
       onMac: "This Mac can't draw other screens"
     ),
     Said(
+      { ViewerWords.checkCode("Studio", here: $0) },
+      "Does Studio show this code?",
+      iPhone: "Does Studio show this code?",
+      onMac: "Check the code on Studio"
+    ),
+    Said(
       { ViewerWords.checkCodeBody("Studio", here: $0) },
-      "If Studio shows the same code, tap They Match, then click Allow on Studio.",
-      iPhone: "If Studio shows the same code, tap They Match, then click Allow on Studio.",
+      "Tap They Match, then click Allow on Studio.",
+      iPhone: "Tap They Match, then click Allow on Studio.",
       onMac: "If Studio shows the same code, click They Match, then Allow on Studio."
     ),
-    Said({ ViewerWords.thisDeviceShows($0) }, "This iPad shows", iPhone: "This iPhone shows", onMac: "This Mac shows"),
     Said(
       { ViewerWords.codesDifferBody("Studio", here: $0) },
       "The codes didn't match, so this iPad didn't connect. That Mac may not be Studio.",

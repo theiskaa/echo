@@ -139,6 +139,7 @@
     static func choosing(
       _ id: String,
       saying line: String,
+      dot: PanelMac.Dot? = nil,
       action: HomeRowAction = .page,
       in state: MobileMainState
     ) -> MobileMainState {
@@ -146,11 +147,18 @@
       state.selected = .mac(id)
       if let row = state.home.macs.firstIndex(where: { $0.id == id }) {
         let mac = state.home.macs[row]
-        state.home.macs[row] = homeMac(mac.id, mac.summary.name, mac.summary.symbol, line: line, action: action)
+        state.home.macs[row] = homeMac(
+          mac.id,
+          mac.summary.name,
+          mac.summary.symbol,
+          line: line,
+          dot: dot,
+          action: action
+        )
       }
       if let last = state.home.last, last.id == id {
         state.home.last = self.last(
-          homeMac(last.id, last.summary.name, last.summary.symbol, line: line, action: action)
+          homeMac(last.id, last.summary.name, last.summary.symbol, line: line, dot: dot, action: action)
         )
       }
       return state
@@ -249,8 +257,7 @@
     }
 
     static var mobileCantStart: MobileMainState {
-      var state = mobileFirstLaunch
-      state.home.looking = nil
+      var state = mobileOpening
       state.stage = .message(
         ViewerMessage(
           title: "Echo can't start",

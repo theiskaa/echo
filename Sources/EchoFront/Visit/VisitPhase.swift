@@ -14,4 +14,12 @@ package enum VisitPhase: Equatable {
   case reconnecting(Watching)
   /// It ended, and why.
   case ended(ViewerEnding)
+
+  /// Whether it is pairing: the code being compared, or the other Mac asking its person to allow this device.
+  package var isPairing: Bool {
+    guard case .waiting = self else {
+      return false
+    }
+    return true
+  }
 }

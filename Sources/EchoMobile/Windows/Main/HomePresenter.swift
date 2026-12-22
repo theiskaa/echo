@@ -203,7 +203,8 @@ enum HomePresenter {
     }
   }
 
-  // A Mac's row: where it stands, the visit's own state while a visit to it is being opened or has ended.
+  // A Mac's row: where it stands, or that it is pairing, or the visit's own state while a visit to it is being opened
+  // or has ended.
   private static func mac(_ shown: Shown, facts: PageFacts, visiting: Bool, hasPaired: Bool) -> HomeMacState {
     let name = shown.row.name
     let tap = HomeTap.of(

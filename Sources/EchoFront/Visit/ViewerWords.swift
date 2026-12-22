@@ -51,9 +51,13 @@ package enum ViewerWords {
   static let waitingShort = String(
     localized: "Waiting",
     comment: """
-      Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on a code to compare or on Allow, \
-      or on the other Mac's picture: one word, so it fits the narrowest bar
+      Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on Allow, or on the other Mac's \
+      picture: one word, so it fits the narrowest bar
       """
+  )
+  static let comparingState = String(
+    localized: "Check the code",
+    comment: "Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on a code to compare"
   )
   static let reconnectingState = String(localized: "Reconnecting", comment: "Viewer state")
   static let lockedState = String(localized: "Locked", comment: "Viewer state")
@@ -518,15 +522,21 @@ package enum ViewerWords {
     )
   }
 
-  static func checkCode(_ name: String) -> String {
-    String(localized: "Check the code on \(name)", comment: "Viewer: pairing, compare the code on both Macs")
+  /// The question the code asks: on a device that is tapped the question itself, on one line; on a Mac, where to look.
+  static func checkCode(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Does \(name) show this code?",
+        comment: "Viewer on an iPad or iPhone: pairing, over the code to compare with the one on the other Mac"
+      )
+      : String(localized: "Check the code on \(name)", comment: "Viewer: pairing, compare the code on both Macs")
   }
 
   static func checkCodeBody(_ name: String, here: Here) -> String {
     here.isTapped
       ? String(
-        localized: "If \(name) shows the same code, tap They Match, then click Allow on \(name).",
-        comment: "Viewer on an iPad or iPhone: under Check the code"
+        localized: "Tap They Match, then click Allow on \(name).",
+        comment: "Viewer on an iPad or iPhone: with the question Does Studio show this code?"
       )
       : String(
         localized: "If \(name) shows the same code, click They Match, then Allow on \(name).",
@@ -534,12 +544,7 @@ package enum ViewerWords {
       )
   }
 
-  static func thisDeviceShows(_ here: Here) -> String {
-    String(
-      localized: "\(here.namedFirst) shows",
-      comment: "Viewer: over the code this device shows; it is named as \"This Mac\""
-    )
-  }
+  static let thisMacShows = String(localized: "This Mac shows", comment: "Viewer: over the code this Mac shows")
 
   package static func waitingTitle(_ name: String) -> String {
     String(
@@ -555,10 +560,13 @@ package enum ViewerWords {
     )
   }
 
-  /// The state while pairing waits, on the code being compared and then on Allow there: one word on a device that is
-  /// tapped, whose bar is narrow.
-  static func waitingState(_ here: Here) -> String {
-    here.isTapped ? waitingShort : waitingState
+  /// The state while pairing waits, on the code being compared and then on Allow there: a few words on a device that is
+  /// tapped, whose bar is narrow, which say while the person is asked to compare the code.
+  static func waitingState(comparing: Bool, here: Here) -> String {
+    guard here.isTapped else {
+      return waitingState
+    }
+    return comparing ? comparingState : waitingShort
   }
 
   /// The state while the other Mac has no picture to send yet: one word on a device that is tapped, as its name is

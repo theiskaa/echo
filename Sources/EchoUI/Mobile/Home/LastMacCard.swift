@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
 /// faded while it is away, its name and where it stands, a quiet button at its top trailing corner that opens the Mac's
-/// menu, and one large button, Watch, that opens it, the home's one blue button. Where the Mac didn't answer, or isn't
+/// menu, and one large button, Watch, that opens it, the home's one blue button, grey beside a visit
+/// that has something to answer. Where the Mac didn't answer, or isn't
 /// sharing, the card says what to check on it, a line each, and the button is Try Again; the one gives way to the other
-/// in place, the card's top staying where it is. The button is as wide as the card in a narrow card and as wide as its
+/// in place, the card's top staying where it is. Beside the page of the visit being opened it has neither
+/// button and only says where the visit stands. The button is as wide as the card in a narrow card and as wide as its
 /// words in a wide one. Where text is at an accessibility size the words stand under the tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
@@ -24,29 +26,19 @@ struct LastMacCard<Actions: View>: View {
       HStack(alignment: .top, spacing: HomeLayout.gap) {
         top
         Spacer(minLength: 0)
-        Menu(content: menu) {
-          Image(systemName: "ellipsis")
-            .font(Typography.headline)
-            // The colour itself, as a menu's label draws the primary style in its tint.
-            .foregroundStyle(Color.primary)
-            .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
-            .background(Colors.fill, in: .circle)
-            // As large as its circle holds, so it takes no room from the Mac's name.
-            .dynamicTypeSize(...HomeLayout.lockupLargest)
-            .contentShape(.circle)
+        if !card.isQuiet {
+          more
+            .transition(.opacity)
         }
-        .accessibilityLabel(card.more)
       }
       if let trouble = card.trouble {
         words(trouble)
           .transition(.opacity)
       }
-      Button {
-        send(card.action.event(for: card.id))
-      } label: {
-        buttonLabel
+      if !card.isQuiet {
+        button
+          .transition(.opacity)
       }
-      .buttonStyle(.capsule(.primary, .page, fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize))
     }
     .padding(.horizontal, HomeLayout.cardInset)
     .padding(.vertical, HomeLayout.cardPadding)
@@ -62,8 +54,40 @@ struct LastMacCard<Actions: View>: View {
     }
   }
 
-  // Watch or Try Again with its symbol; where text is at an accessibility size and the card is too narrow for both, as
-  // in the sidebar, the words alone on one line, smaller as they must be, never broken inside a word.
+  // The button at the card's top corner that opens the Mac's menu.
+  private var more: some View {
+    Menu(content: menu) {
+      Image(systemName: "ellipsis")
+        .font(Typography.headline)
+        // The colour itself, as a menu's label draws the primary style in its tint.
+        .foregroundStyle(Color.primary)
+        .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
+        .background(Colors.fill, in: .circle)
+        // As large as its circle holds, so it takes no room from the Mac's name.
+        .dynamicTypeSize(...HomeLayout.lockupLargest)
+        .contentShape(.circle)
+    }
+    .accessibilityLabel(card.more)
+  }
+
+  // Watch or Try Again.
+  private var button: some View {
+    Button {
+      send(card.action.event(for: card.id))
+    } label: {
+      buttonLabel
+    }
+    .buttonStyle(
+      .capsule(
+        card.isPrimary ? .primary : .secondary,
+        .page,
+        fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize
+      )
+    )
+  }
+
+  // The button's words with their symbol; where text is at an accessibility size and the card is too narrow for both,
+  // as in the sidebar, the words alone on one line, smaller as they must be, never broken inside a word.
   @ViewBuilder private var buttonLabel: some View {
     let label = Label(card.button, systemImage: card.buttonSymbol)
     if textSize.isAccessibilitySize {

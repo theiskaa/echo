@@ -1124,7 +1124,7 @@ final class MobileController {
   // any choice is, so the window opens on the welcome, unless a visit already shows by it.
   private func letGoUnpaired(_ paired: [PairedMac]) {
     guard !paired.isEmpty else {
-      chosen = visit == nil ? nil : chosen
+      chosen = visit?.shown == nil ? nil : chosen
       return
     }
     guard case .mac(let choiceID) = chosen,

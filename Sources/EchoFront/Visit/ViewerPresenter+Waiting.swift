@@ -38,9 +38,9 @@ extension ViewerPresenter {
 
   private static func compare(_ name: String, code: PairingCode, here: Here) -> ViewerMessage {
     ViewerMessage(
-      title: ViewerWords.checkCode(name),
+      title: ViewerWords.checkCode(name, here: here),
       body: ViewerWords.checkCodeBody(name, here: here),
-      codeLabel: ViewerWords.thisDeviceShows(here),
+      codeLabel: here.isTapped ? nil : ViewerWords.thisMacShows,
       code: code.grouped,
       secondary: ViewerAction(title: ViewerWords.theyDontMatch, event: .codesDiffer),
       action: next(ViewerWords.codesMatch, .codesMatch)

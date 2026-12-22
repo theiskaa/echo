@@ -3,14 +3,14 @@ import SwiftUI
 /// A visit's note on the page on iOS, while it has no picture: connecting, with Echo's mark and its rings, or a
 /// message, with the Mac on a tile as on its page; under either the message's words (``MessageWords``), its title a
 /// heading. On a phone what goes on from here stands at the page's foot, always in one place, under the thumb; in a
-/// wider window it stands under the words. What to do on the other Mac first stands before it, in steps. It is one note
-/// in one place (``NoteStand``): as connecting gives way to how it ended, and Try Again brings connecting back, the
-/// figure changes in its room, the words cross-fade, and what is under them fades in or out below, all on one move, so
-/// nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is taller than its room, and
-/// stands above a fold across the room. On a phone held sideways, whose room is too low for one under the other, and
-/// either side of a fold down the middle, the Mac and the words stand at the leading side and what the note has under
-/// them beside them: a locked Mac's password field, or the code over its two answers, or the steps over what goes on
-/// from them, so each shows whole with nothing to scroll.
+/// wider window it stands under the words, a code's two answers right under the code, as wide as it. What to do on the
+/// other Mac first stands before it, in steps. It is one note in one place (``NoteStand``): as connecting gives way to
+/// how it ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and what
+/// is under them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it only
+/// fades. It scrolls where it is taller than its room, and stands above a fold across the room. On a phone held
+/// sideways, whose room is too low for one under the other, and either side of a fold down the middle, the Mac and the
+/// words stand at the leading side and what the note has under them beside them: a locked Mac's password field, or the
+/// code over its two answers, or the steps over what goes on from them, so each shows whole with nothing to scroll.
 struct VisitNotePage: View {
   let note: ViewerMessage
   let send: (ViewerEvent) -> Void
@@ -135,6 +135,11 @@ struct VisitNotePage: View {
     widthClass == .compact && hasActions
   }
 
+  // Whether it asks about a code with the room of a page as wide as an iPad's.
+  private var asks: Bool {
+    widthClass != .compact && note.code != nil
+  }
+
   private var hasActions: Bool {
     note.action != nil || note.secondary != nil
   }
@@ -172,7 +177,7 @@ struct VisitNotePage: View {
 
   // The words move as one: each line on its own slid its title over the line under it as the page came in.
   private var words: some View {
-    MessageWords(message: note, heading: true, actions: !hasFoot && note.steps.isEmpty, send: send)
+    MessageWords(message: note, heading: true, actions: !hasFoot && note.steps.isEmpty, asks: asks, send: send)
       .fixedSize(horizontal: false, vertical: true)
       .geometryGroup()
   }

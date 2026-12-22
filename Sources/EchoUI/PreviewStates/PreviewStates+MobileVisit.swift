@@ -26,11 +26,12 @@
       return state
     }
 
-    /// Comparing the code as iOS says it: the label over the digits names this device, and They Match is tapped.
+    /// Comparing the code as iOS says it: a question, with no label over the digits, and They Match is tapped.
     static var mobileCompare: ViewerMessage {
       var message = compare
-      message.body = "If Studio shows the same code, tap They Match, then click Allow on Studio."
-      message.codeLabel = "This \(SampleDevice.current.name) shows"
+      message.title = "Does Studio show this code?"
+      message.body = "Tap They Match, then click Allow on Studio."
+      message.codeLabel = nil
       return message
     }
 
@@ -117,7 +118,15 @@
 
     /// Pairing with Studio, which has yet to let this device in: Cancel in the bar.
     static func mobilePairing(_ message: ViewerMessage) -> MobileMainState {
-      choosing("studio", saying: "Waiting", action: .busy, in: mobileVisit(message, bar: mobileHeaderChecking))
+      var bar = mobileHeaderChecking
+      bar.status = message.code == nil ? "Waiting" : "Check the code"
+      return choosing(
+        "studio",
+        saying: "Pairing",
+        dot: .caution,
+        action: .busy,
+        in: mobileVisit(message, bar: bar)
+      )
     }
 
     /// A visit Studio let in, while it has no picture to show: Disconnect in the bar.

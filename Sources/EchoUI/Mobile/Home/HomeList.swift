@@ -122,6 +122,9 @@ struct HomeList<Live: View>: View {
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
+        // The card's buttons coming or going, with which it does so (``LastMacCard``), so the rows under it move with
+        // it.
+        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last?.isQuiet)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
       }
       .refreshable { send(.main(.lookAgain)) }
@@ -222,6 +225,12 @@ struct HomeList<Live: View>: View {
         }
         .menuLift(corner: HomeLayout.cardCorner)
         .contextMenu { menu(for: last.id, details: true) }
+        .accessibilityActions {
+          // With its menu's button gone, the menu is the card's actions, as a row's is.
+          if last.isQuiet {
+            menu(for: last.id, details: true)
+          }
+        }
         .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .trailing) {
           send(.settings(.editor($0)))
         }

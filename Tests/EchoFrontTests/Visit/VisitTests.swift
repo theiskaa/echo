@@ -132,7 +132,9 @@ struct VisitTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try await mac.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
+    #expect(visit.shown?.pairing == true)
     visit.send(.codesDiffer)
+    #expect(visit.shown?.pairing == false)
     let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
     let comparing = Drawn(status: ViewerWords.waitingState, scale: .fit, showsStats: false)
     let differ = Drawn(status: ViewerWords.codesDifferState, scale: .fit, showsStats: false)

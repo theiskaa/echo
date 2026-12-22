@@ -106,7 +106,8 @@ struct HomePresenterTests {
     #expect(connecting.macs.map(\.action) == [.busy])
     #expect(connecting.macs[0].summary.dot == nil)
     let waiting = home([studio], visit: visit(.waiting(SampleCode.code, matched: true)))
-    #expect(waiting.last?.summary.line == "Waiting")
+    #expect(waiting.last?.summary.line == "Pairing")
+    #expect(waiting.last?.summary.dot == .caution)
     #expect(waiting.last?.action == .busy)
   }
 

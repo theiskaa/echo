@@ -30,8 +30,8 @@ extension MobileMainState {
     stage == .welcome && !oneColumn && !lowRoom
   }
 
-  /// The home as the list draws it: whole one column wide, and as it stands beside the page (``HomeState/beside(_:)``)
-  /// with room for both, but for the welcome where the page doesn't have it.
+  /// The home as the list draws it: whole one column wide, and as it stands beside the page
+  /// (``HomeState/beside(_:adding:)``) with room for both, but for the welcome where the page doesn't have it.
   ///
   /// - Parameters:
   ///   - oneColumn: Whether the window is one column wide.
@@ -41,7 +41,7 @@ extension MobileMainState {
     if oneColumn || (stage == .welcome && !pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom)) {
       return home
     }
-    return home.beside(stage)
+    return home.beside(stage, adding: selected == .add)
   }
 
   /// The row the list draws as chosen: the one whose page shows beside it while the window has room for both. One

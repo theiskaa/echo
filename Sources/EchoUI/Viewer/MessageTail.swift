@@ -6,12 +6,14 @@ struct MessageTail: View {
   let message: ViewerMessage
   /// Whether the buttons are drawn here, or at the page's foot, by whoever placed the words.
   var actions = true
+  /// Whether the code is large and as wide as its room, its answers sharing that width under it.
+  var asks = false
   let send: (ViewerEvent) -> Void
 
   var body: some View {
     VStack(spacing: 0) {
       if let code = message.code {
-        MessageCode(code: code, label: message.codeLabel)
+        MessageCode(code: code, label: message.codeLabel, fills: asks, large: asks)
           .padding(.top, ViewerLayout.codeGap)
       }
       if let unlock = message.unlock {
@@ -46,8 +48,8 @@ struct MessageTail: View {
       .accessibilityElement(children: .combine)
       .padding(.top, ViewerLayout.waitingGap)
     } else if actions, message.secondary != nil || message.action != nil {
-      MessageActions(message: message, send: send)
-        .padding(.top, ViewerLayout.actionsGap)
+      MessageActions(message: message, shares: asks, send: send)
+        .padding(.top, asks ? Spacing.m : ViewerLayout.actionsGap)
     }
   }
 

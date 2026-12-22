@@ -28,6 +28,7 @@ extension VisitShown {
       letIn: letIn,
       ended: ended,
       unanswered: phase == .ended(.cantReach(afterDrop: false)),
+      pairing: phase.isPairing,
       onStage: chrome.hasPicture,
       pulse: 0,
       icon: .macStudio

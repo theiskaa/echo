@@ -35,6 +35,10 @@ enum HomeWords {
     localized: "Sharing is off",
     comment: "Home, and the Mac's own page: a Mac's state, there but with Share this Mac off"
   )
+  static let pairing = String(
+    localized: "Pairing",
+    comment: "Home: a Mac's state while its code is compared, or while it asks its person to allow this device"
+  )
   static let notPaired = String(localized: "Not paired", comment: "Home: a Mac's state, found nearby, never paired")
   static let didntAnswer = String(
     localized: "Didn't answer",

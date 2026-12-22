@@ -52,7 +52,7 @@ struct ViewerPresenterTests {
     let message = state.message
     #expect(message?.device == nil)
     #expect(message?.code == "599 397")
-    #expect(message?.codeLabel == ViewerWords.thisDeviceShows(.mac))
+    #expect(message?.codeLabel == ViewerWords.thisMacShows)
     #expect(message?.secondary == ViewerAction(title: ViewerWords.theyDontMatch, event: .codesDiffer))
     #expect(message?.action == ViewerAction(title: ViewerWords.codesMatch, event: .codesMatch, isDefault: true))
     #expect(state.dot == .waiting)
@@ -63,7 +63,7 @@ struct ViewerPresenterTests {
   func pairingNamesTheMacsOwn() {
     let state = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), named: "Desk")
     #expect(state.name == "Desk")
-    #expect(state.message?.title == ViewerWords.checkCode("work"))
+    #expect(state.message?.title == ViewerWords.checkCode("work", here: .mac))
   }
 
   @Test("once the codes match the window waits for Allow with the code on its waiting line")

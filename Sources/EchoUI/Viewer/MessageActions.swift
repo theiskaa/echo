@@ -7,6 +7,8 @@ struct MessageActions: View {
   let message: ViewerMessage
   /// Whether they stand at a page's foot, not under the words.
   var atFoot = false
+  /// Whether, side by side, they share the whole width, each as wide as the other.
+  var shares = false
   let send: (ViewerEvent) -> Void
 
   var body: some View {
@@ -25,10 +27,10 @@ struct MessageActions: View {
   private var line: some View {
     HStack(spacing: ViewerLayout.actionGap) {
       if let secondary = message.secondary {
-        button(secondary)
+        button(secondary, fills: shares)
       }
       if let action = message.action {
-        button(action)
+        button(action, fills: shares)
       }
     }
   }
@@ -50,17 +52,35 @@ struct MessageActions: View {
     fills: Bool = false
   ) -> some View {
     // The whole capsule takes the click and darkens while pressed.
-    Button(action.title) { send(action.event) }
-      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, size, fills: fills))
-      .keyboardShortcut(action.isDefault ? .defaultAction : nil)
+    Button {
+      send(action.event)
+    } label: {
+      ZStack {
+        if shares {
+          // As wide as the wider of the two at the least, so two halves too narrow for it stand one over the other.
+          widest
+        }
+        Text(action.title)
+      }
+    }
+    .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, size, fills: fills))
+    .keyboardShortcut(action.isDefault ? .defaultAction : nil)
+  }
+
+  private var widest: some View {
+    ForEach([message.secondary, message.action].compactMap(\.self), id: \.title) { answer in
+      Text(answer.title)
+        .hidden()
+    }
   }
 }
 
 #if DEBUG
-  #Preview("Under the words and at a page's foot, light and dark") {
+  #Preview("Under the words, sharing their width and at a page's foot, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.xl) {
         MessageActions(message: PreviewStates.compare) { _ in }
+        MessageActions(message: PreviewStates.compare, shares: true) { _ in }
         MessageActions(message: PreviewStates.compare, atFoot: true) { _ in }
       }
       .frame(width: ViewerLayout.messageWidth)

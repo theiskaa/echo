@@ -14,7 +14,7 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
   public enum Dot: Equatable, Sendable {
     /// Green: sharing.
     case live
-    /// Orange: take care, as for a Mac that answered with another key.
+    /// Orange: take care, as for a Mac that answered with another key, or one pairing waits on.
     case caution
     /// Blue: open in a window here.
     case open

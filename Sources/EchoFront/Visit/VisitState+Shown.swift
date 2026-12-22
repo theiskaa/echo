@@ -116,6 +116,7 @@ extension VisitState {
         letIn: isLetIn,
         ended: isEnded,
         unanswered: phase == .ended(.cantReach(afterDrop: false)),
+        pairing: phase.isPairing,
         onStage: onStage,
         pulse: pulse,
         switches: switches,

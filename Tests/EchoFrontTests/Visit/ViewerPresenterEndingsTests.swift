@@ -235,9 +235,12 @@ struct ViewerPresenterEndingsTests {
 
   @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers TestFlight")
   func onAnIPad() {
-    let code = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
-    #expect(code?.codeLabel == ViewerWords.thisDeviceShows(.iPad))
+    let comparing = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad)
+    #expect(comparing.status == ViewerWords.comparingState)
+    let code = comparing.message
+    #expect(code?.title == ViewerWords.checkCode("work", here: .iPad))
     #expect(code?.body == ViewerWords.checkCodeBody("work", here: .iPad))
+    #expect(code?.codeLabel == nil)
     #expect(
       ChromeFacts.chrome(.ended(.notApproved), here: .iPad).message?.title
         == ViewerWords.notAllowed("work", here: .iPad)
@@ -259,7 +262,7 @@ struct ViewerPresenterEndingsTests {
     #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .iPad))
     #expect(undecoded?.help == ViewerWords.cantDecodeHelp(.iPad))
     let differs = { (words: (Here) -> String) in words(.mac) != words(.iPad) }
-    #expect(differs(ViewerWords.thisDeviceShows))
+    #expect(differs { ViewerWords.checkCode("work", here: $0) })
     #expect(differs { ViewerWords.checkCodeBody("work", here: $0) })
     #expect(differs { ViewerWords.notAllowed("work", here: $0) })
     #expect(differs { ViewerWords.newerThereBody("work", here: $0) })

@@ -1,18 +1,25 @@
 extension HomeState {
-  /// The home as it stands beside the page, in a window with room for both. Beside the page for adding a Mac the list
-  /// has no other way to add one: no Mac found nearby and no button. With no paired Mac the page always has all there
-  /// is to do, the welcome or a Mac being paired, so the list only says what it will hold. Beside the page of a Mac
-  /// found nearby, where pairing it is that page's button, the list has the Macs found, none of them the main thing to
-  /// do, and the button at its foot.
+  /// The home as it stands beside the page, in a window with room for both. While a Mac is added, on the page for it or
+  /// in a visit begun by a name typed or a code scanned, the list has no other way to add one: no Mac found nearby and
+  /// no button. With no paired Mac the page always has all there is to do, the welcome or a Mac being paired, so the
+  /// list only says what it will hold. Beside the page of a Mac found nearby, where pairing it is that page's button,
+  /// the list has the Macs found, none of them the main thing to do, and the button at its foot. Beside a visit that
+  /// has something to answer, the card of the Mac opened last is never the main thing to do, and while it is that Mac
+  /// being opened it only says where that visit stands.
   ///
-  /// - Parameter stage: What the page shows.
+  /// - Parameters:
+  ///   - stage: What the page shows.
+  ///   - adding: Whether the page for adding a Mac is chosen, whose place a visit begun there takes.
   /// - Returns: The home.
-  public func beside(_ stage: MobileStageState) -> HomeState {
-    let adds = if case .add = stage { true } else { false }
-    guard adds || empty != nil else {
-      return self
-    }
+  public func beside(_ stage: MobileStageState, adding: Bool) -> HomeState {
     var home = self
+    if stage.note != nil {
+      home.last?.isPrimary = false
+      home.last?.isQuiet = last?.action == .busy
+    }
+    guard adding || empty != nil else {
+      return home
+    }
     home.empty = nil
     home.looking = nil
     if case .mac = stage {

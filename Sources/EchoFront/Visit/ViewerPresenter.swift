@@ -26,7 +26,7 @@ package enum ViewerPresenter {
       state.trailing = nil
       state.message = facts.connectingShown ? connecting(facts.name, still: facts.stillWaiting, cancel: true) : nil
     case .waiting(let code, let matched):
-      state.status = ViewerWords.waitingState(facts.here)
+      state.status = ViewerWords.waitingState(comparing: code != nil && !matched, here: facts.here)
       state.dot = .waiting
       state.trailing = ViewerWords.cancel
       state.message = pairing(facts, code: code, matched: matched)

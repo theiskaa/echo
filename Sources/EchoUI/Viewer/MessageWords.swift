@@ -13,6 +13,9 @@ struct MessageWords: View {
   var tail = true
   /// Whether the buttons stand under the words, or at the page's foot, by whoever placed them.
   var actions = true
+  /// Whether the title asks about the code, as on a page as wide as an iPad's: the code stands right under it, large,
+  /// its two answers under that, and the line on what comes after them last.
+  var asks = false
   let send: (ViewerEvent) -> Void
 
   var body: some View {
@@ -21,16 +24,26 @@ struct MessageWords: View {
         .font(Typography.stateTitle)
         .contentTransition(.opacity)
         .accessibilityAddTraits(heading ? .isHeader : [])
-      Text(message.body)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
-        .contentTransition(.opacity)
-        .padding(.top, ViewerLayout.bodyGap)
+      if !asks {
+        line
+          .padding(.top, ViewerLayout.bodyGap)
+      }
       if tail {
-        MessageTail(message: message, actions: actions, send: send)
+        MessageTail(message: message, actions: actions, asks: asks, send: send)
+      }
+      if asks {
+        line
+          .padding(.top, ViewerLayout.helpGap)
       }
     }
+  }
+
+  private var line: some View {
+    Text(message.body)
+      .font(Typography.body)
+      .lineSpacing(Typography.bodyLeading)
+      .foregroundStyle(.secondary)
+      .contentTransition(.opacity)
   }
 }
 
@@ -45,6 +58,15 @@ struct MessageWords: View {
       }
       .multilineTextAlignment(.center)
       .sampleOver(Colors.card)
+    }
+  }
+
+  #Preview("Asking about the code, light and dark") {
+    LightAndDark {
+      MessageWords(message: PreviewStates.compare, asks: true) { _ in }
+        .frame(width: ViewerLayout.messageWidth)
+        .multilineTextAlignment(.center)
+        .sampleOver(Colors.card)
     }
   }
 #endif
