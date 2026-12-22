@@ -97,7 +97,8 @@ package final class VisitSaving {
     // stream and so stops what watches the device.
     following = Task { [weak self] in
       for await reading in readings {
-        guard let self else {
+        // A reading on its way as this was cancelled must not stand as the first one after the time unwatched.
+        guard let self, !Task.isCancelled else {
           return
         }
         read(reading)
