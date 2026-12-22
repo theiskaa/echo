@@ -6,7 +6,7 @@ import Foundation
 /// of a keyboard.
 public struct MobilePictureState: Equatable, Sendable {
   /// The shown display's size in pixels, of which only the shape counts; nil until the Mac says which display it
-  /// shows, and at 100%, where the picture scrolls in it: the picture then has its whole room.
+  /// shows, and at 100%, where the picture scrolls in all the room above the keys row.
   public var shape: CGSize?
   /// What is drawn over the picture, as on the Mac: a paused picture's dimming and, once the pause has lasted,
   /// Reconnecting.
@@ -20,7 +20,7 @@ public struct MobilePictureState: Equatable, Sendable {
   /// keyboard; none with the keys row alone, which the picture's room ends above.
   public var lift: CGFloat
   /// How much of the picture's foot is covered, which the notes and the line stand above: by a keyboard that reaches
-  /// it at Fit, and by the keys row too at 100%.
+  /// it, the keys row on it.
   public var footCover: CGFloat
   /// Whether the picture's room is a trackpad: while the person controls the Mac in Trackpad mode, when a finger
   /// anywhere in it moves the pointer. The room under the picture is then drawn as the deck where it has space for
@@ -48,7 +48,7 @@ public struct MobilePictureState: Equatable, Sendable {
   public var shownHeight: CGFloat?
   /// While zoomed past Fit with the room a trackpad that has a pad at Fit, how far, by which the pad under the
   /// picture shrinks and the picture's room above it grows (``PadRoom``); nil otherwise, when a zoom past Fit gives the
-  /// picture the whole room.
+  /// picture all the room above the keys row.
   public var zoomedPad: ZoomedPad?
   /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage then shows it ahead of the
   /// zoom the window lays out, so beside the rail the picture's room waits for the zoom to rest before it runs to the

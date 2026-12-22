@@ -6,7 +6,7 @@ import SwiftUI
 /// or the keyboard. It is the pad itself, one surface, drawn while the person controls in Trackpad mode. It stands only
 /// where the room has at least ``TouchLayout/deck`` under the picture: under an upright phone's picture, and an iPad
 /// window's with that room to spare; never beside a picture, as on a phone held sideways, and never under one zoomed
-/// past Fit, which has the whole room. A keyboard or the strip shortens it, as past Fit (``PadRoom``), and it goes only
+/// past Fit, which has all of it. A keyboard or the strip shortens it, as past Fit (``PadRoom``), and it goes only
 /// where less than ``TouchLayout/contact`` of it is left, so the room laid out for a pad never stands empty. It asks
 /// the room, never the device. Pure.
 public enum DeckRule {

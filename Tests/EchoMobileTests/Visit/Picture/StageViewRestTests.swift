@@ -188,6 +188,49 @@
       }
     }
 
+    @Test("the map comes as the person moves the view, stays a moment after the last move, and never for the caret's")
+    func mapWhileMoving() throws {
+      let clock = ManualClock()
+      try zoomed(pointing: .touch, clock: clock) { stage, _ in
+        #expect(!stage.map.shows)
+        let there = stage.scroller.contentOffset
+        stage.scroll(to: CGPoint(x: there.x + 10, y: there.y), by: .typing)
+        #expect(!stage.map.shows)
+        stage.scroll(to: CGPoint(x: there.x + 20, y: there.y), by: .hand)
+        #expect(stage.map.shows)
+        #expect(stage.mapTimer != nil)
+        clock.advance(by: ZoomMap.hold / 2)
+        stage.mapWaited()
+        #expect(stage.map.shows)
+        #expect(stage.mapTimer != nil)
+        clock.advance(by: ZoomMap.hold / 2)
+        stage.mapWaited()
+        #expect(!stage.map.shows)
+        #expect(stage.mapTimer == nil)
+      }
+    }
+
+    @Test("the map stays under a finger that holds it still, and a tap still lands on it as it fades")
+    func mapHeldAndFading() throws {
+      let clock = ManualClock()
+      try zoomed(pointing: .touch, clock: clock) { stage, _ in
+        let there = stage.scroller.contentOffset
+        stage.scroll(to: CGPoint(x: there.x + 20, y: there.y), by: .hand)
+        let pan = HeldPan()
+        stage.map.drag(pan)
+        clock.advance(by: ZoomMap.hold * 2)
+        stage.mapWaited()
+        #expect(stage.map.shows)
+        pan.stands = .ended
+        stage.map.drag(pan)
+        clock.advance(by: ZoomMap.hold * 2)
+        stage.mapWaited()
+        #expect(!stage.map.shows)
+        let middle = CGPoint(x: stage.map.bounds.midX, y: stage.map.bounds.midY)
+        #expect(stage.map.hitTest(middle, with: nil) === stage.map)
+      }
+    }
+
     @Test(
       "with Echo's keyboard up the map goes and with no pad Show Map stands in its corner; once asked the map is back"
     )
@@ -284,6 +327,7 @@
     private func zoomed(
       pointing: TouchMode,
       watching: Bool = false,
+      clock: ManualClock = ManualClock(),
       _ body: (StageView, StagePane) throws -> Void
     ) throws {
       try UIWindow.test { window in
@@ -292,7 +336,7 @@
           shape: nil,
           device: .iPhone,
           watching: watching,
-          clock: ManualClock()
+          clock: clock
         )
         pane.room(PictureRoom(whole: room))
         try window.withStage(pane, size: room) { stage in

@@ -329,7 +329,7 @@ struct MobileSampleTests {
     #expect(page.state == before)
   }
 
-  @Test("at 100% the picture has the whole room, and at Fit the shape it was asked to take")
+  @Test("at 100% the picture has no shape to fit, and at Fit the shape it was asked to take")
   func scale() throws {
     let shape = CGSize(width: 3440, height: 1440)
     let watching = try sample("watching", shape: shape)

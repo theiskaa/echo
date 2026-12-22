@@ -9,9 +9,10 @@ import Foundation
 /// picture fits and centres above the row with nothing of it covered or cut, whatever the display's shape, and has the
 /// whole room again once the row goes. A keyboard takes none of the room: it comes and goes with every field, and each
 /// new fit starts the Mac's picture afresh, so the picture keeps the fit it has and rises clear of the keyboard
-/// instead. At 100% the picture has the whole room and scrolls clear of what stands at its foot. At Fit the picture
-/// stands at the room's top only where a deck stands under it (``DeckRule``), a keyboard is up, or a rail stands beside
-/// it; anywhere else it and the row under it are one block, centred in the room. Pure.
+/// instead. Past Fit the picture has all the room above the row's place at the room's foot, so all of it that shows can
+/// be touched, and scrolls clear of a keyboard. At Fit the picture stands at the room's top only where a deck stands
+/// under it (``DeckRule``), a keyboard is up, or a rail stands beside it; anywhere else it and the row under it are one
+/// block, centred in the room. Pure.
 public struct PictureRoom: Equatable, Sendable {
   /// The whole room, as the window measures it.
   public var whole: CGSize

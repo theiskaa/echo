@@ -548,18 +548,18 @@ struct StagePaneTests {
     #expect(shown.all.isEmpty)
   }
 
-  @Test("at Fit the keys row covers none of the stage, whose foot is the picture's own; at 100% it covers its foot")
-  func rowCoversNothingAtFit() {
+  @Test("the keys row covers none of the picture, at Fit or at 100%")
+  func rowCoversNothing() {
     let pane = quietPane()
     pane.show(display: studio)
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 600), row: 48))
     #expect(pane.covered.top == .zero)
     #expect(pane.covered.bottom == .zero)
     pane.show(scale: .actual)
-    #expect(pane.covered.bottom == 48)
+    #expect(pane.covered.bottom == .zero)
   }
 
-  @Test("at Fit only a keyboard that reaches the picture covers the stage's foot")
+  @Test("only a keyboard that reaches the picture covers its foot, the keys row on it")
   func coveredStage() {
     let pane = quietPane()
     let room = PictureRoom(whole: CGSize(width: 1000, height: 700), row: 48, keyboard: 100)
@@ -570,7 +570,7 @@ struct StagePaneTests {
     #expect(pane.covered.top == .zero)
     #expect(pane.covered.bottom == frame.maxY - pane.lift - (700 - 100 - 48))
     pane.show(scale: .actual)
-    #expect(pane.covered.bottom == 148)
+    #expect(pane.covered.bottom == room.fitting.height - (700 - 100 - 48))
   }
 
   @Test("at Fit a card risen past the room's top margin goes under the bar by as much as it rose past it")

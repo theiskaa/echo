@@ -5,16 +5,19 @@ extension PictureRoom {
   /// stands as clear of the row as of them.
   public static let gap = WindowChrome.cardInset
 
-  /// The room the picture fits in at Fit: the whole room, or while the keys row shows, down to ``gap`` above where the
-  /// row rests at the room's foot.
+  /// The room the picture fits in at Fit, and has all of past it: the whole room, or while the keys row shows, down to
+  /// ``gap`` above where the row rests at the room's foot.
   public var fitting: CGSize {
     CGSize(width: whole.width, height: max(.zero, whole.height - rowTaken))
   }
 
-  /// What the keys row takes of the picture's room at Fit, its height with no keyboard up and ``gap`` over it; none
-  /// while it is hidden.
+  /// What the keys row takes of the picture's room, its height with no keyboard up and ``gap`` over it; none while it
+  /// is hidden, and none beside the rail, where it comes and goes with a keyboard, which takes none of the room.
   public var rowTaken: CGFloat {
-    row.map { max($0, rowAtRest) + Self.gap } ?? .zero
+    guard rail == nil else {
+      return .zero
+    }
+    return row.map { max($0, rowAtRest) + Self.gap } ?? .zero
   }
 
   /// The top of what the fitting room can't make way for, as a height in the room: the keyboard's, or the row's, and
@@ -28,8 +31,7 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - (row ?? .zero) - strip)
   }
 
-  /// How far up from the whole room's foot the keyboard, the row and the strip reach, which the picture scrolls clear
-  /// of at 100%.
+  /// How far up from the whole room's foot the keyboard, the row and the strip reach.
   public var foot: CGFloat {
     keyboard + (row ?? .zero) + strip
   }
@@ -94,15 +96,13 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - under - fitted(display: display).maxY)
   }
 
-  /// The room as a picture's card of `size` has it: the room above the row where the picture fits, else the whole.
+  /// The room as a picture's card of `size` has it: the card's own, above the row.
   ///
-  /// - Parameters:
-  ///   - size: The card's room.
-  ///   - fits: Whether the picture fits its room, which then ends above the row.
+  /// - Parameter size: The card's room.
   /// - Returns: The room, as the card's size says it is now.
-  public func card(_ size: CGSize, fits: Bool) -> PictureRoom {
+  public func card(_ size: CGSize) -> PictureRoom {
     var room = self
-    room.whole = CGSize(width: size.width, height: size.height + (fits ? rowTaken : .zero))
+    room.whole = CGSize(width: size.width, height: size.height + rowTaken)
     return room
   }
 

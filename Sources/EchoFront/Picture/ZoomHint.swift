@@ -21,8 +21,15 @@ package struct ZoomHint: Equatable {
   /// When the view last moved by hand while it shows; nil while it doesn't.
   package private(set) var moved: Duration?
 
-  /// Creates the rule while the hint doesn't show.
-  package init() {}
+  // How long it holds after the view last moved by hand.
+  private let holds: Duration
+
+  /// Creates the rule while what it shows doesn't show.
+  ///
+  /// - Parameter hold: How long it holds after the view last moved by hand, the hint's own unless said.
+  package init(hold: Duration = ZoomHint.hold) {
+    holds = hold
+  }
 
   /// The view moved: by hand, the hint shows, or holds on; by typing, it stays as it is.
   ///
@@ -37,12 +44,12 @@ package struct ZoomHint: Equatable {
     return shows(at: now)
   }
 
-  /// Whether it shows at `now`: within ``hold`` of the last move by hand.
+  /// Whether it shows at `now`: within its hold of the last move by hand.
   ///
   /// - Parameter now: When.
   /// - Returns: Whether it shows.
   package func shows(at now: Duration) -> Bool {
-    moved.map { now - $0 < Self.hold } ?? false
+    moved.map { now - $0 < holds } ?? false
   }
 
   /// How long until it goes, from `now`; nil while it doesn't show.
@@ -53,7 +60,7 @@ package struct ZoomHint: Equatable {
     guard let moved, shows(at: now) else {
       return nil
     }
-    return Self.hold - (now - moved)
+    return holds - (now - moved)
   }
 
   /// It went.

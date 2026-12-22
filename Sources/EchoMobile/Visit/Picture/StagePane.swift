@@ -110,10 +110,9 @@ final class StagePane {
   /// How far the picture's card rises at Fit, in points, clear of a keyboard; none with the keys row alone, which the
   /// picture's room ends above, and none at 100%, where the picture already fills its room.
   private(set) var lift: CGFloat = 0
-  /// How much of the stage what stands over the picture's room covers: the bar at its top, the keys row and the
-  /// keyboard at its foot. At 100% the stage fills the whole room, under the bar, and the row and the keyboard cover
-  /// its foot; at Fit the stage is the picture, standing above the row as it fits and risen by the lift, so only a
-  /// keyboard that reaches it covers its foot, and the bar its top once it has risen under it.
+  /// How much of the picture's view what stands over the picture's room covers: the bar at its top, a keyboard with the
+  /// keys row on it at its foot. The view ends above the row at rest at every zoom, so only a keyboard that reaches it
+  /// covers its foot; and at Fit, risen by the lift, the bar covers its top once it has risen under it.
   private(set) var covered: (top: CGFloat, bottom: CGFloat) = (0, 0)
   // Whether one of Echo's own sheets or lists is over the picture, and whether the system's share sheet is.
   private var overPicture = false
@@ -142,7 +141,7 @@ final class StagePane {
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.
   @ObservationIgnored var usedPlace: (PadPlaces.Place) -> Void = { _ in }
-  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage shows it in the whole room
+  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage shows it in all its room
   /// then, ahead of the zoom the window lays out, so the window stands nothing in the room under it at Fit.
   private(set) var zoomMoves = false
   /// The layer the picture is drawn into.
@@ -660,7 +659,8 @@ final class StagePane {
   // changes.
   func restand() {
     var lift: CGFloat = 0
-    var covered = (top: CGFloat.zero, bottom: padCovered ?? room?.foot ?? .zero)
+    let stands = stands(at: zoom)
+    var covered = (top: CGFloat.zero, bottom: stands.map { $0.frame.height - $0.shown.height } ?? .zero)
     if zoom == .fit, let room {
       let frame = room.fitted(display: shape ?? .zero)
       let place = place.map { frame.minY + $0.y * frame.height }
@@ -674,7 +674,7 @@ final class StagePane {
     if covered != self.covered {
       self.covered = covered
     }
-    let standing = stands(at: zoom)?.frame
+    let standing = stands?.frame
     if standing != self.standing {
       self.standing = standing
     }

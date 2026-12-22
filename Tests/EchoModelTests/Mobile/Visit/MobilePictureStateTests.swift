@@ -5,7 +5,6 @@ import Testing
 
 struct MobilePictureStateTests {
   private let display = CGSize(width: 1512, height: 982)
-  private let pad = ZoomedPad(display: CGSize(width: 1512, height: 982), zoom: 2)
 
   // What a visit from iOS shows round Studio's picture while it watches, nothing drawn over the picture.
   private let watched = ViewerChromeState(
@@ -48,18 +47,14 @@ struct MobilePictureStateTests {
     return MobilePictureState(shape: scale == .fit ? display : nil, chrome: chrome)
   }
 
-  @Test("at Fit the picture fits its room and rests at Fit; at Actual Size only with the trackpad kept under it")
-  func fitsAndRests() {
+  @Test("at Fit the picture rests at Fit, and at Actual Size zoomed")
+  func rests() {
     let fit = picture()
-    #expect(fit.fitsRoom)
     #expect(fit.restsAtFit)
     #expect(!fit.restsZoomed)
-    var actual = picture(.actual)
-    #expect(!actual.fitsRoom)
-    #expect(actual.restsAtFit)
+    let actual = picture(.actual)
+    #expect(!actual.restsAtFit)
     #expect(actual.restsZoomed)
-    actual.zoomedPad = pad
-    #expect(actual.fitsRoom)
   }
 
   @Test("a pinch on its way rests neither at Fit nor zoomed, and once it settles it rests zoomed")
@@ -67,7 +62,6 @@ struct MobilePictureStateTests {
     var pinched = picture()
     pinched.shownHeight = 400
     pinched.zoomMoves = true
-    #expect(pinched.fitsRoom)
     #expect(!pinched.restsAtFit)
     #expect(!pinched.restsZoomed)
     pinched.zoomMoves = false

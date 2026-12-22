@@ -12,7 +12,7 @@
     private static func smallest() throws -> CGSize {
       let room = PictureRoom(whole: CGSize(width: 359, height: 595), row: KeyRowLayout.key, deck: true)
       let state = MobilePictureState(shape: PreviewStates.displayShape, chrome: PreviewStates.mobileWatched)
-      let split = CardSplit.card(room.fitting, room: room, fits: true, besideRail: false, state: state)
+      let split = CardSplit.card(room.fitting, room: room, besideRail: false, state: state)
       let pad = try #require(split.pad)
       let below = PadStatsLayout.below(watching: true, take: false)
       let inset = CornerCardLayout.padInset * 2

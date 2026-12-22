@@ -449,7 +449,7 @@
       return (landed.part.rect, laid.viewport)
     }
 
-    // A zoom went past Fit: the scroll view, which cuts the picture to what shows, stands in the whole room at once, as
+    // A zoom went past Fit: the scroll view, which cuts the picture to what shows, stands in all its room at once, as
     // at any zoom past Fit, so the growing picture isn't cut to its frame at Fit; the window lays nothing out for it,
     // and follows as the zoom settles.
     private func takeRoom(for shown: CGFloat) {

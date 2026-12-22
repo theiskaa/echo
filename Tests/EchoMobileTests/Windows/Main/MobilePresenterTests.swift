@@ -768,8 +768,8 @@ struct MobilePresenterTests {
     #expect(onBar.windowItems?.menuPalette == nil)
   }
 
-  @Test("at 100% the picture has its whole room, and scrolls in it")
-  func actualSizeHasWholeRoom() {
+  @Test("at 100% the picture has no shape to fit its room by, and scrolls in it")
+  func actualSizeHasNoShape() {
     let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let actual = state([studio], chosen: chosen, visit: visit(.connected(watching), scale: .actual), shape: shape)
     #expect(actual.stage == .picture)

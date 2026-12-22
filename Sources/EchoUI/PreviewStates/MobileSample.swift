@@ -87,8 +87,8 @@
     }
 
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
-    /// update and with its animation: at 100% the picture has the whole room. Its trackpad shows the live stage's
-    /// lesson where it has one.
+    /// update and with its animation: at 100% the picture has all the room above the keys row. Its trackpad shows the
+    /// live stage's lesson where it has one.
     ///
     /// - Parameters:
     ///   - scale: The live stage's scale, which the bar's Fit and 100% show as the product's does.

@@ -193,11 +193,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
   // which the window's own safe area holds. The keys row's place is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
-    PictureRoomLayout(fits: fitsRoom, rests: restsAtFit, room: room, display: state.picture?.shape) {
+    PictureRoomLayout(rests: restsAtFit, room: room, display: state.picture?.shape) {
       PictureCard(
         state: state.picture,
         room: room,
-        fits: fitsRoom,
         besideRail: stand != nil,
         slot: slot,
         skipLesson: { send(.skipLesson) },
@@ -363,8 +362,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     guard let picture = state.picture else {
       return false
     }
-    let size = fitsRoom ? room.fitting : room.whole
-    let split = CardSplit.card(size, room: room, fits: fitsRoom, besideRail: stand != nil, state: picture)
+    let size = room.fitting
+    let split = CardSplit.card(size, room: room, besideRail: stand != nil, state: picture)
     let pad = split.drawnPad(in: size, lift: picture.lift, watched: slot.watchedPad)
     return PadCards.on(pad, state: picture, at: typeSize).notes
   }
@@ -424,7 +423,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under
   // the picture where no place stands.
   private var stripRise: CGFloat {
-    guard fitsRoom, restsAtFit else {
+    guard restsAtFit else {
       return .zero
     }
     return room.rowRise(display: state.picture?.shape ?? .zero)
@@ -483,11 +482,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // back under the picture, on the settle's own spring.
   private var restsAtFit: Bool {
     state.picture?.restsAtFit ?? true
-  }
-
-  // Whether the picture's room ends above the keys row (``MobilePictureState/fitsRoom``).
-  private var fitsRoom: Bool {
-    state.picture?.fitsRoom ?? true
   }
 
   // Where Take Control, the keys row and the strip stand at the picture's foot (``KeySlotRule``): the row beside the

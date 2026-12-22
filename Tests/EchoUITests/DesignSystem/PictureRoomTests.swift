@@ -74,14 +74,21 @@ struct PictureRoomTests {
     #expect(PictureRoom(whole: whole, rowAtRest: row * 2).fitting == whole)
   }
 
-  @Test("at 100% the picture scrolls clear of the row and the keyboard under it")
+  @Test("beside the rail a keyboard and the row it brings take none of the room, so they never move the picture")
+  func rowBesideRail() {
+    let typing = PictureRoom(whole: whole, row: row, keyboard: 300, rail: .leading)
+    #expect(typing.fitting == PictureRoom(whole: whole, rail: .leading).fitting)
+    #expect(typing.cover == whole.height - 348)
+  }
+
+  @Test("the room's foot reaches up by the row and the keyboard under it")
   func foot() {
     #expect(PictureRoom(whole: whole).foot == .zero)
     #expect(PictureRoom(whole: whole, row: row).foot == 48)
     #expect(PictureRoom(whole: whole, row: row, keyboard: 300).foot == 348)
   }
 
-  @Test("the strip of typed text takes none of the picture's room, but the lift, the pad and 100% keep clear of it")
+  @Test("the strip of typed text takes none of the picture's room, but the lift and the pad keep clear of it")
   func strip() {
     let room = PictureRoom(whole: whole, row: row, keyboard: 300, strip: 60)
     #expect(room.fitting == PictureRoom(whole: whole, row: row).fitting)
@@ -246,11 +253,10 @@ struct PictureRoomTests {
     #expect(room.rowRise(display: .zero) == .zero)
   }
 
-  @Test("a card's room is the fitting room where the picture fits, and the whole room at 100%")
+  @Test("a card's room is the room above the row, and says the whole room it is part of")
   func cardRoom() {
     let room = PictureRoom(whole: upright, row: row, deck: true)
-    #expect(room.card(room.fitting, fits: true).whole == upright)
-    #expect(room.card(upright, fits: false).whole == upright)
-    #expect(room.card(room.fitting, fits: true).deck)
+    #expect(room.card(room.fitting).whole == upright)
+    #expect(room.card(room.fitting).deck)
   }
 }

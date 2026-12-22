@@ -1,16 +1,21 @@
 import CoreGraphics
 import EchoModel
 
-/// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's
-/// outline in its shape, with the part that shows outlined in it. It stays while zoomed, and goes at Fit and while
-/// Echo's keyboard is up, as the typing zoom follows the caret, unless the person asks for it back then; while it is
-/// away for the keyboard, a small button brings it back, and another takes the view back to the person's
-/// last click, moving only the view. A tap on it goes back to Fit; a drag in it moves the view to have the point under
-/// the finger in its middle. While Trackpad mode's pointer pushes the view along, the map's edge it pushes toward is
-/// lined in the accent. Pure.
+/// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's outline
+/// in its shape, with the part that shows outlined in it. On a Mac it stays while zoomed; on a phone and an iPad, where
+/// it would cover what fingers reach for, it shows while the person moves the view and goes ``hold`` after the last
+/// move. It goes at Fit and while Echo's keyboard is up, as the typing zoom follows the caret, unless the person asks
+/// for it back then; while it is away for the keyboard, a small button brings it back, and another takes the view back
+/// to the person's last click, moving only the view. A tap on it goes back to Fit; a drag in it moves the view to have
+/// the point under the finger in its middle. While Trackpad mode's pointer pushes the view along, the map's edge it
+/// pushes toward is lined in the accent. Pure.
 package enum ZoomMap {
   // The display's middle, as shares of it.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
+
+  /// How long the map holds after the person last moved the view, where it shows only then: longer than the zoom hint
+  /// (``ZoomHint/hold``), as a finger may be on its way to it. A starting value, not measured.
+  package static let hold = Duration.seconds(2)
 
   /// Whether the map shows.
   ///
@@ -18,9 +23,10 @@ package enum ZoomMap {
   ///   - zoomed: Whether the zoom is past Fit.
   ///   - typing: Whether Echo's keyboard is up.
   ///   - asked: Whether the person asked for it back while the keyboard is up.
+  ///   - moving: Whether the person moves the view, or did a moment ago; true where the map stays while zoomed.
   /// - Returns: Whether it shows.
-  package static func shows(zoomed: Bool, typing: Bool, asked: Bool = false) -> Bool {
-    zoomed && (!typing || asked)
+  package static func shows(zoomed: Bool, typing: Bool, asked: Bool = false, moving: Bool = true) -> Bool {
+    zoomed && (typing ? asked : moving)
   }
 
   /// Whether the button that brings the map back shows: while zoomed and the map is away for Echo's keyboard.

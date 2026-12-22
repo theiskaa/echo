@@ -26,7 +26,7 @@
     let card = StageCard()
     /// The zoom hint, under the bar while the person moves the view by hand.
     let hint = StageZoomHint()
-    /// The map of the display in the corner of what shows of the picture, while zoomed past Fit.
+    /// The map of the display in the corner of what shows of the picture, while zoomed past Fit and the view moves.
     let map = StageZoomMap()
     /// Show Map and Back to Last Click, on the pad or in the map's place while Echo's keyboard is up.
     let mapButtons = StageMapButtons()
@@ -34,6 +34,10 @@
     var hintRule = ZoomHint()
     /// The wait before the zoom hint goes, while it shows.
     var hintTimer: Task<Void, Never>?
+    /// When the map shows while Echo's keyboard is down.
+    var mapRule = ZoomHint(hold: ZoomMap.hold)
+    /// The wait before the map goes, while it shows so.
+    var mapTimer: Task<Void, Never>?
     /// The refreshes that step the view kept on the caret.
     let followTicks = StageTicker(rates: StageTicker.top)
     /// The view's move to keep the caret in sight, while one is under way, and the refresh it last stepped on.
@@ -86,7 +90,7 @@
     var heldButton: UInt8?
     /// Whether a change of who takes the keys waits for the main actor's next turn.
     var keysAsked = false
-    /// How much of the stage's foot the keys row or a keyboard covers.
+    /// How much of the picture's foot a keyboard, or the strip of typed text, covers.
     private(set) var cover: CGFloat = 0
     /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
     private(set) var coverTop: CGFloat = 0
@@ -272,6 +276,7 @@
       zoomFrames.stop()
       followTicks.stop()
       hintTimer?.cancel()
+      mapTimer?.cancel()
       Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)
       // Gone, it holds no keys, whatever it last said.
@@ -465,8 +470,8 @@
       marks.keepSize(under: 1)
       scroller.contentSize = layout.size
       let margin = layout.margin
-      // At 100% the Mac's bottom can be scrolled up above the keys row, and a picture shorter than what shows stands
-      // anywhere down it; at Fit the row covers none of the picture, and the card rises clear of a keyboard instead.
+      // Past Fit the Mac's bottom can be scrolled up above a keyboard, and a picture shorter than what shows stands
+      // anywhere down it; at Fit the card rises clear of a keyboard instead.
       let covered = layout.fits ? .zero : cover
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
@@ -646,8 +651,7 @@
         .intersection(uncovered)
     }
 
-    /// Where the picture's view stands on the stage, less what the keys row or a keyboard covers at its foot and the
-    /// bar at its top.
+    /// Where the picture's view stands on the stage, less what a keyboard covers at its foot and the bar at its top.
     var uncovered: CGRect {
       let picture = scroller.frame
       let height = max(.zero, picture.height - cover - coverTop)

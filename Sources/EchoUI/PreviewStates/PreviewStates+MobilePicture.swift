@@ -258,15 +258,14 @@
       variant(mobileShowing(mobilePaused)) { $0.keys = keyRowPaused }
     }
 
-    /// Studio's picture at 100%, where it has its whole room and scrolls in it.
+    /// Studio's picture at 100%, where it scrolls in all the room above the keys row.
     static var mobileActualSize: MobileMainState {
       var chrome = mobileWatched
       chrome.scale = .actual
       return mobileShowing(MobilePictureState(shape: nil, chrome: chrome))
     }
 
-    /// Studio's picture at 100% while controlling: it has its whole room, the keys row over the room's foot, where the
-    /// picture scrolls clear of it.
+    /// Studio's picture at 100% while controlling: it scrolls in all the room above the keys row.
     static var mobileKeysActualSize: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.shape = nil

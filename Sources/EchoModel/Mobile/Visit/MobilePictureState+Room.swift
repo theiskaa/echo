@@ -1,21 +1,14 @@
 import CoreGraphics
 import Foundation
 
-/// What the picture's room asks of the picture's state, each its own answer: whether its room ends above the keys row,
-/// whether it rests at Fit, whether it rests zoomed past Fit, the shape a pinch fits it by, and whether the pad's own
-/// marks show on it.
+/// What the picture's room asks of the picture's state, each its own answer: whether it rests at Fit, whether it rests
+/// zoomed past Fit, the shape a pinch fits it by, and whether the pad's own marks show on it.
 extension MobilePictureState {
-  /// Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
-  /// picture; otherwise at 100% it scrolls in the whole room.
-  public var fitsRoom: Bool {
-    chrome.scale != .actual || zoomedPad != nil
-  }
-
-  /// Whether the picture rests at Fit, where the keys row's place stands under it: not once a zoom past Fit has the
-  /// whole room. Fingers that zoom move only the picture, so the row's place stays where it stands till the zoom
-  /// comes to rest.
+  /// Whether the picture rests at Fit, where the keys row's place stands under it: not once a zoom past Fit has all the
+  /// room above the row's place at the foot. Fingers that zoom move only the picture, so the row's place stays where it
+  /// stands till the zoom comes to rest.
   public var restsAtFit: Bool {
-    shownHeight == nil
+    chrome.scale == .fit && shownHeight == nil
   }
 
   /// Whether the picture rests zoomed past Fit, where beside the rail its room runs to the page's outer edge: only once

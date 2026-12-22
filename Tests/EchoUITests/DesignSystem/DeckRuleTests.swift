@@ -43,7 +43,7 @@ struct DeckRuleTests {
     #expect(DeckRule.frame(in: sideways, picture: PictureFit.frame(display: display, in: sideways, top: true)) == nil)
   }
 
-  @Test("a picture zoomed past Fit, which has the whole room, has none")
+  @Test("a picture zoomed past Fit, which has all the room, has none")
   func zoomed() {
     let room = CGSize(width: 386, height: 700)
     #expect(DeckRule.frame(in: room, picture: CGRect(origin: .zero, size: room)) == nil)

@@ -39,8 +39,6 @@ struct PictureCard<Picture: View>: View {
   let state: MobilePictureState?
   /// The picture's room as the window tells it, which says where the picture stands in it (``PictureRoom``).
   var room = PictureRoom(whole: .zero)
-  /// Whether the picture fits its room, which then ends above the keys row.
-  var fits = true
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
   /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
@@ -76,7 +74,7 @@ struct PictureCard<Picture: View>: View {
 
   var body: some View {
     GeometryReader { room in
-      let split = CardSplit.card(room.size, room: self.room, fits: fits, besideRail: besideRail, state: state)
+      let split = CardSplit.card(room.size, room: self.room, besideRail: besideRail, state: state)
       let frame = split.picture
       let deck = split.drawnPad(in: room.size, lift: lift, watched: slot?.watchedPad)
       let padOnPicture = padOnPicture(in: room.size, deck: split.pad)

@@ -6,23 +6,22 @@
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row, or the plus, puts the sample's page in front and going back puts the list there, as in a window
   /// one column wide; a row that opens its Mac puts the page that connects to it there instead, as Try Again does, and
-  /// Show the visit. The sample whose connecting fails says so a moment after it shows.
-  /// The system's sidebar button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose
-  /// Rename… opens the sample's editor by the row, and Rename… at the foot of a Mac's page opens it there. Scan Code
-  /// opens the scan sheet over the page for adding a Mac, Cancel puts it away, and Change opens Settings with the
-  /// editor of this device's name by its card, as the card's Edit… does. The gear shows Settings, its rows open their
-  /// pages, an editor's Save and Cancel put it away, and its close button takes it away.
-  /// More on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Hide Keys and Show
-  /// Keys, in the bar's menu of a window one column wide, take the sample's keys row away and bring it back. The saving
-  /// mark opens its card, whose switch turns, as Settings' Save Energy does, and a tap away closes it. Everything else
-  /// goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately:
-  /// it is narrowed inside the window it is in. Given a live stage, it stands that in the stand-in's place, so what
-  /// fingers do on the picture can be looked at too, tells it the picture's room as the window does, and takes its
-  /// scale, the picture having the whole room at 100% as the window gives it. Its samples are drawn for the device
-  /// given, as the window there draws them: its sentences name it, and its bar's View menu holds what that device's
-  /// menu bar would.
-  /// The card of the Mac open on a sample's home holds the stand-in small, or the live stage's own still of its
-  /// picture where a front end gives one, which is told as the card comes in sight and goes.
+  /// Show the visit. The sample whose connecting fails says so a moment after it shows. The system's sidebar button
+  /// shows the list or puts it away. A paired Mac's row, held, shows its menu, whose Rename… opens the sample's editor
+  /// by the row, and Rename… at the foot of a Mac's page opens it there. Scan Code opens the scan sheet over the page
+  /// for adding a Mac, Cancel puts it away, and Change opens Settings with the editor of this device's name by its
+  /// card, as the card's Edit… does. The gear shows Settings, its rows open their pages, an editor's Save and Cancel
+  /// put it away, and its close button takes it away. More on the keys row opens or closes its tray, and the paste
+  /// tip's button takes the tip away. Hide Keys and Show Keys, in the bar's menu of a window one column wide, take the
+  /// sample's keys row away and bring it back. The saving mark opens its card, whose switch turns, as Settings' Save
+  /// Energy does, and a tap away closes it. Everything else goes nowhere. Drawn narrower than the window, or one column
+  /// wide, it stands for a narrower window, approximately: it is narrowed inside the window it is in. Given a live
+  /// stage, it stands that in the stand-in's place, so what fingers do on the picture can be looked at too, tells it
+  /// the picture's room as the window does, and takes its scale, the picture having all the room above the keys row at
+  /// 100% as the window gives it. Its samples are drawn for the device given, as the window there draws them: its
+  /// sentences name it, and its bar's View menu holds what that device's menu bar would. The card of the Mac open on a
+  /// sample's home holds the stand-in small, or the live stage's own still of its picture where a front end gives one,
+  /// which is told as the card comes in sight and goes.
   public struct MobileGallery<Stage: View, Live: View>: View {
     let name: String
     // A live stage in the stand-in's place, as a front end gives one; nil for the stand-in.
@@ -47,7 +46,7 @@
     private let compact: Bool
     // The Mac's screen as one colour; nil for the sample's own picture.
     private let screen: Color?
-    // The live stage's scale: at 100% the picture has the whole room.
+    // The live stage's scale: at 100% the picture has all the room above the keys row.
     private let scale: ViewerScale
     // Whether the live stage's zoom is neither Fit nor 100%.
     private let between: Bool
