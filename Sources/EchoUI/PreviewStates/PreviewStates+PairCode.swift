@@ -116,7 +116,14 @@
     }
 
     /// Sharing's page with the row that shows the code.
-    static let settingsSharingPairs = variant(settingsSharing) { $0.pairCode = setup.pairCode }
+    static let settingsSharingPairs = variant(settingsSharing) { page in
+      page.pairCode = PairCodeRowState(
+        symbol: "qrcode",
+        title: "Pair iPhone or iPad",
+        detail: "Scan a code with Echo on your iPhone or iPad.",
+        show: "Show Code"
+      )
+    }
 
     /// The panel of a shared Mac, with the row that opens the code.
     static let panelPairs = variant(panelInUse) { $0.pairCode = "Pair iPhone or iPad…" }

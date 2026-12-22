@@ -9,8 +9,10 @@ public enum SettingsLayout {
   /// Setup's width.
   public static let setupWidth: CGFloat = 560
   /// Setup's icon, and the room above it.
-  static let heroIcon: CGFloat = 72
+  static let heroIcon: CGFloat = 64
   static let heroTop: CGFloat = 40
+  /// A row of what Setup still needs: a row's inset with more room over and under it, as it comes first.
+  static let stepInset = EdgeInsets(top: 14, leading: wordsInset, bottom: 14, trailing: wordsInset)
   /// The search at the sidebar's top: its height, as a section's row stands, the room before its words, its glyph,
   /// and the gap under it.
   static let searchHeight: CGFloat = 32

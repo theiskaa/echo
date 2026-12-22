@@ -18,8 +18,8 @@ enum MainWords {
   static let turnOnThenReopen = String(
     localized: "Turn it on, then reopen Echo.",
     comment: """
-      Main window, under Screen Recording is off, once the person was asked for it: a running app is told only after it \
-      reopens, so it may be on by now; Reopen is under it
+      Main window, under Screen Recording is off, and Setup, under Allow Screen Recording, once the person was asked for \
+      it: a running app is told only after it reopens, so it may be on by now; Reopen is under it or beside it
       """
   )
   static let cantBeSeen = String(

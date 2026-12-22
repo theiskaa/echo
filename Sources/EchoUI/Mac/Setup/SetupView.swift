@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Setup: one page, no steps to click through. Each row updates by itself, and the line at the bottom says what is
-/// left. On a screen too short for it all, the rows scroll and the line with Done stays whole at the bottom.
+/// Setup: one page, no steps to click through. What is left to allow comes first, with the one button to click, and
+/// moves down among what is on as macOS says so. On a screen too short for it all, the rows scroll and the line with
+/// Done stays whole at the bottom.
 public struct SetupView: View {
   let state: SetupState
   /// The most it is drawn: the room the screen gives the window.
@@ -43,60 +44,35 @@ public struct SetupView: View {
     }
     .frame(width: SettingsLayout.setupWidth)
     .background(Colors.window)
+    // Rows come, go and change in one soft step, as the window grows to them.
+    .animation(Motion.strong(Motion.crossFade), value: state)
     .topOfWindow()
   }
 
   private var rows: some View {
     VStack(spacing: 0) {
-      VStack(spacing: 0) {
-        AppIconArt(side: SettingsLayout.heroIcon)
-          .padding(.bottom, Spacing.m)
-        Text(state.title)
-          .font(Typography.hero)
-        Text(state.subtitle)
-          .font(Typography.body)
-          .lineSpacing(Typography.bodyLeading)
-          .foregroundStyle(.secondary)
-          .padding(.top, Spacing.xs)
-      }
-      .padding(
-        EdgeInsets(top: SettingsLayout.heroTop, leading: Spacing.xxxl, bottom: Spacing.xxl, trailing: Spacing.xxxl)
-      )
-      VStack(alignment: .leading, spacing: Spacing.xl) {
-        FormGroup(title: state.thisMacTitle, footnote: state.thisMacFootnote) {
-          FormRow(symbol: state.shareSymbol, title: state.share.title, detail: state.share.detail) {
-            Toggle(state.share.title, isOn: Binding(get: { state.share.isOn }, set: { send(.share($0)) }))
-              .toggleStyle(.switch)
-              .controlSize(.small)
-              .labelsHidden()
+      hero
+      VStack(spacing: Spacing.xl) {
+        if !state.steps.isEmpty {
+          FormGroup(look: .card, rowsLead: .device, ground: Colors.accentSoft) {
+            ForEach(state.steps) { step in
+              SetupStepRow(step: step, send: send)
+                .transition(.opacity)
+            }
           }
+          .transition(.opacity)
+        }
+        group(state.thisMacTitle) {
+          SwitchRow(row: state.share, isDevice: true) { send(.share($0)) }
           if let problem = state.shareProblem {
-            WarningRow(row: problem, send: send)
+            WarningRow(row: problem, underDevices: true, send: send)
               .transition(.opacity)
           }
-          ForEach(state.permissions) { permission in
-            PermissionRow(row: permission, send: send)
-              .transition(.opacity)
-          }
+          rows(state.allowed)
         }
-        // Rows come and go with sharing in one soft step, as the window grows to them.
-        .animation(Motion.strong(Motion.crossFade), value: state.permissions)
-        .animation(Motion.strong(Motion.crossFade), value: state.shareProblem)
-        FormGroup(title: state.findingTitle, footnote: state.findingFootnote) {
-          finder(state.tailscale)
-          finder(state.network)
-        }
-        FormGroup(title: state.newMacsTitle) {
-          FormRow(symbol: state.approveSymbol, title: state.approveTitle, detail: state.approveDetail) {
-            EmptyView()
-          }
-          MenuRow(row: state.newMacs.menu) { send(.newMacsControl(state.newMacs.control(at: $0))) }
-          FormRow(symbol: state.unlockSymbol, title: state.unlockTitle, detail: state.unlockDetail) {
-            EmptyView()
-          }
-          FormRow(symbol: state.pairCode.symbol, title: state.pairCode.title, detail: state.pairCode.detail) {
-            Button(state.pairCode.show) { send(.showPairCode) }
-              .buttonStyle(.capsule)
+        if !state.devices.isEmpty {
+          group(state.devicesTitle) {
+            rows(state.devices)
           }
         }
       }
@@ -104,73 +80,80 @@ public struct SetupView: View {
     }
   }
 
-  // The line saying what is left, with Later and Done, always whole at the bottom.
+  private var hero: some View {
+    VStack(spacing: 0) {
+      AppIconArt(side: SettingsLayout.heroIcon)
+        .padding(.bottom, Spacing.m)
+      Text(state.title)
+        .font(Typography.hero)
+      Text(state.line)
+        .font(Typography.body)
+        .foregroundStyle(.secondary)
+        .contentTransition(.opacity)
+        .padding(.top, Spacing.xs)
+    }
+    .padding(
+      EdgeInsets(top: SettingsLayout.heroTop, leading: Spacing.xxxl, bottom: Spacing.xxl, trailing: Spacing.xxxl)
+    )
+  }
+
+  private func group(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
+    FormGroup(title: title, look: .card, titleLook: .page, rowsLead: .device) {
+      rows()
+    }
+  }
+
+  private func rows(_ rows: [SetupRowState]) -> some View {
+    ForEach(rows) { row in
+      SetupRow(row: row, send: send)
+        .transition(.opacity)
+    }
+  }
+
+  // Where the rest is chosen, with Later and Done, always whole at the bottom.
   private var footer: some View {
     VStack(spacing: 0) {
       Divider()
       HStack(spacing: Spacing.s) {
-        StateDot(color: state.isReady ? Colors.live : Colors.waiting, side: ControlLayout.statusDot)
-        Text(state.status)
+        Text(state.more)
           .font(Typography.small)
           .foregroundStyle(.secondary)
-          .contentTransition(.opacity)
         Spacer()
         if let later = state.later {
           Button(later) { choose(.later) }
             .buttonStyle(.capsule(.plain, .large))
         }
         Button(state.done) { choose(.done) }
-          .buttonStyle(.capsule(.primary, .large))
+          .buttonStyle(.capsule(state.isReady ? .primary : .quiet, .large))
           .disabled(!state.isReady)
-          .keyboardShortcut(.defaultAction)
+          .keyboardShortcut(state.isReady ? .defaultAction : nil)
       }
       .padding(.horizontal, Spacing.xxl)
       .padding(.vertical, Spacing.l)
-      // Ready turns the dot green, says so and lets Done be clicked in one soft step.
-      .animation(Motion.strong(Motion.crossFade), value: state.isReady)
-      .animation(Motion.strong(Motion.crossFade), value: state.status)
-    }
-  }
-
-  // A way of finding Macs ends in On once it works, or in the step that makes it work.
-  private func finder(_ row: FinderRowState) -> some View {
-    FormRow(symbol: row.symbol, title: row.title, detail: row.detail) {
-      if let on = row.on {
-        OnStatus(text: on)
-      }
-      if let action = row.action {
-        Button(action.title) { send(action.event) }
-          .buttonStyle(.capsule)
-      }
     }
   }
 }
 
 #if DEBUG
+  #Preview("One thing left") {
+    SetupView(state: PreviewStates.setup, most: .infinity, send: { _ in }, choose: { _ in })
+  }
+
   #Preview("Ready, dark") {
     SetupView(state: PreviewStates.setupReady, most: .infinity, send: { _ in }, choose: { _ in })
       .preferredColorScheme(.dark)
   }
 
-  #Preview("One thing left, on a short screen") {
-    SetupView(state: PreviewStates.setup, most: 500, send: { _ in }, choose: { _ in })
+  #Preview("As it first opens, on a short screen") {
+    SetupView(state: PreviewStates.setupFirst, most: 500, send: { _ in }, choose: { _ in })
   }
 
-  #Preview("Nothing found, without Tailscale") {
-    SetupView(state: PreviewStates.setupNoTailscale, most: .infinity, send: { _ in }, choose: { _ in })
-  }
-
-  #Preview("Nothing found, with Tailscale, dark") {
-    SetupView(state: PreviewStates.setupNoneOnline, most: .infinity, send: { _ in }, choose: { _ in })
+  #Preview("Screen Recording asked for, dark") {
+    SetupView(state: PreviewStates.setupReopen, most: .infinity, send: { _ in }, choose: { _ in })
       .preferredColorScheme(.dark)
   }
 
-  #Preview("Sharing couldn't start, permissions turned down") {
+  #Preview("Sharing couldn't start") {
     SetupView(state: PreviewStates.setupCantListen, most: .infinity, send: { _ in }, choose: { _ in })
-  }
-
-  #Preview("Sharing couldn't start, permissions turned down, dark") {
-    SetupView(state: PreviewStates.setupCantListen, most: .infinity, send: { _ in }, choose: { _ in })
-      .preferredColorScheme(.dark)
   }
 #endif

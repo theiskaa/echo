@@ -7,7 +7,8 @@ You only need to turn on sharing on the Mac whose screen you want to see. We'll 
 
 [Install Echo](../README.md#install) and turn on **Share this Mac**. Make sure both devices are on
 the same local network or connected to the same Tailscale network. You can close Echo's window
-and leave it running in the menu bar.
+and leave it running in the menu bar. Your other devices can reach the Mac while it's locked, but
+not while it's asleep.
 
 Echo will ask for a few permissions as you set it up.
 

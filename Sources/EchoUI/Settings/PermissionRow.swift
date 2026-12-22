@@ -21,7 +21,7 @@ struct PermissionRow: View {
 
 #if DEBUG
   #Preview("Each state") {
-    FormGroup {
+    FormGroup(look: .card) {
       PermissionRow(row: PreviewStates.screenRecording) { _ in }
       PermissionRow(row: PreviewStates.accessibility) { _ in }
       PermissionRow(row: PreviewStates.permission(.reopen("Reopen", allow: "Allow…"))) { _ in }

@@ -66,6 +66,10 @@ final class EchoController {
   var isLooking: Bool {
     search.isLooking
   }
+  /// Whether a look has ended since Echo opened.
+  var hasLooked: Bool {
+    search.lastLook != nil
+  }
   /// When the Mac using this one came in.
   private(set) var personSince: Date?
   /// When the Mac asking now began to ask.

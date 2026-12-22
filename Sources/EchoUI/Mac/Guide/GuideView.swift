@@ -94,13 +94,7 @@ public struct GuideView<DragIcon: View>: View {
     case .on(let text):
       OnStatus(text: text)
     case .reopening(let text):
-      HStack(spacing: Spacing.s) {
-        ProgressView()
-          .controlSize(.small)
-        Text(text)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-      }
+      WorkingStatus(text: text)
     }
   }
 }

@@ -3,8 +3,8 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// Settings' state, and the permission rows Setup shares. Every section's page is made each time, from values already
-/// read, so turning to a section changes only which page shows.
+/// Settings' state. Every section's page is made each time, from values already read, so turning to a section changes
+/// only which page shows.
 enum SettingsPresenter {
   /// The Mac's sections, in their groups in its sidebar, in order.
   static let groups: [[SettingsSection]] = [[.sharing, .macs], [.picture, .keyboard], [.about]]

@@ -1,4 +1,4 @@
-/// A permission as Setup and Settings show it: what it is for, and where it stands.
+/// A permission as Settings shows it: what it is for, and where it stands.
 public struct PermissionRowState: Equatable, Sendable, Identifiable {
   /// Where it stands, with the words of its control.
   public enum Status: Equatable, Sendable {

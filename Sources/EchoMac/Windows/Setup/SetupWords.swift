@@ -3,75 +3,89 @@ import Foundation
 
 /// Setup's words.
 enum SetupWords {
+  // The most Macs it names, so their line stays short on a network of many.
+  private static let namedAtMost = 3
+
   static let title = String(localized: "Welcome to Echo", comment: "Setup: title")
-  static let subtitle = String(localized: "See and use your other Macs from this one.", comment: "Setup: subtitle")
+  static let othersControl = String(
+    localized: "So your other devices can click and type here.",
+    comment: "Setup, under Accessibility while it is off: what it is for"
+  )
+  static let othersSee = String(
+    localized: "So your other devices can see this screen.",
+    comment: "Setup, under Screen Recording while it is off: what it is for"
+  )
+  static let shortcutsGo = String(
+    localized: "So ⌘Space and ⌘Tab go to your other Macs.",
+    comment: "Setup: what Accessibility is for on a Mac that isn't shared"
+  )
   static let thisMac = String(localized: "This Mac", comment: "Setup: group")
   static let shareDetail = String(
-    localized: "Your other devices can see and use it, after you approve them.",
-    comment: "Setup: what sharing does"
+    localized: "You approve each device the first time.",
+    comment: "Setup: under the switch Share this Mac"
   )
-  static let thisMacFootnote = String(
-    localized: "Your devices can reach this Mac while it's locked, but not while it's asleep.",
-    comment: "Setup: under This Mac; asleep is the Mac's own sleep, not only its display's"
+  static let theyControl = String(
+    localized: "So they can click and type here.",
+    comment: "Setup: under Accessibility once it is on; they are the devices the person approves"
   )
-  static let finding = String(localized: "Finding your Macs", comment: "Setup: group")
+  static let screenRecording = String(
+    localized: "Screen Recording",
+    comment: "Setup: Screen & System Audio Recording, by a shorter name"
+  )
+  static let theySee = String(
+    localized: "So they can see this screen.",
+    comment: "Setup: under Screen Recording once it is on; they are the devices the person approves"
+  )
+  static let devices = String(localized: "Your other devices", comment: "Setup: group")
+  static let noMacs = String(localized: "No other Macs yet", comment: "Setup: no Mac sharing was found")
+  static let noMacsDetail = String(
+    localized: "Open Echo on the other Mac and turn on \(SettingLabelWords.shareThisMac).",
+    comment: "Setup: under No other Macs yet"
+  )
   static let tailscale = String(localized: "Tailscale", comment: "Setup: a way of finding Macs")
   static let findsAnywhere = String(
     localized: "Finds your Macs anywhere, not only on this network.",
     comment: "Setup: Tailscale is missing"
   )
   static let getTailscale = String(localized: "Get Tailscale", comment: "Setup: opens Tailscale's download page")
-  static let noneOnline = String(
-    localized: "No other Macs online yet. Sign in to the same account on each.",
-    comment: "Setup: Tailscale found no Mac online"
+  static let sameAccount = String(
+    localized: "To find your Macs anywhere, sign in to the same account on each.",
+    comment: "Setup: Tailscale is here, but no other Mac is online there"
   )
   static let openTailscale = String(localized: "Open Tailscale", comment: "Setup: opens the Tailscale app")
-  static let network = String(localized: "Same network", comment: "Setup: a way of finding Macs")
-  static let noneYet = String(
-    localized: "None yet. On the other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
-    comment: "Setup: no Mac sharing on this network"
+  static let phone = String(localized: "iPhone or iPad", comment: "Setup: the row that shows a code to pair one")
+  static let more = String(
+    localized: "More choices are in Settings › Sharing.",
+    comment: "Setup: at the bottom, beside Later and Done"
   )
-  static let findingFootnote = String(
-    localized: "Your screen goes straight from Mac to Mac.",
-    comment: "Setup: under Finding your Macs"
-  )
-  static let newMacs = String(localized: "New devices", comment: "Setup: group of what happens as a device pairs")
-  static let approve = String(
-    localized: "You approve each device once",
-    comment: "Setup: how a new Mac, iPhone or iPad gets in"
-  )
-  static let approveDetail = String(
-    localized: "The first time a Mac, iPhone or iPad connects, this Mac asks you. After that it is remembered.",
-    comment: "Setup: under You approve each device once"
-  )
-  static let newMacsCan = String(localized: "New devices can", comment: "Setup: what a new device may do")
-  static let newMacsCanDetail = String(
-    localized: "You can still choose for each one as you approve it.",
-    comment: "Setup: under New devices can"
-  )
-  static let unlock = String(
-    localized: "Unlocking is up to you",
-    comment: "Setup: whether a device may unlock this Mac"
-  )
-  static let unlockDetail = String(
-    localized: """
-      As you approve a device that controls this Mac, you can let it type this Mac's password at the lock screen. \
-      Echo never keeps the password, and copy and paste, files and sound wait until this Mac is unlocked.
-      """,
-    comment: "Setup: under Unlocking is up to you"
-  )
-  static let ready = String(localized: "Ready. Echo is in the menu bar.", comment: "Setup: all done")
   static let later = String(localized: "Later", comment: "Setup: closes it for now")
   static let done = String(localized: "Done", comment: "Setup: closes it for good")
 
-  static func found(_ names: [String]) -> String {
-    String(localized: "Found \(names.formatted(.list(type: .and)))", comment: "Setup: Macs Tailscale found")
+  static func allow(_ permission: String) -> String {
+    String(
+      localized: "Allow \(permission)",
+      comment: "Setup: a permission still to allow, by its name in System Settings, beside the button Allow…"
+    )
   }
 
-  static func left(_ permissions: [String]) -> String {
-    String(
-      localized: "Left to do: allow \(permissions.formatted(.list(type: .and))).",
-      comment: "Setup: the permissions still to allow"
-    )
+  static func left(_ count: Int) -> String {
+    switch count {
+    case 0: String(localized: "Ready. Echo is in the menu bar.", comment: "Setup: under its title, all done")
+    case 1: String(localized: "One thing left, then it's ready.", comment: "Setup: under its title")
+    default: String(localized: "Two things left, then it's ready.", comment: "Setup: under its title")
+    }
+  }
+
+  static func found(_ count: Int) -> String {
+    count == 1
+      ? String(localized: "1 Mac found", comment: "Setup: Macs that are shared, one")
+      : String(localized: "\(count) Macs found", comment: "Setup: Macs that are shared, more than one")
+  }
+
+  static func list(_ names: [String]) -> String {
+    let left = names.count - namedAtMost
+    let more = String(localized: "\(left) more", comment: "Setup: ends a list of Macs, such as Studio, iMac and 4 more")
+    let shown = left > 0 ? names.prefix(namedAtMost) + [more] : names
+    return shown.formatted(.list(type: .and))
   }
 }

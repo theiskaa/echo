@@ -45,110 +45,135 @@
       tint: .blue
     )
 
-    static let accessibilityOn = PermissionRowState(
+    private static let allowAccessibility = SetupStepState(
       id: "accessibility",
-      symbol: "cursorarrow.click",
-      title: "Accessibility",
-      detail: "So they can click and type here, and ⌘Space reaches them.",
-      status: .on("On"),
-      tint: .blue
+      symbol: "cursorarrow",
+      title: "Allow Accessibility",
+      detail: "So your other devices can click and type here.",
+      main: RowAction(title: "Allow…", event: .allow("accessibility"))
     )
 
+    private static let allowScreenRecording = SetupStepState(
+      id: "screenRecording",
+      symbol: "display",
+      title: "Allow Screen Recording",
+      detail: "So your other devices can see this screen.",
+      others: [RowAction(title: "Allow…", event: .allow("screenRecording"))]
+    )
+
+    /// Screen Recording asked for and still off, the only thing left.
+    private static let reopenForScreenRecording = variant(allowScreenRecording) { step in
+      step.detail = "Off. Turn on Echo in Privacy & Security, then reopen."
+      step.main = step.others.first
+      step.others = [RowAction(title: "Reopen", event: .reopen)]
+    }
+
+    /// What is left in Setup, in each state a step has.
+    static let setupSteps = [
+      allowAccessibility,
+      allowScreenRecording,
+      variant(reopenForScreenRecording) { $0.id = "turnedDown" },
+      variant(reopenForScreenRecording) { step in
+        step.id = "reopening"
+        step.others = []
+        step.main = nil
+        step.progress = "Reopening…"
+      },
+    ]
+
+    private static let screenRecordingAllowed = SetupRowState(
+      id: "screenRecording",
+      symbol: "display",
+      title: "Screen Recording",
+      detail: "So they can see this screen.",
+      end: .done("On")
+    )
+
+    private static let accessibilityAllowed = SetupRowState(
+      id: "accessibility",
+      symbol: "cursorarrow",
+      title: "Accessibility",
+      detail: "So they can click and type here.",
+      end: .done("On")
+    )
+
+    /// Setup with one thing left.
     static let setup = SetupState(
       title: "Welcome to Echo",
-      subtitle: "See and use your other Macs from this one.",
+      line: "One thing left, then it's ready.",
+      steps: [allowAccessibility],
       thisMacTitle: "This Mac",
       share: SwitchRowState(
         title: "Share this Mac",
-        detail: "Your other devices can see and use it, after you approve them.",
-        isOn: true
+        detail: "You approve each device the first time.",
+        isOn: true,
+        symbol: "laptopcomputer"
       ),
       shareProblem: nil,
-      shareSymbol: "rectangle.on.rectangle",
-      permissions: [screenRecording, accessibility],
-      thisMacFootnote: "Your devices can reach this Mac while it's locked, but not while it's asleep.",
-      findingTitle: "Finding your Macs",
-      tailscale: FinderRowState(
-        symbol: "point.3.connected.trianglepath.dotted",
-        title: "Tailscale",
-        detail: "Found Studio and Work MacBook",
-        on: "On",
-        action: nil
-      ),
-      network: FinderRowState(
-        symbol: "wifi",
-        title: "Same network",
-        detail: "Found Maya's iMac",
-        on: "On",
-        action: nil
-      ),
-      findingFootnote: "Your screen goes straight from Mac to Mac.",
-      newMacsTitle: "New devices",
-      approveTitle: "You approve each device once",
-      approveSymbol: "checkmark.shield",
-      approveDetail: "The first time a Mac, iPhone or iPad connects, this Mac asks you. After that it is remembered.",
-      newMacs: NewMacsRowState(
-        title: "New devices can",
-        detail: "You can still choose for each one as you approve it.",
-        symbol: "hand.point.up.left",
-        watchAndControl: "Watch and control",
-        onlyWatch: "Only watch",
-        control: true
-      ),
-      unlockTitle: "Unlocking is up to you",
-      unlockSymbol: "lock.open",
-      unlockDetail: """
-        As you approve a device that controls this Mac, you can let it type this Mac's password at the lock screen. \
-        Echo never keeps the password, and copy and paste, files and sound wait until this Mac is unlocked.
-        """,
-      pairCode: PairCodeRowState(
-        symbol: "qrcode",
-        title: "Pair iPhone or iPad",
-        detail: "Scan a code with Echo on your iPhone or iPad.",
-        show: "Show Code"
-      ),
-      status: "Left to do: allow Accessibility.",
+      allowed: [screenRecordingAllowed],
+      devicesTitle: "Your other devices",
+      devices: [
+        SetupRowState(
+          id: "macs",
+          symbol: "desktopcomputer",
+          title: "3 Macs found",
+          detail: "Studio, Work MacBook, and Maya's iMac",
+          end: .done(nil)
+        ),
+        setupPhone,
+      ],
+      more: "More choices are in Settings › Sharing.",
       later: "Later",
       done: "Done"
     )
 
+    private static let setupPhone = SetupRowState(
+      id: "phone",
+      symbol: "iphone",
+      title: "iPhone or iPad",
+      detail: "Scan a code with Echo on your iPhone or iPad.",
+      end: .action(RowAction(title: "Show Code", event: .showPairCode))
+    )
+
+    /// No other Mac found yet.
+    static let setupNoMacs = SetupRowState(
+      id: "macs",
+      symbol: "desktopcomputer",
+      title: "No other Macs yet",
+      detail: "Open Echo on the other Mac and turn on Share this Mac.",
+      end: .nothing
+    )
+
+    /// Setup as it first opens, on a Mac without Tailscale with nothing found nearby.
+    static let setupFirst = variant(setup) { state in
+      state.line = "Two things left, then it's ready."
+      state.steps = [allowAccessibility, allowScreenRecording]
+      state.allowed = []
+      state.devices = [
+        setupNoMacs,
+        SetupRowState(
+          id: "tailscale",
+          symbol: "point.3.connected.trianglepath.dotted",
+          title: "Tailscale",
+          detail: "Finds your Macs anywhere, not only on this network.",
+          end: .action(RowAction(title: "Get Tailscale", event: .getTailscale))
+        ),
+        setupPhone,
+      ]
+    }
+
     /// Setup with everything done.
     static let setupReady = variant(setup) { ready in
-      ready.permissions = [screenRecording, accessibilityOn]
-      ready.status = "Ready. Echo is in the menu bar."
+      ready.line = "Ready. Echo is in the menu bar."
+      ready.steps = []
+      ready.allowed = [screenRecordingAllowed, accessibilityAllowed]
       ready.later = nil
     }
 
-    static let nothingNearby = FinderRowState(
-      symbol: "wifi",
-      title: "Same network",
-      detail: "None yet. On the other Mac, open Echo and turn on Share this Mac.",
-      on: nil,
-      action: nil
-    )
-
-    /// Setup on a Mac without Tailscale, with nothing found nearby.
-    static let setupNoTailscale = variant(setup) { state in
-      state.tailscale = FinderRowState(
-        symbol: "point.3.connected.trianglepath.dotted",
-        title: "Tailscale",
-        detail: "Finds your Macs anywhere, not only on this network.",
-        on: nil,
-        action: RowAction(title: "Get Tailscale", event: .getTailscale)
-      )
-      state.network = nothingNearby
-    }
-
-    /// Setup with Tailscale and no other Mac online yet.
-    static let setupNoneOnline = variant(setupReady) { state in
-      state.tailscale = FinderRowState(
-        symbol: "point.3.connected.trianglepath.dotted",
-        title: "Tailscale",
-        detail: "No other Macs online yet. Sign in to the same account on each.",
-        on: nil,
-        action: RowAction(title: "Open Tailscale", event: .openTailscale)
-      )
-      state.network = nothingNearby
+    /// Setup once Screen Recording was asked for, which only an Echo opened again sees.
+    static let setupReopen = variant(setup) { state in
+      state.steps = [reopenForScreenRecording]
+      state.allowed = [accessibilityAllowed]
     }
 
     static let cantListen = WarningRowState(
@@ -161,12 +186,11 @@
       action: RowAction(title: "Show in Finder", event: .showInFinder)
     )
 
-    /// Setup when sharing couldn't start and both permissions were turned down.
-    static let setupCantListen = variant(setup) { state in
+    /// Setup when sharing couldn't start.
+    static let setupCantListen = variant(setupFirst) { state in
       state.share.isOn = false
       state.shareProblem = cantListen
-      state.permissions = [screenRecordingTurnedDown, accessibilityTurnedDown]
-      state.status = "Left to do: allow Screen & System Audio Recording and Accessibility."
+      state.steps = [variant(allowAccessibility) { $0.detail = "So ⌘Space and ⌘Tab go to your other Macs." }]
     }
   }
 #endif

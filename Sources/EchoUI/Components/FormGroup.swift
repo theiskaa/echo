@@ -2,12 +2,12 @@ import SwiftUI
 
 /// Rows on a rounded group with thin lines between them, as in Setup and Settings, drawn in its look (``FormLook``).
 /// Its title can end in words that do something for the whole group, such as looking again. It reads from its leading
-/// edge wherever it stands, also on a page that centres its lines. On a page its rows are cut to its corners, so one
-/// lit as it is pressed follows them.
+/// edge wherever it stands, also on a page that centres its lines. Its rows are cut to its corners, so one lit as it is
+/// pressed follows them.
 struct FormGroup<Content: View>: View {
   var title: String?
   var footnote: String?
-  var look = FormLook.window
+  let look: FormLook
   /// The look its title is drawn in where that isn't its rows', as a quiet one over rows that come second.
   var titleLook: FormLook?
   /// The words at the trailing end of the title's line that do something, if any; drawn with a title.
@@ -26,7 +26,8 @@ struct FormGroup<Content: View>: View {
         titleLine(title)
           .padding(.leading, look.titleInset)
       }
-      rows
+      stack
+        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
         .environment(\.formLook, look)
         .background(ground ?? look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
         .overlay {
@@ -41,16 +42,7 @@ struct FormGroup<Content: View>: View {
     .multilineTextAlignment(.leading)
   }
 
-  // The rows with lines between them, cut to the group's corners where the look says (``FormLook/clipsRows``).
-  @ViewBuilder private var rows: some View {
-    if look.clipsRows {
-      stack
-        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
-    } else {
-      stack
-    }
-  }
-
+  // The rows with lines between them.
   private var stack: some View {
     VStack(spacing: 0) {
       Group(subviews: content) { rows in
@@ -127,23 +119,17 @@ struct FormGroup<Content: View>: View {
 }
 
 #if DEBUG
-  #Preview("On the window and on Settings' card, with a title and a footnote") {
+  #Preview("In the Mac's Settings, with a title and a footnote") {
     let sharing = PreviewStates.settingsSharing
-    HStack(spacing: 0) {
-      ForEach([FormLook.window, .card], id: \.self) { look in
-        FormGroup(title: sharing.sharingTitle, footnote: PreviewStates.settingsMacs.allowed.footnote, look: look) {
-          FormRow(symbol: sharing.share.symbol, title: sharing.share.title, detail: sharing.share.detail) {}
-          FormRow(
-            symbol: sharing.openAtLogin.symbol,
-            title: sharing.openAtLogin.title,
-            detail: sharing.openAtLogin.detail
-          ) {}
-        }
-        .padding()
-        .frame(width: SettingsLayout.setupWidth)
-        .background(look == .window ? Colors.window : Colors.card)
+    FormGroup(title: sharing.sharingTitle, footnote: PreviewStates.settingsMacs.allowed.footnote, look: .card) {
+      FormRow(symbol: sharing.share.symbol, title: sharing.share.title, detail: sharing.share.detail) {}
+      FormRow(symbol: sharing.openAtLogin.symbol, title: sharing.openAtLogin.title, detail: sharing.openAtLogin.detail)
+      {
       }
     }
+    .padding()
+    .frame(width: SettingsLayout.setupWidth)
+    .background(Colors.card)
   }
 
   #Preview("On a page's ground, holding each kind of row, light and dark") {
@@ -160,7 +146,7 @@ struct FormGroup<Content: View>: View {
       ) {
         FormRow(symbol: links.mac.symbol, title: links.mac.name, detail: links.mac.detail) {
           Button(links.forget) {}
-            .buttonStyle(.capsule(look.button, .small))
+            .buttonStyle(.capsule(.quiet, .small))
         }
         ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in
           FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {

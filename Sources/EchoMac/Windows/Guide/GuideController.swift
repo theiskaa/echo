@@ -132,12 +132,13 @@ final class GuideController {
     )
   }
 
-  // A permission to guide: its list opens, the ghost starts over, and the card follows macOS from here.
+  // A permission to guide, asked for from here on: its list opens, the ghost starts over, and the card follows macOS.
   private func guide(_ next: GuideProgress) {
     moving?.cancel()
     moving = nil
     progress = next
     quietSeen = permissions.quietNotices
+    preferences.noteAsked(next.permission)
     note()
     dock.restartGhost()
     if following == nil {

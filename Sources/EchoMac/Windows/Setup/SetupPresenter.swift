@@ -11,80 +11,141 @@ enum SetupPresenter {
   /// - Parameter facts: What it draws from.
   /// - Returns: What Setup draws.
   static func state(_ facts: SetupFacts) -> SetupState {
-    let sharing = facts.sharing
-    let rows = Permission.needed(sharing: sharing)
-      .map {
-        SettingsPresenter.row(
-          $0,
-          on: facts.permissions[$0] ?? false,
-          asked: facts.preferences.asked.contains($0),
-          reopening: facts.reopening,
-          macOS: facts.macOS
-        )
-      }
-    let left = rows.filter { !$0.isOn }
-      .map(\.title)
-    let online = facts.onTailnet.filter { $0.online == true }
-      .map(\.name)
-    let nearby = facts.onNetwork.map(\.name)
+    let needed = Permission.needed(sharing: facts.sharing)
+    let on = needed.filter { facts.permissions[$0] == true }
+    let steps = steps(needed.filter { !on.contains($0) }, facts)
+    let shareProblem = SettingsPresenter.shareProblem(facts.problem)
+    // Sharing that couldn't start is one more thing left, never "Ready" over its row.
+    let left = steps.count + (shareProblem != nil && !facts.sharing ? 1 : 0)
     return SetupState(
       title: SetupWords.title,
-      subtitle: SetupWords.subtitle,
+      line: SetupWords.left(left),
+      steps: steps,
       thisMacTitle: SetupWords.thisMac,
-      share: SwitchRowState(title: SettingLabelWords.shareThisMac, detail: SetupWords.shareDetail, isOn: sharing),
-      shareProblem: SettingsPresenter.shareProblem(facts.problem),
-      shareSymbol: "rectangle.on.rectangle",
-      permissions: rows,
-      thisMacFootnote: SetupWords.thisMacFootnote,
-      findingTitle: SetupWords.finding,
-      tailscale: tailscale(installed: facts.tailscaleInstalled, online: online),
-      network: FinderRowState(
-        symbol: "wifi",
-        title: SetupWords.network,
-        detail: nearby.isEmpty ? SetupWords.noneYet : SetupWords.found(nearby),
-        on: nearby.isEmpty ? nil : SettingsWords.on,
-        action: nil
+      share: SwitchRowState(
+        title: SettingLabelWords.shareThisMac,
+        detail: facts.handingOver ? UpdateWords.reopening : SetupWords.shareDetail,
+        isOn: facts.sharing,
+        symbol: facts.looks.thisDevice.shownIcon(own: facts.name).symbol,
+        isEnabled: !facts.handingOver
       ),
-      findingFootnote: SetupWords.findingFootnote,
-      newMacsTitle: SetupWords.newMacs,
-      approveTitle: SetupWords.approve,
-      approveSymbol: "checkmark.shield",
-      approveDetail: SetupWords.approveDetail,
-      newMacs: NewMacsRowState(
-        title: SetupWords.newMacsCan,
-        detail: SetupWords.newMacsCanDetail,
-        symbol: "hand.point.up.left",
-        watchAndControl: SettingsWords.watchAndControl,
-        onlyWatch: SettingsWords.onlyWatch,
-        control: facts.preferences.newMacsControl
-      ),
-      unlockTitle: SetupWords.unlock,
-      unlockSymbol: "lock.open",
-      unlockDetail: SetupWords.unlockDetail,
-      pairCode: SettingsPresenter.pairCodeRow(isEnabled: true),
-      status: left.isEmpty ? SetupWords.ready : SetupWords.left(left),
-      later: left.isEmpty ? nil : SetupWords.later,
+      shareProblem: shareProblem,
+      allowed: on.map { allowed($0, facts) },
+      devicesTitle: SetupWords.devices,
+      devices: facts.canLook ? [macs(facts), tailscale(facts), phone(facts)].compactMap(\.self) : [],
+      more: SetupWords.more,
+      later: left == 0 ? nil : SetupWords.later,
       done: SetupWords.done
     )
   }
 
-  // Without Tailscale the row offers to get it; with it and nothing online, to open it, where the person signs in.
-  // Opening is offered only once it is installed, as opening a missing app shows nothing.
-  private static func tailscale(installed: Bool, online: [String]) -> FinderRowState {
-    let (detail, action): (String, RowAction?) =
-      if !installed {
-        (SetupWords.findsAnywhere, RowAction(title: SetupWords.getTailscale, event: .getTailscale))
-      } else if online.isEmpty {
-        (SetupWords.noneOnline, RowAction(title: SetupWords.openTailscale, event: .openTailscale))
-      } else {
-        (SetupWords.found(online), nil)
+  // What is left, in the order the guide takes it, with the first one's Allow… the one to click. Screen Recording once
+  // asked for has Reopen beside it, as only an Echo opened again sees it on; which one it needs, Echo can't tell.
+  private static func steps(_ left: [Permission], _ facts: SetupFacts) -> [SetupStepState] {
+    let ordered = Permission.guideOrder.filter(left.contains)
+    return ordered.map { permission in
+      let asked = facts.asked.contains(permission)
+      var step = step(permission, asked: asked, facts)
+      let allow = { RowAction(title: $0, event: .allow(permission.rawValue)) }
+      let status = SettingsPresenter.status(permission, on: false, asked: asked, reopening: facts.reopening)
+      switch status {
+      case .on:
+        break
+      case .allow(let title):
+        step.others = [allow(title)]
+      case .reopen(let title, let again):
+        step.others = [RowAction(title: title, event: .reopen), allow(again)]
+      case .reopening(let reopening):
+        step.progress = reopening
       }
-    return FinderRowState(
+      if permission == ordered.first {
+        step.main = step.others.popLast()
+      }
+      return step
+    }
+  }
+
+  // Asked for and still off, a step says what to do in System Settings; the rarer fix is in the guide Allow… opens.
+  private static func step(_ permission: Permission, asked: Bool, _ facts: SetupFacts) -> SetupStepState {
+    let (reason, off): (String, String) =
+      switch permission {
+      case .screenRecording: (SetupWords.othersSee, SettingsWords.offReopen)
+      case .accessibility: (facts.sharing ? SetupWords.othersControl : SetupWords.shortcutsGo, SettingsWords.off)
+      }
+    return SetupStepState(
+      id: permission.rawValue,
+      symbol: symbol(permission),
+      title: SetupWords.allow(name(permission, on: facts.macOS)),
+      detail: asked ? off : reason
+    )
+  }
+
+  private static func allowed(_ permission: Permission, _ facts: SetupFacts) -> SetupRowState {
+    let control = facts.sharing ? SetupWords.theyControl : SetupWords.shortcutsGo
+    return SetupRowState(
+      id: permission.rawValue,
+      symbol: symbol(permission),
+      title: name(permission, on: facts.macOS),
+      detail: permission == .screenRecording ? SetupWords.theySee : control,
+      end: .done(SettingsWords.on)
+    )
+  }
+
+  // As System Settings names it, but for the sound its name for Screen Recording also has.
+  private static func name(_ permission: Permission, on macOS: OperatingSystemVersion) -> String {
+    permission == .screenRecording ? SetupWords.screenRecording : permission.title(on: macOS)
+  }
+
+  private static func symbol(_ permission: Permission) -> String {
+    switch permission {
+    case .screenRecording: "display"
+    case .accessibility: "cursorarrow"
+    }
+  }
+
+  // The Macs the main window lists, those paired and those sharing nearby, or what makes one appear.
+  private static func macs(_ facts: SetupFacts) -> SetupRowState {
+    let names = facts.directory.listed.map { mac in
+      let look = facts.looks.look(of: mac)
+      return look.shownName(own: mac.name)
+    }
+    return SetupRowState(
+      id: "macs",
+      symbol: "desktopcomputer",
+      title: names.isEmpty ? SetupWords.noMacs : SetupWords.found(names.count),
+      detail: names.isEmpty ? SetupWords.noMacsDetail : SetupWords.list(names),
+      end: names.isEmpty ? .nothing : .done(nil)
+    )
+  }
+
+  // Only while it has a step for the person: to get it, or, once a look found no Mac there, to open it, where they sign
+  // in. Opening is offered only once it is installed, as opening a missing app shows nothing.
+  private static func tailscale(_ facts: SetupFacts) -> SetupRowState? {
+    guard !facts.tailscaleInstalled || (facts.hasLooked && facts.directory.onTailnet.isEmpty) else {
+      return nil
+    }
+    let (detail, action) =
+      facts.tailscaleInstalled
+      ? (SetupWords.sameAccount, RowAction(title: SetupWords.openTailscale, event: .openTailscale))
+      : (SetupWords.findsAnywhere, RowAction(title: SetupWords.getTailscale, event: .getTailscale))
+    return SetupRowState(
+      id: "tailscale",
       symbol: "point.3.connected.trianglepath.dotted",
       title: SetupWords.tailscale,
       detail: detail,
-      on: action == nil ? SettingsWords.on : nil,
-      action: action
+      end: .action(action)
+    )
+  }
+
+  // No code can be shown while an update hands sharing over.
+  private static func phone(_ facts: SetupFacts) -> SetupRowState {
+    let show = RowAction(title: PairCodeWords.showCode, event: .showPairCode)
+    return SetupRowState(
+      id: "phone",
+      symbol: "iphone",
+      title: SetupWords.phone,
+      detail: PairCodeWords.rowDetail,
+      end: facts.handingOver ? .nothing : .action(show)
     )
   }
 }

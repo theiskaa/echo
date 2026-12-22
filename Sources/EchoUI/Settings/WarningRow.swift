@@ -4,6 +4,8 @@ import SwiftUI
 /// line starts under the names, one line, and the step that fixes it.
 struct WarningRow: View {
   let row: WarningRowState
+  /// Whether the rows beside it lead with devices' tiles, so its line starts under their names.
+  var underDevices = false
   let send: (SettingsEvent) -> Void
   @Environment(\.formLook) private var look
 
@@ -12,7 +14,7 @@ struct WarningRow: View {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: ControlLayout.warningSymbol))
         .symbolRenderingMode(.multicolor)
-        .frame(width: look.tile)
+        .frame(width: underDevices ? look.deviceTile : look.tile)
         .accessibilityHidden(true)
       Text(row.text)
         .font(Typography.small)
@@ -20,7 +22,7 @@ struct WarningRow: View {
       Spacer(minLength: Spacing.s)
       if let action = row.action {
         Button(action.title) { send(action.event) }
-          .buttonStyle(.capsule(look.button, .small))
+          .buttonStyle(.capsule(.quiet, .small))
       }
     }
     .padding(look.rowInset)
@@ -30,21 +32,16 @@ struct WarningRow: View {
 }
 
 #if DEBUG
-  #Preview("Under the share switch, on the window and in the Mac's Settings") {
-    let setup = PreviewStates.setupCantListen
+  #Preview("Under the share switch, in the Mac's Settings and in Setup") {
+    let problem = PreviewStates.cantListen
     VStack(spacing: Spacing.l) {
-      ForEach([FormLook.window, .card], id: \.self) { look in
-        FormGroup(look: look) {
-          FormRow(symbol: setup.shareSymbol, title: setup.share.title, detail: setup.share.detail) {
-            Toggle(setup.share.title, isOn: .constant(false))
-              .labelsHidden()
-              .toggleStyle(.switch)
-              .controlSize(.small)
-          }
-          if let problem = setup.shareProblem {
-            WarningRow(row: problem) { _ in }
-          }
-        }
+      FormGroup(look: .card) {
+        SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
+        WarningRow(row: problem) { _ in }
+      }
+      FormGroup(look: .card, rowsLead: .device) {
+        SwitchRow(row: PreviewStates.setupCantListen.share, isDevice: true) { _ in }
+        WarningRow(row: problem, underDevices: true) { _ in }
       }
     }
     .padding()

@@ -31,7 +31,6 @@ struct SettingsHandler {
       }
       // The guide, never macOS's own prompt: the prompt lists Echo switched off, where dragging it in again may not
       // turn it on.
-      preferences.noteAsked(permission)
       guide.open(permission, from: origin)
     case .reopen:
       reopen()

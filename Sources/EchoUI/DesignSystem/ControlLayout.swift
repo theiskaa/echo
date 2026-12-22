@@ -33,7 +33,6 @@ enum ControlLayout {
   static let macRowIcon: CGFloat = Platform.pick(mac: 15, mobile: 18)
   static let tileIcon: CGFloat = Platform.pick(mac: 15, mobile: 18)
   static let formTileIcon: CGFloat = Platform.pick(mac: 16, mobile: 18)
-  static let rowHeight: CGFloat = 56
   /// A warning row's symbol, drawn 16 pt wide.
   static let warningSymbol: CGFloat = 13
   static let hairline: CGFloat = 0.5
@@ -61,7 +60,6 @@ enum ControlLayout {
   static let disabled = 0.4
   static let onIcon: CGFloat = 12
   static let dot: CGFloat = Platform.pick(mac: 6, mobile: 7)
-  static let statusDot: CGFloat = 7
   static let dotGap: CGFloat = Platform.pick(mac: 5, mobile: 6)
   static let segmentGap: CGFloat = 6
   /// A segment in a header control, and the round buttons beside it: the capsule less its inner inset.

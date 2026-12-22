@@ -163,21 +163,16 @@ extension FormRow where Name == Text {
 }
 
 #if DEBUG
-  #Preview("With a tile and a switch, on the window and in the Mac's Settings") {
+  #Preview("With a tile and a switch, in the Mac's Settings") {
     @Previewable @State var on = true
-    let share = PreviewStates.setup.share
-    VStack(spacing: 0) {
-      ForEach([FormLook.window, .card], id: \.self) { look in
-        FormRow(symbol: PreviewStates.setup.shareSymbol, title: share.title, detail: share.detail) {
-          Toggle(share.title, isOn: $on)
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-        }
-        .environment(\.formLook, look)
-        .frame(width: SettingsLayout.setupWidth)
-      }
+    let share = PreviewStates.settingsSharing.share
+    FormRow(symbol: share.symbol, tint: share.tint, title: share.title, detail: share.detail) {
+      Toggle(share.title, isOn: $on)
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
+    .frame(width: SettingsLayout.setupWidth)
   }
 
   #Preview("Off, with a hint") {

@@ -1,4 +1,4 @@
-/// The row that shows the code an iPhone or iPad scans to pair: in Settings, Setup and on the pair page.
+/// The row that shows the code an iPhone or iPad scans to pair: in Settings and on the pair page.
 public struct PairCodeRowState: Equatable, Sendable {
   /// Its symbol.
   public var symbol: String
