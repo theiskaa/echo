@@ -27,6 +27,8 @@ enum Typography {
   )
   /// Smaller running text: status lines, a state's explanation.
   static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
+  /// Take Control's words under its round button at a rail's foot, on two lines in a key's width.
+  static let railWords = Font.caption.weight(.semibold)
   /// Row details.
   static let caption = Platform.pick(mac: Font.system(size: 11), mobile: Font.footnote)
   /// The mark of a Mac's sound after its name on iOS: no taller than the name's own line.

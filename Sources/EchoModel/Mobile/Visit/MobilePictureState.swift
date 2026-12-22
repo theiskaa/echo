@@ -51,8 +51,8 @@ public struct MobilePictureState: Equatable, Sendable {
   /// picture all the room above the keys row.
   public var zoomedPad: ZoomedPad?
   /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage then shows it ahead of the
-  /// zoom the window lays out, so beside the rail the picture's room waits for the zoom to rest before it runs to the
-  /// page's edge.
+  /// zoom the window lays out, so between the rails the picture waits for the zoom to rest before it takes the whole
+  /// of its room.
   public var zoomMoves = false
 
   /// The display's shape the picture's room is laid out by: ``shape`` at Fit, and zoomed past it while the trackpad

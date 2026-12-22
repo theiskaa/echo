@@ -234,10 +234,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .ignoresSafeArea(edges: stand == nil ? [.horizontal, .bottom] : .all)
   }
 
-  // The rail beside a picture at the page's whole height, where the page gives the picture more room that way.
+  // The rails either side of a picture at the page's whole height, where the page gives the picture more room that
+  // way.
   @ViewBuilder private var rail: some View {
     if let stand, let bar = state.bar {
-      // Over a clear room the page's size, which the rail, placed in the page's whole size, never makes larger.
+      // Over a clear room the page's size, which the rails, placed in the page's whole size, never make larger.
       Color.clear
         .overlay(alignment: .topLeading) {
           StageRail(
@@ -246,12 +247,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             keys: slot.row ? nil : keys,
             watching: slot.take == .rail ? state.picture?.watching : nil,
             side: stand.side,
+            width: stand.rail.width,
             panelWidth: stand.picture.width * RailLayout.panelShare,
             send: send
           )
           .coordinateSpace(KeyRowLayout.room)
-          .frame(width: stand.rail.width, height: stand.rail.height)
-          .offset(x: stand.rail.minX, y: stand.rail.minY)
+          .frame(width: stand.rails.width, height: stand.rails.height)
+          .offset(x: stand.rails.minX, y: stand.rails.minY)
           // On the curve Echo's keyboard comes and goes on, which the keys row it hands its keys to rides.
           .transaction(value: keyboardRoom > .zero) { change in
             change.animation = reduceMotion ? Motion.reduced : change.animation
@@ -261,7 +263,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // Where the picture and the rail stand where the page gives the picture more room beside a rail than under the bar,
+  // Where the picture and the rails stand where the page gives the picture more room between them than under the bar,
   // with the keys row at its foot (``StageStand``); nil while they stand under the bar, and while no picture shows.
   private var stand: StageStand? {
     guard showsPicture, state.bar != nil else {
@@ -272,8 +274,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       insets: windowInsets,
       key: scaledKey,
       row: KeyRowFit.height(key: scaledKey),
-      leftHanded: state.picture?.padPlaces.leftHanded ?? false,
-      toEdge: state.picture?.restsZoomed ?? false
+      leftHanded: state.picture?.padPlaces.leftHanded ?? false
     )
   }
 

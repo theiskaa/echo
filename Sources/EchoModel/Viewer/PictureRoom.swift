@@ -25,9 +25,9 @@ public struct PictureRoom: Equatable, Sendable {
   public var keyboard: CGFloat
   /// How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
   public var strip: CGFloat
-  /// Which side of the room the rail stands beside it on, where the picture stands at the page's whole height beside
-  /// one (``StageStand``); nil while the bar and the row stand over and under it. Beside the rail, Trackpad mode's pad
-  /// is the picture itself.
+  /// Which side of the room the keys' rail stands beside it on, where the picture stands at the page's whole height
+  /// between two (``StageStand``); nil while the bar and the row stand over and under it. Between the rails, Trackpad
+  /// mode's pad is the picture itself.
   public var rail: StageStand.Side?
   /// Whether the room draws a deck under the picture where it has room for one: the trackpad while the person
   /// controls in Trackpad mode.
@@ -41,7 +41,7 @@ public struct PictureRoom: Equatable, Sendable {
   ///   - rowAtRest: Its height with no keyboard up, where that is more.
   ///   - keyboard: How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
   ///   - strip: How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
-  ///   - rail: Which side of the room the rail stands beside it on; nil for none.
+  ///   - rail: Which side of the room the keys' rail stands beside it on; nil for none.
   ///   - deck: Whether the room draws a deck under the picture where it has room for one.
   public init(
     whole: CGSize,

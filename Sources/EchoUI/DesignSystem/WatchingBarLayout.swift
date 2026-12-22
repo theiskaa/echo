@@ -8,8 +8,8 @@ enum WatchingBarLayout {
   static let leastScale: CGFloat = 0.5
   /// How strong the control shortcut's ink is beside Take Control's words.
   static let keysInk = 0.75
-  /// Take Control at the rail's foot: a round button, a page's main action's size.
-  static let railButton = CapsuleButtonStyle.Size.page
+  /// Take Control at the rail's foot: a round button, as large as a key, which the rail is as wide as.
+  static let railButton = CapsuleButtonStyle.Size.large
   /// Between Take Control at the rail's foot and its words under it.
   static let railGap = Spacing.xs
   /// Between Take Control in the trackpad's middle and the note under it.

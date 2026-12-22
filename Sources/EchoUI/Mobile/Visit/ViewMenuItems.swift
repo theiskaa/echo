@@ -1,19 +1,16 @@
 import SwiftUI
 
 /// What the window adds to the bar's View menu after a visit's controls (``WindowItemsState``), as the menu's items:
-/// the way to point while controlling, unless it has a button of its own beside the menu, named with the one chosen;
-/// the keys row's two and the keyboard's, in a menu; the Mac's sound; and a menu named for the Mac with its own, where
-/// the page has them nowhere else.
+/// the way to point while controlling, named with the one chosen; the keys row's two and the keyboard's, in a menu; the
+/// Mac's sound; and a menu named for the Mac with its own, where the page has them nowhere else.
 struct ViewMenuItems: View {
   let state: WindowItemsState
-  /// Whether the way to point stands among them.
-  var pointing = true
   /// The Mac's sound, heard or muted from here as from its mark after the Mac's name; nil for none.
   var sound: SoundButtonState?
   let send: (MobileEvent) -> Void
 
   var body: some View {
-    if pointing, let pointing = state.pointing {
+    if let pointing = state.pointing {
       Menu {
         Picker(
           pointing.menu,

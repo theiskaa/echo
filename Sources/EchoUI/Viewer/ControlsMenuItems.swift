@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The picture's controls as a menu's items: what is switched often first, in one row, Fit, 100% and the stats, each
 /// lit while it is on; then Watch · Control where asked, and the displays in a menu that says the one shown, with the
-/// same events as the controls themselves. The folded controls' menu holds them, and the Mac's name on the rail beside
-/// a sideways picture opens them.
+/// same events as the controls themselves. The folded controls' menu holds them, and the menu on the tools' rail
+/// beside a sideways picture.
 struct ControlsMenuItems: View {
   let state: ViewerChromeState
   /// Whether Watch and Control stand among them, as where no button beside the menu switches them.

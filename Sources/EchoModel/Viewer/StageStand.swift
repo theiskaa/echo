@@ -2,37 +2,46 @@ import CoreGraphics
 import Foundation
 
 /// Where a visit's picture stands on its page: under the system's bar with the keys row at its foot, as on an upright
-/// phone and an iPad, or at the page's whole height beside a rail that holds the bar's controls and the keys, on the
-/// side the person's hand chose (Left Hand in Settings › Touch puts the picture on the left). The rail stands only
-/// where it gives a Mac of the usual shape at least ``RailLayout/gain`` times the area the bar and the row leave it, as
-/// on a phone held sideways. The rail keeps to the page's safe area at its side; the picture's room keeps to it at
-/// its outer side, so the Mac's corners never go under the screen's, except where asked, as while zoomed past Fit,
-/// when any corner can be scrolled clear. It asks the room, never the device. Pure.
+/// phone and an iPad, or at the page's whole height between two rails, one a thumb each: the keys' rail, on the side
+/// the person's hand chose (Left Hand in Settings › Touch puts it on the right), and across the picture the tools'
+/// rail, which holds the bar's controls and the keys' tools. The rails stand only where they give a Mac of the usual
+/// shape at least ``RailLayout/gain`` times the area the bar and the row leave it, as on a phone held sideways. Each
+/// keeps to the page's safe area at its side, or clear of the page's side where it has none, as wide as the other, so
+/// the picture stands in the page's middle. It asks the room, never the device. Pure.
 public struct StageStand: Equatable, Sendable {
-  /// Which side of the page the rail stands on.
+  /// Which side of the page the keys' rail stands on.
   public enum Side: Equatable, Sendable {
-    /// The page's leading side, the picture on its trailing side.
+    /// The page's leading side, the tools' rail on its trailing side.
     case leading
-    /// The page's trailing side, the picture on its leading side.
+    /// The page's trailing side, the tools' rail on its leading side.
     case trailing
   }
 
-  /// Which side the rail stands on.
+  /// Which side the keys' rail stands on.
   public let side: Side
-  /// The rail's frame on the page.
+  /// The keys' rail's frame on the page.
   public let rail: CGRect
-  /// The picture's room on the page.
+  /// The tools' rail's frame on the page, across the picture from the keys'.
+  public let tools: CGRect
+  /// The picture's room on the page, between the two.
   public let picture: CGRect
+
+  /// The room both rails stand in, from one's outer side to the other's, over the picture's.
+  public var rails: CGRect {
+    rail.union(tools)
+  }
 
   /// Creates the stand.
   ///
   /// - Parameters:
-  ///   - side: Which side the rail stands on.
-  ///   - rail: The rail's frame on the page.
+  ///   - side: Which side the keys' rail stands on.
+  ///   - rail: The keys' rail's frame on the page.
+  ///   - tools: The tools' rail's frame on the page.
   ///   - picture: The picture's room on the page.
-  package init(side: Side, rail: CGRect, picture: CGRect) {
+  package init(side: Side, rail: CGRect, tools: CGRect, picture: CGRect) {
     self.side = side
     self.rail = rail
+    self.tools = tools
     self.picture = picture
   }
 }

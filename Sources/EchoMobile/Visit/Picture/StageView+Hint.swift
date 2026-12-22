@@ -35,11 +35,11 @@
     }
 
     /// The map in the corner shows what of the display shows with the picture's view at `scale` as if scrolled to
-    /// `offset`, standing in the top trailing corner of what shows of the picture, or beside the rail in its top corner
-    /// by the rail, while zoomed past Fit and the person moves the view, or drags in the map, with Echo's keyboard
-    /// down, or asked for it back with it up; otherwise it goes. While the keyboard is up, Show Map and Back to Last
-    /// Click stand on the pad under the picture, or with no pad, in the map's place and beside it, toward the picture's
-    /// middle.
+    /// `offset`, standing in the top trailing corner of what shows of the picture, or between the rails in its top
+    /// corner by the keys' rail, while zoomed past Fit and the person moves the view, or drags in the map, with Echo's
+    /// keyboard down, or asked for it back with it up; otherwise it goes. While the keyboard is up, Show Map and Back
+    /// to Last Click stand on the pad under the picture, or with no pad, in the map's place and beside it, toward the
+    /// picture's middle.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.

@@ -11,8 +11,8 @@ extension MobilePictureState {
     chrome.scale == .fit && shownHeight == nil
   }
 
-  /// Whether the picture rests zoomed past Fit, where beside the rail its room runs to the page's outer edge: only once
-  /// a zoom rests, so the room never changes under a zoom on its way.
+  /// Whether the picture rests zoomed past Fit, where between the rails it takes the whole of its room: only once a
+  /// zoom rests, so the room never changes under a zoom on its way.
   public var restsZoomed: Bool {
     let past = shownHeight != nil || chrome.scale == .actual
     return past && !zoomMoves

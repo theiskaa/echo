@@ -23,7 +23,7 @@ public struct WindowItemsState: Equatable, Sendable {
   /// device with no menu bar to hold them.
   public var ownMenu: Bool
   /// "Actions", which opens the command palette: the bar's button where it has the room, and otherwise an item first in
-  /// the menu the controls fold into and in the rail's name's menu; nil for none.
+  /// the menu the controls fold into and in the rail's menu; nil for none.
   public var palette: String?
   /// Whether Actions stands in the menu too: not while the page holds it under the thumb, as the keys row does.
   public var paletteInMenu = true

@@ -60,6 +60,11 @@
     }
 
     /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key, and the arrows alone in a circle.
+    /// The rows the rails' previews draw: the person's keys, the shortcut keys, and with a hardware keyboard.
+    static var railRows: [KeyRowState] {
+      [keyRow, keyRowSwapped, keyRowHardware]
+    }
+
     static var keyRowHardware: KeyRowState {
       variant(keyRow) { $0.right = [.more] + actions + [.arrows] }
     }

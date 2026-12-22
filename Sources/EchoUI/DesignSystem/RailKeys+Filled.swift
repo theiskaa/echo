@@ -4,8 +4,8 @@ extension RailKeys.Cards {
   /// - Parameter swapped: Whether the page is the shortcut keys', else the person's.
   /// - Returns: How many.
   func filled(swapped: Bool) -> Int {
-    let holds = keys.lastIndex { line in
-      line.contains { cell in (swapped ? cell.shortcut : cell.mine) != nil }
+    let holds = keys.lastIndex { cell in
+      (swapped ? cell.shortcut : cell.mine) != nil
     }
     return holds.map { $0 + 1 } ?? .zero
   }

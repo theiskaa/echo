@@ -19,54 +19,62 @@ struct StageStandTests {
   // A MacBook's display.
   private let display = CGSize(width: 3024, height: 1964)
 
-  private func stand(
-    _ page: CGSize,
-    _ insets: EdgeInsets,
-    leftHanded: Bool = false,
-    toEdge: Bool = false
-  ) -> StageStand? {
-    StageStand.rail(page: page, insets: insets, key: key, row: row, leftHanded: leftHanded, toEdge: toEdge)
+  private func stand(_ page: CGSize, _ insets: EdgeInsets, leftHanded: Bool = false) -> StageStand? {
+    StageStand.rail(page: page, insets: insets, key: key, row: row, leftHanded: leftHanded)
   }
 
-  @Test("a phone held sideways puts the rail on the left, in its safe area, and the picture's room at the full height")
-  func sidewaysRail() throws {
+  @Test("a phone held sideways stands the picture between two rails, each in the safe area, the keys' on the left")
+  func sidewaysRails() throws {
     let stand = try #require(stand(Self.sideways, Self.sidewaysInsets))
     #expect(stand.side == .leading)
     #expect(stand.rail.minX == 62)
+    #expect(stand.tools.maxX == Self.sideways.width - 62)
     #expect(stand.rail.width == RailLayout.width(key: key))
+    #expect(stand.tools.width == stand.rail.width)
     #expect(stand.picture.minX == stand.rail.maxX + RailLayout.gap)
-    #expect(stand.picture.maxX == Self.sideways.width - 62)
+    #expect(stand.picture.maxX == stand.tools.minX - RailLayout.gap)
     #expect(stand.picture.minY == 0)
     #expect(stand.picture.height == Self.sideways.height)
   }
 
-  @Test("the rail's top and foot stand inside the page, clear of its edges")
+  @Test("the picture stands in the page's middle, the rails and their gaps 112 points, a MacBook's as tall as the page")
+  func pictureCentred() throws {
+    let stand = try #require(stand(Self.sideways, Self.sidewaysInsets))
+    #expect(stand.picture.midX == Self.sideways.width / 2)
+    #expect(stand.rails.width - stand.picture.width == 112)
+    #expect(stand.rails == CGRect(x: 62, y: RailLayout.inset, width: 750, height: 402 - RailLayout.inset * 2))
+    #expect(PictureFit.frame(display: display, in: stand.picture.size).height == Self.sideways.height)
+  }
+
+  @Test("each rail's top and foot stand inside the page, clear of its edges")
   func railHeight() throws {
     let stand = try #require(stand(Self.sideways, Self.sidewaysInsets))
-    #expect(stand.rail.minY == RailLayout.inset)
-    #expect(stand.rail.maxY == Self.sideways.height - RailLayout.inset)
+    for rail in [stand.rail, stand.tools] {
+      #expect(rail.minY == RailLayout.inset)
+      #expect(rail.maxY == Self.sideways.height - RailLayout.inset)
+    }
   }
 
-  @Test("Left Hand puts the rail on the right and the picture on the left")
+  @Test("on a page with no safe area at its sides the rails stand clear of them, as of its top and foot")
+  func noSideInsets() throws {
+    let page = CGSize(width: 667, height: 375)
+    let stand = try #require(stand(page, EdgeInsets()))
+    #expect(stand.rail.minX == RailLayout.inset)
+    #expect(stand.tools.maxX == page.width - RailLayout.inset)
+    #expect(stand.picture.midX == page.width / 2)
+  }
+
+  @Test("Left Hand swaps the rails, the keys' on the right, and moves nothing of the picture")
   func leftHand() throws {
-    let stand = try #require(stand(Self.sideways, Self.sidewaysInsets, leftHanded: true))
-    #expect(stand.side == .trailing)
-    #expect(stand.rail.maxX == Self.sideways.width - 62)
-    #expect(stand.picture.minX == 62)
-    #expect(stand.picture.maxX == stand.rail.minX - RailLayout.gap)
+    let right = try #require(stand(Self.sideways, Self.sidewaysInsets))
+    let left = try #require(stand(Self.sideways, Self.sidewaysInsets, leftHanded: true))
+    #expect(left.side == .trailing)
+    #expect(left.rail == right.tools)
+    #expect(left.tools == right.rail)
+    #expect(left.picture == right.picture)
   }
 
-  @Test("asked to, the picture's room runs to the page's outer edge, on either side")
-  func toEdge() throws {
-    let right = try #require(stand(Self.sideways, Self.sidewaysInsets, toEdge: true))
-    #expect(right.picture.maxX == Self.sideways.width)
-    #expect(right.picture.minX == right.rail.maxX + RailLayout.gap)
-    let left = try #require(stand(Self.sideways, Self.sidewaysInsets, leftHanded: true, toEdge: true))
-    #expect(left.picture.minX == 0)
-    #expect(left.picture.maxX == left.rail.minX - RailLayout.gap)
-  }
-
-  @Test("sideways the rail gives a MacBook's picture more than twice the area the bar and the row leave it")
+  @Test("sideways the rails give a MacBook's picture more than twice the area the bar and the row leave it")
   func gains() throws {
     let stand = try #require(stand(Self.sideways, Self.sidewaysInsets))
     let beside = PictureFit.frame(display: display, in: stand.picture.size)
@@ -78,12 +86,12 @@ struct StageStandTests {
     #expect(beside.height >= 390)
   }
 
-  @Test("an upright phone keeps the bar and the row, as the rail would shrink its picture")
+  @Test("an upright phone keeps the bar and the row, as the rails would shrink its picture")
   func upright() {
     #expect(stand(Self.upright, Self.uprightInsets) == nil)
   }
 
-  @Test("an iPad keeps the bar and the row, as the rail gives its picture too little more")
+  @Test("an iPad keeps the bar and the row, as the rails give its picture too little more")
   func iPad() {
     #expect(stand(Self.tablet, Self.tabletInsets) == nil)
     #expect(stand(CGSize(width: 860, height: 820), Self.tabletInsets) == nil)
@@ -94,7 +102,7 @@ struct StageStandTests {
     #expect(stand(.zero, EdgeInsets()) == nil)
   }
 
-  @Test("at the largest text the rail grows with its keys, and still stands sideways")
+  @Test("at the largest text the rails grow with their keys, and still stand sideways")
   func largeText() throws {
     let stand = try #require(
       StageStand.rail(

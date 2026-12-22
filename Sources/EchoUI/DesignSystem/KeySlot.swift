@@ -7,7 +7,7 @@ struct KeySlot: Equatable, Sendable {
     case slot
     /// On the trackpad under the picture, where no keys row shows.
     case deck
-    /// At the foot of the rail beside the picture.
+    /// At the foot of the keys' rail beside the picture.
     case rail
   }
 
