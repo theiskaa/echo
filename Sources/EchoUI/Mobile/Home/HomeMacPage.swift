@@ -79,7 +79,7 @@ struct HomeMacPage: View {
   private var open: some View {
     VStack(spacing: Spacing.m) {
       if !shown.steps.isEmpty {
-        HomeSteps(steps: shown.steps)
+        MacSteps(steps: shown.steps)
           .padding(.bottom, Spacing.xs)
           .transition(.opacity)
       }

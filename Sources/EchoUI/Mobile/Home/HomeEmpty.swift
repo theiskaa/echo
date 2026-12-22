@@ -33,7 +33,7 @@ struct HomeEmpty: View {
         // VoiceOver reads the words first, as it does with them over the steps, though the steps start higher.
         .accessibilitySortPriority(1)
         VStack(spacing: Spacing.l) {
-          HomeSteps(steps: empty.steps)
+          MacSteps(steps: empty.steps)
           cameraNote
           lookingSlot
         }
@@ -44,7 +44,7 @@ struct HomeEmpty: View {
         Spacer(minLength: .zero)
         VStack(spacing: Spacing.xl) {
           intro
-          HomeSteps(steps: empty.steps)
+          MacSteps(steps: empty.steps)
           lookingSlot
         }
         // Twice the room over the words, so they stand above the middle.

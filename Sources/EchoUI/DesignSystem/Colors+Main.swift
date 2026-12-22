@@ -19,12 +19,14 @@ extension Colors {
     /// A group of rows or a card on ``listGround``: on the Mac, the card.
     static let listCard = card
   #endif
+  /// A card on a visit's page on iOS, such as the steps to do on the Mac: white on the page's light grey and a lift
+  /// above its dark, where a list's card is the page's own colour.
+  static let visitCard = adaptive(light: .white, dark: .white.withAlphaComponent(0.1))
   /// The field a locked Mac's password is typed in: a soft grey on the Mac's white card and a faint lift on its dark
-  /// one, and on iOS white on the page's light grey and a lift above its dark, where a list's card is the page's own
-  /// colour.
+  /// one, and on iOS a card on the visit's page.
   static let unlockField = Platform.pick(
     mac: adaptive(light: PlatformColor(hex: 0xF5F5F7), dark: .white.withAlphaComponent(0.06)),
-    mobile: adaptive(light: .white, dark: .white.withAlphaComponent(0.1))
+    mobile: visitCard
   )
   /// The arrow inside it while nothing is typed, which sends nothing yet.
   static let unlockArrowIdle = adaptive(light: .black.withAlphaComponent(0.06), dark: .white.withAlphaComponent(0.08))

@@ -1,4 +1,6 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
     /// Connecting to Office, with the message's words: its Cancel is the bar's button, and the page has none.
     static func mobileConnecting(_ message: ViewerMessage) -> MobileMainState {
@@ -40,10 +42,16 @@
     }
 
     static var mobileLostPairing: ViewerMessage {
-      let device = SampleDevice.current.name
       var message = lostPairing
-      message.body = "This \(device) lost its pairing. On Studio, forget \(device.inSentence), then try again."
-      message.helpPath = "Echo Settings › Macs › \(device.inSentence) › Forget"
+      message.title = "Pair with Studio again"
+      message.body = "Studio still has the old pairing. Remove it there, then come back."
+      message.steps = [
+        AttributedString(localized: "On Studio, open **Echo Settings**, then **Macs**."),
+        AttributedString(localized: "Click **···** beside **\(SampleDevice.current.name)**, then **Forget**."),
+        AttributedString(localized: "Come back here and pair."),
+      ]
+      message.action?.title = "Pair Again"
+      (message.help, message.helpPath) = (nil, nil)
       return message
     }
 

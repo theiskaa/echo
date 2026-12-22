@@ -66,12 +66,12 @@ enum HomeWords {
   /// - Parameter name: The Mac's name.
   /// - Returns: The steps, the names of what to choose there in bold.
   static func turnOnSharing(_ name: String) -> [AttributedString] {
-    let name = name.inSentence
-    return [
+    [
       AttributedString(
-        localized: "On \(name), open **Echo's menu** in the menu bar.",
+        localized: "On \(AttributedString.namePlace), open **Echo's menu** in the menu bar.",
         comment: "The page of a Mac that isn't sharing: the first step there; the words in ** are bold"
-      ),
+      )
+      .naming(name.inSentence),
       AttributedString(
         localized: "Turn on **\(SettingLabelWords.shareThisMac)**.",
         comment: "The page of a Mac that isn't sharing: the second step there; the words in ** are bold"

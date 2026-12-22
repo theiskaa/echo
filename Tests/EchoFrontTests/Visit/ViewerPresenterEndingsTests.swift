@@ -184,10 +184,24 @@ struct ViewerPresenterEndingsTests {
   @Test("a lost pairing names this Mac to forget there, with the path as a help line")
   func lostPairing() {
     let message = ChromeFacts.chrome(.ended(.lostPairing)).message
-    #expect(message?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .mac))
+    #expect(message?.body == "This Mac lost its pairing. On work, forget home iMac, then try again.")
     #expect(message?.help == ViewerWords.onMac("work"))
     #expect(message?.helpPath == ViewerWords.forgetPath("home iMac"))
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
+  }
+
+  @Test("a lost pairing on an iPhone says what to do on the Mac in steps, in the order they are done, then pairs again")
+  func lostPairingSteps() {
+    let message = ChromeFacts.chrome(.ended(.lostPairing), here: .iPhone).message
+    #expect(message?.title == "Pair with work again")
+    #expect(
+      message?.steps.map { String($0.characters) } == [
+        "On work, open Echo Settings, then Macs.", "Click ··· beside home iMac, then Forget.",
+        "Come back here and pair.",
+      ]
+    )
+    #expect(message?.action == ViewerAction(title: "Pair Again", event: .again, isDefault: true))
+    #expect(message?.help == nil)
   }
 
   @Test("a Mac with another key cautions in orange, and Close, not Pair Again…, is the default")
@@ -228,8 +242,6 @@ struct ViewerPresenterEndingsTests {
       ChromeFacts.chrome(.ended(.notApproved), here: .iPad).message?.title
         == ViewerWords.notAllowed("work", here: .iPad)
     )
-    let lost = ChromeFacts.chrome(.ended(.lostPairing), here: .iPad).message
-    #expect(lost?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .iPad))
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
     #expect(newer?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
@@ -250,7 +262,6 @@ struct ViewerPresenterEndingsTests {
     #expect(differs(ViewerWords.thisDeviceShows))
     #expect(differs { ViewerWords.checkCodeBody("work", here: $0) })
     #expect(differs { ViewerWords.notAllowed("work", here: $0) })
-    #expect(differs { ViewerWords.lostPairingBody("work", "home iMac", here: $0) })
     #expect(differs { ViewerWords.newerThereBody("work", here: $0) })
     #expect(differs { ViewerWords.olderThereBody("work", here: $0) })
     #expect(differs(ViewerWords.cantDrawTitle))

@@ -94,11 +94,22 @@ extension ViewerPresenter {
 
   private static func lostPairing(_ facts: ChromeFacts) -> Said {
     let thisDevice = facts.macs.thisDevice.inSentence
+    guard !facts.here.isTapped else {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        title: ViewerWords.pairWithAgain(facts.name),
+        body: ViewerWords.oldPairingBody(facts.name),
+        steps: ViewerWords.forgetSteps(facts.name, thisDevice),
+        secondary: close,
+        action: next(ViewerWords.pairAgainNow, .again)
+      )
+      return Said(status: ViewerWords.lostPairingState, message: message)
+    }
     let message = ViewerMessage(
       device: facts.otherFigure,
       badge: grey(ViewerFigure.unpaired),
       title: ViewerWords.lostPairing(facts.name),
-      body: ViewerWords.lostPairingBody(facts.name, thisDevice, here: facts.here),
+      body: ViewerWords.lostPairingBody(facts.name, thisDevice),
       secondary: close,
       action: next(ViewerWords.tryAgain, .again),
       help: ViewerWords.onMac(facts.name),

@@ -34,12 +34,6 @@ struct HereTests {
       iPhone: "Make sure this iPhone is on Studio's network, or that Tailscale is on here and on Studio."
     ),
     Said(
-      { ViewerWords.lostPairingBody("Studio", "Desk", here: $0) },
-      "This iPad lost its pairing. On Studio, forget Desk, then try again.",
-      iPhone: "This iPhone lost its pairing. On Studio, forget Desk, then try again.",
-      onMac: "This Mac lost its pairing. On Studio, forget Desk, then try again."
-    ),
-    Said(
       { ViewerWords.newerThereBody("Studio", here: $0) },
       "Studio has a newer Echo than this iPad. Update Echo, then try again.",
       iPhone: "Studio has a newer Echo than this iPhone. Update Echo, then try again.",

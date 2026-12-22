@@ -35,6 +35,10 @@ package enum ViewerWords {
     localized: "Pair Again…",
     comment: "Viewer: forgets the Mac paired at that address and pairs again, comparing a code"
   )
+  static let pairAgainNow = String(
+    localized: "Pair Again",
+    comment: "Viewer on an iPad or iPhone: pairs again, once the old pairing is removed on the Mac"
+  )
   static let downloadUpdate = String(
     localized: "Download Update",
     comment: "Viewer: opens the page Echo is downloaded from"
@@ -298,13 +302,44 @@ package enum ViewerWords {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }
 
-  static func lostPairingBody(_ name: String, _ thisMac: String, here: Here) -> String {
+  static func lostPairingBody(_ name: String, _ thisMac: String) -> String {
     String(
-      localized: "\(here.namedFirst) lost its pairing. On \(name), forget \(thisMac), then try again.",
-      comment: """
-        Viewer: under the lost-pairing title; the first name is this device, as "This Mac", and the last its own name
-        """
+      localized: "This Mac lost its pairing. On \(name), forget \(thisMac), then try again.",
+      comment: "Viewer: under the lost-pairing title; the last name is this Mac's own"
     )
+  }
+
+  static func pairWithAgain(_ name: String) -> String {
+    String(localized: "Pair with \(name) again", comment: "Viewer on an iPad or iPhone: this device lost its pairing")
+  }
+
+  static func oldPairingBody(_ name: String) -> String {
+    String(
+      localized: "\(name) still has the old pairing. Remove it there, then come back.",
+      comment: "Viewer on an iPad or iPhone: under Pair with the Mac again, over the steps"
+    )
+  }
+
+  static func forgetSteps(_ name: String, _ thisDevice: String) -> [AttributedString] {
+    [
+      AttributedString(
+        localized: "On \(AttributedString.namePlace), open **Echo Settings**, then **Macs**.",
+        comment: "Viewer on an iPad or iPhone, pairing again: the first step on the Mac; the words in ** are bold"
+      )
+      .naming(name),
+      AttributedString(
+        localized: "Click **···** beside **\(AttributedString.namePlace)**, then **Forget**.",
+        comment: """
+          Viewer on an iPad or iPhone, pairing again: the second step on the Mac; ··· is the menu on this device's \
+          card there, the name this device's own, and the words in ** are bold
+          """
+      )
+      .naming(thisDevice),
+      AttributedString(
+        localized: "Come back here and pair.",
+        comment: "Viewer on an iPad or iPhone, pairing again: the last step, over Pair Again"
+      ),
+    ]
   }
 
   static func onMac(_ name: String) -> String {

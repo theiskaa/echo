@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// One step on the Mac, in a card of them (``HomeSteps``): its number in a quiet circle,
-/// where a row's icon stands, then what to do, with the names of what to choose there in bold. At the largest text
-/// sizes the number stands over the words, so they have the row's whole width and no word breaks inside itself.
-struct HomeStep: View {
+/// One step on the Mac, in a card of them (``MacSteps``): its number in a quiet circle, where a row's icon
+/// stands, then what to do, with the names of what to choose there in bold. At the largest text sizes the number stands
+/// over the words, so they have the row's whole width and no word breaks inside itself.
+struct MacStep: View {
   let number: Int
   let text: AttributedString
   @Environment(\.formLook) private var look
@@ -38,7 +38,7 @@ struct HomeStep: View {
   #Preview("The first step, light and dark") {
     LightAndDark {
       if let step = PreviewStates.homeEmpty.steps.first {
-        HomeStep(number: 1, text: step)
+        MacStep(number: 1, text: step)
           .frame(width: PreviewStates.phoneWidth)
           .background(Colors.listCard)
           .environment(\.formLook, .page)

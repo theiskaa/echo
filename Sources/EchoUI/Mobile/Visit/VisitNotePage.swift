@@ -3,12 +3,12 @@ import SwiftUI
 /// A visit's note on the page on iOS, while it has no picture: connecting, with Echo's mark and its rings, or a
 /// message, with the Mac on a tile as on its page; under either the message's words (``MessageWords``), its title a
 /// heading. On a phone what goes on from here stands at the page's foot, always in one place, under the thumb; in a
-/// wider window it stands under the words. It is one note in one place (``NoteStand``): as connecting gives way to how
-/// it ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and what is
-/// under them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it only
-/// fades. It scrolls where it is taller than its room, and stands above a fold across the room. A locked Mac's words
-/// stand beside its password field on a phone held sideways, where the keyboard leaves a strip, and either side of a
-/// fold down the middle.
+/// wider window it stands under the words. What to do on the other Mac first stands before it, in steps. It is one note
+/// in one place (``NoteStand``): as connecting gives way to how it ended, and Try Again brings connecting back, the
+/// figure changes in its room, the words cross-fade, and what is under them fades in or out below, all on one move, so
+/// nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is taller than its room, and
+/// stands above a fold across the room. A locked Mac's words stand beside its password field on a phone held sideways,
+/// where the keyboard leaves a strip, and either side of a fold down the middle.
 struct VisitNotePage: View {
   let note: ViewerMessage
   let send: (ViewerEvent) -> Void
@@ -52,9 +52,7 @@ struct VisitNotePage: View {
         figure
           .frame(width: ViewerLayout.noteFigure, height: ViewerLayout.noteFigure)
           .padding(.bottom, MainLayout.connectingGap)
-        words
-          .frame(maxWidth: ViewerLayout.messageWidth)
-          .padding(.horizontal, Spacing.xl)
+        told
         if hasFoot {
           foot
             .transition(.opacity)
@@ -62,6 +60,27 @@ struct VisitNotePage: View {
       }
       .multilineTextAlignment(.center)
       .frame(maxWidth: .infinity)
+    }
+  }
+
+  // The words, then what to do on the Mac first, where there is any, before what goes on from here.
+  private var told: some View {
+    VStack(spacing: 0) {
+      words
+        .frame(maxWidth: ViewerLayout.messageWidth)
+        .padding(.horizontal, Spacing.xl)
+      if !note.steps.isEmpty {
+        MacSteps(steps: note.steps, ground: Colors.visitCard)
+          .frame(maxWidth: ViewerLayout.noteFootWidth)
+          .padding(.horizontal, HomeLayout.inset)
+          .padding(.top, Spacing.xl)
+          .transition(.opacity)
+        if !hasFoot, hasActions {
+          MessageActions(message: note, send: send)
+            .padding(.top, Spacing.xl)
+            .transition(.opacity)
+        }
+      }
     }
   }
 
@@ -86,7 +105,11 @@ struct VisitNotePage: View {
 
   // Whether what goes on from here stands at the page's foot: on a phone, where the message has any.
   private var hasFoot: Bool {
-    widthClass == .compact && (note.action != nil || note.secondary != nil)
+    widthClass == .compact && hasActions
+  }
+
+  private var hasActions: Bool {
+    note.action != nil || note.secondary != nil
   }
 
   private var foot: some View {
@@ -122,7 +145,7 @@ struct VisitNotePage: View {
 
   // The words move as one: each line on its own slid its title over the line under it as the page came in.
   private var words: some View {
-    MessageWords(message: note, heading: true, actions: !hasFoot, send: send)
+    MessageWords(message: note, heading: true, actions: !hasFoot && note.steps.isEmpty, send: send)
       .fixedSize(horizontal: false, vertical: true)
       .geometryGroup()
   }
@@ -146,6 +169,15 @@ struct VisitNotePage: View {
             .background(Colors.page)
         }
       }
+    }
+  }
+
+  #Preview("The Mac must forget this device first, light and dark") {
+    LightAndDark {
+      VisitNotePage(note: PreviewStates.mobileLostPairing.asPage.message) { _ in }
+        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 2)
+        .background(Colors.page)
+        .environment(\.horizontalSizeClass, .compact)
     }
   }
 

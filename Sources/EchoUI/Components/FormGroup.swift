@@ -12,6 +12,8 @@ struct FormGroup<Content: View>: View {
   var action: FormAction?
   /// What its rows lead with, which the lines between them start past.
   var rowsLead = RowLead.tile
+  /// What the rows stand on; nil for the look's own.
+  var ground: Color?
   @ViewBuilder let content: Content
   // How much the rows' tiles have grown with text, which the lines between the rows start past.
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
@@ -24,7 +26,7 @@ struct FormGroup<Content: View>: View {
       }
       rows
         .environment(\.formLook, look)
-        .background(look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
+        .background(ground ?? look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
         .overlay {
           RoundedRectangle(cornerRadius: Radius.group)
             .strokeBorder(Colors.groupStroke, lineWidth: ControlLayout.hairline)

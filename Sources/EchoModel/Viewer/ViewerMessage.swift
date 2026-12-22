@@ -1,3 +1,5 @@
+import Foundation
+
 /// What fills the window while there is no picture: the Mac, what happened and what to do, and sometimes a code, a
 /// help line, a wait or the buttons that lead on.
 public struct ViewerMessage: Equatable, Sendable {
@@ -11,6 +13,8 @@ public struct ViewerMessage: Equatable, Sendable {
   public var title: String
   /// What to do.
   public var body: String
+  /// What to do on the other Mac, in order, before what the action does can work; empty for nothing.
+  public var steps: [AttributedString]
   /// What the code is, such as "This Mac shows", over it.
   public var codeLabel: String?
   /// The code to compare, while waiting for approval.
@@ -37,6 +41,7 @@ public struct ViewerMessage: Equatable, Sendable {
     badge: ViewerBadge? = nil,
     title: String,
     body: String,
+    steps: [AttributedString] = [],
     codeLabel: String? = nil,
     code: String? = nil,
     secondary: ViewerAction? = nil,
@@ -52,6 +57,7 @@ public struct ViewerMessage: Equatable, Sendable {
     self.badge = badge
     self.title = title
     self.body = body
+    self.steps = steps
     self.codeLabel = codeLabel
     self.code = code
     self.secondary = secondary
