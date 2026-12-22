@@ -87,6 +87,9 @@ final class MainController {
       canLook: echo.canLook,
       looking: echo.isLooking,
       permissions: permissions.states,
+      asked: preferences.asked,
+      reopening: echo.isClosed,
+      pictureBlocked: echo.host.pictureBlocked,
       opening: echo.viewer?.visit.connection.opening,
       visiting: echo.viewer?.visit.visiting,
       visit: visit
@@ -151,8 +154,6 @@ final class MainController {
     switch event {
     case .select(let item):
       choose(item)
-    case .fixSharing:
-      router.openSettings(.sharing)
     case .toggleSidebar:
       toggleSidebar()
     case .dismissSidebarOverlay:

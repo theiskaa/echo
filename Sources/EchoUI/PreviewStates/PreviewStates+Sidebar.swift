@@ -6,12 +6,11 @@
       heading: "This Mac",
       name: "MacBook Pro",
       symbol: "laptopcomputer",
-      line: "Shared",
-      needsFix: false,
+      line: "Sharing is on",
       isSharing: true,
       shareLabel: "Share this Mac",
       person: nil,
-      callout: nil,
+      callouts: [],
       problemLine: nil
     )
 
@@ -26,24 +25,68 @@
         name: "Office",
         symbol: "laptopcomputer",
         detail: "Controlling · since 20:47",
+        doing: "Controlling",
         stop: "Stop"
       )
     }
 
     /// Shared, with Screen Recording off.
     static let thisMacNeedsRecording = variant(thisMacShared) { row in
-      row.line = "Needs Screen Recording"
-      row.needsFix = true
+      row.callouts = [
+        PanelCallout(
+          title: "Screen Recording is off",
+          detail: "Others can't see this Mac.",
+          actions: [.init(title: "Allow…", event: .allow("screenRecording"))]
+        )
+      ]
     }
 
-    /// Shared, with Accessibility off, and a Mac watching it.
+    /// The same once macOS was asked, when it may be on already and Echo only sees it once it reopens.
+    static let thisMacReopen = variant(thisMacNeedsRecording) { row in
+      row.callouts[0].detail = "Turn it on, then reopen Echo."
+      row.callouts[0].actions.append(.init(title: "Reopen", event: .reopen))
+    }
+
+    /// A Mac with a long name connected, macOS refusing it the picture though Screen Recording is on.
+    static let thisMacCantBeSeen = variant(thisMacShared) { row in
+      row.person = PanelPerson(
+        name: "Alexander's MacBook Air",
+        symbol: "laptopcomputer",
+        detail: "Connected · since 20:47",
+        doing: "Connected",
+        stop: "Stop"
+      )
+      row.callouts = [
+        PanelCallout(
+          title: "Others can't see this Mac",
+          detail: "Reopen Echo to fix it.",
+          actions: [.init(title: "Reopen", event: .reopen)]
+        )
+      ]
+    }
+
+    /// The same while Echo reopens.
+    static let thisMacReopening = variant(thisMacCantBeSeen) { row in
+      row.callouts[0].detail = "Reopening…"
+      row.callouts[0].actions = []
+    }
+
+    /// Shared, with Accessibility off, and a Mac watching it and hearing it.
     static let thisMacCantControl = variant(thisMacShared) { row in
-      row.line = "Can't be controlled yet"
-      row.needsFix = true
+      row.callouts = [
+        PanelCallout(
+          title: "Accessibility is off",
+          detail: "Others can't click or type.",
+          actions: [.init(title: "Allow…", event: .allow("accessibility"))]
+        )
+      ]
       row.person = panelWatchingOnly.person
+      row.person?.hearing = panelHearing.person?.hearing
     }
 
-    static let thisMacCantStart = variant(thisMacNotShared) { $0.callout = panelCantListen.callout }
+    static let thisMacCantStart = variant(thisMacNotShared) {
+      $0.callouts = [panelCantListen.callout].compactMap(\.self)
+    }
 
     /// The other Macs, Office chosen, with an offline one.
     static let sidebarMacs = [
@@ -131,6 +174,12 @@
 
     static let sidebarCantControl = variant(sidebarHome) { $0.thisMac = thisMacCantControl }
 
+    static let sidebarReopen = variant(sidebarHome) { $0.thisMac = thisMacReopen }
+
+    static let sidebarCantBeSeen = variant(sidebarHome) { $0.thisMac = thisMacCantBeSeen }
+
+    static let sidebarReopening = variant(sidebarHome) { $0.thisMac = thisMacReopening }
+
     static let sidebarCantStart = variant(sidebarHome) { $0.thisMac = thisMacCantStart }
 
     static let sidebarNoKey = variant(sidebarNoMacs) { state in
@@ -145,12 +194,15 @@
       PreviewSample(name: "Office renamed in place", state: sidebarRenaming),
       PreviewSample(name: "This Mac's name and icon", state: sidebarEditingThisMac),
       PreviewSample(name: "Someone using this Mac", state: sidebarInUse),
-      PreviewSample(name: "Needs Screen Recording", state: sidebarNeedsRecording),
-      PreviewSample(name: "Can't be controlled yet", state: sidebarCantControl),
+      PreviewSample(name: "Screen Recording off", state: sidebarNeedsRecording),
+      PreviewSample(name: "Accessibility off", state: sidebarCantControl),
       PreviewSample(name: "Sharing couldn't start", state: sidebarCantStart),
       PreviewSample(name: "Looking", state: sidebarLooking),
       PreviewSample(name: "No Macs", state: sidebarNoMacs),
       PreviewSample(name: "No key", state: sidebarNoKey),
+      PreviewSample(name: "Screen Recording off, asked for", state: sidebarReopen),
+      PreviewSample(name: "Picture refused, a long name", state: sidebarCantBeSeen),
+      PreviewSample(name: "Reopening", state: sidebarReopening),
     ]
   }
 #endif

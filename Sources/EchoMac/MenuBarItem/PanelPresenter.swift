@@ -84,18 +84,20 @@ enum PanelPresenter {
     guard let person = SharingPerson(host, since: since, looks: looks) else {
       return nil
     }
+    let (since, words) = (person.since, SharingWords.self)
     // What this Mac can't give, as the banner says it.
-    let (detail, fix): (String, String?) =
+    let (doing, detail, fix): (String, String, String?) =
       switch person.condition {
-      case .unseen: (SharingWords.connected(since: person.since), SharingWords.needsScreenRecording)
-      case .watchingOnly: (SharingWords.watchingOnly(since: person.since), SharingWords.needsAccessibility)
-      case .controlling: (MenuWords.controlling(since: person.since), nil)
-      case .watching: (MenuWords.watching(since: person.since), nil)
+      case .unseen: (MenuWords.connected, words.connected(since: since), words.needsScreenRecording)
+      case .watchingOnly: (MenuWords.watching, words.watchingOnly(since: since), words.needsAccessibility)
+      case .controlling: (MenuWords.controlling, MenuWords.controlling(since: since), nil)
+      case .watching: (MenuWords.watching, MenuWords.watching(since: since), nil)
       }
     return PanelPerson(
       name: person.name,
       symbol: person.icon.symbol,
       detail: detail,
+      doing: doing,
       stop: MenuWords.stop,
       fix: fix,
       hearing: host.viewerHears ? MenuWords.hearsSound : nil,
@@ -110,7 +112,7 @@ enum PanelPresenter {
       PanelCallout(
         title: MenuWords.sharingCouldntStart,
         detail: MenuWords.anotherCopy,
-        actions: [.init(title: MenuWords.tryAgain, event: .share(true), isPrimary: true)]
+        actions: [.init(title: MenuWords.tryAgain, event: .share(true))]
       )
     case .pairAgain:
       pairAgain(because: MenuWords.pairAgainDetail)

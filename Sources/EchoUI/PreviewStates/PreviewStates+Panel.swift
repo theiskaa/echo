@@ -49,7 +49,13 @@
       isSharing: true,
       callout: nil,
       problemLine: nil,
-      person: PanelPerson(name: "Maya's iMac", symbol: "display", detail: "Controlling · since 10:31", stop: "Stop"),
+      person: PanelPerson(
+        name: "Maya's iMac",
+        symbol: "display",
+        detail: "Controlling · since 10:31",
+        doing: "Controlling",
+        stop: "Stop"
+      ),
       section: "Your Macs",
       macs: macs,
       isLooking: false,
@@ -72,6 +78,7 @@
         name: "MacBook Pro",
         symbol: "laptopcomputer",
         detail: "Watching only · since 10:31",
+        doing: "Watching",
         stop: "Stop",
         fix: "To let it control this Mac, turn on Accessibility for Echo."
       )
@@ -105,7 +112,7 @@
       state.callout = PanelCallout(
         title: "Sharing couldn't start",
         detail: "Another copy of Echo may be open. Quit it, then try again.",
-        actions: [.init(title: "Try Again", event: .share(true), isPrimary: true)]
+        actions: [.init(title: "Try Again", event: .share(true))]
       )
       state.macs = [studioRow]
     }

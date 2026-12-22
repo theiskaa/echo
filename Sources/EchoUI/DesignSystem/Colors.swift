@@ -45,6 +45,11 @@ public enum Colors {
   /// A status that waits: connecting, reconnecting, not answering. Also a viewer state's badge when it waits on
   /// someone or asks for care.
   static let waiting = Color.orange
+  /// Behind a problem with a way forward, under this Mac's switch: a wash of ``waiting``.
+  static let waitingSoft = adaptive(
+    light: PlatformColor.systemOrange.withAlphaComponent(0.14),
+    dark: PlatformColor.systemOrange.withAlphaComponent(0.18)
+  )
   /// A viewer state's badge when it ended and nothing is pending. White on it is 3.3:1 in light, 5.2:1 in dark.
   static let badge = adaptive(light: PlatformColor(hex: 0x8E8E93), dark: PlatformColor(hex: 0x6C6C70))
   /// Symbols on the waiting orange: dark, as white on it is 2.3:1 and this is 7.8:1 in light, 8.1:1 in dark.

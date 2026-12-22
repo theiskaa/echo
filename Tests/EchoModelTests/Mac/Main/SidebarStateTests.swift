@@ -14,11 +14,10 @@ struct SidebarStateTests {
         name: "MacBook Pro",
         symbol: "laptopcomputer",
         line: "Shared",
-        needsFix: false,
         isSharing: true,
         shareLabel: "Share this Mac",
         person: nil,
-        callout: nil,
+        callouts: [],
         problemLine: nil
       ),
       macsHeading: "Your Macs",

@@ -2,7 +2,8 @@ import EchoFront
 import EchoUI
 import Foundation
 
-/// Sharing's page, and the permission rows and the share problem Setup and the banner share.
+/// Sharing's page, the permission rows and the share problem Setup and the banner share, and where a permission stands,
+/// which the main window's sidebar says too.
 extension SettingsPresenter {
   /// Sharing: This Mac's name and icon with Edit…, the switches with any problem under its own, and the permissions.
   ///

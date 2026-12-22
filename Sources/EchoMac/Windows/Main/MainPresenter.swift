@@ -29,7 +29,7 @@ enum MainPresenter {
         mode: session.sidebar.mode(onStage: onStage),
         overlay: session.sidebar.overlayShown(onStage: onStage),
         topBand: layout.headerRidesInBar ? session.fullScreen.barHeight : WindowChrome.titleBand,
-        thisMac: thisMac(facts.panel, name: facts.name, icon: facts.icon, permissions: facts.permissions),
+        thisMac: thisMac(facts),
         macsHeading: facts.panel.section,
         macs: rows.own,
         nearbyHeading: MainWords.nearbyNotPaired,
@@ -167,35 +167,56 @@ enum MainPresenter {
     return visit.page
   }
 
-  // This Mac: shared or not, or, while shared, what it still needs, which a click opens Settings for; then the person
-  // using it and any problem, as the panel has them.
-  private static func thisMac(
-    _ panel: PanelState,
-    name: String,
-    icon: MacIcon,
-    permissions: [Permission: Bool]
-  ) -> ThisMacState {
-    let needs: String? =
-      if !panel.isSharing {
-        nil
-      } else if permissions[.screenRecording] == false {
-        MainWords.needsScreenRecording
-      } else if permissions[.accessibility] == false {
-        MainWords.cantBeControlled
-      } else {
-        nil
-      }
+  // This Mac: shared or not, and what it needs while it is; the person using it and any problem, as the panel has them.
+  private static func thisMac(_ facts: MainFacts) -> ThisMacState {
+    let panel = facts.panel
+    let needs = panel.isSharing ? needs(facts) : nil
     return ThisMacState(
       heading: MainWords.thisMac,
-      name: name,
-      symbol: icon.symbol,
-      line: needs ?? (panel.isSharing ? MainWords.thisMacShared : MainWords.thisMacNotShared),
-      needsFix: needs != nil,
+      name: facts.name,
+      symbol: facts.icon.symbol,
+      line: panel.isSharing ? MainWords.thisMacShared : MainWords.thisMacNotShared,
       isSharing: panel.isSharing,
+      canShare: panel.canShare,
       shareLabel: panel.shareTitle,
       person: panel.person,
-      callout: panel.callout,
+      callouts: [needs, panel.callout].compactMap(\.self),
       problemLine: panel.problemLine
     )
+  }
+
+  // The first permission this Mac needs, with what its row in Settings offers: one that is off, or Screen Recording
+  // that reads as on while macOS refuses the picture, which comes only once Echo reopens.
+  private static func needs(_ facts: MainFacts) -> PanelCallout? {
+    let isOn = { facts.permissions[$0] != false }
+    let isRefused = { (permission: Permission) in permission == .screenRecording && facts.pictureBlocked }
+    guard let permission = Permission.allCases.first(where: { !isOn($0) || isRefused($0) }) else {
+      return nil
+    }
+    let (off, missed) =
+      switch permission {
+      case .screenRecording: (MainWords.screenRecordingOff, MainWords.screenRecordingOffDetail)
+      case .accessibility: (MainWords.accessibilityOff, MainWords.accessibilityOffDetail)
+      }
+    let status = SettingsPresenter.status(
+      permission,
+      on: isOn(permission),
+      asked: facts.asked.contains(permission),
+      reopening: facts.reopening
+    )
+    let allow = { PanelCallout.Action(title: $0, event: .allow(permission.rawValue)) }
+    let reopen = { PanelCallout.Action(title: $0, event: .reopen) }
+    return switch status {
+    case .allow(let title):
+      PanelCallout(title: off, detail: missed, actions: [allow(title)])
+    case .reopen(let title, let again):
+      PanelCallout(title: off, detail: MainWords.turnOnThenReopen, actions: [allow(again), reopen(title)])
+    case .reopening(let reopening):
+      PanelCallout(title: off, detail: reopening, actions: [])
+    case .on where facts.reopening:
+      PanelCallout(title: MainWords.cantBeSeen, detail: SettingsWords.reopening, actions: [])
+    case .on:
+      PanelCallout(title: MainWords.cantBeSeen, detail: MainWords.reopenToFix, actions: [reopen(SettingsWords.reopen)])
+    }
   }
 }

@@ -183,6 +183,15 @@ struct PanelPresenterTests {
     }
   }
 
+  @Test("the sidebar's one word for the Mac here says it controls this Mac only while it can")
+  func doing() {
+    let doing = { (host: HostState) in panel(host: host).person?.doing }
+    #expect(doing(.using(controls: true)) == "Controlling")
+    #expect(doing(.using(controls: false)) == "Watching")
+    #expect(doing(.using(controls: true, noControl: true)) == "Watching")
+    #expect(doing(.using(controls: true, noPicture: true)) == "Connected")
+  }
+
   @Test("the glyph is in use while a Mac is on this one, breathing while one asks or opens, dim when wanted but off")
   func glyph() {
     var host = HostState()
@@ -226,7 +235,7 @@ struct PanelPresenterTests {
     let state = panel(problem: .link(.cantListen))
     #expect(state.callout?.title == MenuWords.sharingCouldntStart)
     #expect(state.callout?.detail == MenuWords.anotherCopy)
-    #expect(state.callout?.actions == [.init(title: MenuWords.tryAgain, event: .share(true), isPrimary: true)])
+    #expect(state.callout?.actions == [.init(title: MenuWords.tryAgain, event: .share(true))])
     #expect(state.problemLine == nil)
   }
 

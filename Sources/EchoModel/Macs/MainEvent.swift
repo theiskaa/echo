@@ -2,8 +2,6 @@
 public enum MainEvent: Equatable, Sendable {
   /// Chooses a row of the sidebar, whose page the card then shows.
   case select(SidebarItem)
-  /// Opens Sharing in Settings, from this Mac's line saying what it needs.
-  case fixSharing
   /// Enters or leaves full screen, from the header's button.
   case toggleFullScreen
   /// Hides or shows the sidebar, or shows it over the card.

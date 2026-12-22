@@ -5,15 +5,38 @@ import Foundation
 enum MainWords {
   static let windowTitle = String(localized: "Echo", comment: "Main window: its title, in the Window menu")
   static let thisMac = String(localized: "This Mac", comment: "Main window: the sidebar's heading over this Mac")
-  static let thisMacShared = String(localized: "Shared", comment: "Main window: this Mac is shared")
+  static let thisMacShared = String(localized: "Sharing is on", comment: "Main window: this Mac is shared")
   static let thisMacNotShared = String(localized: "Not shared", comment: "Main window: this Mac is not shared")
-  static let needsScreenRecording = String(
-    localized: "Needs Screen Recording",
-    comment: "Main window: this Mac is shared, but Screen Recording is off for Echo; a click opens Settings"
+  static let screenRecordingOff = String(
+    localized: "Screen Recording is off",
+    comment: "Main window, under this Mac: it is shared, but Screen Recording is off for Echo; Allow… is under it"
   )
-  static let cantBeControlled = String(
-    localized: "Can't be controlled yet",
-    comment: "Main window: this Mac is shared, but Accessibility is off for Echo; a click opens Settings"
+  static let screenRecordingOffDetail = String(
+    localized: "Others can't see this Mac.",
+    comment: "Main window, under Screen Recording is off"
+  )
+  static let turnOnThenReopen = String(
+    localized: "Turn it on, then reopen Echo.",
+    comment: """
+      Main window, under Screen Recording is off, once the person was asked for it: a running app is told only after it \
+      reopens, so it may be on by now; Reopen is under it
+      """
+  )
+  static let cantBeSeen = String(
+    localized: "Others can't see this Mac",
+    comment: "Main window, under this Mac: macOS refuses its picture though Screen Recording is on for Echo"
+  )
+  static let reopenToFix = String(
+    localized: "Reopen Echo to fix it.",
+    comment: "Main window, under Others can't see this Mac; Reopen is under it"
+  )
+  static let accessibilityOff = String(
+    localized: "Accessibility is off",
+    comment: "Main window, under this Mac: it is shared, but Accessibility is off for Echo; Allow… is under it"
+  )
+  static let accessibilityOffDetail = String(
+    localized: "Others can't click or type.",
+    comment: "Main window, under Accessibility is off"
   )
   static let noMacsLine = String(
     localized: "To pair another Mac, turn on \(SettingLabelWords.shareThisMac) on it.",

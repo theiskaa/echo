@@ -4,6 +4,7 @@ import EchoHost
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
+import EchoUI
 import EchoViewer
 import Foundation
 import Testing
@@ -88,6 +89,16 @@ struct MainControllerTests {
     #expect(setups == 1)
     #expect(preferences.looks.thisDevice == MacLook(name: "Desk"))
     #expect(main.session.editing == nil)
+  }
+
+  @Test("Allow… and Reopen under this Mac do what they do in Settings")
+  func fixesFromSidebar() {
+    var asked: [SettingsEvent] = []
+    let main = MainController.bare(Preferences(PreferenceStore.inMemory()), settings: { asked.append($0) })
+    let permission = Permission.accessibility.rawValue
+    main.send(.panel(.allow(permission)))
+    main.send(.panel(.reopen))
+    #expect(asked == [.allow(permission), .reopen])
   }
 
   @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")

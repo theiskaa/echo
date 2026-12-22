@@ -48,6 +48,9 @@ struct MainPresenterTests {
     sharing: Bool = true,
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
+    asked: Set<Permission> = [],
+    reopening: Bool = false,
+    problem: Problem? = nil,
     looking: Bool = false,
     opening: String? = nil,
     visiting: String? = nil,
@@ -63,6 +66,9 @@ struct MainPresenterTests {
       sharing: sharing,
       host: host,
       permissions: permissions,
+      asked: asked,
+      reopening: reopening,
+      problem: problem,
       looking: looking,
       opening: opening,
       visiting: visiting,
@@ -80,6 +86,9 @@ struct MainPresenterTests {
     sharing: Bool = true,
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
+    asked: Set<Permission> = [],
+    reopening: Bool = false,
+    problem: Problem? = nil,
     looking: Bool = false,
     opening: String? = nil,
     visiting: String? = nil,
@@ -93,7 +102,7 @@ struct MainPresenterTests {
         since: nil,
         macs: macs,
         connection: opening.map(Connection.opening) ?? .idle,
-        problem: nil,
+        problem: problem,
         looking: looking,
         visiting: visiting,
         looks: looks,
@@ -110,6 +119,9 @@ struct MainPresenterTests {
       canLook: true,
       looking: looking,
       permissions: permissions,
+      asked: asked,
+      reopening: reopening,
+      pictureBlocked: host.pictureBlocked,
       opening: opening,
       visiting: visiting,
       visit: visit
@@ -297,15 +309,67 @@ struct MainPresenterTests {
     #expect(person?.stop == MenuWords.stop)
   }
 
-  @Test("this Mac says what it needs while Screen Recording is off, and only while it is shared")
-  func needsScreenRecording() {
+  @Test("a shared Mac says what it needs, Screen Recording first, with Allow…, and one not shared needs nothing")
+  func needsPermission() {
+    let needs = { (sharing: Bool, off: Set<Permission>) in
+      let on = Permission.allCases.map { ($0, !off.contains($0)) }
+      let permissions = Dictionary(uniqueKeysWithValues: on)
+      return state(sharing: sharing, permissions: permissions).sidebar.thisMac
+    }
+    let both = needs(true, [.screenRecording, .accessibility])
+    #expect(both.callouts.map(\.title) == [MainWords.screenRecordingOff])
+    let accessibility = needs(true, [.accessibility])
+    #expect(accessibility.line == MainWords.thisMacShared)
+    #expect(accessibility.callouts.map(\.title) == [MainWords.accessibilityOff])
+    #expect(accessibility.callouts.first?.actions.map(\.event) == [.allow(Permission.accessibility.rawValue)])
+    #expect(needs(true, []).callouts.isEmpty)
+    let off = needs(false, [.screenRecording, .accessibility])
+    #expect(off.line == MainWords.thisMacNotShared)
+    #expect(off.callouts.isEmpty)
+  }
+
+  @Test("Screen Recording asked for and still off says to reopen, beside Allow…, and only that Echo is once it does")
+  func offersReopen() {
     let off: [Permission: Bool] = [.screenRecording: false, .accessibility: true]
-    let shared = state(permissions: off).sidebar.thisMac
-    #expect(shared.line == MainWords.needsScreenRecording)
-    #expect(shared.needsFix)
-    let notShared = state(sharing: false, permissions: off).sidebar.thisMac
-    #expect(notShared.line == MainWords.thisMacNotShared)
-    #expect(!notShared.needsFix)
+    let needs = { (reopening: Bool) in
+      state(permissions: off, asked: [.screenRecording], reopening: reopening).sidebar.thisMac.callouts.first
+    }
+    let asked = needs(false)
+    #expect(asked?.detail == MainWords.turnOnThenReopen)
+    #expect(asked?.actions.map(\.event) == [.allow(Permission.screenRecording.rawValue), .reopen])
+    #expect(needs(true)?.detail == SettingsWords.reopening)
+    #expect(needs(true)?.actions == [])
+  }
+
+  @Test("a picture macOS refuses though Screen Recording is on asks for Reopen, and never says Screen Recording is off")
+  func refusedPicture() {
+    let needs = { (reopening: Bool) in
+      let shown = state(host: .using(controls: true, noPicture: true), reopening: reopening)
+      return shown.sidebar.thisMac.callouts.first
+    }
+    let refused = needs(false)
+    #expect(refused?.title == MainWords.cantBeSeen)
+    #expect(refused?.actions.map(\.event) == [.reopen])
+    #expect(needs(true)?.title == MainWords.cantBeSeen)
+    #expect(needs(true)?.actions == [])
+  }
+
+  @Test("what this Mac needs stands over a problem of its own")
+  func needsOverProblem() {
+    let off: [Permission: Bool] = [.screenRecording: true, .accessibility: false]
+    let callouts = state(permissions: off, problem: .pairAgain).sidebar.thisMac.callouts
+    #expect(callouts.map(\.title) == [MainWords.accessibilityOff, MenuWords.pairAgainTitle])
+  }
+
+  @Test("this Mac's switch in the sidebar rests while an update hands sharing over, as the panel's does")
+  func switchRests() {
+    var facts = facts()
+    let switches = { (facts: MainFacts) in
+      MainPresenter.state(facts, session: MainSession(sidebar: SidebarFit(hidden: false))).sidebar.thisMac.canShare
+    }
+    #expect(switches(facts))
+    facts.panel.canShare = false
+    #expect(!switches(facts))
   }
 
   @Test("the sidebar is away from a visit's first picture until the visit ends, and the card is dark only meanwhile")

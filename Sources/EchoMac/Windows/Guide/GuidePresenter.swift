@@ -24,10 +24,10 @@ enum GuidePresenter {
   ) -> GuideState {
     let permission = progress.permission
     let name = permission.title(on: macOS)
-    let order = Permission.guideOrder.filter(needed.contains)
     let label =
-      if order.count > 1, let index = order.firstIndex(of: permission) {
-        GuideWords.label(index + 1, order.count, name)
+      if needed.count > 1, needed.contains(permission) {
+        // Counted after the others already on, so the count goes up whichever the person turns on first.
+        GuideWords.label(needed.count { $0 != permission && states[$0] == true } + 1, needed.count, name)
       } else {
         name
       }

@@ -22,6 +22,12 @@ struct MainFacts {
   var looking: Bool
   /// Whether each permission is on.
   var permissions: [Permission: Bool]
+  /// The permissions the person was asked for.
+  var asked: Set<Permission>
+  /// Whether Echo is about to open again: reopening, or closed for an update.
+  var reopening: Bool
+  /// Whether the Mac using this one sees nothing, macOS refusing the picture even where Screen Recording reads as on.
+  var pictureBlocked: Bool
   /// The address of the Mac being opened, if any.
   var opening: String?
   /// The address of the Mac open here, until its visit ends.

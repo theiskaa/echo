@@ -14,6 +14,8 @@ struct PanelRouter {
   let openSetup: () -> Void
   /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
   let openPairCode: () -> Void
+  /// Does what a button in Settings does: a permission's Allow… and Reopen.
+  let settings: (SettingsEvent) -> Void
 
   /// Does what `event` asks; closing is the panel's own, and does nothing here.
   ///
@@ -38,6 +40,10 @@ struct PanelRouter {
       openSettings(.macs)
     case .openSetup:
       openSetup()
+    case .allow(let id):
+      settings(.allow(id))
+    case .reopen:
+      settings(.reopen)
     case .pairAgainSeen:
       echo.send(.pairAgainSeen)
     case .quit:
@@ -53,7 +59,7 @@ struct PanelRouter {
   /// - Returns: Whether the panel closes.
   static func closesPanel(_ event: PanelEvent) -> Bool {
     switch event {
-    case .open, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .close:
+    case .open, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .allow, .reopen, .close:
       true
     case .share, .stop, .stopSound, .pairAgainSeen, .quit:
       false

@@ -88,6 +88,19 @@ enum MenuWords {
   }
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
 
+  static let controlling = String(
+    localized: "Controlling",
+    comment: "Main window, under this Mac: what the Mac using it does, under its name"
+  )
+  static let watching = String(
+    localized: "Watching",
+    comment: "Main window, under this Mac: what the Mac using it does, under its name"
+  )
+  static let connected = String(
+    localized: "Connected",
+    comment: "Main window, under this Mac: the Mac using it sees no picture yet, under its name"
+  )
+
   static func controlling(since time: String) -> String {
     String(localized: "Controlling · since \(time)", comment: "Panel: a Mac controlling this one, and since when")
   }

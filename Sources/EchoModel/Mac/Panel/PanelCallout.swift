@@ -1,19 +1,17 @@
-/// A problem the panel shows under its switch with a way forward: a short title, one line, and a button or two.
+/// A problem shown under this Mac's switch, in the panel and the sidebar, with a way forward: a short title, one line,
+/// and a button or two.
 public struct PanelCallout: Equatable, Sendable {
   /// One of its buttons.
   public struct Action: Equatable, Sendable {
-    /// "Try Again", "Show Macs".
+    /// "Try Again", "Allow…".
     public var title: String
     /// What a click sends.
     public var event: PanelEvent
-    /// Whether it is the next step, drawn in the accent.
-    public var isPrimary: Bool
 
     /// Creates the button.
-    public init(title: String, event: PanelEvent, isPrimary: Bool = false) {
+    public init(title: String, event: PanelEvent) {
       self.title = title
       self.event = event
-      self.isPrimary = isPrimary
     }
   }
 

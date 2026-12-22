@@ -68,14 +68,23 @@ struct GuidePresenterTests {
 
   @Test("the label counts only what this place needs, and a single permission shows its name alone")
   func label() {
-    #expect(
-      state(GuideProgress(permission: .accessibility)).label == GuideWords.label(1, 2, SettingsWords.accessibility)
-    )
-    #expect(
-      state(GuideProgress(permission: .screenRecording)).label == GuideWords.label(2, 2, SettingsWords.screenRecording)
-    )
+    let both = state(GuideProgress(permission: .accessibility))
+    #expect(both.label == GuideWords.label(1, 2, SettingsWords.accessibility))
     let alone = state(GuideProgress(permission: .accessibility), needed: [.accessibility])
     #expect(alone.label == SettingsWords.accessibility)
+  }
+
+  @Test("the label's count goes up whichever permission is turned on first")
+  func labelCounts() {
+    for (first, second) in [(Permission.accessibility, Permission.screenRecording), (.screenRecording, .accessibility)]
+    {
+      let start = state(GuideProgress(permission: first)).label
+      #expect(start == GuideWords.label(1, 2, first.title(on: tahoe)))
+      let on = state(GuideProgress(permission: first, done: true), states: [first: true]).label
+      #expect(on == start)
+      let next = state(GuideProgress(permission: second), states: [first: true]).label
+      #expect(next == GuideWords.label(2, 2, second.title(on: tahoe)))
+    }
   }
 
   @Test("a permission turned on says so, and All set once nothing is left")

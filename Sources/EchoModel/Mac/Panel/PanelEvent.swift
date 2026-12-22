@@ -1,4 +1,4 @@
-/// What the person does in the panel.
+/// What the person does in the panel, and with this Mac at the main window's side.
 public enum PanelEvent: Equatable, Sendable {
   /// Turns sharing on or off.
   case share(Bool)
@@ -16,6 +16,10 @@ public enum PanelEvent: Equatable, Sendable {
   case showMacs
   /// Opens Setup.
   case openSetup
+  /// Opens the guide that turns on a permission this Mac needs, by its id.
+  case allow(String)
+  /// Reopens Echo, so it sees Screen Recording turned on.
+  case reopen
   /// Puts away that the Macs paired before must pair again.
   case pairAgainSeen
   /// Checks for a newer Echo.

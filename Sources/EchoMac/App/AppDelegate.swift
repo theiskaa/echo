@@ -96,11 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if mustShow { self?.presentMain() }
     }
     let (handler, settings, setup) = makeSettings(container)
-    let controller = makeMain(container, settings: settings, setup: setup)
+    let controller = makeMain(container, handler: handler, settings: settings, setup: setup)
     guardInput(container, handler: handler)
     menuBar = MenuBarController(
       echo: container.echo,
-      router: router(container, settings: settings, setup: setup) { controller.open($0) }
+      router: router(container, handler: handler, settings: settings, setup: setup) { controller.open($0) }
     )
     open(container.preferences)
     // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
@@ -168,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // The main window's controller and the main menu, which reads and drives it.
   private func makeMain(
     _ container: AppContainer,
+    handler: SettingsHandler,
     settings: SettingsController,
     setup: SetupController
   ) -> MainController {
@@ -177,7 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       preferences: container.preferences,
       permissions: container.permissions,
       pane: container.pane,
-      router: router(container, settings: settings, setup: setup) { echo.open($0) }
+      router: router(container, handler: handler, settings: settings, setup: setup) { echo.open($0) }
     ) { [weak self] in
       self?.main?.toggleFullScreen(nil)
     }
@@ -213,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // own way.
   private func router(
     _ container: AppContainer,
+    handler: SettingsHandler,
     settings: SettingsController,
     setup: SetupController,
     open: @escaping (String) -> Void
@@ -223,7 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       open: open,
       openSettings: { settings.show(section: $0) },
       openSetup: { setup.show() },
-      openPairCode: { settings.showPairCode() }
+      openPairCode: { settings.showPairCode() },
+      settings: { handler.handle($0, from: .main) }
     )
   }
 
@@ -330,11 +333,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Brings back the window the permission guide was opened from: Setup, even when finished, or Settings on Sharing.
+  // Brings back the window the permission guide was opened from: Setup, even when finished, Settings on Sharing, or the
+  // main window.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
     case .setup: setup?.show()
     case .settings: settings?.show(section: .sharing)
+    case .main: presentMain()
     }
   }
 }

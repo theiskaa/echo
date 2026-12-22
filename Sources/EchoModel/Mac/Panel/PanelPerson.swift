@@ -7,6 +7,8 @@ public struct PanelPerson: Equatable, Sendable {
   public var symbol: String
   /// "Controlling · since 10:31".
   public var detail: String
+  /// "Controlling", said alone in the sidebar, which has no room for since when.
+  public var doing: String
   /// "Stop".
   public var stop: String
   /// What this Mac can't give it, as the banner says: "Echo needs Screen Recording to share it."; nil for none.
@@ -21,6 +23,7 @@ public struct PanelPerson: Equatable, Sendable {
     name: String,
     symbol: String,
     detail: String,
+    doing: String,
     stop: String,
     fix: String? = nil,
     hearing: String? = nil,
@@ -29,6 +32,7 @@ public struct PanelPerson: Equatable, Sendable {
     self.name = name
     self.symbol = symbol
     self.detail = detail
+    self.doing = doing
     self.stop = stop
     self.fix = fix
     self.hearing = hearing

@@ -7,16 +7,17 @@ struct GuideMark: Codable, Equatable {
   enum Origin: String, Codable {
     case setup
     case settings
+    case main
 
-    /// The permissions this place shows, which the guide counts: Setup shows Screen Recording only while this Mac is
-    /// shared; Settings shows both.
+    /// The permissions this place needs, which the guide counts and goes through: both, but in Setup, which shows
+    /// Screen Recording only while this Mac is shared.
     ///
     /// - Parameter sharing: Whether this Mac is shared.
     /// - Returns: The permissions.
     func needs(sharing: Bool) -> Set<Permission> {
       switch self {
       case .setup: Set(Permission.needed(sharing: sharing))
-      case .settings: Set(Permission.allCases)
+      case .settings, .main: Set(Permission.allCases)
       }
     }
   }

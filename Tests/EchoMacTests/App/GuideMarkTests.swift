@@ -16,10 +16,11 @@ struct GuideMarkTests {
     #expect(!mark.resumes(now: written.addingTimeInterval(-60)))
   }
 
-  @Test("Setup guides Screen Recording only while this Mac is shared, and Settings guides both")
+  @Test("Setup guides Screen Recording only while this Mac is shared, and Settings and the main window guide both")
   func needs() {
     #expect(GuideMark.Origin.setup.needs(sharing: false) == [.accessibility])
     #expect(GuideMark.Origin.setup.needs(sharing: true) == [.accessibility, .screenRecording])
     #expect(GuideMark.Origin.settings.needs(sharing: false) == [.accessibility, .screenRecording])
+    #expect(GuideMark.Origin.main.needs(sharing: true) == [.accessibility, .screenRecording])
   }
 }
