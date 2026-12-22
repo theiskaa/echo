@@ -188,6 +188,24 @@ struct PairCodeControllerTests {
     #expect(bench.hidden.numbers == [UInt32(PairCodeBench.sheet + 1)])
   }
 
+  @Test("asked for again while a sheet whose end macOS never told goes away, a Mac that filled meanwhile says so")
+  func fullWhileGoing() async throws {
+    let (bench, _) = try await showingCode()
+    bench.controller.close()
+    await bench.pauses.asked(for: PairCodeController.goneWithin)
+    bench.controller.show()
+    bench.hasInvite = false
+    bench.sharing.isFull = true
+    // The last sheet has gone, and only the time given to it says so.
+    bench.attached = nil
+    bench.pauses.end(PairCodeController.goneWithin)
+    await bench.pauses.asked(for: PairCodeController.lookEvery)
+    bench.attached = PairCodeBench.sheet + 1
+    bench.pauses.end(PairCodeController.lookEvery)
+    let failed = await bench.drawn { $0?.trouble != nil }
+    #expect(failed?.trouble == .full)
+  }
+
   @Test("the person leaving this Mac closes the sheet and ends every invite")
   func away() async throws {
     let (bench, _) = try await showingCode()

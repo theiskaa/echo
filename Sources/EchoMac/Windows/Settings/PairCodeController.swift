@@ -36,7 +36,7 @@ final class PairCodeController {
   private var leavingOut: Task<Void, Never>?
   private var showing: Task<Void, Never>?
   private var counting: Task<Void, Never>?
-  private var going: Task<Void, Never>?
+  private let going: Hold
   private var stopWaitingForEnd: (() -> Void)?
 
   /// Creates the controller, with no sheet up.
@@ -63,6 +63,7 @@ final class PairCodeController {
     self.sheet = sheet
     self.press = press
     self.pause = pause
+    going = Hold(pause: pause)
     self.counted = counted
     self.changed = changed
   }
@@ -163,12 +164,8 @@ final class PairCodeController {
     stopWaitingForEnd = sheet.whenEnded { [weak self] in
       self?.gone()
     }
-    // Unstructured: the wait for a sheet whose end macOS never told; cancelled once it is told, or the sheet opens
-    // again.
-    going = Task { [weak self, pause] in
-      guard (try? await pause(Self.goneWithin)) != nil, !Task.isCancelled else {
-        return
-      }
+    // The wait for a sheet whose end macOS never told; stopped once it is told, or the sheet opens again.
+    going.start(for: Self.goneWithin) { [weak self] in
       self?.gone()
     }
   }
@@ -372,8 +369,7 @@ final class PairCodeController {
 
   // The sheet has gone from the screen: its window is back in the picture, and nothing of it is kept.
   private func gone() {
-    going?.cancel()
-    going = nil
+    going.stop()
     stopWaitingForEnd?()
     stopWaitingForEnd = nil
     if let window = session?.window {
