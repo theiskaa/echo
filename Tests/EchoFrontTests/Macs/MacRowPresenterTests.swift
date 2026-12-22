@@ -63,9 +63,9 @@ struct MacRowPresenterTests {
     #expect(row.canOpen)
     #expect(!row.isDimmed)
     let facts = PageFacts(here: .mac)
-    let page = MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, visiting: nil, edit: nil)
+    let page = MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, edit: nil)
     #expect(page.line == MacWords.cantReach)
-    #expect(page.open == MacWords.open("Studio"))
+    #expect(page.open == MacWords.open)
     #expect(page.canOpen)
   }
 
@@ -148,7 +148,7 @@ struct MacRowPresenterTests {
     #expect(
       shown.map(\.open) == [
         MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.show,
-        MacWords.switchTo,
+        MacWords.open,
       ]
     )
     #expect(shown.map(\.isDimmed) == [true, false, true, false, false, true, true, true])

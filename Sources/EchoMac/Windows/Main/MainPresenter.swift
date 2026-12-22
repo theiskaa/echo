@@ -66,7 +66,7 @@ enum MainPresenter {
   }
 
   // The row chosen, the Macs' rows as the visit marks its own, and the card's header and stage: the visit's while
-  // its Mac is chosen and it shows, else the page of the row chosen.
+  // its Mac is chosen and it shows, else the page of the row chosen, with no header.
   private static func card(
     _ facts: MainFacts,
     session: MainSession,
@@ -86,7 +86,7 @@ enum MainPresenter {
     listed.panel.macs = rows(facts.panel.macs, visiting: listed.visiting, visit: visit)
     // Before connecting shows, a visit keeps its Mac's page, being opened, whatever the link has got to.
     listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
-    let (header, stage) = shown ?? page(selected, listed, editor: editor)
+    let (header, stage) = shown ?? (noHeader, page(selected, listed, editor: editor))
     return (selected, listed.panel.macs, header, stage)
   }
 

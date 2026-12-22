@@ -117,12 +117,10 @@ struct HomeMacPage: View {
       Text(shown.page.name)
         .font(Typography.pageTitle)
         .accessibilityAddTraits(.isHeader)
-      if let line = shown.page.line {
-        StateLine(detail: line, dot: shown.page.dot?.color)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-          .contentTransition(.opacity)
-      }
+      StateLine(detail: shown.page.line, dot: shown.page.dot?.color)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .contentTransition(.opacity)
     }
     .multilineTextAlignment(words)
   }

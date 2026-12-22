@@ -8,7 +8,7 @@
       badge: ViewerBadge(symbol: "checkmark", tone: .ready),
       name: "MacBook Air",
       line: "Reached over Tailscale",
-      open: "Open MacBook Air",
+      open: "Open",
       canOpen: true,
       isDimmed: false,
       note: nil,
@@ -28,6 +28,11 @@
       page.line = "On this network"
       page.note = "It will ask someone there to allow this Mac."
       (page.facts, page.forget) = (nil, nil)
+    }
+
+    /// A Mac with a name as long as a Mac's own can be, which keeps one line, cut at its end where the card is narrow.
+    static let longNamePage = variant(sharingPage) { page in
+      page.name = "Maya's MacBook Pro in the upstairs studio by the north window"
     }
 
     /// When MacBook Air was last opened and where it is reached; and a Mac reached at a long name, shortened in its
@@ -66,7 +71,7 @@
       badge: nil,
       name: "Old MacBook Air",
       line: "Offline. Wake it, or check Tailscale on it.",
-      open: "Offline",
+      open: "Open",
       canOpen: false,
       look: lookAgain,
       isDimmed: true,
@@ -92,7 +97,7 @@
       badge: ViewerBadge(symbol: "minus", tone: .ended),
       name: "Work MacBook",
       line: "Turn on Share this Mac on it to open it.",
-      open: "Open Work MacBook",
+      open: "Open",
       canOpen: false,
       look: lookAgain,
       isDimmed: false,
@@ -119,7 +124,7 @@
 
     static let macPages = [
       sharingPage, editingPage, notAskedPage, neverPairedPage, offlinePage, cantReachPage, notSharingPage,
-      notPairedPage,
+      notPairedPage, longNamePage,
     ]
 
     /// Connecting, in the card, with Cancel under it.
@@ -147,6 +152,9 @@
 
     static let hint = ControlHintState(keys: "⌘ Esc", words: "takes control", visit: 1)
 
+    /// Over a Mac's page and the pair page, which say which Mac it is and what to do themselves.
+    static let noHeader = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
+
     static let headerHome = HeaderState(
       name: "MacBook Air",
       status: "Sharing",
@@ -173,12 +181,6 @@
       header.dot = .acting
       header.controls = controlling
       header.leave = "Disconnect"
-    }
-
-    static let headerOffline = variant(headerHome) { header in
-      header.name = "Old MacBook Air"
-      header.status = "Offline"
-      header.dot = nil
     }
   }
 #endif

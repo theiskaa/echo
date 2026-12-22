@@ -3,44 +3,38 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The card for the row chosen: the Mac's page with its name and state in the header; or the pair page, for "Pair…"
-  /// and with no Mac listed. A Mac opened from here offers Forget… last on its page.
+  /// The card for the row chosen: the Mac's page; or the pair page, for "Pair…" and with no Mac listed. The page and
+  /// its row say which Mac it is, so nothing stands in the title band over either (``noHeader``). A Mac opened from
+  /// here offers Forget… last on its page.
   ///
   /// - Parameters:
   ///   - selected: The row chosen.
   ///   - facts: What the window draws from, with the rows as the visit marks its own, and the Macs being opened and
   ///     open here by their rows.
   ///   - editor: The editor, if a Mac is being changed, which the Mac's page carries while it is changed from there.
-  /// - Returns: The header and the stage.
-  static func page(_ selected: SidebarItem?, _ facts: MainFacts, editor: MacEditorState?) -> (HeaderState, StageState) {
-    let panel = facts.panel
+  /// - Returns: The stage.
+  static func page(_ selected: SidebarItem?, _ facts: MainFacts, editor: MacEditorState?) -> StageState {
     guard case .mac(let id) = selected,
       let mac = facts.macs.first(where: { $0.id == id }),
-      let row = panel.macs.first(where: { $0.id == id })
+      let row = facts.panel.macs.first(where: { $0.id == id })
     else {
-      return (HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0), .pair(pair(facts)))
+      return .pair(pair(facts))
     }
-    let header = HeaderState(
-      name: row.name,
-      status: row.detail,
-      dot: row.dot.map(dot),
-      controls: nil,
-      leave: nil,
-      pulse: 0
-    )
     var page = MacPagePresenter.page(
       mac,
       row: row,
       facts: facts.pages,
       opening: facts.opening,
-      visiting: facts.visiting,
       edit: MacEditorWords.editLook,
       editor: editor
     )
     page.look = look(for: mac, facts)
     page.forget = forget(mac, facts)
-    return (header, .mac(page))
+    return .mac(page)
   }
+
+  /// The header with nothing in it, over a Mac's page and the pair page.
+  static let noHeader = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
 
   // Look Again in Open's place for a Mac that is offline or not shared.
   private static func look(for mac: ListedMac, _ facts: MainFacts) -> MacPageLookState? {
@@ -78,13 +72,5 @@ extension MainPresenter {
       return (MacWords.forgetQuestion(shown), leaves ? MainWords.leavesFirst(shown, then: detail) : detail)
     }
     return MacForgetState(title: MacWords.forgetAsking, confirm: MacWords.forget, mac: remembered)
-  }
-
-  private static func dot(_ dot: PanelMac.Dot) -> ViewerDot {
-    switch dot {
-    case .live: .live
-    case .caution: .waiting
-    case .open: .acting
-    }
   }
 }

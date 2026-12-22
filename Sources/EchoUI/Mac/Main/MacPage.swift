@@ -22,12 +22,10 @@ struct MacPage: View {
         )
         VStack(spacing: Spacing.xs) {
           name
-          if let line = page.line {
-            StateLine(detail: line, dot: page.dot?.color)
-              .font(Typography.body)
-              .foregroundStyle(.secondary)
-              .contentTransition(.opacity)
-          }
+          StateLine(detail: page.line, dot: page.dot?.color)
+            .font(Typography.body)
+            .foregroundStyle(.secondary)
+            .contentTransition(.opacity)
         }
         .padding(.top, MainLayout.pageTitleGap)
         button
@@ -57,8 +55,11 @@ struct MacPage: View {
   private var name: some View {
     Text(page.name)
       .font(Typography.pageTitle)
+      .lineLimit(1)
+      .help(page.name)
       .accessibilityAddTraits(.isHeader)
-      // Beside the name without moving it off the page's middle.
+      // As much room before the name as the pencil takes after it, so the name is in the page's middle.
+      .padding(.horizontal, ControlLayout.smallButton + MainLayout.pencilGap)
       .overlay(alignment: .trailing) {
         if let edit = page.edit {
           Button {
@@ -70,7 +71,6 @@ struct MacPage: View {
           .help(edit)
           .accessibilityLabel(edit)
           .macEditor(page.editor, for: .mac(page.id), at: .onPage, arrowEdge: .trailing) { send(.editor($0)) }
-          .offset(x: ControlLayout.smallButton + MainLayout.pencilGap)
         }
       }
   }

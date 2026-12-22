@@ -58,7 +58,10 @@ enum MobilePresenter {
     let visited = visit?.listed(in: macs)
     let visitRow = visit?.row(of: visited)
     let live = visit?.ended == false ? visitRow : nil
-    let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
+    // Until the visit has a page of its own its Mac is still being opened, so its page doesn't change for the moment a
+    // quick connect takes.
+    let visitPage = visit?.page
+    let (opening, visiting) = visit?.letIn == true && visitPage != nil ? (nil, live) : (live, nil)
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
     let remembered = remembered(macs, paired: paired, looks: looks, here: facts.here)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
@@ -84,12 +87,12 @@ enum MobilePresenter {
     // A visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows where it was asked
     // for, also once a look lists its Mac while it pairs, unless the person stepped aside from it to that page.
     let asked = !steppedAside && (visit?.typed == true || visit?.scanned == true || unlisted)
-    if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
+    if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visitPage {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = picture.between
     }
     // The first moments of a first pairing, by a name typed or a code scanned, say nothing yet: the welcome stays.
-    let firstBegins = !hasPaired && visit != nil && visit?.page == nil
+    let firstBegins = !hasPaired && visit != nil && visitPage == nil
     let unpaired = rows.filter { $0.mac.pairedKey == nil }
       .map(\.row)
     let seenAs = naming.map { typed in
@@ -327,27 +330,27 @@ enum MobilePresenter {
       row: row,
       facts: facts,
       opening: opening,
-      visiting: visiting,
       edit: nil,
       editor: editor,
       saysOpened: false,
       status: .line(HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords)))
     )
+    // While another Mac is open here, opening this one leaves it, as its row says.
+    let name = row.name.inSentence
+    let opens = visiting == nil ? MobileWords.open(name) : row.open
     let tryAgain = visiting == nil ? HomeWords.tryAgain : row.open
     switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
     case .offline:
-      (page.line, page.note) = (MobileWords.offlineWakeIt, nil)
-      if mac.address != nil {
-        (page.open, page.canOpen) = (tryAgain, true)
-      }
+      page.line = MobileWords.offlineWakeIt
+      (page.open, page.canOpen) = mac.address == nil ? (MobileWords.offlineButton, false) : (tryAgain, true)
     case .outOfReach:
       (page.line, page.open, page.note) = (MobileWords.cantReachHere, tryAgain, nil)
     case .notSharing:
-      (page.line, page.open, page.canOpen, page.note) = (HomeWords.sharingOff, tryAgain, true, nil)
+      (page.line, page.open, page.canOpen) = (HomeWords.sharingOff, tryAgain, true)
     case .otherKey:
       page.line = MobileWords.mayNotBePaired
     case .opening, .visiting, .sharing, .unknown:
-      break
+      page.open = opens
     }
     return page
   }

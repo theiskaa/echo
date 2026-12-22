@@ -3,8 +3,8 @@ import SwiftUI
 /// Where a Mac's page stands in the Mac's card: its top at one height for every Mac, so the drawing, the name and the
 /// button stay where they are as the person goes down the list, and what differs comes and goes under the button.
 struct MacPageStand: Layout {
-  /// The page's top: where a page with all it may hold stands lifted a little above the middle, or in a card too low
-  /// for that, near the card's top, so its button stays in sight.
+  /// The page's top, whose least is also its inset at its sides: where a page with all it may hold stands lifted a
+  /// little above the middle, or in a card too low for that, near the card's top, so its button stays in sight.
   ///
   /// - Parameter height: The card's height.
   /// - Returns: The top, as a height in the card.
@@ -32,9 +32,9 @@ struct MacPageStand: Layout {
       )
   }
 
-  // What the page is offered in a card `width` wide: no more than its widest line, and as much height as it asks.
+  // What the page is offered in a card `width` wide: the width within its inset, and as much height as it asks.
   private static func room(in width: CGFloat?) -> ProposedViewSize {
-    ProposedViewSize(width: width.map { min($0, MainLayout.pageWidth) }, height: nil)
+    ProposedViewSize(width: width.map { max(0, $0 - MainLayout.pageTop * 2) }, height: nil)
   }
 }
 

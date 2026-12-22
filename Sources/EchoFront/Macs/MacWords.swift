@@ -23,19 +23,18 @@ package enum MacWords {
     localized: "Open here",
     comment: "A Mac's row: the Mac open in Echo on this device"
   )
-  package static let open = String(localized: "Open", comment: "A Mac's row: opens a Mac here")
+  package static let open = String(localized: "Open", comment: "A Mac's row, and its page on the Mac: opens a Mac here")
   package static let switchTo = String(
     localized: "Switch",
-    comment: "A Mac's row: leaves the Mac open here and opens this one instead"
+    comment: "A Mac's row, and its page on the Mac: leaves the Mac open here and opens this one instead"
   )
-  package static let show = String(localized: "Show", comment: "A Mac's row: shows the Mac open here")
+  package static let show = String(
+    localized: "Show",
+    comment: "A Mac's row: shows the Mac open here"
+  )
   package static let check = String(
     localized: "Check…",
-    comment: "A Mac's row: opens a Mac that answered with another key, which explains"
-  )
-  package static let offlineButton = String(
-    localized: "Offline",
-    comment: "A Mac's page: Open, for a Mac offline"
+    comment: "A Mac's row, and its page on the Mac: opens a Mac that answered with another key, which explains"
   )
   package static let offlineWakeIt = String(
     localized: "Offline. Wake it, or check Tailscale on it.",
@@ -95,17 +94,6 @@ package enum MacWords {
     String(
       localized: "Turn on sharing on \(name) to open it",
       comment: "A Mac's row: a Mac not sharing, under the pointer; the name is that Mac's"
-    )
-  }
-
-  package static func open(_ name: String) -> String {
-    String(localized: "Open \(name)", comment: "A Mac's page: opens the Mac; the name is that Mac's")
-  }
-
-  package static func show(_ name: String) -> String {
-    String(
-      localized: "Show \(name)",
-      comment: "A Mac's page: shows the Mac open here; the name is that Mac's"
     )
   }
 

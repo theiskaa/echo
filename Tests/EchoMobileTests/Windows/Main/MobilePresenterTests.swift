@@ -380,6 +380,20 @@ struct MobilePresenterTests {
     #expect(shown.otherKey != nil)
   }
 
+  @Test("a quick connect keeps the Mac's page as it was pressed until the visit shows, also once the Mac let it in")
+  func quickConnect() throws {
+    var letIn = watching
+    letIn.pictureShown = false
+    for phase in [VisitPhase.connecting, .connected(letIn)] {
+      var opening = visit(phase)
+      opening.chrome.message = nil
+      let shown = try #require(page(state([studio], chosen: chosen, visit: opening)))
+      #expect(shown.page.open == "Open Studio")
+      #expect(!shown.page.canOpen)
+      #expect(shown.page.line == MacWords.connecting)
+    }
+  }
+
   @Test("the page of a Mac there but not sharing says how to turn sharing on, and no other page does")
   func pageSteps() throws {
     let (paired, known) = pairedStudio
@@ -429,7 +443,7 @@ struct MobilePresenterTests {
     (mac.online, mac.address) = (false, nil)
     let shown = try #require(page(state([mac], paired: [known], chosen: .mac(choiceID: mac.choiceID))))
     #expect(!shown.page.canOpen)
-    #expect(shown.page.open == MacWords.offlineButton)
+    #expect(shown.page.open == MobileWords.offlineButton)
   }
 
   @Test("the page's facts say when it was last opened, its address and how fingers point")

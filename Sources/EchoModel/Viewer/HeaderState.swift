@@ -1,9 +1,10 @@
-/// The card's header: the Mac's name and where it stands, and while a visit goes on, its controls and the button that
-/// leaves it; where the device saves while it shows a Mac, the mark that says so.
+/// The card's header while a visit goes on: the Mac's name and where it stands, its controls and the button that leaves
+/// it; where the device saves while it shows a Mac, the mark that says so. The Mac's window, where it always stands,
+/// keeps it empty over any other page.
 public struct HeaderState: Equatable, Sendable {
-  /// The Mac's name.
+  /// The Mac's name; empty for none.
   public var name: String
-  /// "Sharing", "Connecting…", "Controlling".
+  /// "Connecting…", "Controlling", "Watching"; empty for none.
   public var status: String
   /// The dot before the state; nil for none.
   public var dot: ViewerDot?

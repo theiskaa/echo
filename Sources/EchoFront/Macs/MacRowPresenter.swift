@@ -23,7 +23,7 @@ package enum MacRowPresenter {
       isDimmed: mac.online == false,
       reach: .open,
       // While a Mac is open here, opening another leaves it.
-      open: visiting == nil ? MacWords.open : MacWords.switchTo
+      open: visiting == nil || visiting == mac.id ? MacWords.open : MacWords.switchTo
     )
     switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
     case .opening:

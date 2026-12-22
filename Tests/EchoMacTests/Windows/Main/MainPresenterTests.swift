@@ -167,18 +167,11 @@ struct MainPresenterTests {
 
   @Test("the Mac being opened keeps its page, with Open greyed out until connecting shows")
   func opening() {
-    let shown = state(macs: [listed("Office")], opening: "Office")
+    let shown = state(macs: [listed("Office")], opening: "Office", visiting: "Office")
+    #expect(page(shown)?.open == MacWords.open)
     #expect(page(shown)?.canOpen == false)
-    #expect(shown.header.status == MacWords.connecting)
-  }
-
-  @Test("the Mac open here says Show, and its header says it is open here")
-  func visiting() {
-    let shown = state(macs: [listed("Office")], visiting: "Office")
-    #expect(page(shown)?.open == MacWords.show("Office"))
-    #expect(page(shown)?.canOpen == true)
-    #expect(shown.header.status == MacWords.openHere)
-    #expect(shown.header.dot == .acting)
+    #expect(shown.sidebar.macs.first?.detail == MacWords.connecting)
+    #expect(shown.sidebar.macs.first?.open == MacWords.open)
   }
 
   @Test("the page of a Mac offline or not shared looks again in Open's place, which waits while a look runs")
@@ -210,8 +203,6 @@ struct MainPresenterTests {
     #expect(page.canOpen)
     #expect(page.badge?.tone == .ready)
     #expect(page.note == MacWords.asksToAllow(here: .mac))
-    #expect(shown.header.name == "Office")
-    #expect(shown.header.dot == .live)
   }
 
   private func pairPage(_ shown: MainState) -> PairPageState? {
@@ -354,8 +345,9 @@ struct MainPresenterTests {
   func quickConnect() {
     let visit = shown(.connecting, onStage: false, connectingShown: false)
     let quick = state(macs: [listed("Office")], visiting: "Office", visit: visit)
+    #expect(page(quick)?.open == MacWords.open)
     #expect(page(quick)?.canOpen == false)
-    #expect(quick.header.status == quick.sidebar.macs.first?.detail)
+    #expect(quick.header == MainPresenter.noHeader)
   }
 
   @Test("another Mac picked while this one is on the card is asked about, and nothing is asked once it ended")
@@ -369,20 +361,19 @@ struct MainPresenterTests {
     #expect(ended.prompt == nil)
   }
 
-  @Test("a Mac's page, its header and its Open button, and the switch prompt, use the name chosen for it")
+  @Test("a Mac's page and the switch prompt use the name chosen for it, which the title bar leaves to the page")
   func chosenName() {
     var looks = MacLooks()
     looks.keep(MacLook(name: "Desk"), for: "Studio")
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .mac(choiceID: "Studio")
     let page = state(macs: [listed("Office"), listed("Studio")], looks: looks, session: session)
-    #expect(page.header.name == "Desk")
+    #expect(page.header == MainPresenter.noHeader)
     guard case .mac(let macPage) = page.stage else {
       Issue.record("no Mac's page")
       return
     }
     #expect(macPage.name == "Desk")
-    #expect(macPage.open == MacWords.open("Desk"))
     session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
     let macs = [listed("Office"), listed("Studio")]
     let asked = state(macs: macs, visiting: "Office", visit: shown(onStage: true), looks: looks, session: session)

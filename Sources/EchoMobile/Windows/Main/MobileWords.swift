@@ -168,6 +168,15 @@ enum MobileWords {
     localized: "Offline. Wake it, or check Tailscale.",
     comment: "A paired Mac's page on iOS: under its name, while the Mac is offline; Try Again is under it"
   )
+  static let offlineButton = String(
+    localized: "Offline",
+    comment: "A paired Mac's page on iOS: in Open's place, while the Mac is offline with no address to try"
+  )
+
+  static func open(_ name: String) -> String {
+    String(localized: "Open \(name)", comment: "A Mac's page on iOS: opens the Mac; the name is that Mac's")
+  }
+
   static let cantReachHere = String(
     localized: "Can't reach it from here",
     comment: "A paired Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"

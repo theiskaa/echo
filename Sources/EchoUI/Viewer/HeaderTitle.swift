@@ -44,6 +44,7 @@ struct HeaderTitle: View {
     }
     .lineLimit(1)
     .accessibilityElement(children: .combine)
+    .accessibilityHidden(header.name.isEmpty)
     .accessibilityLabel(spoken)
     .accessibilityAddTraits(.isHeader)
     .accessibilityActions {
@@ -88,8 +89,8 @@ struct HeaderTitle: View {
     .sampleOver(Colors.page)
   }
 
-  #Preview("Offline, dark") {
-    HeaderTitle(header: PreviewStates.headerOffline)
+  #Preview("Connecting, dark") {
+    HeaderTitle(header: PreviewStates.headerConnecting)
       .sampleOver(Colors.card)
       .preferredColorScheme(.dark)
   }

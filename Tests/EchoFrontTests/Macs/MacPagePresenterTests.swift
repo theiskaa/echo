@@ -20,7 +20,7 @@ struct MacPagePresenterTests {
 
   private func page(_ mac: ListedMac, facts: PageFacts = PageFacts(here: .mac)) -> MacPageState {
     let row = MacRowPresenter.row(mac, look: MacLook(), opening: nil, visiting: nil)
-    return MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, visiting: nil, edit: nil)
+    return MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, edit: nil)
   }
 
   @Test("a Mac's page carries the editor only while that Mac is changed from its page")
@@ -41,7 +41,6 @@ struct MacPagePresenterTests {
         row: row,
         facts: PageFacts(here: .mac),
         opening: nil,
-        visiting: nil,
         edit: nil,
         editor: editor
       )
@@ -75,12 +74,23 @@ struct MacPagePresenterTests {
     #expect(shown.note == nil)
   }
 
-  @Test("a Mac found on the tailnet says so, and one on this network says that")
+  @Test("a Mac found on the tailnet says so, one on this network says that, and one found by neither yet is sharing")
   func routes() {
     let routes: [String: MacRoute] = ["work.ts.net": .tailnet, "Studio.local": .network]
     let facts = PageFacts(here: .mac, routes: routes)
     #expect(page(listed("work", at: "work.ts.net"), facts: facts).line == MacWords.reachedOverTailscale)
     #expect(page(listed("studio", at: "Studio.local"), facts: facts).line == MacWords.onThisNetwork)
+    #expect(page(listed("mini", at: "mini.local"), facts: facts).line == MacWords.sharing)
+  }
+
+  @Test("a Mac being opened keeps its page as it stood, the button pressed greyed out", arguments: [false, true])
+  func opening(otherKey: Bool) {
+    let mac = listed("work", otherKey: otherKey)
+    let row = MacRowPresenter.row(mac, look: MacLook(), opening: "work", visiting: "work")
+    let facts = PageFacts(here: .mac, routes: ["work": .network])
+    var stood = page(mac, facts: facts)
+    stood.canOpen = false
+    #expect(MacPagePresenter.page(mac, row: row, facts: facts, opening: "work", edit: nil) == stood)
   }
 
   @Test("a page read on an iPad names this iPad, where a Mac's names this Mac")
@@ -112,50 +122,22 @@ struct MacPagePresenterTests {
     )
     facts.now = now
     facts.calendar = Calendar(identifier: .gregorian)
-    let cases: [(ListedMac, String?, String?)] = [
-      (otherKeyOffline, nil, nil),
-      (outOfReach, nil, nil),
-      (offlineNotSharing, nil, nil),
-      (unknown, nil, nil),
-      (unpairedNotAnswering, nil, nil),
-      (otherKeyOffline, "work", nil),
-      (otherKeyOffline, nil, "work"),
-      (offlineNotSharing, "work", "work"),
-    ]
-    let shown = cases.map { mac, opening, visiting in
-      MacPagePresenter.page(
-        mac,
-        row: MacRowPresenter.row(mac, look: MacLook(), opening: opening, visiting: visiting),
-        facts: facts,
-        opening: opening,
-        visiting: visiting,
-        edit: nil
-      )
+    let shown = [otherKeyOffline, outOfReach, offlineNotSharing, unknown, unpairedNotAnswering].map { mac in
+      page(mac, facts: facts)
     }
     let opened = LastOpenedWords.note(byKey, here: .mac, now: now, calendar: facts.calendar)
     let openedThere = LastOpenedWords.note(byAddress, here: .mac, now: now, calendar: facts.calendar)
     #expect(opened != openedThere)
-    #expect(shown.map(\.badge?.tone) == [.waiting, .ended, nil, nil, .ended, .ready, .ready, .ready])
+    #expect(shown.map(\.badge?.tone) == [.waiting, .ended, nil, nil, .ended])
     #expect(
       shown.map(\.line) == [
-        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking,
-        MacWords.notSharingTurnOn,
-        MacWords.reachedOverTailscale, MacWords.reachedOverTailscale, MacWords.reachedOverTailscale,
+        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking, MacWords.notSharingTurnOn,
       ]
     )
-    #expect(
-      shown.map(\.open) == [
-        MacWords.check, MacWords.open("work"), MacWords.offlineButton, MacWords.open("work"),
-        MacWords.open("work"), MacWords.open("work"), MacWords.show("work"), MacWords.switchTo,
-      ]
-    )
-    #expect(shown.map(\.canOpen) == [true, true, false, true, false, false, true, false])
-    #expect(
-      shown.map(\.note) == [
-        nil, opened, nil, openedThere, nil, opened, opened, opened,
-      ]
-    )
-    #expect(shown.map(\.dot) == Array(repeating: nil, count: cases.count))
+    #expect(shown.map(\.open) == [MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open])
+    #expect(shown.map(\.canOpen) == [true, true, false, true, false])
+    #expect(shown.map(\.note) == [nil, opened, nil, openedThere, nil])
+    #expect(shown.map(\.dot) == [nil, nil, nil, nil, nil])
   }
 
   @Test("a paired Mac opened before it was paired says when it was opened at its address")

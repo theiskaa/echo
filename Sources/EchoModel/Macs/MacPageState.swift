@@ -9,11 +9,11 @@ public struct MacPageState: Equatable, Sendable {
   public var badge: ViewerBadge?
   /// Its name.
   public var name: String
-  /// "Reached over Tailscale", "On this network", "Offline"; nil for none.
-  public var line: String?
+  /// "Reached over Tailscale", "On this network", "Offline. Wake it, or check Tailscale on it.".
+  public var line: String
   /// The dot before the line, where the line says the Mac's state as its row does; nil for none.
   public var dot: PanelMac.Dot?
-  /// "Open Studio", "Offline", "Check…".
+  /// "Open", "Switch" or "Check…"; on iOS "Open Studio".
   public var open: String
   /// Whether Open can be pressed.
   public var canOpen: Bool
@@ -38,7 +38,7 @@ public struct MacPageState: Equatable, Sendable {
     symbol: String,
     badge: ViewerBadge?,
     name: String,
-    line: String?,
+    line: String,
     dot: PanelMac.Dot? = nil,
     open: String,
     canOpen: Bool,
