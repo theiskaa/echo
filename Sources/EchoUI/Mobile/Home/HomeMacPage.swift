@@ -6,41 +6,54 @@ import SwiftUI
 /// away from home, a paired Mac's facts, and the rows that rename and forget it. Its top stands where the page puts it
 /// whatever the Mac's news is; what comes and goes, comes and goes below the button, but for how to turn sharing on,
 /// which goes before it. Where the Mac may not be the one paired a card says so in the button's place
-/// (``OtherKeyCard``), and nothing on the page is blue.
+/// (``OtherKeyCard``), and nothing on the page is blue. In a low room, as on a phone held sideways, the Mac and its
+/// button stand at the leading side and everything else about it beside them, the steps first
+/// (``MobileMacPageState/standsBeside(lowRoom:width:largeText:)``), so its facts show with nothing to scroll; until
+/// this device first pairs, its name and the button that sends it stand there together, under the steps.
 struct HomeMacPage: View {
   let shown: MobileMacPageState
+  /// The room's width; zero where it isn't measured, which stands the page in one column.
+  var width = CGFloat.zero
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.verticalSizeClass) private var heightClass
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
-    VStack(spacing: Spacing.l) {
-      head
-        .padding(.bottom, Spacing.xs)
-      if let note = shown.otherKey {
-        OtherKeyCard(note: note) { send(.main(.open(id: shown.page.id))) }
-          .transition(.opacity)
-      } else {
-        open
-          .padding(.bottom, Spacing.xs)
-          .transition(.opacity)
-      }
-      if let away = shown.away {
-        FormGroup(look: .sheet) {
-          FormRow(title: away.title, detail: away.detail) {
-            Button(away.addByName) { send(.main(.select(.add))) }
-              .buttonStyle(.capsule(.quiet, .small))
+    Group {
+      if shown.standsBeside(lowRoom: heightClass == .compact, width: width, largeText: textSize.isAccessibilitySize) {
+        HStack(alignment: .top, spacing: Spacing.xxxl) {
+          VStack(alignment: .leading, spacing: Spacing.l) {
+            head(.leading, words: .leading)
+              .accessibilitySortPriority(2)
+            if !shown.opensBesideName {
+              action(steps: false)
+            }
           }
+          .frame(width: HomeLayout.emptyBeside, alignment: .leading)
+          VStack(spacing: Spacing.l) {
+            steps
+              .accessibilitySortPriority(1)
+            if shown.opensBesideName {
+              action(steps: false)
+            }
+            about
+              .accessibilitySortPriority(-1)
+          }
+          .frame(maxWidth: MainLayout.pageWidth)
         }
-        .transition(.opacity)
-      }
-      if let facts = shown.facts {
-        MacFacts(facts: facts, send: send)
-      }
-      if let links = shown.links {
-        MacPageLinks(links: links, id: shown.page.id, editor: shown.page.editor, send: send)
+        // VoiceOver reads the Mac, the steps, the button and then the rest, as it does with one over the other.
+        .accessibilityElement(children: .contain)
+      } else {
+        VStack(spacing: Spacing.l) {
+          head(.center, words: .center)
+            .padding(.bottom, Spacing.xs)
+          action(steps: true)
+          about
+        }
+        .frame(maxWidth: MainLayout.pageWidth)
       }
     }
-    .frame(maxWidth: MainLayout.pageWidth)
     .padding(.bottom, Spacing.xl)
     // Where the Mac stands changes in place: its line, what is asked or said before its button, and what is
     // under it.
@@ -51,9 +64,48 @@ struct HomeMacPage: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.away)
   }
 
-  // The Mac, its name and where it stands, centred.
-  private var head: some View {
-    VStack(spacing: Spacing.xs) {
+  // The card that says the Mac may not be the one paired, or the button that opens it with what goes with it.
+  @ViewBuilder private func action(steps: Bool) -> some View {
+    if let note = shown.otherKey {
+      OtherKeyCard(note: note) { send(.main(.open(id: shown.page.id))) }
+        .transition(.opacity)
+    } else {
+      open(steps: steps)
+        .padding(.bottom, Spacing.xs)
+        .transition(.opacity)
+    }
+  }
+
+  // What to do on a Mac that isn't sharing.
+  @ViewBuilder private var steps: some View {
+    if !shown.steps.isEmpty {
+      MacSteps(steps: shown.steps)
+        .transition(.opacity)
+    }
+  }
+
+  // How to reach the Mac away from home, a paired Mac's facts, and the rows that rename and forget it.
+  @ViewBuilder private var about: some View {
+    if let away = shown.away {
+      FormGroup(look: .sheet) {
+        FormRow(title: away.title, detail: away.detail) {
+          Button(away.addByName) { send(.main(.select(.add))) }
+            .buttonStyle(.capsule(.quiet, .small))
+        }
+      }
+      .transition(.opacity)
+    }
+    if let facts = shown.facts {
+      MacFacts(facts: facts, send: send)
+    }
+    if let links = shown.links {
+      MacPageLinks(links: links, id: shown.page.id, editor: shown.page.editor, send: send)
+    }
+  }
+
+  // The Mac, its name and where it stands: centred over the page, and from the leading side beside it.
+  private func head(_ alignment: HorizontalAlignment, words: TextAlignment) -> some View {
+    VStack(alignment: alignment, spacing: Spacing.xs) {
       DeviceBadge(
         device: shown.page.symbol,
         badge: nil,
@@ -72,16 +124,16 @@ struct HomeMacPage: View {
           .contentTransition(.opacity)
       }
     }
-    .multilineTextAlignment(.center)
+    .multilineTextAlignment(words)
   }
 
-  // What is asked over the button, the button, and the note under it, which come clear of the keyboard together.
-  private var open: some View {
+  // What is asked over the button, the button, and the note under it, which come clear of the keyboard together; the
+  // steps over them unless they stand beside.
+  private func open(steps: Bool) -> some View {
     VStack(spacing: Spacing.m) {
-      if !shown.steps.isEmpty {
-        MacSteps(steps: shown.steps)
+      if steps {
+        self.steps
           .padding(.bottom, Spacing.xs)
-          .transition(.opacity)
       }
       if let naming = shown.naming {
         NameField(field: naming, send: send)
@@ -104,6 +156,20 @@ struct HomeMacPage: View {
 }
 
 #if DEBUG
+  #Preview("On a phone held sideways, a paired Mac's page, one not sharing and one not yet paired, light and dark") {
+    LightAndDark {
+      VStack(spacing: Spacing.xl) {
+        HomeMacPage(shown: PreviewStates.mobilePage, width: PreviewStates.phoneWidth * 2) { _ in }
+        HomeMacPage(shown: PreviewStates.mobileNotSharingPage, width: PreviewStates.phoneWidth * 2) { _ in }
+        HomeMacPage(shown: PreviewStates.mobileUnpairedPage, width: PreviewStates.phoneWidth * 2) { _ in }
+      }
+      .padding()
+      .frame(width: PreviewStates.phoneWidth * 2)
+      .background(Colors.listGround)
+      .environment(\.verticalSizeClass, .compact)
+    }
+  }
+
   #Preview("A paired Mac's page and one offline, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.xl) {

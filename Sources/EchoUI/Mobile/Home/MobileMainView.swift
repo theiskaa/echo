@@ -305,7 +305,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     switch state.stage {
     case .mac(let page):
       PageScroll(alignment: .top, inset: HomeLayout.inset, top: HomeLayout.pageTop) {
-        HomeMacPage(shown: page, send: send)
+        HomeMacPage(shown: page, width: pageWidth, send: send)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):

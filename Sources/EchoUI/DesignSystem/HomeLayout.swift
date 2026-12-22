@@ -88,9 +88,10 @@ enum HomeLayout {
   /// this, as on a phone held sideways, so the buttons are in sight without a scroll.
   static let emptyLowRoom: CGFloat = 480
   /// The least width such a room has, so the steps keep room beside the words: a phone held sideways, never the
-  /// sidebar.
+  /// sidebar. A Mac's page in a low room stands in two columns from the same width.
   static let emptyWideRoom: CGFloat = 600
-  /// The words' side of the home with no Mac, when they stand beside its steps.
+  /// The words' side of the home with no Mac, when they stand beside its steps, and the Mac's side of its page, when
+  /// it stands beside everything else about it.
   static let emptyBeside: CGFloat = 280
   /// How wide the home's column may grow while its words stand beside its steps.
   static let emptyWideColumn: CGFloat = 760

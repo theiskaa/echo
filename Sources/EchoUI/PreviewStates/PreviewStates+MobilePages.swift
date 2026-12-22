@@ -104,11 +104,20 @@
       mobileUnpaired("Sharing · Tailscale", extra: " Click Allow on Office when you're there.")
     }
 
+    /// The page of a Mac this device has not paired with, which asks the name the Mac will see it by.
+    static var mobileUnpairedPage: MobileMacPageState {
+      mobileUnpairedPage("Sharing · on this network")
+    }
+
     private static func mobileUnpaired(_ line: String, extra: String = "") -> MobileMainState {
+      variant(mobileHome) { $0.stage = .mac(mobileUnpairedPage(line, extra: extra)) }
+    }
+
+    private static func mobileUnpairedPage(_ line: String, extra: String = "") -> MobileMacPageState {
       let note = "Opening it asks Office to allow this \(SampleDevice.current.name)." + extra
       var page = mobileMacPage(sharingPage, line: line, dot: .live, note: note, paired: false)
       page.naming = nameFieldTyped
-      return variant(mobileHome) { $0.stage = .mac(page) }
+      return page
     }
 
     static let awayNote = AwayNoteState(
