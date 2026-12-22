@@ -60,16 +60,18 @@ package final class VisitInput {
   // clipboard meanwhile waits to read it, as that end says whether they are read again or went.
   private var dropped: Set<Int> = []
   // The pastes whose copies were read while files were on their way, or behind those that were, in the order pressed:
-  // each goes once the files before it ended, with its V's up as it came here, if it came while it waited. A ⌘V with
-  // nothing new copied waits only behind another paste waiting.
-  private var waiting: [(number: Int, key: Key, copy: PasteCopy?, up: Key?)] = []
+  // each goes once the files before it ended, its V's up after it. A ⌘V with nothing new copied waits only behind
+  // another paste waiting.
+  private var waiting: [(number: Int, key: Key, copy: PasteCopy?)] = []
   // The clipboard's number of the text the last ⌘V that went read, which a let go has read afresh.
   private var lastText: Int?
-  // The keys of the ⌘Vs that sent nothing, with each one's number, in order, each of whose up is still to come and
-  // goes nowhere.
-  private var unsent: [(code: UInt16, number: Int)] = []
+  // The keys of the ⌘Vs that sent nothing, in order, each of whose up is still to come and goes nowhere.
+  private var unsent: [UInt16] = []
   // The keys whose down went to the other Mac and whose up hasn't: their up always goes.
   private var held: Set<UInt16> = []
+  // The modifiers the person holds, as the newest key handed in said, a ⌘V and an up that goes nowhere among them;
+  // none once every key held came up there as this device stopped holding the Mac (``owe()``).
+  private var modifiers: Modifiers = []
   // The buttons whose press went to the other Mac and whose release hasn't, each with the press, and where the pointer
   // last went with one held, where a release this device makes for them lands.
   private var pressed: [UInt8: Click] = [:]
@@ -139,6 +141,9 @@ package final class VisitInput {
       guard let aimed = aim(message) else {
         return false
       }
+      if case .key(let key) = aimed {
+        modifiers = key.modifiers
+      }
       guard queue.isEmpty else {
         rule.sent()
         queue.append(.input(aimed))
@@ -153,13 +158,8 @@ package final class VisitInput {
   // Sends a message that went or waited: never the up of a V whose paste sent nothing, unless a down of that key went.
   @discardableResult
   private func deliver(_ message: InputMessage) -> Bool {
-    if case .key(let key) = message, !key.down, !held.contains(key.code),
-      let index = unsent.firstIndex(where: { $0.code == key.code })
-    {
-      let number = unsent.remove(at: index).number
-      if let paste = waiting.firstIndex(where: { $0.number == number }) {
-        waiting[paste].up = key
-      }
+    if case .key(let key) = message, !key.down, !held.contains(key.code), let index = unsent.firstIndex(of: key.code) {
+      unsent.remove(at: index)
       return false
     }
     rule.sent()
@@ -249,6 +249,7 @@ package final class VisitInput {
         transmit(.key(up))
       }
     }
+    modifiers = []
     let at = pressedAt
     for (button, press) in pressed.sorted(by: { $0.key < $1.key }) {
       let x = at?.x ?? press.x
@@ -337,7 +338,7 @@ package final class VisitInput {
     if let lastText {
       clipboard.again(lastText)
     }
-    for case (_, _, let copy?, _) in waiting {
+    for case (_, _, let copy?) in waiting {
       clipboard.again(copy.number)
       copy.done()
     }
@@ -410,6 +411,7 @@ package final class VisitInput {
 
   private func enqueue(_ key: Key, _ read: Read) {
     rule.sent()
+    modifiers = key.modifiers
     pastes += 1
     queue.append(.paste(pastes, key, read))
     pump()
@@ -430,8 +432,8 @@ package final class VisitInput {
           continue
         }
         // Its V's up waits with it, as its ⌘V goes only once the files before it ended.
-        unsent.append((key.code, number))
-        waiting.append((number, key, copy, nil))
+        unsent.append(key.code)
+        waiting.append((number, key, copy))
       case .paste(let number, let key, let read):
         let waitsForDropped = if case .clipboard = read { !dropped.isEmpty } else { false }
         if reading == nil, !waitsForDropped {
@@ -491,9 +493,9 @@ package final class VisitInput {
     case .unusable(let miss):
       copy.done()
       missed(miss)
-      unsent.append((key.code, number))
+      unsent.append(key.code)
     case .files, .picture:
-      unsent.append((key.code, number))
+      unsent.append(key.code)
       send(files: copy, number: number)
     }
   }
@@ -525,10 +527,12 @@ package final class VisitInput {
 
   // The pastes that waited for files go once those ended, in order: files as a transfer, which the pastes after them
   // wait for in turn; text with its ⌘V, and a ⌘V with nothing new or that may not be read as itself, each with its
-  // V's up as it came, kept back as it waited, or with the ⌘V's modifiers while it is still to come.
+  // V's up after it, whether that came here as it waited or is still to come, with the modifiers held now and not
+  // those of its press: the other Mac keeps a key's modifiers for what follows, so one let go meanwhile would stay
+  // down there.
   private func goOn() {
     while copies.isEmpty, !waiting.isEmpty {
-      let (number, key, copy, up) = waiting.removeFirst()
+      let (number, key, copy) = waiting.removeFirst()
       switch copy?.copy {
       case .files, .picture:
         if let copy {
@@ -546,7 +550,7 @@ package final class VisitInput {
         continue
       }
       copy?.done()
-      if let up = up ?? Key(code: key.code, down: false, modifiers: key.modifiers) {
+      if let up = Key(code: key.code, down: false, modifiers: modifiers) {
         transmit(.key(up))
       }
     }
