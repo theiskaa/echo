@@ -8,7 +8,7 @@ struct PadCards: Equatable, Sendable {
   var stats = false
   /// Whether the visit's notes do, rather than on the picture and over the keys row.
   var notes = false
-  /// Whether the files card does, rather than on the picture.
+  /// Whether the files card does, rather than on the page's ground or the picture.
   var files = false
   /// Whether the pad says why a paused picture is, rather than the chip on it.
   var search = false

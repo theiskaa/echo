@@ -12,7 +12,7 @@
     /// The files card while files copied on Studio wait for Bring, as they come to a phone or a tablet only when the
     /// person asks.
     static let mobileBring = CornerCardState(
-      line: "Bring 3 items here?",
+      line: "3 items copied",
       detail: "18 MB on Studio",
       action: "Bring",
       cancel: "Cancel",
@@ -60,7 +60,7 @@
     }
 
     /// The window over Studio's picture, controlled, with the keys row at its foot, and the files card in each state
-    /// it takes on iOS; then with what else stands on the picture: the stats, a keyboard's lift, and the trackpad with
+    /// it takes on iOS; then with what else shows with the picture: the stats, a keyboard's lift, and the trackpad with
     /// its corner on either hand, over a display turned upright.
     static var mobileFilesWindows: [PreviewSample<MobileMainState>] {
       let alone = mobileFilesCards.map { sample in
@@ -96,13 +96,14 @@
     }
 
     // The window over a display turned upright, controlled with the trackpad, its corner on the hand given, and
-    // `card` on the picture.
+    // `card` showing.
     private static func mobileFilesPad(_ card: CornerCardState, leftHanded: Bool) -> MobileMainState {
       var picture = mobileFiles(card)
       picture.shape = uprightDisplayShape
       picture.padPlaces.leftHanded = leftHanded
       var state = mobileShowing(picture)
       state.picture?.trackpadRoom = true
+      state.keys = keyRow
       return state
     }
 
@@ -113,7 +114,7 @@
       return picture
     }
 
-    // Studio's picture, controlled, with `card` on it.
+    // Studio's picture, controlled, with `card` showing.
     private static func mobileFiles(_ card: CornerCardState, lift: CGFloat = 0) -> MobilePictureState {
       var chrome = mobileControlled
       chrome.transfer = card

@@ -112,6 +112,18 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - under - fitted(display: display).maxY)
   }
 
+  /// Where the keys row's place starts, as a height in the room: as high as it rises at Fit (``rowRise(display:)``),
+  /// and at the room's foot or on a keyboard past Fit, but under a fold, where it stays at every zoom.
+  ///
+  /// - Parameters:
+  ///   - display: The display's size, in any unit: only its shape counts.
+  ///   - rests: Whether the picture rests at Fit.
+  /// - Returns: The height.
+  public func rowStand(display: CGSize, rests: Bool) -> CGFloat {
+    let rise = rests || rowTop != nil ? rowRise(display: display) : .zero
+    return whole.height - keyboard - rise - (row ?? .zero)
+  }
+
   /// The room as a picture's card of `size` has it: the card's own, above the row.
   ///
   /// - Parameter size: The card's room.

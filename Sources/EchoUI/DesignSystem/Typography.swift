@@ -31,6 +31,8 @@ enum Typography {
   static let railWords = Font.caption.weight(.semibold)
   /// Row details.
   static let caption = Platform.pick(mac: Font.system(size: 11), mobile: Font.footnote)
+  /// A caption a step smaller, where that keeps it on one line.
+  static let captionTight = Font.caption
   /// The mark of a Mac's sound after its name on iOS: no taller than the name's own line.
   static let soundMark = Font.caption
   /// A viewer state's help line, when the fix is on the other Mac.

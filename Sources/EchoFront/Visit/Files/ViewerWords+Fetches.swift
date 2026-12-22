@@ -54,11 +54,21 @@ extension ViewerWords {
     }
   }
 
-  static func bringWhatCopied(_ name: String) -> String {
-    String(
-      localized: "Bring what \(name) copied?",
-      comment: "Viewer: a picture copied on the other Mac waits for Bring; the name is the other Mac's"
-    )
+  static let pictureCopied = String(
+    localized: "Picture copied",
+    comment: "Viewer on iOS: a picture copied on the Mac waits for Bring; its size and the Mac's name are under it"
+  )
+
+  static func copied(_ file: String, items: UInt32) -> String {
+    items == 1
+      ? String(
+        localized: "\(file) copied",
+        comment: "Viewer on iOS: a file copied on the Mac waits for Bring; its size and the Mac's name are under it"
+      )
+      : String(
+        localized: "\(items) items copied",
+        comment: "Viewer on iOS: files copied on the Mac wait for Bring; their size and the Mac's name are under it"
+      )
   }
 
   static func bringHere(_ file: String, items: UInt32) -> String {

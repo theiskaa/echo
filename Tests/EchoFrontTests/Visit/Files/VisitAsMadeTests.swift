@@ -65,7 +65,7 @@ struct VisitAsMadeTests {
     let offered = try SideStream<FileMessage>.offered(1, picture: .png)
     try await mac.control.send(.filesOffered(offered))
     await eventually { visit.files?.shown.fetch?.stage == .asking }
-    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.bringWhatCopied("Studio"))
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.pictureCopied)
     #expect(visit.shown?.chrome.transfer?.cancel == ViewerWords.notNow)
     visit.send(.bringFiles)
     let stream = try #require(await streams.next())

@@ -204,9 +204,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         room: room,
         besideRail: stand != nil,
         slot: slot,
+        filesOnGround: filesPlace != nil,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) },
-        act: { send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles))) },
+        act: actOnFiles,
         tip: state.keys?.tip,
         tipActs: state.keys?.isEnabled ?? false,
         answerTip: { send(.keys($0)) },
@@ -241,6 +242,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       proxy.reserved(divisionsOnly: true)
     } action: { places in
       divisions = places
+    }
+    .overlay {
+      groundFiles
     }
     .overlay(alignment: .bottom) {
       loneStrip
@@ -376,22 +380,77 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     guard !paletteRisen, var keys = state.keys else {
       return nil
     }
-    if padHoldsNotes {
+    if padCards.notes {
       keys.tip = nil
     }
     return keys
   }
 
-  // Whether the pad under the picture holds the visit's notes (``PadCards``), by the pad as the picture's card draws
+  // Which of the visit's cards the pad under the picture holds (``PadCards``), by the pad as the picture's card draws
   // it.
-  private var padHoldsNotes: Bool {
+  private var padCards: PadCards {
     guard let picture = state.picture else {
-      return false
+      return PadCards()
     }
     let size = room.fitting
     let split = CardSplit.card(size, room: room, besideRail: stand != nil, state: picture)
     let pad = split.drawnPad(in: size, lift: picture.lift, watched: slot.watchedPad)
-    return PadCards.on(pad, state: picture, at: typeSize).notes
+    return PadCards.on(pad, state: picture, at: typeSize)
+  }
+
+  // The files card on the page's ground, where that has room for it. It moves with the keys, the fold and the pad on
+  // the change's own curve where it comes with one, else on the slide.
+  private var groundFiles: some View {
+    ZStack {
+      if let place = filesPlace {
+        GroundCardLayout(place: place) {
+          CornerCardCorner(
+            state: state.picture?.chrome.transfer,
+            atTop: !place.inLine,
+            fit: place.inLine ? nil : CornerCardLayout.fit(width: place.frame.width, at: typeSize),
+            face: place.inLine ? .line(height: place.frame.height) : .solid,
+            primary: actOnFiles,
+            cancel: { send(.main(.viewer(.cancelTransfer))) }
+          )
+        }
+        .transition(.opacity)
+      }
+    }
+    .transaction(value: filesPlace) { change in
+      change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
+    }
+  }
+
+  // Where the files card stands on the page's ground, beside or under the keys row's place (``GroundCardPlace``); nil
+  // where the pad holds it or the ground has no room for it, and while no picture shows.
+  private var filesPlace: GroundCardPlace? {
+    guard showsPicture, stand == nil, !padCards.files else {
+      return nil
+    }
+    return GroundCardPlace.place(
+      in: room,
+      display: state.picture?.shape ?? .zero,
+      rests: restsAtFit,
+      keys: rowSpan,
+      fold: foldDown,
+      at: typeSize,
+      key: scaledKey
+    )
+  }
+
+  // What stands in the keys row's place, across the room: the row, also while it makes way for the command palette, so
+  // the card stays where it is; the watching bar; or the strip of typed text.
+  private var rowSpan: ClosedRange<CGFloat>? {
+    let makesWay = paletteRisen && state.keys != nil
+    guard !slot.row, !makesWay, slot.take != .slot else {
+      return cardsSpan
+    }
+    return state.strip == nil ? nil : loneStripSpan
+  }
+
+  // Does what the files card's button names.
+  private func actOnFiles() {
+    send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles)))
   }
 
   // The height of the keys row's place as it stands now, on its one line or its two.
@@ -442,12 +501,17 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // Where it stands across the room: over Take Control as over the row's cards, which come there, so taking control
   // moves nothing of it; with nothing under it, in its own column.
   private var loneStripSpan: ClosedRange<CGFloat> {
-    let width = wholeRoom.width
-    guard slot.take == .slot else {
-      return TypingRowLayout.column(in: width)
-    }
-    let fold = KeyRowParting.fold(divisions, width: width)
-    return KeyRowParting.span(rowLayout(stacks: rowStacks), in: width, fold: fold)
+    slot.take == .slot ? cardsSpan : TypingRowLayout.column(in: wholeRoom.width)
+  }
+
+  // Where the keys row's cards stand across the room, and the watching bar in their place.
+  private var cardsSpan: ClosedRange<CGFloat> {
+    KeyRowParting.span(rowLayout(stacks: rowStacks), in: wholeRoom.width, fold: foldDown)
+  }
+
+  // The span of the picture's room a fold down through it takes, while the device is partly open.
+  private var foldDown: ClosedRange<CGFloat>? {
+    KeyRowParting.fold(divisions, width: wholeRoom.width)
   }
 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under

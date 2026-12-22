@@ -6,10 +6,14 @@ public enum CornerCardLayout {
   /// The most it spreads, past which its words wrap: wider on iOS, whose words are larger, so a short line and its
   /// button keep one line there as on a Mac.
   public static let width: CGFloat = Platform.pick(mac: 300, mobile: 360)
+  /// The most it spreads under the keys row, whose cards it lines up with up to here: the standard row's 472 pt.
+  static let widthUnder: CGFloat = 480
   /// Its symbol's square.
   static let symbol: CGFloat = 20
   /// Its words' inset from its edge: less on the trailing side, where the close button's own circle gives room.
   static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 8)
+  /// Its words' inset in the keys row's line, whose height holds its two lines so.
+  static let linePadding = EdgeInsets(top: 2, leading: 14, bottom: 2, trailing: 6)
   /// Its distance from the bottom and trailing edges of what it stands on.
   public static let inset = Spacing.m
   /// The least height of a pad the card stands on: its two lines at the top, and under them room for a finger or
@@ -19,6 +23,15 @@ public enum CornerCardLayout {
   static let stacked: CGFloat = 90
   /// What it takes of the pad with its line and the line under it, the gap to the next card included.
   static let padRoom: CGFloat = 62
+  /// The least height of the ground under the keys row the card stands on: its line and the line under it, or at an
+  /// accessibility size those with its buttons under them.
+  ///
+  /// - Parameter size: The text's size.
+  /// - Returns: The height.
+  static func leastUnder(at size: DynamicTypeSize) -> CGFloat {
+    size.isAccessibilitySize ? stacked * 2 : padRoom
+  }
+
   /// Its distance from the pad's top and sides, where it stands on the pad under the picture.
   static let padInset = Spacing.s
   /// The gap between the card's top and a note that rises over it.

@@ -30,10 +30,8 @@ struct PictureRoomLayout: Layout {
     laid.whole = bounds.size
     laid.row = rowHeight
     card.place(at: bounds.origin, proposal: ProposedViewSize(laid.fitting))
-    let rise = rests || laid.rowTop != nil ? laid.rowRise(display: display ?? .zero) : .zero
     row?.place(
-      at: CGPoint(x: bounds.minX, y: bounds.maxY - laid.keyboard - rise),
-      anchor: .bottomLeading,
+      at: CGPoint(x: bounds.minX, y: bounds.minY + laid.rowStand(display: display ?? .zero, rests: rests)),
       proposal: ProposedViewSize(width: bounds.width, height: rowHeight)
     )
   }

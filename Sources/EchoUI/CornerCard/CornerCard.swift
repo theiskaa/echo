@@ -4,7 +4,7 @@ import SwiftUI
 /// Cancel, or what waits, with Bring, then for a moment how it ended; in the main window while Echo updates, what it
 /// is doing, with Update or Retry. Over a picture it is Liquid Glass, as the header's controls are, so what is behind
 /// shows through, as wide as its words need in the width offered, which its host keeps to ``CornerCardLayout/width`` at
-/// most, its words wrapping beyond it; on the pad under a picture it is a solid card across the width offered
+/// most, its words wrapping beyond it; on iOS it is solid, and on the page's ground as wide as the width offered
 /// (``CornerCardFace``). Its buttons stay put as its words change; ``CornerCardCorner`` animates the change.
 public struct CornerCard: View {
   let state: CornerCardState
@@ -12,6 +12,7 @@ public struct CornerCard: View {
   let cancel: () -> Void
   let fit: CornerCardFit
   let face: CornerCardFace
+  @ScaledMetric(relativeTo: .headline) private var symbol = CornerCardLayout.symbol
 
   /// Creates the card.
   ///
@@ -55,24 +56,50 @@ public struct CornerCard: View {
         }
       }
     }
-    .padding(CornerCardLayout.padding)
+    .padding(padding)
     .modifier(CornerCardGround(face: face))
     .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : .accessibility5))
   }
 
-  // How far its words spread: across the width offered on the pad, only as far as they need over a picture.
+  // How far its words spread: across the width offered on the page's ground, only as far as they need over a picture.
   private var spread: CGFloat? {
     switch face {
-    case .glass: nil
-    case .solid: .infinity
+    case .glass, .card: nil
+    case .solid, .line: .infinity
     }
   }
 
-  // Smaller on the pad, so a short reason keeps one line beside the buttons at a phone's width.
-  private var detailFont: Font {
+  private var padding: EdgeInsets {
     switch face {
-    case .glass: Typography.small
-    case .solid: Typography.caption
+    case .glass, .card, .solid: CornerCardLayout.padding
+    case .line: CornerCardLayout.linePadding
+    }
+  }
+
+  // Where a line too long is cut: on iOS in its middle, inside a long file name, so what happened to the file is kept.
+  private var cut: Text.TruncationMode {
+    switch face {
+    case .glass: .tail
+    case .card, .solid, .line: .middle
+    }
+  }
+
+  // On iOS smaller, and a step smaller again where that keeps a short reason on one line beside the buttons.
+  @ViewBuilder
+  private func detailWords(_ detail: String) -> some View {
+    switch face {
+    case .glass:
+      Text(detail)
+        .font(Typography.small)
+    case .card, .solid, .line:
+      ViewThatFits(in: .horizontal) {
+        Text(detail)
+          .font(Typography.caption)
+        Text(detail)
+          .font(Typography.captionTight)
+        Text(detail)
+          .font(Typography.caption)
+      }
     }
   }
 
@@ -88,7 +115,7 @@ public struct CornerCard: View {
   @ViewBuilder private var buttons: some View {
     if let action = state.action {
       Button(action, action: primary)
-        .buttonStyle(.capsule(state.actionIsQuiet ? .quiet : .quietDefault, .small))
+        .buttonStyle(.capsule(face.action(state.mark, isQuiet: state.actionIsQuiet), .small))
         .fixedSize(horizontal: true, vertical: false)
     }
     if let cancel = state.cancel {
@@ -109,20 +136,9 @@ public struct CornerCard: View {
     HStack(spacing: Spacing.s) {
       mark
         .font(Typography.headline)
-        .frame(width: CornerCardLayout.symbol, height: CornerCardLayout.symbol)
-      VStack(alignment: .leading, spacing: Spacing.xxs) {
-        Text(state.line)
-          .font(Typography.callout.weight(.semibold))
-          .foregroundStyle(.primary)
-          .lineLimit(fit.short ? 1 : state.lineLimit)
-        if let detail = state.detail, !fit.short {
-          Text(detail)
-            .font(detailFont)
-            .foregroundStyle(.secondary)
-        }
-      }
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: spread, alignment: .leading)
+        .frame(width: symbol, height: symbol)
+      sentences
+        .frame(maxWidth: spread, alignment: .leading)
       if let percent = state.percent {
         // Digits change in place, as a download's do: rolled, a percent that moves several times a second was always
         // mid-roll, and 99 to 100 read as the number going blank and coming back. Laid over the widest it gets, so
@@ -140,6 +156,34 @@ public struct CornerCard: View {
     }
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.updatesFrequently)
+  }
+
+  // In the keys row's line, whose height is the row's, a line too long for it so goes smaller before it grows the card.
+  @ViewBuilder private var sentences: some View {
+    switch face {
+    case .glass, .card, .solid:
+      sentences(Typography.callout)
+    case .line:
+      ViewThatFits(in: .vertical) {
+        sentences(Typography.callout)
+        sentences(Typography.caption)
+      }
+    }
+  }
+
+  private func sentences(_ font: Font) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.xxs) {
+      Text(state.line)
+        .font(font.weight(.semibold))
+        .foregroundStyle(.primary)
+        .lineLimit(fit.short ? 1 : state.lineLimit)
+        .truncationMode(cut)
+      if let detail = state.detail, !fit.short {
+        detailWords(detail)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   @ViewBuilder private var mark: some View {
@@ -170,6 +214,19 @@ public struct CornerCard: View {
       .frame(maxWidth: CornerCardLayout.width)
       .padding()
       .background(.teal)
+  }
+
+  #Preview("On iOS: over a picture, across the ground and in the keys row's line; light and dark") {
+    LightAndDark {
+      VStack(spacing: Spacing.l) {
+        ForEach([CornerCardFace.card, .solid, .line(height: KeyRowLayout.key)], id: \.self) { face in
+          CornerCard(state: PreviewStates.mobileBring, face: face, primary: {}, cancel: {})
+        }
+      }
+      .frame(width: CornerCardLayout.width)
+      .padding()
+      .background(Colors.page)
+    }
   }
 
   #Preview("Sending one file, light") {
