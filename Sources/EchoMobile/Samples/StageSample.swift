@@ -62,7 +62,6 @@
         clock: clock,
         refreshTime: refreshTime
       )
-      pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
       let gate = PictureGate(byGeneration: true)
       let draw: (CGSize, CGRect, CGRect?, UInt32) -> CGImage? = { size, part, mark, shown in
@@ -76,16 +75,11 @@
         late: switching,
         draw: draw
       )
-      pane.events = StageEvents(
-        resized: { stream.asked($0) },
-        scale: { scale in
-          Log.stage.notice("Would show the picture at \(String(describing: scale), privacy: .public)")
-        },
-        toggle: {},
-        watchingInput: {},
-        uncover: {},
-        cutOff: { _, _ in }
-      )
+      pane.events.picked = { pointing }
+      pane.events.resized = { stream.asked($0) }
+      pane.events.scale = { scale in
+        Log.stage.notice("Would show the picture at \(String(describing: scale), privacy: .public)")
+      }
       let typing = SampleCaret(pane: pane) { stream.mark = $0 }
       pane.begin(
         VisitInput(clipboard: clipboard.reader()) { message in
@@ -95,8 +89,8 @@
       )
       if switching {
         var kept = switchedZooms
-        pane.keptZoom = { kept[$0] }
-        pane.keepZoom = { kept[$0] = $1 }
+        pane.events.keptZoom = { kept[$0] }
+        pane.events.keepZoom = { kept[$0] = $1 }
       }
       pane.show(display: display)
       pane.input.activeChanged(true)

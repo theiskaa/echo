@@ -25,7 +25,7 @@ struct StageInputLineTests {
     pasteboard.text = { copied }
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
     input.show(.controlling)
-    input.lineKept = { true }
+    input.events.lineKept = { true }
     input.toggleKeyboard()
     let before = sent.all.count
     return (input, { Array(sent.all.dropFirst(before)) })
@@ -51,7 +51,7 @@ struct StageInputLineTests {
   func pasteMissedInLine() {
     let (input, sent) = writing()
     var missed: [PasteMiss] = []
-    input.pasteMissed = { missed.append($0) }
+    input.events.pasteMissed = { missed.append($0) }
     input.paste()
     #expect(missed == [.nothing])
     #expect(sent().isEmpty)
@@ -208,7 +208,7 @@ struct StageInputLineTests {
     let toggles = Recorder<Int>()
     input.events.toggle = { toggles.record(toggles.all.count) }
     input.show(.controlling)
-    input.lineKept = { true }
+    input.events.lineKept = { true }
     input.toggleKeyboard()
     input.type("a")
     #expect(!input.began(.test(0x0E, 0x8_0000, "k")))
@@ -547,7 +547,7 @@ struct StageInputLineTests {
     let sent = Recorder<InputMessage>()
     input.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
     input.show(.controlling)
-    input.lineKept = { false }
+    input.events.lineKept = { false }
     input.toggleKeyboard()
     #expect(input.typing)
     #expect(!input.line)

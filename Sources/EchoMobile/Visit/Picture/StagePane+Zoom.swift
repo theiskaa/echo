@@ -255,6 +255,6 @@ extension StagePane {
     guard let display = zoomDisplay else {
       return
     }
-    keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
+    events.keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
   }
 }

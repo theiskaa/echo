@@ -506,7 +506,7 @@ struct StagePaneTests {
   func pointingChangedDuringVisit() {
     var preferred: TouchMode?
     let pane = controllablePane()
-    pane.preferred = { preferred }
+    pane.events.preferred = { preferred }
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .trackpad)
@@ -598,8 +598,8 @@ struct StagePaneTests {
     clock: ManualClock = ManualClock()
   ) -> StagePane {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
-    pane.picked = { picked }
-    pane.preferred = { preferred }
+    pane.events.picked = { picked }
+    pane.events.preferred = { preferred }
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.input.keyChanged(true, for: pane)
     pane.input.activeChanged(true)

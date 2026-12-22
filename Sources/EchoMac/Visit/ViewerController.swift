@@ -105,15 +105,7 @@ final class ViewerController {
     } apply: { [weak saving] in
       saving?.visitMoved(underWay: $0, left: false)
     }
-    // The pane asks for the other Mac's focus through the visit, and takes a caret only once the display asked for
-    // has drawn, keeping one told once the other Mac started it; Zoom to Type, turned on or off in Settings, acts at
-    // once.
-    pane.focusWanted = { [weak visit] in visit?.wantFocus($0) }
-    pane.placesInput = { [weak visit] in visit?.placesInput ?? false }
-    pane.startedAsked = { [weak visit] in visit?.startedAsked ?? false }
-    // The zoom is kept for each of the shown Mac's displays, and opens there again.
-    pane.keptZoom = { [weak visit, preferences] in preferences.shared.keptZoom($0, in: visit) }
-    pane.keepZoom = { [weak visit, preferences] in preferences.shared.keep($1, for: $0, in: visit) }
+    // Zoom to Type, turned on or off in Settings, acts at once.
     let zoomsToType = follow { [weak preferences] in
       preferences?.zoomsToType ?? false
     } apply: { [weak pane] on in

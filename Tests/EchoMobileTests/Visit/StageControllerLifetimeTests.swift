@@ -122,6 +122,7 @@ struct StageControllerLifetimeTests {
         signals: signals
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
   }

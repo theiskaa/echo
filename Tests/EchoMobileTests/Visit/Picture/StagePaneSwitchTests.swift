@@ -203,7 +203,7 @@ struct StagePaneSwitchTests {
   func switchTellsOnce() async throws {
     let (pane, told, _) = pane()
     pane.stage.switched = { true }
-    pane.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: CGPoint(x: 0.8, y: 0.8)) : nil }
+    pane.events.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: CGPoint(x: 0.8, y: 0.8)) : nil }
     pane.room(room)
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 402, height: 874))

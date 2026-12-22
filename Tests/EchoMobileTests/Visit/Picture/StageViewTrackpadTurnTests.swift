@@ -117,7 +117,7 @@
       _ body: (StageView, StagePane, Recorder<InputMessage>) throws -> Void
     ) throws {
       let room = PictureRoom(whole: turn.upright, deck: true)
-      let configure = { (pane: StagePane) in pane.preferred = { turn.preferred } }
+      let configure = { (pane: StagePane) in pane.events.preferred = { turn.preferred } }
       try ControlledStage.recording(room, display: studio, configure: configure) { stage, pane, sent in
         stage.stand(at: pane.stands(at: .fit)?.frame)
         try #require(pane.input.touchMode == .trackpad)

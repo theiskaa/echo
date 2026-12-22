@@ -136,7 +136,7 @@
 
     // The places on the pad as the person has them, on the stage.
     func padPlaces(_ pad: CGRect) -> PadPlaces {
-      PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
+      PadPlaces(pad: pad, leftHanded: pane?.events.padPlaces().leftHanded == true)
     }
 
     // A finger on the picture over a pad in an upright roomy room puts Trackpad mode's pointer under it, felt once a
@@ -654,7 +654,7 @@
         time: time,
         display: display,
         room: pad?.width ?? bounds.width,
-        tracking: pane?.trackingSpeed() ?? .standard
+        tracking: pane?.events.trackingSpeed() ?? .standard
       )
     }
 

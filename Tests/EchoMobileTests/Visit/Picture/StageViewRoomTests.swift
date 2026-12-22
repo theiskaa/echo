@@ -122,7 +122,7 @@
     private func onStage(_ room: Room, _ mode: TouchMode?, _ body: (StageView) throws -> Void) throws {
       try UIWindow.test { window in
         let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
-        pane.preferred = { mode }
+        pane.events.preferred = { mode }
         pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
         pane.input.keyChanged(true, for: pane)
         pane.input.activeChanged(true)

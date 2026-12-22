@@ -152,6 +152,7 @@ final class MobileController {
       preferences: preferences,
       seams: seams,
       uncover: { owner?.uncover() },
+      openPalette: { owner?.openPalette() },
       onChange: { [store = thisDevice.store] in
         let owner = owner
         // Taken now: a visit that ends during the read is gone from the stage after it.
@@ -168,8 +169,6 @@ final class MobileController {
     )
     owner = self
     scan.accepted = { owner?.open($0, of: $1) }
-    // ⌃⌘K caught on the stage while controlling, as the control shortcut is.
-    stage?.pane.events.palette = { owner?.openPalette() }
     let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in

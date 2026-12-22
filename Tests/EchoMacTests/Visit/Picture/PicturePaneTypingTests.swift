@@ -25,6 +25,10 @@ final class PicturePaneTypingTests {
   private var kept: [ViewerScale] = []
   private var focusWanted: [Bool] = []
   private var refusing = false
+  // What the visit says of the display on its way, and the zooms kept for displays; nil where none is kept.
+  private var places = true
+  private var started = true
+  private var zooms: [UInt32: KeptZoom]?
 
   isolated deinit {
     pasteboard.releaseGlobally()
@@ -45,6 +49,11 @@ final class PicturePaneTypingTests {
       }
     }
     events.keepScale = { [weak self] in self?.kept.append($0) }
+    events.focusWanted = { [weak self] in self?.focusWanted.append($0) }
+    events.placesInput = { [weak self] in self?.places == true }
+    events.startedAsked = { [weak self] in self?.started == true }
+    events.keptZoom = { [weak self] in self?.zooms?[$0] }
+    events.keepZoom = { [weak self] in self?.zooms?[$0] = $1 }
     let pane = PicturePane(
       preferences: Preferences(PreferenceStore.inMemory()),
       leftOut: HiddenWindows(),
@@ -63,7 +72,6 @@ final class PicturePaneTypingTests {
     )
     made = pane
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
-    pane.focusWanted = { [weak self] in self?.focusWanted.append($0) }
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
     pane.show(display: display)
     return pane
@@ -127,9 +135,8 @@ final class PicturePaneTypingTests {
   func fenced() throws {
     let pane = pane()
     defer { pane.end() }
-    var places = false
-    pane.placesInput = { places }
-    pane.startedAsked = { false }
+    places = false
+    started = false
     pane.apply(controlling)
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds.origin
@@ -144,9 +151,7 @@ final class PicturePaneTypingTests {
   func keptUntilDrawn() throws {
     let pane = pane()
     defer { pane.end() }
-    var places = false
-    pane.placesInput = { places }
-    pane.startedAsked = { true }
+    places = false
     pane.apply(controlling)
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds
@@ -379,9 +384,7 @@ final class PicturePaneTypingTests {
   func chosenActualStays() {
     let pane = pane()
     defer { pane.end() }
-    var zooms: [UInt32: KeptZoom] = [:]
-    pane.keptZoom = { zooms[$0] }
-    pane.keepZoom = { zooms[$0] = $1 }
+    zooms = [:]
     pane.zoomsToType = true
     pane.apply(controlling)
     pane.show(scale: .actual)
@@ -422,8 +425,7 @@ final class PicturePaneTypingTests {
   func fencedPress() {
     let pane = pane()
     defer { pane.end() }
-    var places = false
-    pane.placesInput = { places }
+    places = false
     pane.apply(controlling)
     pane.show(scale: .actual)
     let before = pane.scroller.contentView.bounds.origin

@@ -69,6 +69,7 @@ final class StageController {
   ///   - seams: The system, the clipboard, the clock, the device's uptime, the date and time now, its signals and how
   ///     each link is reached.
   ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
+  ///   - openPalette: Called for the palette's key while controlling.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   ///   - heardTailnet: Called once a paired Mac's tailnet's Macs are kept, so a look can ask them while the visit goes
@@ -79,6 +80,7 @@ final class StageController {
     preferences: MobilePreferences,
     seams: MobileSeams,
     uncover: @escaping () -> Void,
+    openPalette: @escaping () -> Void,
     onChange: @escaping () -> Void,
     heardTailnet: @escaping () -> Void = {}
   ) {
@@ -156,33 +158,7 @@ final class StageController {
     )
     self.visit = visit
     saving.visit = visit
-    pane.picked = { [weak visit] in
-      visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
-    }
-    pane.preferred = { preferences.pointingDefault }
-    pane.input.pasteMissed = { [weak self] miss in
-      self?.showPasteMissed(miss, rowSeen: self?.rowShows == true)
-    }
-    pane.input.frontChanged = { [weak visit] inFront in
-      visit?.keyChanged(inFront)
-    }
-    pane.input.lineKept = { [weak visit] in
-      preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
-    }
-    pane.keptZoom = { [weak visit] in preferences.shared.keptZoom($0, in: visit) }
-    pane.keepZoom = { [weak visit] in preferences.shared.keep($1, for: $0, in: visit) }
-    pane.trackingSpeed = { preferences.trackingSpeed }
-    pane.dragLock = { preferences.dragLock }
-    pane.padPlaces = { preferences.padPlaces }
-    pane.usedPlace = { place in
-      let used = preferences.padPlaces.using(place)
-      if used != preferences.padPlaces {
-        preferences.padPlaces = used
-      }
-    }
-    pane.typeAt(CGFloat(preferences.typingZoom)) {
-      preferences.typingZoom = Double($0)
-    }
+    pane.typingZoom = TypingZoom(zoom: CGFloat(preferences.typingZoom))
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
@@ -207,7 +183,9 @@ final class StageController {
         let mac = visit?.shown?.chrome.name ?? ""
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       },
+      pasteMissed: { [weak self] in self?.showPasteMissed($0, rowSeen: self?.rowShows == true) },
       focusWanted: { [weak visit] in visit?.wantFocus($0) },
+      frontChanged: { [weak visit] in visit?.keyChanged($0) },
       noPicture: { [weak visit] in visit?.pictureNeverDrew() },
       dragging: { [weak visit] over in
         let files = visit?.files
@@ -217,6 +195,24 @@ final class StageController {
         pane?.input.filesDropped()
         let files = visit?.files
         files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
+      },
+      palette: openPalette,
+      keptZoom: { [weak visit] in preferences.shared.keptZoom($0, in: visit) },
+      keepZoom: { [weak visit] in preferences.shared.keep($1, for: $0, in: visit) },
+      keepTypingZoom: { preferences.typingZoom = Double($0) },
+      lineKept: { [weak visit] in
+        preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
+      },
+      picked: { [weak visit] in visit?.shown.flatMap { preferences.pointing[$0.choiceID] } },
+      preferred: { preferences.pointingDefault },
+      trackingSpeed: { preferences.trackingSpeed },
+      dragLock: { preferences.dragLock },
+      padPlaces: { preferences.padPlaces },
+      usedPlace: { place in
+        let used = preferences.padPlaces.using(place)
+        if used != preferences.padPlaces {
+          preferences.padPlaces = used
+        }
       }
     )
     let shown = follow { [weak self] in

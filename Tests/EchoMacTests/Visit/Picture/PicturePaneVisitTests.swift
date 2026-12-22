@@ -32,7 +32,7 @@ final class PicturePaneVisitTests {
     let pane = PicturePane(
       preferences: preferences,
       leftOut: HiddenWindows(),
-      events: .telling { made?.visit },
+      events: .telling({ made?.visit }, choices: preferences.shared, openPalette: {}),
       window: PaneWindow(
         window: { [window] in window },
         cardMoved: {},
@@ -103,6 +103,23 @@ final class PicturePaneVisitTests {
     close()
     #expect(visit.state.scale == .fit)
     #expect(!visit.focusWanted)
+  }
+
+  @Test("a zoom the person comes to is kept for the visited Mac's display, which shows at it again after another")
+  func zoomKeptThroughTheVisit() async throws {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: studio)
+    defer { close() }
+    let (controller, pane) = try await controller(preferences, link: link)
+    try await open(controller, at: host)
+    pane.step(in: true)
+    let left = pane.aimedZoom
+    #expect(left != .fit)
+    #expect(preferences.shared.keptZoom(display.id, in: controller.visit) != nil)
+    pane.show(display: .retina(id: 2, name: "", width: 1280, height: 720))
+    #expect(pane.aimedZoom == .fit)
+    pane.show(display: display)
+    #expect(pane.aimedZoom == left)
   }
 
   @Test(

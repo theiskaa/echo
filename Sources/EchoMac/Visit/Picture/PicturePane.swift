@@ -33,12 +33,6 @@ final class PicturePane: NSView {
   var resizes = false
   /// The wait for the zoom hint to go.
   var hintTimer: Task<Void, Never>?
-  /// The zoom kept for one of the shown Mac's displays, by its number; nil for none.
-  var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
-  /// Keeps the zoom for one of the shown Mac's displays, by its number, or forgets it at Fit.
-  var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
-  /// Opens the command palette, as ⌃⌘K does while input goes to the other Mac, by the tap or the picture.
-  var openPalette: () -> Void = {}
   /// What the pane's waits are timed on.
   let clock: any Clock<Duration>
   /// Whether the person asked for less motion, so the picture moves at once.
@@ -83,14 +77,6 @@ final class PicturePane: NSView {
   var choosingAbout: CGPoint?
   /// Time on the pane's clock, which typing is timed by.
   let elapsed: () -> Duration
-  /// Tells the visit whether the other Mac's focus is wanted, set once a visit runs here.
-  var focusWanted: (Bool) -> Void = { _ in }
-  /// Whether input that lands at a place goes to the other Mac now: false while another display is on its way, whose
-  /// caret may still be of the one before; set once a visit runs here.
-  var placesInput: () -> Bool = { true }
-  /// Whether the other Mac started the picture of the display asked for, drawn or not, so the focus it tells from now
-  /// is of that display; set once a visit runs here.
-  var startedAsked: () -> Bool = { true }
   /// The newest focus heard while another display was on its way, once the other Mac started it: heard as its first
   /// picture draws.
   var heldFocus: Focus?
@@ -239,12 +225,8 @@ final class PicturePane: NSView {
     picture.isZooming = { [weak self] in
       self?.zooms.phase.isIdle == false
     }
-    picture.onPalette = { [weak self] in
-      self?.openPalette()
-    }
-    input.palette = { [weak self] in
-      self?.openPalette()
-    }
+    picture.onPalette = events.openPalette
+    input.palette = events.openPalette
     followTyping()
     followZoom()
   }
