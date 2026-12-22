@@ -75,13 +75,14 @@ struct MacPagePresenterTests {
     #expect(shown.canOpen == true)
   }
 
-  @Test("an offline Mac's page can't be opened and says how to reach it")
+  @Test("an offline Mac's page can't be opened and says first how to reach it, the Mac faded with no badge")
   func offline() {
     let shown = page(listed("Air", online: false, sharing: nil))
     #expect(!shown.canOpen)
     #expect(shown.isDimmed)
-    #expect(shown.open == MacWords.offlineButton)
-    #expect(shown.note == MacWords.wakeIt)
+    #expect(shown.badge == nil)
+    #expect(shown.line == MacWords.offlineWakeIt)
+    #expect(shown.note == nil)
   }
 
   @Test("a Mac found on the tailnet says so, and one on this network says that")
@@ -144,10 +145,10 @@ struct MacPagePresenterTests {
     let opened = LastOpenedWords.note(byKey, here: .mac, now: now, calendar: facts.calendar)
     let openedThere = LastOpenedWords.note(byAddress, here: .mac, now: now, calendar: facts.calendar)
     #expect(opened != openedThere)
-    #expect(shown.map(\.badge?.tone) == [.waiting, .ended, .ended, nil, .ended, .ready, .ready, .ready])
+    #expect(shown.map(\.badge?.tone) == [.waiting, .ended, nil, nil, .ended, .ready, .ready, .ready])
     #expect(
       shown.map(\.line) == [
-        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.notSharing,
+        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking, MacWords.notSharing,
         MacWords.reachedOverTailscale, MacWords.reachedOverTailscale, MacWords.reachedOverTailscale,
       ]
     )
@@ -160,7 +161,7 @@ struct MacPagePresenterTests {
     #expect(shown.map(\.canOpen) == [true, true, false, true, false, false, true, false])
     #expect(
       shown.map(\.note) == [
-        nil, opened, MacWords.wakeIt, openedThere, MacWords.turnOnSharing("work"), opened, opened, opened,
+        nil, opened, nil, openedThere, MacWords.turnOnSharing("work"), opened, opened, opened,
       ]
     )
     #expect(shown.map(\.dot) == Array(repeating: nil, count: cases.count))

@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A Mac's page in the Mac's card: the Mac drawn large, thin and grey, with its state on its corner, its name with the
-/// pencil that changes it and its icon, how it is reached or where it stands, the button that opens it, a note under
-/// it, when the Mac was last opened and where it is reached, and Forget…, last. An offline Mac's page is faded. iOS
-/// draws its own (``HomeMacPage``).
+/// pencil that changes it and its icon, how it is reached or where it stands, the button that opens it, or looks again
+/// for one that is offline, a note under it, when the Mac was last opened and where it is reached, and Forget…, last.
+/// Of an offline Mac's page only the drawing is faded. iOS draws its own (``HomeMacPage``).
 struct MacPage: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
@@ -43,11 +43,17 @@ struct MacPage: View {
           .foregroundStyle(.secondary)
           .contentTransition(.opacity)
       }
-      Button(page.open) {
-        send(.open(id: page.id))
+      Group {
+        if let look = page.look {
+          MacPageLook(look: look) { send(.lookAgain) }
+        } else {
+          Button(page.open) {
+            send(.open(id: page.id))
+          }
+          .buttonStyle(.capsule(.primary, .page))
+          .disabled(!page.canOpen)
+        }
       }
-      .buttonStyle(.capsule(.primary, .page))
-      .disabled(!page.canOpen)
       .padding(.top, MainLayout.openGap)
       if let note = page.note {
         Text(note)
@@ -64,7 +70,6 @@ struct MacPage: View {
       }
     }
     .multilineTextAlignment(.center)
-    .opacity(page.isDimmed ? MainLayout.dimmed : 1)
     // Where the Mac stands changes in place: its line, its badge and the note under Open.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.line)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.note)

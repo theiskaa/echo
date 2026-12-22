@@ -73,7 +73,7 @@ public enum MainLayout {
   static let pageBadgeOffset = Platform.pick(mac: CGSize(width: -2, height: -6), mobile: CGSize(width: 10, height: -14))
   /// The group of a Mac's facts under Open on its page, as wide as a long address shortened in its middle needs.
   static let pageFactsWidth: CGFloat = 340
-  /// How faded an offline Mac's page is drawn.
+  /// How faded an offline Mac is drawn on its page.
   static let dimmed = 0.5
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs

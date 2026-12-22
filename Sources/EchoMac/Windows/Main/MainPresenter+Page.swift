@@ -37,8 +37,21 @@ extension MainPresenter {
       edit: MacEditorWords.editLook,
       editor: editor
     )
+    page.look = look(for: mac, facts)
     page.forget = forget(mac, facts)
     return (header, .mac(page))
+  }
+
+  // Look Again in Open's place for an offline Mac; none without this Mac's key, as no look can start.
+  private static func look(for mac: ListedMac, _ facts: MainFacts) -> MacPageLookState? {
+    let stands = MacAvailability.of(mac, opening: facts.opening == mac.id, visiting: facts.visiting == mac.id)
+    guard stands == .offline, facts.canLook else {
+      return nil
+    }
+    return MacPageLookState(
+      title: facts.looking ? MacWords.lookingAgain : MacWords.lookAgain,
+      isLooking: facts.looking
+    )
   }
 
   /// Forget… for a Mac opened from here, on its page and in its row's menu, asking with Settings' question and words;

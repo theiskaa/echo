@@ -1,5 +1,5 @@
 /// A Mac's page in the card: the Mac drawn large with its state on its corner, its name, how it is reached, the button
-/// that opens it, a note under it, its facts and Forget….
+/// that opens it or looks for it again, a note under it, its facts and Forget….
 public struct MacPageState: Equatable, Sendable {
   /// Its id, which Open sends.
   public var id: String
@@ -17,7 +17,9 @@ public struct MacPageState: Equatable, Sendable {
   public var open: String
   /// Whether Open can be pressed.
   public var canOpen: Bool
-  /// Whether the page is drawn faded, as an offline Mac's is.
+  /// What stands in Open's place while the Mac can't be opened; nil while Open does.
+  public var look: MacPageLookState?
+  /// Whether the Mac is drawn faded, as an offline one is; its words never are.
   public var isDimmed: Bool
   /// "Last opened today at 20:47", or what opening it does.
   public var note: String?
@@ -40,6 +42,7 @@ public struct MacPageState: Equatable, Sendable {
     dot: PanelMac.Dot? = nil,
     open: String,
     canOpen: Bool,
+    look: MacPageLookState? = nil,
     isDimmed: Bool,
     note: String?,
     edit: String?,
@@ -55,6 +58,7 @@ public struct MacPageState: Equatable, Sendable {
     self.dot = dot
     self.open = open
     self.canOpen = canOpen
+    self.look = look
     self.isDimmed = isDimmed
     self.note = note
     self.edit = edit

@@ -57,16 +57,20 @@
       )
     }
 
+    static let lookAgain = MacPageLookState(title: "Look Again", isLooking: false)
+    static let lookingAgain = MacPageLookState(title: "Looking…", isLooking: true)
+
     static let offlinePage = MacPageState(
       id: "air",
       symbol: "laptopcomputer",
-      badge: ViewerBadge(symbol: "minus", tone: .ended),
+      badge: nil,
       name: "Old MacBook Air",
-      line: "Offline",
+      line: "Offline. Wake it, or check Tailscale on it.",
       open: "Offline",
       canOpen: false,
+      look: lookAgain,
       isDimmed: true,
-      note: "Wake it, or check Tailscale.",
+      note: nil,
       edit: "Edit Name and Icon…",
       facts: MacPageFactsState(
         lastOpened: "Last opened",

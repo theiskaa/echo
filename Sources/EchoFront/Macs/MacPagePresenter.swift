@@ -62,7 +62,7 @@ package enum MacPagePresenter {
     case .otherKey:
       (page.open, page.note) = (row.open, nil)
     case .offline:
-      (page.open, page.note) = (MacWords.offlineButton, MacWords.wakeIt)
+      (page.open, page.note) = (MacWords.offlineButton, nil)
     case .notSharing:
       (page.open, page.note) = (MacWords.notSharingButton, row.hint)
     case .outOfReach, .sharing, .unknown:
@@ -89,21 +89,23 @@ package enum MacPagePresenter {
   }
 
   // The badge on the icon's corner: ready while it can be opened, a caution while it answers with another key, away
-  // while it can't be reached; none while nothing is known.
+  // while it can't be reached; none for one offline, drawn faded, nor while nothing is known.
   private static func badge(_ availability: MacAvailability) -> ViewerBadge? {
     switch availability {
     case .opening, .visiting, .sharing: ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
     case .otherKey: ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting)
-    case .offline, .outOfReach, .notSharing: ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
-    case .unknown: nil
+    case .outOfReach, .notSharing: ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
+    case .offline, .unknown: nil
     }
   }
 
-  // The line under the name: how the Mac is reached while it can be opened, else what its row says.
+  // The line under the name: how the Mac is reached while it can be opened, what helps while it is offline, else what
+  // its row says.
   private static func line(_ availability: MacAvailability, row: PanelMac, route: String?) -> String? {
     switch availability {
     case .opening, .visiting, .sharing: route
-    case .otherKey, .offline, .outOfReach, .notSharing, .unknown: row.detail
+    case .offline: MacWords.offlineWakeIt
+    case .otherKey, .outOfReach, .notSharing, .unknown: row.detail
     }
   }
 

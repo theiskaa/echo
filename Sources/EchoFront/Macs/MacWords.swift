@@ -41,9 +41,9 @@ package enum MacWords {
     localized: "Not Sharing",
     comment: "A Mac's page: Open, for a Mac that isn't shared"
   )
-  package static let wakeIt = String(
-    localized: "Wake it, or check Tailscale.",
-    comment: "A Mac's page: under Open, for a Mac offline"
+  package static let offlineWakeIt = String(
+    localized: "Offline. Wake it, or check Tailscale on it.",
+    comment: "A Mac's page: under its name, for a Mac offline; Look Again is under it"
   )
   package static let openedYesterday = String(
     localized: "Last opened yesterday",
@@ -68,6 +68,10 @@ package enum MacWords {
   )
   package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
+  package static let lookingAgain = String(
+    localized: "Looking…",
+    comment: "A Mac's page: in Look Again's place, while a look is under way"
+  )
 
   package static let forget = String(localized: "Forget", comment: "Forgets a Mac, after asking")
   package static let forgetAsking = String(

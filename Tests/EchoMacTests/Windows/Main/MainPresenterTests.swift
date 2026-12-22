@@ -49,6 +49,7 @@ struct MainPresenterTests {
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
     looking: Bool = false,
+    canLook: Bool = true,
     opening: String? = nil,
     visiting: String? = nil,
     visit: VisitShown? = nil,
@@ -64,6 +65,7 @@ struct MainPresenterTests {
       host: host,
       permissions: permissions,
       looking: looking,
+      canLook: canLook,
       opening: opening,
       visiting: visiting,
       visit: visit,
@@ -81,6 +83,7 @@ struct MainPresenterTests {
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
     looking: Bool = false,
+    canLook: Bool = true,
     opening: String? = nil,
     visiting: String? = nil,
     visit: VisitShown? = nil,
@@ -107,7 +110,7 @@ struct MainPresenterTests {
       name: looks.thisDevice.shownName(own: "MacBook Pro"),
       icon: looks.thisDevice.shownIcon(own: "MacBook Pro"),
       looks: looks,
-      canLook: true,
+      canLook: canLook,
       looking: looking,
       permissions: permissions,
       opening: opening,
@@ -179,6 +182,18 @@ struct MainPresenterTests {
     #expect(page(shown)?.canOpen == true)
     #expect(shown.header.status == MacWords.openHere)
     #expect(shown.header.dot == .acting)
+  }
+
+  @Test("an offline Mac's page looks again in Open's place, which waits while a look runs, and is gone with no key")
+  func offline() {
+    var air = listed("Air")
+    (air.online, air.sharing) = (false, nil)
+    let rest = page(state(macs: [air]))
+    #expect(rest?.look == MacPageLookState(title: MacWords.lookAgain, isLooking: false))
+    #expect(page(state(macs: [air], looking: true))?.look?.isLooking == true)
+    #expect(page(state(macs: [air], canLook: false))?.look == nil)
+    #expect(page(state(macs: [air], opening: "Air"))?.look == nil)
+    #expect(page(state(macs: [listed("Office")]))?.look == nil)
   }
 
   @Test("while another Mac is open here, a Mac's page says Switch, as its row does")
