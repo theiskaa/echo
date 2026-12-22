@@ -110,6 +110,9 @@ enum Typography {
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
   /// The symbol of Add a Mac, floating at the foot of the home on iOS (``HomeAddButton``).
   static let homeAdd = Font.title.weight(.medium)
+  /// The symbol on one of the home's own round buttons in the bar, as large as the system draws the gear on the
+  /// bar's own round button there (measured on iOS 27.2 at the default text size), a size over ``barGlyph``.
+  static let homeBar = Font.title3.weight(.medium)
   /// The ✕ in the round button that closes a sheet on iOS: its button keeps its size, so it does too.
   static let sheetClose = Font.system(size: 17, weight: .medium)
   /// The name on the card of the Mac opened last.

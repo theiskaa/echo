@@ -37,6 +37,22 @@ struct HomeLayoutTests {
     #expect(HomeLayout.lockupInset(column: 0, place: 16 + HomeLayout.cardInset) == 0)
   }
 
+  @Test("the home's own buttons in the bar end where the list's column does, however far in, never past the room")
+  func barInset() {
+    #expect(HomeLayout.barInset(column: 796, place: 836, room: 78) == 40)
+    #expect(HomeLayout.barInset(column: 737, place: 836, room: 137) == 99)
+    #expect(HomeLayout.barInset(column: 737, place: 730, room: 137) == 0)
+    #expect(HomeLayout.barInset(column: 737, place: 900, room: 137) == 137)
+  }
+
+  @Test("the bar keeps the buttons the room from the column's end to the window's, none until both are measured")
+  func barRoom() {
+    #expect(HomeLayout.barRoom(column: 737, window: 874) == 137)
+    #expect(HomeLayout.barRoom(column: 0, window: 874) == 0)
+    #expect(HomeLayout.barRoom(column: 386, window: 0) == 0)
+    #expect(HomeLayout.barRoom(column: 880, window: 874) == 0)
+  }
+
   @Test("add a Mac stands the list's inset in from the trailing side with nothing reserved near it")
   func addTrailing() {
     let room = CGSize(width: 400, height: 800)

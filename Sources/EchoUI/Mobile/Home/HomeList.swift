@@ -6,14 +6,16 @@ import SwiftUI
 /// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
 /// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
 /// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot. In a
-/// wide list the card takes the leading half and the other Macs the trailing half. A tap on a row does what its end
-/// shows, at any width, and a paired Mac's info button shows its page. One column wide the rows share a card and the
-/// home stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn
-/// chosen while its page shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a
-/// row or card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon,
-/// Details shows its page, and Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling
-/// the list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and
-/// as it goes: while the list is, and the card is scrolled into it.
+/// low room one column wide, as on a phone held sideways, the scan button stands in the bar beside Settings instead,
+/// where it is over no Mac, and the two end where the cards do. In a wide list the card takes the leading half and the
+/// other Macs the trailing half. A tap on a row does what its end shows, at any width, and a paired Mac's info button
+/// shows its page. One column wide the rows share a card and the home stands on the ground of a page of lists; with
+/// room for the list and the page each row stands alone, drawn chosen while its page shows beside. A paired Mac's row
+/// or card, held, and the card's menu button open its menu, a row or card lifting into it in its own rounded shape:
+/// Rename… opens the Mac's own editor of its name and icon, Details shows its page, and Forget asks first, as on its
+/// page; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs again. It says whether
+/// the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and the card is scrolled
+/// into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -27,6 +29,7 @@ struct HomeList<Live: View>: View {
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
   // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
@@ -39,6 +42,9 @@ struct HomeList<Live: View>: View {
   // Where the list's column and the bar's place for the lockup start across the window.
   @State private var columnLeading: CGFloat = 0
   @State private var lockupLeading: CGFloat = 0
+  // Where the list's column and the window end across the window.
+  @State private var columnTrailing: CGFloat = 0
+  @State private var windowTrailing: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -74,7 +80,7 @@ struct HomeList<Live: View>: View {
           if !beside(in: room.size), besideActions(in: room.size) == nil {
             nearby
           }
-          if let add = home.add, !home.addLabelled, !addFloats {
+          if let add = home.add, !home.addLabelled, addEndsList {
             addButton(add)
               .frame(maxWidth: .infinity, alignment: .trailing)
           }
@@ -84,6 +90,11 @@ struct HomeList<Live: View>: View {
           proxy.frame(in: .global).minX
         } action: { leading in
           columnLeading = leading
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.frame(in: .global).maxX
+        } action: { trailing in
+          columnTrailing = trailing
         }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
@@ -107,6 +118,11 @@ struct HomeList<Live: View>: View {
           }
       }
     }
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.frame(in: .global).maxX + proxy.safeAreaInsets.trailing
+    } action: { trailing in
+      windowTrailing = trailing
+    }
     .background {
       if oneColumn {
         Colors.listGround
@@ -126,8 +142,41 @@ struct HomeList<Live: View>: View {
       ToolbarItem(placement: .principal) {
         lockup
       }
-      ToolbarItem(placement: .primaryAction) {
-        Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
+      // In a low room the bar's trailing end is the home's own: the scan button beside Settings, each a round button of
+      // its own, the two ending where the list's column does. Elsewhere Settings is the bar's own button.
+      if addInBar {
+        ToolbarItem(placement: .primaryAction) {
+          HStack(spacing: HomeLayout.barGap) {
+            if let add = home.add, !home.addLabelled {
+              HomeBarButton {
+                send(add.event)
+              } label: {
+                HomeAddLabel(add: add)
+              }
+            }
+            HomeBarButton {
+              send(.openSettings)
+            } label: {
+              Label(home.settings, systemImage: Self.settingsSymbol)
+                .labelStyle(.iconOnly)
+            }
+          }
+          // Drawn further in and never laid out there: an inset that moved the bar's place would move what it is
+          // measured from.
+          .visualEffect { [columnTrailing, barRoom] buttons, place in
+            let end = place.frame(in: .global).maxX
+            return
+              buttons
+              .offset(x: -HomeLayout.barInset(column: columnTrailing, place: end, room: barRoom))
+          }
+          // The room they are drawn into, so they take a touch there.
+          .padding(.leading, barRoom)
+        }
+        .sharedBackgroundVisibility(.hidden)
+      } else {
+        ToolbarItem(placement: .primaryAction) {
+          Button(home.settings, systemImage: Self.settingsSymbol) { send(.openSettings) }
+        }
       }
     }
   }
@@ -235,10 +284,25 @@ struct HomeList<Live: View>: View {
       ? .zero : max(addSide + HomeLayout.addLift, footHeight) + HomeLayout.addGap
   }
 
+  // Whether the scan button stands in the bar, beside Settings: in a low room one column wide, as on a phone held
+  // sideways, where floating it would stand over the Macs.
+  private var addInBar: Bool {
+    oneColumn && verticalSizeClass == .compact
+  }
+
+  // From where the list's column ends to where the window does, which the bar's place for the home's buttons ends in.
+  private var barRoom: CGFloat {
+    HomeLayout.barRoom(column: columnTrailing, window: windowTrailing)
+  }
+
   // Whether the round button floats at the foot of the list's room. Where text is at an accessibility size it stands at
   // the list's end instead: the list then outgrows its room, and floating it would stand over the rows.
   private var addFloats: Bool {
-    !textSize.isAccessibilitySize
+    !addInBar && !textSize.isAccessibilitySize
+  }
+
+  private var addEndsList: Bool {
+    !addInBar && textSize.isAccessibilitySize
   }
 
   // What there is to do with no Mac; the way to the page for adding one only where that page isn't beside the list.
@@ -336,6 +400,10 @@ struct HomeList<Live: View>: View {
 
   private static var forgetSymbol: String {
     "trash"
+  }
+
+  private static var settingsSymbol: String {
+    "gearshape"
   }
 
   // The open Mac's card coming in from a little above as it fades in; with Reduce Motion it only fades.

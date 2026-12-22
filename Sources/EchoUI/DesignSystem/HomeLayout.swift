@@ -150,6 +150,38 @@ enum HomeLayout {
     max(.zero, column + cardInset - place)
   }
 
+  /// The home's own round buttons in the bar, where a low room puts the scan button beside Settings: the side of
+  /// what each holds, which the system's glass stands 7 pt around, so it is as large as the bar's own 44 pt button
+  /// (measured on iOS 27.2); how far apart they stand, as the bar stands two of its own; and the text size they keep,
+  /// as the bar's own buttons keep theirs.
+  static let barButton: CGFloat = 30
+  static let barGap = Spacing.m
+  static let barText = DynamicTypeSize.large
+
+  /// The room the home's own buttons in the bar may be drawn in from the end of their place: from where the list's
+  /// column ends to where the window does, which the bar's place ends within. The bar keeps that much before them, so
+  /// they take a touch wherever they are drawn.
+  ///
+  /// - Parameters:
+  ///   - column: Where the list's column ends across the window.
+  ///   - window: Where the window ends.
+  /// - Returns: The room's width; none until the column is measured, and where it ends past the window.
+  static func barRoom(column: CGFloat, window: CGFloat) -> CGFloat {
+    column > .zero ? max(.zero, window - column) : .zero
+  }
+
+  /// How far the home's own buttons are drawn in from the end of their place in the bar, so they end where the list's
+  /// column does: on a phone held sideways the column stands centred, far in from the bar's trailing side.
+  ///
+  /// - Parameters:
+  ///   - column: Where the list's column ends across the window.
+  ///   - place: Where the bar's place for the buttons ends across the window.
+  ///   - room: How wide the room they may be drawn in is (``barRoom(column:window:)``).
+  /// - Returns: The inset: none where the place ends before the column does, and never more than the room.
+  static func barInset(column: CGFloat, place: CGFloat, room: CGFloat) -> CGFloat {
+    min(room, max(.zero, place - column))
+  }
+
   /// How far Add a Mac stands in from the trailing side of the list's room: the list's inset, or further, so it keeps
   /// ``reservedGap`` clear of each place the display reserves, as the fold of a device partly open, that its place at
   /// the room's foot would come near.
