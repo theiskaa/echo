@@ -9,15 +9,15 @@ enum SetupWords {
   static let title = String(localized: "Welcome to Echo", comment: "Setup: title")
   static let othersControl = String(
     localized: "So your other devices can click and type here.",
-    comment: "Setup, under Accessibility while it is off: what it is for"
+    comment: "Setup and the permission guide, under Accessibility while it is off: what it is for"
   )
   static let othersSee = String(
     localized: "So your other devices can see this screen.",
-    comment: "Setup, under Screen Recording while it is off: what it is for"
+    comment: "Setup and the permission guide, under Screen Recording while it is off: what it is for"
   )
   static let shortcutsGo = String(
     localized: "So ⌘Space and ⌘Tab go to your other Macs.",
-    comment: "Setup: what Accessibility is for on a Mac that isn't shared"
+    comment: "Setup and the permission guide: what Accessibility is for on a Mac that isn't shared"
   )
   static let thisMac = String(localized: "This Mac", comment: "Setup: group")
   static let shareDetail = String(

@@ -67,16 +67,12 @@ enum SetupPresenter {
 
   // Asked for and still off, a step says what to do in System Settings; the rarer fix is in the guide Allow… opens.
   private static func step(_ permission: Permission, asked: Bool, _ facts: SetupFacts) -> SetupStepState {
-    let (reason, off): (String, String) =
-      switch permission {
-      case .screenRecording: (SetupWords.othersSee, SettingsWords.offReopen)
-      case .accessibility: (facts.sharing ? SetupWords.othersControl : SetupWords.shortcutsGo, SettingsWords.off)
-      }
+    let off = permission == .screenRecording ? SettingsWords.offReopen : SettingsWords.off
     return SetupStepState(
       id: permission.rawValue,
       symbol: symbol(permission),
       title: SetupWords.allow(name(permission, on: facts.macOS)),
-      detail: asked ? off : reason
+      detail: asked ? off : permission.reason(sharing: facts.sharing)
     )
   }
 

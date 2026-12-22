@@ -41,6 +41,18 @@ enum Permission: String, CaseIterable, Codable {
     return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
   }
 
+  /// What it is for, in a line: what the other devices do with it here, or on a Mac that isn't shared, where this
+  /// one's shortcuts go.
+  ///
+  /// - Parameter sharing: Whether this Mac is shared.
+  /// - Returns: The line.
+  func reason(sharing: Bool) -> String {
+    switch self {
+    case .screenRecording: SetupWords.othersSee
+    case .accessibility: sharing ? SetupWords.othersControl : SetupWords.shortcutsGo
+    }
+  }
+
   /// Its name as System Settings shows it on a version of macOS.
   func title(on macOS: OperatingSystemVersion) -> String {
     switch self {

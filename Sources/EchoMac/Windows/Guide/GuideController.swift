@@ -5,8 +5,9 @@ import SwiftUI
 
 /// The permission guide: a card beside System Settings that shows how to allow Echo, one permission at a time,
 /// Accessibility first. It opens the permission's list, follows what Echo can see (a drag that landed, macOS's notice,
-/// the permission on), moves on once one is on, and keeps a mark so a guide cut short by Quit & Reopen picks up
-/// again. It never asks macOS itself and never touches System Settings: the person allows Echo there.
+/// the permission on) and what the person says of the list, moves on once one is on, and keeps a mark so a guide cut
+/// short by Quit & Reopen picks up again. It never asks macOS itself and never touches System Settings: the person
+/// allows Echo there.
 final class GuideController {
   private let echo: EchoController
   private let permissions: PermissionWatch
@@ -126,6 +127,7 @@ final class GuideController {
       progress: progress,
       needed: origin.needs(sharing: echo.sharing),
       states: permissions.states,
+      sharing: echo.sharing,
       macOS: configuration.macOS,
       translocated: configuration.isTranslocated,
       reopening: echo.reopening
@@ -178,6 +180,14 @@ final class GuideController {
     changed(to: next)
   }
 
+  private func saidListed() {
+    guard var next = progress else {
+      return
+    }
+    next.saidListed()
+    changed(to: next)
+  }
+
   private func changed(to next: GuideProgress) {
     guard let before = progress else {
       return
@@ -190,17 +200,24 @@ final class GuideController {
       dock.restartGhost()
     }
     draw()
+    if next.stale, !before.stale {
+      announce(GuideWords.staleTitle)
+    }
     if next.done, !before.done {
       turnedOn()
     }
+  }
+
+  private func announce(_ text: String) {
+    AccessibilityNotification.Announcement(text)
+      .post()
   }
 
   // Once on: VoiceOver hears it, the tick shows a moment, then the next permission still off, or the window the
   // guide came from.
   private func turnedOn() {
     if case .on(let text) = state.status {
-      AccessibilityNotification.Announcement(text)
-        .post()
+      announce(text)
     }
     moving?.cancel()
     // Unstructured: the tick's moment, owned by the guide and cancelled as it closes or guides another permission.
@@ -240,6 +257,7 @@ final class GuideController {
       permission: progress.permission,
       origin: origin,
       dropped: progress.dropped,
+      stale: progress.stale,
       at: clock.now()
     )
   }
@@ -264,6 +282,8 @@ final class GuideController {
     switch event {
     case .close:
       close()
+    case .alreadyListed:
+      saidListed()
     case .reopen:
       reopen()
     case .showInFinder:
@@ -302,6 +322,7 @@ final class GuideController {
     progress: GuideProgress(permission: .accessibility),
     needed: [],
     states: [:],
+    sharing: false,
     macOS: OperatingSystemVersion(majorVersion: 0, minorVersion: 0, patchVersion: 0),
     translocated: false,
     reopening: false

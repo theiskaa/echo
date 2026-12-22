@@ -63,6 +63,7 @@ struct PreferencesTests {
       permission: .screenRecording,
       origin: .setup,
       dropped: true,
+      stale: true,
       at: Date(timeIntervalSinceReferenceDate: 1000)
     )
     let first = Preferences(defaults)

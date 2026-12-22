@@ -10,53 +10,59 @@ public struct GuideState: Equatable, Sendable {
     case reopening(String)
   }
 
-  /// Which permission, and where it sits among those this place needs: "1 of 2 · Accessibility".
-  public var label: String
-  /// What to do, such as "Drag Echo into the list"; nil when Echo must be moved first.
-  public var title: String?
-  /// Why the steps changed, such as an old entry left behind; nil for none.
-  public var line: String?
-  /// The line under the icon to drag; nil hides the icon.
-  public var wellCaption: String?
-  /// The checklist.
+  /// Where the permission sits among those this place needs: "1 of 2"; nil for one alone.
+  public var label: String?
+  /// "Turn on Accessibility", or what stands in the way: an old entry, or Echo outside Applications.
+  public var title: String
+  /// What the permission is for, or more on what stands in the way.
+  public var line: String
+  /// The checklist; none while Echo must be moved first.
   public var steps: [GuideStep]
-  /// The rarer fix, quietly under the steps; nil for none.
-  public var hint: String?
+  /// "Echo is already in the list?", which shows the steps for an old entry; nil while they show, and once Echo is
+  /// listed as it should be.
+  public var listed: String?
   /// Where it stands.
   public var status: Status
   /// "Reopen", for when the person chose Later in macOS's sheet; nil hides it.
   public var reopen: String?
   /// "Close".
   public var close: String
-  /// What to do first when Echo isn't in Applications; nil when it is.
-  public var moveFirst: GuideMove?
+  /// "Show in Finder", while Echo isn't in Applications and must be moved there first; nil when it is.
+  public var showInFinder: String?
   /// Whether the ghost may show the way into the list.
   public var showsGhost: Bool
 
   /// Creates the guide.
   public init(
-    label: String,
-    title: String?,
-    line: String? = nil,
-    wellCaption: String?,
+    label: String?,
+    title: String,
+    line: String,
     steps: [GuideStep],
-    hint: String?,
+    listed: String? = nil,
     status: Status,
     reopen: String? = nil,
     close: String,
-    moveFirst: GuideMove? = nil,
+    showInFinder: String? = nil,
     showsGhost: Bool
   ) {
     self.label = label
     self.title = title
     self.line = line
-    self.wellCaption = wellCaption
     self.steps = steps
-    self.hint = hint
+    self.listed = listed
     self.status = status
     self.reopen = reopen
     self.close = close
-    self.moveFirst = moveFirst
+    self.showInFinder = showInFinder
     self.showsGhost = showsGhost
+  }
+
+  /// Whether the guide waits for the person, so what they say of the list counts.
+  public var isWaiting: Bool {
+    if case .waiting = status {
+      true
+    } else {
+      false
+    }
   }
 }

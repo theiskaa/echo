@@ -2,6 +2,8 @@
 public enum GuideEvent: Equatable, Sendable {
   /// Closes the guide; the rows go on saying what's left.
   case close
+  /// Says Echo is in the list already, for the steps that take an old entry out.
+  case alreadyListed
   /// Reopens Echo, for when the person chose Later in macOS's Quit & Reopen.
   case reopen
   /// Shows Echo in Finder, so it can be moved to Applications.

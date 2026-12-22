@@ -32,6 +32,8 @@ struct GuideMark: Codable, Equatable {
   var origin: Origin
   /// Whether a drag of Echo landed in System Settings.
   var dropped: Bool
+  /// Whether Echo's entry in the list was an old one, still to be removed.
+  var stale = false
   /// When it was written.
   var at: Date
 
