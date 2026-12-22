@@ -176,6 +176,7 @@ struct HostServiceTests {
     screen: FakeScreen? = nil,
     screens: Recorder<FakeScreen>? = nil,
     sounding: Sounding = .none,
+    locks: AsyncStream<ScreenLock> = AsyncStream { $0.finish() },
     tailnet: Tailnet? = nil,
     full: Ending = Ending(),
     keeping: ListKeeping = .unsaved(),
@@ -210,7 +211,7 @@ struct HostServiceTests {
           return hands.posting
         },
         landing: { .refusing },
-        locks: { AsyncStream { $0.finish() } },
+        locks: { locks },
         sounding: sounding
       ),
       listen: listen,

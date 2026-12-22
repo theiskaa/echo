@@ -37,6 +37,8 @@ extension HostService {
     let revocations: Int
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
+    // How this Mac's screen stands from the moment it was seated.
+    let locks: AsyncStream<ScreenLock>
     let ended: AsyncStream<Closing>
     // Whether it may hear this Mac.
     let soundGrant: SoundGrant
@@ -185,6 +187,8 @@ extension HostService {
   // session reach it from then on.
   private func seat(_ guest: Guest, control chosen: Bool, posting: Posting) async -> Seat? {
     let link = guest.link
+    let locks = machine.locks()
+    let lock = await locks.first { _ in true }
     // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, and
     // may control only if the list still says so, as Forget or a change may have come since. A Forget here since it
     // said hello turns it away, whatever the list says by now.
@@ -239,7 +243,7 @@ extension HostService {
       unlockGrant: unlockGrant,
       done: done
     )
-    // Said at once, so no one hears of the viewer before what it may do.
+    // Said at once, so no one hears of the viewer before what it may do, or before whether anyone here can see it.
     var seated = state
     seated.viewer = guest.viewer.name
     seated.viewerDevice = guest.viewer.device
@@ -247,6 +251,7 @@ extension HostService {
     seated.viewerMayControl = control
     seated.askingToHear = nil
     seated.viewerHears = false
+    seated.lock = lock ?? .unlocked
     state = seated
     return Seat(
       number: guest.number,
@@ -258,6 +263,7 @@ extension HostService {
       asksBefore: tailnetAsks,
       revocations: guest.revocations,
       posting: posting,
+      locks: locks,
       ended: ended,
       soundGrant: soundGrant,
       unlockGrant: unlockGrant,
@@ -291,6 +297,7 @@ extension HostService {
       files: HostSession.Files(landing: machine.landing(), drops: drops, fetches: fetches, source: .disk)
     )
     session.device = seat.device
+    async let _: Void = follow(seat.locks, seat.number)
     do throws(LinkError) {
       try await session.run()
     } catch {

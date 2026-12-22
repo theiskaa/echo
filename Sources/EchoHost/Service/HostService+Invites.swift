@@ -53,7 +53,7 @@ extension HostService {
     let locks = machine.locks()
     // Unstructured: watches the lock while invites may be good; cancelled as they end.
     lockWatch = Task { [weak self] in
-      for await locked in locks where locked {
+      for await lock in locks where lock.isLocked {
         await self?.endInvites()
       }
     }
