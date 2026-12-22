@@ -38,6 +38,9 @@ public enum SettingsLayout {
   /// The page's one column: its widest, and its inset, the same from every side. On the Mac it fills the card.
   static let column: CGFloat = 624
   static let columnInset = Spacing.xl
+  /// The most the line at the foot of Settings on iOS takes across, so its sentences stand in two lines of like
+  /// length under the app's name on an iPhone, and never run the width of an iPad's sheet.
+  static let footWidth: CGFloat = 260
   /// Where the words of a page start inside its column: its first line, its groups' labels and its rows' tiles.
   static let wordsInset: CGFloat = 10
   /// Between the line saying what a section is for and the page's first part, a little less than between its parts,

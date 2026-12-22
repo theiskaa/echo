@@ -116,6 +116,6 @@ enum Typography {
   static let cardName = Font.title2.bold()
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
-  /// The app's name in About; on iOS a text style, so it grows with the person's text size.
-  static let aboutTitle = Platform.pick(mac: Font.system(size: 20, weight: .bold), mobile: Font.title2.bold())
+  /// The app's name in the Mac's About.
+  static let aboutTitle = Font.system(size: 20, weight: .bold)
 }

@@ -28,7 +28,7 @@ public enum SettingsEvent: Equatable, Sendable {
   case letHear(String, Bool)
   /// Whether a remembered Mac may unlock this one from its lock screen, by its row's id.
   case letUnlock(String, Bool)
-  /// A switch on the Picture page turned on or off.
+  /// A switch of how a Mac's picture shows turned on or off.
   case picture(PictureEvent)
   /// Turns checking for updates by itself on or off.
   case checksForUpdates(Bool)

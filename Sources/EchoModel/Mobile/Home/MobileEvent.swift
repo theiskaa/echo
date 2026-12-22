@@ -108,7 +108,7 @@ public enum MobileEvent: Equatable, Sendable {
   case openSaving
   /// Closes that card.
   case closeSaving
-  /// Whether Echo saves energy in Low Power Mode and Low Data Mode, from that card's switch or Settings › Picture's.
+  /// Whether Echo saves energy in Low Power Mode and Low Data Mode, from that card's switch.
   case saveEnergy(Bool)
   /// What the person does on the keys row.
   case keys(KeyRowEvent)

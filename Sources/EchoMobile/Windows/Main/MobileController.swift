@@ -88,7 +88,7 @@ final class MobileController {
   @ObservationIgnored private let haptics: Haptics
   // Opens Echo's page in the system's Settings.
   @ObservationIgnored private let openSettings: @MainActor @Sendable () -> Void
-  // The app's version and build, which Settings › About shows.
+  // The app's version and build, which Settings shows at its foot.
   @ObservationIgnored private let version: (number: String, build: String)
   // Follows keyboards being attached and going, for as long as the window lives.
   @ObservationIgnored private var keyboards: Task<Void, Never>?
@@ -344,7 +344,6 @@ final class MobileController {
             picks: preferences.pointing,
             saveEnergy: preferences.saveEnergy,
             sentFiles: preferences.sentFiles,
-            sleepsSooner: kind.quiet.sleepsSoonerInLowPowerMode,
             path: settings.path,
             version: version,
             here: kind.here,

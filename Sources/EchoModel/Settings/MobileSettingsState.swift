@@ -1,5 +1,6 @@
-/// Settings on iOS: a first page with this device's name and a row for each section, where it stands at its end, in
-/// groups; each section's page; and the pages open over the first.
+/// Settings on iOS: a first page with this device's name, a row for each section, where it stands at its end, Save
+/// Energy's switch, and the app's name, version and a line on it at the foot; each section's page; and the pages open
+/// over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
   public var title: String
@@ -16,16 +17,20 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var device: DeviceNameState
   /// Macs: the paired Macs, each with a page of its own, and the way to add one.
   public var macs: MobileMacsSettingsState
-  /// Picture: Save Energy.
-  public var picture: PicturePageState
+  /// Save Energy's switch, on the first page.
+  public var saveEnergy: SwitchRowState
+  /// Under it, what it does: "Fewer pictures a second in Low Power Mode and Low Data Mode."
+  public var saveEnergyNote: String
   /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
   /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
   public var touch: MobileTouchSettingsState
   /// The gestures on the Mac's picture, from Touch.
   public var gestures: GestureListState
-  /// About: the app's name and version.
-  public var about: AboutPageState
+  /// At the first page's foot, the app's name and version: "Echo 0.1.0 (1)".
+  public var aboutTitle: String
+  /// Under them: "Your Mac's screen comes straight to you. No account, no servers."
+  public var aboutNote: String
 
   /// Creates Settings.
   public init(
@@ -36,11 +41,13 @@ public struct MobileSettingsState: Equatable, Sendable {
     sections: [[SettingsSectionRow]],
     device: DeviceNameState,
     macs: MobileMacsSettingsState,
-    picture: PicturePageState,
+    saveEnergy: SwitchRowState,
+    saveEnergyNote: String,
     keyboard: MobileKeyboardSettingsState,
     touch: MobileTouchSettingsState,
     gestures: GestureListState,
-    about: AboutPageState
+    aboutTitle: String,
+    aboutNote: String
   ) {
     self.title = title
     self.close = close
@@ -49,11 +56,13 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.sections = sections
     self.device = device
     self.macs = macs
-    self.picture = picture
+    self.saveEnergy = saveEnergy
+    self.saveEnergyNote = saveEnergyNote
     self.keyboard = keyboard
     self.touch = touch
     self.gestures = gestures
-    self.about = about
+    self.aboutTitle = aboutTitle
+    self.aboutNote = aboutNote
   }
 
   /// A section's name, as its row on the first page says it, which its page's bar shows.

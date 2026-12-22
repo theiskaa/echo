@@ -161,16 +161,16 @@ struct MobileSampleTests {
     #expect(leaf.state.savingCard == nil)
   }
 
-  @Test("the card's switch turns saving energy on and off on the card, and Settings' on the page in Settings")
+  @Test("the card's switch turns saving energy on and off on the card, and Settings' on its first page")
   func saveEnergy() throws {
     var card = try sample("saving-card-low-power")
     let onCard = try #require(card.state.savingCard?.saveEnergy)
     card.answer(.saveEnergy(!onCard.isOn))
     #expect(card.state.savingCard?.saveEnergy?.isOn == !onCard.isOn)
-    var settings = try sample("settings-picture")
-    let onPage = try #require(settings.state.settings?.picture.saveEnergy)
-    settings.answer(.saveEnergy(!onPage.isOn))
-    #expect(settings.state.settings?.picture.saveEnergy?.isOn == !onPage.isOn)
+    var settings = try sample("settings")
+    let onPage = try #require(settings.state.settings?.saveEnergy)
+    settings.answer(.settings(.picture(.saveEnergy(!onPage.isOn))))
+    #expect(settings.state.settings?.saveEnergy.isOn == !onPage.isOn)
   }
 
   @Test("the paste tip's button takes the tip away and leaves the keys row")

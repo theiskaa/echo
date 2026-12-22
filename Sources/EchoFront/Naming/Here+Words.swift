@@ -20,15 +20,6 @@ extension Here {
     }
   }
 
-  /// The kind of device alone: "Mac", "iPad" or "iPhone".
-  package var kind: String {
-    switch self {
-    case .mac: String(localized: "Mac", comment: "The kind of device a Mac is, inside a sentence")
-    case .iPad: String(localized: "iPad", comment: "The kind of device an iPad is, inside a sentence")
-    case .iPhone: String(localized: "iPhone", comment: "The kind of device an iPhone is, inside a sentence")
-    }
-  }
-
   /// The device's system, by Apple's name for it: "macOS", "iPadOS" or "iOS".
   package var system: String {
     switch self {
@@ -38,8 +29,8 @@ extension Here {
     }
   }
 
-  /// The device a sentence names when only a device held in the hand says it, as of scanning a code or of saving
-  /// energy: itself, and for a Mac, which never says one, an iPad.
+  /// The device a sentence names when only a device held in the hand says it, as of scanning a code: itself, and for
+  /// a Mac, which never says one, an iPad.
   package var inHand: Here {
     switch self {
     case .mac: .iPad

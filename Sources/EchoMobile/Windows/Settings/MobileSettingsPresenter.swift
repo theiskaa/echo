@@ -3,20 +3,18 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// Settings on iOS, organised as iOS's own: this device's card at the top of the first page, the Mac's own, with Edit…
-/// and the editor of its name while that is open; the first page's rows in their groups, each with where its section
-/// stands; Macs, the paired Macs, each with a page of its own, where the Mac's
-/// editor changes its name and icon, with how fingers point on it and Forget, and where files sent or pasted go on
-/// every Mac (``sentFilesMenu(_:)``); Picture
-/// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard
-/// (``keyboard(_:shortcut:here:menuBar:)``), with the control shortcut drawn as the Mac's Settings draws it;
-/// Touch (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
-/// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
-/// which goes with any page over it. Esc closes Settings unless the control shortcut is being recorded or a Mac's name
-/// changed, which Esc ends instead. Pure.
+/// Settings on iOS, organised as iOS's own: this device's name at the top of the first page, changed where it stands;
+/// the first page's rows, each with where its section stands; Save Energy's switch with what it does under it; and
+/// the app's name, version and a line on it at the foot. Macs, the paired Macs, each with a page of its own, where the
+/// Mac's editor changes its name and icon, with how fingers point on it and Forget, and where files sent or pasted go
+/// on every Mac (``sentFilesMenu(_:)``); Keyboard (``keyboard(_:shortcut:menuBar:)``), with the control shortcut drawn
+/// as the Mac's Settings draws it; and Touch (``touch(_:)``), how fingers point on a Mac with no pick, and the
+/// gestures. The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no
+/// longer paired, which goes with any page over it. Esc closes Settings unless the control shortcut is being recorded
+/// or a name changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The first page's sections, in their groups, in order.
-  static let groups: [[SettingsSection]] = [[.macs], [.picture, .keyboard, .touch], [.about]]
+  static let groups: [[SettingsSection]] = [[.macs, .keyboard, .touch]]
 
   /// Settings.
   ///
@@ -34,7 +32,6 @@ enum MobileSettingsPresenter {
   ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
   ///   - sentFiles: Where files sent or pasted go on every Mac, as the person chose.
-  ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
   ///   - here: The device, which Settings' words name, and whose system a refused shortcut names.
@@ -54,7 +51,6 @@ enum MobileSettingsPresenter {
     picks: [String: TouchMode],
     saveEnergy: Bool,
     sentFiles: SentFiles = .place,
-    sleepsSooner: Bool,
     path: [MobileSettingsPage],
     version: (number: String, build: String),
     here: Here,
@@ -76,14 +72,7 @@ enum MobileSettingsPresenter {
       path: shown(path, paired: macs),
       sections: groups.map { group in
         group.map { section in
-          row(
-            section,
-            paired: macs.count,
-            keys: keys.keyboard.shortcut,
-            pointing: pointing,
-            saveEnergy: saveEnergy,
-            version: version.number
-          )
+          row(section, paired: macs.count, pointing: pointing)
         }
       },
       device: device(looks.thisDevice, ownName: ownName, editing: editing, here: here),
@@ -105,16 +94,18 @@ enum MobileSettingsPresenter {
         sentFiles: sentFilesMenu(sentFiles),
         sentFilesFootnote: MobileSettingsWords.sentFilesFootnote
       ),
-      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
+      saveEnergy: SwitchRowState(
+        title: SettingLabelWords.saveEnergy,
+        detail: nil,
+        isOn: saveEnergy,
+        symbol: SettingsRowSymbols.saveEnergy
+      ),
+      saveEnergyNote: MobileSettingsWords.saveEnergyNote,
       keyboard: keyboard(keys, shortcut: shortcut, menuBar: menuBar),
       touch: touch(pointing, tracking: tracking, leftHanded: leftHanded, dragLock: dragLock, here: here),
       gestures: GestureListPresenter.state(keys.keyboard, inUse: pointing ?? .trackpad, here: here),
-      about: AboutPageState(
-        name: MobileSettingsWords.appName,
-        version: AboutWords.version(version.number, version.build),
-        note: AboutWords.note,
-        checksForUpdates: nil
-      )
+      aboutTitle: MobileSettingsWords.aboutTitle(version.number, version.build),
+      aboutNote: MobileSettingsWords.aboutNote
     )
   }
 
@@ -138,28 +129,15 @@ enum MobileSettingsPresenter {
     }
   }
 
-  // A section's row on the first page, with where the section stands: how many Macs are paired, whether Echo saves
-  // energy, the control shortcut's keys, how fingers point on a Mac with no pick, or the app's version.
-  private static func row(
-    _ section: SettingsSection,
-    paired: Int,
-    keys shortcut: ControlShortcut,
-    pointing: TouchMode?,
-    saveEnergy: Bool,
-    version: String
-  ) -> SettingsSectionRow {
+  // A section's row on the first page, with where the section stands: how many Macs are paired, or how fingers point
+  // on a Mac with no pick. Keyboard holds too much for one word.
+  private static func row(_ section: SettingsSection, paired: Int, pointing: TouchMode?) -> SettingsSectionRow {
     switch section {
     case .macs:
       SettingsSectionRow(section: section, title: section.title, badge: paired > .zero ? paired.formatted() : nil)
-    case .keyboard:
-      SettingsSectionRow(section: section, title: section.title, value: shortcut.capped)
     case .touch:
       SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
-    case .about:
-      SettingsSectionRow(section: section, title: section.title, value: version)
-    case .picture:
-      SettingsSectionRow(section: section, title: section.title, value: saveEnergyWord(saveEnergy))
-    case .sharing:
+    case .keyboard, .picture, .about, .sharing:
       SettingsSectionRow(section: section, title: section.title)
     }
   }

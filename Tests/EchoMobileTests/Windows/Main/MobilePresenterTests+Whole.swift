@@ -47,7 +47,6 @@ extension MobilePresenterTests {
       pointing: .touch,
       picks: [:],
       saveEnergy: true,
-      sleepsSooner: false,
       path: [],
       version: (number: "1.0", build: "1"),
       here: .iPad,

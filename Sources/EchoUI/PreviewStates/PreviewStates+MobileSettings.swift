@@ -19,13 +19,11 @@
         closesOnEscape: true,
         path: [],
         sections: [
-          [SettingsSectionRow(section: .macs, title: "Macs", badge: "2")],
           [
-            SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
-            SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
+            SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
+            SettingsSectionRow(section: .keyboard, title: "Keyboard"),
             SettingsSectionRow(section: .touch, title: "Touch", value: "Trackpad"),
-          ],
-          [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
+          ]
         ],
         device: DeviceNameState(
           symbol: SampleDevice.current.symbol,
@@ -67,21 +65,13 @@
             Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
             """
         ),
-        picture: PicturePageState(
-          title: nil,
-          showStats: nil,
-          saveEnergy: SwitchRowState(
-            title: "Save Energy",
-            detail: "Automatically",
-            isOn: true,
-            symbol: SettingsRowSymbols.saveEnergy
-          ),
-          saveEnergyNote: """
-            In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode \
-            this \(SampleDevice.current.name)'s screen sleeps sooner. A warm \(SampleDevice.current.name) slows the \
-            picture either way.
-            """
+        saveEnergy: SwitchRowState(
+          title: "Save Energy",
+          detail: nil,
+          isOn: true,
+          symbol: SettingsRowSymbols.saveEnergy
         ),
+        saveEnergyNote: "Fewer pictures a second in Low Power Mode and Low Data Mode.",
         keyboard: MobileKeyboardSettingsState(
           keys: "Keys",
           customize: "Customize Keys",
@@ -144,12 +134,8 @@
           lessonFootnote: lessonAgain.footnote
         ),
         gestures: gestures,
-        about: AboutPageState(
-          name: "Echo",
-          version: "Version 0.1.0 (1)",
-          note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
-          checksForUpdates: nil
-        )
+        aboutTitle: "Echo 0.1.0 (1)",
+        aboutNote: "Your Mac's screen comes straight to you. No account, no servers."
       )
     }
 

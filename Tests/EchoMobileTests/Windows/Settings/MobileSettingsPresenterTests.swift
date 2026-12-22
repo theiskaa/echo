@@ -22,13 +22,13 @@ struct MobileSettingsPresenterTests {
     mayConnectHere: false
   )
 
-  @Test("the first page lists Macs, then Picture, Keyboard and Touch, then About, each by the section's name")
+  @Test("the first page lists Macs, Keyboard and Touch in one group, each by the section's name")
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map { $0.map(\.section) } == [[.macs], [.picture, .keyboard, .touch], [.about]])
+    #expect(rows.map { $0.map(\.section) } == [[.macs, .keyboard, .touch]])
     let titles = rows.joined()
       .map(\.title)
-    #expect(titles == ["Macs", "Picture", "Keyboard", "Touch", "About"])
+    #expect(titles == ["Macs", "Keyboard", "Touch"])
   }
 
   @Test("this iPad's name heads the first page as the Macs see it, iPad until one is chosen, with who sees it under it")
@@ -67,11 +67,11 @@ struct MobileSettingsPresenterTests {
     #expect(device.name == "iPad")
   }
 
-  @Test("the rows of Picture and a Mac's page each have their symbol, and Keyboard's and Touch's rows are plain")
+  @Test("Save Energy and the row of a Mac's page each have their symbol, and Keyboard's and Touch's rows are plain")
   func rowSymbols() {
     let state = settings(MobileKeysChoice(playsHaptics: true), paired: [studio])
     let keyboard = state.keyboard
-    let symbols = [state.picture.saveEnergy?.symbol, state.macs.pointing.values.first?.symbol]
+    let symbols = [state.saveEnergy.symbol, state.macs.pointing.values.first?.symbol]
     #expect(symbols.allSatisfy { $0?.isEmpty == false })
     let plain = [
       keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
@@ -88,12 +88,10 @@ struct MobileSettingsPresenterTests {
     #expect(row(.macs, in: settings())?.value == nil)
   }
 
-  @Test("Keyboard's row shows the control shortcut's keys, ⌘ / until another is picked")
+  @Test("Keyboard's row has no word at its end, as its page holds more than one thing")
   func keyboardRow() {
-    #expect(row(.keyboard, in: settings())?.value == "⌘ /")
-    let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
-    let own = settings(MobileKeysChoice(keyboard: KeyboardChoice(shortcut: picked)))
-    #expect(row(.keyboard, in: own)?.value == "⌃⌥ C")
+    #expect(row(.keyboard, in: settings())?.value == nil)
+    #expect(row(.keyboard, in: settings())?.badge == nil)
   }
 
   @Test("Touch's row shows how fingers point on a Mac with no pick")
@@ -183,14 +181,11 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(pointing: nil).gestures.opensOnTouch)
   }
 
-  @Test("About's row shows the version, and its page the app's name with the version and build, and the Mac's note")
+  @Test("the first page's foot names the app with its version and build, over a line on what Echo is")
   func about() {
     let state = settings()
-    #expect(row(.about, in: state)?.value == "1.0")
-    #expect(state.about.name == "Echo")
-    #expect(state.about.version == "Version 1.0 (7)")
-    #expect(state.about.note == AboutWords.note)
-    #expect(state.about.checksForUpdates == nil)
+    #expect(state.aboutTitle == "Echo 1.0 (7)")
+    #expect(state.aboutNote == "Your Mac's screen comes straight to you. No account, no servers.")
   }
 
   @Test(
@@ -386,9 +381,9 @@ struct MobileSettingsPresenterTests {
 
   @Test("on an iPhone, Settings name this iPhone and iOS")
   func iPhone() throws {
-    let state = settings(paired: [studio], here: .iPhone)
+    let state = settings(paired: [studio], kind: .iPhone, here: .iPhone)
     #expect(state.device.symbol == MacIcon.iPhone.symbol)
-    #expect(state.picture.saveEnergyNote?.hasSuffix("A warm iPhone slows the picture either way.") == true)
+    #expect(state.device.footnote == "Your Macs see this name. Clear it to go back to iPhone.")
     let row = try #require(state.macs.list.macs.first)
     #expect(row.forgetDetail.hasSuffix("forget this iPhone too."))
   }
@@ -422,29 +417,15 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(here: .iPhone).keyboard.lineTyping.isOn)
   }
 
-  @Test("the iPad's Picture page has Save Energy, Automatically while on and Off once turned off, and no stats switch")
-  func picture() {
-    let on = settings().picture
-    #expect(on.showStats == nil)
-    #expect(on.title == nil)
-    #expect(on.saveEnergy?.symbol == SettingsRowSymbols.saveEnergy)
-    #expect(on.saveEnergy?.title == "Save Energy")
-    #expect(on.saveEnergy?.detail == "Automatically")
-    #expect(on.saveEnergy?.isOn == true)
-    #expect(row(.picture, in: settings())?.value == "Automatically")
-    let off = MobileSettingsPresenter.picture(saveEnergy: false, sleepsSooner: false, here: .iPad)
-    #expect(off.saveEnergy?.detail == "Off")
-    #expect(off.saveEnergy?.isOn == false)
-  }
-
-  @Test("Save Energy's note says the screen sleeps sooner only on a device whose screen does in Low Power Mode")
-  func pictureNote() {
-    let keeps = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: false, here: .iPad).saveEnergyNote
-    let frames = "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second"
-    #expect(keeps == "\(frames). A warm iPad slows the picture either way.")
-    let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true, here: .iPad).saveEnergyNote
-    let screen = ", and in Low Power Mode this iPad's screen sleeps sooner"
-    #expect(sooner == "\(frames)\(screen). A warm iPad slows the picture either way.")
+  @Test("Save Energy's switch stands on the first page with what it does under it, on while it saves and off once not")
+  func saveEnergy() {
+    let on = settings()
+    #expect(on.saveEnergy.title == "Save Energy")
+    #expect(on.saveEnergy.detail == nil)
+    #expect(on.saveEnergy.symbol == SettingsRowSymbols.saveEnergy)
+    #expect(on.saveEnergy.isOn)
+    #expect(on.saveEnergyNote == "Fewer pictures a second in Low Power Mode and Low Data Mode.")
+    #expect(!settings(saveEnergy: false).saveEnergy.isOn)
   }
 
   // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,
@@ -457,16 +438,18 @@ struct MobileSettingsPresenterTests {
     editing: MacEdit? = nil,
     pointing: TouchMode? = .trackpad,
     picks: [String: TouchMode] = [:],
+    saveEnergy: Bool = true,
     path: [MobileSettingsPage] = [],
+    kind: DeviceKind = .iPad,
     here: Here = .iPad,
     menuBar: Bool = true
   ) -> MobileSettingsState {
     var looks = looks
     if let name {
-      looks.thisDevice = MacLook(name: MacName.chosen(name, own: DeviceKind.iPad.defaultName), icon: .iPad)
+      looks.thisDevice = MacLook(name: MacName.chosen(name, own: kind.defaultName), icon: .iPad)
     }
     return MobileSettingsPresenter.state(
-      ownName: DeviceKind.iPad.defaultName,
+      ownName: kind.defaultName,
       paired: paired,
       looks: looks,
       editing: editing,
@@ -474,8 +457,7 @@ struct MobileSettingsPresenterTests {
       keys: keys,
       pointing: pointing,
       picks: picks,
-      saveEnergy: true,
-      sleepsSooner: false,
+      saveEnergy: saveEnergy,
       path: path,
       version: ("1.0", "7"),
       here: here,

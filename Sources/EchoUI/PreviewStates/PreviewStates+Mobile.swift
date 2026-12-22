@@ -167,7 +167,6 @@
           name: "settings-gestures",
           state: mobileWithSettings(mobileSettings(at: [.section(.touch), .gestures]))
         ),
-        PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
         PreviewSample(name: "saving-leaf", state: mobileSaving(savingMarks[0].state)),
         PreviewSample(name: "saving-warm", state: mobileSaving(savingMarks[1].state)),
         PreviewSample(name: "saving-hot", state: mobileSaving(savingMarks[2].state, note: savingHotNote)),
@@ -183,8 +182,7 @@
           state: mobileSaving(savingMarks[2].state, card: savingHot)
         ),
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
-        PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
-        PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
+        PreviewSample(name: "settings-save-energy-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
         + mobileDropWindows
         + mobilePalettes

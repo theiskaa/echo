@@ -243,15 +243,27 @@ enum MobileSettingsWords {
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
   )
-  static let saveEnergyAutomatically = String(
-    localized: "Automatically",
-    comment: "Settings › Picture: where Save Energy stands while it is on, as Echo then saves whenever a mode is on"
+  static let saveEnergyNote = String(
+    localized: "Fewer pictures a second in Low Power Mode and Low Data Mode.",
+    comment: "Settings: under Save Energy's switch, what it does"
   )
-  static let saveEnergyOff = String(
-    localized: "Off",
-    comment: "Settings › Picture: where Save Energy stands while it is off"
+  static let aboutNote = String(
+    localized: "Your Mac's screen comes straight to you. No account, no servers.",
+    comment: "Settings: at the foot of its first page, under the app's name and version"
   )
-  static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
+
+  /// The app's name with its version and build, at the foot of Settings: "Echo 0.1.0 (1)".
+  ///
+  /// - Parameters:
+  ///   - number: The version.
+  ///   - build: The build.
+  /// - Returns: The line.
+  static func aboutTitle(_ number: String, _ build: String) -> String {
+    String(
+      localized: "Echo \(number) (\(build))",
+      comment: "Settings: at the foot of its first page, the app's name, its version and, in brackets, its build"
+    )
+  }
 
   static let clearName = String(
     localized: "Clear",
@@ -267,32 +279,6 @@ enum MobileSettingsWords {
       localized: "Your Macs see this name. Clear it to go back to \(own).",
       comment: "Settings: under the field of this device's name, with the device's own name, iPhone or iPad"
     )
-  }
-
-  /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen
-  /// sleeps sooner in Low Power Mode, that it does.
-  static func saveEnergyNote(frames: Int, sleepsSooner: Bool, here: Here) -> String {
-    let device = here.inHand
-    return if sleepsSooner {
-      String(
-        localized: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
-          Power Mode \(device.named)'s screen sleeps sooner. A warm \(device.kind) slows the picture either way.
-          """,
-        comment: """
-          Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode; it is named \
-          as "this iPad", then as "iPad"
-          """
-      )
-    } else {
-      String(
-        localized: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm \
-          \(device.kind) slows the picture either way.
-          """,
-        comment: "Settings › Picture: under Save Energy; the device is named as \"iPad\""
-      )
-    }
   }
 
   static func forgetDetail(_ name: String, here: Here) -> String {

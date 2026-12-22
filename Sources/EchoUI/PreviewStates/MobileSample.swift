@@ -190,7 +190,7 @@
         state.savingCard = nil
       case .saveEnergy(let on), .settings(.picture(.saveEnergy(let on))):
         state.savingCard?.saveEnergy?.isOn = on
-        state.settings?.picture.saveEnergy?.isOn = on
+        state.settings?.saveEnergy.isOn = on
       case .openPalette:
         openPalette()
       case .palette(let event):

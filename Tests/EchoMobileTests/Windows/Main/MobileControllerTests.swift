@@ -1484,32 +1484,25 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work"])
   }
 
-  @Test("Save Energy turned off on Settings' Picture page is kept, and the stats switch the page lacks changes nothing")
+  @Test("Save Energy turned off in Settings is kept, and turned on again")
   func saveEnergyFromSettings() async throws {
     let controller = try await controller()
     controller.send(.openSettings)
-    let before = controller.state
-    controller.send(.settings(.picture(.showStats(true))))
-    #expect(controller.state == before)
     controller.send(.settings(.picture(.saveEnergy(false))))
     #expect(!MobilePreferences(choices, kind: .iPad).saveEnergy)
-    #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
+    #expect(controller.state.settings?.saveEnergy.isOn == false)
     controller.send(.settings(.picture(.saveEnergy(true))))
     #expect(MobilePreferences(choices, kind: .iPad).saveEnergy)
   }
 
-  @Test("Save Energy turned off is kept, and shows on Settings' Picture page and its row")
+  @Test("Save Energy turned off on the saving card is kept, and shows on its switch in Settings")
   func saveEnergyTurnedOff() async throws {
     let controller = try await controller()
     controller.send(.openSettings)
-    #expect(controller.state.settings?.picture.saveEnergy?.isOn == true)
+    #expect(controller.state.settings?.saveEnergy.isOn == true)
     controller.send(.saveEnergy(false))
     #expect(!MobilePreferences(choices, kind: .iPad).saveEnergy)
-    #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
-    let picture = controller.state.settings?.sections
-      .joined()
-      .first { $0.section == .picture }
-    #expect(picture?.value == "Off")
+    #expect(controller.state.settings?.saveEnergy.isOn == false)
     // With no visit there is no mark, so its card never shows.
     controller.send(.openSaving)
     #expect(controller.state.savingCard == nil)

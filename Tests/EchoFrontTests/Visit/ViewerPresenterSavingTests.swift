@@ -118,7 +118,7 @@ struct ViewerPresenterSavingTests {
     ]
     #expect(lowPower?.lines == lines)
     #expect(lowPower?.saveEnergy == SwitchRowState(title: "Save Energy", detail: nil, isOn: true))
-    #expect(lowPower?.footnote == "Also in Settings, under Picture.")
+    #expect(lowPower?.footnote == "Also in Settings.")
     // A device whose screen keeps its usual time doesn't say it sleeps sooner.
     #expect(saved(saving(.lowDataMode)).savingCard?.lines == [lines[0]])
   }

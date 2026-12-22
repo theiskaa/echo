@@ -21,7 +21,6 @@ struct DeviceKindTests {
     lowPower.lowPowerMode = true
     #expect(SavingRule.saving(SavingFacts(), heat: .cool, quiet: DeviceKind.iPhone.quiet).quietAfter == .seconds(180))
     #expect(SavingRule.saving(lowPower, heat: .cool, quiet: DeviceKind.iPhone.quiet).quietAfter == .seconds(30))
-    #expect(DeviceKind.iPhone.quiet.sleepsSoonerInLowPowerMode)
   }
 
   @Test("an iPad in Low Power Mode keeps a still picture's screen lit 2 minutes, its own Auto-Lock there, not 5")
@@ -32,7 +31,6 @@ struct DeviceKindTests {
     #expect(saved.cap == .thirty)
     #expect(saved.quietAfter == .seconds(120))
     #expect(SavingRule.saving(SavingFacts(), heat: .cool, quiet: DeviceKind.iPad.quiet).quietAfter == .seconds(300))
-    #expect(DeviceKind.iPad.quiet.sleepsSoonerInLowPowerMode)
   }
 
   @Test("an iPad has a menu bar and an iPhone doesn't")

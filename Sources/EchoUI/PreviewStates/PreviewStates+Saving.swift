@@ -42,7 +42,7 @@
         title: mark.value,
         lines: lines,
         saveEnergy: mark.tone == .heat ? nil : SwitchRowState(title: "Save Energy", detail: nil, isOn: true),
-        footnote: mark.tone == .heat ? nil : "Also in Settings, under Picture.",
+        footnote: mark.tone == .heat ? nil : "Also in Settings.",
         close: "Close"
       )
     }
@@ -104,12 +104,10 @@
       return state
     }
 
-    /// Settings' Picture with Save Energy turned off.
+    /// Settings with Save Energy turned off.
     static var mobileSettingsSaveEnergyOff: MobileSettingsState {
-      var settings = mobileSettings(at: [.section(.picture)])
-      settings.picture.saveEnergy?.isOn = false
-      settings.picture.saveEnergy?.detail = "Off"
-      settings.sections[1][0].value = "Off"
+      var settings = mobileSettings
+      settings.saveEnergy.isOn = false
       return settings
     }
   }

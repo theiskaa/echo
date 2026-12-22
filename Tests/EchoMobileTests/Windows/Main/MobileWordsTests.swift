@@ -14,8 +14,6 @@ struct MobileWordsTests {
     { MobileWords.seesAs("Studio", here: $0) },
     { MobileWords.sheetAsks($0) },
     { MobileWords.cameraRestricted($0) },
-    { MobileSettingsWords.saveEnergyNote(frames: 30, sleepsSooner: true, here: $0) },
-    { MobileSettingsWords.saveEnergyNote(frames: 30, sleepsSooner: false, here: $0) },
     { MobileSettingsWords.forgetDetail("Studio", here: $0) },
   ]
 
@@ -39,10 +37,6 @@ struct MobileWordsTests {
       "Studio will see this iPad as",
       "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
       "The camera is off on this iPad.",
-      "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode "
-        + "this iPad's screen sleeps sooner. A warm iPad slows the picture either way.",
-      "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second. A warm iPad slows the "
-        + "picture either way.",
       "To open it again, pair again while you're near it. On Studio, forget this iPad too.",
     ]
     #expect(sentences.map { $0(.iPad) } == iPad)

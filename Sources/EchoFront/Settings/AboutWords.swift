@@ -1,8 +1,8 @@
 import Foundation
 
-/// The words of Settings' About that every front end says.
+/// The words of About, in the Mac's Settings.
 package enum AboutWords {
-  /// The note under the version, the same on every device.
+  /// The note under the version.
   package static let note = String(
     localized: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
     comment: "Settings › About: under the app's version"

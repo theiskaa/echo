@@ -19,8 +19,8 @@ extension ViewerWords {
   )
   static let saving = String(localized: "Saving", comment: "Stats: why this device saves, or nothing")
   static let saveEnergyAlso = String(
-    localized: "Also in Settings, under Picture.",
-    comment: "Viewer: under Save Energy on the card the saving mark opens"
+    localized: "Also in Settings.",
+    comment: "Viewer: under Save Energy on the card the saving mark opens, which an iPhone and an iPad show"
   )
   static let savingClose = String(
     localized: "Close",
