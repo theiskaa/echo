@@ -95,7 +95,7 @@ final class MobilePreferences {
     didSet { defaults.set(switchHints, forKey: Key.switchHints) }
   }
 
-  /// When the keys row shows while controlling, as the person chose with Show Keys: Automatically unless they chose
+  /// When the keys row shows while controlling, as the person chose with Show Keys: When I touch unless they chose
   /// Always, as a Magic Keyboard has no Esc, or Never.
   var showKeys: ShowKeys {
     didSet { defaults.set(showKeys.rawValue, forKey: Key.showsKeys) }

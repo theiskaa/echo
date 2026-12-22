@@ -21,9 +21,9 @@ nonisolated struct MobileSettingsSession: Equatable {
   /// The pages Customize Keys opens at, from the list of every key or the menus.
   static let customizeKeys: [MobileSettingsPage] = [.section(.keyboard), .customizeKeys]
 
-  /// Whether Keyboard's page is in front, where the control shortcut is recorded.
-  var showsKeyboard: Bool {
-    isOpen && path.last == .section(.keyboard)
+  /// Whether the control shortcut's page is in front, where the shortcut is recorded.
+  var showsControlShortcut: Bool {
+    isOpen && path.last == .controlShortcut
   }
 
   /// Opens Settings, on its first page. A name being changed from the Mac's row or page under it is kept as it shows,

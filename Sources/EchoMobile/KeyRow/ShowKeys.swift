@@ -17,7 +17,7 @@ nonisolated enum ShowKeys: Int, Sendable {
   }
 
   /// What Show Keys or Hide Keys in the menu makes it. Show Keys, while the row is away, asks for it with Always. Hide
-  /// Keys goes back to Automatically, or to Never where Automatically would still show the row.
+  /// Keys goes back to When I touch, or to Never where When I touch would still show the row.
   ///
   /// - Parameter helping: Whether the row helps now (``KeyRowShown/helps(keyboardUp:last:hardwareKeyboard:)``).
   /// - Returns: The new choice.

@@ -15,7 +15,7 @@ nonisolated struct MobileKeysChoice: Equatable {
   var typed: ShortcutTyped?
   /// When the keys row shows, as the person chose with Show Keys.
   var showKeys = ShowKeys.automatically
-  /// Whether the keys row helps now, so Automatically shows it.
+  /// Whether the keys row helps now, so When I touch shows it.
   var rowHelps = false
   /// Whether the keys row's keys play haptics, where the device plays them.
   var haptics = true

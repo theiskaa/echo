@@ -1384,14 +1384,14 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.path == [])
   }
 
-  @Test("going back from Keyboard lets go of a shortcut being recorded")
-  func leavingKeyboardStopsRecording() async throws {
+  @Test("going back from the control shortcut's page to Keyboard lets go of a shortcut being recorded")
+  func leavingTheShortcutsPageStopsRecording() async throws {
     let controller = try await controller()
     controller.send(.openSettings)
-    controller.send(.settingsPath([.section(.keyboard)]))
+    controller.send(.settingsPath([.section(.keyboard), .controlShortcut]))
     controller.send(.settings(.recordShortcut))
     #expect(controller.recorder.isRecording)
-    controller.send(.settingsPath([]))
+    controller.send(.settingsPath([.section(.keyboard)]))
     #expect(!controller.recorder.isRecording)
   }
 
@@ -1400,7 +1400,7 @@ struct MobileControllerTests {
     let controller = try await twoPaired()
     controller.send(.openSettings)
     #expect(controller.state.settings?.closesOnEscape == true)
-    controller.send(.settingsPath([.section(.keyboard)]))
+    controller.send(.settingsPath([.section(.keyboard), .controlShortcut]))
     controller.send(.settings(.recordShortcut))
     #expect(controller.state.settings?.closesOnEscape == false)
     controller.send(.settings(.recordShortcut))

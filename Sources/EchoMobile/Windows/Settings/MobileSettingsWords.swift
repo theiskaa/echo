@@ -18,14 +18,21 @@ enum MobileSettingsWords {
     comment: "A Mac's page, in Settings and from the home: forgets the Mac, after asking"
   )
   static let remaps = String(
-    localized: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
+    localized: "⌥Tab and ⌥Space",
     comment: "Settings › Keyboard: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"
+  )
+  static let remapsDetail = String(
+    localized: "Sent to your Mac as ⌘Tab and ⌘Space",
+    comment: "Settings › Keyboard: under the switch for ⌥Tab and ⌥Space, what it does"
   )
   static let keys = String(localized: "Keys", comment: "Settings › Keyboard: the group over the keys row's choices")
   static let showKeys = String(localized: "Show Keys", comment: "Settings › Keyboard: when the keys row shows, a menu")
-  static let automatically = String(
-    localized: "Automatically",
-    comment: "Settings › Keyboard: Show Keys' choice that shows the keys row when the screen is touched"
+  static let whenITouch = String(
+    localized: "When I touch",
+    comment: """
+      Settings › Keyboard: Show Keys' choice that shows the keys row when the screen is touched or typed on, and hides \
+      it when a keyboard or trackpad is used
+      """
   )
   static let always = String(
     localized: "Always",
@@ -44,7 +51,7 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: under the switch for the keys row's haptics"
   )
   static let zoomToTypeDetail = String(
-    localized: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
+    localized: "The picture follows where you type",
     comment: "Settings › Keyboard: under Zoom to Type, what it does"
   )
   static let lineTyping = String(
@@ -52,27 +59,36 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: the switch that shows Live and Line above the keyboard"
   )
   static let lineTypingDetail = String(
-    localized: "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent.",
+    localized: "Write a line, then send it",
     comment: "Settings › Keyboard: under Line Typing, what it does"
   )
   static let keysFootnote = String(
-    localized: """
-      Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides them \
-      when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
-      """,
-    comment: "Settings › Keyboard: under the keys row's choices"
+    localized: "Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.",
+    comment: "Settings › Keyboard: under the keys row's choices, how a modifier on the keys row is held"
   )
   static let keyboardFromView = String(
     localized: "Bring the keyboard up or put it away from View in the bar.",
-    comment: "Settings › Keyboard: after the keys row's footnote, with Never chosen on a device with no menu bar"
+    comment: "Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar"
+  )
+  static let typing = String(
+    localized: "Typing",
+    comment: "Settings › Keyboard: the group over Zoom to Type and Line Typing"
   )
   static let hardwareKeyboard = String(
-    localized: "Hardware Keyboard",
-    comment: "Settings › Keyboard: the group over the keyboard's switches"
+    localized: "With a keyboard attached",
+    comment: "Settings › Keyboard: the group over what an attached keyboard does"
+  )
+  static let controlShortcut = String(
+    localized: "Control Shortcut",
+    comment: "Settings › Keyboard: the title of the page where the shortcut that takes or gives back control is changed"
   )
   static let periodEscapes = String(
-    localized: "Use ⌘. as Esc",
+    localized: "⌘. as Esc",
     comment: "Settings › Keyboard: the switch that sends ⌘. to the Mac as the Esc key"
+  )
+  static let periodEscapesDetail = String(
+    localized: "For a keyboard with no Esc key",
+    comment: "Settings › Keyboard: under the switch for ⌘. as Esc, what it is for"
   )
   static let swipeKey = String(
     localized: "Trackpad Swipes",
@@ -94,7 +110,7 @@ enum MobileSettingsWords {
     )
   }
 
-  /// Under the hardware keyboard's switches, with a key chosen for Trackpad Swipes: what it does.
+  /// Under an attached keyboard's rows, with a key chosen for Trackpad Swipes: what it does.
   ///
   /// - Parameter key: The key's symbol, ⌃ or ⌥.
   /// - Returns: The line.
@@ -104,7 +120,7 @@ enum MobileSettingsWords {
         Hold \(key) and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
         three fingers do on a Mac. A Magic Mouse's scroll with \(key) held swipes too, as the two can't be told apart.
         """,
-      comment: "Settings › Keyboard: under the hardware keyboard's switches, what Trackpad Swipes does; the key held"
+      comment: "Settings › Keyboard: under an attached keyboard's rows, what Trackpad Swipes does; the key held"
     )
   }
   static let pointing = String(
@@ -239,17 +255,6 @@ enum MobileSettingsWords {
 
   static func thisDevice(_ here: Here) -> String {
     here.inHand.namedFirst
-  }
-
-  static func hardwareFootnote(_ here: Here) -> String {
-    let system = here.inHand.system
-    return String(
-      localized: """
-        \(system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \
-        in \(system).
-        """,
-      comment: "Settings › Keyboard: under the hardware keyboard's switches; the system is the device's, as \"iPadOS\""
-    )
   }
 
   /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen

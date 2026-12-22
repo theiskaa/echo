@@ -119,7 +119,7 @@ struct MobileMenuPresenterTests {
     #expect(!menu(viewer: viewer, visit: nil).keysOn)
   }
 
-  @Test("the menu says Hide Keys while the person's choice shows the row, Automatically where it helps too")
+  @Test("the menu says Hide Keys while the person's choice shows the row, When I touch where it helps too")
   func keysTitleFollowsTheRow() {
     let helping = menu(viewer: viewer, visit: nil, keys: MobileKeysChoice(rowHelps: true))
     #expect(helping.keysTitle == MobileMenuWords.hideKeys)

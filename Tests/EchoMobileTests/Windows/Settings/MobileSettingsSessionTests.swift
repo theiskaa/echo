@@ -36,15 +36,15 @@ struct MobileSettingsSessionTests {
     #expect(session.path.isEmpty)
   }
 
-  @Test("Keyboard's page is where a shortcut is recorded only while it is the page in front")
-  func keyboardInFront() {
+  @Test("the control shortcut's page is where a shortcut is recorded only while it is the page in front")
+  func controlShortcutInFront() {
     var session = MobileSettingsSession()
     _ = session.open()
-    #expect(!session.showsKeyboard)
+    #expect(!session.showsControlShortcut)
+    session.show([.section(.keyboard), .controlShortcut])
+    #expect(session.showsControlShortcut)
     session.show([.section(.keyboard)])
-    #expect(session.showsKeyboard)
-    session.show([.section(.touch), .gestures])
-    #expect(!session.showsKeyboard)
+    #expect(!session.showsControlShortcut)
   }
 
   @Test("opening Settings gives back the name being changed from a Mac's row or page, to keep as it shows")

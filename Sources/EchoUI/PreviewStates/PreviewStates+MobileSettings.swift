@@ -86,35 +86,13 @@
           customize: "Customize Keys",
           editor: keyRowEditor,
           shortcutForm: shortcutEditor,
-          showKeys: MenuRowState(
-            title: "Show Keys",
-            choices: ["Always", "Automatically", "Never"],
-            chosen: 1,
-            symbol: SettingsRowSymbols.showKeys
-          ),
-          haptics: SwitchRowState(
-            title: "Haptics",
-            detail: "A light tap as you press a key",
-            isOn: true,
-            symbol: SettingsRowSymbols.haptics
-          ),
-          keysFootnote: """
-            Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
-            them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
-            """,
-          zoomToType: SwitchRowState(
-            title: "Zoom to Type",
-            detail: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
-            isOn: true,
-            symbol: SettingsRowSymbols.zoomToType
-          ),
-          lineTyping: SwitchRowState(
-            title: "Line Typing",
-            detail: "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent.",
-            isOn: false,
-            symbol: SettingsRowSymbols.lineTyping
-          ),
-          hardwareKeyboard: "Hardware Keyboard",
+          showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "When I touch", "Never"], chosen: 1),
+          haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
+          keysFootnote: "Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.",
+          typing: "Typing",
+          zoomToType: SwitchRowState(title: "Zoom to Type", detail: "The picture follows where you type", isOn: true),
+          lineTyping: SwitchRowState(title: "Line Typing", detail: "Write a line, then send it", isOn: false),
+          hardwareKeyboard: "With a keyboard attached",
           shortcut: ShortcutCardState(
             keys: ["⌘", "/"],
             spoken: "⌘/",
@@ -124,29 +102,18 @@
             change: "Change Shortcut…",
             reset: nil
           ),
+          shortcutShown: "⌘ /",
+          shortcutPage: "Control Shortcut",
           remaps: SwitchRowState(
-            title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
-            detail: nil,
-            isOn: true,
-            symbol: SettingsRowSymbols.remaps
+            title: "⌥Tab and ⌥Space",
+            detail: "Sent to your Mac as ⌘Tab and ⌘Space",
+            isOn: true
           ),
-          periodEscapes: SwitchRowState(
-            title: "Use ⌘. as Esc",
-            detail: nil,
-            isOn: true,
-            symbol: SettingsRowSymbols.periodEscapes
-          ),
-          swipeKey: MenuRowState(
-            title: "Trackpad Swipes",
-            choices: ["With ⌃", "With ⌥", "Off"],
-            chosen: 0,
-            symbol: SettingsRowSymbols.swipeKey
-          ),
+          periodEscapes: SwitchRowState(title: "⌘. as Esc", detail: "For a keyboard with no Esc key", isOn: true),
+          swipeKey: MenuRowState(title: "Trackpad Swipes", choices: ["With ⌃", "With ⌥", "Off"], chosen: 0),
           hardwareFootnote: """
-            \(SampleDevice.current.system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc \
-            key can still send it, as in \(SampleDevice.current.system). Hold ⌃ and swipe two fingers on a trackpad \
-            for Mission Control, the app's windows and your desktops, as three fingers do on a Mac. A Magic Mouse's \
-            scroll with ⌃ held swipes too, as the two can't be told apart.
+            Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
+            three fingers do on a Mac. A Magic Mouse's scroll with ⌃ held swipes too, as the two can't be told apart.
             """
         ),
         touch: MobileTouchSettingsState(
@@ -253,13 +220,13 @@
       return settings
     }
 
-    /// Keyboard recording a new control shortcut, after ⌘Tab was typed.
+    /// The control shortcut's page recording a new one, after ⌘⇥ was typed.
     static var mobileSettingsRecording: MobileSettingsState {
-      var settings = mobileSettings(at: [.section(.keyboard)])
+      var settings = mobileSettings(at: [.section(.keyboard), .controlShortcut])
       settings.keyboard.shortcut.keys = ["Type a shortcut"]
       settings.keyboard.shortcut.spoken = "Type a shortcut"
       settings.keyboard.shortcut.isRecording = true
-      settings.keyboard.shortcut.detail = "\(SampleDevice.current.system) keeps ⌘Tab for itself."
+      settings.keyboard.shortcut.detail = "\(SampleDevice.current.system) keeps ⌘⇥ for itself."
       settings.keyboard.shortcut.change = "Cancel"
       settings.closesOnEscape = false
       return settings

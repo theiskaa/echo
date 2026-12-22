@@ -749,11 +749,11 @@ final class MobileController {
     }
   }
 
-  // The pages open in Settings now. Leaving Keyboard lets go of a shortcut being recorded there, so the keys typed
-  // after are the page's in front.
+  // The pages open in Settings now. Leaving the control shortcut's page lets go of a shortcut being recorded there, so
+  // the keys typed after are the page's in front.
   private func openPages(_ path: [MobileSettingsPage]) {
     settings.show(path)
-    if !settings.showsKeyboard {
+    if !settings.showsControlShortcut {
       recorder.stop()
     }
   }
@@ -1235,7 +1235,7 @@ final class MobileController {
     )
   }
 
-  // Whether the keys row helps over the visit's picture now, so Automatically shows it.
+  // Whether the keys row helps over the visit's picture now, so When I touch shows it.
   private var rowHelps: Bool {
     guard let input = stage?.pane.input else {
       return false

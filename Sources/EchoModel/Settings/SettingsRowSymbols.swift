@@ -1,22 +1,8 @@
-/// The symbols on the tiles of Settings' rows on iOS, as every row of the Mac's Settings has one: in one place for the
-/// presenter, the pages and their previews.
+/// The symbols on the tiles of the rows of Settings that have one, on the Mac and on iOS: in one place for the
+/// presenters, the pages and their previews.
 public enum SettingsRowSymbols {
-  /// Customize Keys, on Keyboard.
-  public static let customizeKeys = "keyboard.badge.ellipsis"
-  /// Show Keys, on Keyboard.
-  public static let showKeys = "keyboard"
-  /// The keys' haptics, on Keyboard.
-  public static let haptics = "iphone.radiowaves.left.and.right"
   /// Zoom to Type, on Keyboard.
   public static let zoomToType = "text.magnifyingglass"
-  /// Line Typing, on Keyboard: Live and Line over the keyboard.
-  public static let lineTyping = "character.cursor.ibeam"
-  /// ⌥Tab and ⌥Space as ⌘Tab and ⌘Space, on Keyboard.
-  public static let remaps = "command"
-  /// ⌘. as Esc, on Keyboard.
-  public static let periodEscapes = "escape"
-  /// Trackpad Swipes, on Keyboard.
-  public static let swipeKey = "hand.draw"
   /// Save Energy, on Picture.
   public static let saveEnergy = "leaf"
   /// Where a paired Mac is reached, on its page.

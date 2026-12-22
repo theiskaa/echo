@@ -50,7 +50,7 @@ nonisolated enum KeyRowShown: Equatable {
     return sending ? .live : .dimmed
   }
 
-  /// Whether the row helps now, so Automatically shows it.
+  /// Whether the row helps now, so When I touch shows it.
   ///
   /// - Parameters:
   ///   - keyboardUp: Whether the on-screen keyboard is up.

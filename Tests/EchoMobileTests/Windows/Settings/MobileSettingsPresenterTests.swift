@@ -59,17 +59,18 @@ struct MobileSettingsPresenterTests {
     #expect(settings().deviceEditor == nil)
   }
 
-  @Test("the rows of Keyboard, Picture and a Mac's page each have their symbol, and Touch's rows are plain")
+  @Test("the rows of Picture and a Mac's page each have their symbol, and Keyboard's and Touch's rows are plain")
   func rowSymbols() {
     let state = settings(MobileKeysChoice(playsHaptics: true), paired: [studio])
     let keyboard = state.keyboard
-    let symbols = [
-      keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.remaps.symbol, keyboard.periodEscapes.symbol,
-      keyboard.swipeKey.symbol, state.picture.saveEnergy?.symbol, state.macs.pointing.values.first?.symbol,
-    ]
+    let symbols = [state.picture.saveEnergy?.symbol, state.macs.pointing.values.first?.symbol]
     #expect(symbols.allSatisfy { $0?.isEmpty == false })
-    #expect(state.touch.leftHanded.symbol == nil)
-    #expect(state.touch.dragging.symbol == nil)
+    let plain = [
+      keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
+      keyboard.remaps.symbol, keyboard.periodEscapes.symbol, keyboard.swipeKey.symbol, state.touch.leftHanded.symbol,
+      state.touch.dragging.symbol,
+    ]
+    #expect(plain.allSatisfy { $0 == nil })
   }
 
   @Test("Macs' row counts the paired Macs in a badge, and has none with no Mac paired")
@@ -304,26 +305,37 @@ struct MobileSettingsPresenterTests {
     #expect(card.change == ShortcutWords.cancel)
   }
 
-  @Test("the switch for ⌥Tab and ⌥Space shows whether they go as ⌘Tab and ⌘Space, under Hardware Keyboard")
+  @Test("the control shortcut's row, with a keyboard attached, shows the shortcut as a key cap and opens its page")
+  func shortcutRow() {
+    let standard = settings().keyboard
+    #expect(standard.hardwareKeyboard == "With a keyboard attached")
+    #expect(standard.shortcut.title == "Take or give back control")
+    #expect(standard.shortcutShown == "⌘ /")
+    #expect(standard.shortcutPage == "Control Shortcut")
+    let own = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
+    #expect(settings(MobileKeysChoice(keyboard: KeyboardChoice(shortcut: own))).keyboard.shortcutShown == "⌃⌘ `")
+  }
+
+  @Test("the switch for ⌥Tab and ⌥Space shows whether they go as ⌘Tab and ⌘Space, and says so in a line")
   func remapSwitch() {
     let on = settings().keyboard
     #expect(on.remaps.isOn)
-    #expect(on.remaps.title == MobileSettingsWords.remaps)
-    #expect(on.hardwareKeyboard == "Hardware Keyboard")
+    #expect(on.remaps.title == "⌥Tab and ⌥Space")
+    #expect(on.remaps.detail == "Sent to your Mac as ⌘Tab and ⌘Space")
     let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(remaps: false))).keyboard
     #expect(!off.remaps.isOn)
   }
 
-  @Test("⌘. as Esc is on unless the person turned it off, and the footnote names iPadOS")
+  @Test("⌘. as Esc is on unless the person turned it off, and says what it is for in a line")
   func periodEscapes() {
     let on = settings().keyboard
     #expect(on.periodEscapes.isOn)
-    #expect(on.periodEscapes.title == "Use ⌘. as Esc")
-    #expect(on.hardwareFootnote.hasPrefix("iPadOS keeps ⌘Tab and ⌘Space for itself."))
+    #expect(on.periodEscapes.title == "⌘. as Esc")
+    #expect(on.periodEscapes.detail == "For a keyboard with no Esc key")
     #expect(!settings(MobileKeysChoice(keyboard: KeyboardChoice(periodEscapes: false))).keyboard.periodEscapes.isOn)
   }
 
-  @Test("Trackpad Swipes offers ⌃, ⌥ and Off, ⌃ until the person chooses, and the footnote says what the key does")
+  @Test("Trackpad Swipes offers ⌃, ⌥ and Off, ⌃ until the person chooses, and only a key has a footnote: what it does")
   func swipeKey() {
     let control = settings().keyboard
     #expect(control.swipeKey.title == "Trackpad Swipes")
@@ -333,18 +345,18 @@ struct MobileSettingsPresenterTests {
       Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as three \
       fingers do on a Mac. A Magic Mouse's scroll with ⌃ held swipes too, as the two can't be told apart.
       """
-    #expect(control.hardwareFootnote.hasSuffix(line))
+    #expect(control.hardwareFootnote == line)
     let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(swipeKey: .off))).keyboard
     #expect(off.swipeKey.chosen == 2)
-    #expect(!off.hardwareFootnote.contains("swipe"))
+    #expect(off.hardwareFootnote == nil)
     #expect(MobileSettingsPresenter.swipeKey(1) == .option)
     #expect(MobileSettingsPresenter.swipeKey(9) == .control)
   }
 
-  @Test("Show Keys offers Always, Automatically and Never, Automatically unless the person chose another")
+  @Test("Show Keys offers Always, When I touch and Never, When I touch unless the person chose another")
   func showKeys() {
     let automatic = settings().keyboard.showKeys
-    #expect(automatic.choices == ["Always", "Automatically", "Never"])
+    #expect(automatic.choices == ["Always", "When I touch", "Never"])
     #expect(automatic.chosen == 1)
     #expect(settings(MobileKeysChoice(showKeys: .always)).keyboard.showKeys.chosen == 0)
     #expect(settings(MobileKeysChoice(showKeys: .never)).keyboard.showKeys.chosen == 2)
@@ -353,16 +365,15 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.showKeys(2) == .never)
   }
 
-  @Test("with Never on a device with no menu bar, the keys' footnote says the keyboard comes from View in the bar")
-  func keyboardFromView() {
-    let view = "Bring the keyboard up or put it away from View in the bar."
+  @Test("under Keys one line says how a modifier is held, and with Never where the keyboard comes from, if anywhere")
+  func keysFootnote() {
+    let held = "Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it."
     let never = MobileKeysChoice(showKeys: .never)
+    #expect(settings().keyboard.keysFootnote == held)
+    #expect(settings(MobileKeysChoice(showKeys: .always), menuBar: false).keyboard.keysFootnote == held)
     let phone = settings(never, menuBar: false).keyboard
-    let iPad = settings(never, menuBar: true).keyboard
-    let always = settings(MobileKeysChoice(showKeys: .always), menuBar: false).keyboard
-    #expect(phone.keysFootnote.hasSuffix(view))
-    #expect(!iPad.keysFootnote.contains(view))
-    #expect(!always.keysFootnote.contains(view))
+    #expect(phone.keysFootnote == "Bring the keyboard up or put it away from View in the bar.")
+    #expect(settings(never, menuBar: true).keyboard.keysFootnote == nil)
   }
 
   @Test("on an iPhone, Settings name this iPhone and iOS")
@@ -370,7 +381,6 @@ struct MobileSettingsPresenterTests {
     let state = settings(paired: [studio], here: .iPhone)
     #expect(state.device.status == "This iPhone")
     #expect(state.device.symbol == MacIcon.iPhone.symbol)
-    #expect(state.keyboard.hardwareFootnote.hasPrefix("iOS keeps ⌘Tab and ⌘Space for itself."))
     #expect(state.picture.saveEnergyNote?.hasSuffix("A warm iPhone slows the picture either way.") == true)
     let row = try #require(state.macs.list.macs.first)
     #expect(row.forgetDetail.hasSuffix("forget this iPhone too."))
@@ -387,10 +397,10 @@ struct MobileSettingsPresenterTests {
   @Test("Keyboard has Zoom to Type, on unless the person turned it off, on every device")
   func zoomToTypeSwitch() {
     let on = settings().keyboard.zoomToType
+    #expect(settings().keyboard.typing == "Typing")
     #expect(on.title == "Zoom to Type")
-    #expect(on.detail == "As the keyboard comes up, the picture zooms in on where you type and follows it.")
+    #expect(on.detail == "The picture follows where you type")
     #expect(on.isOn)
-    #expect(on.symbol == SettingsRowSymbols.zoomToType)
     #expect(!settings(MobileKeysChoice(zoomsToType: false)).keyboard.zoomToType.isOn)
     #expect(settings(here: .iPhone).keyboard.zoomToType.isOn)
   }
@@ -399,11 +409,8 @@ struct MobileSettingsPresenterTests {
   func lineTypingSwitch() {
     let off = settings().keyboard.lineTyping
     #expect(off.title == "Line Typing")
-    #expect(
-      off.detail == "Shows Live and Line above the keyboard. Line lets you write and fix a line before it's sent."
-    )
+    #expect(off.detail == "Write a line, then send it")
     #expect(!off.isOn)
-    #expect(off.symbol == SettingsRowSymbols.lineTyping)
     #expect(settings(MobileKeysChoice(lineTyping: true)).keyboard.lineTyping.isOn)
     #expect(!settings(here: .iPhone).keyboard.lineTyping.isOn)
   }
