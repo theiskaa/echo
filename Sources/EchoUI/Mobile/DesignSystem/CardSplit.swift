@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Where the picture's card stands in the room it is given, and where the trackpad stands under it, before what the
-/// person watching or controlling makes of the pad (``DeckRule/drawn(_:picture:in:takes:)``). Zoomed past Fit with
+/// person watching or controlling makes of the pad (``DeckRule/drawn(_:picture:in:watched:)``). Zoomed past Fit with
 /// the pad kept, the room is split as ``PadRoom`` says. Past Fit with no pad, the picture has the whole room, the keys
 /// row over its foot, where the stage stands it as fingers zoom, so letting go moves nothing; beside the rail, once a
 /// zoom rests past Fit, the whole room runs to the screen's edge. At Fit the picture stands where ``PictureRoom`` fits

@@ -111,14 +111,10 @@
         pulse: 0
       )
       state.picture = picture
-      // The room is a trackpad wherever the device points that way, watching or controlling, and while watching the
-      // keys row stands dimmed in its place over the pad.
+      // The room is a trackpad wherever the device points that way, watching or controlling.
       state.picture?.trackpadRoom = SampleDevice.current.trackpad
       if picture.chrome.chosen == .watching, picture.chrome.canControl, picture.chrome.hasPicture {
         state.picture?.watching = watchingBar
-        if SampleDevice.current.trackpad {
-          state.keys = keyRowWatching
-        }
       }
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
       let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed

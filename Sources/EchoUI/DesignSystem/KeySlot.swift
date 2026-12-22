@@ -5,7 +5,7 @@ struct KeySlot: Equatable, Sendable {
   enum Take: Equatable, Sendable {
     /// In the keys row's place under the picture, as the watching bar.
     case slot
-    /// On the trackpad under the picture.
+    /// On the trackpad under the picture, where no keys row shows.
     case deck
     /// At the foot of the rail beside the picture.
     case rail
@@ -21,4 +21,7 @@ struct KeySlot: Equatable, Sendable {
   /// Whether the strip of typed text takes room over the place, rather than standing in it while the place stands with
   /// nothing in it, as while controlling with the row away, or watching with no Take Control at hand.
   var stripOver: Bool
+  /// While the person watches a Mac they may control, whether the trackpad stands under the picture, saying their
+  /// touches stay here; nil otherwise, as while they control.
+  var watchedPad: Bool?
 }

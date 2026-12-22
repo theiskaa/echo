@@ -55,19 +55,31 @@ struct KeySlotRuleTests {
   @Test("under the bar the keys row's place stands with the watching bar, the row or nothing in it, so nothing moves")
   func placeAlwaysStands() {
     let watching = slot(watching: true)
-    #expect(watching == KeySlot(take: .slot, stands: true, row: false, stripOver: true))
+    #expect(watching == KeySlot(take: .slot, stands: true, row: false, stripOver: true, watchedPad: false))
     #expect(slot(keys: true).stands)
-    #expect(slot() == KeySlot(take: nil, stands: true, row: false, stripOver: false))
+    #expect(slot() == KeySlot(take: nil, stands: true, row: false, stripOver: false, watchedPad: nil))
   }
 
-  @Test("over a trackpad the place is the row's alone, and Take Control stands on the pad while watching")
+  @Test("beside the rail nothing stands at the foot while watching, though the command palette's keyboard is up")
+  func railWatching() {
+    let watching = slot(keys: true, watching: true, underBar: false, up: true)
+    #expect(watching.take == .rail)
+    #expect(!watching.stands)
+    #expect(!watching.row)
+  }
+
+  @Test("over a trackpad Take Control stands in the row's place, or on the pad with no row, so taking it moves nothing")
   func deck() {
     for keys in [false, true] {
-      #expect(slot(keys: keys, deck: true).stands == keys)
+      let controlling = slot(keys: keys, deck: true)
       let watching = slot(keys: keys, watching: true, deck: true)
+      #expect(controlling.stands == keys)
       #expect(watching.stands == keys)
-      #expect(watching.take == .deck)
+      #expect(watching.take == (keys ? .slot : .deck))
+      #expect(!watching.row)
       #expect(watching.stripOver)
+      #expect(watching.watchedPad == true)
+      #expect(controlling.watchedPad == nil)
     }
   }
 

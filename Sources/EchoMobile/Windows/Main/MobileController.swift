@@ -182,7 +182,7 @@ final class MobileController {
       self?.visit?.cover($0)
     }
     let row = follow { [weak self] in
-      self.map { $0.rowShown != .hidden } ?? false
+      self?.rowShows ?? false
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
@@ -366,6 +366,7 @@ final class MobileController {
           hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false,
           here: kind.here
         ),
+        rowWanted: preferences.showKeys.shows(helping: rowHelps),
         actions: KeyRowCapPresenter.holdsActions(kind.here),
         picks: preferences.pointing
       )
@@ -649,14 +650,7 @@ final class MobileController {
       if event == .openSystemSettings {
         openSettings()
       }
-      // As the person watches, a key sends nothing: a tap on one asks for the tip.
-      guard let event = rowShown == .watching ? KeyRowWatching.answer(event) : event else {
-        return
-      }
       stage?.keys(event)
-      if event == .takeControl {
-        send(.main(.viewer(.control)))
-      }
     case .strip(let event):
       stage?.strip(event)
     case .pictureRoom(let room):
@@ -1180,8 +1174,11 @@ final class MobileController {
   }
 
   // Whether the keys row shows over the visit's picture now.
-  private var rowShown: KeyRowShown {
-    rowShown(preferences.showKeys, covered: pictureCovered)
+  private var rowShows: Bool {
+    switch rowShown(preferences.showKeys, covered: pictureCovered) {
+    case .live, .dimmed: true
+    case .hidden, .waiting: false
+    }
   }
 
   // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
@@ -1246,14 +1243,13 @@ final class MobileController {
   // keyboard comes on, and back as it goes.
   private func keyRow(covered: Bool) -> KeyRowState? {
     let shown = rowShown(preferences.showKeys, covered: covered, held: palette.holds)
-    guard shown != .hidden, let pane = stage?.pane else {
+    guard shown == .live || shown == .dimmed, let pane = stage?.pane else {
       return nil
     }
     return KeyRowCapPresenter.state(
       pane.input.row,
       choice: preferences.keyRow,
-      isEnabled: shown != .dimmed,
-      watching: shown == .watching ? KeyRowWords.takeToUse : nil,
+      isEnabled: shown == .live,
       tip: pane.rowTip,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,

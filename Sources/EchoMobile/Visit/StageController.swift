@@ -234,7 +234,6 @@ final class StageController {
       self?.visitMoved()
       self?.feel(shown)
       self?.noteTaken(shown)
-      self?.settleWatchingTip(shown)
     }
     // The screen stays lit only while the scene is active and the visit says so.
     let lit = follow { [weak self] in
@@ -399,14 +398,8 @@ final class StageController {
     case .press(let key) where pane.input.keys.pastes(key), .activate(let key) where pane.input.keys.pastes(key):
       // So does a shortcut of the person's own that is ⌘V, never the Mac's older copy in place of a newer one here.
       pasteFromRow()
-    case .openSystemSettings, .takeControl:
+    case .openSystemSettings:
       pane.hideRowTip()
-    case .watchingPress:
-      // A key of the row dimmed as the person watches sends nothing, and never takes control by itself: the tip says
-      // how its keys go, with Take Control.
-      let chrome = visit.shown?.chrome
-      let canTake = chrome.map { $0.hasPicture && $0.canControl } ?? false
-      pane.showRowTip(KeyRowPresenter.watchingTip(mac: chrome?.name ?? "", canTake: canTake))
     case .pasteMacCopy:
       pane.hideRowTip()
       pane.input.pasteMacCopy()
@@ -698,19 +691,6 @@ final class StageController {
     }
     pane.input.startLesson()
     pane.showNote()
-  }
-
-  // The tip that says the row's keys go once control is taken goes once that no longer holds, as control began by
-  // whatever path, or its Take Control could no longer take it.
-  private func settleWatchingTip(_ shown: VisitShown?) {
-    guard let tip = pane.rowTip, tip.action == .takeControl else {
-      return
-    }
-    let chrome = shown?.chrome
-    let canTake = chrome.map { $0.hasPicture && $0.canControl } ?? false
-    if chrome?.chosen != .watching || tip.open != nil && !canTake {
-      pane.hideRowTip()
-    }
   }
 
   // The visit moved on: what of it is felt plays.

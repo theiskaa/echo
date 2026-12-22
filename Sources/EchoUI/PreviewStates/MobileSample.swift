@@ -124,12 +124,6 @@
         scaled.picture?.lesson = pad.room ? pad.lesson : nil
         scaled.picture?.padPlaces = pad.places
         scaled.picture?.padNote = pad.note
-        // Over a live stage's pad the keys row stands while watching too, dimmed, as a visit's does.
-        if pad.room, scaled.picture?.watching != nil, scaled.keys == nil {
-          var row = PreviewStates.keyRow
-          row.isEnabled = false
-          scaled.keys = row
-        }
       }
       scaled.picture?.shape = scale == .fit ? fitShape : nil
       return scaled
@@ -244,7 +238,7 @@
         state.keys?.allKeys = PreviewStates.allKeys
       case .closeAllKeys:
         state.keys?.allKeys = nil
-      case .openSystemSettings, .takeControl:
+      case .openSystemSettings:
         state.keys?.tip = nil
       case .lift(.palette), .activate(.palette):
         openPalette()

@@ -391,7 +391,8 @@ enum MobileWords {
 
   static let touchesStay = String(
     localized: "Your touches stay here",
-    comment: "Picture: the words on the bar at its foot while watching a Mac that can be controlled, by Take Control"
+    comment:
+      "Picture: the words in the trackpad's middle while watching a Mac that can be controlled, over Take Control"
   )
 
   static func takeToPaste(_ name: String) -> String {

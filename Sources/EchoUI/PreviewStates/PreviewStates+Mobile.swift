@@ -62,7 +62,6 @@
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
         PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
         PreviewSample(name: "watching", state: mobileWatching),
-        PreviewSample(name: "watching-row-tip", state: mobileWatchingRowTip),
         PreviewSample(name: "watching-reconnecting", state: mobileWatchingReconnecting),
         PreviewSample(name: "controlling", state: mobileControlling),
         PreviewSample(name: "lesson-move", state: mobileTrackpadLesson(0)),

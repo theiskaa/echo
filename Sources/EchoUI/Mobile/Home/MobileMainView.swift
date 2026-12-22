@@ -198,7 +198,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         room: room,
         fits: fitsRoom,
         besideRail: stand != nil,
-        controlAt: slot.take,
+        slot: slot,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) },
         act: { send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles))) },
@@ -318,8 +318,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // The keys row's place, as wide as the picture's room, whose layout stands it across the room's foot: the keys row,
   // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
-  // may control, the watching bar in the row's place, which Take Control turns into the row; where the trackpad under
-  // the picture holds Take Control, the row stands in its place instead, dimmed as its keys don't send. While they
+  // may control, the watching bar in the row's place, which Take Control turns into the row. While they
   // control with the row away, as with a hardware keyboard or Never, or watch with no Take Control at hand, the place
   // stands empty (``KeySlotRule``). It is the row's height whatever stands in it, as the bar's is, so the picture's
   // room is the same for all three. Beside the rail the row comes and goes with Echo's keyboard, on its curve.
@@ -365,15 +364,27 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // The strip of typed text with no keys row to stand on, as with Never or a hardware keyboard: in the row's empty
-  // place where that stands, else as far above Echo's own keyboard, or the room's foot, as it stands above the row,
-  // and at Fit where the picture is centred in the room, ``PictureRoom/gap`` under it, as the row stands.
+  // place where that stands, over Take Control where that is in the place, else as far above Echo's own keyboard, or
+  // the room's foot, as it stands above the row, and at Fit where the picture is centred in the room,
+  // ``PictureRoom/gap`` under it, as the row stands.
   @ViewBuilder private var loneStrip: some View {
     if !slot.row, let strip {
       strip
-        .frame(maxWidth: TypingRowLayout.column)
-        .padding(.bottom, keyboardReach + KeyRowLayout.lift)
+        .frame(maxWidth: loneStripWidth)
+        .dynamicTypeSize(...(slot.take == .slot ? KeyRowLayout.largestText : .accessibility5))
+        .padding(.bottom, keyboardReach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift)
         .offset(y: -stripRise)
     }
+  }
+
+  // How wide it stands: over Take Control as over the row's cards, which come there, so taking control moves nothing of
+  // it; with nothing under it, its own column.
+  private var loneStripWidth: CGFloat {
+    guard slot.take == .slot, let bar = state.picture?.watching else {
+      return TypingRowLayout.column
+    }
+    let row = KeyRowFit.layout(width: wholeRoom.width, key: scaledKey, cards: bar.cards)
+    return TypingRowLayout.width(over: row, in: wholeRoom.width)
   }
 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under
@@ -448,9 +459,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // rail only while Echo's keyboard brings it to the foot, the place under the bar whatever stands in it, and Take
   // Control in exactly one place: the keys row's, the trackpad under the picture, or the rail.
   private var slot: KeySlot {
-    KeySlotRule.slot(
-      keys: keys != nil,
-      watching: state.picture?.watching != nil,
+    let watching = state.picture?.watching
+    return KeySlotRule.slot(
+      keys: watching?.row ?? (keys != nil),
+      watching: watching != nil,
       underBar: stand == nil,
       keyboardUp: keyboardRoom > .zero,
       deck: deckStands

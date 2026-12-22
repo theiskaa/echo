@@ -56,6 +56,23 @@ struct WatchingBarTests {
     }
   }
 
+  @Test("Take Control's pill fills the row's span to its trailing edge, from its leading edge or from after Actions")
+  func pillFillsTheSpan() throws {
+    let height = KeyRowFit.height(key: KeyRowLayout.key)
+    for width in [phone, pad] {
+      let layout = KeyRowFit.layout(width: width, key: KeyRowLayout.key, cards: cards)
+      let span = layout.span(in: width)
+      let edge = (width - span) / 2
+      for actions in [nil, "Actions"] {
+        let bar = WatchingBarState(note: "", take: "Take Control", cards: cards, actions: actions)
+        let filled = try filled(WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
+        let start = actions == nil ? edge : edge + height + KeyRowLayout.cardGap
+        #expect(abs(filled.lowerBound - start) <= 1)
+        #expect(abs(filled.upperBound - (width - edge)) <= 1)
+      }
+    }
+  }
+
   @Test("the bar keeps to its width however narrow, with the shortcut beside Take Control")
   func narrowKeepsItsButton() throws {
     let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", keys: "⌘ /", cards: cards)
@@ -79,6 +96,36 @@ struct WatchingBarTests {
       #expect(try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width) == live)
       bar.reconnecting = false
     }
+  }
+
+  // Where the longest filled run of the bar's middle line starts and ends, which is Take Control's pill.
+  private func filled(_ view: some View, offered: CGFloat) throws -> ClosedRange<CGFloat> {
+    let renderer = ImageRenderer(content: view)
+    renderer.proposedSize = ProposedViewSize(width: offered, height: nil)
+    let image = try #require(renderer.cgImage)
+    var line = [UInt8](repeating: 0, count: image.width)
+    let context = try #require(
+      CGContext(
+        data: &line,
+        width: image.width,
+        height: 1,
+        bitsPerComponent: 8,
+        bytesPerRow: image.width,
+        space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+      )
+    )
+    context.draw(image, in: CGRect(x: 0, y: -image.height / 2, width: image.width, height: image.height))
+    let opaque = line.map { $0 > 200 }
+    var best = 0..<0
+    var start = 0
+    for (index, isOpaque) in opaque.enumerated() {
+      start = isOpaque ? start : index + 1
+      if index + 1 - start > best.count {
+        best = start..<index + 1
+      }
+    }
+    return CGFloat(best.lowerBound) / renderer.scale...CGFloat(best.upperBound) / renderer.scale
   }
 
   // How big a view draws, offered a width; a view that draws nothing fails the test.

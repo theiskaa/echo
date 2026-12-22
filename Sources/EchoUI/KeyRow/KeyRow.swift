@@ -256,16 +256,6 @@ extension KeyRow where Strip == EmptyView {
     .sampleOver(PreviewStates.wallpaper)
   }
 
-  #Preview("An iPhone's row dimmed as the person watches, Actions live, and the tip after a tap on another key") {
-    VStack(spacing: Spacing.xxl) {
-      ForEach([false, true], id: \.self) { tapped in
-        KeyRow(state: SampleDevice.iPhone.samples { PreviewStates.keyRowWatching(tapped: tapped) }) { _ in }
-          .frame(width: 386)
-      }
-    }
-    .sampleOver(PreviewStates.wallpaper)
-  }
-
   #Preview("A modifier once and one locked, the shortcut keys swapped in, and paused, dark") {
     VStack(spacing: Spacing.xxl) {
       ForEach(PreviewStates.keyRows, id: \.name) { sample in

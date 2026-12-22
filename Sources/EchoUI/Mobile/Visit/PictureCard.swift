@@ -18,9 +18,9 @@ import SwiftUI
 /// where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and each step passed is felt.
 /// While the drag lock holds the Mac's button with no finger, the pad says so at its top (``PadNote``). The pad stands
 /// while the person watches too, where it will once they control, so taking control or giving it back moves nothing:
-/// watching, it takes no finger and holds Take Control in its middle (``DeckTakeControl``), which fades as control
-/// begins; where no pad stands, Take Control is in the keys row's place (``WatchingBar``). A zoom while watching moves
-/// only the picture. Watching and controlling switch as one springy move, felt once for each switch the person makes.
+/// watching, it takes no finger and says so in its middle (``WatchedPad``), which fades as control begins, with Take
+/// Control under it in the keys row's place (``WatchingBar``). A zoom while watching moves only the picture. Watching
+/// and controlling switch as one springy move, felt once for each switch the person makes.
 /// The files card stands at the pad's top, solid and as wide as the pad, so it covers none of the picture; where no pad
 /// has room for it (``CornerCardLayout/onPad(_:lesson:)``), at the picture's foot, as on a Mac (``CornerCardCorner``),
 /// in the corner the pad's leaves free and in the room the stats and the pad's corner leave it
@@ -37,10 +37,9 @@ struct PictureCard<Picture: View>: View {
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
   /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
-  /// Where Take Control stands while the person watches (``KeySlotRule``): the one answer the keys row's place and the
-  /// rail take too, so the pad holds it only where neither does (``DeckRule/drawn(_:picture:in:takes:)``); nil while
-  /// it isn't offered.
-  var controlAt: KeySlot.Take?
+  /// Where Take Control, and the pad while the person watches, stand (``KeySlotRule``): the one answer the keys row's
+  /// place and the rail take too, so the pad holds Take Control only where neither does; nil for a card alone.
+  var slot: KeySlot?
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
@@ -60,7 +59,7 @@ struct PictureCard<Picture: View>: View {
     GeometryReader { room in
       let split = CardSplit.card(room.size, room: self.room, fits: fits, besideRail: besideRail, state: state)
       let frame = split.picture
-      let deck = DeckRule.drawn(split.pad, picture: lifted(frame), in: room.size, takes: watchingTakes)
+      let deck = DeckRule.drawn(split.pad, picture: lifted(frame), in: room.size, watched: slot?.watchedPad)
       let padOnPicture = padOnPicture(in: room.size, deck: split.pad)
       // The pad under the picture where the room is a trackpad, and whether the files card stands on it.
       let pad = state?.trackpadRoom == true ? deck : nil
@@ -85,7 +84,7 @@ struct PictureCard<Picture: View>: View {
         }
         .overlay(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true, let watching = state?.watching {
-            DeckTakeControl(bar: watching, take: take)
+            WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
               .frame(width: deck.width, height: deck.height)
               .offset(x: deck.minX, y: deck.minY)
               .transition(.opacity)
@@ -309,11 +308,6 @@ struct PictureCard<Picture: View>: View {
   private var lessonFade: some Transition {
     OpacityTransition()
       .animation(Motion.strong(Motion.crossFade))
-  }
-
-  // While the person watches, whether Take Control stands on the pad; nil while it isn't offered.
-  private var watchingTakes: Bool? {
-    controlAt.map { $0 == .deck }
   }
 
   // What the pad says while the drag lock holds its button, on the trackpad the person controls with, its lesson not on

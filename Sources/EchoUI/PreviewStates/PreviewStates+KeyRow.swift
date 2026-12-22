@@ -141,7 +141,6 @@
       PreviewSample(name: "a hardware keyboard", state: keyRowHardware),
       PreviewSample(name: "⌃ pinned", state: keyRowPinned),
       PreviewSample(name: "paused", state: keyRowPaused),
-      PreviewSample(name: "watching, after a tap", state: keyRowWatchingTip),
     ]
 
     /// The row with every key, in the words iOS shows in English.

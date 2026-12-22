@@ -57,7 +57,7 @@ enum MobilePicturePresenter {
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
   // shows: that touches stay here, Actions on an iPhone, and Take Control at the thumb, with the control shortcut
   // beside it once a hardware keyboard or pointer was used, standing where the row's cards will. While the link is
-  // tried again it keeps its place, Take Control faded out in it as soon as it can't take control.
+  // tried again it keeps its place, Take Control grey in it as soon as it can't take control.
   private static func watchingBar(
     _ visit: VisitShown,
     settled: ViewerChromeState?,
@@ -74,14 +74,15 @@ enum MobilePicturePresenter {
       take: MenuBarWords.takeControl,
       keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
       cards: preferences.rowCards,
+      row: preferences.rowWanted,
       actions: preferences.actions ? PaletteWords.title : nil,
       reconnecting: !visit.chrome.hasPicture || !visit.chrome.canControl
     )
   }
 
   // The line at the picture's foot while it has the stage: the keys that send the Mac what went to this device in its
-  // place while that line plays, and otherwise, while watching, the Mac's control hint. The watching bar says it in
-  // the hint's place while it shows, and once control began no line says how to take it.
+  // place while that line plays, and otherwise, while watching, the Mac's control hint. Take Control stands in
+  // the hint's place while it is offered, and once control began no line says how to take it.
   private static func hint(_ visit: VisitShown, lines: StageLines, card: Bool) -> ControlHintState? {
     guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
       return nil
