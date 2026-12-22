@@ -49,8 +49,9 @@
       state.stage = .pair(pairPageNoneSharingOff)
     }
 
-    /// "Pair…" chosen, with two Macs nearby.
+    /// The plus chosen, with two Macs nearby.
     static let mainPair = variant(mainHome) { state in
+      state.sidebar = sidebarNearby
       state.sidebar.selected = .add
       state.stage = .pair(pairPage)
     }

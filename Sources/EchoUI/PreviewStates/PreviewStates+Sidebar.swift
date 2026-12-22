@@ -52,6 +52,14 @@
       macs[3],
     ]
 
+    /// Two Macs found nearby that aren't paired, the second being opened.
+    static let sidebarNearbyMacs = [
+      panelMac("design", "Design iMac", symbol: "desktopcomputer"),
+      variant(panelMac("lab", "Lab Mac mini", symbol: "macmini", detail: "Connecting…")) { mac in
+        (mac.dot, mac.reach) = (nil, .opening)
+      },
+    ]
+
     static let sidebarToggle = SidebarToggleState(show: "Show Sidebar", hide: "Hide Sidebar", keys: "⌃⌘S")
 
     static let sidebarHome = SidebarState(
@@ -61,10 +69,13 @@
       thisMac: thisMacShared,
       macsHeading: "Your Macs",
       macs: sidebarMacs,
+      nearbyHeading: "Nearby, not paired",
+      nearby: [],
       selected: .mac("Office"),
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
-      pair: "Pair…",
+      pair: "Pair a Device",
+      pairMac: "Pair",
       settings: "Settings",
       editor: nil,
       rename: "Rename",
@@ -90,6 +101,15 @@
       state.macs[1].dot = .open
     }
 
+    /// Two Macs nearby that aren't paired, under the person's own.
+    static let sidebarNearby = variant(sidebarHome) { $0.nearby = sidebarNearbyMacs }
+
+    /// More Macs than the window shows at once.
+    static let sidebarMany = variant(sidebarNearby) { state in
+      let names = ["Desk", "Garage", "Kitchen iMac", "Render Mac mini", "Test bench", "Work MacBook", "Maya's iMac"]
+      state.macs += names.map { panelMac($0, $0, symbol: "macmini") }
+    }
+
     /// The Mac's sidebar with Studio open here and controlled.
     @MainActor
     static var visitingSidebar: some View {
@@ -103,10 +123,7 @@
       state.isLooking = true
     }
 
-    static let sidebarNoMacs = variant(sidebarLooking) { state in
-      state.isLooking = false
-      state.selected = .add
-    }
+    static let sidebarNoMacs = variant(sidebarLooking) { $0.isLooking = false }
 
     static let sidebarInUse = variant(sidebarHome) { $0.thisMac = thisMacUsed }
 
@@ -123,6 +140,8 @@
     static let sidebars = [
       PreviewSample(name: "Shared, Office chosen", state: sidebarHome),
       PreviewSample(name: "Studio open here", state: sidebarVisiting),
+      PreviewSample(name: "Two nearby, not paired", state: sidebarNearby),
+      PreviewSample(name: "More than fit", state: sidebarMany),
       PreviewSample(name: "Office renamed in place", state: sidebarRenaming),
       PreviewSample(name: "This Mac's name and icon", state: sidebarEditingThisMac),
       PreviewSample(name: "Someone using this Mac", state: sidebarInUse),
@@ -130,7 +149,7 @@
       PreviewSample(name: "Can't be controlled yet", state: sidebarCantControl),
       PreviewSample(name: "Sharing couldn't start", state: sidebarCantStart),
       PreviewSample(name: "Looking", state: sidebarLooking),
-      PreviewSample(name: "No Macs, Add chosen", state: sidebarNoMacs),
+      PreviewSample(name: "No Macs", state: sidebarNoMacs),
       PreviewSample(name: "No key", state: sidebarNoKey),
     ]
   }

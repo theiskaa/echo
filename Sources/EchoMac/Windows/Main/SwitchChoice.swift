@@ -2,7 +2,7 @@ import EchoFront
 
 /// What picking a row does while a visit is open: picking its own Mac changes nothing; another Mac is asked about once
 /// the Mac open let this one in, and before that the attempt gives way quietly; once a visit has ended, the row is
-/// simply chosen. "Add a Mac…" never takes the place of a Mac that let this one in.
+/// simply chosen. The plus's page never takes the place of a Mac that let this one in.
 enum SwitchChoice: Equatable {
   /// Choose the row.
   case choose

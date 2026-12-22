@@ -38,13 +38,7 @@ public struct SetupView: View {
       // Rows scrolled up fade out under the title bar rather than run into the window buttons. At rest nothing is
       // there: the hero starts below it. The system's own edge effect needs the title bar's safe area, which Setup
       // leaves out.
-      .mask {
-        VStack(spacing: .zero) {
-          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-            .frame(height: WindowChrome.plainTitleBar)
-          Color.black
-        }
-      }
+      .fadingEdges(top: WindowChrome.plainTitleBar)
       footer
     }
     .frame(width: SettingsLayout.setupWidth)

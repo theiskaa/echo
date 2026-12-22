@@ -1,7 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// What the sidebar draws and how it stands: this Mac, the other Macs, "Pair…" and the gear.
+/// What the sidebar draws and how it stands: this Mac, the person's other Macs under a title with a plus, the Macs
+/// nearby that aren't paired, and the gear.
 public struct SidebarState: Equatable, Sendable {
   /// Beside the card or hidden.
   public var mode: SidebarMode
@@ -14,16 +15,24 @@ public struct SidebarState: Equatable, Sendable {
   public var thisMac: ThisMacState
   /// "Your Macs".
   public var macsHeading: String
-  /// The other Macs, in the panel's words.
+  /// The other Macs, in the panel's words, but for those in ``nearby``.
   public var macs: [PanelMac]
+  /// "Nearby, not paired".
+  public var nearbyHeading: String
+  /// The Macs found nearby that this one isn't paired with, each with Pair.
+  public var nearby: [PanelMac]
   /// The row chosen, whose page the card shows.
   public var selected: SidebarItem?
   /// Whether no Mac is listed yet while a look is under way.
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
-  /// "Pair…".
+  /// "Pair a Device", what the plus beside the title is for.
   public var pair: String
+  /// Whether the plus can be pressed: not while a Mac that let this one in has the card.
+  public var canPair: Bool
+  /// "Pair", on each nearby Mac's row.
+  public var pairMac: String
   /// "Settings".
   public var settings: String
   /// A Mac's name and icon while they are being changed, if one is.
@@ -47,10 +56,14 @@ public struct SidebarState: Equatable, Sendable {
     thisMac: ThisMacState,
     macsHeading: String,
     macs: [PanelMac],
+    nearbyHeading: String,
+    nearby: [PanelMac],
     selected: SidebarItem?,
     isLooking: Bool,
     lookingTitle: String,
     pair: String,
+    canPair: Bool = true,
+    pairMac: String,
     settings: String,
     editor: MacEditorState?,
     rename: String,
@@ -65,10 +78,14 @@ public struct SidebarState: Equatable, Sendable {
     self.thisMac = thisMac
     self.macsHeading = macsHeading
     self.macs = macs
+    self.nearbyHeading = nearbyHeading
+    self.nearby = nearby
     self.selected = selected
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
     self.pair = pair
+    self.canPair = canPair
+    self.pairMac = pairMac
     self.settings = settings
     self.editor = editor
     self.rename = rename
@@ -78,9 +95,10 @@ public struct SidebarState: Equatable, Sendable {
     self.toggle = toggle
   }
 
-  /// Its rows the arrows go through, from the top.
+  /// Its Macs' rows, which the arrows go through, from the top.
   package var rows: [SidebarItem] {
-    macs.map { .mac($0.id) } + [.add]
+    let listed = macs + nearby
+    return listed.map { .mac($0.id) }
   }
 
   /// Whether it shows, beside the card or over it.

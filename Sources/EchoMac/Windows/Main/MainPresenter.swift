@@ -16,6 +16,7 @@ enum MainPresenter {
     let onStage = facts.visit?.onStage == true
     let editor = session.editing.flatMap { MacEditorPresenter.state($0, in: facts.macs, here: .mac) }
     let card = card(facts, session: session, editor: editor)
+    let rows = apart(card.rows, facts)
     let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: card.stage)
     let chromeShare = session.fullScreen.chromeShare(window: session.size)
     var header = card.header
@@ -30,11 +31,15 @@ enum MainPresenter {
         topBand: layout.headerRidesInBar ? session.fullScreen.barHeight : WindowChrome.titleBand,
         thisMac: thisMac(facts.panel, name: facts.name, icon: facts.icon, permissions: facts.permissions),
         macsHeading: facts.panel.section,
-        macs: card.rows,
+        macs: rows.own,
+        nearbyHeading: MainWords.nearbyNotPaired,
+        nearby: rows.nearby,
         selected: card.selected,
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,
         pair: MainWords.pair,
+        canPair: SwitchChoice.of(.add, isVisited: false, visit: facts.visit) != .stay,
+        pairMac: MainWords.pairMac,
         settings: MainWords.settings,
         editor: editor,
         rename: NamingWords.rename,
@@ -75,10 +80,12 @@ enum MainPresenter {
   ) -> (selected: SidebarItem?, rows: [PanelMac], header: HeaderState, stage: StageState) {
     let visit = facts.visit
     let visitRow = visit?.row(in: facts.macs)
+    let macs = apart(facts.macs, facts)
     // The Mac visited stays chosen while its picture has the card, until it is left, and else while it is the choice,
-    // also when no row lists it, as once Pair Again forgot its key.
+    // also when no row lists it, as once Pair Again forgot its key. With no row chosen, the sidebar's first is.
     let isVisits = visit.map { $0.onStage || session.chosen == .mac(choiceID: $0.choiceID) } ?? false
-    let selected = isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: facts.macs)
+    let selected =
+      isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: macs.own + macs.nearby)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
     let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
     // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
@@ -90,6 +97,17 @@ enum MainPresenter {
     listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
     let (header, stage) = shown ?? (noHeader, page(selected, listed, editor: editor))
     return (selected, listed.panel.macs, header, stage)
+  }
+
+  /// The Macs, or their rows, as the sidebar lists them: the person's own, and those nearby this Mac isn't paired with.
+  ///
+  /// - Parameters:
+  ///   - macs: The Macs or their rows.
+  ///   - facts: What the window draws from, which says who isn't paired.
+  /// - Returns: The two lists, each in the order given.
+  static func apart<Mac: Identifiable<String>>(_ macs: [Mac], _ facts: MainFacts) -> (own: [Mac], nearby: [Mac]) {
+    let isNearby = { (mac: Mac) in facts.pages.unpaired.contains(mac.id) }
+    return (macs.filter { !isNearby($0) }, macs.filter(isNearby))
   }
 
   // The Mac an event opens, by its row, if it opens one.

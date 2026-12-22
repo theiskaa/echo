@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The card's page for "Pair…", and for no Mac listed yet: this Mac's card for an iPhone or iPad, and the Macs found
-/// nearby under it. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
+/// The card's page for the sidebar's plus, and for no Mac listed yet: this Mac's card for an iPhone or iPad, and the
+/// Macs found nearby under it. A page taller than the card, as in the smallest window, scrolls rather than being cut
+/// off.
 struct PairPage: View {
   let page: PairPageState
   let send: (MainWindowEvent) -> Void

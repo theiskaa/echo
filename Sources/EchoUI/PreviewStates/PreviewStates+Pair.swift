@@ -27,11 +27,11 @@
       )
     }
 
-    /// The Macs the sidebar lists, found nearby: the ones that can be paired now, and one that can't.
+    /// The Macs the sidebar lists as nearby: one that can be paired now, and one being opened.
     static let nearbyMacs = NearbyMacsState(
       heading: "Nearby Macs",
       pair: "Pair",
-      macs: sidebarMacs.map(nearby),
+      macs: sidebarNearbyMacs.map(nearby),
       note: nil
     )
 

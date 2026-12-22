@@ -17,12 +17,14 @@ public enum MainLayout {
   static let headingInset = EdgeInsets(top: Spacing.xs, leading: rowInset, bottom: 6, trailing: rowInset)
   /// Above a section's heading after another section.
   static let sectionGap: CGFloat = 14
-  /// Round the gear at the sidebar's foot.
-  static let footInset = EdgeInsets(top: 10, leading: 14, bottom: Spacing.m, trailing: 14)
-  /// The glyph in "Pair…"'s dashed ring, and the ring's line.
-  static let pairGlyph: CGFloat = Platform.pick(mac: 12, mobile: 14)
-  static let pairRing: CGFloat = Platform.pick(mac: 1.2, mobile: 1.5)
-  static let pairDash: [CGFloat] = [3, 2]
+  /// Round the gear at the sidebar's foot, under ``listFoot``.
+  static let footInset = EdgeInsets(top: 0, leading: 14, bottom: Spacing.m, trailing: 14)
+  /// Over the list's first row and under its last, where the rows scrolled past fade out.
+  static let listTop = Spacing.xs
+  static let listFoot: CGFloat = 10
+  /// The least of the list, about two rows, that shows under what stays put over it; in a window with less room than
+  /// that all of the sidebar scrolls.
+  static let listLeast: CGFloat = 90
   /// The sidebar toggle and the gear: a symbol alone in a circle.
   static let toggleSide: CGFloat = 28
   static let glyph: CGFloat = 15

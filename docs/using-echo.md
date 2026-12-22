@@ -22,14 +22,14 @@ If Echo offers to **Reopen**, click it to apply the change.
 
 ## From another Mac
 
-1. Choose **Pair…** in Echo's sidebar and select the shared Mac.
+1. In Echo's sidebar, click **Pair** beside the shared Mac.
 2. Compare all six digits on both screens. If they differ, choose **They Don't Match** and
    decline the request. If they're the same, click **They Match**.
 3. On the shared Mac, [choose what to allow](#choose-what-a-device-can-do) and click **Allow**.
 
-Next time, select the Mac in the sidebar and choose **Open**. You start out watching. Press
-**⌘ Esc** to take control, then press it again to go back to watching. You can change the
-shortcut in Settings.
+Next time, double-click the Mac in the sidebar, or select it and choose **Open**. You start out
+watching. Press **⌘ Esc** to take control, then press it again to go back to watching. You can
+change the shortcut in Settings.
 
 ## From an iPhone or iPad
 

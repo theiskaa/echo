@@ -34,7 +34,7 @@ struct SwitchChoiceTests {
     #expect(SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: nil) == .choose)
   }
 
-  @Test("picking the Mac open does nothing, nor Add a Mac while a Mac let us in")
+  @Test("picking the Mac open does nothing, nor the plus while a Mac let us in")
   func stays() {
     #expect(SwitchChoice.of(.mac(choiceID: "Office"), isVisited: true, visit: VisitShown.office(letIn: true)) == .stay)
     #expect(SwitchChoice.of(.add, isVisited: false, visit: VisitShown.office(letIn: true)) == .stay)

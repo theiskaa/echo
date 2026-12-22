@@ -237,7 +237,24 @@ struct MainPresenterTests {
     #expect(page.nearby.note?.action == nil)
   }
 
-  @Test("Pair… chosen lists only the Macs found that this one isn't paired with, each opened by its row")
+  @Test("the Macs found that this one isn't paired with stand apart from the person's own in the sidebar")
+  func nearbyApart() {
+    let macs = [listed("Office"), listed("Studio"), listed("Mac mini")]
+    let sidebar = state(macs: macs, unpaired: ["Studio"]).sidebar
+    #expect(sidebar.macs.map(\.id) == ["Office", "Mac mini"])
+    #expect(sidebar.nearby.map(\.id) == ["Studio"])
+  }
+
+  @Test("with no row chosen the sidebar's first is, one of the person's own before any only found")
+  func firstChosen() {
+    let macs = [listed("Studio"), listed("Office")]
+    #expect(state(macs: macs, unpaired: ["Studio"]).sidebar.selected == .mac("Office"))
+    #expect(state(macs: macs, unpaired: ["Studio", "Office"]).sidebar.selected == .mac("Studio"))
+  }
+
+  @Test(
+    "the plus chosen, the pair page lists only the Macs found that this one isn't paired with, each opened by its row"
+  )
   func nearbyMacs() throws {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .add
@@ -433,6 +450,14 @@ struct MainPresenterTests {
     }
     #expect(press(.stopped) == .viewer(.again))
     #expect(press(.otherVersion(newer: true)) == .open(id: "Office"))
+  }
+
+  @Test("the plus rests while a Mac that let this one in is open, as its page never takes that Mac's place")
+  func plusRests() {
+    let macs = [listed("Office"), listed("Studio")]
+    #expect(state(macs: macs).sidebar.canPair)
+    #expect(!state(macs: macs, visiting: "Office", visit: shown(onStage: true)).sidebar.canPair)
+    #expect(state(macs: macs, visit: shown(.ended(.stopped), onStage: false)).sidebar.canPair)
   }
 
   @Test("the question follows the Mac picked to another address by the key it was paired with")

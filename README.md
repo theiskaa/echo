@@ -43,7 +43,7 @@ For the first connection, keep both Macs within reach. Here's how to use a Mac m
 
 1. **On the Mac mini**, open Echo and turn on **Share this Mac**. Follow the prompts to let Echo
    show the screen and accept clicks and keystrokes.
-2. **On the MacBook**, open Echo, choose **Pair…** in the sidebar and select the Mac mini.
+2. **On the MacBook**, open Echo and click **Pair** beside the Mac mini in the sidebar.
 3. Compare the six digits on both screens. If they match, click **They Match** on the MacBook.
    On the Mac mini, choose what the MacBook can do and click **Allow**.
 4. On the MacBook, press **⌘ Esc** to take control. Press it again to give control back.

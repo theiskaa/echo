@@ -3,9 +3,12 @@ import SwiftUI
 /// One of the other Macs in the sidebar, as the panel lists it, on a pill row; selected while its page shows. A
 /// double-click presses the button on that page. In its menu, Open comes first; Rename renames it in place; Edit Name
 /// and Icon… opens the editor beside it; Forget…, last for a Mac opened from this device, asks first, as Settings does.
+/// A Mac that isn't paired has Pair at the row's end, which does what a double-click does.
 struct SidebarMacRow: View {
   let mac: PanelMac
   let isSelected: Bool
+  /// "Pair", for a Mac that isn't paired; nil for none.
+  var pair: String?
   let editor: MacEditorState?
   /// "Rename" and "Edit Name and Icon…", in its menu.
   let rename: String
@@ -50,14 +53,43 @@ struct SidebarMacRow: View {
         }
       }
     } else {
-      SidebarRow(isSelected: isSelected) {
-        send(.select(.mac(mac.id)))
-      } content: {
-        MacRowLabel(symbol: mac.symbol, name: mac.name, detail: mac.detail, dot: mac.dot?.color, isDimmed: mac.isDimmed)
+      SidebarRow(isSelected: isSelected, choose: choose) {
+        HStack(spacing: MainLayout.iconGap) {
+          MacRowLabel(
+            symbol: mac.symbol,
+            name: mac.name,
+            detail: mac.detail,
+            dot: mac.dot?.color,
+            isDimmed: mac.isDimmed
+          )
+          // Keeps the button's room in the row, which is a button itself and can't hold it.
+          pairButton
+            .hidden()
+        }
       }
       .accessibilityHint(mac.hint ?? "")
       .simultaneousGesture(pressOnDoubleClick)
+      .overlay(alignment: .trailing) {
+        pairButton
+          .padding(.trailing, MainLayout.rowInset)
+      }
     }
+  }
+
+  @ViewBuilder private var pairButton: some View {
+    if let pair {
+      Button(pair) {
+        choose()
+        press()
+      }
+      .buttonStyle(.capsule(.plain, .small))
+      .disabled(!mac.canOpen)
+      .accessibilityValue(mac.name)
+    }
+  }
+
+  private func choose() {
+    send(.select(.mac(mac.id)))
   }
 
   // Its first click chose the row, unless it asked to leave another Mac first, whose question then has the card.
@@ -88,6 +120,26 @@ struct SidebarMacRow: View {
       }
     }
     .sampleSidebar()
+  }
+
+  #Preview("Nearby and not paired, one selected, one being opened, light and dark") {
+    let sidebar = PreviewStates.sidebarNearby
+    LightAndDark {
+      VStack(spacing: MainLayout.rowGap) {
+        ForEach(sidebar.nearby) { mac in
+          SidebarMacRow(
+            mac: mac,
+            isSelected: mac.id == sidebar.nearby[0].id,
+            pair: sidebar.pairMac,
+            editor: nil,
+            rename: sidebar.rename,
+            editLook: sidebar.editLook,
+            press: {}
+          ) { _ in }
+        }
+      }
+      .sampleSidebar()
+    }
   }
 
   #Preview("Each kind, one selected, dark") {

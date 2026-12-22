@@ -5,8 +5,8 @@ import Testing
 struct PairPageEventTests {
   @Test("Pair on a nearby Mac opens it by its row, as Open on its page does")
   func pairOpensTheMac() {
-    let studio = PreviewStates.nearbyMacs.macs[0]
-    #expect(studio.event == .main(.open(id: studio.id)))
+    let mac = PreviewStates.nearbyMacs.macs[0]
+    #expect(mac.event == .main(.open(id: mac.id)))
   }
 
   @Test("the card's button brings up the code in Settings' sheet, or turns sharing on while this Mac isn't shared")

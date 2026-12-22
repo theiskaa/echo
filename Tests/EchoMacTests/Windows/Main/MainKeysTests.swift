@@ -22,20 +22,35 @@ struct MainKeysTests {
     #expect(MainKeys.event(keyCode: KeyCode.escape, hasModifiers: false, prompting: true, overlayShown: true) == .stay)
   }
 
-  @Test("↑ and ↓ choose the row above or below, staying at either end, and nothing while the list is away")
+  @Test("↑ and ↓ choose the row above or below, also into the Macs nearby, staying at either end")
   func arrows() {
     var state = PreviewStates.mainHome
-    let rows = state.sidebar.rows
+    state.sidebar = PreviewStates.sidebarNearby
+    let macs = state.sidebar.macs + state.sidebar.nearby
+    let rows = macs.map { SidebarItem.mac($0.id) }
     let key = { (code: UInt16) in MainKeys.event(keyCode: code, on: state) }
     state.sidebar.selected = rows[0]
-    #expect(key(KeyCode.down) == .step(to: rows[1]))
     #expect(key(KeyCode.up) == .step(to: rows[0]))
-    state.sidebar.selected = rows[1]
-    #expect(key(KeyCode.up) == .step(to: rows[0]))
+    for (row, next) in zip(rows, rows.dropFirst()) {
+      state.sidebar.selected = row
+      #expect(key(KeyCode.down) == .step(to: next))
+      state.sidebar.selected = next
+      #expect(key(KeyCode.up) == .step(to: row))
+    }
     state.sidebar.selected = rows.last
-    #expect(key(KeyCode.down) == .step(to: .add))
+    #expect(key(KeyCode.down) == .step(to: rows[rows.count - 1]))
+    state.sidebar.selected = .add
+    #expect(key(KeyCode.down) == .step(to: rows[0]))
+    #expect(key(KeyCode.up) == .step(to: rows[0]))
+  }
+
+  @Test("↑ and ↓ do nothing while the list is away or empty")
+  func arrowsWithoutRows() {
+    var state = PreviewStates.mainHome
     state.sidebar.mode = .hidden
-    #expect(key(KeyCode.up) == nil)
+    #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
+    state.sidebar = PreviewStates.sidebarNoMacs
+    #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
   }
 
   @Test("Return and Enter press the page's button, and leave a visit's keys and a question's alone")
@@ -64,7 +79,7 @@ struct MainKeysTests {
     #expect(!MainKeys.drops(keyCode: KeyCode.down, isRepeat: true))
   }
 
-  @Test("Esc with ⌘, ⌃ or ⌥ held never answers the switch prompt")
+  @Test("Esc with ⌘, ⌃, ⌥ or ⇧ held never answers the switch prompt")
   func stayNeedsEscAlone() {
     #expect(MainKeys.event(keyCode: KeyCode.escape, hasModifiers: true, prompting: true, overlayShown: false) == nil)
   }

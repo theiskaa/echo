@@ -9,9 +9,8 @@ extension MainPresenter {
   /// - Returns: What the page draws.
   static func pair(_ facts: MainFacts) -> PairPageState {
     let panel = facts.panel
-    let macs = panel.macs
-      .filter { facts.pages.unpaired.contains($0.id) }
-      .map(nearby)
+    let rows = apart(panel.macs, facts)
+    let macs = rows.nearby.map(nearby)
     return PairPageState(
       card: card(sharing: panel.isSharing, canShare: panel.canShare, hasKey: facts.canLook),
       nearby: NearbyMacsState(

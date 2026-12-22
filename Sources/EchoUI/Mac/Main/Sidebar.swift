@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The sidebar's content, straight on the window's ground under the window buttons: This Mac, the other Macs and
-/// "Pair…", scrolling when they don't fit, to the row chosen where the arrows leave its sight, and the gear at its
-/// foot. Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
+/// The sidebar's content, straight on the window's ground under the window buttons: This Mac; the person's other Macs
+/// under a title with the plus that pairs a device; the Macs nearby that aren't paired, each with Pair; and the gear at
+/// its foot. What is over the list stays where it is as the list scrolls, also to the row chosen where the arrows leave
+/// its sight; in a window too low for that all of it scrolls. Always laid out at its whole width, so hiding it cuts it
+/// off rather than laying it out again.
 struct Sidebar: View {
   let state: SidebarState
   let send: (MainWindowEvent) -> Void
@@ -10,11 +12,20 @@ struct Sidebar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       ScrollViewReader { scroll in
-        ScrollView {
-          rows
-            .padding(.horizontal, MainLayout.sidebarInset)
+        ViewThatFits(in: .vertical) {
+          // The list's own top is part of the gap between its title and its first row.
+          VStack(spacing: MainLayout.rowGap - MainLayout.listTop) {
+            head
+            scrolling(top: MainLayout.listTop) { list }
+              .frame(minHeight: MainLayout.listLeast, idealHeight: MainLayout.listLeast)
+          }
+          scrolling(top: 0) {
+            VStack(spacing: MainLayout.rowGap) {
+              head
+              list
+            }
+          }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .onChange(of: state.selected) { _, chosen in
           if let chosen {
             scroll.scrollTo(chosen)
@@ -36,7 +47,7 @@ struct Sidebar: View {
     .frame(maxHeight: .infinity, alignment: .top)
   }
 
-  private var rows: some View {
+  private var head: some View {
     VStack(alignment: .leading, spacing: MainLayout.rowGap) {
       heading(state.thisMac.heading)
       ThisMacRow(
@@ -47,29 +58,70 @@ struct Sidebar: View {
         send: send
       )
       heading(state.macsHeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) { plus }
         .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
+    }
+    .padding(.horizontal, MainLayout.sidebarInset)
+  }
+
+  private var plus: some View {
+    Button {
+      sendMain(.select(.add))
+    } label: {
+      Image(systemName: "plus")
+    }
+    .buttonStyle(.circle(state.selected == .add ? .plain : .quiet, .small))
+    .disabled(!state.canPair)
+    .help(state.pair)
+    .accessibilityLabel(state.pair)
+    .accessibilityAddTraits(state.selected == .add ? .isSelected : [])
+    // In the middle of the title's line, whose insets differ.
+    .padding(.bottom, MainLayout.headingInset.bottom - MainLayout.headingInset.top)
+  }
+
+  private var list: some View {
+    VStack(alignment: .leading, spacing: MainLayout.rowGap) {
       if state.isLooking {
         LookingRow(title: state.lookingTitle)
       }
-      ForEach(state.macs) { mac in
-        SidebarMacRow(
-          mac: mac,
-          isSelected: state.selected == .mac(mac.id),
-          editor: state.editor,
-          rename: state.rename,
-          editLook: state.editLook,
-          opensOnReturn: state.returnOpens == mac.id,
-          forget: state.forgets[mac.id],
-          press: { send(.press(row: mac.id)) },
-          send: sendMain
-        )
-        .id(SidebarItem.mac(mac.id))
+      ForEach(state.macs) { row($0) }
+      if !state.nearby.isEmpty {
+        heading(state.nearbyHeading)
+          .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
+        ForEach(state.nearby) { row($0, pair: state.pairMac) }
       }
-      PairRow(title: state.pair, isSelected: state.selected == .add) {
-        sendMain(.select(.add))
-      }
-      .id(SidebarItem.add)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, MainLayout.sidebarInset)
+  }
+
+  private func row(_ mac: PanelMac, pair: String? = nil) -> some View {
+    SidebarMacRow(
+      mac: mac,
+      isSelected: state.selected == .mac(mac.id),
+      pair: pair,
+      editor: state.editor,
+      rename: state.rename,
+      editLook: state.editLook,
+      opensOnReturn: state.returnOpens == mac.id,
+      forget: state.forgets[mac.id],
+      press: { send(.press(row: mac.id)) },
+      send: sendMain
+    )
+    .id(SidebarItem.mac(mac.id))
+  }
+
+  // Scrolls where its content doesn't fit, a row fading out at each edge rather than being cut there, and the row
+  // scrolled to standing clear of the foot, and of the top by as much as is given.
+  private func scrolling(top: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+    ScrollView {
+      content()
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .contentMargins(.top, top, for: .scrollContent)
+    .contentMargins(.bottom, MainLayout.listFoot, for: .scrollContent)
+    .fadingEdges(top: MainLayout.listTop, foot: MainLayout.listFoot)
   }
 
   private func sendMain(_ event: MainEvent) {

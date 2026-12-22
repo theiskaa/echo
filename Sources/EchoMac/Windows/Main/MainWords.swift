@@ -24,8 +24,12 @@ enum MainWords {
     comment: "Main window, pair page: under the card while this Mac has no key to look with"
   )
   static let pair = String(
-    localized: "Pair…",
-    comment: "Main window: the sidebar's last row, which opens the pair page"
+    localized: "Pair a Device",
+    comment: "Main window: the plus beside Your Macs in the sidebar, which opens the pair page"
+  )
+  static let nearbyNotPaired = String(
+    localized: "Nearby, not paired",
+    comment: "Main window: the sidebar's heading over the Macs found that this one isn't paired with"
   )
   static let pairLine = String(
     localized: "Show a code on this Mac, then scan it with Echo on your iPhone or iPad.",
@@ -35,7 +39,10 @@ enum MainWords {
     localized: "Nearby Macs",
     comment: "Main window, pair page: heading over the Macs found"
   )
-  static let pairMac = String(localized: "Pair", comment: "Main window, pair page: pairs with the Mac in that row")
+  static let pairMac = String(
+    localized: "Pair",
+    comment: "Main window, the sidebar and the pair page: pairs with the Mac in that row"
+  )
   static let lookingForMacs = String(
     localized: "Looking for Macs…",
     comment: "Main window, pair page: while a look for the Macs under way"
