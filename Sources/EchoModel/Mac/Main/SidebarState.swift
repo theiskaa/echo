@@ -34,6 +34,8 @@ public struct SidebarState: Equatable, Sendable {
   public var editLook: String
   /// Forget… in the menu of each Mac opened from this device, by its row's id; a row with none here offers none.
   public var forgets: [String: MacForgetState]
+  /// The Mac that Return opens, by its row's id, whose menu shows the key; nil while Return does something else.
+  public var returnOpens: String?
   /// The toggle's words.
   public var toggle: SidebarToggleState
 
@@ -54,6 +56,7 @@ public struct SidebarState: Equatable, Sendable {
     rename: String,
     editLook: String,
     forgets: [String: MacForgetState] = [:],
+    returnOpens: String? = nil,
     toggle: SidebarToggleState
   ) {
     self.mode = mode
@@ -71,7 +74,18 @@ public struct SidebarState: Equatable, Sendable {
     self.rename = rename
     self.editLook = editLook
     self.forgets = forgets
+    self.returnOpens = returnOpens
     self.toggle = toggle
+  }
+
+  /// Its rows the arrows go through, from the top.
+  package var rows: [SidebarItem] {
+    macs.map { .mac($0.id) } + [.add]
+  }
+
+  /// Whether it shows, beside the card or over it.
+  package var isShown: Bool {
+    overlay || mode == .shown
   }
 
   /// The sidebar as it stands beside the card: while it shows over the card the editor is that copy's alone, so a Mac's

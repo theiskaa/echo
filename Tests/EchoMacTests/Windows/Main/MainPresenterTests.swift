@@ -407,6 +407,34 @@ struct MainPresenterTests {
     #expect(back.prompt?.title == MainWords.leave("Office", for: "Studio"))
   }
 
+  @Test("the Mac visited stays chosen before its picture while it is the choice, also while no row lists it")
+  func visitUnlisted() {
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.chosen = .mac(choiceID: "Office")
+    let visit = shown(onStage: false)
+    let unlisted = state(macs: [listed("Studio")], visiting: "Office", visit: visit, session: session)
+    #expect(unlisted.sidebar.selected == .mac("Office"))
+    #expect(unlisted.stage == visit.page?.1)
+  }
+
+  @Test("only the menu of the Mac whose page's button opens it says that Return does")
+  func returnOpens() {
+    let macs = [listed("Office"), listed("Studio")]
+    #expect(state(macs: macs).sidebar.returnOpens == "Office")
+    #expect(state(macs: [listed("Office", online: false)]).sidebar.returnOpens == nil)
+    #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true)).sidebar.returnOpens == nil)
+  }
+
+  @Test("a double-click on the Mac of a visit that ended opens it again, also where the message offers only Close")
+  func pressAfterEnding() {
+    let press = { (ending: ViewerEnding) in
+      let ended = state(macs: [listed("Office")], visit: shown(.ended(ending), onStage: false))
+      return ended.press(row: "Office")
+    }
+    #expect(press(.stopped) == .viewer(.again))
+    #expect(press(.otherVersion(newer: true)) == .open(id: "Office"))
+  }
+
   @Test("the question follows the Mac picked to another address by the key it was paired with")
   func promptOfAMovedMac() {
     let key = KeyHash.sample("Studio")
@@ -449,7 +477,7 @@ struct MainPresenterTests {
     #expect(shown.stage == .picture)
     let rows = shown.sidebar.macs
     #expect(rows.map(\.detail) == [MacWords.sharing, before.chrome.status])
-    #expect(rows.map(\.open) == [MacWords.switchTo, MacWords.switchTo])
+    #expect(rows.map(\.open) == [MacWords.switchTo, MacWords.show])
     #expect(rows.map(\.hint) == [nil, nil])
     #expect(rows.map(\.isDimmed) == [false, false])
     #expect(rows.map(\.reach) == [.open, .open])
@@ -491,7 +519,7 @@ struct MainPresenterTests {
     #expect(reconnecting.selected == .mac("office.local"))
     #expect(reconnecting.rows.map(\.detail) == [VisitShown.officeChrome(.reconnecting(picture())).status])
     #expect(reconnecting.rows.map(\.dot) == [.caution])
-    #expect(reconnecting.rows.map(\.open) == [MacWords.switchTo])
+    #expect(reconnecting.rows.map(\.open) == [MacWords.show])
     let gone = marked([listed("Studio")], choiceID: moved.choiceID)
     #expect(gone.selected == .mac("office.ts.net"))
     #expect(gone.rows.map(\.id) == ["Studio"])

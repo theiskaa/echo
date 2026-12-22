@@ -67,6 +67,36 @@ extension MainControllerTests {
     main.echo.viewer?.visit.disconnect()
   }
 
+  @Test("a double-click opens the Mac of its row, and on another one over a picture asks once and leaves nothing")
+  func doubleClick() async throws {
+    let (main, _) = try await asking()
+    main.send(.press(row: "Studio.local"))
+    #expect(answers(main) == Self.asked)
+    main.echo.viewer?.visit.shown = nil
+    main.send(.main(.select(.mac("Studio.local"))))
+    main.send(.press(row: "Office.local"))
+    #expect(main.echo.viewer?.visit.visiting == nil)
+    main.send(.press(row: "Studio.local"))
+    #expect(main.echo.viewer?.visit.visiting == "Studio.local")
+    main.echo.viewer?.visit.disconnect()
+  }
+
+  @Test(
+    "a Mac first let in here keeps the card until its picture comes, whether its visit knew its key or its address",
+    arguments: ["Studio.local", ListedMac.choiceID(key: .sample("Studio"))]
+  )
+  func pairedInItsVisit(known: String) async throws {
+    let (main, _) = try await asking(onStage: false)
+    main.echo.viewer?.visit.shown = .office(letIn: false, address: "Studio.local", choiceID: known)
+    // The question goes as the window sees the visit.
+    await eventually { main.session.switching == nil }
+    main.session.chosen = .mac(choiceID: "Studio.local")
+    let key = ListedMac.choiceID(key: Self.studio.key)
+    main.echo.viewer?.visit.shown = .office(onStage: false, address: "Studio.local", choiceID: key)
+    await eventually { main.session.chosen == .mac(choiceID: key) }
+    #expect(main.state.sidebar.selected == .mac("Studio.local"))
+  }
+
   @Test("a visit replaced hides the question at once, and the picture is uncovered once the window sees the new one")
   func visitReplaced() async throws {
     let (main, _) = try await asking()

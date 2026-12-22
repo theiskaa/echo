@@ -957,20 +957,19 @@ final class MobileController {
     }
   }
 
-  // The choice, while it is still the visit's, goes on with the visit. While it is the Mac as the visit last knew it,
-  // it takes what the visit knows that Mac by now: its key once a Mac paired in the visit let this device in, no longer
-  // its address, and its address again once Pair Again forgot the key its row was chosen by. While it is the page for
-  // adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this device in and is listed: by
-  // then the visit says which Mac it is, as a look couldn't when it was typed; so does a visit a scan began. A choice
-  // the person made over the visit stays theirs.
+  // The choice, while it is still the visit's, goes on with the visit (``Chosen/following(_:to:)``). While it is the
+  // page for adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this device in and is
+  // listed: by then the visit says which Mac it is, as a look couldn't when it was typed; so does a visit a scan began.
+  // A choice the person made over the visit stays theirs.
   private func chooseVisited() {
     let known = visited
     visited = visit?.shown?.choiceID
     guard let shown = visit?.shown else {
       return
     }
-    if let known, known != shown.choiceID, chosen == .mac(choiceID: known) {
-      chosen = .mac(choiceID: shown.choiceID)
+    let followed = chosen?.following(known, to: shown.choiceID)
+    if followed != chosen {
+      chosen = followed
     } else if chosen == .add, aside != shown.opening, shown.typed || shown.scanned, shown.letIn,
       let mac = search.directory.listed.first(where: shown.visits)
     {

@@ -40,6 +40,7 @@ enum MainPresenter {
         rename: NamingWords.rename,
         editLook: MacEditorWords.editLook,
         forgets: forgets(facts),
+        returnOpens: card.stage.press.flatMap(opened(by:)),
         toggle: SidebarToggleState(
           show: MainWords.showSidebar,
           hide: MainWords.hideSidebar,
@@ -74,9 +75,10 @@ enum MainPresenter {
   ) -> (selected: SidebarItem?, rows: [PanelMac], header: HeaderState, stage: StageState) {
     let visit = facts.visit
     let visitRow = visit?.row(in: facts.macs)
-    // A visit whose picture has the card keeps its Mac chosen until it is left.
-    let selected =
-      visit?.onStage == true ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: facts.macs)
+    // The Mac visited stays chosen while its picture has the card, until it is left, and else while it is the choice,
+    // also when no row lists it, as once Pair Again forgot its key.
+    let isVisits = visit.map { $0.onStage || session.chosen == .mac(choiceID: $0.choiceID) } ?? false
+    let selected = isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: facts.macs)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
     let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
     // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
@@ -88,6 +90,11 @@ enum MainPresenter {
     listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
     let (header, stage) = shown ?? (noHeader, page(selected, listed, editor: editor))
     return (selected, listed.panel.macs, header, stage)
+  }
+
+  // The Mac an event opens, by its row, if it opens one.
+  private static func opened(by event: MainEvent) -> String? {
+    if case .open(let id) = event { id } else { nil }
   }
 
   // Forget… in the menu of each Mac opened from here, by its row.
@@ -130,6 +137,7 @@ enum MainPresenter {
       }
       var open = row
       (open.detail, open.dot) = (visit.chrome.status, visit.chrome.dot == .waiting ? .caution : .open)
+      open.open = MacWords.show
       return open
     }
   }

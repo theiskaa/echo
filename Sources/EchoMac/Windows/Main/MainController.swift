@@ -129,6 +129,13 @@ final class MainController {
     case .panel(let event):
       keepLook()
       router.handle(event)
+    case .press(let row):
+      if let press = state.press(row: row) {
+        send(press)
+      }
+    case .step(let item):
+      keepLook()
+      choose(item, keepingSidebar: true)
     }
   }
 
@@ -173,9 +180,9 @@ final class MainController {
     }
   }
 
-  /// Opens a Mac on the card, choosing it: from its page, or from the panel, where a Mac open here gives way at once,
-  /// as the row said Switch. The Mac open gives way before the window's own state changes, in one step, so nothing
-  /// over its picture is ever put away while it is still open.
+  /// Opens a Mac on the card, choosing it: from its page, or from the menu of its row or the panel, where a Mac open
+  /// here gives way at once, as they said Switch. The Mac open gives way before the window's own state changes, in one
+  /// step, so nothing over its picture is ever put away while it is still open.
   ///
   /// - Parameter id: The Mac's row, by its address.
   func open(_ id: String) {
@@ -189,13 +196,15 @@ final class MainController {
 
   // A row picked while a visit is open does what ``SwitchChoice`` says. The window's state changes in one step, so the
   // sidebar over the picture goes as the question comes, and the picture is never uncovered in between.
-  private func choose(_ item: SidebarItem) {
+  private func choose(_ item: SidebarItem, keepingSidebar: Bool = false) {
     let mac = echo.directory.listed.first { item == .mac($0.id) }
     guard let picked = mac.map({ Chosen.mac(choiceID: $0.choiceID) }) ?? (item == .add ? .add : nil) else {
       return
     }
     var next = session
-    next.sidebar = next.sidebar.dismissed()
+    if !keepingSidebar {
+      next.sidebar = next.sidebar.dismissed()
+    }
     switch SwitchChoice.of(picked, isVisited: mac.map { visit?.visits($0) == true } ?? false, visit: visit) {
     case .stay:
       break
@@ -213,7 +222,7 @@ final class MainController {
   }
 
   // Starts changing a Mac's look, keeping any other change still open. A name isn't changed in place under the switch
-  // prompt, or in a sidebar no longer showing, as when a double-click's first click put it away.
+  // prompt, or in a sidebar no longer showing, as when it went while a row's menu was up.
   private func edit(_ target: EditTarget, at place: EditPlace) {
     keepLook()
     guard place != .inPlace || (session.switching == nil && sidebarShown) else {
@@ -260,8 +269,9 @@ final class MainController {
       .map { .mac(choiceID: $0.choiceID) }
   }
 
-  // As a visit's picture arrives on the card or leaves it, the sidebar shown over the card goes; a question about
-  // switching goes with the visit it was asked over; and the control hint may play again.
+  // As a visit's picture arrives on the card or leaves it, the sidebar shown over the card goes; the choice goes on
+  // with the visit to its Mac; a question about switching goes with the visit it was asked over; and the control hint
+  // may play again.
   private func visitChanged(_ visit: VisitShown?) {
     let seen = lastSeen
     lastSeen = visit
@@ -272,6 +282,14 @@ final class MainController {
       // What the edit was shown from may go with the sidebar: what it shows is kept.
       next.editing = nil
       keepLook()
+    }
+    if let visit {
+      next.chosen = next.chosen?.following(seen?.choiceID, to: visit.choiceID)
+      // A Mac allowed to open this one is visited by its key from the start, but listed at its address until it lets
+      // this one in.
+      if visit.letIn {
+        next.chosen = next.chosen?.following(visit.address, to: visit.choiceID)
+      }
     }
     if let ask = next.switching, !ask.stays(with: visit) {
       next.switching = nil

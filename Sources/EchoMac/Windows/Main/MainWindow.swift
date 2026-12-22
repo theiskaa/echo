@@ -157,22 +157,38 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     measureButtons()
   }
 
-  // Esc answers Stay, or puts away the sidebar shown over the card, before the content sees it; a field typing keeps
-  // its keys.
+  // The keys the window answers itself (``MainKeys``), before the content sees them; a field typing keeps its keys.
   override func sendEvent(_ event: NSEvent) {
-    if event.type == .keyDown, event.keyCode == KeyCode.escape, !(firstResponder is NSText) {
-      let held = event.modifierFlags.intersection([.command, .control, .option])
-      if let key = MainKeys.event(
+    guard event.type == .keyDown, (firstResponder as? NSText)?.isEditable != true else {
+      super.sendEvent(event)
+      return
+    }
+    if MainKeys.drops(keyCode: event.keyCode, isRepeat: event.isARepeat) {
+      return
+    }
+    if let answer = answer(to: event) {
+      controller.send(answer)
+    } else {
+      super.sendEvent(event)
+    }
+  }
+
+  // What the window does with a key. Of the keys typed to a picture it asks only about Esc, so the rest go on at once.
+  private func answer(to event: NSEvent) -> MainWindowEvent? {
+    let hasModifiers = !event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
+    if event.keyCode == KeyCode.escape {
+      return MainKeys.event(
         keyCode: event.keyCode,
-        hasModifiers: !held.isEmpty,
+        hasModifiers: hasModifiers,
         prompting: controller.prompting,
         overlayShown: controller.overlayShown
-      ) {
-        controller.send(key)
-        return
-      }
+      )
+      .map(MainWindowEvent.main)
     }
-    super.sendEvent(event)
+    guard !hasModifiers, !controller.onStage else {
+      return nil
+    }
+    return MainKeys.event(keyCode: event.keyCode, on: controller.state)
   }
 
   /// Places the update card in the window's bottom-trailing corner, above the picture's card where the two would meet.

@@ -5,4 +5,9 @@ public enum MainWindowEvent: Equatable, Sendable {
   /// What the menu bar panel also does, from the sidebar: sharing on or off, Stop, a callout's button, Settings or
   /// Setup.
   case panel(PanelEvent)
+  /// A double-click on this Mac's row, or Pair at its end: presses the button that opens it, which the click before
+  /// it brought up.
+  case press(row: String)
+  /// Chooses the row ↑ or ↓ came to, which leaves the sidebar where it is, so the next press goes on from there.
+  case step(to: SidebarItem)
 }

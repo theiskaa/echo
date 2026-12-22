@@ -4,6 +4,7 @@ import EchoHost
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
+import EchoViewer
 import Foundation
 import Testing
 
@@ -29,6 +30,18 @@ struct MainControllerTests {
     narrow.toggleSidebar()
     #expect(narrow.session.sidebar.overlay)
     #expect(Preferences(defaults).sidebarHidden)
+  }
+
+  @Test("the arrows leave the sidebar shown over the card for the next press, and a click on a row puts it away")
+  func arrowsKeepSidebar() {
+    let main = controller(Preferences(PreferenceStore.inMemory()))
+    main.resized(to: CGSize(width: 600, height: 600))
+    main.toggleSidebar()
+    main.send(.step(to: .add))
+    #expect(main.state.sidebar.selected == .add)
+    #expect(main.overlayShown)
+    main.send(.main(.select(.add)))
+    #expect(!main.overlayShown)
   }
 
   @Test("a name typed shows at once; Esc puts it back, Save keeps it, and nothing after either counts")
@@ -112,27 +125,41 @@ struct MainControllerTests {
 
   @Test("Forget in Settings of the Mac open here leaves it first, as the window's Forget does")
   func forgetFromSettingsLeaves() async throws {
-    let preferences = Preferences(PreferenceStore.inMemory())
     let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: true)
-    let identity = Identity.sample("home")
-    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
-    try await store.remember(work)
-    let main = MainController.bare(
-      preferences,
-      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
-      dial: { _, name, _, _, _ async throws(LinkError) in
-        do {
-          try await ManualClock.never(.seconds(1))
-        } catch {
-          throw .unreachable(name)
-        }
+    let main = try await opening(work) { _, name, _, _, _ async throws(LinkError) in
+      do {
+        try await ManualClock.never(.seconds(1))
+      } catch {
         throw .unreachable(name)
       }
-    )
-    await main.echo.refreshMacs()
-    main.echo.open("work.local")
+      throw .unreachable(name)
+    }
     #expect(main.echo.viewer?.visit.visiting == "work.local")
     main.echo.send(.forgetOpened(id: work.rowID))
     #expect(main.echo.viewer?.visit.visiting == nil)
+  }
+
+  @Test("Forget of a Mac whose visit ended takes how it ended off the card, as its button would bring the Mac back")
+  func forgetAfterEnding() async throws {
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let main = try await opening(work) { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) }
+    await eventually { main.visit?.ended == true }
+    main.echo.send(.forgetOpened(id: work.rowID))
+    #expect(main.visit == nil)
+  }
+
+  // The window with `mac` paired and just opened, dialled as `dial` does.
+  private func opening(_ mac: PairedMac, dial: @escaping ViewerSession.Dial) async throws -> MainController {
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    try await store.remember(mac)
+    let main = MainController.bare(
+      Preferences(PreferenceStore.inMemory()),
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      dial: dial
+    )
+    await main.echo.refreshMacs()
+    main.echo.open(try #require(mac.address))
+    return main
   }
 }

@@ -75,13 +75,20 @@ struct MacPage: View {
       }
   }
 
-  // Open, or Look Again in its place.
+  // Open, with the key that presses it, or Look Again in its place.
   @ViewBuilder private var button: some View {
     if let look = page.look {
       MacPageLook(look: look) { send(.lookAgain) }
     } else {
-      Button(page.open) {
+      Button {
         send(.open(id: page.id))
+      } label: {
+        HStack(spacing: Spacing.xs) {
+          Text(page.open)
+          Image(systemName: "return")
+            .font(Typography.small.weight(.semibold))
+            .accessibilityHidden(true)
+        }
       }
       .buttonStyle(.capsule(.primary, .page))
       .disabled(!page.canOpen)

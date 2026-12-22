@@ -28,4 +28,16 @@ struct ChosenTests {
     let choice = Chosen.mac(choiceID: before.choiceID)
     #expect(Chosen.row(choice, in: [listed("Office"), after]) == .mac("Studio.local"))
   }
+
+  @Test("the choice goes on with a visit to its Mac, under its key once paired or its address again, and no other does")
+  func followsVisit() {
+    let (address, key) = ("Studio.local", ListedMac.choiceID(key: .sample("Studio")))
+    let (byAddress, byKey) = (Chosen.mac(choiceID: address), Chosen.mac(choiceID: key))
+    let office = Chosen.mac(choiceID: "Office")
+    #expect(byAddress.following(address, to: key) == byKey)
+    #expect(byKey.following(key, to: address) == byAddress)
+    #expect(office.following(address, to: key) == office)
+    #expect(Chosen.add.following(address, to: key) == .add)
+    #expect(office.following(nil, to: key) == office)
+  }
 }

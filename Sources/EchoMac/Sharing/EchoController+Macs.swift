@@ -93,8 +93,8 @@ extension EchoController {
     }
   }
 
-  /// Stops opening a paired Mac, and forgets it once it is paired neither way. The visit to it, if one is under way,
-  /// is left first, so a reconnect never brings back the Mac just forgotten.
+  /// Stops opening a paired Mac, and forgets it once it is paired neither way. The visit to it, if one shows, is left
+  /// first, so neither a reconnect nor the button of a visit that ended brings back the Mac just forgotten.
   ///
   /// - Parameter id: Its row.
   func forgetOpened(_ id: String) {
@@ -116,7 +116,8 @@ extension EchoController {
     }
   }
 
-  /// Whether the visit under way is to the paired Mac on `row`, found by its key wherever a look found it.
+  /// Whether the visit shown, one that ended too, is to the paired Mac on `row`, found by its key wherever a look
+  /// found it.
   ///
   /// - Parameter id: Its row.
   /// - Returns: Whether it is.
@@ -126,7 +127,7 @@ extension EchoController {
     guard let listed else {
       return false
     }
-    return ForgetRule.endsVisit(listed, visit: viewer?.visit.shown)
+    return viewer?.visit.shown?.visits(listed) == true
   }
 
   // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for
