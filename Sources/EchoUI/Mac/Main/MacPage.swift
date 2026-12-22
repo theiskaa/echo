@@ -1,17 +1,12 @@
 import SwiftUI
 
-/// A Mac's page on the page's ground, which on the Mac is the card: the Mac drawn large, thin and grey on the Mac and
-/// on a tile as on the home's rows on iOS, with its state on its corner, its name with the pencil that changes it and
-/// its icon, how it is reached or where it stands after its row's dot, what the device asks above the button that
-/// opens it, the button, a note under it, what the device adds below, when the Mac was last opened and where it is
-/// reached, and Forget…, last. An offline Mac's page is faded.
-struct MacPage<Above: View, Below: View>: View {
+/// A Mac's page in the Mac's card: the Mac drawn large, thin and grey, with its state on its corner, its name with the
+/// pencil that changes it and its icon, how it is reached or where it stands, the button that opens it, a note under
+/// it, when the Mac was last opened and where it is reached, and Forget…, last. An offline Mac's page is faded. iOS
+/// draws its own (``HomeMacPage``).
+struct MacPage: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
-  /// What stands above Open, as this device's name on iOS before it first pairs.
-  @ViewBuilder let above: Above
-  /// What stands below the note, as iOS's way to add a Mac it can't reach away.
-  @ViewBuilder let below: Below
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -48,23 +43,17 @@ struct MacPage<Above: View, Below: View>: View {
           .foregroundStyle(.secondary)
           .contentTransition(.opacity)
       }
-      // What is asked above Open, Open and the note under it, which come clear of the keyboard together.
-      VStack(spacing: MainLayout.pageGap) {
-        above
-        Button(page.open) {
-          send(.open(id: page.id))
-        }
-        .buttonStyle(.capsule(.primary, .page))
-        .disabled(!page.canOpen)
-        .padding(.top, MainLayout.openGap)
-        if let note = page.note {
-          Text(note)
-            .font(Typography.small)
-            .foregroundStyle(Colors.pageNote)
-        }
+      Button(page.open) {
+        send(.open(id: page.id))
       }
-      .modifier(ClearOfKeyboard())
-      below
+      .buttonStyle(.capsule(.primary, .page))
+      .disabled(!page.canOpen)
+      .padding(.top, MainLayout.openGap)
+      if let note = page.note {
+        Text(note)
+          .font(Typography.small)
+          .foregroundStyle(.tertiary)
+      }
       if let facts = page.facts {
         MacPageFacts(facts: facts)
           .padding(.top, Spacing.s)
@@ -81,21 +70,6 @@ struct MacPage<Above: View, Below: View>: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.note)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.isDimmed)
     .pageFrame()
-  }
-}
-
-extension MacPage where Above == EmptyView, Below == EmptyView {
-  /// A Mac's page with nothing above Open or below its note.
-  ///
-  /// - Parameters:
-  ///   - page: What it draws.
-  ///   - send: Receives what the person does.
-  init(page: MacPageState, send: @escaping (MainEvent) -> Void) {
-    self.init(page: page, send: send) {
-      EmptyView()
-    } below: {
-      EmptyView()
-    }
   }
 }
 

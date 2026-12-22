@@ -9,7 +9,7 @@ enum MobileWords {
   static let rename = String(
     localized: "Rename…",
     comment:
-      "iPad: in a paired Mac's menu on the home and at the foot of its page; opens the editor of its name and icon"
+      "iPad: in a paired Mac's menu on the home; opens the editor of its name and icon"
   )
   static let getEcho = String(
     localized: "No Echo on your Mac yet? Get it at echotail.net.",
@@ -155,9 +155,30 @@ enum MobileWords {
     localized: "studio.example.ts.net",
     comment: "Add a Mac: in the field for a Mac's Tailscale name while nothing is typed, an example of one"
   )
+  static let renameMac = String(
+    localized: "Rename",
+    comment: "A paired Mac's page on iOS: the row that opens the editor of its name and icon"
+  )
+  static let offlineWakeIt = String(
+    localized: "Offline. Wake it, or check Tailscale.",
+    comment: "A paired Mac's page on iOS: under its name, while the Mac is offline; Try Again is under it"
+  )
+  static let cantReachHere = String(
+    localized: "Can't reach it from here",
+    comment: "A paired Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
+  )
+  static let awayFromHome = String(
+    localized: "Away from home?",
+    comment: "A paired Mac's page on iOS: the title over what it takes to reach the Mac there"
+  )
+  static let needsTailscale = String(
+    localized: "Needs Tailscale on both",
+    comment: "A paired Mac's page on iOS: under Away from home?; Tailscale on the Mac and on this device"
+  )
   static let addByName = String(
     localized: "Add by Name",
-    comment: "iPad: under the note of a paired Mac with no Tailscale route kept; shows the page for adding a Mac"
+    comment:
+      "iPad: beside Away from home?, for a paired Mac with no Tailscale route kept; shows the page for adding a Mac"
   )
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
 
@@ -352,26 +373,6 @@ enum MobileWords {
     String(
       localized: "Move a finger to move \(name)'s pointer. Tap to click.",
       comment: "VoiceOver: the hint on the Mac's picture while the person controls it in Trackpad mode; the Mac's name"
-    )
-  }
-
-  static func noRouteAway(_ name: String, scans: Bool) -> String {
-    let name = name.inSentence
-    guard scans else {
-      return String(
-        localized: """
-          Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open \
-          it once from its network, or add it by its Tailscale name.
-          """,
-        comment: "iPad: under Open, on the page of a paired Mac out of reach with no Tailscale route kept"
-      )
-    }
-    return String(
-      localized: """
-        Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open it \
-        once from its network, or add it by its Tailscale name or by scanning its code.
-        """,
-      comment: "A device that can scan: under Open, on the page of a paired Mac out of reach with no route kept"
     )
   }
 

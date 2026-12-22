@@ -95,6 +95,11 @@ enum HomeLayout {
   /// How wide the home's column may grow while its words stand beside its steps.
   static let emptyWideColumn: CGFloat = 760
 
+  /// Over the tile on a Mac's page, at the least; and the height the tallest of its pages takes at the default text
+  /// size, which says how far down the page starts in a taller room (``pageTop(in:)``).
+  static let pageTopLeast = Spacing.xxl
+  static let pageStands: CGFloat = 690
+
   /// How far above its place the open card starts as it comes in.
   static let cardEntrance: CGFloat = -8
 
@@ -112,6 +117,15 @@ enum HomeLayout {
   /// - Returns: True in a room wider than tall, at least ``emptyWideRoom`` wide and lower than ``emptyLowRoom``.
   static func emptySideBySide(in room: CGSize) -> Bool {
     room.width >= emptyWideRoom && room.width > room.height && room.height < emptyLowRoom
+  }
+
+  /// Where a Mac's page starts in its room: at the top on a phone, and further down in a taller room, by the room alone
+  /// and never by what the page says, so its tile, its name and its button stay where they are as the news changes.
+  ///
+  /// - Parameter room: The page's room.
+  /// - Returns: The space over the page's tile.
+  static func pageTop(in room: CGFloat) -> CGFloat {
+    max(pageTopLeast, (room - pageStands) / 2)
   }
 
   /// How tall the home with no Mac stands: the list's room over what stands at its foot.

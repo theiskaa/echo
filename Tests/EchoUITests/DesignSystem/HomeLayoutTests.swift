@@ -13,6 +13,13 @@ struct HomeLayoutTests {
     #expect(HomeLayout.picture(in: HomeLayout.wideCard * 2) == wide)
   }
 
+  @Test("a Mac's page starts near the top on a phone, however much shorter the room, and further down in a tall room")
+  func pageTop() {
+    #expect(HomeLayout.pageTop(in: 700) == HomeLayout.pageTopLeast)
+    #expect(HomeLayout.pageTop(in: 340) == HomeLayout.pageTopLeast)
+    #expect(HomeLayout.pageTop(in: HomeLayout.pageStands + 400) == 200)
+  }
+
   @Test(
     "the home with no Mac stands its words beside its steps on a phone held sideways, never upright or in the sidebar"
   )

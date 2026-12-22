@@ -27,7 +27,7 @@
 
     /// A Mac's page as iOS draws it, from the page the Mac's window draws: no badge on its corner and no pencil, its
     /// line saying its state after its row's dot, a note only where there is something to do, and, for a paired Mac,
-    /// its facts and the links that rename and forget it.
+    /// its facts and the rows that rename and forget it.
     static func mobileMacPage(
       _ page: MacPageState,
       line: String,
@@ -42,7 +42,7 @@
       return MobileMacPageState(
         page: page,
         facts: paired ? macFacts(known) : nil,
-        links: paired ? MacLinksState(rename: "Rename…", forget: "Forget", mac: known) : nil
+        links: paired ? links(for: known) : nil
       )
     }
 
@@ -58,13 +58,13 @@
       )
     }
 
-    /// Rename… and Forget for Office.
+    /// Rename and Forget This Mac for Office.
     static var macLinks: MacLinksState {
-      MacLinksState(
-        rename: "Rename…",
-        forget: "Forget",
-        mac: pairedMac("Office", "office.example.ts.net", "laptopcomputer")
-      )
+      links(for: pairedMac("Office", "office.example.ts.net", "laptopcomputer"))
+    }
+
+    private static func links(for mac: RememberedMac) -> MacLinksState {
+      MacLinksState(rename: "Rename", forgetMac: "Forget This Mac", forget: "Forget", mac: mac)
     }
 
     /// Office's page: sharing, reached over Tailscale.
@@ -110,16 +110,14 @@
     }
 
     static let awayNote = AwayNoteState(
-      text: """
-        Away from its network, Echo reaches Office only over Tailscale. Turn on Tailscale on Office, then open it \
-        once from its network, or add it by its Tailscale name.
-        """,
+      title: "Away from home?",
+      detail: "Needs Tailscale on both",
       addByName: "Add by Name"
     )
 
     static var mobileNoRouteAway: MobileMainState {
       var state = mobileHome
-      var page = mobileMacPage(cantReachPage, line: "Can't reach")
+      var page = mobileCantReachPage
       page.away = awayNote
       state.stage = .mac(page)
       return choosing("Office", saying: "Can't reach", in: state)
@@ -175,7 +173,8 @@
 
     /// The page of the Mac whose row says it was opened yesterday, so its facts say so too.
     static var mobileOfflinePage: MobileMacPageState {
-      var shown = mobileMacPage(offlinePage, line: "Offline", note: offlinePage.note)
+      var shown = mobileMacPage(offlinePage, line: "Offline. Wake it, or check Tailscale.")
+      (shown.page.open, shown.page.canOpen) = ("Try Again", true)
       shown.facts?.opened = "Yesterday"
       return shown
     }
@@ -193,7 +192,11 @@
 
     /// Office's page while it is out of reach, with a route kept to it.
     static var mobileCantReach: MobileMainState {
-      choosing("Office", saying: "Can't reach", in: mobileMac(mobileMacPage(cantReachPage, line: "Can't reach")))
+      choosing("Office", saying: "Can't reach", in: mobileMac(mobileCantReachPage))
+    }
+
+    private static var mobileCantReachPage: MobileMacPageState {
+      variant(mobileMacPage(cantReachPage, line: "Can't reach it from here")) { $0.page.open = "Try Again" }
     }
 
     /// The page for adding a Mac, chosen, beside the Macs a look found.
@@ -249,7 +252,7 @@
       variant(mobileRenaming) { $0.home.editor = officeEditor(at: .onRow) }
     }
 
-    /// Office's page with the editor of its name and icon open, from Rename… at its foot.
+    /// Office's page with the editor of its name and icon open, from Rename at its foot.
     static var mobilePageEditing: MobileMainState {
       var state = mobileRenaming
       if case .mac(var shown) = state.stage {

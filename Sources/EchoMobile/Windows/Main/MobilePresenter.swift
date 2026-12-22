@@ -128,9 +128,9 @@ enum MobilePresenter {
         naming: field
       )
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
-        shown.page.note = nil
         shown.away = AwayNoteState(
-          text: MobileWords.noRouteAway(row.name, scans: selection.scan.camera != nil),
+          title: MobileWords.awayFromHome,
+          detail: MobileWords.needsTailscale,
           addByName: MobileWords.addByName
         )
       }
@@ -146,7 +146,12 @@ enum MobilePresenter {
             pointing: MobileSettingsPresenter.pointingMenu(picked: preferences.picks[known.id])
           )
         }
-        shown.links = MacLinksState(rename: MobileWords.rename, forget: MacWords.forget, mac: known)
+        shown.links = MacLinksState(
+          rename: MobileWords.renameMac,
+          forgetMac: MobileSettingsWords.forgetMac,
+          forget: MacWords.forget,
+          mac: known
+        )
       }
       shown.page.facts = nil
       stage = .mac(shown)
@@ -288,7 +293,8 @@ enum MobilePresenter {
   // A Mac's page as iOS draws it: no badge on its corner and no pencil by its name, as the line under the name says
   // its state with its row's dot, and how a sharing Mac is reached; the editor of its name and icon opens from the
   // foot of the page, and Settings over the page shows its own. When it was last opened is among its facts, not a
-  // note under Open.
+  // note under Open. Its button for a Mac that is away tries it again, or says Switch while another Mac is open here,
+  // which it leaves, and the line says what may help; it is off only where no address is known to try.
   private static func page(
     _ mac: ListedMac,
     row: PanelMac,
@@ -298,7 +304,7 @@ enum MobilePresenter {
     editor: MacEditorState?
   ) -> MacPageState {
     let route = row.dot == .live ? facts.routes[mac.id] : nil
-    return MacPagePresenter.page(
+    var page = MacPagePresenter.page(
       mac,
       row: row,
       facts: facts,
@@ -309,6 +315,19 @@ enum MobilePresenter {
       saysOpened: false,
       status: .line(HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords)))
     )
+    let tryAgain = visiting == nil ? HomeWords.tryAgain : row.open
+    switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
+    case .offline:
+      (page.line, page.note) = (MobileWords.offlineWakeIt, nil)
+      if mac.address != nil {
+        (page.open, page.canOpen) = (tryAgain, true)
+      }
+    case .outOfReach:
+      (page.line, page.open, page.note) = (MobileWords.cantReachHere, tryAgain, nil)
+    case .opening, .visiting, .otherKey, .notSharing, .sharing, .unknown:
+      break
+    }
+    return page
   }
 
   // The field for this device's name, under what it is for.

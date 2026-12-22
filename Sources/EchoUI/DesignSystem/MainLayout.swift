@@ -73,14 +73,13 @@ public enum MainLayout {
   static let pageBadgeOffset = Platform.pick(mac: CGSize(width: -2, height: -6), mobile: CGSize(width: 10, height: -14))
   /// The group of a Mac's facts under Open on its page, as wide as a long address shortened in its middle needs.
   static let pageFactsWidth: CGFloat = 340
-  /// How faded an offline Mac's page is drawn. Not at all on iOS, where the button that is off and the line under it
-  /// are drawn to read on the page's grey ground, and the Mac in grey, the line and the button say it is offline.
-  static let dimmed = Platform.pick(mac: 0.5, mobile: 1)
+  /// How faded an offline Mac's page is drawn.
+  static let dimmed = 0.5
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
   /// Above the page's name, and above its button.
-  static let pageTitleGap = Platform.pick(mac: Spacing.s, mobile: 10)
-  static let openGap: CGFloat = Platform.pick(mac: 10, mobile: 16)
+  static let pageTitleGap = Spacing.s
+  static let openGap: CGFloat = 10
   /// The connecting mark's rings, the mark in them, and their line.
   static let rings: CGFloat = Platform.pick(mac: 84, mobile: 96)
   static let ringMark: CGFloat = 52
@@ -113,6 +112,4 @@ public enum MainLayout {
   public static let leastSize = CGSize(width: 480, height: 360)
   /// How far past a threshold the window must go to cross back.
   static let fitRoom = Spacing.m
-  /// The most the field for this device's name takes across over Open on a Mac's page: as wide as Open at its least.
-  static let nameField = ControlLayout.pageButtonMinWidth
 }

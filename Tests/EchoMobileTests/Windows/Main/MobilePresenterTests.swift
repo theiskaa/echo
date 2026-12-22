@@ -272,7 +272,8 @@ struct MobilePresenterTests {
     let looks = edit.shown(over: MacLooks())
     let shown = try #require(page(state([paired], paired: [known], chosen: chosen, looks: looks, editing: edit)))
     #expect(shown.page.edit == nil)
-    #expect(shown.links?.rename == "Rename…")
+    #expect(shown.links?.rename == "Rename")
+    #expect(shown.links?.forgetMac == "Forget This Mac")
     #expect(shown.links?.forget == "Forget")
     #expect(shown.links?.mac.forgetEvent == .forgetOpened(paired.choiceID))
     #expect(shown.page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
@@ -314,18 +315,47 @@ struct MobilePresenterTests {
     }
     #expect(
       pages.map(\.line) == [
-        "Sharing · over Tailscale", "Not the Mac you paired", MacWords.offline, MacWords.notSharing, MacWords.looking,
+        "Sharing · over Tailscale", "Not the Mac you paired", "Offline. Wake it, or check Tailscale.",
+        MacWords.notSharing,
+        MacWords.looking,
       ]
     )
     #expect(pages.map(\.dot) == [.live, .caution, nil, nil, nil])
     #expect(pages.map(\.badge) == [nil, nil, nil, nil, nil])
     #expect(
       pages.map(\.open) == [
-        "Open Studio", MacWords.check, MacWords.offlineButton, MacWords.notSharingButton, "Open Studio",
+        "Open Studio", MacWords.check, "Try Again", MacWords.notSharingButton, "Open Studio",
       ]
     )
-    #expect(pages.map(\.canOpen) == [true, true, false, false, true])
-    #expect(pages.map(\.note) == [nil, nil, MacWords.wakeIt, MacWords.turnOnSharing("Studio"), nil])
+    #expect(pages.map(\.canOpen) == [true, true, true, false, true])
+    #expect(pages.map(\.note) == [nil, nil, nil, MacWords.turnOnSharing("Studio"), nil])
+  }
+
+  @Test("the page of a Mac that is away says Switch while another Mac is open, as opening it leaves that one")
+  func awaySwitches() throws {
+    var offline = studio
+    (offline.id, offline.address) = ("Work.local", "Work.local")
+    offline.pairedKey = KeyHash(bytes: Data("Work".utf8))
+    (offline.online, offline.sharing) = (false, nil)
+    var outOfReach = offline
+    outOfReach.online = nil
+    outOfReach.sharing = false
+    for mac in [offline, outOfReach] {
+      let chosen = Chosen.mac(choiceID: mac.choiceID)
+      let open = visit(.connected(watching))
+      let shown = try #require(page(state([studio, mac], chosen: chosen, visit: open, aside: open.serial)))
+      #expect(shown.page.open == "Switch")
+      #expect(shown.page.canOpen)
+    }
+  }
+
+  @Test("the page of an offline Mac with no address to try leaves its button off")
+  func offlineNowhere() throws {
+    var (mac, known) = pairedStudio
+    (mac.online, mac.address) = (false, nil)
+    let shown = try #require(page(state([mac], paired: [known], chosen: .mac(choiceID: mac.choiceID))))
+    #expect(!shown.page.canOpen)
+    #expect(shown.page.open == MacWords.offlineButton)
   }
 
   @Test("the page's facts say when it was last opened, its address and how fingers point")
@@ -353,16 +383,16 @@ struct MobilePresenterTests {
     #expect(shown.page.note == MacWords.asksToAllow("Studio", here: .iPad))
   }
 
-  @Test("the page of a Mac that can't be reached keeps Open")
-  func cantReachKeepsOpen() throws {
+  @Test("the page of a Mac that can't be reached tries it again")
+  func cantReachTriesAgain() throws {
     var (away, known) = pairedStudio
     (away.online, away.sharing) = (nil, false)
     known.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let shown = try #require(page(state([away], paired: [known], chosen: .mac(choiceID: away.choiceID))))
-    #expect(shown.page.line == "Can't reach")
+    #expect(shown.page.line == "Can't reach it from here")
     #expect(shown.page.dot == nil)
     #expect(shown.page.canOpen)
-    #expect(shown.page.open == "Open Studio")
+    #expect(shown.page.open == "Try Again")
   }
 
   @Test("the saving mark stands in the bar while the iPad saves, and its card shows only once the person opened it")
@@ -612,17 +642,6 @@ struct MobilePresenterTests {
     }
   }
 
-  @Test("where the device can scan, a Mac with no route away ends with scanning its code")
-  func awayEndsWithScanning() throws {
-    var away = studio
-    (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
-    let paired = pairedStudio.known
-    let scans = ScanFacts(camera: .allowed)
-    let shown = page(state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans))
-    let note = try #require(shown?.away)
-    #expect(note.text.hasSuffix("or add it by its Tailscale name or by scanning its code."))
-  }
-
   @Test("after a read the sheet says the Mac was scanned and that it connects, then to click Allow there")
   func scanWait() throws {
     let waits = ScanFacts(camera: .allowed, isUp: true, waitsFor: "Studio")
@@ -661,8 +680,9 @@ struct MobilePresenterTests {
     var paired = pairedStudio.known
     let chosen = Chosen.mac(choiceID: away.choiceID)
     let shown = try #require(page(state([away], paired: [paired], chosen: chosen)))
-    let words = MobileWords.noRouteAway("Studio", scans: false)
-    #expect(shown.away == AwayNoteState(text: words, addByName: MobileWords.addByName))
+    #expect(shown.away?.title == "Away from home?")
+    #expect(shown.away?.detail == "Needs Tailscale on both")
+    #expect(shown.away?.addByName == "Add by Name")
     #expect(shown.page.note == nil)
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let routed = try #require(page(state([away], paired: [paired], chosen: chosen)))

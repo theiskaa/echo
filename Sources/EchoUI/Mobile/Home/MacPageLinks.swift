@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The two links at the foot of a paired Mac's page on iOS, side by side as plain words: Rename…, which opens the
-/// Mac's own editor of its name and icon from there, a sheet on a phone, and Forget in red, which asks first, as in
-/// Settings.
+/// The two rows at the foot of a paired Mac's page on iOS, in a group of their own: Rename, which opens the Mac's own
+/// editor of its name and icon, a sheet on a phone, and Forget This Mac in red, which asks first, as in Settings.
 struct MacPageLinks: View {
   let links: MacLinksState
   /// The page's Mac, by its row's id.
@@ -14,33 +13,32 @@ struct MacPageLinks: View {
   @State private var forgetting: RememberedMac?
 
   var body: some View {
-    HStack(spacing: Spacing.xl) {
-      link(links.rename, ink: Color.secondary) { send(.main(.edit(.mac(id), .onPage))) }
-        .macEditor(editor, for: .mac(id), at: .onPage, arrowEdge: .bottom) { send(.main(.editor($0))) }
-      link(links.forget, ink: Colors.destructive) { forgetting = links.mac }
+    FormGroup(look: .sheet, rowsLead: .nothing) {
+      Button {
+        send(.main(.edit(.mac(id), .onPage)))
+      } label: {
+        FormRow(title: links.rename) {
+          Image(systemName: "chevron.right")
+            .font(Typography.chevron)
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+      }
+      .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
+      .macEditor(editor, for: .mac(id), at: .onPage, arrowEdge: .bottom) { send(.main(.editor($0))) }
+      ActionRow(title: links.forgetMac, isDestructive: true) { forgetting = links.mac }
     }
     .forgetQuestion($forgetting, forget: links.forget) { send(.settings($0)) }
-  }
-
-  // Plain words that take a touch as tall as a button.
-  private func link(_ title: String, ink: Color, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(title)
-        .font(Typography.callout)
-        .foregroundStyle(ink)
-        .padding(.horizontal, Spacing.m)
-        .frame(minHeight: ControlLayout.largeButton)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
   }
 }
 
 #if DEBUG
-  #Preview("Rename… and Forget, light and dark") {
+  #Preview("Rename and Forget This Mac, light and dark") {
     LightAndDark {
       MacPageLinks(links: PreviewStates.macLinks, id: "Office", editor: nil) { _ in }
         .padding()
+        .frame(width: PreviewStates.phoneWidth)
         .background(Colors.listGround)
     }
   }

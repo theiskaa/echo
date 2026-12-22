@@ -15,7 +15,7 @@ enum MobileSettingsWords {
   )
   static let forgetMac = String(
     localized: "Forget This Mac",
-    comment: "Settings › Macs, a Mac's page: forgets the Mac, after asking"
+    comment: "A Mac's page, in Settings and from the home: forgets the Mac, after asking"
   )
   static let remaps = String(
     localized: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",

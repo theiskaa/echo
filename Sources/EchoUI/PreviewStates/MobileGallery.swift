@@ -8,7 +8,7 @@
   /// one column wide; a row that opens its Mac puts the page that connects to it there instead, as Try Again does, and
   /// Show the visit. The sample whose connecting fails says so a moment after it shows. The system's sidebar button
   /// shows the list or puts it away. A paired Mac's row, held, shows its menu, whose Rename… opens the sample's editor
-  /// by the row, and Rename… at the foot of a Mac's page opens it there. Scan Code opens the scan sheet over the page
+  /// by the row, and Rename at the foot of a Mac's page opens it there. Scan Code opens the scan sheet over the page
   /// for adding a Mac, Cancel puts it away, and Change opens Settings with the editor of this device's name by its
   /// card, as the card's Edit… does. The gear shows Settings, its rows open their pages, an editor's Save and Cancel
   /// put it away, and its close button takes it away. More on the keys row opens or closes its tray, and the paste
