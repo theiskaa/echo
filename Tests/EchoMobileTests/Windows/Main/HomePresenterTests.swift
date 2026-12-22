@@ -316,18 +316,20 @@ struct HomePresenterTests {
     )
     #expect(shown.add == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
     #expect(shown.addLabelled)
-    #expect(empty.other?.title == "Other ways to add a Mac")
+    #expect(empty.other?.title == "Other Ways to Add a Mac")
     #expect(empty.other?.event == .scan(.otherWays))
     #expect(shown.looking == nil)
   }
 
-  @Test("with no Macs, step 2, the floating button's words and the other ways follow whether the camera can scan")
+  @Test(
+    "with no Macs, step 2, the words of the button at the foot and the other ways follow whether the camera can scan"
+  )
   func noMacsByCamera() throws {
     let scan = "Choose Pair iPhone or iPad, then scan the code it shows."
     let here = "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
     let cameras: [(CameraAccess?, String, String, String?)] = [
-      (.notAsked, scan, "Scan Code", "Other ways to add a Mac"),
-      (.allowed, scan, "Scan Code", "Other ways to add a Mac"),
+      (.notAsked, scan, "Scan Code", "Other Ways to Add a Mac"),
+      (.allowed, scan, "Scan Code", "Other Ways to Add a Mac"),
       (.denied, here, "Add a Mac", nil),
       (.restricted, here, "Add a Mac", nil),
       (.unavailable, here, "Add a Mac", nil),
@@ -354,13 +356,6 @@ struct HomePresenterTests {
     }
     #expect(home([], looking: true).add != nil)
     #expect(home([], looking: true).addLabelled == home([], looking: false).addLabelled)
-    #expect(home([], read: false).add == nil)
-  }
-
-  @Test("the button floats at any width once the Macs are read, also on the home with no Mac")
-  func floatsAdd() {
-    #expect(home([studio]).add != nil)
-    #expect(home([], hasPaired: false).add != nil)
     #expect(home([], read: false).add == nil)
   }
 

@@ -80,20 +80,19 @@ enum HomeLayout {
   /// The least room kept between the list's end and that button, so the last row, its info button at the same side,
   /// stands clear of it once the list is scrolled to its end, in any room and at any text size.
   static let addGap = Spacing.m
-  /// From the ends of that button's capsule, where it shows its words, to them.
-  static let addWordsInset = Spacing.xl
   /// The least gap kept between Add a Mac and a fold or a camera the display reserves.
   static let reservedGap = Spacing.m
-  /// The app's icon over what the home says while it knows no Mac.
-  static let emptyIcon: CGFloat = 72
   /// Above and below the home's sections.
   static let listPadding = Spacing.s
-  /// The home with no Mac stands its words beside its steps and buttons in a room wider than tall and lower than
+  /// The home with no Mac stands its words and buttons beside its steps in a room wider than tall and lower than
   /// this, as on a phone held sideways, so the buttons are in sight without a scroll.
   static let emptyLowRoom: CGFloat = 480
-  /// The words' side of the home with no Mac, when they stand beside its steps and buttons.
-  static let emptyBeside: CGFloat = 260
-  /// How wide the home's column may grow while its words stand beside its steps and buttons.
+  /// The least width such a room has, so the steps keep room beside the words: a phone held sideways, never the
+  /// sidebar.
+  static let emptyWideRoom: CGFloat = 600
+  /// The words' side of the home with no Mac, when they stand beside its steps.
+  static let emptyBeside: CGFloat = 280
+  /// How wide the home's column may grow while its words stand beside its steps.
   static let emptyWideColumn: CGFloat = 760
 
   /// How far above its place the open card starts as it comes in.
@@ -107,20 +106,19 @@ enum HomeLayout {
     card >= wideCard ? picture : pictureNarrow
   }
 
-  /// Whether the home with no Mac stands its words beside its steps and buttons, rather than over them.
+  /// Whether the home with no Mac stands its words and buttons beside its steps, rather than over them.
   ///
   /// - Parameter room: The list's size.
-  /// - Returns: True in a room wider than tall and lower than ``emptyLowRoom``.
+  /// - Returns: True in a room wider than tall, at least ``emptyWideRoom`` wide and lower than ``emptyLowRoom``.
   static func emptySideBySide(in room: CGSize) -> Bool {
-    room.width > room.height && room.height < emptyLowRoom
+    room.width >= emptyWideRoom && room.width > room.height && room.height < emptyLowRoom
   }
 
-  /// How tall the home with no Mac stands, so its way to the page for adding a Mac sits at the foot of the list's
-  /// room, at the thumb, over the button floating there.
+  /// How tall the home with no Mac stands: the list's room over what stands at its foot.
   ///
   /// - Parameters:
   ///   - room: The list's height.
-  ///   - floating: The height the floating button takes at the room's foot, with its lift; zero with none.
+  ///   - floating: The height what stands at the room's foot takes there; zero with nothing.
   /// - Returns: The height, inside the list's padding.
   static func emptyHeight(in room: CGFloat, floating: CGFloat = .zero) -> CGFloat {
     max(.zero, room - floating - listPadding * 2)

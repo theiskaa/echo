@@ -275,7 +275,7 @@
       homeMac("studio2", "Studio upstairs", "macstudio", line: "Ready", dot: .live),
     ]
 
-    /// The button floating at the foot of the home with no Mac, on a device that can scan.
+    /// The button at the foot of the home with no Mac, on a device that can scan.
     static let homeScanCode = HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open))
 
     static var homeEmpty: HomeEmptyState {
@@ -288,7 +288,7 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        other: HomeAction(title: "Other ways to add a Mac", symbol: nil, event: .scan(.otherWays))
+        other: HomeAction(title: "Other Ways to Add a Mac", symbol: nil, event: .scan(.otherWays))
       )
     }
 

@@ -119,8 +119,8 @@ enum HomePresenter {
   }
 
   // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
-  // the floating button being Scan Code; or, where the device can't scan, that button being Add a Mac, why the camera
-  // can't where it has one, with Open Settings where the person said no and can say yes there.
+  // the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why the
+  // camera can't where it has one, with Open Settings where the person said no and can say yes there.
   private static func empty(here: Here, camera: CameraAccess?) -> HomeEmptyState {
     let canScan = scans(camera)
     return HomeEmptyState(

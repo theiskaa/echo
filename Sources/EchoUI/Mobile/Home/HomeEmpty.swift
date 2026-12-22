@@ -1,19 +1,20 @@
 import SwiftUI
 
-/// The home on iOS while this device knows no Mac: the app's icon, the title and what pairing gives, then what to do on
-/// the Mac in two numbered steps, and at the foot, at the thumb, the way to the page for adding a Mac where the button
-/// floating under it scans, and over it why the camera can't scan, with Open Settings where the person can change that.
-/// Under the steps it says while a look is under way, in a place kept while no Mac is found, so a look starting or
-/// ending moves nothing.
-/// Where that page already shows beside the home it holds the buttons and says why, so they don't show here. It takes
-/// the whole height it is given, its words standing above the middle; in a low, wide room, as on a phone held sideways,
-/// its words stand beside the steps and buttons instead, so all is in sight at once.
+/// The home on iOS while this device knows no Mac: the title and what pairing gives, then what to do on the Mac in two
+/// numbered steps, and at the foot why the camera can't scan, with Open Settings where the person can change that. The
+/// bar over it has Echo's mark, so it shows none of its own. Under the steps it says while a look is under way, in a
+/// place kept while no Mac is found, so a look starting or ending moves nothing.
+/// It takes the whole height it is given, its words standing above the middle, over ``HomeFirstActions`` at the
+/// window's foot; in a low, wide room, as on a phone held sideways, its words stand beside the steps instead, those
+/// buttons under them, so all is in sight at once.
 struct HomeEmpty: View {
   let empty: HomeEmptyState
-  /// Whether its buttons show: not where the page for adding a Mac shows beside the home.
-  let actions: Bool
-  /// Whether its words stand beside its steps and buttons rather than over them.
-  var sideBySide = false
+  /// Whether why the camera can't scan shows: not where the page for adding a Mac, which says so, shows beside the
+  /// home.
+  let notes: Bool
+  /// The buttons under its words, which then stand beside its steps rather than over them; nil where the window's foot
+  /// has them.
+  var beside: HomeFirstActions?
   /// That a look is under way, said under the steps; nil while none is.
   var looking: String?
   /// Whether the place under the steps that says a look is under way is kept: while no Mac is found nearby, so the
@@ -22,49 +23,42 @@ struct HomeEmpty: View {
   let send: (MobileEvent) -> Void
 
   var body: some View {
-    if sideBySide {
+    if let beside {
       HStack(spacing: Spacing.xxxl) {
-        VStack(spacing: Spacing.m) {
+        VStack(spacing: Spacing.l) {
           intro
-          if actions {
-            cameraNote
-          }
+          beside
         }
         .frame(width: HomeLayout.emptyBeside)
         // VoiceOver reads the words first, as it does with them over the steps, though the steps start higher.
         .accessibilitySortPriority(1)
         VStack(spacing: Spacing.l) {
           steps
+          cameraNote
           lookingSlot
-          if actions {
-            buttons
-          }
         }
       }
       .accessibilityElement(children: .contain)
     } else {
-      VStack(spacing: Spacing.xl) {
+      VStack(spacing: .zero) {
         Spacer(minLength: .zero)
-        intro
-        steps
-        lookingSlot
-        Spacer(minLength: .zero)
-        if actions {
-          VStack(spacing: Spacing.l) {
-            cameraNote
-            buttons
-          }
+        VStack(spacing: Spacing.xl) {
+          intro
+          steps
+          lookingSlot
         }
+        // Twice the room over the words, so they stand above the middle.
+        Spacer(minLength: .zero)
+        Spacer(minLength: .zero)
+        cameraNote
+          .padding(.top, Spacing.xl)
       }
     }
   }
 
-  // The app's icon, the title and the line under it, centred.
+  // The title and the line under it, centred.
   private var intro: some View {
     VStack(spacing: Spacing.s) {
-      AppIconArt(side: HomeLayout.emptyIcon)
-        .padding(.bottom, Spacing.s)
-        .accessibilityHidden(true)
       Text(empty.title)
         .font(Typography.introTitle)
         .accessibilityAddTraits(.isHeader)
@@ -100,53 +94,39 @@ struct HomeEmpty: View {
 
   // Why the camera can't scan, with Open Settings where the person can change that.
   @ViewBuilder private var cameraNote: some View {
-    if let note = empty.note {
+    if notes, let note = empty.note {
       FormGroup(look: .page) {
         NoteRow(text: note, action: empty.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
       }
       .fixedSize(horizontal: false, vertical: true)
     }
   }
-
-  // The way to the page for adding a Mac, under the steps; the one thing to do floats at the list's foot.
-  @ViewBuilder private var buttons: some View {
-    if let other = empty.other {
-      Button {
-        send(other.event)
-      } label: {
-        Text(other.title)
-          .frame(minHeight: ControlLayout.pageButton)
-          .contentShape(Rectangle())
-      }
-      .font(Typography.body)
-      .buttonStyle(.borderless)
-    }
-  }
 }
 
 #if DEBUG
-  #Preview("With its buttons and without, light and dark") {
+  #Preview("Light and dark") {
     LightAndDark {
-      HStack(alignment: .top, spacing: Spacing.xxxl) {
-        HomeEmpty(empty: PreviewStates.homeEmpty, actions: true) { _ in }
-        HomeEmpty(empty: PreviewStates.homeEmpty, actions: false) { _ in }
-      }
-      .padding()
-      .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.iPadSize.height)
-      .background(Colors.listGround)
+      HomeEmpty(empty: PreviewStates.homeEmpty, notes: true) { _ in }
+        .padding()
+        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
+        .background(Colors.listGround)
     }
   }
 
   #Preview("Held sideways, its words beside its steps and buttons") {
-    HomeEmpty(empty: PreviewStates.homeEmpty, actions: true, sideBySide: true) { _ in }
-      .padding()
-      .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
-      .background(Colors.listGround)
+    HomeEmpty(
+      empty: PreviewStates.homeEmpty,
+      notes: true,
+      beside: HomeFirstActions(add: PreviewStates.homeScanCode, other: PreviewStates.homeEmpty.other) { _ in }
+    ) { _ in }
+    .padding()
+    .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
+    .background(Colors.listGround)
   }
 
   #Preview("The camera denied, light and dark") {
     LightAndDark {
-      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied, actions: true) { _ in }
+      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied, notes: true) { _ in }
         .padding()
         .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
         .background(Colors.listGround)

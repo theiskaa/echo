@@ -3,7 +3,7 @@ import Foundation
 
 /// What the home on iOS says while this device knows no Mac and no look is under way: what to do on the Mac, in two
 /// short steps, the other ways to add a Mac, and why the camera can't scan where it can't. The one thing to do here
-/// is the button that floats at the list's foot (``HomeState/add``).
+/// is the button at the list's foot (``HomeState/add``).
 public struct HomeEmptyState: Equatable, Sendable {
   /// "Add your first Mac".
   public var title: String
@@ -11,7 +11,7 @@ public struct HomeEmptyState: Equatable, Sendable {
   public var detail: String
   /// What to do on the Mac, a step each, with the names of what to choose there in bold.
   public var steps: [AttributedString]
-  /// The page for adding a Mac, under the steps where the device can scan; nil where the floating button already
+  /// The page for adding a Mac, under that button where the device can scan; nil where it already
   /// opens it.
   public var other: HomeAction?
   /// Why Echo can't use the camera, under the steps; nil while it can, hasn't asked yet, or the device has none.

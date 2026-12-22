@@ -108,8 +108,6 @@ enum Typography {
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
   /// The symbol of Add a Mac, floating at the foot of the home on iOS (``HomeAddButton``).
   static let homeAdd = Font.title.weight(.medium)
-  /// The words of that button on the home with no Mac, "Scan Code".
-  static let homeAddWords = Font.headline
   /// The name on the card of the Mac opened last.
   static let cardName = Font.title2.bold()
   /// The info button at the end of a Mac's row on the home.

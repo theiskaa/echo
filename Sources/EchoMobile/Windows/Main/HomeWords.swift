@@ -83,8 +83,8 @@ enum HomeWords {
   }
 
   static let otherWays = String(
-    localized: "Other ways to add a Mac",
-    comment: "Under Scan Code on the home with no Mac, and under the scan sheet's camera; opens the page to add a Mac"
+    localized: "Other Ways to Add a Mac",
+    comment: "Under Scan Code on the home with no Mac; opens the page to add a Mac"
   )
   static let showsDetails = String(
     localized: "Shows its details.",

@@ -1,0 +1,55 @@
+import SwiftUI
+
+/// What the home with no Mac offers to do: the one thing to do, "Scan Code" or "Add a Mac", blue and as wide as its
+/// room, and under it in ink the way to the page for adding a Mac, where there is one. Upright they stand at the
+/// window's foot, where the thumb is; in a low, wide room under the home's words. They grow with the person's text size
+/// as far as the bar's lockup does, so they leave the steps their room, and a long press shows each larger.
+struct HomeFirstActions: View {
+  let add: HomeAction
+  /// The way to the page for adding a Mac; nil where ``add`` opens it, or the page shows beside.
+  let other: HomeAction?
+  let send: (MobileEvent) -> Void
+
+  var body: some View {
+    VStack(spacing: Spacing.xs) {
+      Button {
+        send(add.event)
+      } label: {
+        if let symbol = add.symbol {
+          Label(add.title, systemImage: symbol)
+        } else {
+          Text(add.title)
+        }
+      }
+      .buttonStyle(.capsule(.primary, .page, fills: true))
+      .accessibilityShowsLargeContentViewer()
+      if let other {
+        Button {
+          send(other.event)
+        } label: {
+          Text(other.title)
+            .font(Typography.name)
+            .frame(maxWidth: .infinity, minHeight: ControlLayout.pageButton)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer()
+      }
+    }
+    .dynamicTypeSize(...HomeLayout.lockupLargest)
+  }
+}
+
+#if DEBUG
+  #Preview("With the other ways and without, light and dark") {
+    LightAndDark {
+      VStack(spacing: Spacing.xl) {
+        HomeFirstActions(add: PreviewStates.homeScanCode, other: PreviewStates.homeEmpty.other) { _ in }
+        HomeFirstActions(add: PreviewStates.homeScanCode, other: nil) { _ in }
+      }
+      .padding()
+      .frame(width: PreviewStates.phoneWidth)
+      .background(Colors.listGround)
+    }
+  }
+#endif

@@ -13,6 +13,16 @@ struct HomeLayoutTests {
     #expect(HomeLayout.picture(in: HomeLayout.wideCard * 2) == wide)
   }
 
+  @Test(
+    "the home with no Mac stands its words beside its steps on a phone held sideways, never upright or in the sidebar"
+  )
+  func emptySideBySide() {
+    #expect(HomeLayout.emptySideBySide(in: CGSize(width: 667, height: 320)))
+    #expect(!HomeLayout.emptySideBySide(in: CGSize(width: 402, height: 760)))
+    #expect(!HomeLayout.emptySideBySide(in: CGSize(width: HomeLayout.listColumn, height: 300)))
+    #expect(!HomeLayout.emptySideBySide(in: CGSize(width: 1000, height: 700)))
+  }
+
   @Test("the lockup stands in to where the cards' content starts, in a centred column too, and never out of its place")
   func lockupInset() {
     #expect(HomeLayout.lockupInset(column: 160, place: 44) == 116 + HomeLayout.cardInset)

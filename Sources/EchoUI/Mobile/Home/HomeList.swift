@@ -4,16 +4,16 @@ import SwiftUI
 /// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
 /// is open to under "Open now", or else of the Mac opened last, with Watch; the other paired Macs under "Other Macs";
 /// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
-/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, round
-/// where text is at an accessibility size, at the list's end. In a wide
-/// list the card takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows,
-/// at any width, and a paired Mac's info button shows its page. One column wide the rows share a card and the home
-/// stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn chosen
-/// while its page shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a row or
-/// card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details
-/// shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the
-/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it
-/// goes: while the list is, and the card is scrolled into it.
+/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
+/// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot. In a
+/// wide list the card takes the leading half and the other Macs the trailing half. A tap on a row does what its end
+/// shows, at any width, and a paired Mac's info button shows its page. One column wide the rows share a card and the
+/// home stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn
+/// chosen while its page shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a
+/// row or card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon,
+/// Details shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling
+/// the list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and
+/// as it goes: while the list is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -34,8 +34,8 @@ struct HomeList<Live: View>: View {
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
-  // How tall Add a Mac stands, its glass around its side included.
-  @State private var addHeight: CGFloat = 0
+  // How tall what stands at the list's foot is, its room round it included.
+  @State private var footHeight: CGFloat = 0
   // Where the list's column and the bar's place for the lockup start across the window.
   @State private var columnLeading: CGFloat = 0
   @State private var lockupLeading: CGFloat = 0
@@ -61,8 +61,8 @@ struct HomeList<Live: View>: View {
           if let empty = home.empty {
             HomeEmpty(
               empty: empty,
-              actions: oneColumn,
-              sideBySide: HomeLayout.emptySideBySide(in: room.size),
+              notes: oneColumn,
+              beside: emptyBeside(in: room.size) ? firstActions : nil,
               looking: home.looking,
               holdsLooking: home.nearby.isEmpty,
               send: send
@@ -72,7 +72,7 @@ struct HomeList<Live: View>: View {
           if !beside(in: room.size) {
             nearby
           }
-          if let add = home.add, !addFloats {
+          if let add = home.add, !home.addLabelled, !addFloats {
             addButton(add)
               .frame(maxWidth: .infinity, alignment: .trailing)
           }
@@ -87,7 +87,7 @@ struct HomeList<Live: View>: View {
         .padding(.vertical, HomeLayout.listPadding)
         .frame(
           maxWidth: .infinity,
-          minHeight: HomeLayout.emptyHeight(in: room.size.height, floating: floating) + HomeLayout.listPadding * 2,
+          minHeight: emptyHeight(in: room.size) + HomeLayout.listPadding * 2,
           alignment: home.empty == nil || !home.nearby.isEmpty ? .top : .center
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
@@ -97,16 +97,12 @@ struct HomeList<Live: View>: View {
       }
       .refreshable { send(.main(.lookAgain)) }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
-        if let add = home.add, addFloats {
-          addButton(add)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-              proxy.size.height
-            } action: { height in
-              addHeight = height
-            }
-            .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: room.reserved()))
-            .padding(.bottom, HomeLayout.addLift)
-        }
+        foot(in: room)
+          .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+          } action: { height in
+            footHeight = height
+          }
       }
     }
     .background {
@@ -204,25 +200,61 @@ struct HomeList<Live: View>: View {
       }
   }
 
-  // How tall the home with no Mac stands, so its way to the page for adding a Mac sits over the floating button.
+  // What stands at the list's foot. With no Mac what there is to do stands across it, on the home's own ground where it
+  // has one, so no word of the steps shows between the buttons as they scroll under them; with one the scan button
+  // floats at its trailing side.
+  @ViewBuilder private func foot(in room: GeometryProxy) -> some View {
+    if let firstActions {
+      if !emptyBeside(in: room.size) {
+        firstActions
+          .frame(maxWidth: SheetLayout.column)
+          .padding(.horizontal, HomeLayout.inset)
+          .frame(maxWidth: .infinity)
+          .background(oneColumn ? Colors.listGround : .clear)
+      }
+    } else if let add = home.add, addFloats {
+      addButton(add)
+        .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: room.reserved()))
+        .padding(.bottom, HomeLayout.addLift)
+    }
+  }
+
+  // How tall the home with no Mac stands, over what stands at the foot.
   private func emptyHeight(in room: CGSize) -> CGFloat {
-    HomeLayout.emptyHeight(in: room.height, floating: floating)
+    HomeLayout.emptyHeight(in: room.height, floating: floating(in: room))
   }
 
-  // The height the floating button takes at the foot of the list's room, with its lift and the gap kept above it;
-  // zero while it doesn't float.
-  private var floating: CGFloat {
-    home.add == nil || !addFloats ? .zero : max(addSide, addHeight) + HomeLayout.addLift + HomeLayout.addGap
+  // The height what stands at the foot of the list's room takes there, with the gap kept above it; zero with nothing.
+  private func floating(in room: CGSize) -> CGFloat {
+    if home.addLabelled {
+      return emptyBeside(in: room) ? .zero : footHeight + HomeLayout.addGap
+    }
+    return home.add == nil || !addFloats
+      ? .zero : max(addSide + HomeLayout.addLift, footHeight) + HomeLayout.addGap
   }
 
-  // Whether Add a Mac floats at the foot of the list's room. Round, beside Macs, where text is at an accessibility size
-  // it stands at the list's end instead: the list then outgrows its room, and floating it would stand over the rows.
+  // Whether the round button floats at the foot of the list's room. Where text is at an accessibility size it stands at
+  // the list's end instead: the list then outgrows its room, and floating it would stand over the rows.
   private var addFloats: Bool {
-    home.addLabelled || !textSize.isAccessibilitySize
+    !textSize.isAccessibilitySize
+  }
+
+  // What there is to do with no Mac; the way to the page for adding one only where that page isn't beside the list.
+  private var firstActions: HomeFirstActions? {
+    guard home.addLabelled, let add = home.add else {
+      return nil
+    }
+    return HomeFirstActions(add: add, other: oneColumn ? home.empty?.other : nil, send: send)
+  }
+
+  // Whether the home with no Mac stands its words beside its steps, with its buttons under them; never where text is at
+  // an accessibility size, which would push them out of sight.
+  private func emptyBeside(in room: CGSize) -> Bool {
+    home.empty != nil && !textSize.isAccessibilitySize && HomeLayout.emptySideBySide(in: room)
   }
 
   private func addButton(_ add: HomeAction) -> some View {
-    HomeAddButton(add: add, labelled: home.addLabelled, send: send)
+    HomeAddButton(add: add, send: send)
       .dynamicTypeSize(...HomeLayout.lockupLargest)
   }
 
@@ -232,7 +264,7 @@ struct HomeList<Live: View>: View {
     if beside(in: room) {
       return HomeLayout.besideColumn
     }
-    return home.empty != nil && HomeLayout.emptySideBySide(in: room) ? HomeLayout.emptyWideColumn : SheetLayout.column
+    return emptyBeside(in: room) ? HomeLayout.emptyWideColumn : SheetLayout.column
   }
 
   // Whether the card stands beside the other Macs: in a wide list, with a card and other Macs to stand beside.
