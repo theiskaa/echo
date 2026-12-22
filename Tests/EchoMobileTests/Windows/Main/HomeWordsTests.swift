@@ -56,7 +56,7 @@ struct HomeWordsTests {
 
   @Test("the home quotes the Mac's labels exactly, the bold ones bold")
   func sharedWords() {
-    #expect(HomeWords.checkSharing == "Share this Mac is on in Echo's menu.")
+    #expect(HomeWords.checkSharing == "Share this Mac is on")
     #expect(HomeWords.turnSharingOn("Studio") == "On Studio, turn on Share this Mac in Echo's menu, then try again.")
     #expect(
       HomeWords.turnOnSharing

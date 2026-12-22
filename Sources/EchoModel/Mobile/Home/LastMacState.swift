@@ -14,7 +14,7 @@ public struct LastMacState: Equatable, Sendable, Identifiable {
   public var buttonSymbol: String
   /// What the button does: opens the Mac, or shows the visit being opened.
   public var action: HomeRowAction
-  /// Why the Mac may not have answered and what to check; nil while nothing went wrong.
+  /// What to check or to do on the Mac; nil while nothing went wrong.
   public var trouble: HomeTroubleState?
   /// "More", what VoiceOver calls the button that opens the card's menu.
   public var more: String

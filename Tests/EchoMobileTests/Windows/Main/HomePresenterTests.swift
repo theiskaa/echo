@@ -194,7 +194,7 @@ struct HomePresenterTests {
   func didntAnswer() {
     let opened = [work.choiceID: now.addingTimeInterval(-60)]
     let shown = home([work, studio], visit: visit(.ended(.cantReach(afterDrop: false))), lastOpened: opened)
-    #expect(shown.macs.map(\.summary.line) == ["Didn't answer just now"])
+    #expect(shown.macs.map(\.summary.line) == ["Didn't answer"])
     #expect(shown.macs.map(\.summary.isDimmed) == [true])
     #expect(shown.macs.map(\.action) == [.open])
   }
@@ -249,15 +249,18 @@ struct HomePresenterTests {
     let shown = home([work, studio], visit: visit(.ended(.cantReach(afterDrop: false))), lastOpened: opened)
     let card = try #require(shown.last)
     #expect(card.id == studio.id)
-    #expect(card.summary.line == "Didn't answer just now")
+    #expect(card.summary.line == "Didn't answer")
     #expect(card.summary.isDimmed)
     #expect(card.button == "Try Again")
     #expect(card.action == .open)
-    let trouble = try #require(card.trouble)
-    #expect(trouble.intro == "It may be asleep, off, or not sharing. On Studio, check:")
+    guard case .check(let heading, let checks) = card.trouble else {
+      Issue.record("no checks")
+      return
+    }
+    #expect(heading == "Check these on Studio")
     #expect(
-      trouble.checks.map(\.text) == [
-        "It's awake and on power.", "Share this Mac is on in Echo's menu.", "Away from home, Tailscale is on, on both.",
+      checks.map(\.text) == [
+        "It's awake and on power", "Share this Mac is on", "Tailscale is on, here too, if you're away",
       ]
     )
     #expect(shown.macs.map(\.id) == [work.id])
@@ -269,8 +272,7 @@ struct HomePresenterTests {
     (off.online, off.sharing) = (true, false)
     let card = try #require(home([off]).last)
     #expect(card.summary.line == "Sharing is off")
-    #expect(card.trouble?.intro == "On Studio, turn on Share this Mac in Echo's menu, then try again.")
-    #expect(card.trouble?.checks == [])
+    #expect(card.trouble == .tell("On Studio, turn on Share this Mac in Echo's menu, then try again."))
     #expect(card.button == "Try Again")
   }
 

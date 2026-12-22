@@ -119,14 +119,14 @@
 
     /// What the card says to check on a Mac that didn't answer.
     static func unanswered(_ name: String) -> HomeTroubleState {
-      HomeTroubleState(
-        intro: "It may be asleep, off, or not sharing. On \(name), check:",
-        checks: [
-          HomeCheckState(symbol: "bolt", text: "It's awake and on power."),
-          HomeCheckState(symbol: "macbook.and.iphone", text: "Share this Mac is on in Echo's menu."),
+      .check(
+        heading: "Check these on \(name)",
+        [
+          HomeCheckState(symbol: "bolt", text: "It's awake and on power"),
+          HomeCheckState(symbol: "macbook.and.iphone", text: "Share this Mac is on"),
           HomeCheckState(
             symbol: "point.3.connected.trianglepath.dotted",
-            text: "Away from home, Tailscale is on, on both."
+            text: "Tailscale is on, here too, if you're away"
           ),
         ]
       )
@@ -139,7 +139,7 @@
 
     /// Studio's card once it didn't answer.
     static var lastUnanswered: LastMacState {
-      last(homeMac(homeStudio, line: "Didn't answer just now", action: .open), trouble: unanswered("Studio"))
+      last(homeMac(homeStudio, line: "Didn't answer", action: .open), trouble: unanswered("Studio"))
     }
 
     /// `home` with `macs` as the home lays them out: the Mac open here, or else the first, opened last, in the card,

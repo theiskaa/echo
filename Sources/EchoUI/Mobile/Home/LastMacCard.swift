@@ -14,6 +14,8 @@ struct LastMacCard<Actions: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
+  // The column of the symbols of what to check, which grows as they do.
+  @ScaledMetric(relativeTo: .subheadline) private var checkSymbol = HomeLayout.checkSymbol
   // The card's width, which says whether the button fills it.
   @State private var width: CGFloat = 0
 
@@ -29,12 +31,14 @@ struct LastMacCard<Actions: View>: View {
             .foregroundStyle(Color.primary)
             .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
             .background(Colors.fill, in: .circle)
+            // As large as its circle holds, so it takes no room from the Mac's name.
+            .dynamicTypeSize(...HomeLayout.lockupLargest)
             .contentShape(.circle)
         }
         .accessibilityLabel(card.more)
       }
       if let trouble = card.trouble {
-        checks(trouble)
+        words(trouble)
           .transition(.opacity)
       }
       Button {
@@ -100,27 +104,50 @@ struct LastMacCard<Actions: View>: View {
     .accessibilityLabel(card.summary.spoken)
   }
 
-  // Why the Mac may not have answered, then what to check on it, a line each, with a thin line between them.
-  private func checks(_ trouble: HomeTroubleState) -> some View {
-    VStack(alignment: .leading, spacing: Spacing.s) {
-      Text(trouble.intro)
+  // What to check on the Mac, or the one thing to do there.
+  @ViewBuilder private func words(_ trouble: HomeTroubleState) -> some View {
+    switch trouble {
+    case .check(let heading, let checks):
+      self.checks(checks, under: heading)
+    case .tell(let words):
+      Text(words)
         .font(Typography.small)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(trouble.checks) { check in
-          Label(check.text, systemImage: check.symbol)
-            .font(Typography.small)
-            .padding(.vertical, Spacing.s)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) {
-              if check.id != trouble.checks.first?.id {
-                Divider()
+    }
+  }
+
+  // What to check, a line each: the symbols in one column, however wide each is, the words on one edge, and the thin
+  // lines between them from that edge to the card's side, as in the list under it.
+  private func checks(_ checks: [HomeCheckState], under heading: String) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.s) {
+      Text(heading)
+        .font(Typography.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      VStack(alignment: .leading, spacing: .zero) {
+        ForEach(checks) { check in
+          HStack(spacing: HomeLayout.gap) {
+            Image(systemName: check.symbol)
+              .foregroundStyle(.secondary)
+              .frame(width: checkSymbol)
+              .accessibilityHidden(true)
+            Text(check.text)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.vertical, Spacing.s)
+              .frame(maxWidth: .infinity, minHeight: HomeLayout.checkRow, alignment: .leading)
+              .overlay(alignment: .top) {
+                if check.id != checks.first?.id {
+                  Divider()
+                    .padding(.trailing, -HomeLayout.cardInset)
+                }
               }
-            }
+          }
+          .font(Typography.small)
         }
       }
     }
+    .padding(.leading, Spacing.xs)
   }
 
   private var layout: AnyLayout {

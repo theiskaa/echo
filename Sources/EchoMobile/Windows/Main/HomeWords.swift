@@ -33,7 +33,7 @@ enum HomeWords {
   )
   static let notPaired = String(localized: "Not paired", comment: "Home: a Mac's state, found nearby, never paired")
   static let didntAnswer = String(
-    localized: "Didn't answer just now",
+    localized: "Didn't answer",
     comment: "Home: a Mac's state, just after opening it found nothing answering"
   )
   static let tryAgain = String(
@@ -41,15 +41,15 @@ enum HomeWords {
     comment: "Home: the button on the card of a Mac that didn't answer, which opens it again"
   )
   static let checkAwake = String(
-    localized: "It's awake and on power.",
+    localized: "It's awake and on power",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkSharing = String(
-    localized: "\(SettingLabelWords.shareThisMac) is on in Echo's menu.",
+    localized: "\(SettingLabelWords.shareThisMac) is on",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkTailscale = String(
-    localized: "Away from home, Tailscale is on, on both.",
+    localized: "Tailscale is on, here too, if you're away",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it and here"
   )
   static let firstMac = String(
@@ -64,9 +64,9 @@ enum HomeWords {
     String(localized: "Watch \(name)", comment: "Home: the button on the card of the Mac opened last; opens it")
   }
 
-  static func checkIntro(_ name: String) -> String {
+  static func checkThese(_ name: String) -> String {
     String(
-      localized: "It may be asleep, off, or not sharing. On \(name), check:",
+      localized: "Check these on \(name)",
       comment: "Home: on the card of a Mac that didn't answer, over the things to check on it"
     )
   }

@@ -7,7 +7,7 @@ import EchoUI
 /// opened last here. The other paired Macs follow, the one opened last first, those never opened after in the order
 /// they are listed, so the order changes only as a Mac is opened, never as one's state does; Macs found nearby and
 /// never paired go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach,
-/// Offline, Not the Mac you paired, and after a tap it didn't answer, Didn't answer just now; then, for a Mac ready or
+/// Offline, Not the Mac you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or
 /// away, when it was last opened here. Away Macs are drawn faded. Until the paired Macs are read the home says nothing:
 /// neither that it is looking nor that there are no Macs. With no paired Mac it says what to do on the Mac, over the
 /// Macs found nearby, or while a look finds none yet over that it is looking, and the button at its foot says Scan
@@ -176,16 +176,16 @@ enum HomePresenter {
   private static func trouble(_ standing: HomeStanding, name: String) -> HomeTroubleState? {
     switch standing.kind {
     case .unanswered:
-      HomeTroubleState(
-        intro: HomeWords.checkIntro(name),
-        checks: [
+      .check(
+        heading: HomeWords.checkThese(name),
+        [
           HomeCheckState(symbol: "bolt", text: HomeWords.checkAwake),
           HomeCheckState(symbol: "macbook.and.iphone", text: HomeWords.checkSharing),
           HomeCheckState(symbol: "point.3.connected.trianglepath.dotted", text: HomeWords.checkTailscale),
         ]
       )
     case .notSharing:
-      HomeTroubleState(intro: HomeWords.turnSharingOn(name), checks: [])
+      .tell(HomeWords.turnSharingOn(name))
     default:
       nil
     }

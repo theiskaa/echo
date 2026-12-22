@@ -60,6 +60,10 @@ enum HomeLayout {
   static let cardTileCorner: CGFloat = 16
   static let cardTileIcon: CGFloat = 32
   static let cardMore: CGFloat = 32
+  /// What to check on a Mac that didn't answer, on that card: the column its symbols are centred in, the widest of them
+  /// and a little more, and the least a line stands tall.
+  static let checkSymbol: CGFloat = 28
+  static let checkRow: CGFloat = 44
   /// The info button at the end of a Mac's row, as wide as tall, and from it to the row's end.
   static let info: CGFloat = 44
   static let infoInset = Spacing.xs
