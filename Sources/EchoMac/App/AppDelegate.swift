@@ -142,6 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self?.handler?.reopen()
     } bringBack: { [weak self] in
       self?.show($0)
+    } openList: {
+      NSWorkspace.shared.open($0)
     }
     self.guide = guide
     let handler = SettingsHandler(

@@ -14,6 +14,7 @@ final class GuideController {
   private let configuration: Configuration
   private let reopen: @MainActor () -> Void
   private let bringBack: @MainActor (GuideMark.Origin) -> Void
+  private let openList: @MainActor (URL) -> Void
   private let clock: AppClock
   private let hosting: CardHostingView<GuideView<AppDragIcon>>
   private let window: CardWindow
@@ -46,6 +47,7 @@ final class GuideController {
   ///   - configuration: This copy of Echo, and this Mac's macOS.
   ///   - reopen: Reopens Echo, as Settings' Reopen does.
   ///   - bringBack: Brings the window the guide was opened from back in front once everything is on.
+  ///   - openList: Opens a permission's list in System Settings.
   ///   - clock: The time, and waits on it; the real clock outside tests.
   init(
     echo: EchoController,
@@ -54,6 +56,7 @@ final class GuideController {
     configuration: Configuration,
     reopen: @escaping @MainActor () -> Void,
     bringBack: @escaping @MainActor (GuideMark.Origin) -> Void,
+    openList: @escaping @MainActor (URL) -> Void,
     clock: AppClock = .live
   ) {
     self.echo = echo
@@ -62,6 +65,7 @@ final class GuideController {
     self.configuration = configuration
     self.reopen = reopen
     self.bringBack = bringBack
+    self.openList = openList
     self.clock = clock
     let ghost = DragGhost(now: clock.now)
     self.ghost = ghost
@@ -152,7 +156,7 @@ final class GuideController {
       draw()
     }
     if let list = next.permission.settingsURL {
-      NSWorkspace.shared.open(list)
+      openList(list)
     }
     if next.done {
       turnedOn()
