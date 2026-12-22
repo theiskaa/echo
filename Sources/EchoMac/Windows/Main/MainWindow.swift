@@ -97,6 +97,10 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     isExcludedFromWindowsMenu = true
     // The window keeps the size it is given; the content fills it.
     hosting.sizingOptions = []
+    // The views keep clear of the title band themselves. AppKit gives a safe area under the toolbar too, and SwiftUI
+    // stretches a ground, or a page that scrolls, up into one it touches: a message's ground lay unseen over the band's
+    // buttons and took their clicks.
+    hosting.safeAreaRegions = []
     // The update card stands over the content, beside the hosting view rather than in it, which owns its own subviews:
     // a plain view holds both.
     let root = NSView(frame: hosting.frame)

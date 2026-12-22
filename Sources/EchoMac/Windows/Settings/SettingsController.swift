@@ -59,6 +59,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
     window.toolbarStyle = .unified
     // The window keeps its width and grows taller, as System Settings'; the content fills it.
     hosting.sizingOptions = []
+    // As the main window's: a page that scrolls would reach up over the title band and take its buttons' clicks.
+    hosting.safeAreaRegions = []
     window.contentMinSize = CGSize(width: SettingsLayout.size.width, height: SettingsLayout.leastHeight)
     window.contentMaxSize = CGSize(width: SettingsLayout.size.width, height: .greatestFiniteMagnitude)
     window.contentView = hosting

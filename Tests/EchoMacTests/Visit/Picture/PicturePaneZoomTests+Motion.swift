@@ -54,7 +54,7 @@ extension PicturePaneZoomTests {
       let expected = share(under: point, in: pane)
       let clip = pane.scroller.contentView.bounds
       let location = pane.picture.convert(CGPoint(x: clip.minX + point.x, y: clip.maxY - point.y), to: nil)
-      let press = try mouse(.leftMouseDown, at: location, in: window)
+      let press = try NSEvent.mouse(.leftMouseDown, at: location, in: window)
       let from = sent.all.count
       pane.picture.mouseDown(with: press)
       let clicks = sent.all

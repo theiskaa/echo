@@ -39,22 +39,6 @@ extension PicturePaneZoomTests {
     try test(pane, window)
   }
 
-  func mouse(_ type: NSEvent.EventType, at point: CGPoint, in window: NSWindow) throws -> NSEvent {
-    try #require(
-      NSEvent.mouseEvent(
-        with: type,
-        location: point,
-        modifierFlags: [],
-        timestamp: .zero,
-        windowNumber: window.windowNumber,
-        context: nil,
-        eventNumber: .zero,
-        clickCount: type == .mouseMoved ? 0 : 1,
-        pressure: type == .mouseMoved ? 0 : 1
-      )
-    )
-  }
-
   private func scrolls(since from: Int) -> Int {
     sent.all
       .dropFirst(from)
@@ -131,10 +115,10 @@ extension PicturePaneZoomTests {
       pane.beginPinch(at: middle, time: 0)
       pane.movePinch(1, time: 0.01)
       try #require(pane.picture.shown.a > 1.6)
-      pane.picture.mouseDown(with: try mouse(.leftMouseDown, at: inWindow(middle, in: pane), in: window))
+      pane.picture.mouseDown(with: try .mouse(.leftMouseDown, at: inWindow(middle, in: pane), in: window))
       let from = sent.all.count
       let out = inWindow(CGPoint(x: pane.zoomRoom.width + 12, y: middle.y), in: pane)
-      pane.picture.mouseDragged(with: try mouse(.leftMouseDragged, at: out, in: window))
+      pane.picture.mouseDragged(with: try .mouse(.leftMouseDragged, at: out, in: window))
       let told = sent.all
         .dropFirst(from)
         .contains { if case .draggedOut = $0 { true } else { false } }
