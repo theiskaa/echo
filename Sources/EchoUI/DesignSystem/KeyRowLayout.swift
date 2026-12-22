@@ -151,6 +151,9 @@ public enum KeyRowLayout {
   static let editorReach = editorGap / 2
   /// The ring round a tile or an empty place in Customize Keys while a dragged key is over it.
   static let editorRing: CGFloat = 2
+  /// How tall a key stands in a shortcut's form, at the standard text size: a finger's room, as the modifiers are
+  /// tapped on and off.
+  static let shortcutTile: CGFloat = 52
   /// The dashes of an empty place's outline in Customize Keys, and the gaps between them.
   static let editorDash: [CGFloat] = [4, 3]
   /// How wide a part's name stands before its keys in Customize Keys, at the standard text size: "Favorites" whole,

@@ -118,13 +118,28 @@ package enum KeyRowEditorWords {
   package static let name = String(localized: "Name", comment: "The shortcut's form: its name's field")
   package static let nameFootnote = String(
     localized: "Leave empty to name it after its keys.",
-    comment: "The shortcut's form: under its name"
+    comment: "The shortcut's form: under its name, before the shortcut has its key"
   )
   package static let shortcutKeys = String(
     localized: "Keys",
     comment: "The shortcut's form: over its modifiers and its key"
   )
-  package static let key = String(localized: "Key", comment: "The shortcut's form: the menu of its key")
+  package static let key = String(
+    localized: "Key",
+    comment: "The shortcut's form: the menu of its last key, and what the menu's own key shows before one is picked"
+  )
+  package static let on = String(
+    localized: "On",
+    comment: "The shortcut's form, VoiceOver: a modifier the shortcut holds"
+  )
+  package static let off = String(
+    localized: "Off",
+    comment: "The shortcut's form, VoiceOver: a modifier the shortcut doesn't hold"
+  )
+  package static let keysHint = String(
+    localized: "Tap the keys that go together, then choose the last one.",
+    comment: "The shortcut's form: under its keys, ⌃ ⌥ ⇧ ⌘ to tap on or off and a menu of the last key"
+  )
   package static let noKey = String(
     localized: "None",
     comment: "The shortcut's form: its key's menu, before one is picked"
@@ -172,9 +187,12 @@ package enum KeyRowEditorWords {
     String(localized: "\(name), \(part)", comment: "Customize Keys, VoiceOver: a key's name, then its part")
   }
 
-  /// A modifier's switch: "⌃ Control".
-  package static func modifier(_ glyph: String, _ name: String) -> String {
-    String(localized: "\(glyph) \(name)", comment: "The shortcut's form: a modifier's switch, its glyph and name")
+  /// Under the name, once the shortcut has its key: "Left empty, it is called ⇧⌘F4."
+  package static func calledWithNoName(_ keys: String) -> String {
+    String(
+      localized: "Left empty, it is called \(keys).",
+      comment: "The shortcut's form: under its name, with the shortcut's keys as macOS writes them"
+    )
   }
 
   /// ⌥⇧⌘ with Delete.

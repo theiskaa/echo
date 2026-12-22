@@ -181,10 +181,8 @@ package enum KeyRowCapPresenter {
     cap(key, KeyRowDisplay(), shortcuts: shortcuts, typing: false)
   }
 
-  /// A shortcut's keys as VoiceOver reads them, each by its name: "Option Shift Command Delete".
-  ///
-  /// - Returns: Their names.
-  package static func spoken(_ shortcut: RowShortcut) -> String {
+  // A shortcut's keys as VoiceOver reads them, each by its name: "Option Shift Command Delete".
+  private static func spoken(_ shortcut: RowShortcut) -> String {
     (RowShortcutRules.modifiers.filter { shortcut.modifiers.contains($0.modifier) }
       .map(\.key) + [shortcut.key])
       .map { look($0).1 }

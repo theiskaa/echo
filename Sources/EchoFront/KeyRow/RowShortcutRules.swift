@@ -48,15 +48,7 @@ package enum RowShortcutRules {
   ///
   /// - Returns: Its keys.
   package static func keys(_ shortcut: RowShortcut) -> String {
-    caps(shortcut)
-      .joined()
-  }
-
-  /// A shortcut's keys one cap each, as the Mac's shortcut card draws them: "⌘", "F5".
-  ///
-  /// - Returns: Its caps.
-  package static func caps(_ shortcut: RowShortcut) -> [String] {
-    KeyCharacters.symbolList(shortcut.modifiers) + [face(shortcut.key)]
+    KeyCharacters.symbols(shortcut.modifiers) + face(shortcut.key)
   }
 
   /// A key as a shortcut writes it.

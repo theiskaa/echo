@@ -94,30 +94,43 @@
       )
     }
 
-    /// The form for a new shortcut: ⌘⇧ and 4 picked, named Screenshot.
+    /// The form for a new shortcut: ⇧⌘ and F4 picked, named Screenshot.
     static var shortcutEditor: ShortcutEditorState {
       ShortcutEditorState(
         title: "New Shortcut",
-        nameTitle: "Name",
-        name: "Screenshot",
-        nameFootnote: "Leave empty to name it after its keys.",
         keysTitle: "Keys",
         modifiers: [
-          SwitchRowState(title: "Control", detail: nil, isOn: false),
-          SwitchRowState(title: "Option", detail: nil, isOn: false),
-          SwitchRowState(title: "Shift", detail: nil, isOn: true),
-          SwitchRowState(title: "Command", detail: nil, isOn: true),
+          ShortcutEditorState.Modifier(glyph: "⌃", name: "Control", isOn: false, value: "Off"),
+          ShortcutEditorState.Modifier(glyph: "⌥", name: "Option", isOn: false, value: "Off"),
+          ShortcutEditorState.Modifier(glyph: "⇧", name: "Shift", isOn: true, value: "On"),
+          ShortcutEditorState.Modifier(glyph: "⌘", name: "Command", isOn: true, value: "On"),
         ],
         key: MenuRowState(title: "Key", choices: ["None", "Return", "Delete", "F4"], chosen: 3),
-        shown: ["⇧", "⌘", "F4"],
-        spoken: "Shift Command F4",
-        warning: nil,
+        keyFace: "F4",
+        keysFootnote: "Tap the keys that go together, then choose the last one.",
+        nameTitle: "Name",
+        name: "Screenshot",
+        nameFootnote: "Left empty, it is called ⇧⌘F4.",
         save: "Save",
         canSave: true,
         cancel: "Cancel",
         delete: nil,
         deleteQuestion: nil
       )
+    }
+
+    /// The form as it opens for a new shortcut: no key held, none picked, and Save off.
+    static var shortcutEditorEmpty: ShortcutEditorState {
+      var form = shortcutEditor
+      form.modifiers = form.modifiers.map {
+        ShortcutEditorState.Modifier(glyph: $0.glyph, name: $0.name, isOn: false, value: "Off")
+      }
+      form.key.chosen = 0
+      form.keyFace = "Key"
+      form.name = ""
+      form.nameFootnote = "Leave empty to name it after its keys."
+      form.canSave = false
+      return form
     }
   }
 #endif
