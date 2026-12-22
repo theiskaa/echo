@@ -532,6 +532,11 @@ final class MobileController {
     case .cardInSight(let inSight):
       cardInSight = inSight
     case .goBack:
+      // Back is a page's way out, so it leaves a visit that ended, once its page said how. One nothing answered stays,
+      // as the home says what to check on its Mac.
+      if front == .page, let shown = visit?.shown, shown.ended, !shown.unanswered {
+        send(.main(.viewer(.leave)))
+      }
       front = .list
     case .columns(let made):
       keepColumns(made)
@@ -830,6 +835,10 @@ final class MobileController {
       stepAside()
       return
     }
+    // Its own page is asked for, not how a visit to it ended.
+    if let shown = visit?.shown, shown.ended, shown.visits(mac) {
+      visit?.send(.close)
+    }
     let visiting = visit?.shown.flatMap { $0.ended ? nil : $0.choiceID }
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
@@ -1057,7 +1066,7 @@ final class MobileController {
         leftWaits = false
         openLeft()
       }
-      guard asked || visit?.shown == nil else {
+      guard asked || visit?.shown?.ended != false else {
         return
       }
       if afresh {

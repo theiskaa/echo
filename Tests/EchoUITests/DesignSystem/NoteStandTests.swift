@@ -33,6 +33,18 @@ struct NoteStandTests {
     #expect(stand.height == room)
   }
 
+  @Test("what stands at the page's foot moves nothing over it, until the words would reach it")
+  func footMovesNothing() {
+    let foot: CGFloat = 80
+    let bare = NoteStand.place(room: room, figure: figure, words: connecting)
+    let footed = NoteStand.place(room: room, figure: figure, words: connecting, foot: foot)
+    #expect(footed == bare)
+    let words: CGFloat = 420
+    let reached = NoteStand.place(room: room, figure: figure, words: words, foot: foot)
+    #expect(reached.top + figure + words + foot == room)
+    #expect(reached.height == room)
+  }
+
   @Test("a note taller than its room starts at the top and is as tall as it is, so it scrolls")
   func tallerScrolls() {
     let words: CGFloat = 900

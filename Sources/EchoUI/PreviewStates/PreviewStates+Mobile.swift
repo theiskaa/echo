@@ -127,12 +127,12 @@
         PreviewSample(name: "unlock-still", state: mobileMidVisit(lockedUnlockStill, "Locked", dot: .waiting)),
         PreviewSample(
           name: "recording-off",
-          state: mobileMidVisit(screenRecordingOff, "Waiting for Studio", dot: .waiting)
+          state: mobileMidVisit(mobileRecordingOff, "Waiting for Studio", dot: .waiting)
         ),
-        PreviewSample(name: "reopening", state: mobileMidVisit(reopening, "Reconnecting", dot: .waiting)),
-        PreviewSample(name: "picture-stopped", state: mobileMidVisit(pictureStopped, "No picture")),
+        PreviewSample(name: "reopening", state: mobileMidVisit(mobileReopening, "Reconnecting", dot: .waiting)),
+        PreviewSample(name: "picture-stopped", state: mobileMidVisit(mobilePictureStopped, "No picture")),
         PreviewSample(name: "cant-decode", state: mobileMidVisit(mobileCantDecode, "No picture")),
-        PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
+        PreviewSample(name: "ended", state: mobileEnded(mobileStopped, "Ended")),
         PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
         PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
         PreviewSample(name: "not-allowed", state: mobileEnded(mobileNotAllowed, "Not allowed")),

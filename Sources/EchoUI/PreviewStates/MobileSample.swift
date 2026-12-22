@@ -70,7 +70,9 @@
       guard failsSoon, let name = state.bar?.name else {
         return
       }
-      state.stage = .message(PreviewStates.cantReach(name, device: MacIcon.laptop.symbol))
+      let (page, close) = PreviewStates.cantReach(name, device: MacIcon.laptop.symbol).asPage
+      state.stage = .message(page)
+      state.bar?.close = close
       state.bar?.status = "Can't reach"
       state.bar?.dot = .resting
       state.bar?.leave = nil

@@ -298,7 +298,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // to how it ended, and Try Again, change what it says in place (``VisitNotePage``).
   @ViewBuilder private var stage: some View {
     if let note = state.stage.note {
-      VisitNotePage(note: note, ground: Colors.page) { send(.main(.viewer($0))) }
+      VisitNotePage(note: note) { send(.main(.viewer($0))) }
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     }
     switch state.stage {

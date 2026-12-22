@@ -653,6 +653,35 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
+  @Test("going back from how a visit ended leaves it, so its Mac's page is its own again")
+  func backLeavesEnded() async throws {
+    let (controller, _, close) = try await pairAgain()
+    defer { close() }
+    controller.send(.main(.viewer(.codesDiffer)))
+    #expect(controller.stage?.visit.shown?.ended == true)
+    #expect(controller.state.front == .page)
+    controller.send(.goBack)
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .list)
+  }
+
+  @Test("a Mac that didn't answer keeps saying so on the home after going back, and choosing it shows its own page")
+  func backKeepsUnanswered() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.open(id: "Studio.local")))
+    await eventually { controller.stage?.visit.shown?.ended == true }
+    controller.send(.goBack)
+    #expect(controller.stage?.visit.shown?.unanswered == true)
+    #expect(controller.state.front == .list)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .page)
+    guard case .mac = controller.state.stage else {
+      Issue.record("Studio's own page didn't show")
+      return
+    }
+  }
+
   @Test("the list of Macs stays as the system's sidebar button left it")
   func sidebarButtonIsKept() async throws {
     let controller = try await twoPaired()

@@ -432,7 +432,7 @@ struct MobileControllerScanTests {
     await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
     #expect(message.code == nil)
-    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.stage == .message(message.asPage.message))
     #expect(controller.state.selected == .add)
     #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
   }
@@ -496,7 +496,7 @@ struct MobileControllerScanTests {
     await eventually { controller.stage?.visit.shown?.ended == true }
     await eventually { controller.state.scan == nil }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
-    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.stage == .message(message.asPage.message))
   }
 
   // Studio is paired and open, let in; the person went back, and scans.

@@ -78,11 +78,46 @@ struct HereTests {
     Said({ ViewerWords.thisDeviceShows($0) }, "This iPad shows", iPhone: "This iPhone shows", onMac: "This Mac shows"),
     Said(
       { ViewerWords.codesDifferBody("Studio", here: $0) },
-      "The codes didn't match, so this iPad didn't connect. If they differ again, the Mac at that address may not be Studio.",
-      iPhone:
-        "The codes didn't match, so this iPhone didn't connect. If they differ again, the Mac at that address may not be Studio.",
+      "The codes didn't match, so this iPad didn't connect. That Mac may not be Studio.",
+      iPhone: "The codes didn't match, so this iPhone didn't connect. That Mac may not be Studio.",
       onMac:
         "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be Studio."
+    ),
+    Said(
+      { ViewerWords.stoppedBody("Studio", here: $0) },
+      "You can open it again while Studio is shared.",
+      iPhone: "You can open it again while Studio is shared.",
+      onMac: "It was stopped on Studio. You can open it again while it's shared."
+    ),
+    Said(
+      { ViewerWords.noPictureBody("Studio", here: $0) },
+      "Someone on Studio needs to turn on Screen Recording for Echo. Echo picks up by itself.",
+      iPhone: "Someone on Studio needs to turn on Screen Recording for Echo. Echo picks up by itself.",
+      onMac: "Someone on Studio needs to turn on Screen Recording for Echo. This window picks up by itself."
+    ),
+    Said(
+      { ViewerWords.reopeningBody($0) },
+      "Screen Recording is on. The picture comes as soon as Echo is back.",
+      iPhone: "Screen Recording is on. The picture comes as soon as Echo is back.",
+      onMac: "Screen Recording is on. This window reconnects as soon as Echo is back."
+    ),
+    Said(
+      { ViewerWords.pictureStopped("Studio", here: $0) },
+      "The picture stopped",
+      iPhone: "The picture stopped",
+      onMac: "The picture stopped on Studio"
+    ),
+    Said(
+      { ViewerWords.pictureStoppedBody("Studio", here: $0) },
+      "Something went wrong on Studio.",
+      iPhone: "Something went wrong on Studio.",
+      onMac: "Something went wrong on Studio's side."
+    ),
+    Said(
+      { ViewerWords.pictureStoppedHelp("Studio", here: $0) },
+      "If it keeps stopping, quit and reopen Echo there.",
+      iPhone: "If it keeps stopping, quit and reopen Echo there.",
+      onMac: "If it keeps stopping, quit and reopen Echo on Studio."
     ),
   ]
 

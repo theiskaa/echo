@@ -4,6 +4,8 @@ import SwiftUI
 /// wait's spinner and words or the buttons that lead on, then the help line, each only where the message has it.
 struct MessageTail: View {
   let message: ViewerMessage
+  /// Whether the buttons are drawn here, or at the page's foot, by whoever placed the words.
+  var actions = true
   let send: (ViewerEvent) -> Void
 
   var body: some View {
@@ -42,27 +44,9 @@ struct MessageTail: View {
       .foregroundStyle(.secondary)
       .accessibilityElement(children: .combine)
       .padding(.top, ViewerLayout.waitingGap)
-    } else if message.secondary != nil || message.action != nil {
-      fitted {
-        HStack(spacing: ViewerLayout.actionGap) {
-          if let secondary = message.secondary {
-            button(secondary)
-          }
-          if let action = message.action {
-            button(action)
-          }
-        }
-      } column: {
-        VStack(spacing: ViewerLayout.actionGap) {
-          if let action = message.action {
-            button(action, fills: true)
-          }
-          if let secondary = message.secondary {
-            button(secondary, fills: true)
-          }
-        }
-      }
-      .padding(.top, ViewerLayout.actionsGap)
+    } else if actions, message.secondary != nil || message.action != nil {
+      MessageActions(message: message, send: send)
+        .padding(.top, ViewerLayout.actionsGap)
     }
   }
 
@@ -87,9 +71,8 @@ struct MessageTail: View {
     .padding(.top, ViewerLayout.codeGap)
   }
 
-  // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: the
-  // buttons as wide as the message, the default first, and a wait's words under its spinner, on as many lines as they
-  // take, so a word never breaks and none is cut.
+  // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: a wait's
+  // words under its spinner, on as many lines as they take, so a word never breaks and none is cut.
   @ViewBuilder private func fitted(
     @ViewBuilder _ line: () -> some View,
     @ViewBuilder column: () -> some View
@@ -108,13 +91,6 @@ struct MessageTail: View {
     ProgressView()
       .controlSize(.small)
     Text(words)
-  }
-
-  private func button(_ action: ViewerAction, fills: Bool = false) -> some View {
-    // The whole capsule takes the click and darkens while pressed.
-    Button(action.title) { send(action.event) }
-      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, .large, fills: fills))
-      .keyboardShortcut(action.isDefault ? .defaultAction : nil)
   }
 
   private func helpLine(_ lead: String, path: String?) -> Text {

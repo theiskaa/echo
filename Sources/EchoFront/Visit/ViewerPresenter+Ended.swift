@@ -34,7 +34,7 @@ extension ViewerPresenter {
       device: facts.otherFigure,
       badge: grey(ViewerFigure.stopped),
       title: ViewerWords.stopped(facts.name),
-      body: ViewerWords.stoppedBody(facts.name),
+      body: ViewerWords.stoppedBody(facts.name, here: facts.here),
       secondary: close,
       action: next(ViewerWords.openAgain, .again)
     )

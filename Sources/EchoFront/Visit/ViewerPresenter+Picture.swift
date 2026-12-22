@@ -105,7 +105,7 @@ extension ViewerPresenter {
         device: facts.otherFigure,
         badge: orange(ViewerFigure.recording),
         title: ViewerWords.noPicture(name),
-        body: ViewerWords.noPictureBody(name),
+        body: ViewerWords.noPictureBody(name, here: facts.here),
         waiting: ViewerWords.waitingFor(name)
       )
       return Said(status: ViewerWords.waitingTitle(name), dot: .waiting, message: message)
@@ -114,10 +114,10 @@ extension ViewerPresenter {
       let message = ViewerMessage(
         device: facts.otherFigure,
         badge: grey(ViewerFigure.failed),
-        title: ViewerWords.pictureStopped(name),
-        body: ViewerWords.pictureStoppedBody(name),
+        title: ViewerWords.pictureStopped(name, here: facts.here),
+        body: ViewerWords.pictureStoppedBody(name, here: facts.here),
         action: next(ViewerWords.tryAgain, .retryPicture),
-        help: ViewerWords.pictureStoppedHelp(name)
+        help: ViewerWords.pictureStoppedHelp(name, here: facts.here)
       )
       return Said(status: ViewerWords.noPictureState, message: message)
     }

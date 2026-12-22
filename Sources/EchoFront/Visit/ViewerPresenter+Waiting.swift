@@ -31,7 +31,7 @@ extension ViewerPresenter {
       device: facts.otherFigure,
       badge: orange(ViewerFigure.reopening),
       title: ViewerWords.reopening(facts.name),
-      body: ViewerWords.reopeningBody,
+      body: ViewerWords.reopeningBody(facts.here),
       waiting: ViewerWords.reconnecting
     )
   }

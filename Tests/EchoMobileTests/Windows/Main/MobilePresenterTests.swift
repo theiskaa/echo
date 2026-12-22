@@ -774,15 +774,17 @@ struct MobilePresenterTests {
     #expect(message.secondary == nil)
   }
 
-  @Test("an ended visit has no button in the bar")
-  func endedHasNoBarButton() throws {
+  @Test("an ended visit's page only goes on, and its Close is the bar's, apart from leaving a visit under way")
+  func endedClosesInTheBar() throws {
     let (bar, stage) = visiting(.ended(.stopped))
     guard case .message(let message) = stage else {
       Issue.record("the ending didn't show")
       return
     }
     #expect(try #require(bar).leave == nil)
-    #expect(message.secondary != nil)
+    #expect(bar?.close == "Close")
+    #expect(message.secondary == nil)
+    #expect(message.action?.event == .again)
   }
 
   @Test("the picture takes the shown display's shape")

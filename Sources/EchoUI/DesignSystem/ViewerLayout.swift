@@ -71,6 +71,10 @@ public enum ViewerLayout {
   /// The figure's room in a visit's note on iOS: the connecting mark's with its rings, in whose middle the Mac stands
   /// once connecting gives way to a message, so the one takes the other's place.
   static let noteFigure = MainLayout.rings
+  /// The widest the buttons at a note's foot stand: any phone upright, across; held sideways, a button's own size.
+  static let noteFootWidth: CGFloat = 440
+  /// How long new buttons at the foot take no tap: a double tap's time, so its second one never answers them.
+  static let footSettles = Duration.milliseconds(400)
   /// The badge on the Mac's corner, and its symbol.
   static let messageBadge: CGFloat = 26
   static let messageBadgeIcon: CGFloat = 15

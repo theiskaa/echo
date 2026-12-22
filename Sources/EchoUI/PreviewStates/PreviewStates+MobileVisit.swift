@@ -11,12 +11,15 @@
       return choosing("Office", saying: "Connecting…", action: .busy, in: state)
     }
 
-    /// A visit to Studio with no picture: its message under the bar, which says where the visit stands.
+    /// A visit to Studio with no picture: its message under the bar, which says where the visit stands and
+    /// has its Close.
     static func mobileVisit(_ message: ViewerMessage, bar: HeaderState) -> MobileMainState {
       var state = mobileHome
       state.selected = .mac("studio")
-      state.stage = .message(message)
+      let (page, close) = message.asPage
+      state.stage = .message(page)
       state.bar = bar
+      state.bar?.close = close
       state.bar?.name = "Studio"
       return state
     }
@@ -53,10 +56,25 @@
     static var mobileCodesDiffer: ViewerMessage {
       var message = codesDiffer
       message.body = """
-        The codes didn't match, so this \(SampleDevice.current.name) didn't connect. If they differ again, the Mac at \
-        that address may not be Studio.
+        The codes didn't match, so this \(SampleDevice.current.name) didn't connect. That Mac may not be Studio.
         """
       return message
+    }
+
+    static let mobileStopped = variant(ended) { $0.body = "You can open it again while Studio is shared." }
+
+    static let mobilePictureStopped = variant(pictureStopped) {
+      $0.title = "The picture stopped"
+      $0.body = "Something went wrong on Studio."
+      $0.help = "If it keeps stopping, quit and reopen Echo there."
+    }
+
+    static let mobileRecordingOff = variant(screenRecordingOff) {
+      $0.body = "Someone on Studio needs to turn on Screen Recording for Echo. Echo picks up by itself."
+    }
+
+    static let mobileReopening = variant(reopening) {
+      $0.body = "Screen Recording is on. The picture comes as soon as Echo is back."
     }
 
     static var mobileCantDecode: ViewerMessage {
@@ -88,7 +106,7 @@
       return visiting(status, in: mobileVisit(message, bar: bar))
     }
 
-    /// A visit to Studio that ended: a grey dot before why, and no button in the bar.
+    /// A visit to Studio that ended: a grey dot before why, and Close in the bar of a wide window.
     static func mobileEnded(_ message: ViewerMessage, _ status: String, dot: ViewerDot = .resting) -> MobileMainState {
       var bar = headerHome
       bar.status = status
@@ -109,7 +127,7 @@
     }
 
     /// Studio's Echo is newer, as iOS says it: iOS has nowhere to download the Mac's update from, so the words ask
-    /// for Echo to be updated, and Close, the only button, is the next step.
+    /// for Echo to be updated, and Back is the way out.
     static var mobileNewer: MobileMainState {
       var message = newer
       message.device = SampleDevice.current.symbol

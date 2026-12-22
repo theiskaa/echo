@@ -88,10 +88,6 @@ package enum ViewerWords {
       "It answered with a different key, as it does after Echo is installed again. Pair again only if you know that happened.",
     comment: "Viewer: under the other-key title"
   )
-  static let reopeningBody = String(
-    localized: "Screen Recording is on. This window reconnects as soon as Echo is back.",
-    comment: "Viewer: under Echo is reopening on the other Mac"
-  )
   static let cantDecodeBody = String(
     localized: "What arrived couldn't be shown here.",
     comment: "Viewer: the picture doesn't decode on this Mac"
@@ -156,8 +152,14 @@ package enum ViewerWords {
     String(localized: "\(name) ended the session", comment: "Viewer: the other Mac ended the session")
   }
 
-  static func stoppedBody(_ name: String) -> String {
-    String(
+  static func stoppedBody(_ name: String, here: Here) -> String {
+    guard !here.isTapped else {
+      return String(
+        localized: "You can open it again while \(name) is shared.",
+        comment: "Viewer on an iPad or iPhone: under the other Mac ended the session"
+      )
+    }
+    return String(
       localized: "It was stopped on \(name). You can open it again while it's shared.",
       comment: "Viewer: under the other Mac ended the session"
     )
@@ -354,8 +356,26 @@ package enum ViewerWords {
     String(localized: "\(name) can't share its screen yet", comment: "Viewer: no Screen Recording there")
   }
 
-  static func noPictureBody(_ name: String) -> String {
-    String(
+  static func reopeningBody(_ here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Screen Recording is on. The picture comes as soon as Echo is back.",
+        comment: "Viewer on an iPad or iPhone, which has no windows: under Echo is reopening on the other Mac"
+      )
+      : String(
+        localized: "Screen Recording is on. This window reconnects as soon as Echo is back.",
+        comment: "Viewer: under Echo is reopening on the other Mac"
+      )
+  }
+
+  static func noPictureBody(_ name: String, here: Here) -> String {
+    guard !here.isTapped else {
+      return String(
+        localized: "Someone on \(name) needs to turn on Screen Recording for Echo. Echo picks up by itself.",
+        comment: "Viewer on an iPad or iPhone, which has no windows: under the other Mac can't share its screen"
+      )
+    }
+    return String(
       localized: "Someone on \(name) needs to turn on Screen Recording for Echo. This window picks up by itself.",
       comment: "Viewer: under the other Mac can't share its screen"
     )
@@ -375,22 +395,34 @@ package enum ViewerWords {
     String(localized: "Echo is reopening on \(name)", comment: "Viewer: Echo quits and opens again on the other Mac")
   }
 
-  static func pictureStopped(_ name: String) -> String {
-    String(localized: "The picture stopped on \(name)", comment: "Viewer: the picture stopped")
+  static func pictureStopped(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(localized: "The picture stopped", comment: "Viewer on an iPad or iPhone: the picture stopped")
+      : String(localized: "The picture stopped on \(name)", comment: "Viewer: the picture stopped")
   }
 
-  static func pictureStoppedBody(_ name: String) -> String {
-    String(
-      localized: "Something went wrong on \(name)'s side.",
-      comment: "Viewer: under the picture stopped, for a reason other than Screen Recording"
-    )
+  static func pictureStoppedBody(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Something went wrong on \(name).",
+        comment: "Viewer on an iPad or iPhone: under The picture stopped"
+      )
+      : String(
+        localized: "Something went wrong on \(name)'s side.",
+        comment: "Viewer: under the picture stopped, for a reason other than Screen Recording"
+      )
   }
 
-  static func pictureStoppedHelp(_ name: String) -> String {
-    String(
-      localized: "If it keeps stopping, quit and reopen Echo on \(name).",
-      comment: "Viewer: help line when the picture stopped on the other Mac"
-    )
+  static func pictureStoppedHelp(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "If it keeps stopping, quit and reopen Echo there.",
+        comment: "Viewer on an iPad or iPhone: after Something went wrong on the other Mac, which \"there\" means"
+      )
+      : String(
+        localized: "If it keeps stopping, quit and reopen Echo on \(name).",
+        comment: "Viewer: help line when the picture stopped on the other Mac"
+      )
   }
 
   static func cantDecode(_ name: String, here: Here) -> String {
@@ -478,7 +510,13 @@ package enum ViewerWords {
   }
 
   static func codesDifferBody(_ name: String, here: Here) -> String {
-    String(
+    guard !here.isTapped else {
+      return String(
+        localized: "The codes didn't match, so \(here.named) didn't connect. That Mac may not be \(name).",
+        comment: "Viewer on an iPad or iPhone: under Nothing was shared; the first name is this device"
+      )
+    }
+    return String(
       localized: """
         The codes didn't match, so \(here.named) didn't connect. If they differ again, the Mac at that address may \
         not be \(name).

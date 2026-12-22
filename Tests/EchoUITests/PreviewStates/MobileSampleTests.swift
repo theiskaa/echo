@@ -22,6 +22,7 @@ struct MobileSampleTests {
     let failed = try #require(fails.state.stage.note)
     #expect(!failed.isBusy)
     #expect(failed.action?.event == .again)
+    #expect(failed.secondary == nil)
     #expect(!fails.failsSoon)
     fails.answer(.main(.viewer(.again)))
     #expect(fails.state.stage.note?.isBusy == true)

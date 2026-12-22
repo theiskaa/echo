@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The bar over a visit on iOS: the Mac's name and where it stands in the title's place, the Mac's controls as the
 /// bar's width arranges them (``MobileBarLayout``), and apart from them at the trailing end, in its own glass,
-/// Disconnect, or Cancel before the Mac let this device in.
+/// Disconnect, or Cancel before the Mac let this device in. Once a visit ended, Close, in a window more than one column
+/// wide: one column wide the way back is there for it.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState
@@ -63,7 +64,7 @@ struct MobileToolbar: ToolbarContent {
     }
     // Where the bar has the room, the palette's button after the controls, in the accent; then Disconnect in a glass
     // of its own, so a thumb going for either never lands on it.
-    if let leave = bar.leave {
+    if let leave = bar.leave ?? (oneColumn ? nil : bar.close) {
       if layout.modeSwitch == .segments, let palette = windowItems?.palette {
         ToolbarItem(placement: .primaryAction) {
           paletteButton(palette)
@@ -96,8 +97,8 @@ struct MobileToolbar: ToolbarContent {
     }
   }
 
-  // Disconnect, or Cancel before the Mac let this device in: the system's close symbol in its round button on every
-  // width, still named, shown large and told in words.
+  // Disconnect, Cancel before the Mac let this device in, or Close once the visit ended: the system's close symbol in
+  // its round button on every width, still named, shown large and told in words.
   private func leaveButton(_ leave: String) -> some View {
     Button(leave, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
       .labelStyle(.iconOnly)

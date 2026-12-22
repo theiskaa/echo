@@ -11,6 +11,8 @@ struct MessageWords: View {
   var alignment = HorizontalAlignment.center
   /// Whether what stands under the words is drawn here, or beside them, by whoever placed them.
   var tail = true
+  /// Whether the buttons stand under the words, or at the page's foot, by whoever placed them.
+  var actions = true
   let send: (ViewerEvent) -> Void
 
   var body: some View {
@@ -26,7 +28,7 @@ struct MessageWords: View {
         .contentTransition(.opacity)
         .padding(.top, ViewerLayout.bodyGap)
       if tail {
-        MessageTail(message: message, send: send)
+        MessageTail(message: message, actions: actions, send: send)
       }
     }
   }

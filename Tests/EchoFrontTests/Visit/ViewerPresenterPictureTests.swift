@@ -205,10 +205,10 @@ struct ViewerPresenterPictureTests {
   @Test("a picture that stopped there offers Try Again with a help line; one this Mac couldn't show draws this Mac")
   func pictureStopped() {
     let stopped = ChromeFacts.chrome(.connected(.sample(.pictureFailed))).message
-    #expect(stopped?.title == ViewerWords.pictureStopped("work"))
+    #expect(stopped?.title == ViewerWords.pictureStopped("work", here: .mac))
     #expect(stopped?.device == ChromeFacts.there)
     #expect(stopped?.action == ViewerAction(title: ViewerWords.tryAgain, event: .retryPicture, isDefault: true))
-    #expect(stopped?.help == ViewerWords.pictureStoppedHelp("work"))
+    #expect(stopped?.help == ViewerWords.pictureStoppedHelp("work", here: .mac))
     var failed = Watching.sample()
     failed.couldntDecode()
     let undecoded = ChromeFacts.chrome(.connected(failed)).message

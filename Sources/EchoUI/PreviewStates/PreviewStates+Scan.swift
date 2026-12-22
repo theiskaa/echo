@@ -84,7 +84,9 @@
       var state = mobileAdd(addMacScan)
       state.bar = bar
       state.bar?.name = "Studio"
-      state.stage = message.isBusy ? .connecting(message) : .message(message)
+      let (page, close) = message.asPage
+      state.bar?.close = close
+      state.stage = message.isBusy ? .connecting(page) : .message(page)
       return state
     }
 
@@ -129,7 +131,7 @@
       return PreviewSample(name: name, state: mobileScanned(message, bar: bar))
     }
 
-    /// A code for a different Mac than the Studio paired at its address: on Studio's page, with Close alone.
+    /// A code for a different Mac than the Studio paired at its address: on Studio's page, with nothing to go on to.
     static var mobileScanOtherMac: MobileMainState {
       let message = ViewerMessage(
         device: "macstudio",

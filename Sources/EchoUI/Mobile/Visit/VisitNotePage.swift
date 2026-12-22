@@ -1,21 +1,24 @@
 import SwiftUI
 
 /// A visit's note on the page on iOS, while it has no picture: connecting, with Echo's mark and its rings, or a
-/// message, with the Mac and what happened on its corner; under either the message's words (``MessageWords``), its
-/// title a heading. It is one note in one place (``NoteStand``): as connecting gives way to how it ended, and Try Again
-/// brings connecting back, the figure changes in its room, the words cross-fade, and what is under them fades in or out
-/// below, all on one move, so nothing above the words moves. With Reduce Motion it only fades. It scrolls where it is
-/// taller than its room, and stands above a fold across the room. A locked Mac's words stand beside its password field
-/// on a phone held sideways, where the keyboard leaves a strip, and either side of a fold down the middle.
+/// message, with the Mac on a tile as on its page; under either the message's words (``MessageWords``), its title a
+/// heading. On a phone what goes on from here stands at the page's foot, always in one place, under the thumb; in a
+/// wider window it stands under the words. It is one note in one place (``NoteStand``): as connecting gives way to how
+/// it ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and what is
+/// under them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it only
+/// fades. It scrolls where it is taller than its room, and stands above a fold across the room. A locked Mac's words
+/// stand beside its password field on a phone held sideways, where the keyboard leaves a strip, and either side of a
+/// fold down the middle.
 struct VisitNotePage: View {
   let note: ViewerMessage
-  /// What it stands on, which the badge's ring is drawn in.
-  let ground: Color
   let send: (ViewerEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.verticalSizeClass) private var heightClass
+  @Environment(\.horizontalSizeClass) private var widthClass
   // Kept here, as turning the phone puts the field elsewhere on the page; let go of once the field goes.
   @State private var draft = ""
+  // When the foot's buttons last became others.
+  @State private var footChanged = ContinuousClock.now
 
   var body: some View {
     GeometryReader { room in
@@ -29,6 +32,9 @@ struct VisitNotePage: View {
       if gone {
         draft = ""
       }
+    }
+    .onChange(of: [note.action?.event, note.secondary?.event]) {
+      footChanged = .now
     }
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: note)
     .modifier(MessageEscape(escape: note.escape, send: send))
@@ -47,10 +53,14 @@ struct VisitNotePage: View {
           .frame(width: ViewerLayout.noteFigure, height: ViewerLayout.noteFigure)
           .padding(.bottom, MainLayout.connectingGap)
         words
+          .frame(maxWidth: ViewerLayout.messageWidth)
+          .padding(.horizontal, Spacing.xl)
+        if hasFoot {
+          foot
+            .transition(.opacity)
+        }
       }
       .multilineTextAlignment(.center)
-      .frame(maxWidth: ViewerLayout.messageWidth)
-      .padding(.horizontal, Spacing.xl)
       .frame(maxWidth: .infinity)
     }
   }
@@ -74,14 +84,37 @@ struct VisitNotePage: View {
     .frame(maxWidth: .infinity, minHeight: room.height)
   }
 
-  // Echo's mark while connecting, else the Mac with what happened on its corner, each in the middle of one room.
+  // Whether what goes on from here stands at the page's foot: on a phone, where the message has any.
+  private var hasFoot: Bool {
+    widthClass == .compact && (note.action != nil || note.secondary != nil)
+  }
+
+  private var foot: some View {
+    MessageActions(message: note, atFoot: true, send: go)
+      .frame(maxWidth: ViewerLayout.noteFootWidth)
+      .padding(.horizontal, HomeLayout.inset)
+      .padding(.top, Spacing.xl)
+      .padding(.bottom, Spacing.s)
+      .geometryGroup()
+  }
+
+  // The foot's buttons take each other's place, so the second tap of a double one is not the answer to what came under
+  // it.
+  private func go(_ event: ViewerEvent) {
+    if footChanged.duration(to: .now) > ViewerLayout.footSettles {
+      send(event)
+    }
+  }
+
+  // Echo's mark while connecting, else the Mac on its tile, each in the middle of one room. What happened is in the
+  // title and in the bar, so the tile has no badge.
   @ViewBuilder private var figure: some View {
     ZStack {
       if note.isBusy {
         EchoRings()
           .transition(swap)
       } else if let device = note.device {
-        DeviceBadge(device: device, badge: note.badge, figure: .message, ground: ground)
+        DeviceBadge(device: device, badge: nil, figure: .page, ground: .clear)
           .transition(swap)
       }
     }
@@ -89,7 +122,7 @@ struct VisitNotePage: View {
 
   // The words move as one: each line on its own slid its title over the line under it as the page came in.
   private var words: some View {
-    MessageWords(message: note, heading: true, send: send)
+    MessageWords(message: note, heading: true, actions: !hasFoot, send: send)
       .fixedSize(horizontal: false, vertical: true)
       .geometryGroup()
   }
@@ -108,7 +141,7 @@ struct VisitNotePage: View {
     LightAndDark {
       HStack(spacing: 0) {
         ForEach([PreviewStates.connecting, PreviewStates.cantReach, PreviewStates.stillConnecting], id: \.title) {
-          VisitNotePage(note: $0, ground: Colors.page) { _ in }
+          VisitNotePage(note: $0.asPage.message) { _ in }
             .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 2)
             .background(Colors.page)
         }
@@ -119,9 +152,9 @@ struct VisitNotePage: View {
   #Preview("A locked Mac on a phone held sideways, ready and still locked, light and dark") {
     LightAndDark {
       VStack(spacing: 0) {
-        VisitNotePage(note: PreviewStates.lockedUnlock, ground: Colors.page) { _ in }
+        VisitNotePage(note: PreviewStates.lockedUnlock) { _ in }
           .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth / 2)
-        VisitNotePage(note: PreviewStates.lockedUnlockStill, ground: Colors.page) { _ in }
+        VisitNotePage(note: PreviewStates.lockedUnlockStill) { _ in }
           .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth / 2)
       }
       .environment(\.verticalSizeClass, .compact)
