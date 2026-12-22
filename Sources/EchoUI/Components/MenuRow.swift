@@ -3,8 +3,8 @@ import SwiftUI
 /// A ``FormRow``, with its tile where it has a symbol and the line under its title where it has one, that ends in the
 /// system's menu of choices, the chosen one showing, at its own width: a pop-up button on the Mac. Where the menu may
 /// go under the row's name (``ControlLayout/controlMayGoUnder(at:menu:)``), as wherever text grows, the chosen one
-/// stands on one line, smaller where the row is narrower than it: the system's own menu keeps its room beside the name
-/// and breaks the name, or a long choice, inside a word there.
+/// stands on one line, quietly, as a row's value, smaller where the row is narrower than it: the system's own menu
+/// keeps its room beside the name and breaks the name, or a long choice, inside a word there.
 struct MenuRow: View {
   let row: MenuRowState
   let choose: (Int) -> Void
@@ -24,6 +24,9 @@ struct MenuRow: View {
               .font(Typography.chevron)
           }
           .font(Typography.rowValue)
+          // The colour itself, as a menu's label draws the secondary style in its tint. The choice reads as a value,
+          // as the values of the rows beside it do: a page's accent is what is chosen and what is on.
+          .foregroundStyle(Color.secondary)
           .frame(minHeight: look.rowHeight)
           .contentShape(Rectangle())
         }

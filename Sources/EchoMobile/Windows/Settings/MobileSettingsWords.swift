@@ -124,16 +124,16 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: Pointing's choice where one finger moves a pointer, as on a laptop's trackpad"
   )
   static let pointingTouchLine = String(
-    localized: "Touch: tap what you want to click.",
-    comment: "Settings › Touch: under Pointing's choices, what Touch does"
+    localized: "Tap what you want to click.",
+    comment: "Settings › Touch: under Pointing's choices while Touch is chosen, what it does"
   )
   static let pointingTrackpadLine = String(
-    localized: "Trackpad: slide to move a pointer, tap to click.",
-    comment: "Settings › Touch: under Pointing's choices, what Trackpad does"
+    localized: "Slide to move the pointer, tap to click.",
+    comment: "Settings › Touch: under Pointing's choices while Trackpad is chosen, what it does"
   )
   static let pointingForOneMac = String(
-    localized: "The View menu can set it for one Mac.",
-    comment: "Settings › Touch: under Pointing's choices, where the way to point is set for the Mac being controlled"
+    localized: "A Mac can have its own way of pointing, on its page.",
+    comment: "Settings › Touch: under Pointing's group, where the way to point is set for one Mac"
   )
 
   /// What Automatically picks on this device, from the shape of its window: Trackpad on a phone, and on an iPad
@@ -143,18 +143,19 @@ enum MobileSettingsWords {
     case .mac, .iPad:
       String(
         localized: """
-          Automatically: Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for \
-          the trackpad.
+          Uses Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the \
+          trackpad.
           """,
         comment: """
-          Settings › Touch: under Pointing's choices, what Automatically picks on this iPad: Trackpad held either way, \
-          and Touch only upright when the Mac's screen is too tall for the trackpad under its picture
+          Settings › Touch: under Pointing's choices while Automatically is chosen, what it picks on this iPad: \
+          Trackpad held either way, and Touch only upright when the Mac's screen is too tall for the trackpad under \
+          its picture
           """
       )
     case .iPhone:
       String(
-        localized: "Automatically: Trackpad on this iPhone.",
-        comment: "Settings › Touch on an iPhone: under Pointing's choices, what Automatically picks on this iPhone"
+        localized: "Uses Trackpad on this iPhone.",
+        comment: "Settings › Touch on an iPhone: under Pointing's choices while Automatically is chosen, what it picks"
       )
     }
   }
@@ -166,16 +167,28 @@ enum MobileSettingsWords {
     localized: "Default follows Settings › Touch.",
     comment: "Settings › Macs, a Mac's page: under Pointing's menu"
   )
+  static let trackpadSettings = String(
+    localized: "Trackpad",
+    comment: "Settings › Touch: the group of Trackpad mode's own settings"
+  )
   static let trackingSpeed = String(
-    localized: "Tracking Speed",
-    comment: "Settings › Touch: the group over the slider for how fast Trackpad mode's pointer goes"
+    localized: "Speed",
+    comment: "Settings › Touch, under Trackpad: the slider for how fast Trackpad mode's pointer goes"
+  )
+  static let help = String(
+    localized: "Help",
+    comment: "Settings › Touch: the group of Gestures and the trackpad's lesson"
+  )
+  static let playLesson = String(
+    localized: "Play the Trackpad Lesson",
+    comment: "Settings › Touch, under Help: plays the trackpad's short hands-on lesson again"
   )
 
-  /// Tracking Speed's step as VoiceOver reads it: "3 of 5".
+  /// Speed's step as VoiceOver reads it: "3 of 5".
   static func trackingStep(_ step: Int, of steps: Int) -> String {
     String(
       localized: "\(step) of \(steps)",
-      comment: "Settings › Touch: Tracking Speed's step as VoiceOver reads it, counted from the slowest"
+      comment: "Settings › Touch: Speed's step as VoiceOver reads it, counted from the slowest"
     )
   }
   static let leftHanded = String(
@@ -183,7 +196,7 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: the switch that puts the trackpad's right-click corner on its left"
   )
   static let leftHandedDetail = String(
-    localized: "The pad's right-click corner is on its left.",
+    localized: "Right click moves to the left corner",
     comment: "Settings › Touch: under Left Hand, what it does"
   )
   static let dragging = String(

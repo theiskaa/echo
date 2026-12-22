@@ -160,34 +160,20 @@
             ],
             chosen: 0
           ),
-          pointingFootnote: """
-            Trackpad: slide to move a pointer, tap to click.
-            Touch: tap what you want to click.
-            Automatically: \(SampleDevice.current.automatically).
-            The View menu can set it for one Mac.
-            """,
-          trackingSpeedTitle: "Tracking Speed",
-          trackingSpeed: SliderRowState(
-            title: "Tracking Speed",
-            steps: 5,
-            step: 2,
-            spoken: "3 of 5",
-            symbol: SettingsRowSymbols.trackingSpeed
-          ),
-          leftHanded: SwitchRowState(
-            title: "Left Hand",
-            detail: "The pad's right-click corner is on its left.",
-            isOn: false,
-            symbol: SettingsRowSymbols.leftHand
-          ),
+          pointingLine: "Slide to move the pointer, tap to click.",
+          pointingFootnote: "A Mac can have its own way of pointing, on its page.",
+          trackpadTitle: "Trackpad",
+          trackingSpeed: SliderRowState(title: "Speed", steps: 5, step: 2, spoken: "3 of 5"),
+          leftHanded: SwitchRowState(title: "Left Hand", detail: "Right click moves to the left corner", isOn: false),
           dragging: MenuRowState(
             title: "Dragging",
             choices: ["Drops after you lift", "Drops when you tap"],
-            chosen: 0,
-            symbol: SettingsRowSymbols.dragging
+            chosen: 0
           ),
+          helpTitle: "Help",
           gestures: "Gestures",
-          lesson: lessonAgain
+          playLesson: "Play the Trackpad Lesson",
+          lessonFootnote: lessonAgain.footnote
         ),
         gestures: gestures,
         about: AboutPageState(

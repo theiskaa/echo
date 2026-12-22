@@ -59,16 +59,17 @@ struct MobileSettingsPresenterTests {
     #expect(settings().deviceEditor == nil)
   }
 
-  @Test("every row of Settings' pages has its symbol, as the Mac's rows do")
+  @Test("the rows of Keyboard, Picture and a Mac's page each have their symbol, and Touch's rows are plain")
   func rowSymbols() {
     let state = settings(MobileKeysChoice(playsHaptics: true), paired: [studio])
     let keyboard = state.keyboard
     let symbols = [
       keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.remaps.symbol, keyboard.periodEscapes.symbol,
-      keyboard.swipeKey.symbol, state.picture.saveEnergy?.symbol, state.touch.trackingSpeed.symbol,
-      state.macs.pointing.values.first?.symbol,
+      keyboard.swipeKey.symbol, state.picture.saveEnergy?.symbol, state.macs.pointing.values.first?.symbol,
     ]
     #expect(symbols.allSatisfy { $0?.isEmpty == false })
+    #expect(state.touch.leftHanded.symbol == nil)
+    #expect(state.touch.dragging.symbol == nil)
   }
 
   @Test("Macs' row counts the paired Macs in a badge, and has none with no Mac paired")
@@ -102,23 +103,22 @@ struct MobileSettingsPresenterTests {
     #expect(settings(pointing: nil).touch.pointing.chosen == 2)
   }
 
-  @Test("under Pointing a line each says what Trackpad and Touch do, what Automatically picks here, and the View menu")
-  func pointingLines() {
-    let footnote = settings(here: .iPhone).touch.pointingFootnote
-    let lines = footnote.split(separator: "\n")
-      .map(String.init)
+  @Test("under Pointing one line says what the chosen way does, or what Automatically picks on this device")
+  func pointingLine() {
+    let lines = [TouchMode.trackpad, .touch, nil].map { settings(pointing: $0, here: .iPhone).touch.pointingLine }
     #expect(
       lines == [
-        "Trackpad: slide to move a pointer, tap to click.",
-        "Touch: tap what you want to click.",
-        "Automatically: Trackpad on this iPhone.",
-        "The View menu can set it for one Mac.",
+        "Slide to move the pointer, tap to click.",
+        "Tap what you want to click.",
+        "Uses Trackpad on this iPhone.",
       ]
     )
-    let iPad = settings(here: .iPad).touch.pointingFootnote
-    let picks =
-      "Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad."
-    #expect(iPad.contains("\nAutomatically: \(picks)\n"))
+    let iPad = settings(pointing: nil, here: .iPad).touch
+    #expect(
+      iPad.pointingLine
+        == "Uses Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad."
+    )
+    #expect(iPad.pointingFootnote == "A Mac can have its own way of pointing, on its page.")
   }
 
   @Test("Pointing's choices set Trackpad, Touch and Automatically, by their places")
@@ -146,31 +146,28 @@ struct MobileSettingsPresenterTests {
     #expect(macs.pointingFootnote == "Default follows Settings › Touch.")
   }
 
-  @Test("Tracking Speed is a slider of five steps at the speed the person set, the middle until they move it")
+  @Test("under Trackpad, Speed is a slider of five steps at the speed the person set, the middle until they move it")
   func trackingSpeed() {
     #expect(settings().touch.trackingSpeed.step == 2)
     let fastest = MobileSettingsPresenter.touch(.trackpad, tracking: .fastest, here: .iPhone)
-    #expect(fastest.trackingSpeedTitle == "Tracking Speed")
-    let slider = SliderRowState(
-      title: "Tracking Speed",
-      steps: 5,
-      step: 4,
-      spoken: "5 of 5",
-      symbol: SettingsRowSymbols.trackingSpeed
-    )
-    #expect(fastest.trackingSpeed == slider)
+    #expect(fastest.trackpadTitle == "Trackpad")
+    #expect(fastest.trackingSpeed == SliderRowState(title: "Speed", steps: 5, step: 4, spoken: "5 of 5"))
   }
 
-  @Test("Left Hand is off until the person turns it on, and then says the pad's places stand on its left")
+  @Test("Left Hand is off until the person turns it on, and says the right click moves to the left corner")
   func leftHanded() {
     #expect(!settings().touch.leftHanded.isOn)
+    #expect(settings().touch.leftHanded.detail == "Right click moves to the left corner")
     let left = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, leftHanded: true, here: .iPhone)
     #expect(left.leftHanded.isOn)
     #expect(left.leftHanded.title == "Left Hand")
   }
 
-  @Test("Touch opens the gestures Help › Gestures lists")
+  @Test("under Help, Touch opens the gestures Help › Gestures lists and plays the trackpad's lesson again")
   func gestures() {
+    #expect(settings().touch.helpTitle == "Help")
+    #expect(settings().touch.playLesson == "Play the Trackpad Lesson")
+    #expect(settings().touch.lessonFootnote == GestureWords.lessonFootnote)
     #expect(settings().touch.gestures == "Gestures")
     #expect(settings().gestures == GestureListPresenter.state(KeyboardChoice()))
   }

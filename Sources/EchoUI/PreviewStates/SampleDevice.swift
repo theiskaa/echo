@@ -14,8 +14,6 @@
     let menuBar: Bool
     /// Whether fingers point on it as a trackpad's while it controls a Mac, as its room's size says they do.
     let trackpad: Bool
-    /// What Settings › Touch says Automatically picks on it.
-    let automatically: String
     /// Whether the keys row's tools card holds Actions before the arrows, as an iPhone's does.
     let actionsKey: Bool
 
@@ -26,9 +24,6 @@
       symbol: MacIcon.iPad.symbol,
       menuBar: true,
       trackpad: false,
-      automatically: """
-        Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad
-        """,
       actionsKey: false
     )
     /// An iPhone.
@@ -38,7 +33,6 @@
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
       trackpad: true,
-      automatically: "Trackpad on this iPhone",
       actionsKey: true
     )
 
@@ -53,7 +47,6 @@
         symbol: symbol,
         menuBar: menuBar,
         trackpad: trackpad,
-        automatically: automatically,
         actionsKey: actionsKey
       )
     }

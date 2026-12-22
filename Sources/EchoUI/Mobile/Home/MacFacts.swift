@@ -19,8 +19,6 @@ struct MacFacts: View {
           .truncationMode(.middle)
       }
       MenuRow(row: facts.pointing) { send(.macPointing(facts.id, $0)) }
-        // The page's blue is Open's alone: the choice reads as the values above it do.
-        .tint(.secondary)
     }
   }
 
