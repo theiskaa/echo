@@ -90,8 +90,8 @@
       var state = mobileOpening
       var page = addMacNone
       page.scan = addMacScanOffer
+      state.home = mobileHomeNone(looking: true).home
       state.selected = .add
-      state.home.looking = "Looking for your Macs…"
       state.stage = .add(page)
       return state
     }
@@ -235,6 +235,9 @@
         }
       }
       state.home.nearbyHeading = state.home.nearby.isEmpty ? nil : "Nearby"
+      state.home.empty = homeEmpty
+      state.home.add = homeScanCode
+      state.home.addLabelled = true
       state.selected = .add
       state.stage = .add(page)
       return state

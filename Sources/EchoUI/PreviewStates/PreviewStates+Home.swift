@@ -342,9 +342,6 @@
       state.selected = nil
       state.stage = .welcome
       state.home.looking = looking ? "Looking for your Macs…" : nil
-      state.home.empty = homeEmpty
-      state.home.add = homeScanCode
-      state.home.addLabelled = true
       return state
     }
 
@@ -356,7 +353,6 @@
       state.stage = .welcome
       state.home.empty = homeEmptyCameraDenied
       state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .scan(.open))
-      state.home.addLabelled = true
       return state
     }
 

@@ -27,9 +27,19 @@ struct HomeStateBesideTests {
     #expect(home.empty == nil && home.waits == nil)
   }
 
-  @Test("once a Mac is paired, the list is the same beside the page as alone")
+  @Test("while a Mac is added the page is the one place to do it: the list has the paired Macs alone")
+  func adding() {
+    let paired = PreviewStates.mobileHomeFound(paired: true).home
+    let home = paired.beside(.add(PreviewStates.addMacFound))
+    #expect(home.last == paired.last && home.macs == paired.macs)
+    #expect(home.nearby.isEmpty && home.nearbyHeading == nil)
+    #expect(home.add == nil && home.waits == nil)
+    #expect(found.beside(.add(PreviewStates.addMacFound)).waits != nil)
+  }
+
+  @Test("once a Mac is paired, the list is the same beside a Mac's page as alone")
   func paired() {
-    let paired = PreviewStates.homeOpen
-    #expect(paired.beside(.welcome) == paired)
+    let paired = PreviewStates.mobileHomeFound(paired: true).home
+    #expect(paired.beside(.mac(PreviewStates.mobilePage)) == paired)
   }
 }
