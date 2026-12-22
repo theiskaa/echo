@@ -66,7 +66,7 @@ struct InputOutboxTests {
     #expect(key.code == 2)
   }
 
-  @Test("a move sooner than a refresh after the last waits for it, the newest going once the clock reaches it")
+  @Test("a move straight after the last waits for the refresh, the newest going once the clock reaches it")
   func pacedToTheRefresh() async throws {
     let clock = ManualClock()
     let outbox = InputOutbox(clock: clock)

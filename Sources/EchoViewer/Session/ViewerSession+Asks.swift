@@ -17,7 +17,7 @@ extension ViewerSession {
 
   /// Sends the person's input to the shared Mac, in order, on the input lane with the acknowledgements, stamped with
   /// when it was queued, so the shared Mac can drop what waited out a stall; a pointer move still waiting is replaced
-  /// by a newer one, and while moves keep coming at most one goes each refresh of the screen, the newest, always
+  /// by a newer one, and while moves keep coming they are paced to the screen's refresh, the newest going, always
   /// ahead of what is sent after it (``MovePacing``).
   ///
   /// - Parameter input: A key, pointer, click, scroll or let go.
