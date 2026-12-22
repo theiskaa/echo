@@ -22,6 +22,16 @@ struct ChildProcessTests {
     }
   }
 
+  @Test("a tool that ended just as its limit passed is not stopped after", .timeLimit(.minutes(1)))
+  func endedAsTheLimitPassed() async throws {
+    let asked = Told<Duration>()
+    let over = Told<Void>()
+    try await ChildProcess.run("/usr/bin/true", [], failing: .save, pause: Self.limitPassing(asked, over))
+    // Whatever the run left waiting is over too.
+    await over.until { [over] in !over.all.isEmpty }
+    #expect(asked.all == [ChildProcess.limit])
+  }
+
   @Test("cleanup that must finish runs to its end in a cancelled update", .timeLimit(.minutes(1)))
   func cleanupFinishes() async throws {
     // The tool waits for a line through a pipe, which the test writes only once the update is cancelled.
@@ -49,6 +59,38 @@ struct ChildProcessTests {
   func cantStart() async {
     await #expect(throws: UpdateFailure.save) {
       try await ChildProcess.run("/nonexistent/tool", [], failing: .save, pause: ManualClock.never)
+    }
+  }
+
+  // Waits as a run of a tool asks: its limit, the first, ends without a word of its cancelling, as a sleep that
+  // finished just as the tool ended does. A stopping gets no further than its first wait, so it never signals a
+  // process. `over` is told once nothing holds these waits any more.
+  private static func limitPassing(
+    _ asked: Told<Duration>,
+    _ over: Told<Void>
+  ) -> @Sendable (Duration) async throws -> Void {
+    let last = Last { over.record(()) }
+    return { [last] time in
+      _ = last
+      asked.record(time)
+      guard asked.all.count == 1 else {
+        throw CancellationError()
+      }
+      let never = AsyncStream<Void> { _ in }
+      for await _ in never {}
+    }
+  }
+
+  // Says when the last to hold it has let it go.
+  private final class Last: Sendable {
+    private let gone: @Sendable () -> Void
+
+    init(gone: @escaping @Sendable () -> Void) {
+      self.gone = gone
+    }
+
+    deinit {
+      gone()
     }
   }
 }

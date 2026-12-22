@@ -79,7 +79,8 @@ nonisolated enum ChildProcess {
         }
         // Unstructured: the limit, from the moment the tool runs; cancelled as soon as it ends.
         let limiting = Task {
-          guard (try? await pause(limit)) != nil else { return }
+          // A limit that passed just as the tool ended must not stop it: its number may be another process's by then.
+          guard (try? await pause(limit)) != nil, !Task.isCancelled else { return }
           stop()
         }
         timer.withLock { $0 = limiting }
@@ -122,7 +123,7 @@ nonisolated enum ChildProcess {
         // Unstructured: stopping runs on its own, ended by the tool ending, and gives up on a tool that won't.
         task = Task {
           process.terminate()
-          guard (try? await pause(grace)) != nil else { return }
+          guard (try? await pause(grace)) != nil, !Task.isCancelled else { return }
           kill(process.processIdentifier, SIGKILL)
           guard (try? await pause(grace)) != nil else { return }
           end(false)
