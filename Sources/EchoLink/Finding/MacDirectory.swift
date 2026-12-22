@@ -115,9 +115,16 @@ public struct MacDirectory: Equatable, Sendable {
   /// then by the local network, where it is. Two that share a name but answered with different keys are two Macs; two
   /// addresses that answered with one key are one Mac, listed by the first.
   public var found: [FoundMac] {
+    var hosts: [String: String] = [:]
+    return found(hosts: &hosts)
+  }
+
+  // ``found``, with the hosts parsed so far, which a listing goes on with.
+  func found(hosts: inout [String: String]) -> [FoundMac] {
     var shadowed: Set<String> = []
     let network = onNetwork.filter { mac in
-      for known in onTailnet where Self.host(known.address) == Self.host(mac.address) {
+      for known in onTailnet
+      where Self.host(known.address, parsed: &hosts) == Self.host(mac.address, parsed: &hosts) {
         if let one = key(at: known.address), let other = key(at: mac.address), one != other {
           continue
         }
@@ -232,6 +239,7 @@ public struct MacDirectory: Equatable, Sendable {
       PairedAsksBuilt.counting?.add()
     #endif
     var asking: [String] = []
+    var hosts: [String: String] = [:]
     func add(_ address: String) {
       guard !address.isEmpty, !Self.has(asking, address) else {
         return
@@ -242,7 +250,7 @@ public struct MacDirectory: Equatable, Sendable {
     for found in present {
       let isMine = paired.contains { mac in
         let atRoute = mac.routes.contains { $0.matches(found.address) }
-        let nearby = Self.sameByName(mac, found) && network.contains { $0.address == found.address }
+        let nearby = Self.sameByName(mac, found, hosts: &hosts) && network.contains { $0.address == found.address }
         return atRoute || nearby
       }
       if isMine {
@@ -312,18 +320,35 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - found: A Mac found.
   /// - Returns: Whether they are one Mac.
   public func same(_ paired: PairedMac, _ found: FoundMac) -> Bool {
+    var hosts: [String: String] = [:]
+    return same(paired, found, hosts: &hosts)
+  }
+
+  // ``same(_:_:)``, with the hosts parsed so far.
+  func same(_ paired: PairedMac, _ found: FoundMac, hosts: inout [String: String]) -> Bool {
     if let answered = key(at: found.address) {
       return answered == paired.key
     }
-    return Self.sameByName(paired, found)
+    return Self.sameByName(paired, found, hosts: &hosts)
   }
 
   // By the host's first label, so a Mac paired at "work.local" is the one found as "work.tail1234.ts.net".
-  private static func sameByName(_ paired: PairedMac, _ found: FoundMac) -> Bool {
+  private static func sameByName(_ paired: PairedMac, _ found: FoundMac, hosts: inout [String: String]) -> Bool {
     guard let address = paired.address else {
       return false
     }
-    return address == found.name || host(address) == host(found.address)
+    return address == found.name || host(address, parsed: &hosts) == host(found.address, parsed: &hosts)
+  }
+
+  // ``host(_:)``, parsed once for each address: a listing compares each with many others, and a parse takes 0.5 to
+  // 1.5 µs on an M5 Pro.
+  private static func host(_ address: String, parsed: inout [String: String]) -> String {
+    if let host = parsed[address] {
+      return host
+    }
+    let host = host(address)
+    parsed[address] = host
+    return host
   }
 
   // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work". An address, as
