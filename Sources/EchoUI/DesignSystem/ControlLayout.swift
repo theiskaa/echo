@@ -39,6 +39,8 @@ enum ControlLayout {
   /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.
   static let touchRoom: CGFloat = Platform.pick(mac: 0, mobile: 4)
   static let largeButton: CGFloat = Platform.pick(mac: 28, mobile: 44)
+  /// The round button that closes a sheet on iOS, a finger wide.
+  static let closeButton: CGFloat = 44
   static let largeButtonPadding: CGFloat = Platform.pick(mac: 18, mobile: 20)
   /// The least a large button spreads, where it has a least.
   static let largeButtonMinWidth: CGFloat? = Platform.pick(mac: nil, mobile: 128)

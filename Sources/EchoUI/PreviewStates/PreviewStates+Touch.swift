@@ -3,7 +3,7 @@
     /// Help › Gestures, in the words iOS shows in English.
     static let gestures = GestureListState(
       title: "Gestures",
-      done: "Done",
+      close: "Close",
       lines: [
         .init(symbol: "hand.tap", words: "Tap to click"),
         .init(symbol: "hand.draw", words: "In Touch mode, slide one finger to scroll"),

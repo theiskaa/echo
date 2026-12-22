@@ -37,8 +37,8 @@ enum MobileWords {
     comment: "Add a Mac: the heading over the field for a Mac's Tailscale name"
   )
   static let typeName = String(
-    localized: "Type Your Mac's Name",
-    comment: "The scan sheet: the button under the camera's words; opens the field for a Mac's Tailscale name instead"
+    localized: "Type Its Name Instead",
+    comment: "The scan sheet: the button under the camera; opens the field for a Mac's Tailscale name instead"
   )
   static let change = String(
     localized: "Change",
@@ -97,25 +97,27 @@ enum MobileWords {
     }
   }
 
-  static let cancel = String(localized: "Cancel", comment: "The scan sheet: puts it away with nothing scanned")
-
-  static func scanAim(_ here: Here) -> String {
-    String(
-      localized: """
-        On your Mac, choose \(SettingLabelWords.pairIPhoneOrIPad) in Echo's menu, then point \(here.inHand.named) at \
-        the code.
-        """,
-      comment: "The scan sheet: under the camera, how to scan; the device is named as \"this iPad\""
-    )
-  }
+  static let cancel = String(localized: "Cancel", comment: "The scan sheet, after a read: withdraws the request")
+  static let closeScan = String(
+    localized: "Close",
+    comment: "The scan sheet: what VoiceOver reads for the ✕ that closes it"
+  )
+  static let scanTitle = String(
+    localized: "Scan the Code",
+    comment: "The scan sheet: its title while scanning is all it is for"
+  )
+  static let scanAim = AttributedString(
+    localized: "On your Mac, open **Echo's menu** and choose **\(SettingLabelWords.pairIPhoneOrIPad)**.",
+    comment: "The scan sheet: over the camera, where the Mac shows its code; the words in ** are bold"
+  )
 
   static let notEchoCode = String(
     localized: "That isn't an Echo code.",
-    comment: "The scan sheet: under the camera for a moment, after it read something that isn't a Mac's code"
+    comment: "The scan sheet: over the camera for a moment, after it read something that isn't a Mac's code"
   )
   static let newerCode = String(
     localized: "This code is from a newer Echo. Update Echo, then scan again.",
-    comment: "The scan sheet: under the camera, after it read the code of a Mac whose Echo is newer"
+    comment: "The scan sheet: over the camera, after it read the code of a Mac whose Echo is newer"
   )
   static let yourMac = String(
     localized: "your Mac",
@@ -127,7 +129,7 @@ enum MobileWords {
   }
 
   static func scannedMac(_ name: String) -> String {
-    String(localized: "Scanned \(name)", comment: "The scan sheet after a read: the chip where the code was")
+    String(localized: "Scanned \(name)", comment: "The scan sheet after a read: the chip under the tick")
   }
 
   static func connectingTo(_ name: String) -> String {

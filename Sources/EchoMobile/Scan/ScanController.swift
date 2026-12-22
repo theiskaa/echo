@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The sheet for adding a Mac and its camera: whether Echo may use the camera, asked the first time the sheet goes up
 /// and read again as the scene becomes active; whether the sheet is up and its camera runs, only as ``ScanSheetRule``
-/// says; what the camera reads, as ``ScanRule`` says, a read that isn't a code to act on said under the camera; and the
+/// says; what the camera reads, as ``ScanRule`` says, a read that isn't a code to act on said over the camera; and the
 /// Mac just scanned, which the sheet waits on. A code that is taken is felt and said, then handed to the window
 /// (``accepted``), which opens its Mac. Nothing of a code is logged.
 @Observable
@@ -167,7 +167,7 @@ final class ScanController {
   }
 
   /// The camera read a code while it ran: one read as the sheet is down, the scene isn't active or the person chose to
-  /// type the Mac's name counts for nothing. One that isn't a code to act on is said under the camera, a newer Echo's
+  /// type the Mac's name counts for nothing. One that isn't a code to act on is said over the camera, a newer Echo's
   /// until the next read and anything else for a moment, and nothing is opened for it. One that is stops the camera,
   /// is felt and said, and is handed to the window (``accepted``), the sheet staying up to wait on its Mac.
   ///

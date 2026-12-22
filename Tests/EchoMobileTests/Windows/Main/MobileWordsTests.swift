@@ -52,18 +52,16 @@ struct MobileWordsTests {
     ]
     #expect(sentences.map { $0(.iPad) } == iPad)
     #expect(sentences.map { $0(.mac) } == iPad)
-    #expect(MobileWords.scanAim(.iPad) == MobileWords.scanAim(.mac))
-    #expect(
-      MobileWords.scanAim(.iPad)
-        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code."
-    )
   }
 
-  @Test("the scan sheet says to point the device in hand at the code")
-  func scanAim() {
-    let (iPad, iPhone) = (MobileWords.scanAim(.iPad), MobileWords.scanAim(.iPhone))
-    #expect(iPad.hasSuffix("then point this iPad at the code."))
-    #expect(iPhone.hasSuffix("then point this iPhone at the code."))
+  @Test("the scan sheet says where the Mac shows its code, what to choose there in bold")
+  func scanAim() throws {
+    let aim = MobileWords.scanAim
+    #expect(String(aim.characters) == "On your Mac, open Echo's menu and choose Pair iPhone or iPad.")
+    for name in ["Echo's menu", "Pair iPhone or iPad"] {
+      let place = try #require(aim.range(of: name))
+      #expect(aim[place].inlinePresentationIntent == .stronglyEmphasized)
+    }
   }
 
   @Test("the stage's value says the zoom as the hint does, and past Fit where the view's middle stands")
@@ -85,14 +83,6 @@ struct MobileWordsTests {
     #expect(
       MobileWords.scanLine
         == "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows."
-    )
-    #expect(
-      MobileWords.scanAim(.iPad)
-        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code."
-    )
-    #expect(
-      MobileWords.scanAim(.iPhone)
-        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPhone at the code."
     )
   }
 }

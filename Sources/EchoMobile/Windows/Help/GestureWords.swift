@@ -4,7 +4,10 @@ import Foundation
 /// trackpad's ways to the swipes.
 nonisolated enum GestureWords {
   static let title = String(localized: "Gestures", comment: "Help › Gestures: the sheet's title")
-  static let done = String(localized: "Done", comment: "Help › Gestures: closes the sheet")
+  static let close = String(
+    localized: "Close",
+    comment: "Help › Gestures: what VoiceOver reads for the ✕ that closes the sheet"
+  )
   static let lessonTitle = String(
     localized: "Trackpad Lesson",
     comment: "Help › Gestures and Settings › Touch: the group over the button that plays the trackpad's lesson again"

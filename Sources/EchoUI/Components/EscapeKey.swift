@@ -22,7 +22,7 @@ struct EscapeKey: View {
     Text(PreviewStates.gestures.title)
       .padding()
       .background {
-        EscapeKey(title: PreviewStates.gestures.done) {}
+        EscapeKey(title: PreviewStates.gestures.close) {}
       }
   }
 #endif

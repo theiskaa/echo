@@ -1,17 +1,18 @@
 import SwiftUI
 
-/// The sheet for adding a Mac on iOS. Where the device can scan it shows a bar with its title and Cancel, the camera,
-/// under it how to scan, or for a moment what was wrong with the last read, and Type Your Mac's Name, and it stands
-/// exactly as tall as those (``ScanLayout/fittedHeight(bar:content:least:foot:)``). Type Your Mac's Name puts the
+/// The sheet for adding a Mac on iOS. Where the device can scan it shows a bar with its title and the round ✕ that
+/// closes it, how to scan, or for a moment what was wrong with the last read, the camera, with corners that say where
+/// the code goes, and Type Its Name Instead, and it stands exactly as tall as those
+/// (``ScanLayout/fittedHeight(bar:content:least:foot:)``). Type Its Name Instead puts the
 /// camera away and shows the field for a Mac's name in its place, ready to type in, the sheet's height following on the
 /// same spring. Where the camera can't scan, or where the person asked for the other ways, it shows every way to add a
 /// Mac at the whole height, as the page for adding a Mac has them: why the camera can't scan where it can't, the Macs
 /// found nearby, a Mac by its name, and where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet
 /// from the foot; in a regular width, as on an iPad or an unfolded iPhone Duo, the system makes it a form in the
-/// middle, as tall as what it shows. A swipe down puts it away as Cancel does, and the camera stops. After a read that
+/// middle, as tall as what it shows. A swipe down puts it away as the ✕ does, and the camera stops. After a read that
 /// opens a visit the sheet stays, so the person keeps looking where they scanned: the camera gives way to a tick in a
-/// green ring where the code was, over the Mac's name, and a card rises from the foot that says where the visit stands,
-/// with the sheet's one Cancel, which leaves the bar for it. It is generic over the camera's view, as
+/// green ring at the sheet's top, over the Mac's name, and a card rises from the foot that says where the visit stands,
+/// with Cancel, the sheet's one way out then. It is generic over the camera's view, as
 /// ``MobileMainView`` is over the picture: the camera is the front end's. Its bar is the one Help › Gestures' sheet
 /// has. Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
@@ -25,12 +26,13 @@ struct ScanSheet<Camera: View>: View {
   // moves between two heights it has, where a height it no longer has would leave it at once.
   @State private var height = PresentationDetent.height(ScanLayout.firstHeight)
   @State private var left: PresentationDetent?
-  // The heights of its bar, of the camera and its words, of the field for a Mac's name, and of the room the system
-  // keeps at its foot, as last measured.
+  // The heights of its bar, of the camera and what stands with it, of the field for a Mac's name, and of the room the
+  // system keeps at its foot, as last measured.
   @State private var bar: CGFloat = .zero
   @State private var scanner: CGFloat = .zero
   @State private var name: CGFloat = .zero
   @State private var foot: CGFloat = .zero
+  @ScaledMetric private var stepWidth = ScanLayout.stepWidth
   // How many times the person chose to type a Mac's name, as the field for it has been told: it takes the keyboard
   // once the sheet has gone to its height, since a sheet's height changes at once while the keyboard is up.
   @State private var nameAsked = 0
@@ -88,15 +90,15 @@ struct ScanSheet<Camera: View>: View {
     state.wait == nil && state.nameAsks > 0
   }
 
-  // Its bar, with Cancel until a read.
+  // Its bar, with its ✕ until a read.
   private var sheetBar: some View {
-    SheetBar(title: state.title, done: state.wait == nil ? state.cancel : nil) {
+    SheetBar(title: state.title, leave: state.wait == nil ? state.close : nil) {
       send(.scan(.cancel))
     }
   }
 
-  // The bar and the camera and its words, or the field for a Mac's name, as tall as they are: the sheet fits them.
-  // Where the window is too short for them, as a phone turned sideways, what stands under the bar scrolls.
+  // The bar and the camera and what stands with it, or the field for a Mac's name, as tall as they are: the sheet fits
+  // them. Where the window is too short for them, as a phone turned sideways, what stands under the bar scrolls.
   private var fitted: some View {
     VStack(spacing: .zero) {
       sheetBar
@@ -206,40 +208,38 @@ struct ScanSheet<Camera: View>: View {
     AnyTransition(.opacity)
   }
 
-  // The camera, or after a read the tick where the code was, and under it how to scan or what was wrong with the
-  // last read, with Type Your Mac's Name.
+  // How to scan or what was wrong with the last read, the camera, and Type Its Name Instead; or after a read the tick
+  // over where they were, high enough to stand clear of the card at the foot.
   private var scannerPart: some View {
-    VStack(spacing: Spacing.s) {
-      ZStack(alignment: .top) {
+    ZStack(alignment: .top) {
+      VStack(spacing: Spacing.xl) {
+        step
         camera
           .frame(maxWidth: .infinity)
           .frame(height: ScanLayout.camera)
+          .overlay {
+            ScanFrame()
+              .stroke(Colors.scanFrame, style: StrokeStyle(lineWidth: ScanLayout.frameLine, lineCap: .round))
+              .frame(width: ScanLayout.frame, height: ScanLayout.frame)
+              .allowsHitTesting(false)
+              .accessibilityHidden(true)
+          }
           .clipShape(RoundedRectangle(cornerRadius: Radius.group))
-          .opacity(state.wait == nil ? 1 : 0)
-          .accessibilityHidden(state.wait != nil)
-        if let wait = state.wait {
-          read(wait.scanned)
-            .padding(.top, Spacing.xxxl)
-            .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(.scale.combined(with: .opacity)))
-        }
-      }
-      VStack(spacing: Spacing.m) {
-        under
-          .font(Typography.small)
-          .multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
         if let typeName = state.typeName {
           Button {
             send(.scan(.typeName))
           } label: {
             Label(typeName, systemImage: "keyboard")
           }
-          .buttonStyle(.capsule(.secondary, .large))
+          .buttonStyle(.capsule(.secondary, .page, fills: true))
         }
       }
-      .padding(.bottom, Spacing.s)
       .opacity(state.wait == nil ? 1 : 0)
       .accessibilityHidden(state.wait != nil)
+      if let wait = state.wait {
+        read(wait.scanned)
+          .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(.scale.combined(with: .opacity)))
+      }
     }
   }
 
@@ -249,22 +249,27 @@ struct ScanSheet<Camera: View>: View {
     return reduceMotion ? AnyTransition(.opacity) : AnyTransition(rise.combined(with: .opacity))
   }
 
-  // How to scan, or what was wrong with the last read, in one place, the one giving way to the other there.
-  private var under: some View {
-    StateSlot(value: state.under) { under in
-      switch under {
-      case .aim(let line):
-        Text(line)
-          .foregroundStyle(.secondary)
-      case .note(let note):
-        Text(note)
+  // How to scan, or what was wrong with the last read, the one giving way to the other in the room how to scan takes,
+  // so a sentence shorter than it leaves the camera where it is.
+  private var step: some View {
+    ZStack {
+      Text(state.aim)
+        .hidden()
+      StateSlot(value: state.step) { step in
+        Text(step)
       }
     }
+    .font(Typography.body)
+    .multilineTextAlignment(.center)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: stepWidth)
+    // Past this the step takes a phone's whole screen and leaves the camera under it out of sight.
+    .dynamicTypeSize(...ScanLayout.stepText)
   }
 
-  // The tick in its green ring where the code was read, over the chip that names the Mac scanned.
+  // The tick in its green ring, over the chip that names the Mac scanned.
   private func read(_ scanned: String) -> some View {
-    VStack(spacing: Spacing.l) {
+    VStack(spacing: Spacing.m) {
       Image(systemName: "checkmark")
         .font(.system(size: ScanLayout.tickIcon, weight: .semibold))
         .foregroundStyle(Colors.live)

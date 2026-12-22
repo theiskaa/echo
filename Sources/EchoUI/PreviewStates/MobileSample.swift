@@ -177,6 +177,7 @@
         state.scan = nil
       case .scan(.typeName):
         state.scan?.nameAsks += 1
+        state.scan?.title = PreviewStates.scanSheetDenied.title
       case .skipLesson:
         state.picture?.lesson = nil
       case .showLesson:

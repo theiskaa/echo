@@ -17,7 +17,7 @@ nonisolated enum GestureListPresenter {
     let notes = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches]
     return GestureListState(
       title: GestureWords.title,
-      done: GestureWords.done,
+      close: GestureWords.close,
       lines: lines,
       notes: notes.compactMap(\.self),
       lesson: lessonAgain

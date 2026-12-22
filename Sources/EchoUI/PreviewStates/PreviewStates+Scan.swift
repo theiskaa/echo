@@ -1,4 +1,6 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
     /// The scan sheet's wait on Studio while it connects, before Studio has the code's proof.
     static var scanConnecting: ScanWaitState {
@@ -26,24 +28,27 @@
     /// The scan sheet after a read: connecting, then waiting for Allow.
     static var scanWaits: [PreviewSample<ScanSheetState>] {
       [
-        PreviewSample(name: "Connecting", state: variant(scanSheet) { $0.wait = scanConnecting }),
-        PreviewSample(name: "Waiting for Allow", state: variant(scanSheet) { $0.wait = scanAllow }),
+        PreviewSample(name: "Connecting", state: scanWaiting(scanConnecting)),
+        PreviewSample(name: "Waiting for Allow", state: scanWaiting(scanAllow)),
       ]
     }
 
-    /// The sheet for adding a Mac as it opens: the camera, and under it the other ways.
+    /// The scan sheet while it waits on the Mac its camera read: the camera stopped, its room kept.
+    private static func scanWaiting(_ wait: ScanWaitState) -> ScanSheetState {
+      variant(scanSheet) {
+        $0.camera = false
+        $0.wait = wait
+      }
+    }
+
+    /// The sheet for adding a Mac as it opens: the camera under how to scan, and under it the other way in.
     static var scanSheet: ScanSheetState {
       ScanSheetState(
-        title: "Add a Mac",
-        cancel: "Cancel",
+        title: "Scan the Code",
+        close: "Close",
         camera: true,
-        under: .aim(
-          """
-          On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this \(SampleDevice.current.name) at the \
-          code.
-          """
-        ),
-        typeName: "Type Your Mac's Name",
+        aim: AttributedString(localized: "On your Mac, open **Echo's menu** and choose **Pair iPhone or iPad**."),
+        typeName: "Type Its Name Instead",
         page: addMacScan
       )
     }
@@ -51,6 +56,7 @@
     /// The sheet once the person said no to the camera: why, with Open Settings, over the other ways.
     static var scanSheetDenied: ScanSheetState {
       var sheet = scanSheet
+      sheet.title = "Add a Mac"
       sheet.camera = false
       sheet.typeName = nil
       sheet.page = addMacScanDenied
@@ -58,9 +64,9 @@
     }
 
     static var scanSheets: [PreviewSample<ScanSheetState>] {
-      let notEcho = variant(scanSheet) { $0.under = .note("That isn't an Echo code.") }
+      let notEcho = variant(scanSheet) { $0.note = "That isn't an Echo code." }
       let newer = variant(scanSheet) {
-        $0.under = .note("This code is from a newer Echo. Update Echo, then scan again.")
+        $0.note = "This code is from a newer Echo. Update Echo, then scan again."
       }
       return [
         PreviewSample(name: "How to scan", state: scanSheet),

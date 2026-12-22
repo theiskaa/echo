@@ -37,7 +37,7 @@ struct MobileSampleTests {
     #expect(connecting.state.stage.note?.isBusy == true)
   }
 
-  @Test("Type Your Mac's Name in the scan sheet asks for the name's field")
+  @Test("Type Its Name Instead in the scan sheet asks for the name's field")
   func typeName() throws {
     var scan = try sample("scan")
     #expect(scan.state.scan?.typeName != nil)

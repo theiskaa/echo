@@ -237,11 +237,12 @@ struct MobileControllerScanTests {
   func notEcho() async throws {
     let (controller, _) = try await scanning()
     controller.send(read("https://echotail.net/pair"))
-    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
     #expect(controller.scan.cameraRuns)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.scanNote)
-    await eventually { controller.state.scan?.under == .aim(MobileWords.scanAim(.iPhone)) }
+    await eventually { controller.state.scan?.note == nil }
+    #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
   }
@@ -253,7 +254,7 @@ struct MobileControllerScanTests {
     controller.send(read(ForgedCode.line(for: studioKey, host: "example.com")))
     controller.send(read(ForgedCode.line(for: studioKey, host: "studio.local", route: outside)))
     await settle()
-    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
     #expect(await store.macs.isEmpty)
@@ -311,12 +312,12 @@ struct MobileControllerScanTests {
     #expect(!controller.scan.cameraRuns)
   }
 
-  @Test("Type Your Mac's Name under the camera asks for the name's field each time it is chosen, until the sheet goes")
+  @Test("Type Its Name Instead under the camera asks for the name's field each time it is chosen, until the sheet goes")
   func typeName() async throws {
     let (controller, _) = try await window()
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.typeName == "Type Your Mac's Name")
+    #expect(controller.state.scan?.typeName == "Type Its Name Instead")
     #expect(controller.state.scan?.nameAsks == 0)
     controller.send(.scan(.typeName))
     #expect(controller.state.scan?.nameAsks == 1)

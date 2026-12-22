@@ -5,11 +5,11 @@ public enum ScanEvent: Equatable, Sendable {
   case open
   /// The camera read a code.
   case read(CodeText)
-  /// Cancel, or the sheet put away.
+  /// The sheet's ✕, Cancel after a read, or the sheet put away.
   case cancel
   /// Other ways to add a Mac, on the home with no Mac: opens the sheet at its full height, the other ways in sight.
   case otherWays
-  /// Type Your Mac's Name, under the camera: the sheet stands at its full height with the field for a Mac's name ready
+  /// Type Its Name Instead, under the camera: the sheet stands at its full height with the field for a Mac's name ready
   /// to type in.
   case typeName
   /// The camera couldn't start, or stopped by itself.

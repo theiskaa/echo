@@ -13,7 +13,7 @@ import Foundation
 /// already paired, shows no section for them. A visit to a Mac no look lists, or one opened by the name typed or
 /// begun by a scan, shows on the page for adding a Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says,
 /// holds that page's ways under the camera where the device can scan, or why Echo can't use the camera in its place,
-/// says under the camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
+/// says over the camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
 /// visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has the whole
 /// window from its first picture until the visit ends, also while a lock or a reconnect stands in its place: the list
 /// of Macs is away until the person brings it back. Add a Mac or another Mac's page chosen meanwhile shows in its
@@ -225,8 +225,8 @@ enum MobilePresenter {
     }
   }
 
-  // The sheet for adding a Mac: the camera where it can scan, under it how to scan, or what was wrong with the last
-  // read, then the other ways, as the page for adding a Mac has them; and, while it waits on the Mac just scanned, what
+  // The sheet for adding a Mac: how to scan, or what was wrong with the last read, and the camera where it can scan,
+  // then the other ways, as the page for adding a Mac has them; and, while it waits on the Mac just scanned, what
   // was scanned and where that Mac's visit stands: connecting until the Mac has the code's proof, then waiting for
   // Allow there.
   private static func scanSheet(
@@ -235,8 +235,6 @@ enum MobilePresenter {
     visit: VisitShown?,
     here: Here
   ) -> ScanSheetState {
-    let note = scanNote(scan.refused)
-    let under = note.map(ScanUnder.note) ?? .aim(MobileWords.scanAim(here))
     let wait = scan.waitsFor.map { name in
       let asks = visit?.scanned == true && visit?.chrome.message?.isBusy == false
       return ScanWaitState(
@@ -250,11 +248,12 @@ enum MobilePresenter {
       )
     }
     return ScanSheetState(
-      title: MacWords.addMacTitle,
-      cancel: MobileWords.cancel,
+      title: scan.scansAlone ? MobileWords.scanTitle : MacWords.addMacTitle,
+      close: MobileWords.closeScan,
       camera: scan.showsCamera,
-      under: under,
-      typeName: scan.showsCamera ? MobileWords.typeName : nil,
+      aim: MobileWords.scanAim,
+      note: scanNote(scan.refused),
+      typeName: scan.keepsCamera ? MobileWords.typeName : nil,
       nameAsks: scan.nameAsks,
       page: page,
       opensLarge: scan.opensLarge,

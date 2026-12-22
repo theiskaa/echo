@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The gestures on the Mac's picture on iOS: each in a row of a group, its motion's symbol in the row's tile, and under
-/// them what the glass doesn't do. In Help › Gestures' sheet over the window it has a bar with the title and Done; in
-/// Settings, a page of its own under Touch, it has the sheet's bar and the look of the sheet's pages. It is iOS's own:
-/// the Mac's viewer is driven by the Mac's own trackpad, whose gestures need no list. Its bar, groups, rows and
+/// them what the glass doesn't do. In Help › Gestures' sheet over the window it has a bar with the title and the round
+/// ✕; in Settings, a page of its own under Touch, it has the sheet's bar and the look of the sheet's pages. It is iOS's
+/// own: the Mac's viewer is driven by the Mac's own trackpad, whose gestures need no list. Its bar, groups, rows and
 /// sentences are the ones Settings uses. First is the way to the trackpad's lesson again.
 struct GestureList: View {
   let state: GestureListState
@@ -11,13 +11,13 @@ struct GestureList: View {
   var look = FormLook.page
   /// Asks for the trackpad's lesson again.
   let again: () -> Void
-  /// Closes its sheet, from the bar with Done; nil where it is a page with a bar of its own.
+  /// Closes its sheet, from the bar with the round ✕; nil where it is a page with a bar of its own.
   let close: (() -> Void)?
 
   var body: some View {
     VStack(spacing: 0) {
       if let close {
-        SheetBar(title: state.title, done: state.done, close: close)
+        SheetBar(title: state.title, leave: state.close, close: close)
       }
       ScrollView {
         VStack(alignment: .leading, spacing: SettingsLayout.partGap) {

@@ -189,7 +189,7 @@ struct MobileControllerTests {
     #expect(input.lastInput == nil)
   }
 
-  @Test("Help › Gestures opens from the menu bar over the window, and closes with Done")
+  @Test("Help › Gestures opens from the menu bar over the window, and closes with its ✕")
   func gestures() async throws {
     let controller = try await controller()
     #expect(controller.state.gestures == nil)

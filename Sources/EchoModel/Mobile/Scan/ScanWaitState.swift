@@ -1,7 +1,7 @@
 /// The scan sheet after a read that opens a visit, while it waits on the Mac just scanned: what was scanned, the Mac
 /// and this device, where the visit stands, and Cancel, which withdraws the request.
 public struct ScanWaitState: Equatable, Sendable {
-  /// "Scanned Studio", where the code was read.
+  /// "Scanned Studio", under the tick.
   public var scanned: String
   /// The symbol for the Mac's kind.
   public var mac: String

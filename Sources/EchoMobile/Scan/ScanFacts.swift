@@ -15,4 +15,16 @@ nonisolated struct ScanFacts: Equatable {
   var refused: ScanRead?
   /// What the Mac just scanned is called, while the sheet waits on it, as ``ScanSheetRule`` says.
   var waitsFor: String?
+
+  /// Whether the sheet keeps the camera's room: while it shows the camera, and through the wait its read began, so
+  /// the sheet stands as tall after a read as before it.
+  var keepsCamera: Bool {
+    showsCamera || waitsFor != nil
+  }
+
+  /// Whether scanning is all the sheet is for: the camera, with no other way to add a Mac in sight, also while it
+  /// waits on the Mac the camera read.
+  var scansAlone: Bool {
+    keepsCamera && !opensLarge && nameAsks == 0
+  }
 }

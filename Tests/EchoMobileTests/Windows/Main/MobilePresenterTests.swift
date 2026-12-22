@@ -703,13 +703,41 @@ struct MobilePresenterTests {
   @Test("the scan sheet is up only while the rule says so, and says how to scan or what was wrong with the last read")
   func scanSheet() {
     #expect(state([], scan: ScanFacts(camera: .allowed)).scan == nil)
-    let aiming = state([], scan: ScanFacts(camera: .allowed, isUp: true), here: .iPhone).scan
-    #expect(aiming?.title == "Add a Mac")
-    #expect(aiming?.under == .aim(MobileWords.scanAim(.iPhone)))
+    let aiming = state([], scan: ScanFacts(camera: .allowed, isUp: true)).scan
+    #expect(aiming?.aim == MobileWords.scanAim)
+    #expect(aiming?.note == nil)
     let notEcho = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .notEcho)).scan
-    #expect(notEcho?.under == .note(MobileWords.notEchoCode))
+    #expect(notEcho?.note == MobileWords.notEchoCode)
     let newer = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .newer)).scan
-    #expect(newer?.under == .note(MobileWords.newerCode))
+    #expect(newer?.note == MobileWords.newerCode)
+  }
+
+  @Test(
+    "the scan sheet is titled for scanning while that is all it is for, through a read, and for adding a Mac otherwise"
+  )
+  func scanSheetTitle() {
+    let scanning = [
+      ScanFacts(camera: .allowed, isUp: true, showsCamera: true),
+      ScanFacts(camera: .allowed, isUp: true, waitsFor: "Studio"),
+    ]
+    #expect(scanning.map { state([], scan: $0).scan?.title } == scanning.map { _ in "Scan the Code" })
+    let others = [
+      ScanFacts(camera: .denied, isUp: true),
+      ScanFacts(camera: .allowed, isUp: true, showsCamera: true, opensLarge: true),
+      ScanFacts(camera: .allowed, isUp: true, showsCamera: true, nameAsks: 1),
+      ScanFacts(camera: .allowed, isUp: true, opensLarge: true, waitsFor: "Studio"),
+    ]
+    #expect(others.map { state([], scan: $0).scan?.title } == others.map { _ in "Add a Mac" })
+  }
+
+  @Test("the way to type a Mac's name keeps its room through the wait a read began, and has none with no camera")
+  func typeNameKeepsItsRoom() {
+    let kept = [
+      ScanFacts(camera: .allowed, isUp: true, showsCamera: true),
+      ScanFacts(camera: .allowed, isUp: true, waitsFor: "Studio"),
+    ]
+    #expect(kept.map { state([], scan: $0).scan?.typeName } == kept.map { _ in MobileWords.typeName })
+    #expect(state([], scan: ScanFacts(camera: .denied, isUp: true)).scan?.typeName == nil)
   }
 
   @Test("a paired Mac with no route says how to get one")
