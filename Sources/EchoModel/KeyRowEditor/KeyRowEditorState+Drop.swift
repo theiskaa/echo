@@ -46,7 +46,7 @@ extension KeyRowEditorState {
 
   // The key a drag carried, among the parts' keys and those to add.
   private func row(_ dragged: String) -> Row? {
-    (parts.flatMap(\.rows) + groups.flatMap(\.rows))
+    (parts.compactMap(\.lead) + parts.flatMap(\.rows) + groups.flatMap(\.rows))
       .first { $0.dragged == dragged }
   }
 }

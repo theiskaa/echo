@@ -14,16 +14,26 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var title: String
     /// Under its title, what the part is: "Always there".
     public var footnote: String
+    /// The key that leads it until the person places it elsewhere, never off the row: Actions, on the left.
+    public var lead: Row?
     /// Its keys, in order.
     public var rows: [Row]
     /// Whether it takes another key now, so an empty place shows at its end: the left card takes two at most.
     public var takesMore: Bool
 
     /// Creates a part.
-    public init(part: KeyRowPart, title: String, footnote: String, rows: [Row], takesMore: Bool = true) {
+    public init(
+      part: KeyRowPart,
+      title: String,
+      footnote: String,
+      lead: Row? = nil,
+      rows: [Row],
+      takesMore: Bool = true
+    ) {
       self.part = part
       self.title = title
       self.footnote = footnote
+      self.lead = lead
       self.rows = rows
       self.takesMore = takesMore
     }

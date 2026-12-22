@@ -1,15 +1,15 @@
 import SwiftUI
 
 /// The two rails a sideways picture stands between (``StageStand``), in place of the system's bar and the keys row, a
-/// thumb each. On the keys' rail, top to bottom: the way back to the list, round on glass, and the keys
-/// (``KeyRail``). On the tools' rail across the picture: Disconnect, round on glass; Watch · Control over the menu of
-/// the bar's controls and, under the Mac's name, the window's items, the way to point and the Mac's sound among them,
-/// in one capsule; and at the foot the keys' tools (``RailTools``), Actions, More, the arrows and the keyboard's
-/// key. While the person watches a Mac they may control the rails go quiet: the ways out, the menu, and at the thumb,
-/// where the keys will stand, Take Control, round, with its words under it, and Actions above it where the row holds
-/// it, as the watching bar is in the keys row's place under a picture held upright (``WatchingBar``), so nothing
-/// stands over the Mac's picture; while the link is tried again Take Control fades out in place and Actions stays.
-/// While Echo's keyboard is up, the keys leave the rails for the row on the keyboard, and each keeps its top.
+/// thumb each. On the keys' rail, top to bottom: the way back to the list, round on glass, and the keys (``KeyRail``).
+/// On the tools' rail across the picture: Disconnect, round on glass; Watch · Control over the menu of the bar's
+/// controls and, under the Mac's name, the window's items, the way to point and the Mac's sound among them, in one
+/// capsule; and at the foot the keys' tools (``RailTools``), Actions, More, the arrows and the keyboard's key. While
+/// the person watches a Mac they may control the rails go quiet: the ways out, the menu, and at the thumb, where the
+/// keys will stand, Take Control, round, with its words under it, and Actions above it, as the watching bar is in the
+/// keys row's place under a picture held upright (``WatchingBar``), so nothing stands over the Mac's picture; while the
+/// link is tried again Take Control fades out in place and Actions stays. While Echo's keyboard is up, the keys leave
+/// the rails for the row on the keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -132,22 +132,20 @@ struct StageRail: View {
     .accessibilityShowsLargeContentViewer()
   }
 
-  // Actions where the row holds it, and Take Control under the thumb, round, with its words under it.
+  // Actions, as on the row, and Take Control under the thumb, round, with its words under it.
   private func watchingFoot(_ watching: WatchingBarState) -> some View {
     VStack(spacing: WatchingBarLayout.railGap) {
-      if let actions = watching.actions {
-        Button {
-          send(.openPalette)
-        } label: {
-          Image(systemName: KeyRowSymbols.palette)
-            .font(Typography.pageButton)
-        }
-        .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
-        .help(actions)
-        .accessibilityLabel(actions)
-        .accessibilityShowsLargeContentViewer {
-          Label(actions, systemImage: KeyRowSymbols.palette)
-        }
+      Button {
+        send(.openPalette)
+      } label: {
+        Image(systemName: KeyRowSymbols.palette)
+          .font(Typography.pageButton)
+      }
+      .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
+      .help(watching.actions)
+      .accessibilityLabel(watching.actions)
+      .accessibilityShowsLargeContentViewer {
+        Label(watching.actions, systemImage: KeyRowSymbols.palette)
       }
       take(watching)
     }

@@ -48,21 +48,19 @@ nonisolated enum WindowItems {
     )
   }
 
-  /// The items without what the page already holds under the thumb: Actions while the keys row or the watching bar has
-  /// it to press, and the Mac's own items while the row does, whose All Keys lists every one, or while none of them
-  /// applies. A row dimmed as the picture is paused takes no press, so it holds nothing.
+  /// The items without what the page already holds under the thumb: Actions while the keys row has it to
+  /// press, and the Mac's own items while the row does, whose All Keys lists every one, or while none of them applies.
+  /// A row dimmed as the picture is paused takes no press, so it holds nothing. Where Actions stands beside Take
+  /// Control only the page's layout knows, which leaves it out of the menu then.
   ///
   /// - Parameters:
   ///   - items: The items.
   ///   - keys: The keys row, while it shows.
-  ///   - watching: The watching bar, while Take Control is offered; with no keys row to come, Take Control may stand on
-  ///     the trackpad, with no Actions beside it.
   /// - Returns: The items left.
-  static func beside(_ items: WindowItemsState, keys: KeyRowState?, watching: WatchingBarState?) -> WindowItemsState {
+  static func beside(_ items: WindowItemsState, keys: KeyRowState?) -> WindowItemsState {
     var items = items
     let pressable = keys?.isEnabled == true
-    let onBar = watching?.row == true && watching?.actions != nil
-    items.paletteInMenu = !(pressable && keys?.shows(.palette) == true) && !onBar
+    items.paletteInMenu = !(pressable && keys?.shows(.palette) == true)
     if pressable || items.mac?.sends == false {
       items.mac = nil
     }

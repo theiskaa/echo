@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What stands in the keys row's place while the person watches a Mac they may control: Take Control under the thumb,
-/// as wide as the row's cards will stand, after Actions where the row holds it, each where the row's own cards come
+/// as wide as the row's cards will stand, after Actions, each where the row's own cards come
 /// (``KeyRowFit``), at any width and text size, and either side of a fold down through the row, as the cards part there
 /// (``KeyRowParting``). It belongs to the screen, not to the picture, so a zoom or a pan moves
 /// nothing of it. Its glass is named as the row's cards are (``KeyRowGlassID``), so in the row's container Take Control
@@ -25,7 +25,7 @@ struct WatchingBar: View {
         layout,
         in: room.size.width,
         fold: KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width),
-        actions: bar.actions == nil ? nil : height
+        actions: height
       )
       KeyRowCardsLayout(stacked: layout.stacked, gap: stand.gap) {
         actionsButton
@@ -53,21 +53,19 @@ struct WatchingBar: View {
   }
 
   // Actions, on a round card of its own as on the row.
-  @ViewBuilder private var actionsButton: some View {
-    if let title = bar.actions {
-      Button(action: actions) {
-        KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
-          .frame(width: height, height: height)
-          .contentShape(Circle())
-      }
-      .buttonStyle(.plain)
-      .glassCard(radius: height / 2)
-      .keyRowCard(.left)
-      .help(title)
-      .accessibilityLabel(title)
-      .accessibilityShowsLargeContentViewer {
-        Label(title, systemImage: KeyRowSymbols.palette)
-      }
+  private var actionsButton: some View {
+    Button(action: actions) {
+      KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
+        .frame(width: height, height: height)
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .glassCard(radius: height / 2)
+    .keyRowCard(.left)
+    .help(bar.actions)
+    .accessibilityLabel(bar.actions)
+    .accessibilityShowsLargeContentViewer {
+      Label(bar.actions, systemImage: KeyRowSymbols.palette)
     }
   }
 
@@ -91,13 +89,13 @@ struct WatchingBar: View {
     }
   }
 
-  #Preview("On a phone, with Actions, and with Actions while reconnecting, at the default and the largest text") {
+  #Preview("On a phone, and there while reconnecting, at the default and the largest text") {
     LightAndDark {
       VStack(spacing: Spacing.l) {
         ForEach([DynamicTypeSize.large, .accessibility5], id: \.self) { size in
           ForEach([false, true], id: \.self) { reconnecting in
             WatchingBar(
-              bar: reconnecting ? PreviewStates.watchingBarReconnecting : PreviewStates.watchingBarActions,
+              bar: reconnecting ? PreviewStates.watchingBarReconnecting : PreviewStates.watchingBar,
               take: {},
               actions: {}
             )

@@ -14,9 +14,6 @@ nonisolated struct PreferenceFacts {
   var rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
   /// Whether the keys row would show once the person takes control, as they chose with Show Keys.
   var rowWanted = true
-  /// Whether the watching bar holds Actions, wherever the person placed it in the row, as on an iPhone, whose window
-  /// has no bar of its own for it.
-  var actions = false
   /// How fingers point on each paired Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   var picks: [String: TouchMode] = [:]
 }

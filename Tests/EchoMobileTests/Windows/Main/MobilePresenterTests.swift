@@ -59,7 +59,6 @@ struct MobilePresenterTests {
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
-    actions: Bool = false,
     picks: [String: TouchMode] = [:],
     forgetFailed: (id: String, why: String)? = nil
   ) -> MobileMainState {
@@ -100,7 +99,6 @@ struct MobilePresenterTests {
         name: name,
         ownName: DeviceKind.iPad.defaultName,
         rowCards: rowCards,
-        actions: actions,
         picks: picks
       )
     )
@@ -871,17 +869,14 @@ struct MobilePresenterTests {
     #expect(state([studio], chosen: chosen).windowItems == nil)
   }
 
-  @Test("Actions leaves the bar's menu while the page itself holds it, on the keys row or beside Take Control")
+  @Test("Actions leaves the bar's menu while the keys row holds it")
   func actionsOnThePage() {
     var items = WindowItemsState(keysMenu: "Keys", keys: "Hide Keys", customize: "Customize Keys…")
     items.palette = "Actions"
-    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     let live = visit(.connected(watching), mode: .controlling)
     #expect(state([studio], chosen: chosen, visit: live, keys: row, windowItems: items).windowItems?.menuPalette == nil)
     #expect(state([studio], chosen: chosen, visit: live, windowItems: items).windowItems?.menuPalette == "Actions")
-    let watched = visit(.connected(watching))
-    let onBar = state([studio], chosen: chosen, visit: watched, windowItems: items, actions: true)
-    #expect(onBar.windowItems?.menuPalette == nil)
   }
 
   @Test("at 100% the picture has no shape to fit its room by, and scrolls in it")
@@ -1157,7 +1152,12 @@ struct MobilePresenterTests {
   func watchingBar() throws {
     let cards = KeyRowCards(left: [.escape], middle: [.command, .shift], right: [.more, .keyboard])
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"), rowCards: cards)
-    let bar = WatchingBarState(note: MobileWords.touchesStay, take: MenuBarWords.takeControl, cards: cards)
+    let bar = WatchingBarState(
+      note: MobileWords.touchesStay,
+      take: MenuBarWords.takeControl,
+      cards: cards,
+      actions: "Actions"
+    )
     #expect(try #require(shown.picture).watching == bar)
   }
 
@@ -1166,7 +1166,7 @@ struct MobilePresenterTests {
     var choice = KeyRowChoice()
     choice.arrangement = KeyRowArrangement(left: [], middle: [.tab, .escape], more: [], arrows: false)
     let typed = KeyRowCapPresenter.cards(choice, hardwareKeyboard: true)
-    #expect(typed == KeyRowCards(left: [], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
+    #expect(typed == KeyRowCards(left: [.palette], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
     let row = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, hardwareKeyboard: true)
     #expect(
       KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts) == typed

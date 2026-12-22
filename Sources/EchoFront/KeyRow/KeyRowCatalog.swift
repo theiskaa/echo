@@ -37,7 +37,8 @@ package enum KeyRowCatalog {
     ),
   ]
 
-  /// The row until the person changes it: the left end free for a key the person pins, then esc and tab, the
+  /// The row until the person changes it: on the left Actions alone (``KeyRowArrangement/leadsWithActions``), with
+  /// room for the keys the person pins, then esc and tab, the
   /// modifiers with ⌘, the one used most, before ⇧, so an upright phone shows all four and the narrowest leaves out ⇧,
   /// and Paste, the same upright and sideways; and the favorites More swaps in, the commands people reach for
   /// most.

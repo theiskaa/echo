@@ -197,11 +197,7 @@ enum MobilePresenter {
       strip: stage == .picture ? overlays.strip : nil,
       windowItems: visit == nil
         ? nil
-        : WindowItems.beside(
-          overlays.windowItems,
-          keys: stage == .picture ? overlays.keys : nil,
-          watching: shownPicture?.watching
-        ),
+        : WindowItems.beside(overlays.windowItems, keys: stage == .picture ? overlays.keys : nil),
       gestures: overlays.gestures,
       savingCard: savingCard,
       scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,

@@ -16,8 +16,6 @@
     let trackpad: Bool
     /// What Help › Gestures says of where Trackpad mode's pad reaches on it.
     let padPicture: String
-    /// Whether the keys row's tools card holds Actions before the arrows, as an iPhone's does.
-    let actionsKey: Bool
 
     /// An iPad.
     public static let iPad = SampleDevice(
@@ -28,8 +26,7 @@
       trackpad: false,
       padPicture: """
         Held sideways, the Mac's picture works like the pad too. Upright, a touch on the picture puts the pointer there.
-        """,
-      actionsKey: false
+        """
     )
     /// An iPhone.
     public static let iPhone = SampleDevice(
@@ -38,8 +35,7 @@
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
       trackpad: true,
-      padPicture: "The Mac's picture works like the pad too.",
-      actionsKey: true
+      padPicture: "The Mac's picture works like the pad too."
     )
 
     /// The device with fingers pointing as asked, as a sample launched to show one way of pointing has it.
@@ -53,8 +49,7 @@
         symbol: symbol,
         menuBar: menuBar,
         trackpad: trackpad,
-        padPicture: padPicture,
-        actionsKey: actionsKey
+        padPicture: padPicture
       )
     }
 

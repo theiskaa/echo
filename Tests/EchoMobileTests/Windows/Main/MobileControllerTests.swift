@@ -798,11 +798,11 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "an iPhone's Actions key, alone on the left, opens the palette, its field taking keys, holding input, not the row",
+    "Actions, alone on the row's left, opens the palette, its field taking keys, holding input, not the row",
     .enabled(if: Frame.pictureDecodes)
   )
   func actionsKeyOpensPalette() async throws {
-    let (controller, input, close) = try await controlledInput(kind: .iPhone)
+    let (controller, input, close) = try await controlledInput()
     defer { close() }
     #expect(controller.state.keys?.left == [.palette])
     #expect(controller.state.keys?.right.contains(.palette) == false)
@@ -818,13 +818,6 @@ struct MobileControllerTests {
     controller.send(.palette(.close))
     controller.send(.palette(.dismissed))
     #expect(input.controlling)
-  }
-
-  @Test("an iPad's keys row has no Actions key", .enabled(if: Frame.pictureDecodes))
-  func noActionsKeyOnIPad() async throws {
-    let (controller, close) = try await controlling()
-    defer { close() }
-    #expect(controller.state.keys?.right.contains(.palette) == false)
   }
 
   @Test(

@@ -41,7 +41,7 @@ struct RailKeysTests {
     #expect(noMore.tools == [RailCell(mine: .keyboard, shortcut: .keyboard)])
   }
 
-  @Test("an iPhone's Actions, first on the row's left, stands over More, All Keys in its place on the favorites")
+  @Test("Actions, first on the row's left, stands over More, All Keys in its place on the favorites")
   func actionsOverMore() {
     let shortcuts: [KeyRowKey] = [.macCommand(.undo), .allKeys]
     let cards = RailKeys.cards(left: [KeyRowKey.palette] + left, middle: middle, shortcuts: shortcuts, right: right)

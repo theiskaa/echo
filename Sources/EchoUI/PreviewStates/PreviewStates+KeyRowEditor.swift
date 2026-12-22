@@ -1,20 +1,20 @@
 #if DEBUG
   extension PreviewStates {
-    /// Customize Keys with the sample's row: its left card full, the middle's keys, the favorites after, and the keys
-    /// in no part to add.
+    /// Customize Keys with the sample's row: Actions leading its left card, the middle's keys, the favorites after, and
+    /// the keys in no part to add.
     static var keyRowEditor: KeyRowEditorState {
       let row = keyRow
       let cap = keyRowCap
       let names: [KeyRowPart: String] = [.left: "Left", .middle: "Middle", .more: "Favorites"]
-      let place = { (key: KeyRowKey, part: KeyRowPart) in
+      let place = { (key: KeyRowKey, part: KeyRowPart, removable: Bool) in
         KeyRowEditorState.Row(
           key: key,
           cap: cap(key),
           spoken: "\(cap(key).name), \(names[part] ?? "")",
-          removable: true,
+          removable: removable,
           places: [KeyRowPart.left, .middle, .more]
             .filter { $0 != part }
-            .map { KeyRowEditorState.Place(title: "Move to \(names[$0] ?? "")", part: $0, isEnabled: $0 != .left) }
+            .map { KeyRowEditorState.Place(title: "Move to \(names[$0] ?? "")", part: $0, isEnabled: true) }
         )
       }
       let add = { (key: KeyRowKey, name: String, face: KeyRowFace) in
@@ -24,7 +24,7 @@
           spoken: name,
           removable: false,
           places: [KeyRowPart.left, .middle, .more]
-            .map { KeyRowEditorState.Place(title: "Add to \(names[$0] ?? "")", part: $0, isEnabled: $0 != .left) }
+            .map { KeyRowEditorState.Place(title: "Add to \(names[$0] ?? "")", part: $0, isEnabled: true) }
         )
       }
       let more = row.shortcuts.filter { $0 != .allKeys }
@@ -39,20 +39,20 @@
             part: .left,
             title: "Left",
             footnote: "Always there",
-            rows: row.left.map { place($0, .left) },
-            takesMore: false
+            lead: place(.palette, .left, false),
+            rows: []
           ),
           KeyRowEditorState.Part(
             part: .middle,
             title: "Middle",
             footnote: "Scrolls",
-            rows: row.middle.map { place($0, .middle) }
+            rows: row.middle.map { place($0, .middle, true) }
           ),
           KeyRowEditorState.Part(
             part: .more,
             title: "Favorites",
             footnote: "Behind More",
-            rows: more.map { place($0, .more) }
+            rows: more.map { place($0, .more, true) }
           ),
         ],
         rightTitle: "Right",

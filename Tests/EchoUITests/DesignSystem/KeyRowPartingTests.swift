@@ -75,8 +75,15 @@ struct KeyRowPartingTests {
       #expect(stand.span.lowerBound == cards[0].lowerBound)
       #expect(abs(stand.span.lowerBound + actions + stand.gap - cards[1].lowerBound) < 0.01)
       #expect(stand.span.upperBound == cards[1].upperBound)
-      #expect(KeyRowParting.watching(row, in: 859, fold: fold, actions: nil).span == cards[1])
     }
+  }
+
+  @Test("parted with no card on the left, as where Actions is among the person's keys, it stands over the keys' card")
+  func watchingWithNoLeftCard() {
+    var row = Self.row(width: 859)
+    row.left = []
+    let cards = KeyRowParting.cards(row, in: 859, fold: 447...487)
+    #expect(KeyRowParting.watching(row, in: 859, fold: 447...487, actions: 48).span == cards[0])
   }
 
   @Test("with no fold through the cards the watching bar stands across them all, a gap apart")
@@ -88,7 +95,7 @@ struct KeyRowPartingTests {
     #expect(KeyRowParting.watching(row, in: 859, fold: 20...60, actions: 48).span == stand.span)
   }
 
-  // An iPhone's usual row, Actions alone on the left.
+  // The usual row, Actions alone on the left.
   private static func row(width: CGFloat) -> KeyRowFit.Layout {
     KeyRowFit.layout(
       width: width,

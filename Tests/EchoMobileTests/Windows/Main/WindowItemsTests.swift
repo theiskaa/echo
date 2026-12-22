@@ -85,26 +85,20 @@ struct WindowItemsTests {
   @Test("Actions and the Mac's own items leave the menu where the keys row or the watching bar has them, and stay else")
   func nothingTwice() {
     let items = items(studio)
-    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
-    let withRow = WindowItems.beside(items, keys: row, watching: nil)
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
+    let withRow = WindowItems.beside(items, keys: row)
     #expect(withRow.menuPalette == nil)
     #expect(withRow.palette == "Actions")
     #expect(withRow.mac == nil)
-    let withoutRow = WindowItems.beside(items, keys: nil, watching: nil)
+    let withoutRow = WindowItems.beside(items, keys: nil)
     #expect(withoutRow.menuPalette == "Actions")
     #expect(withoutRow.mac == studio.items)
-    let onPad = WindowItems.beside(
-      items,
-      keys: KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true),
-      watching: nil
-    )
-    #expect(onPad.menuPalette == "Actions")
   }
 
   @Test("while a row dimmed by a paused picture takes no press, Actions and the Mac's items stand in the menu")
   func dimmedRow() {
-    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: false, here: .iPhone)
-    let left = WindowItems.beside(items(studio), keys: row, watching: nil)
+    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: false)
+    let left = WindowItems.beside(items(studio), keys: row)
     #expect(left.menuPalette == "Actions")
     #expect(left.mac == studio.items)
   }
@@ -116,8 +110,8 @@ struct WindowItemsTests {
     for swapped in [false, true] {
       var shown = KeyRowDisplay()
       shown.swapped = swapped
-      let row = KeyRowCapPresenter.state(shown, choice: choice, isEnabled: true, here: .iPhone)
-      #expect((WindowItems.beside(items(studio), keys: row, watching: nil).menuPalette != nil) == swapped)
+      let row = KeyRowCapPresenter.state(shown, choice: choice, isEnabled: true)
+      #expect((WindowItems.beside(items(studio), keys: row).menuPalette != nil) == swapped)
     }
   }
 
@@ -141,21 +135,11 @@ struct WindowItemsTests {
     #expect(mac.commands.allSatisfy { listed.contains(.macCommand($0.command)) })
   }
 
-  @Test(
-    "while watching, Actions leaves the menu only where the bar shows it, and the Mac's items, which send nothing, go"
-  )
+  @Test("while watching the Mac's items, which send nothing, leave the menu")
   func whileWatching() {
     var watched = studio
     watched.items.sends = false
-    let cards = KeyRowCards(left: [], middle: [], right: [])
-    for row in [true, false] {
-      for actions in ["Actions", nil] {
-        let bar = WatchingBarState(note: "", take: "", cards: cards, row: row, actions: actions)
-        let left = WindowItems.beside(items(watched), keys: nil, watching: bar)
-        #expect(left.menuPalette == (row && actions != nil ? nil : "Actions"))
-        #expect(left.mac == nil)
-      }
-    }
+    #expect(WindowItems.beside(items(watched), keys: nil).mac == nil)
   }
 
   @Test("Show Keyboard shows only while the person controls, the row is hidden and no hardware keyboard is attached")

@@ -1,5 +1,5 @@
-/// What stands in the keys row's place while the person watches a Mac that lets this device control it: Actions on an
-/// iPhone, and Take Control, where the thumb already is; the row's cards, so it stands where they will; and that their
+/// What stands in the keys row's place while the person watches a Mac that lets this device control it: Actions and
+/// Take Control, where the thumb already is; the row's cards, so it stands where they will; and that their
 /// touches stay here, which the trackpad under the picture says. While the link is tried again, Take Control is off in
 /// place and Actions stays.
 public struct WatchingBarState: Equatable, Sendable {
@@ -13,8 +13,8 @@ public struct WatchingBarState: Equatable, Sendable {
   public var cards: KeyRowCards
   /// Whether the keys row comes once control is taken, so Take Control stands in its place.
   public var row: Bool
-  /// "Actions", which opens the command palette, as on an iPhone; nil where the window's bar holds it, as on an iPad.
-  public var actions: String?
+  /// "Actions", which opens the command palette.
+  public var actions: String
   /// Whether Take Control can't take control now, as while the link is tried again, so it is off in place.
   public var reconnecting: Bool
 
@@ -25,7 +25,7 @@ public struct WatchingBarState: Equatable, Sendable {
     keys: String? = nil,
     cards: KeyRowCards,
     row: Bool = true,
-    actions: String? = nil,
+    actions: String,
     reconnecting: Bool = false
   ) {
     self.note = note

@@ -102,20 +102,20 @@ enum KeyRowParting {
   ///   - row: The keys row's layout.
   ///   - width: The row's width.
   ///   - fold: The span a fold takes of the row's width, or nil for none.
-  ///   - actions: How wide Actions is; nil where the bar has none.
+  ///   - actions: How wide Actions is.
   /// - Returns: The span of the two together, and the gap between them.
   static func watching(
     _ row: KeyRowFit.Layout,
     in width: CGFloat,
     fold: ClosedRange<CGFloat>?,
-    actions: CGFloat?
+    actions: CGFloat
   ) -> (span: ClosedRange<CGFloat>, gap: CGFloat) {
     let cards = cards(row, in: width, fold: fold)
     let opens = cards.dropFirst(row.left.isEmpty ? 0 : 1).first
     guard cards != self.cards(row, in: width, fold: nil), let opens else {
       return (span(row, in: width, fold: nil), KeyRowLayout.cardGap)
     }
-    guard let actions, !row.left.isEmpty, let first = cards.first else {
+    guard !row.left.isEmpty, let first = cards.first else {
       return (opens, KeyRowLayout.cardGap)
     }
     return (first.lowerBound...opens.upperBound, opens.lowerBound - first.lowerBound - actions)

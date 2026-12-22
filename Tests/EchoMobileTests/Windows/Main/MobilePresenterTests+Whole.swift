@@ -130,7 +130,8 @@ extension MobilePresenterTests {
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
       keys: "⌘ /",
-      cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
+      cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+      actions: "Actions"
     )
     #expect(shown.picture == picture)
     var bar = try #require(visit.page).0
@@ -144,6 +145,8 @@ extension MobilePresenterTests {
     #expect(shown.settings == nil)
     #expect(shown.keys == row)
     #expect(shown.strip == strip)
+    var items = items
+    items.paletteInMenu = false
     #expect(shown.windowItems == items)
     #expect(shown.gestures == gestures)
     #expect(shown.savingCard == visit.chrome.savingCard)
@@ -206,7 +209,8 @@ extension MobilePresenterTests {
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
-      cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
+      cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+      actions: "Actions"
     )
     #expect(shown.picture == picture)
     let page = try #require(addPage(shown.stage))
@@ -233,6 +237,7 @@ extension MobilePresenterTests {
       take: MenuBarWords.takeControl,
       keys: "⌘ /",
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
+      actions: "Actions",
       reconnecting: true
     )
     #expect(shown.picture == picture)

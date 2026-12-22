@@ -15,8 +15,8 @@
 
     /// A room for the row's cards with a fold 40 points wide down its middle: its width, the span the fold takes of it,
     /// and how many keys the middle card holds.
-    static let rowFoldRoom: CGFloat = 600
-    static let rowFold: ClosedRange<CGFloat>? = 280...320
+    static let rowFoldRoom: CGFloat = 800
+    static let rowFold: ClosedRange<CGFloat>? = 380...420
     static let rowFoldKeys = 8
 
     /// The keys row as iOS shows it while the person controls the Mac: nothing latched, the person's keys in the
@@ -51,9 +51,9 @@
       var row = keyRow
       let shortcut = KeyRowKey.shortcut("preview")
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
-      row.left = [.escape]
+      row.left = [.palette, .escape]
       row.middle = [.command, .shift, shortcut, .tab, .paste]
-      row.right = [.more] + actions + [.keyboard]
+      row.right = [.more, .keyboard]
       return row
     }
 
@@ -74,7 +74,7 @@
     }
 
     static var keyRowHardware: KeyRowState {
-      variant(keyRow) { $0.right = [.more] + actions + [.arrows] }
+      variant(keyRow) { $0.right = [.more, .arrows] }
     }
 
     /// The row with Echo's keyboard up: the Keyboard key beside the arrows puts it away.
@@ -201,17 +201,12 @@
       ]
       return KeyRowState(
         caps: first + functions + more + favorites,
-        left: actions,
+        left: [.palette],
         middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
         right: [.more, .arrows, .keyboard],
         shortcuts: favorites.map(\.key),
         swapped: swapped
       )
-    }
-
-    // Actions alone on the left, on the device whose row holds it.
-    private static var actions: [KeyRowKey] {
-      SampleDevice.current.actionsKey ? [.palette] : []
     }
 
     /// The favorites as they come, and All Keys after them, in the words iOS shows in English.

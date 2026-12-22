@@ -46,14 +46,14 @@
     }
 
     /// What stands in the keys row's place under Studio's picture while the person watches it, where the sample's row
-    /// stands while controlling, with Actions where the sample's device holds it in the row.
+    /// stands while controlling, with Actions beside it.
     static var watchingBar: WatchingBarState {
       let row = keyRow
       return WatchingBarState(
         note: "Your touches stay here",
         take: "Take Control",
         cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts),
-        actions: SampleDevice.current.actionsKey ? "Actions" : nil
+        actions: "Actions"
       )
     }
 
@@ -132,9 +132,6 @@
         state.picture?.watching = watchingBar
       }
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
-      if state.picture?.watching?.actions != nil {
-        state.windowItems?.paletteInMenu = false
-      }
       let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed
       let line = steady ? "\(picture.chrome.status) · this network" : picture.chrome.status
       return visiting(line, isDimmed: picture.chrome.dimmed, in: state)
@@ -159,7 +156,7 @@
         isTrackpad: SampleDevice.current.trackpad
       )
       let holdsMenuBar = !SampleDevice.current.menuBar
-      // The keys row, while it shows, holds the Mac's keys in All Keys, and on an iPhone Actions.
+      // The keys row, while it shows, holds the Mac's keys in All Keys, and Actions.
       let rowShows = keys == hideKeys
       var items = WindowItemsState(
         keysMenu: "Keys",
@@ -172,7 +169,7 @@
         palette: "Actions",
         back: "Back"
       )
-      items.paletteInMenu = !(rowShows && SampleDevice.current.actionsKey)
+      items.paletteInMenu = !rowShows
       return items
     }
 

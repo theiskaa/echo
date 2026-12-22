@@ -168,10 +168,10 @@ struct KeyRowCapPresenterTests {
     #expect(own.allSatisfy { $0.add == nil && !$0.keys.isEmpty })
   }
 
-  @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⌘ ⇧ and Paste in the middle, Keyboard last")
+  @Test("the standard row has Actions alone on the left, esc, tab, ⌃ ⌥ ⌘ ⇧ and Paste in the middle, Keyboard last")
   func standardParts() {
     let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
-    #expect(state.left.isEmpty)
+    #expect(state.left == [.palette])
     #expect(state.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
     #expect(state.right == [.more, .arrows, .keyboard])
   }
@@ -231,18 +231,20 @@ struct KeyRowCapPresenterTests {
     #expect(try cap(.keyboard, in: shown).name == "Hide Keyboard")
   }
 
-  @Test("in Line the left card's and the middle's keys go quiet; More, the arrows and the Keyboard key stay")
+  @Test("in Line the person's keys on the left and in the middle go quiet; Actions, More, the arrows and Keyboard stay")
   func quietKeysInLine() throws {
-    let live = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, typing: true)
+    var choice = KeyRowChoice()
+    choice.arrangement = KeyRowArrangement(left: [.escape], middle: [.tab, .command], more: [], arrows: true)
+    let live = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, typing: true)
     #expect(live.caps.allSatisfy { !$0.quiet })
-    let line = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, typing: true, line: true)
-    for key in line.left + line.middle {
+    let line = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, typing: true, line: true)
+    #expect(line.left == [.palette, .escape])
+    for key in [.escape] + line.middle {
       #expect(try cap(key, in: line).quiet)
     }
-    for key in line.right {
+    for key in [.palette] + line.right {
       #expect(try !cap(key, in: line).quiet)
     }
-    #expect(!line.middle.isEmpty)
   }
 
   @Test("⌘ offers VoiceOver no Show Commands and no hold hint while every command is turned off")
@@ -273,41 +275,33 @@ struct KeyRowCapPresenterTests {
     #expect(saved.map(\.name) == ["⌥⇧⌘⌫"])
   }
 
-  @Test("on an iPhone Actions stands alone on the left, named Actions, the palette's symbol, the tools' card as it was")
-  func iPhoneActionsOnTheLeft() throws {
-    let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
+  @Test("Actions stands alone on the left, named Actions, the palette's symbol, the tools' card as it was")
+  func actionsOnTheLeft() throws {
+    let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     #expect(state.left == [.palette])
     #expect(state.right == [.more, .arrows, .keyboard])
     #expect(try cap(.palette, in: state).face == .symbol(KeyRowSymbols.palette))
     #expect(try cap(.palette, in: state).name == "Actions")
-    let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true, here: .iPhone)
+    let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true)
     #expect(hardware.left == [.palette])
     #expect(hardware.right == [.more, .arrows])
   }
 
-  @Test("an iPad's row holds no Actions key, and an iPhone's stands it before the keys the person pinned on the left")
-  func actionsOnlyOnIPhone() {
-    let iPad = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPad)
-    #expect(iPad.left.isEmpty)
-    #expect(iPad.right == [.more, .arrows, .keyboard])
+  @Test("Actions stands before the keys the person pinned on the left")
+  func actionsBeforePinned() {
     let pinned = KeyRowArrangement(left: [.escape], middle: [.tab], more: [], arrows: false)
-    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: pinned), hardwareKeyboard: false, here: .iPhone)
+    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: pinned), hardwareKeyboard: false)
     #expect(cards.left == [.palette, .escape])
     #expect(cards.right == [.more, .keyboard])
   }
 
-  @Test("only an iPhone's row holds Actions, as only it has no menu bar and no room in its bar for the palette")
-  func holdsActions() {
-    #expect([Here.mac, .iPad, .iPhone].map(KeyRowCapPresenter.holdsActions) == [false, false, true])
-  }
-
-  @Test("an iPhone's row adds no second Actions where the person placed one among their keys or favorites")
+  @Test("the row adds no second Actions where the person placed one among their keys or favorites")
   func actionsNeverTwice() {
     for row in [
       KeyRowArrangement(left: [], middle: [.tab, .palette], more: [], arrows: true),
       KeyRowArrangement(left: [], middle: [.tab], more: [.palette], arrows: true),
     ] {
-      let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false, here: .iPhone)
+      let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false)
       #expect(cards.left.isEmpty)
       #expect(cards.right == [.more, .arrows, .keyboard])
     }

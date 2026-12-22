@@ -69,7 +69,7 @@ enum MobilePicturePresenter {
   }
 
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
-  // shows: that touches stay here, Actions on an iPhone, and Take Control at the thumb, with the control shortcut
+  // shows: that touches stay here, Actions, and Take Control at the thumb, with the control shortcut
   // beside it once a hardware keyboard or pointer was used, standing where the row's cards will. While the link is
   // tried again it keeps its place, Take Control grey in it as soon as it can't take control.
   private static func watchingBar(
@@ -89,7 +89,7 @@ enum MobilePicturePresenter {
       keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
       cards: preferences.rowCards,
       row: preferences.rowWanted,
-      actions: preferences.actions ? PaletteWords.title : nil,
+      actions: PaletteWords.title,
       reconnecting: !visit.chrome.hasPicture || !visit.chrome.canControl
     )
   }

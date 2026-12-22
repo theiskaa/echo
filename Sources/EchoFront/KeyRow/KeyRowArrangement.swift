@@ -45,6 +45,12 @@ package struct KeyRowArrangement: Equatable, Sendable {
     }
   }
 
+  /// Whether Actions leads the row, first on the left: until the person places it among their own keys, so the way to
+  /// the command palette is always on the row.
+  package var leadsWithActions: Bool {
+    !placed.contains(.palette)
+  }
+
   /// Every key placed, in the parts' order.
   package var placed: [KeyRowKey] {
     left + middle + more

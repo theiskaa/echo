@@ -51,6 +51,9 @@ struct KeyRowEditorPage: View {
       ForEach(state.parts, id: \.part) { part in
         KeyDrop(drop: { drop($0, on: part.part, before: nil) }) { _ in
           KeyRowEditorPart(title: part.title, footnote: part.footnote) {
+            if let lead = part.lead {
+              tile(lead, in: part.part, before: part.rows.first?.key)
+            }
             ForEach(part.rows) { row in
               placed(row, in: part.part)
             }
@@ -75,9 +78,17 @@ struct KeyRowEditorPage: View {
     }
   }
 
-  // A key in a part: its tile, which takes a key let go on it in its own place, is dragged, and held shows its menu.
+  // A key in a part, which VoiceOver moves up and down it too.
   private func placed(_ row: KeyRowEditorState.Row, in part: KeyRowPart) -> some View {
-    KeyDrop(drop: { drop($0, on: part, before: row.key) }) { over in
+    tile(row, in: part, before: row.key)
+      .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
+      .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
+  }
+
+  // A key's tile, which takes a key let go on it in its own place, or after it where it leads its part, is dragged, and
+  // held shows its menu.
+  private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowPart, before: KeyRowKey?) -> some View {
+    KeyDrop(drop: { drop($0, on: part, before: before) }) { over in
       KeyTile(cap: row.cap, isTarget: over)
         .padding(KeyRowLayout.editorReach)
     }
@@ -90,8 +101,6 @@ struct KeyRowEditorPage: View {
     }
     .accessibilityElement()
     .accessibilityLabel(row.spoken)
-    .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
-    .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
     .accessibilityActions {
       menuItems(row)
       if row.removable {

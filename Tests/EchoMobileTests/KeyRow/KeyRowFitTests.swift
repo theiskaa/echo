@@ -16,10 +16,12 @@ struct KeyRowFitTests {
     KeyRowFit.layout(width: width, key: key, cards: cards(hardware: hardware))
   }
 
-  @Test("the standard row is seven keys, More, the arrows and the Keyboard key, with seven favorites and All Keys")
+  @Test(
+    "the standard row is Actions, seven keys, More, the arrows and the Keyboard key, with seven favorites and All Keys"
+  )
   func standardCards() {
     let shipped = cards(hardware: false)
-    #expect(shipped.left.isEmpty)
+    #expect(shipped.left == [.palette])
     #expect(shipped.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
     #expect(shipped.right == [.more, .arrows, .keyboard])
     #expect(shipped.shortcuts.count == 8)
@@ -28,16 +30,16 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "without a hardware keyboard the standard row scrolls up to 376 points and fits from 377",
-    arguments: [(359, true), (376, true), (377, false), (386, false), (424, false)]
+    "without a hardware keyboard the standard row scrolls up to 430 points and fits from 431",
+    arguments: [(359, true), (430, true), (431, false), (728, false)]
   )
   func boundaryWithoutHardware(width: Int, scrolls: Bool) {
     #expect(layout(CGFloat(width), hardware: false).scrolls == scrolls)
   }
 
   @Test(
-    "with a hardware keyboard the standard row scrolls up to 354 points and fits from 355",
-    arguments: [(341, true), (354, true), (355, false), (373, false)]
+    "with a hardware keyboard the standard row scrolls up to 408 points and fits from 409",
+    arguments: [(341, true), (408, true), (409, false), (424, false)]
   )
   func boundaryWithHardware(width: Int, scrolls: Bool) {
     #expect(layout(CGFloat(width), hardware: true).scrolls == scrolls)
@@ -56,7 +58,7 @@ struct KeyRowFitTests {
 
   @Test(
     "where it scrolls All Keys is pinned at the shortcut page's end and the favorites before it scroll",
-    arguments: [(359, false), (376, false), (341, true), (354, true)]
+    arguments: [(386, false), (430, false), (341, true), (408, true)]
   )
   func pinned(width: Int, hardware: Bool) {
     let row = layout(CGFloat(width), hardware: hardware)
@@ -69,7 +71,7 @@ struct KeyRowFitTests {
 
   @Test("where it fits every key of both pages shows and nothing is pinned")
   func nothingPinnedWhereItFits() {
-    for (width, hardware) in [(CGFloat(377), false), (424, false), (355, true), (820, false)] {
+    for (width, hardware) in [(CGFloat(431), false), (464, false), (409, true), (820, false)] {
       let row = layout(width, hardware: hardware)
       #expect(!row.scrolls)
       #expect(row.pinnedShortcuts.isEmpty)
@@ -78,16 +80,72 @@ struct KeyRowFitTests {
 
   @Test(
     "where it scrolls the middle shows as many whole keys as the width leaves",
-    arguments: [(343, false, 6), (344, false, 7), (376, false, 7), (321, true, 6), (322, true, 7), (354, true, 7)]
+    arguments: [(397, false, 6), (398, false, 7), (430, false, 7), (375, true, 6), (376, true, 7), (408, true, 7)]
   )
   func shownAtWidth(width: Int, hardware: Bool, whole: Int) {
     #expect(layout(CGFloat(width), hardware: hardware).whole == whole)
   }
 
-  // An iPhone's cards, Actions alone on the left, laid out where the row may take two lines or not.
+  @Test("where every key fits the seven keys spread over the eight cells' room, so no gap stands before More")
+  func noGapBeforeMore() {
+    let row = layout(820, hardware: false)
+    #expect(row.pageCell(swapped: false) * 7 == row.cell * 8)
+    #expect(row.pageCell(swapped: true) == row.cell)
+  }
+
+  @Test(
+    "a scrolling row's page with fewer keys than its room spreads them over it, and one that scrolls keeps the cell"
+  )
+  func noGapWhereItScrolls() {
+    var choice = KeyRowChoice()
+    choice.arrangement = KeyRowArrangement(
+      left: [],
+      middle: [.escape, .tab, .command, .paste, .control],
+      more: KeyRowCatalog.standard.more,
+      arrows: true
+    )
+    let mine = KeyRowFit.layout(
+      width: 374,
+      key: KeyRowLayout.key,
+      cards: KeyRowCapPresenter.cards(choice, hardwareKeyboard: false)
+    )
+    #expect(mine.scrolls && mine.whole == 6)
+    #expect(mine.pageCell(swapped: false) * 5 == mine.cell * 6)
+    #expect(mine.pageCell(swapped: true) == mine.cell)
+    #expect(!mine.showsShortcuts)
+    choice.arrangement = KeyRowArrangement(
+      left: [],
+      middle: KeyRowCatalog.standard.middle,
+      more: [.home, .end, .pageUp, .pageDown],
+      arrows: true
+    )
+    let favorites = KeyRowFit.layout(
+      width: 374,
+      key: KeyRowLayout.key,
+      cards: KeyRowCapPresenter.cards(choice, hardwareKeyboard: false)
+    )
+    #expect(favorites.scrolls && favorites.whole == 6 && favorites.showsShortcuts)
+    #expect(favorites.pageCell(swapped: true) * 5 == favorites.cell * 6)
+  }
+
+  @Test("a middle of few keys spreads them no further than half again a cell, so they stay one group")
+  func fewKeysStayTogether() {
+    var choice = KeyRowChoice()
+    choice.arrangement = KeyRowArrangement(
+      left: [],
+      middle: [.escape, .tab],
+      more: [.home, .end, .pageUp],
+      arrows: true
+    )
+    let cards = KeyRowCapPresenter.cards(choice, hardwareKeyboard: false)
+    let row = KeyRowFit.layout(width: 820, key: KeyRowLayout.key, cards: cards)
+    #expect(row.slots == 4)
+    #expect(row.pageCell(swapped: false) == row.cell * KeyRowLayout.spreadMost)
+  }
+
+  // The standard row laid out where it may take two lines or not.
   private func phone(_ width: CGFloat, key: CGFloat = KeyRowLayout.key, stacks: Bool = false) -> KeyRowFit.Layout {
-    let cards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPhone)
-    return KeyRowFit.layout(width: width, key: key, cards: cards, stacks: stacks)
+    KeyRowFit.layout(width: width, key: key, cards: cards(hardware: false), stacks: stacks)
   }
 
   @Test(

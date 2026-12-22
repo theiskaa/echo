@@ -100,7 +100,8 @@ struct MobilePictureStateTests {
     )
     #expect(!state.marksPad)
     state.lesson = nil
-    state.watching = WatchingBarState(note: "", take: "", cards: KeyRowCards(left: [], middle: [], right: []))
+    let cards = KeyRowCards(left: [], middle: [], right: [])
+    state.watching = WatchingBarState(note: "", take: "", cards: cards, actions: "")
     #expect(!state.marksPad)
   }
 

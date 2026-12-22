@@ -37,29 +37,35 @@ struct KeyRowMiddle<Fixed: View>: View {
 
   // The person's page: still where every key of it shows, its keys pressed at once, and else scrolling.
   @ViewBuilder private var own: some View {
-    let keys = layout.page(swapped: false)
     if layout.showsPersonsKeys {
-      HStack(spacing: .zero) {
-        ForEach(state.caps(keys), id: \.key) { cap in
-          KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key, send: send)
-            .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      still(layout.page(swapped: false), cell: layout.pageCell(swapped: false))
+        .frame(maxWidth: .infinity, alignment: .leading)
     } else {
-      KeyRowMiddlePage(keys: keys, layout: layout, state: state, rests: true, send: send)
+      KeyRowMiddlePage(keys: layout.page(swapped: false), layout: layout, state: state, rests: true, send: send)
     }
   }
 
-  // The shortcut keys' page: the keys that scroll in the room the pinned ones leave, then the pinned ones, all on the
-  // page's one pitch.
-  private var shortcuts: some View {
-    let room = layout.shortcutsRoom
-    return HStack(spacing: .zero) {
-      KeyRowMiddlePage(keys: layout.scrollingShortcuts, layout: room, state: state, rests: false, send: send)
-        .frame(width: CGFloat(room.whole) * room.cell)
-      ForEach(state.caps(layout.pinnedShortcuts), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: room.cell, height: layout.key, send: send)
+  // The shortcut keys' page: still where every key of it shows, and else the keys that scroll in the room the pinned
+  // ones leave, then the pinned ones, all on the page's one pitch.
+  @ViewBuilder private var shortcuts: some View {
+    if layout.showsShortcuts {
+      still(layout.page(swapped: true), cell: layout.pageCell(swapped: true))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    } else {
+      let room = layout.shortcutsRoom
+      HStack(spacing: .zero) {
+        KeyRowMiddlePage(keys: layout.scrollingShortcuts, layout: room, state: state, rests: false, send: send)
+          .frame(width: CGFloat(room.whole) * room.cell)
+        still(layout.pinnedShortcuts, cell: room.cell)
+      }
+    }
+  }
+
+  // Keys that stand still side by side.
+  private func still(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
+    HStack(spacing: .zero) {
+      ForEach(state.caps(keys), id: \.key) { cap in
+        KeyRowKeyFace(cap: cap, width: cell, height: layout.key, send: send)
           .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
       }
     }

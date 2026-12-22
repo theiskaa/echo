@@ -2,12 +2,12 @@ import SwiftUI
 
 /// How the keys row stands at a width, the width deciding, never the device: three cards a gap apart, the left key's,
 /// the keys' with More fixed at its end, and the tools', the arrows and the on-screen keyboard's key (``KeyRowSide``),
-/// every key one cell wide, and a key standing alone on either side a circle as wide as the row is tall; together and
-/// centred where they fit, else across the whole width with the middle scrolling, the cells never narrower than a key's
-/// circle stands clear in. The middle takes room for the longer of its two pages, the person's keys and the shortcut
-/// keys More swaps in, so a swap moves nothing round it. Where larger text would hide
-/// two or more of the person's keys the middle stands on a line of its own over the side cards, where the row may take
-/// two. Pure.
+/// every key one cell wide but on a middle's page with room to spare (``Layout/pageCell(swapped:)``), and a key
+/// standing alone on either side a circle as wide as the row is tall; together and centred where they fit, else across
+/// the whole width with the middle scrolling, the cells never narrower than a key's circle stands clear in. The middle
+/// takes room for the longer of its two pages, the person's keys and the shortcut keys More swaps in, so a swap moves
+/// nothing round it. Where larger text would hide two or more of the person's keys the middle stands on a line of its
+/// own over the side cards, where the row may take two. Pure.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
@@ -20,7 +20,8 @@ enum KeyRowFit {
     var right: [KeyRowKey]
     /// A key's height.
     var key: CGFloat
-    /// A key's cell across, every key's the same.
+    /// A key's cell across, every key's the same but on a middle's page with room to spare
+    /// (``pageCell(swapped:)``).
     var cell: CGFloat
     /// The shortcut keys, which More swaps into the middle in place of the person's keys.
     var shortcuts: [KeyRowKey] = []
@@ -74,6 +75,24 @@ enum KeyRowFit {
     /// - Returns: The keys, in order.
     func page(swapped: Bool) -> [KeyRowKey] {
       swapped ? joined + shortcuts : middle
+    }
+
+    /// A key's cell across on a page of the middle that shows every one of its keys: a page with fewer keys than the
+    /// middle has room for spreads them over it, so no gap stands before More; a page of few keys spreads them no
+    /// further than ``KeyRowLayout/spreadMost`` times a cell, so they stay one group. A page that scrolls keeps the
+    /// row's cell.
+    ///
+    /// - Parameter swapped: Whether the shortcut keys stand in the middle.
+    /// - Returns: The cell.
+    func pageCell(swapped: Bool) -> CGFloat {
+      let count = CGFloat(max(page(swapped: swapped).count, 1))
+      let room = CGFloat(scrolls ? whole : slots)
+      return cell * min(max(room / count, 1), KeyRowLayout.spreadMost)
+    }
+
+    /// Whether every shortcut key shows, so their page never scrolls though the person's may.
+    var showsShortcuts: Bool {
+      !scrolls || page(swapped: true).count <= whole
     }
 
     /// The keys pinned at the trailing end of the shortcut keys' page, in view however the keys before them scroll:
@@ -133,8 +152,8 @@ enum KeyRowFit {
         .map { KeyRowFit.card($0.0, cell: $0.1) }
     }
 
-    /// A left key's cell across: a cell, as every key's, or, for a key standing alone there, as Actions does on an
-    /// iPhone, as wide as a key is tall, so its card is a circle as tall as the row.
+    /// A left key's cell across: a cell, as every key's, or, for a key standing alone there, as Actions does, as
+    /// wide as a key is tall, so its card is a circle as tall as the row.
     var leftCell: CGFloat {
       leftLone ? key : cell
     }

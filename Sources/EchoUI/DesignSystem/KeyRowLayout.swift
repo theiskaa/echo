@@ -4,16 +4,20 @@ import SwiftUI
 public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
-  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too.
-  /// The standard row takes eleven cells, its middle holding room for the eight shortcut keys with More at its end,
-  /// then the arrows and the Keyboard key, 410 pt across; where the room is less the cells narrow to ``cellLeast``, so
-  /// it fits whole from 377 pt. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
-  /// own, round its ``highlight``.
+  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
+  /// but on a middle's page with room to spare (``spreadMost``). The standard row takes Actions' circle and eleven
+  /// cells, its middle holding room for the eight shortcut keys with More at its end, then the arrows and the Keyboard
+  /// key with ``toolExtra`` each, 472 pt across; where the room is less the cells narrow to ``cellLeast``, so it fits
+  /// whole from 431 pt. Cells touch, so the whole cell takes the finger; the room between
+  /// keys is the cell's own, round its ``highlight``.
   static let cell: CGFloat = 36
   /// The least a key's cell narrows across, at the default text size, for one key more to show whole: 3 pt between the
   /// circles, and wider than the 31.5 pt of a key on the system's own keyboard. Six keys, More and the two tools fit so
   /// beside Actions from 365 pt across, under the 374 pt a 390 pt iPhone gives the row.
   static let cellLeast: CGFloat = 33
+  /// How many times its width a key's cell spreads at most, where the middle's page has fewer keys than it has
+  /// room for: 54 pt apart, so a few keys still read as one group.
+  static let spreadMost: CGFloat = 1.5
   /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
   /// row's most pressed, so their card stands a little apart from the keys beside it.
   static let toolExtra: CGFloat = 4

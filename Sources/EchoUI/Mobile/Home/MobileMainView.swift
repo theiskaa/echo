@@ -181,7 +181,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       if let bar = state.bar {
         MobileToolbar(
           bar: bar,
-          windowItems: state.windowItems,
+          windowItems: state.windowItems?.laidOut(slot, rail: nil),
           savingCard: state.savingCard,
           width: pageWidth,
           oneColumn: oneColumn,
@@ -256,8 +256,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .overlay(alignment: .topLeading) {
           StageRail(
             bar: bar,
-            items: state.windowItems,
-            keys: slot.row ? nil : keys,
+            items: state.windowItems?.laidOut(slot, rail: railKeys),
+            keys: railKeys,
             watching: slot.take == .rail ? state.picture?.watching : nil,
             side: stand.side,
             width: stand.rail.width,
@@ -356,6 +356,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           : AnyTransition(KeyRowEntrance(travels: !reduceMotion))
       )
     }
+  }
+
+  // The keys as the rail beside the picture has them: none while Echo's keyboard has them at the picture's foot.
+  private var railKeys: KeyRowState? {
+    slot.row ? nil : keys
   }
 
   // The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes

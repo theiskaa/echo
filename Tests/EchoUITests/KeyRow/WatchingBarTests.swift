@@ -45,7 +45,7 @@ struct WatchingBarTests {
 
   @Test("the bar is exactly as tall as the keys row at a phone's width and an iPad's, so the picture never moves")
   func heightIsTheRows() throws {
-    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", cards: cards)
+    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", cards: cards, actions: "Actions")
     let row = PreviewStates.keyRow
     for width in [phone, pad] {
       let drawnBar = try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
@@ -56,30 +56,21 @@ struct WatchingBarTests {
     }
   }
 
-  @Test("Take Control's pill fills the row's span to its trailing edge, from its leading edge or from after Actions")
+  @Test("Take Control's pill fills the row's span to its trailing edge, from after Actions")
   func pillFillsTheSpan() throws {
     let height = KeyRowFit.height(key: KeyRowLayout.key)
     for width in [phone, pad] {
       let layout = KeyRowFit.layout(width: width, key: KeyRowLayout.key, cards: cards)
       let span = layout.span(in: width)
       let edge = (width - span) / 2
-      for actions in [nil, "Actions"] {
-        let bar = WatchingBarState(note: "", take: "Take Control", cards: cards, actions: actions)
-        let filled = try filled(WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
-        let start = actions == nil ? edge : edge + height + KeyRowLayout.cardGap
-        #expect(abs(filled.lowerBound - start) <= 1)
-        #expect(abs(filled.upperBound - (width - edge)) <= 1)
-      }
+      let bar = WatchingBarState(note: "", take: "Take Control", cards: cards, actions: "Actions")
+      let filled = try filled(WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
+      #expect(abs(filled.lowerBound - (edge + height + KeyRowLayout.cardGap)) <= 1)
+      #expect(abs(filled.upperBound - (width - edge)) <= 1)
     }
   }
 
-  @Test("the bar keeps to its width however narrow, with the shortcut beside Take Control")
-  func narrowKeepsItsButton() throws {
-    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", keys: "⌘ /", cards: cards)
-    #expect(try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: 200).width <= 200)
-  }
-
-  @Test("with Actions in it the bar keeps to its width and the row's height however narrow, reconnecting or not")
+  @Test("the bar keeps to its width and the row's height however narrow, reconnecting or not")
   func actionsKeepsItsWidth() throws {
     var bar = WatchingBarState(
       note: "Your touches stay here",

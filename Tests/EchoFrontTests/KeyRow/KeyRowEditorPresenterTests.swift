@@ -22,6 +22,24 @@ struct KeyRowEditorPresenterTests {
     #expect(editor.dragHint == "Drag a key to move it. Drag it out to remove it.")
   }
 
+  @Test("Actions leads the left card, to move but never to take off or add, until the person places it elsewhere")
+  func actionsLead() throws {
+    let editor = state()
+    let lead = try #require(editor.parts[0].lead)
+    #expect(lead.key == .palette)
+    #expect(lead.spoken == "Actions, Left")
+    #expect(!lead.removable)
+    #expect(lead.places.map(\.title) == ["Move to Middle", "Move to Favorites"])
+    let others = editor.parts.dropFirst()
+    #expect(others.allSatisfy { $0.lead == nil })
+    let moved = state(KeyRowEditing.apply(.place(.palette, .middle), to: KeyRowChoice()))
+    #expect(moved.parts[0].lead == nil)
+    #expect(moved.parts[1].rows.last?.key == .palette)
+    #expect(moved.parts[1].rows.last?.removable == true)
+    let added = moved.groups.flatMap(\.rows)
+    #expect(!added.contains { $0.key == .palette })
+  }
+
   @Test("a key reads its name and its part, and can be removed")
   func rows() throws {
     let parts = state().parts
@@ -56,7 +74,7 @@ struct KeyRowEditorPresenterTests {
     let groups = state(choice).groups
     #expect(state(choice).addTitle == "Add")
     #expect(groups.map(\.title) == ["Keys", "Moving", "Function Keys", "Commands", "Mac", "Your Shortcuts"])
-    #expect(groups[0].rows.map(\.key) == [.space, .returnKey, .delete, .palette])
+    #expect(groups[0].rows.map(\.key) == [.space, .returnKey, .delete])
     #expect(groups[0].rows[0].places.map(\.title) == ["Add to Left", "Add to Middle", "Add to Favorites"])
     #expect(
       groups[3].rows.map(\.key)
