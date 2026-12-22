@@ -147,13 +147,13 @@ struct KeyRowPresenterTests {
     #expect(empty.send == KeyRowWords.insert)
     #expect(empty.sendAndReturn == KeyRowWords.insertAndReturn)
     #expect(!empty.canSend)
-    #expect(empty.modes?.canSwitch == true)
+    #expect(empty.leadsWithSwitch)
     typed.waiting = "hello"
     typed.note = .moved
     let moved = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(moved.send == KeyRowWords.insertHere)
     #expect(moved.sendAndReturn == KeyRowWords.insertHereAndReturn)
-    #expect(moved.modes?.canSwitch == false)
+    #expect(!moved.leadsWithSwitch)
   }
 
   @Test("with the keyboard down nothing offers Live or Line, and the strip shows only for what waits")
@@ -164,12 +164,11 @@ struct KeyRowPresenterTests {
     #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", sending: true, offersLine: true)?.modes == nil)
   }
 
-  @Test("spoken words waiting outside Line take the field with Discard leading, named as Line's two circles are")
+  @Test("spoken words waiting outside Line take the whole row as a line does, their two circles named as Line's are")
   func spokenWordsShareLineWords() throws {
     let words = try #require(
       KeyRowPresenter.strip(shown("and push it"), mac: "Studio", sending: true, offersLine: true)
     )
-    #expect(words.leadsWithDiscard)
     #expect(!words.leadsWithSwitch)
     #expect(words.showsField)
     #expect(words.discard == KeyRowWords.discard)
@@ -182,8 +181,17 @@ struct KeyRowPresenterTests {
     let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(line.send == words.send)
     #expect(line.sendAndReturn == words.sendAndReturn)
-    #expect(line.leadsWithSwitch)
-    #expect(!line.leadsWithDiscard)
+    #expect(!line.leadsWithSwitch)
+  }
+
+  @Test("the switch steps aside for spoken words in Live and for a word still being composed", arguments: ["hi", ""])
+  func switchStepsAside(waiting: String) throws {
+    var typed = shown(waiting, composing: waiting.isEmpty ? "한" : "")
+    typed.keyboardUp = true
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(strip.modes != nil)
+    #expect(!strip.leadsWithSwitch)
+    #expect(strip.showsField)
   }
 
   @Test("in Live with the keyboard up and nothing waiting only the switch shows, with no field")
@@ -206,7 +214,6 @@ struct KeyRowPresenterTests {
     let words = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: false))
     #expect(words.modes == nil)
     #expect(!words.line)
-    #expect(words.leadsWithDiscard)
     #expect(words.placeholder.isEmpty)
   }
 
@@ -216,7 +223,7 @@ struct KeyRowPresenterTests {
     typed.keyboardUp = true
     let live = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(live.modes?.lineOn == false)
-    #expect(live.modes?.canSwitch == true)
+    #expect(live.leadsWithSwitch)
     typed.line = true
     let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(line.modes?.lineOn == true)
@@ -230,7 +237,7 @@ struct KeyRowPresenterTests {
     typed.keyboardUp = true
     let held = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: false))
     #expect(held.line)
-    #expect(held.modes?.canSwitch == false)
+    #expect(!held.leadsWithSwitch)
     #expect(held.canSend)
     #expect(!typed.leavesLine)
     typed.waiting = ""

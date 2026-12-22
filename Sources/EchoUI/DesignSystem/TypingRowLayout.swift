@@ -1,19 +1,21 @@
 import SwiftUI
 
-/// The typing row's sizes, the way Messages types: Live · Line leading, then a field whose last line every piece of the
-/// row is centred on. The switch and the field's single line are one height, the switch's own, and the field's two
-/// circles stand inside it as the switch's segments stand inside the switch, so the switch's words, the field's words
-/// and the circles' glyphs share one centre line; as the field grows upward, everything stays on its last line. Pure.
+/// The typing row's sizes, the way Messages types: Live · Line leading while nothing is written, then a field whose
+/// last line every piece in it is centred on. The switch and the field's single line are one height, the switch's own,
+/// and the field's two circles stand inside it as the switch's segments stand inside the switch, so the switch's words,
+/// the field's words and the circles' glyphs share one centre line; as the field grows upward, Discard and the circles
+/// stay on its last line. Pure.
 enum TypingRowLayout {
   /// The widest the row stands with no keys row under it, centred in its room, so on a wide one its words and its
   /// buttons stay near each other rather than at the room's two ends. Over the keys row it takes the row's span.
   static let column: CGFloat = 600
-  /// Between the row's pieces: the switch or Discard and the field, the words and the circles, and the two circles;
+  /// Between the row's pieces: the switch and the field, Discard, the words and the circles, and the two circles;
   /// the gap between the keys row's cards, and between the row and the keys row.
   static let gap = KeyRowLayout.cardGap
   /// Inside the field round its circles, as inside the switch round its segments.
   static let inset = Spacing.xxs
-  /// Where the field's words start, as far in as a segment's words stand in the switch.
+  /// Where the field's placeholder starts, and its words but for Discard before them, as far in as a segment's words
+  /// stand in the switch.
   static let textInset = inset + Spacing.m
   /// The most lines the field grows to; past them it shows the last ones, the end in sight.
   static let mostLines = 4

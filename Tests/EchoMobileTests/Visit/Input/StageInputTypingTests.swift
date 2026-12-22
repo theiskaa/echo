@@ -367,6 +367,20 @@ struct StageInputTypingTests {
     #expect(sent.all.count == before)
   }
 
+  @Test("the second of two quick taps on Discard never turns Line off, and a later one does")
+  func doubledDiscardKeepsLine() {
+    let clock = ManualClock()
+    let (input, _) = StageInput.controlling(clock: clock)
+    #expect(input.choose(line: true))
+    draft(input, "git push")
+    input.clearTyped()
+    #expect(!input.choose(line: false))
+    #expect(input.line)
+    clock.advance(by: HeldText.settling)
+    #expect(input.choose(line: false))
+    #expect(!input.line)
+  }
+
   @Test("what is still being dictated never goes into a line that came back, and dictating anew does")
   func dictationLeavesLineAlone() {
     let (input, _) = StageInput.controlling()

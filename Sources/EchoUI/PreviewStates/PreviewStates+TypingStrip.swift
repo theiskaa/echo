@@ -5,16 +5,14 @@
     static var typingStrips: [TypingStripState] {
       [
         stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts,
-        stripAttemptEdited,
-        stripLive,
-        stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
+        stripAttemptEdited, stripLive, stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
       ]
     }
 
     /// Live typing with the keyboard up and nothing waiting: only the choice of Live or Line shows.
     static var stripLive: TypingStripState {
       var strip = strip("", composing: "", note: nil, canSend: false)
-      strip.modes = modes(line: false, canSwitch: true)
+      strip.modes = modes(line: false)
       return strip
     }
 
@@ -38,7 +36,7 @@
 
     private static func line(_ words: String) -> TypingStripState {
       var strip = strip(words, composing: "", note: nil, canSend: true)
-      strip.modes = modes(line: true, canSwitch: false)
+      strip.modes = modes(line: true)
       strip.placeholder = "Line for Studio"
       strip.caret = words.count
       return strip
@@ -49,13 +47,13 @@
       var strip = stripLine
       strip.waiting = ""
       strip.canSend = false
-      strip.modes = modes(line: true, canSwitch: true)
+      strip.modes = modes(line: true)
       strip.caret = .zero
       return strip
     }
 
-    private static func modes(line: Bool, canSwitch: Bool) -> TypingStripModes {
-      TypingStripModes(label: "Typing", live: "Live", line: "Line", lineOn: line, canSwitch: canSwitch)
+    private static func modes(line: Bool) -> TypingStripModes {
+      TypingStripModes(label: "Typing", live: "Live", line: "Line", lineOn: line)
     }
 
     /// Dictation waiting.
@@ -66,7 +64,7 @@
     /// An input method composing a word in the middle of a line, the caret at the composition's end.
     static var stripComposing: TypingStripState {
       var strip = strip("今日は", composing: "てんき", after: "です", note: nil, canSend: false)
-      strip.modes = modes(line: true, canSwitch: false)
+      strip.modes = modes(line: true)
       strip.caret = "今日はてんき".count
       return strip
     }

@@ -29,8 +29,9 @@ nonisolated struct HeldText {
   /// a second after the link went quiet. A starting value, not measured.
   static let late = Duration.seconds(2)
 
-  /// How long after a line comes back to the field by itself Insert and Discard do nothing, as a tap then is the second
-  /// of a quick two meant for the line before it. A starting value, not measured.
+  /// How long after a line comes back to the field by itself Insert and Discard do nothing, and after a Discard Live
+  /// and Line, as a tap then is the second of a quick two meant for what stood there before. A starting value, not
+  /// measured.
   static let settling = Duration.milliseconds(500)
 
   /// Whether the picture is paused.
@@ -49,6 +50,8 @@ nonisolated struct HeldText {
   private var editing: Attempt?
   // When a line last came back to the field by itself.
   private var cameBack: Duration?
+  // When Discard last emptied the field.
+  private var discarded: Duration?
   // What the strip sent, with when, as long as a pause could still make it uncertain.
   private var sent: [(attempt: Attempt, at: Duration)] = []
 
@@ -92,6 +95,18 @@ nonisolated struct HeldText {
   mutating func cleared() {
     moved = false
     editing = nil
+  }
+
+  /// Discard emptied the field at `time`, as ``cleared()``.
+  mutating func discarded(at time: Duration) {
+    discarded = time
+    cleared()
+  }
+
+  /// Whether a tap on Live or Line at `time` may be the second of a quick two on Discard, in whose place the choice
+  /// comes back, so it must not change it.
+  func isDoubledChoice(at time: Duration) -> Bool {
+    discarded.map { time - $0 < Self.settling } ?? false
   }
 
   /// What the field holds makes way for a line that is brought back: one written here waits its turn, and one that may

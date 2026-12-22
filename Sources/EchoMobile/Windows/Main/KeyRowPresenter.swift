@@ -61,9 +61,9 @@ nonisolated enum KeyRowPresenter {
   /// reach, apart, to edit again or discard. Its two circles are
   /// Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, all of it is hidden and
-  /// nothing sends. Live · Line leads it while the keyboard is up only with Line Typing on, or while Line still holds
-  /// a line written before it was turned off, which goes or is discarded first; otherwise typing is Live and the row
-  /// shows only for what waits or what it says.
+  /// nothing sends. Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is
+  /// written; a line written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is
+  /// Live and the row shows only for what waits or what it says.
   ///
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
@@ -105,8 +105,7 @@ nonisolated enum KeyRowPresenter {
       label: KeyRowWords.typingMode,
       live: KeyRowWords.live,
       line: KeyRowWords.line,
-      lineOn: typed.line,
-      canSwitch: !typed.drafts
+      lineOn: typed.line
     )
     let waiting = typed.beforeComposing + typed.composing + typed.afterComposing
     return TypingStripState(

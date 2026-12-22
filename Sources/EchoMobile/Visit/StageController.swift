@@ -444,8 +444,7 @@ final class StageController {
     case .discardAttempt(let index):
       pane.input.discardAttempt(index)
     case .line(let line):
-      pane.input.line = line
-      if let shown = visit.shown {
+      if pane.input.choose(line: line), let shown = visit.shown {
         if line {
           preferences.lines.insert(shown.choiceID)
         } else {

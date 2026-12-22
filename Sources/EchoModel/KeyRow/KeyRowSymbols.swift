@@ -55,8 +55,10 @@ public enum KeyRowSymbols {
   package static let insert = "arrow.up"
   /// Insert and Return, the typing row's ↩ circle.
   package static let insertAndReturn = "arrow.turn.down.left"
-  /// Discard, leading the typing row while words wait outside Line.
+  /// Discard on a line kept apart over the typing field.
   package static let discard = "xmark"
+  /// Discard at the start of the typing field.
+  package static let clear = "xmark.circle.fill"
   /// The soft keyboard, put away.
   public static let hideKeyboard = "keyboard.chevron.compact.down"
   /// Switch Apps.

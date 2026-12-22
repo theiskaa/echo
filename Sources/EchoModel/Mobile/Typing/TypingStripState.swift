@@ -1,6 +1,6 @@
-/// The typing row over the keys row while this device holds typed text, or the keyboard is up: Live · Line, or Discard
-/// for words waiting outside Line, then the field with what waits, an input method's composition after it and the
-/// caret, and Insert and Insert and Return as two circles in the field; above it, the sends that may not have reached
+/// The typing row over the keys row while this device holds typed text, or the keyboard is up: Live · Line
+/// while nothing is written, then the field with Discard, what waits, an input method's composition after it and the
+/// caret, and Insert and Insert and Return as two circles; above it, the sends that may not have reached
 /// the Mac and the note.
 public struct TypingStripState: Equatable, Sendable {
   /// The text waiting to be sent, or of it, the part before an input method's composition.
@@ -44,14 +44,10 @@ public struct TypingStripState: Equatable, Sendable {
     line || hasText
   }
 
-  /// Whether Live · Line leads the row: while the keyboard is up, in Line, or in Live with nothing waiting.
+  /// Whether Live · Line leads the row: while the keyboard is up and nothing is written, as it can't change under
+  /// words.
   public var leadsWithSwitch: Bool {
-    modes != nil && (line || !hasText)
-  }
-
-  /// Whether Discard leads the row in the switch's place: text waits outside Line, as spoken words do.
-  public var leadsWithDiscard: Bool {
-    !line && hasText
+    modes != nil && !hasText
   }
 
   /// Whether the row shows: a field or the switch. A note alone shows without it.

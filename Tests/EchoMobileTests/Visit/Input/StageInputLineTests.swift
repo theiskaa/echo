@@ -292,10 +292,10 @@ struct StageInputLineTests {
     #expect(messages.allSatisfy { $0 == .letGo(LetGo()) })
     #expect(input.typed.waiting == "deploy")
     let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
-    #expect(strip.modes?.canSwitch == false)
+    #expect(!strip.leadsWithSwitch)
     input.clearTyped()
     let empty = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
-    #expect(empty.modes?.canSwitch == true)
+    #expect(empty.leadsWithSwitch)
   }
 
   @Test("Live is as before: each key goes as it is typed, and the strip offers Line while the keyboard is up")

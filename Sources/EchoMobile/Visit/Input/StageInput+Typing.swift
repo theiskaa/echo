@@ -166,9 +166,21 @@ extension StageInput {
       return
     }
     buffer.clear()
-    hold.cleared()
+    hold.discarded(at: elapsed())
     bringNext()
     tellTyped()
+  }
+
+  /// Live or Line picked on the strip, unless the tap was the second of a quick two on Discard.
+  ///
+  /// - Parameter line: Whether Line was picked.
+  /// - Returns: Whether it was taken, to keep for the Mac.
+  func choose(line: Bool) -> Bool {
+    guard !hold.isDoubledChoice(at: elapsed()) else {
+      return false
+    }
+    self.line = line
+    return true
   }
 
   // The field was sent or discarded: the line that waited its turn is back in it. What is still being dictated was for
