@@ -175,9 +175,14 @@ final class Preferences {
     guideMark = defaults.kept(forKey: Key.guideMark)
   }
 
-  /// Reads the person's sharing choice again, as the copy of Echo an update replaced may have left it since launch.
-  func readSharingAgain() {
+  /// Reads the person's sharing choice and the lists again, as the copy of Echo an update replaced may have left them
+  /// since launch.
+  func readAgain() {
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
+    if let kept = defaults.stringArray(forKey: Key.paletteRecents) {
+      paletteRecents = PaletteRecents.read(kept)
+    }
+    shared.readListsAgain()
   }
 
   /// Keeps `on` as the person's sharing choice for the copy of Echo that opens next: what an install undone after a

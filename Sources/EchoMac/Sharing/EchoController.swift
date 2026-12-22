@@ -255,9 +255,12 @@ final class EchoController {
       failure = nil
       forgetOpened(id)
     case .keepLook(let look, let id):
+      // As an update hands over two copies run, each with its window up, and the other may have changed the lists.
+      preferences.shared.readListsAgain()
       preferences.looks.keep(look, for: id)
     case .keepThisMacLook(let look):
       let was = name
+      preferences.shared.readListsAgain()
       preferences.looks.thisDevice = look
       if name != was {
         // The name read as the call is made, so of two quick renames the last always wins.
