@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 
 /// The note on the shared Mac when a click the other Mac sent through Echo lands on one of Echo's own windows, which
