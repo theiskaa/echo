@@ -152,21 +152,26 @@ nonisolated enum KeyRowWords {
     )
   }
 
-  static func mayNotHaveReached(_ name: String, returned: Bool) -> String {
-    returned
-      ? String(
-        localized: "May not have reached \(name). Return was asked for too.",
-        comment: "Typing strip: under text sent just before the picture paused, with Return; the name is the Mac's"
-      )
-      : String(
-        localized: "May not have reached \(name).",
-        comment: "Typing strip: under text sent just before the picture paused; the name is the Mac's"
-      )
+  static func mayNotHaveReached(_ name: String) -> String {
+    String(
+      localized: "May not have reached \(name)",
+      comment: "Typing strip: over the lines sent just before the picture paused; the name is the Mac's"
+    )
   }
 
-  static let edit = String(
-    localized: "Edit",
-    comment: "Typing strip: brings text that may not have reached the Mac back to send again, without its Return"
+  static let returnAskedFor = String(
+    localized: "Return was asked for too.",
+    comment: "Typing strip, VoiceOver: after a line that may not have reached the Mac, where a ↩ shows it"
+  )
+
+  static let bringsBack = String(
+    localized: "Brings it back to edit.",
+    comment: "Typing strip, VoiceOver: what a tap on a line that may not have reached the Mac does"
+  )
+
+  static let comesBackNext = String(
+    localized: "Comes back next",
+    comment: "Typing strip: over the line that was being written, while one that may not have arrived is edited first"
   )
 
   static let discard = String(

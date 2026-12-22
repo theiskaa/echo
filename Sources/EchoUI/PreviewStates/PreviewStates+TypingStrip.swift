@@ -4,7 +4,9 @@
     /// line break that can't go until it is removed, Live, and Line empty, with a line and with a long one.
     static var typingStrips: [TypingStripState] {
       [
-        stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts, stripLive,
+        stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts,
+        stripAttemptEdited,
+        stripLive,
         stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
       ]
     }
@@ -112,12 +114,23 @@
       var strip = strip("git status", composing: "", note: nil, canSend: true)
       strip.attempts = [
         TypingStripAttempt(
+          id: 0,
           text: "git commit -m \"fix the build\"",
-          detail: "May not have reached Studio. Return was asked for too."
+          heading: "May not have reached Studio",
+          returned: "Return was asked for too."
         ),
-        TypingStripAttempt(text: "and push it", detail: "May not have reached Studio."),
+        TypingStripAttempt(id: 1, text: "and push it"),
       ]
-      strip.edit = "Edit"
+      return strip
+    }
+
+    /// One of them brought back to edit, the line that was being typed waiting its turn.
+    static var stripAttemptEdited: TypingStripState {
+      var strip = strip("and push it", composing: "", note: nil, canSend: true)
+      strip.attempts = [
+        TypingStripAttempt(id: 0, text: "git commit -m \"fix the build\"", heading: "May not have reached Studio"),
+        TypingStripAttempt(id: 1, text: "git status", heading: "Comes back next"),
+      ]
       return strip
     }
 

@@ -117,19 +117,31 @@ nonisolated enum KeyRowPresenter {
       send: send,
       sendAndReturn: sendAndReturn,
       canSend: typed.sends && sending,
-      attempts: typed.attempts.map { attempt in
-        TypingStripAttempt(
-          text: shown(attempt.text),
-          detail: KeyRowWords.mayNotHaveReached(mac, returned: attempt.returned)
-        )
-      },
-      edit: KeyRowWords.edit,
+      attempts: kept(typed.attempts, mac: mac),
+      bringsBack: KeyRowWords.bringsBack,
       discard: KeyRowWords.discard,
-      canEdit: typed.edits,
       modes: offers ? modes : nil,
       placeholder: line ? KeyRowWords.linePlaceholder(mac) : "",
       caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil
     )
+  }
+
+  // The lines kept apart: the sends that may not have reached the Mac, then those that wait their turn, what each part
+  // is said once over it, the one that comes back next first.
+  private static func kept(_ attempts: [HeldText.Attempt], mac: String) -> [TypingStripAttempt] {
+    [false, true].flatMap { waits in
+      let kept = attempts.indices.filter { attempts[$0].waits == waits }
+      let part = waits ? kept.reversed() : kept
+      let heading = waits ? KeyRowWords.comesBackNext : KeyRowWords.mayNotHaveReached(mac)
+      return part.map { index in
+        TypingStripAttempt(
+          id: index,
+          text: shown(attempts[index].text),
+          heading: index == part.first ? heading : nil,
+          returned: attempts[index].returned ? KeyRowWords.returnAskedFor : nil
+        )
+      }
+    }
   }
 
   // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.

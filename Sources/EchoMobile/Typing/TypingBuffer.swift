@@ -281,7 +281,7 @@ nonisolated struct TypingBuffer: Equatable {
     selection = length..<length
   }
 
-  /// Text that may not have reached the Mac comes back to wait here, ahead of what waits already.
+  /// A line kept apart comes back to wait here, where nothing waits.
   ///
   /// - Parameter string: The text.
   mutating func putBack(_ string: String) {

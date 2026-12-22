@@ -17,6 +17,9 @@ enum TypingRowLayout {
   static let textInset = inset + Spacing.m
   /// The most lines the field grows to; past them it shows the last ones, the end in sight.
   static let mostLines = 4
+  /// The most the lines kept apart over the field take before they scroll: a heading and three lines at the usual text
+  /// size, which leaves the picture in sight over a small phone's keyboard.
+  static let mostKept: CGFloat = 160
   /// The hidden ruler's words in the field (``TypingWordsLayout``): the most lines, empty, which set in the words' type
   /// measure the most the words stand tall.
   static let ruler = String(repeating: "\n", count: mostLines - 1)

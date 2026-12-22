@@ -1,13 +1,24 @@
-/// A send from the strip that may not have reached the Mac, shown apart from what is typed now.
-public struct TypingStripAttempt: Equatable, Sendable {
-  /// The text it sent, from its start, a line break or tab shown by its symbol.
+/// A line kept apart from what is typed now: a send that may not have reached the Mac, or one that waits its turn.
+public struct TypingStripAttempt: Equatable, Sendable, Identifiable {
+  /// Its place among those kept, by which it is brought back or discarded.
+  public var id: Int
+  /// Its text, from its start, a line break or tab shown by its symbol.
   public var text: String
-  /// "May not have reached Studio.", with "Return was asked for." when it was.
-  public var detail: String
+  /// "May not have reached Studio" over the first of those; nil for a line under the same words.
+  public var heading: String?
+  /// "Return was asked for too.", which VoiceOver reads for the ↩ after it; nil where none was.
+  public var returned: String?
 
-  /// Creates the attempt.
-  public init(text: String, detail: String) {
+  /// What VoiceOver reads: the text, and that Return was asked for.
+  public var spoken: String {
+    returned.map { "\(text). \($0)" } ?? text
+  }
+
+  /// Creates the line.
+  public init(id: Int, text: String, heading: String? = nil, returned: String? = nil) {
+    self.id = id
     self.text = text
-    self.detail = detail
+    self.heading = heading
+    self.returned = returned
   }
 }

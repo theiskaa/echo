@@ -88,21 +88,31 @@ struct KeyRowPresenterTests {
     #expect(paused?.canSend == false)
   }
 
-  @Test("sends that may not have reached the Mac show apart from what is typed, from their start, with their Return")
+  @Test("lines kept apart are said once: sends that may not have reached the Mac, then the lines that wait their turn")
   func attempts() {
     var typed = shown("C")
-    typed.attempts = [.init(text: "rm -rf build", returned: true), .init(text: "B", returned: false)]
+    typed.attempts = [
+      .init(text: "D", returned: false, waits: true),
+      .init(text: "rm -rf build", returned: true),
+      .init(text: "B", returned: false),
+      .init(text: "E", returned: false, waits: true),
+    ]
     let strip = KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)
     #expect(strip?.waiting == "C")
     #expect(
       strip?.attempts == [
-        TypingStripAttempt(text: "rm -rf build", detail: "May not have reached Studio. Return was asked for too."),
-        TypingStripAttempt(text: "B", detail: "May not have reached Studio."),
+        TypingStripAttempt(
+          id: 1,
+          text: "rm -rf build",
+          heading: "May not have reached Studio",
+          returned: "Return was asked for too."
+        ),
+        TypingStripAttempt(id: 2, text: "B"),
+        TypingStripAttempt(id: 3, text: "E", heading: "Comes back next"),
+        TypingStripAttempt(id: 0, text: "D"),
       ]
     )
-    #expect(strip?.canEdit == false)
     typed.waiting = ""
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)?.canEdit == true)
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)?.hasText == false)
   }
 

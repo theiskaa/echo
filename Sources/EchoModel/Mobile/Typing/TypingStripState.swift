@@ -17,14 +17,12 @@ public struct TypingStripState: Equatable, Sendable {
   public var sendAndReturn: String
   /// Whether Insert and Insert and Return send now: text waits and the picture isn't paused.
   public var canSend: Bool
-  /// The sends that may not have reached the Mac, oldest first, each to look at, edit again or discard.
+  /// The sends that may not have reached the Mac, then the lines that wait their turn, each to bring back or discard.
   public var attempts: [TypingStripAttempt]
-  /// "Edit", which brings an attempt's text back to send again, without its Return.
-  public var edit: String
+  /// "Brings it back to edit.", what VoiceOver says a tap on one of those does.
+  public var bringsBack: String
   /// "Discard", which lets an attempt go, or what waits in the field, sent nowhere.
   public var discard: String
-  /// Whether Edit brings an attempt back now: nothing else is typed.
-  public var canEdit: Bool
   /// Live or Line, while the keyboard is up; nil while it isn't.
   public var modes: TypingStripModes?
   /// What the line says while nothing is written in it, as "Line for Studio"; empty outside Line.
@@ -76,9 +74,8 @@ public struct TypingStripState: Equatable, Sendable {
     sendAndReturn: String,
     canSend: Bool,
     attempts: [TypingStripAttempt] = [],
-    edit: String = "",
+    bringsBack: String = "",
     discard: String = "",
-    canEdit: Bool = false,
     modes: TypingStripModes? = nil,
     placeholder: String = "",
     caret: Int? = nil
@@ -91,9 +88,8 @@ public struct TypingStripState: Equatable, Sendable {
     self.sendAndReturn = sendAndReturn
     self.canSend = canSend
     self.attempts = attempts
-    self.edit = edit
+    self.bringsBack = bringsBack
     self.discard = discard
-    self.canEdit = canEdit
     self.modes = modes
     self.placeholder = placeholder
     self.caret = caret

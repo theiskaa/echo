@@ -1,5 +1,6 @@
 import EchoFront
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoWire
@@ -304,7 +305,7 @@ struct StageInputTypingTests {
     #expect(input.typed.attempts == [.init(text: "A", returned: true), .init(text: "B", returned: false)])
   }
 
-  @Test("an uncertain send comes back to edit only into an empty draft, without its Return, to send deliberately once")
+  @Test("an uncertain send comes back to edit without its Return, and what was written waits, back once it is sent")
   func editAttempt() throws {
     let (input, sent) = StageInput.controlling()
     draft(input, "A")
@@ -313,15 +314,85 @@ struct StageInputTypingTests {
     input.draw(paused)
     input.draw(.studio(.controlling))
     input.editAttempt(0)
-    #expect(input.typed.waiting == "C")
-    input.clearTyped()
-    input.editAttempt(0)
     #expect(input.typed.waiting == "A")
-    #expect(input.typed.attempts.isEmpty)
+    #expect(input.typed.attempts == [.init(text: "C", returned: false, waits: true)])
     #expect(input.typed.note == .moved)
     let before = sent.all.count
     input.sendTyped(returning: false)
     #expect(try Array(sent.all.dropFirst(before)) == [text("A")])
+    #expect(input.typed.waiting == "C")
+    #expect(input.typed.attempts.isEmpty)
+    #expect(input.typed.note == .moved)
+  }
+
+  @Test("a line brought back that makes way for another keeps its place among the uncertain, with its Return")
+  func uncertainStaysUncertain() {
+    let (input, _) = StageInput.controlling()
+    draft(input, "A")
+    input.sendTyped(returning: true)
+    draft(input, "C")
+    input.draw(paused)
+    input.editAttempt(0)
+    input.editAttempt(0)
+    #expect(input.typed.waiting == "C")
+    #expect(input.typed.attempts == [.init(text: "A", returned: true)])
+  }
+
+  @Test("lines that wait come back the last first, and the second of two quick taps never reaches the one come back")
+  func waitingLinesComeBack() {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.controlling(clock: clock)
+    draft(input, "A")
+    input.sendTyped(returning: false)
+    draft(input, "B")
+    input.sendTyped(returning: false)
+    draft(input, "C")
+    input.draw(paused)
+    input.editAttempt(0)
+    input.typeDelete()
+    draft(input, "D")
+    input.editAttempt(0)
+    #expect(input.typed.waiting == "B")
+    let before = sent.all.count
+    input.clearTyped()
+    input.clearTyped()
+    #expect(input.typed.waiting == "D")
+    clock.advance(by: HeldText.settling)
+    input.clearTyped()
+    #expect(input.typed.waiting == "C")
+    clock.advance(by: HeldText.settling)
+    input.clearTyped()
+    #expect(!input.typed.drafts)
+    #expect(input.typed.attempts.isEmpty)
+    #expect(sent.all.count == before)
+  }
+
+  @Test("what is still being dictated never goes into a line that came back, and dictating anew does")
+  func dictationLeavesLineAlone() {
+    let (input, _) = StageInput.controlling()
+    draft(input, "A")
+    input.sendTyped(returning: false)
+    input.draw(paused)
+    input.dictating(true)
+    input.type("hello")
+    input.editAttempt(0)
+    input.type(" world")
+    #expect(input.typed.waiting == "A")
+    input.dictating(false)
+    draft(input, " B")
+    #expect(input.typed.waiting == "A B")
+  }
+
+  @Test("no line comes back into a password field")
+  func passwordFieldTakesNoLine() {
+    let (input, _) = StageInput.controlling()
+    draft(input, "A")
+    input.sendTyped(returning: false)
+    input.draw(paused)
+    input.secret = true
+    input.editAttempt(0)
+    #expect(!input.typed.drafts)
+    #expect(input.typed.attempts.count == 1)
   }
 
   @Test("a discarded uncertain send is gone, and the visit ending leaves none")

@@ -427,8 +427,8 @@ final class StageController {
     pane.input.feel(event)
   }
 
-  /// What the person does on the typing row: Insert, Insert and Return, Discard, Edit or Discard on a send that may
-  /// not have reached the Mac, or Live or Line, kept for the visit's Mac.
+  /// What the person does on the typing row: Insert, Insert and Return, Discard, a tap or Discard on a line kept
+  /// apart, or Live or Line, kept for the visit's Mac.
   ///
   /// - Parameter event: What they did.
   func strip(_ event: TypingStripEvent) {

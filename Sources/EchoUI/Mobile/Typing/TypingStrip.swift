@@ -6,15 +6,17 @@ import SwiftUI
 /// outside Line, as spoken ones, take the same field with Discard in the switch's place; in Live with nothing waiting
 /// only the switch shows. The switch, Discard and the field's single line are one height, so every piece shares one
 /// centre line, and as the field grows upward they stay on its last line (``TypingRowLayout``). Above the row, on
-/// glass, each send that may not have reached the Mac, from its start, with what it asked for, Edit and Discard, and
-/// the note. It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as
-/// one column (``KeyRow``); with no keys row under it, its room's width up to a column.
+/// glass, the sends that may not have reached the Mac, said once over them, each whole with the ↩ it went with, which a
+/// tap brings back to edit, and Discard; under them the line that comes back after one; and the note. It is as wide as
+/// it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column (``KeyRow``);
+/// with no keys row under it, its room's width up to a column.
 struct TypingStrip: View {
   let state: TypingStripState
   let send: (TypingStripEvent) -> Void
-  @Environment(\.dynamicTypeSize) private var textSize
   // A line of the field's words' height at the person's text size, as measured.
   @State private var text: CGFloat = 0
+  // The lines kept apart's height, as they last laid out.
+  @State private var attemptsHeight: CGFloat = 0
 
   var body: some View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
@@ -85,17 +87,18 @@ struct TypingStrip: View {
     }
   }
 
-  // The sends that may not have reached the Mac, then the note, on glass above the row.
+  // The lines kept apart, then the note, on glass above the row.
   private var notes: some View {
-    VStack(alignment: .leading, spacing: Spacing.s) {
-      ForEach(Array(state.attempts.enumerated()), id: \.offset) { index, attempt in
-        attemptLine(attempt, at: index)
+    VStack(alignment: .leading, spacing: .zero) {
+      if !state.attempts.isEmpty {
+        attempts
       }
       if let note = state.note {
         Text(note)
           .font(Typography.caption)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
+          .padding(.vertical, Spacing.xxs)
       }
     }
     .padding(KeyRowLayout.stripPadding)
@@ -103,32 +106,76 @@ struct TypingStrip: View {
     .glassCard(radius: KeyRowLayout.stripCorner)
   }
 
-  // A send that may not have reached the Mac: its text from the start, so its first line reads whole, then Edit and
-  // Discard.
-  private func attemptLine(_ attempt: TypingStripAttempt, at index: Int) -> some View {
-    HStack(spacing: Spacing.s) {
-      VStack(alignment: .leading, spacing: Spacing.xxs) {
-        Text(attempt.text)
-          .font(Typography.body)
-          .lineLimit(lines)
-          .truncationMode(.tail)
-        Text(attempt.detail)
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
+  // The lines kept apart, no taller than the room over a phone's keyboard, where they scroll.
+  private var attempts: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .zero) {
+        ForEach(state.attempts) { attempt in
+          if attempt.heading == nil {
+            Divider()
+              .padding(.trailing, Spacing.s)
+          }
+          attemptLine(attempt)
+        }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .accessibilityElement(children: .combine)
-      Button(state.edit) { send(.editAttempt(index)) }
-        .buttonStyle(.capsule(.quiet, .small))
-        .disabled(!state.canEdit)
-      Button(state.discard) { send(.discardAttempt(index)) }
-        .buttonStyle(.capsule(.quiet, .small))
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.size.height
+      } action: { height in
+        attemptsHeight = height
+      }
     }
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(height: min(attemptsHeight, TypingRowLayout.mostKept))
   }
 
-  private var lines: Int {
-    textSize.isAccessibilitySize ? 2 : 1
+  // A line kept apart: what its part is, once over the first; its text, whole, which a tap brings back to edit; the ↩
+  // it was sent with; and Discard.
+  private func attemptLine(_ attempt: TypingStripAttempt) -> some View {
+    VStack(alignment: .leading, spacing: .zero) {
+      if let heading = attempt.heading {
+        Text(heading)
+          .font(Typography.keysGroupTitle)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, Spacing.s)
+          .accessibilityAddTraits(.isHeader)
+      }
+      HStack(spacing: Spacing.s) {
+        Button {
+          send(.editAttempt(attempt.id))
+        } label: {
+          HStack(spacing: Spacing.s) {
+            Text(attempt.text)
+              .font(Typography.body)
+              .multilineTextAlignment(.leading)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            if attempt.returned != nil {
+              Image(systemName: KeyRowSymbols.insertAndReturn)
+                .font(Typography.small)
+                .foregroundStyle(.secondary)
+            }
+          }
+          .padding(.vertical, Spacing.s)
+          .frame(minHeight: ControlLayout.largeButton)
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(attempt.spoken)
+        .accessibilityHint(state.bringsBack)
+        Button {
+          send(.discardAttempt(attempt.id))
+        } label: {
+          Image(systemName: KeyRowSymbols.discard)
+            .font(Typography.small.weight(.medium))
+            .foregroundStyle(.secondary)
+            .frame(width: ControlLayout.largeButton, height: ControlLayout.largeButton)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(state.discard)
+      }
+    }
   }
 }
 

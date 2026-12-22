@@ -11,7 +11,7 @@ nonisolated struct TypingShown: Equatable {
   var note: HeldText.Note?
   /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
   var secret = false
-  /// The sends that may not have reached the Mac, oldest first.
+  /// The sends that may not have reached the Mac and the lines that wait their turn, each as it came.
   var attempts: [HeldText.Attempt] = []
   /// Whether the person writes a line here, in Line.
   var line = false
@@ -73,11 +73,6 @@ nonisolated struct TypingShown: Equatable {
   /// Whether Line can be left now, as Live · Line's switch can: Line is on and nothing typed waits in it.
   var leavesLine: Bool {
     line && !drafts
-  }
-
-  /// Whether an uncertain send's text can come back to edit: nothing else waits, and no password field takes it.
-  var edits: Bool {
-    !drafts && !secret
   }
 
   /// Whether Send sends now: text waits that goes whole, no word is still being chosen in it, the picture isn't

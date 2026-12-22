@@ -133,19 +133,20 @@ extension StageInput {
   ///
   /// - Parameter returning: Whether Return follows it.
   func sendTyped(returning: Bool) {
-    guard controlling, TypingShown(buffer, hold).sends else {
+    guard controlling, TypingShown(buffer, hold).sends, !hold.isDoubled(at: elapsed()) else {
       return
     }
     let text = buffer.take()
     hold.sent(text, returned: returning, at: elapsed())
     if buffer.unsent.isEmpty {
-      hold.moved = false
+      hold.cleared()
     }
     plainly(deletes: 0, returning ? text + "\n" : text)
     haptics.feel(.lineSent)
     if returning || line {
       _ = buffer.forgetTail()
     }
+    bringNext()
     tellTyped()
   }
 
@@ -161,9 +162,23 @@ extension StageInput {
 
   /// The strip's Clear: what waits goes, sent nowhere.
   func clearTyped() {
+    guard !hold.isDoubled(at: elapsed()) else {
+      return
+    }
     buffer.clear()
     hold.cleared()
+    bringNext()
     tellTyped()
+  }
+
+  // The field was sent or discarded: the line that waited its turn is back in it. What is still being dictated was for
+  // the one before, and never goes into it.
+  private func bringNext() {
+    guard buffer.unsent.isEmpty, !secret, let next = hold.bringNext(at: elapsed()) else {
+      return
+    }
+    buffer.putBack(next.text)
+    dropsDictation = hold.dictating
   }
 
   /// The tail empties, as the Mac's caret may have moved, and the keyboard is told.
@@ -189,7 +204,7 @@ extension StageInput {
     tellTyped()
   }
 
-  /// An uncertain send is let go, sent nowhere.
+  /// An uncertain send, or a line that waits its turn, is let go, sent nowhere.
   ///
   /// - Parameter index: Which, oldest first.
   func discardAttempt(_ index: Int) {
@@ -197,16 +212,25 @@ extension StageInput {
     tellTyped()
   }
 
-  /// An uncertain send's text comes back to edit, without its Return, while nothing else waits and the Mac's field
-  /// isn't a password field: where it goes is checked again before it is sent.
+  /// An uncertain send's text comes back to edit, without its Return, unless the Mac's field is a password field: where
+  /// it goes is checked again before it is sent. What is being written makes way for it and waits its turn, back as
+  /// this one is sent or discarded, but not as it is deleted, when a held Delete would go on into it; a line that
+  /// waits comes back the same way.
   ///
   /// - Parameter index: Which, oldest first.
   func editAttempt(_ index: Int) {
-    guard buffer.unsent.isEmpty, !secret, let attempt = hold.dropAttempt(index) else {
+    guard !secret, hold.attempts.indices.contains(index) else {
+      return
+    }
+    if !buffer.unsent.isEmpty {
+      hold.putAside(buffer.unsent)
+      buffer.clear()
+    }
+    guard let attempt = hold.bring(index) else {
       return
     }
     buffer.putBack(attempt.text)
-    hold.moved = true
+    dropsDictation = hold.dictating
     tellTyped()
   }
 
@@ -261,7 +285,7 @@ extension StageInput {
   // strip's note goes, and what is typed next goes as typed.
   private func forgetMoveOnceEmpty() {
     if hold.moved, buffer.unsent.isEmpty, buffer.marked == nil {
-      hold.moved = false
+      hold.cleared()
     }
   }
 
