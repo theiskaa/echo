@@ -48,7 +48,8 @@ package enum KeyRowCapPresenter {
   ///   - isEnabled: Whether its keys send.
   ///   - watching: What each key but Actions says to VoiceOver as the person watches, when it is drawn quiet, waiting
   ///     for control; nil otherwise.
-  ///   - tip: The tip over it, if one shows.
+  ///   - tip: The tip over it, if one shows. The panel of the Mac's commands opens in its place, so the row has none
+  ///     while that is open.
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
   ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
@@ -96,7 +97,7 @@ package enum KeyRowCapPresenter {
       shortcuts: cards.shortcuts,
       swapped: shown.swapped,
       allKeys: shown.allKeys ? allKeys(choice) : nil,
-      tip: tip,
+      tip: shown.commands == nil ? tip : nil,
       isEnabled: isEnabled,
       middleStart: middleStart,
       nudges: nudges,

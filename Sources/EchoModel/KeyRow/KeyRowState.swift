@@ -17,7 +17,8 @@ public struct KeyRowState: Equatable, Sendable {
   public var swapped: Bool
   /// The list of every key and command while it is open from All Keys; nil while it is closed.
   public var allKeys: AllKeysState?
-  /// The tip over it, about pasting or about the middle's keys; nil while none shows.
+  /// The tip over it, about pasting or about the middle's keys; nil while none shows. Whoever makes the state leaves
+  /// it nil while ``panel`` is open: the views draw whichever it holds, and both if it holds both.
   public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
   public var isEnabled: Bool

@@ -185,6 +185,17 @@ struct KeyRowCapPresenterTests {
     #expect(state.nudges)
   }
 
+  @Test("the tip gives way while the panel of commands is open")
+  func tipGivesWay() {
+    let tip = KeyRowTip(words: "Paste again in a moment.", open: nil)
+    let closed = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, tip: tip)
+    #expect(closed.panel == nil)
+    #expect(closed.tip == tip)
+    let open = KeyRowCapPresenter.state(KeyRowDisplay(commands: [.undo]), isEnabled: true, tip: tip)
+    #expect(open.panel != nil)
+    #expect(open.tip == nil)
+  }
+
   @Test("Mission Control, App Windows and Notification Center say the gesture that does the same")
   func systemKeyHints() throws {
     let hinted = [KeyRowKey.missionControl, .appWindows, .notificationCenter]

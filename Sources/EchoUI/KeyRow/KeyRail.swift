@@ -165,8 +165,8 @@ struct KeyRail: View {
     }
   }
 
-  // The panel of the Mac's commands while it is open, else the row's tip while there is one: beside the keys' card,
-  // toward the picture, its foot on the card's.
+  // The panel of the Mac's commands and the row's tip, whichever the state holds, as its maker leaves the tip out
+  // while the panel is open (``KeyRowState/tip``): beside the keys' card, toward the picture, its foot on the card's.
   @ViewBuilder private var beside: some View {
     Group {
       if let panel = state.panel {
@@ -179,7 +179,8 @@ struct KeyRail: View {
         )
         .fixedSize()
         .transition(panelMotion)
-      } else if let tip = state.tip {
+      }
+      if let tip = state.tip {
         KeyRowTipView(tip: tip) { send(tip.action) }
           .frame(width: panelWidth / 2)
           .transition(AnyTransition(OpacityTransition()))

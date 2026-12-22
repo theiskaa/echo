@@ -72,8 +72,7 @@ struct KeyRow<Strip: View>: View {
           .overlay(alignment: .bottom) {
             VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
               Group {
-                // The panel of the Mac's commands in the tip's place while it is open, as the rail has it.
-                if let tip = state.tip, state.panel == nil {
+                if let tip = state.tip {
                   KeyRowTipView(tip: tip) { send(tip.action) }
                     .transition(AnyTransition(OpacityTransition()))
                 }
