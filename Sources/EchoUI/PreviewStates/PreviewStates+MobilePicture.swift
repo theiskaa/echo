@@ -265,7 +265,40 @@
       var chrome = mobileWatched
       chrome.showsStats = true
       chrome.statsLines = controlling.statsLines
+      chrome.padStats = padStats
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+    }
+
+    /// The same while controlling: the pad keeps the numbers alone.
+    static var mobileStatsControlled: MobileMainState {
+      variant(mobileKeys(keyRow)) {
+        $0.picture?.chrome.showsStats = true
+        $0.picture?.chrome.statsLines = controlling.statsLines
+        $0.picture?.chrome.padStats = padStats
+      }
+    }
+
+    /// The stats as the pad under Studio's picture shows them.
+    static let padStats = PadStatsState(
+      glances: [
+        .init(label: "Delay", value: "18", unit: "ms"), .init(label: "Frames", value: "60", unit: "a second"),
+        .init(label: "Data", value: "6.2", unit: "MB/s"),
+      ],
+      picture: [
+        StatsLine(label: "Slowest", value: "31 ms"), StatsLine(label: "Late", value: "0 in 5 s"),
+        StatsLine(label: "Picture", value: "2880 × 1800"), StatsLine(label: "Quality", value: "Sharp"),
+      ],
+      time: [
+        StatsLine(label: "Round trip", value: "4 ms"), StatsLine(label: "Encode", value: "6 ms"),
+        StatsLine(label: "Network", value: "5 ms"), StatsLine(label: "Decode", value: "2 ms"),
+        StatsLine(label: "Draw", value: "8 ms"),
+      ],
+      wide: []
+    )
+    /// The same while the device saves, with the data the visit has used.
+    static let padStatsSaving = variant(padStats) {
+      $0.picture.append(StatsLine(label: "This visit", value: "38 MB"))
+      $0.wide = [StatsLine(label: "Saving", value: "Low Power Mode is on")]
     }
 
     /// Studio's picture with one display, so no display menu shows.

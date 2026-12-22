@@ -106,6 +106,7 @@
       var chrome = mobileWatched
       chrome.showsStats = true
       chrome.statsLines = macSavingStats
+      chrome.padStats = padStatsSaving
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
       state.bar?.saving = savingMarks[0].state
       return state

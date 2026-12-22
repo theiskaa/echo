@@ -30,7 +30,7 @@ extension ViewerPresenter {
 
   // The sound playing's line: about the data an hour of it takes; and a debug build's, how much waits of what it aims
   // at and what it did to keep going.
-  private static func soundLines(_ watching: Watching) -> [StatsLine] {
+  static func soundLines(_ watching: Watching) -> [StatsLine] {
     guard watching.sound == .on, let profile = watching.soundProfile else {
       return []
     }

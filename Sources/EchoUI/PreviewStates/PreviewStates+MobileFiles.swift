@@ -69,15 +69,22 @@
       let stats = variant(mobileFiles(mobileBring)) {
         $0.chrome.showsStats = true
         $0.chrome.statsLines = controlling.statsLines
+        $0.chrome.padStats = padStats
       }
       let lifted = mobileFiles(transferFailed, lift: 160)
       return alone + [
         PreviewSample(name: "files-bring-stats", state: mobileFilesWindow(stats)),
+        PreviewSample(name: "files-watching-stats", state: mobileFilesWatchingStats),
         PreviewSample(name: "files-failed-lifted", state: mobileFilesWindow(lifted)),
         PreviewSample(name: "files-bring-pad", state: mobileFilesPad(mobileBring, leftHanded: false)),
         PreviewSample(name: "files-bring-pad-left", state: mobileFilesPad(mobileBring, leftHanded: true)),
         PreviewSample(name: "files-failed-pad", state: mobileFilesPad(transferFailed, leftHanded: false)),
       ]
+    }
+
+    // The files card under the stats while the person only watches.
+    private static var mobileFilesWatchingStats: MobileMainState {
+      variant(mobileStats) { $0.picture?.chrome.transfer = transferFailed }
     }
 
     // The window over `picture`, with the keys row at its foot.

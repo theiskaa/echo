@@ -103,6 +103,15 @@ package enum ViewerWords {
   static let givesBack = String(localized: "gives back", comment: "Viewer: control note, after the key")
   static let delay = String(localized: "Delay", comment: "Stats: screen there to screen here")
   static let frames = String(localized: "Frames", comment: "Stats: frames shown a second")
+  static let milliseconds = String(localized: "ms", comment: "Stats: milliseconds, small after a large number")
+  static let framesUnit = String(
+    localized: "a second",
+    comment: "Stats: frames each second, small after a large number: 60 a second"
+  )
+  static let slowest = String(
+    localized: "Slowest",
+    comment: "Stats: the delay of the slowest twentieth of the pictures, under the typical one"
+  )
   static let picture = String(localized: "Picture", comment: "Stats: the picture's size in pixels")
   static let data = String(localized: "Data", comment: "Stats: picture data a second")
   static let thisVisit = String(
@@ -632,13 +641,16 @@ package enum ViewerWords {
   private static let sharpUpTo: UInt8 = 24
   private static let clearUpTo: UInt8 = 34
 
-  static func qp(_ value: UInt8) -> String {
-    let word =
-      value <= sharpUpTo
+  static func sharpness(_ value: UInt8) -> String {
+    value <= sharpUpTo
       ? String(localized: "Sharp", comment: "Stats: picture quality")
       : value <= clearUpTo
         ? String(localized: "Clear", comment: "Stats: picture quality")
         : String(localized: "Soft", comment: "Stats: picture quality")
+  }
+
+  static func qp(_ value: UInt8) -> String {
+    let word = sharpness(value)
     return String(localized: "\(word) · \(String(value))", comment: "Stats: quality in a word, then its number")
   }
 

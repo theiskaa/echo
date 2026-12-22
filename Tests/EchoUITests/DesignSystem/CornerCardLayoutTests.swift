@@ -30,8 +30,8 @@ struct CornerCardLayoutTests {
   @Test("the pad's note stands a gap under the files card while one is there, and at its own inset otherwise")
   func padNoteUnderTheCard() {
     let under = CornerCardLayout.padInset + 60 + CornerCardLayout.noteGap
-    #expect(CornerCardLayout.padNoteTop(card: 60) == under)
-    #expect(CornerCardLayout.padNoteTop(card: nil) == TouchLayout.padNoteInset)
+    #expect(CornerCardLayout.padNoteTop(cards: 60) == under)
+    #expect(CornerCardLayout.padNoteTop(cards: nil) == TouchLayout.padNoteInset)
   }
 
   @Test("a note over the card stands a gap above its measured top, and where it stands on a Mac when it isn't measured")

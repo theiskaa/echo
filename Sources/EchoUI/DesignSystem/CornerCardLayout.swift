@@ -12,7 +12,8 @@ public enum CornerCardLayout {
   static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 8)
   /// Its distance from the bottom and trailing edges of what it stands on.
   public static let inset = Spacing.m
-  /// The least height of a pad the card stands on: its two lines at the top, clear of Take Control in the middle.
+  /// The least height of a pad the card stands on: its two lines at the top, and under them room for a finger or
+  /// the pad's words.
   static let leastPad: CGFloat = 260
   /// How tall a card of two lines stands with its buttons under them, at the text's usual size.
   static let stacked: CGFloat = 90
@@ -55,12 +56,12 @@ public enum CornerCardLayout {
     return pad.height >= leastPad
   }
 
-  /// How far in from the pad's top the pad's own note stands: under the files card while one is there.
+  /// How far in from the pad's top the pad's own note stands: under the cards there, the stats and the files card.
   ///
-  /// - Parameter card: The card's height as it was measured; nil while none is on the pad.
+  /// - Parameter cards: How tall the cards stand together, as they were measured; nil while none is on the pad.
   /// - Returns: The inset.
-  static func padNoteTop(card: CGFloat?) -> CGFloat {
-    card.map { padInset + $0 + noteGap } ?? TouchLayout.padNoteInset
+  static func padNoteTop(cards: CGFloat?) -> CGFloat {
+    cards.map { padInset + $0 + noteGap } ?? TouchLayout.padNoteInset
   }
 
   /// How far above the foot of the picture a note over the card stands: a gap over the card's top where the card is

@@ -118,6 +118,7 @@
         PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
         PreviewSample(name: "watching-actual", state: mobileActualSize),
         PreviewSample(name: "watching-stats", state: mobileStats),
+        PreviewSample(name: "controlling-stats", state: mobileStatsControlled),
         PreviewSample(name: "watching-one-display", state: mobileOneDisplay),
         PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
         PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),

@@ -165,7 +165,11 @@ extension ViewerPresenter {
   // The picture shows: its stats, who controls it and why not, and what the device saves.
   private static func live(_ state: inout ViewerChromeState, _ watching: Watching, _ facts: ChromeFacts) {
     state.hasPicture = true
-    state.statsLines = state.showsStats ? stats(watching, device: deviceLines(facts)) : []
+    if state.showsStats {
+      let device = deviceLines(facts)
+      state.statsLines = stats(watching, device: device)
+      state.padStats = padStats(watching, device: device, here: facts.here)
+    }
     state.canControl = watching.control == .allowed
     state.mode = state.canControl ? facts.mode : .watching
     state.status =

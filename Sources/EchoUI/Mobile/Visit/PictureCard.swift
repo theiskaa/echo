@@ -20,8 +20,10 @@ import SwiftUI
 /// while the person watches too, where it will once they control, so taking control or giving it back moves nothing:
 /// watching, it takes no finger and says so in its middle (``WatchedPad``), which fades as control begins, with Take
 /// Control under it in the keys row's place (``WatchingBar``). A zoom while watching moves only the picture. Watching
-/// and controlling switch as one springy move, felt once for each switch the person makes.
-/// The files card stands at the pad's top, solid and as wide as the pad, so it covers none of the picture; where no pad
+/// and controlling switch as one springy move, felt once for each switch the person makes. The stats stand at the pad's
+/// top too (``PadStatsView``), so they cover none of the picture they measure, whole while the person watches and their
+/// numbers alone while they control; where no pad has room for them, on the picture. The files card stands at the pad's
+/// top, under the stats while they show, solid and as wide as the pad, so it covers none of the picture; where no pad
 /// has room for it (``CornerCardLayout/onPad(_:lesson:)``), at the picture's foot, as on a Mac (``CornerCardCorner``),
 /// in the corner the pad's leaves free and in the room the stats and the pad's corner leave it
 /// (``CornerCardPlacement``), its words shorter where they don't fit there, with the notes, the line, the stats on its
@@ -51,6 +53,8 @@ struct PictureCard<Picture: View>: View {
   @ViewBuilder let picture: Picture
   // The files card's height as it last showed, which the notes over it rise above and the pad's stand under.
   @State private var cardHeight: CGFloat = .zero
+  // The stats card's height on the pad as it last showed, which what else the pad holds stands under.
+  @State private var padStatsHeight: CGFloat = .zero
   // Where the stats stand on the picture, while they show, which the files card stands clear of.
   @State private var statsFrame: CGRect?
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -61,68 +65,77 @@ struct PictureCard<Picture: View>: View {
       let frame = split.picture
       let deck = DeckRule.drawn(split.pad, picture: lifted(frame), in: room.size, watched: slot?.watchedPad)
       let padOnPicture = padOnPicture(in: room.size, deck: split.pad)
-      // The pad under the picture where the room is a trackpad, and whether the files card stands on it.
+      // The pad under the picture where the room is a trackpad, and whether the files card and the stats stand on it.
       let pad = state?.trackpadRoom == true ? deck : nil
       let filesOnPad = CornerCardLayout.onPad(pad, lesson: state?.lesson != nil, at: typeSize)
-      card(in: frame, room: room.size, padOnPicture: padOnPicture, filesOnPad: filesOnPad)
-        .background(alignment: .topLeading) {
-          if let pad {
-            onPad(pad, in: room.size) {
-              TrackpadSurface(places: padPlaces)
-            }
+      let padStats = PadStatsLayout.onPad(pad, lesson: state?.lesson != nil) ? state?.chrome.padStats : nil
+      let padCards = PadStatsLayout.cards(
+        stats: padStats == nil ? nil : padStatsHeight,
+        files: filesOnPad && state?.chrome.transfer != nil ? cardHeight : nil
+      )
+      card(
+        in: frame,
+        room: room.size,
+        padOnPicture: padOnPicture,
+        filesOnPad: filesOnPad,
+        statsOnPad: padStats != nil
+      )
+      .background(alignment: .topLeading) {
+        if let pad {
+          onPad(pad, in: room.size) {
+            TrackpadSurface(places: padPlaces)
+          }
+          .transition(.opacity)
+        }
+      }
+      .overlay(alignment: .topLeading) {
+        if let pad {
+          onPad(pad, in: room.size) {
+            cards(stats: padStats, files: filesOnPad ? CornerCardLayout.fit(width: pad.width, at: typeSize) : nil)
+          }
+          .transition(.opacity)
+        }
+      }
+      .overlay(alignment: .topLeading) {
+        if let deck, state?.trackpadRoom == true, let watching = state?.watching {
+          WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
+            .padding(.top, padStats == nil ? .zero : CornerCardLayout.padNoteTop(cards: padCards))
+            .frame(width: deck.width, height: deck.height)
+            .animation(Motion.strong(Motion.crossFade), value: padStats == nil ? nil : padCards)
+            .offset(x: deck.minX, y: deck.minY)
             .transition(.opacity)
-          }
         }
-        .overlay(alignment: .topLeading) {
-          if let pad, filesOnPad {
-            onPad(pad, in: room.size) {
-              files(atTop: true, fit: CornerCardLayout.fit(width: pad.width, at: typeSize), face: .solid)
-                .padding(CornerCardLayout.padInset)
-            }
+      }
+      .overlay(alignment: .topLeading) {
+        if let lesson = state?.lesson {
+          lessonView(
+            lesson,
+            place: TrackpadLessonLayout.place(pad: deck),
+            picture: shown(lifted(frame)),
+            room: room.size,
+            foot: hintFoot(frame, padOnPicture: padOnPicture, filesOnPad: filesOnPad)
+          )
+          .transition(lessonFade)
+        }
+      }
+      .overlay(alignment: .topLeading) {
+        if let note = padNote, let pad = deck ?? (padOnPicture ? lifted(frame) : nil) {
+          PadNote(words: note)
+            .padding(.top, CornerCardLayout.padNoteTop(cards: padCards))
+            .frame(width: pad.width, height: pad.height, alignment: .top)
+            .offset(x: pad.minX, y: pad.minY)
             .transition(.opacity)
-          }
         }
-        .overlay(alignment: .topLeading) {
-          if let deck, state?.trackpadRoom == true, let watching = state?.watching {
-            WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
-              .frame(width: deck.width, height: deck.height)
-              .offset(x: deck.minX, y: deck.minY)
-              .transition(.opacity)
-          }
+      }
+      .overlay(alignment: .topLeading) {
+        if padOnPicture, let places = padPlaces {
+          let pad = state?.restsZoomed == true ? CGRect(origin: .zero, size: room.size) : lifted(frame)
+          PadPlacesView(state: places)
+            .frame(width: pad.width, height: pad.height)
+            .offset(x: pad.minX, y: pad.minY)
+            .transition(.opacity)
         }
-        .overlay(alignment: .topLeading) {
-          if let lesson = state?.lesson {
-            lessonView(
-              lesson,
-              place: TrackpadLessonLayout.place(pad: deck),
-              picture: shown(lifted(frame)),
-              room: room.size,
-              foot: hintFoot(frame, padOnPicture: padOnPicture, filesOnPad: filesOnPad)
-            )
-            .transition(lessonFade)
-          }
-        }
-        .overlay(alignment: .topLeading) {
-          if let note = padNote, let pad = deck ?? (padOnPicture ? lifted(frame) : nil) {
-            PadNote(words: note)
-              .padding(
-                .top,
-                CornerCardLayout.padNoteTop(card: filesOnPad && state?.chrome.transfer != nil ? cardHeight : nil)
-              )
-              .frame(width: pad.width, height: pad.height, alignment: .top)
-              .offset(x: pad.minX, y: pad.minY)
-              .transition(.opacity)
-          }
-        }
-        .overlay(alignment: .topLeading) {
-          if padOnPicture, let places = padPlaces {
-            let pad = state?.restsZoomed == true ? CGRect(origin: .zero, size: room.size) : lifted(frame)
-            PadPlacesView(state: places)
-              .frame(width: pad.width, height: pad.height)
-              .offset(x: pad.minX, y: pad.minY)
-              .transition(.opacity)
-          }
-        }
+      }
     }
     // Watching and controlling switch as one move: the trackpad that comes or goes under the picture, the bar's words
     // and the control ring all on one spring, which takes over from wherever the last switch stood.
@@ -136,6 +149,35 @@ struct PictureCard<Picture: View>: View {
     @ViewBuilder content: () -> Content
   ) -> some View {
     PadStand(deck: pad, room: room, display: state?.pinchShape, cover: cover, content: content)
+  }
+
+  // The cards at the pad's top: the stats, and under them the files card where it fits so (`files`), which fade as they
+  // come and go. The stats have the room before the files card does, and under both the pad's own words and Take
+  // Control keep theirs. A pinch that leaves the pad less than the cards need cuts them at its edge.
+  private func cards(stats: PadStatsState?, files: CornerCardFit?) -> some View {
+    VStack(alignment: .trailing, spacing: CornerCardLayout.noteGap) {
+      if let stats {
+        PadStatsView(state: stats, brief: state?.chrome.mode == .controlling)
+          .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+          } action: { height in
+            padStatsHeight = height
+          }
+          .layoutPriority(1)
+          .transition(.opacity)
+      }
+      if let files {
+        self.files(atTop: true, fit: files, face: .solid)
+      }
+    }
+    .padding(
+      .bottom,
+      stats == nil ? .zero : PadStatsLayout.below(watching: state?.watching != nil, take: slot?.take == .deck)
+    )
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    .padding(CornerCardLayout.padInset)
+    .clipped()
+    .animation(Motion.strong(Motion.crossFade), value: stats == nil)
   }
 
   // The files card in a corner of the room it is given, which it tells its height.
@@ -159,11 +201,14 @@ struct PictureCard<Picture: View>: View {
   }
 
   // What is drawn over the picture: the visit's, its files card left out while that stands on the pad, so no note rises
-  // over a card that isn't there.
-  private func overPicture(_ chrome: ViewerChromeState, filesOnPad: Bool) -> ViewerChromeState {
+  // over a card that isn't there, and its stats while they do.
+  private func overPicture(_ chrome: ViewerChromeState, filesOnPad: Bool, statsOnPad: Bool) -> ViewerChromeState {
     var over = chrome
     if filesOnPad {
       over.transfer = nil
+    }
+    if statsOnPad {
+      over.statsLines = []
     }
     return over
   }
@@ -217,7 +262,13 @@ struct PictureCard<Picture: View>: View {
 
   // The card at the picture's frame, and over its ground the picture's own view, which spans the whole room and is
   // told where the picture stands in it, so what fingers do in the room around the picture reaches it.
-  private func card(in frame: CGRect, room: CGSize, padOnPicture: Bool, filesOnPad: Bool) -> some View {
+  private func card(
+    in frame: CGRect,
+    room: CGSize,
+    padOnPicture: Bool,
+    filesOnPad: Bool,
+    statsOnPad: Bool
+  ) -> some View {
     Color.clear
       .frame(width: frame.width, height: frame.height)
       .overlay(alignment: .topLeading) {
@@ -229,7 +280,7 @@ struct PictureCard<Picture: View>: View {
       .overlay {
         if let state {
           ViewerOverlay(
-            state: overPicture(state.chrome, filesOnPad: filesOnPad),
+            state: overPicture(state.chrome, filesOnPad: filesOnPad, statsOnPad: statsOnPad),
             showsControlNote: state.showsControlNote,
             corner: MainLayout.screenRadius,
             footInset: state.footCover,

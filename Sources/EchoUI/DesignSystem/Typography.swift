@@ -57,6 +57,14 @@ enum Typography {
   /// The stats card.
   static let stats = Font.system(size: 11, weight: .medium)
     .monospacedDigit()
+  /// A number to glance at in the stats on the pad.
+  static let padStatsGlance = Font.title2.weight(.semibold)
+    .monospacedDigit()
+  /// A value in the stats on the pad, and a glanced number's unit.
+  static let padStatsValue = Font.footnote.weight(.medium)
+    .monospacedDigit()
+  /// What a value in the stats on the pad measures.
+  static let padStatsLabel = Font.footnote
   /// The key caps in notes.
   static let keyCap = Font.system(size: 11)
   /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every

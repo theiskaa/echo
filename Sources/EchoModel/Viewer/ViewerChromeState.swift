@@ -86,6 +86,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var controlNote: ControlNote
   /// The stats card's rows; none while the card is hidden.
   public var statsLines: [StatsLine]
+  /// The same stats for the pad under an iOS picture; nil on a Mac, and while they are hidden.
+  public var padStats: PadStatsState?
   /// Files going to the other Mac, or just gone; nil for none.
   public var transfer: CornerCardState?
   /// What the card's action sends: Bring for files waiting, Share… for files saved here.

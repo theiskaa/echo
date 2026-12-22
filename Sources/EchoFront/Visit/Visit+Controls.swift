@@ -276,7 +276,7 @@ extension Visit {
     }
   }
 
-  /// Shows or hides the stats over the picture.
+  /// Shows or hides the stats.
   package func toggleStats() {
     state.toggleStats()
     session?.showStats(state.showsStats)
