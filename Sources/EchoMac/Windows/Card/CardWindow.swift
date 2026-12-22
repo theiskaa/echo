@@ -60,6 +60,8 @@ final class CardWindow: NSPanel {
     let space: NSWindow.CollectionBehavior = onEverySpace ? .canJoinAllSpaces : .moveToActiveSpace
     collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary, space]
     isReleasedWhenClosed = false
+    // Hiding Echo leaves it up: the banner has Stop, and the prompt waits a minute for its answer.
+    canHide = false
     let holder = Holder(room: room)
     holder.addSubview(content)
     contentView = holder
