@@ -301,7 +301,7 @@ struct MobileSampleTests {
     #expect(keys.state.keys?.caps([.more]).first?.isOn == false)
   }
 
-  @Test("All Keys opens the list of every key, and Done closes it")
+  @Test("All Keys opens the list of every key, and Close closes it")
   func allKeys() throws {
     var keys = try sample("keys-swapped")
     keys.answer(.keys(.press(.allKeys)))

@@ -67,8 +67,10 @@ enum Typography {
   static func rowKey(_ size: CGFloat) -> Font {
     Font.system(size: size, weight: .medium)
   }
-  /// The title over the panel of the Mac's commands.
+  /// The title over the panel of the Mac's commands, and over a group in the list of every key.
   static let rowCommandsTitle = Font.footnote.weight(.semibold)
+  /// A key's name under its cap in the list of every key.
+  static let keyName = Font.caption
   /// A command's name on the panel of the Mac's commands.
   static let rowCommandName = Font.caption.weight(.medium)
   /// A command's keys under its name, as a Mac's menu writes them.

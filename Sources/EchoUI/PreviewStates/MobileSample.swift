@@ -222,7 +222,7 @@
       }
     }
 
-    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Done closes it, the paste tip's
+    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Close closes it, the paste tip's
     // button takes the tip away, and Actions opens the palette.
     private mutating func answer(_ event: KeyRowEvent) {
       switch event {

@@ -122,7 +122,20 @@ package enum KeyRowKeyWords {
     comment: "Keys row, All Keys: a key's menu, takes it off the keys More swaps into the row"
   )
 
-  package static let done = String(localized: "Done", comment: "Keys row, All Keys: closes the list of every key")
+  package static let addKeys = String(
+    localized: "Add",
+    comment: "Keys row, All Keys: after the favorites, opens Customize Keys, where the person chooses them"
+  )
+
+  package static let addKeysHint = String(
+    localized: "Opens Customize Keys",
+    comment: "Keys row, All Keys, VoiceOver: what Add after the favorites does"
+  )
+
+  package static let closeAllKeys = String(
+    localized: "Close",
+    comment: "Keys row, All Keys: closes the list of every key"
+  )
 
   package static let paste = String(
     localized: "Paste",

@@ -114,7 +114,7 @@ package enum KeyRowCapPresenter {
       keys.map { cap($0, shortcuts: choice.shortcuts) }
     }
     let sections = [
-      AllKeysSection(title: KeyRowKeyWords.favorites, keys: caps(favorites)),
+      AllKeysSection(title: KeyRowKeyWords.favorites, keys: caps(favorites), add: KeyRowKeyWords.addKeys),
       AllKeysSection(title: KeyRowKeyWords.commandKeys, keys: caps(KeyRowCatalog.commands)),
       AllKeysSection(title: KeyRowKeyWords.macKeys, keys: caps(allKeysMac)),
       AllKeysSection(title: KeyRowKeyWords.movingKeys, keys: caps(allKeysMoving)),
@@ -125,12 +125,12 @@ package enum KeyRowCapPresenter {
     ]
     return AllKeysState(
       title: KeyRowKeyWords.allKeys,
-      sections: sections.filter { !$0.keys.isEmpty },
+      sections: sections,
       favorites: favorites,
       addFavorite: KeyRowKeyWords.addFavorite,
       removeFavorite: KeyRowKeyWords.removeFavorite,
-      customize: KeyRowEditorWords.menuItem,
-      done: KeyRowKeyWords.done
+      addHint: KeyRowKeyWords.addKeysHint,
+      close: KeyRowKeyWords.closeAllKeys
     )
   }
 

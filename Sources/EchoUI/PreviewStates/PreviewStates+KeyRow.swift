@@ -233,22 +233,20 @@
       let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
       let functions = (1...12)
         .map(KeyRowKey.function)
-      let commands = [
-        command(.undo, "Undo", "⌘Z"),
-        command(.redo, "Redo", "⇧⌘Z"),
-        command(.cut, "Cut", "⌘X"),
-        command(.copy, "Copy", "⌘C"),
-        command(.paste, "Paste", "⌘V"),
-        command(.selectAll, "Select All", "⌘A"),
-        command(.find, "Find", "⌘F"),
-        command(.save, "Save", "⌘S"),
-        command(.screenshot, "Screenshot", "⇧⌘4"),
-      ]
+      let commands = commandPanelAll.items.map { item in
+        KeyRowCap(
+          key: .macCommand(item.command),
+          face: .symbol(item.symbol),
+          name: item.name,
+          value: item.spoken,
+          keys: item.keys
+        )
+      }
       let favored = favorites.filter { $0.key != .allKeys }
       return AllKeysState(
         title: "All Keys",
         sections: [
-          AllKeysSection(title: "Favorites", keys: favored),
+          AllKeysSection(title: "Favorites", keys: favored, add: "Add"),
           AllKeysSection(title: "Commands", keys: commands),
           AllKeysSection(title: "Mac", keys: row.caps(mac)),
           AllKeysSection(title: "Moving", keys: row.caps(moving)),
@@ -257,8 +255,8 @@
         favorites: favored.map(\.key),
         addFavorite: "Add to Favorites",
         removeFavorite: "Remove from Favorites",
-        customize: "Customize Keys…",
-        done: "Done"
+        addHint: "Opens Customize Keys",
+        close: "Close"
       )
     }
 

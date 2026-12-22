@@ -132,10 +132,6 @@ public enum KeyRowLayout {
   static let panelLine: CGFloat = 1.6
   /// Around the panel's title and its Close, inside the panel.
   static let panelTitlePadding = EdgeInsets(top: 8, leading: 12, bottom: 2, trailing: 4)
-  /// The list of every key across, as a popover from All Keys where the room is wide, at the standard text size.
-  static let allKeysWidth: CGFloat = 360
-  /// The list of every key down, as a popover, before it scrolls, at the standard text size.
-  static let allKeysHeight: CGFloat = 560
   /// A key's face beside its name in Customize Keys.
   static let mark: CGFloat = 36
   /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.

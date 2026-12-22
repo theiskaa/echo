@@ -114,7 +114,7 @@ struct CommandPanelView: View {
       Button {
         send(.closeCommands)
       } label: {
-        Label(state.close, systemImage: KeyRowSymbols.closeCommands)
+        Label(state.close, systemImage: KeyRowSymbols.close)
           .labelStyle(.iconOnly)
           .font(Typography.rowCommandsTitle)
           .frame(width: KeyRowFit.cell(key), height: KeyRowFit.cell(key))

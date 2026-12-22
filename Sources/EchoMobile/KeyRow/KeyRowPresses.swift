@@ -402,7 +402,7 @@ nonisolated struct KeyRowPresses {
     allKeys = true
   }
 
-  /// The list of every key closes, by Done, a touch outside it, or Customize Keys opening.
+  /// The list of every key closes, by Close, a touch outside it, or Customize Keys opening.
   mutating func closeAllKeys() {
     allKeys = false
   }

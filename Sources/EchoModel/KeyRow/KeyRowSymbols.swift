@@ -62,7 +62,7 @@ public enum KeyRowSymbols {
   /// Switch Apps.
   public static let switchApps = "square.on.square"
   /// Spotlight.
-  public static let spotlight = "sparkle.magnifyingglass"
+  public static let spotlight = "magnifyingglass.circle"
   /// Mission Control.
   public static let missionControl = "rectangle.3.group"
   /// The front app's windows.
@@ -94,8 +94,10 @@ public enum KeyRowSymbols {
   package static let moveMenu = "ellipsis.circle"
   /// A key's menu under Add Keys, which adds it to a part.
   package static let addMenu = "plus.circle.fill"
-  /// The panel of the Mac's commands' Close.
-  package static let closeCommands = "xmark"
+  /// Add, after the favorites in the list of every key, which opens Customize Keys.
+  package static let add = "plus"
+  /// Close, on the panel of the Mac's commands and the list of every key.
+  package static let close = "xmark"
 
   /// Each of the Mac's commands on the panel over the pad.
   ///

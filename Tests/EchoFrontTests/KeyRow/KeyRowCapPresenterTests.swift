@@ -138,11 +138,13 @@ struct KeyRowCapPresenterTests {
     #expect(listed.map(\.keys) == items.map(\.keys))
   }
 
-  @Test("with no favorites the list starts at the commands")
+  @Test("with no favorites their group still stands first, with Add alone in it")
   func noFavorites() {
     let row = KeyRowArrangement(left: [], middle: [.tab], more: [], arrows: true)
     let list = KeyRowCapPresenter.allKeys(KeyRowChoice(arrangement: row))
-    #expect(list.sections.first?.title == "Commands")
+    #expect(list.sections.first == AllKeysSection(title: "Favorites", keys: [], add: "Add"))
+    let own = list.sections.dropFirst()
+    #expect(own.allSatisfy { $0.add == nil && !$0.keys.isEmpty })
   }
 
   @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⌘ ⇧ and Paste in the middle, Keyboard last")

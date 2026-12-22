@@ -10,8 +10,8 @@ public struct KeyRowCap: Equatable, Sendable {
   /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More shows the shortcut keys,
   /// "Shown".
   public var value: String?
-  /// A command's keys as a Mac's menu writes them, "⌘Z", shown after its name in its callout and the list of every
-  /// key; nil for a key that is its own keys.
+  /// A command's keys as a Mac's menu writes them, "⌘Z", shown after its name in its callout; nil for a key that is its
+  /// own keys.
   public var keys: String?
   /// What VoiceOver reads after a pause: what it does, or the gesture that does the same, "Or swipe up with three
   /// fingers on the screen".

@@ -1,80 +1,79 @@
 import SwiftUI
 
-/// The list of every key and command, open from All Keys at the end of the shortcut keys: its sections in order, each
-/// key a row with its face, its name and a command's keys, which a tap sends while the list stays open; holding one
-/// adds it to the favorites or takes it off them. Customize Keys stands at its foot, and Done closes it. It scrolls,
-/// and takes every text size, a command's keys going under its name at the largest.
+/// The list of every key and command, open from All Keys at the end of the shortcut keys: its groups in order, each
+/// key a cap with its face over its name, four across on a phone, which a tap sends while the list stays open; holding
+/// one adds it to the favorites or takes it off them. Add, after the favorites, opens Customize Keys, and Close closes
+/// the list. It scrolls, and takes every text size, a key a line at the accessibility sizes.
 struct AllKeysList: View {
   let state: AllKeysState
   let send: (KeyRowEvent) -> Void
   @Environment(\.dynamicTypeSize) private var typeSize
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var columnLeast = AllKeysLayout.columnLeast
 
   var body: some View {
     NavigationStack {
-      List {
-        ForEach(state.sections) { section in
-          Section(section.title) {
-            ForEach(section.keys, id: \.key) { cap in
-              key(cap)
-                .listRowBackground(Colors.group)
-            }
+      ScrollView {
+        VStack(alignment: .leading, spacing: AllKeysLayout.groupGap) {
+          ForEach(state.sections) { section in
+            group(section)
           }
         }
-        Section {
-          Button {
-            send(.closeAllKeys)
-            send(.activate(.customize))
-          } label: {
-            Label(state.customize, systemImage: KeyRowSymbols.customize)
-          }
-          .listRowBackground(Colors.group)
-        }
+        .padding(.horizontal, AllKeysLayout.edge)
+        .padding(.bottom, AllKeysLayout.groupGap)
       }
       .navigationTitle(state.title)
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
       #endif
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button(state.done) { send(.closeAllKeys) }
+        ToolbarItem(placement: .primaryAction) {
+          Button(state.close, systemImage: KeyRowSymbols.close, role: .close) { send(.closeAllKeys) }
         }
       }
     }
-    .dynamicTypeSize(...DynamicTypeSize.accessibility5)
   }
 
-  // A key's name and a command's keys: side by side, or the keys under the name at the largest text sizes.
-  private func words(_ cap: KeyRowCap) -> some View {
-    let stacked = typeSize.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-    return layout {
-      Text(cap.name)
-        .font(Typography.body)
-        .foregroundStyle(Colors.label)
-      if !stacked {
-        Spacer(minLength: Spacing.s)
+  // A group's title, and its keys on a card.
+  private func group(_ section: AllKeysSection) -> some View {
+    VStack(alignment: .leading, spacing: AllKeysLayout.titleGap) {
+      Text(section.title)
+        .font(Typography.rowCommandsTitle)
+        .foregroundStyle(Colors.secondaryLabel)
+        .padding(.horizontal, AllKeysLayout.titleInset)
+        .accessibilityAddTraits(.isHeader)
+      LazyVGrid(columns: columns, spacing: AllKeysLayout.lineGap) {
+        ForEach(section.keys, id: \.key) { cap in
+          key(cap)
+        }
+        if let add = section.add {
+          Button(add) {
+            send(.closeAllKeys)
+            send(.activate(.customize))
+          }
+          .buttonStyle(AllKeysTileStyle(face: .symbol(KeyRowSymbols.add)))
+          .accessibilityHint(state.addHint)
+        }
       }
-      if let keys = cap.keys {
-        Text(keys)
-          .font(Typography.body)
-          .foregroundStyle(Colors.secondaryLabel)
-          .accessibilityHidden(true)
-      }
+      .padding(AllKeysLayout.groupInset)
+      .background(Colors.group, in: .rect(cornerRadius: Radius.group))
     }
+  }
+
+  // As many keys across as fit, or one at the accessibility text sizes.
+  private var columns: [GridItem] {
+    let size: GridItem.Size = typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: columnLeast)
+    return [GridItem(size, spacing: .zero, alignment: .top)]
   }
 
   // A key: a tap sends it; held, its menu adds it to the favorites or takes it off.
   private func key(_ cap: KeyRowCap) -> some View {
     let favorite = state.favorites.contains(cap.key)
-    return Button {
+    return Button(cap.name) {
       send(.activate(cap.key))
-    } label: {
-      HStack(spacing: FormLook.rowGap) {
-        KeyRowMark(cap: cap)
-        words(cap)
-      }
     }
+    .buttonStyle(AllKeysTileStyle(face: cap.face))
     .accessibilityValue(cap.value ?? "")
+    .menuLift(corner: AllKeysLayout.capCorner)
     .contextMenu {
       Button(
         favorite ? state.removeFavorite : state.addFavorite,
