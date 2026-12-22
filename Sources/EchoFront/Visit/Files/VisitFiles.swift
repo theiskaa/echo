@@ -78,7 +78,7 @@ package final class VisitFiles {
   private var fetchShown = false
   private var following: Task<Void, Never>?
   private var endShown: Task<Void, Never>?
-  private var fetchWait: Task<Void, Never>?
+  private let fetchWait: Hold
   private var fetchEndShown: Task<Void, Never>?
   private var transferEnd = EndSeen()
   // The ``TransferReport/order`` of the newest transfer card shown.
@@ -131,6 +131,7 @@ package final class VisitFiles {
     self.aimed = aimed
     self.changed = changed
     self.clock = clock
+    fetchWait = Hold(on: clock)
     // Unstructured: follows the visit's transfers and fetches in order; cancelled as the visit ends.
     following = Task { [weak self] in
       for await moved in moves {
@@ -322,7 +323,7 @@ package final class VisitFiles {
     ended = true
     following?.cancel()
     endShown?.cancel()
-    fetchWait?.cancel()
+    fetchWait.stop()
     fetchEndShown?.cancel()
     for handOver in handOvers.values {
       handOver.cancel()
@@ -433,17 +434,13 @@ package final class VisitFiles {
     switch report?.stage {
     case .getting where began:
       fetchShown = false
-      fetchWait?.cancel()
-      // Unstructured: shows the card once the fetch has gone a moment; cancelled by the next fetch or the visit's end.
-      fetchWait = Task { [weak self, clock] in
-        guard (try? await clock.sleep(for: Self.fetchDelay)) != nil, let self else {
-          return
-        }
-        self.fetchShown = true
-        self.changed()
+      // The card shows once the fetch has gone a moment; stopped by the next fetch or the visit's end.
+      fetchWait.start(for: Self.fetchDelay) { [weak self] in
+        self?.fetchShown = true
+        self?.changed()
       }
     case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .paused, .placed, .saved, .ended:
-      fetchWait?.cancel()
+      fetchWait.stop()
       fetchShown = true
     case .getting, nil:
       break
@@ -479,7 +476,8 @@ package final class VisitFiles {
   private func passing(_ clear: @escaping (VisitFiles) -> Void) -> Task<Void, Never> {
     // Unstructured: clears how it ended after a moment; cancelled by the next report or the visit's end.
     Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Visit.passingNote)) != nil, let self else {
+      // A wait that ended just as it was cancelled must not clear the end that took its place.
+      guard (try? await clock.sleep(for: Visit.passingNote)) != nil, !Task.isCancelled, let self else {
         return
       }
       clear(self)

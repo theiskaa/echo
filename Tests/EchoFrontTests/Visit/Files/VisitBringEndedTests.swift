@@ -29,7 +29,7 @@ struct VisitBringEndedTests {
     await untilObserved { visit.shown?.chrome.hasPicture == true }
     await clock.pass(NothingNewRule.wait, answeredBy: reopened)
     // A bring still waiting would have said its line by the time it ends.
-    await visit.bringWaits?.value
+    await visit.bringWaits.waiting?.value
     #expect(visit.shown?.chrome.note == nil)
   }
 
@@ -38,7 +38,7 @@ struct VisitBringEndedTests {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
     let visit = try await bringAsked(on: mac, dials: [.success(link)])
-    let waits = visit.bringWaits
+    let waits = visit.bringWaits.waiting
     clock.advance(by: NothingNewRule.wait)
     // The visit ends by itself before the wait that just ran out takes its turn.
     visit.end(.stopped)
@@ -58,7 +58,7 @@ struct VisitBringEndedTests {
     await untilObserved { visit.shown?.chrome.hasPicture == true }
     await clock.untilSession(asleepBeside: Visit.connectingDelay)
     clock.advance(by: Visit.connectingDelay)
-    await visit.connectingLasts?.value
+    await visit.connectingLasts.waiting?.value
     visit.send(.control)
     visit.bringCopied(heardSince: visit.copiesHeard)
     #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))

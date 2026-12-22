@@ -91,7 +91,7 @@ struct VisitPaletteBringTests {
     #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
     try await mac.control.send(.nothingCopied(NothingCopied(heard: 1)))
     await untilObserved { visit.shown?.chrome.note == PaletteWords.nothingNew("Studio") }
-    #expect(visit.bringWaits == nil)
+    #expect(!visit.bringWaits.isHolding)
   }
 
   @Test("the Mac's word that an earlier let go sent nothing leaves Bring What … Copied waiting for its own answer")
@@ -132,7 +132,7 @@ struct VisitPaletteBringTests {
     await eventually { visit.shown?.chrome.note != PaletteWords.asking("Studio") }
     await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
     // A bring still waiting would have said its line by the time it ends.
-    await visit.bringWaits?.value
+    await visit.bringWaits.waiting?.value
     #expect(visit.shown?.chrome.note != PaletteWords.nothingNew("Studio"))
   }
 
@@ -145,7 +145,7 @@ struct VisitPaletteBringTests {
     visit.bringCopied(heardSince: visit.copiesHeard - 1)
     await clock.pass(NothingNewRule.wait, answeredBy: studioMac)
     // A bring still waiting would have said its line by the time it ends.
-    await visit.bringWaits?.value
+    await visit.bringWaits.waiting?.value
     #expect(visit.shown?.chrome.note != PaletteWords.asking("Studio"))
   }
 

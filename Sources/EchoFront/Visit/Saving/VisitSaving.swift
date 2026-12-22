@@ -16,7 +16,6 @@ package final class VisitSaving {
   @ObservationIgnored private let signals: DeviceSignals
   @ObservationIgnored private let quiet: ScreenQuiet?
   @ObservationIgnored private let saveEnergy: () -> Bool
-  @ObservationIgnored private let clock: any Clock<Duration>
   // Time on the front end's clock, which the heat's steps count by.
   @ObservationIgnored private let elapsed: () -> Duration
   // What the device last said, the heat step held, which outlasts a pause, and what the rule last made of them.
@@ -25,8 +24,8 @@ package final class VisitSaving {
   @ObservationIgnored private var saved: Saving
   // Follows the device's signals while a visit is under way.
   @ObservationIgnored private var following: Task<Void, Never>?
-  // Waits for the heat's next step down; cancelled as the device says something new or the signals stop.
-  @ObservationIgnored private var cooling: Task<Void, Never>?
+  // Waits for the heat's next step down; stopped as the device says something new or the signals stop.
+  @ObservationIgnored private let cooling: Hold
 
   /// Creates the owner, saving nothing until the device is followed.
   ///
@@ -48,7 +47,7 @@ package final class VisitSaving {
     self.signals = signals
     self.quiet = quiet
     self.saveEnergy = saveEnergy
-    self.clock = clock
+    cooling = Hold(on: clock)
     self.elapsed = elapsed
     heat = HeatSteps(ahead: heatAhead)
     var facts = SavingFacts()
@@ -80,7 +79,7 @@ package final class VisitSaving {
   // Nothing watches the device once its owner goes.
   isolated deinit {
     following?.cancel()
-    cooling?.cancel()
+    cooling.stop()
   }
 
   /// Nothing watches the device from here, and no step down is waited for; the heat step held stays until the next
@@ -88,8 +87,7 @@ package final class VisitSaving {
   package func stop() {
     following?.cancel()
     following = nil
-    cooling?.cancel()
-    cooling = nil
+    cooling.stop()
     heat.unwatched(at: elapsed())
   }
 
@@ -124,19 +122,14 @@ package final class VisitSaving {
   }
 
   private func waitToCool() {
-    cooling?.cancel()
-    cooling = nil
+    cooling.stop()
     guard following != nil, let due = heat.nextStepDown else {
       return
     }
-    let wait = due - elapsed()
-    // Unstructured: waits for the heat's next step down; cancelled as the device says something new or the signals
-    // stop.
-    cooling = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
+    cooling.start(for: due - elapsed()) { [weak self] in
+      guard let self else {
         return
       }
-      cooling = nil
       heat.settle(at: elapsed())
       save()
     }

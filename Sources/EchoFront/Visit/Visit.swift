@@ -86,11 +86,11 @@ package final class Visit {
   @ObservationIgnored var pictureAsked: Task<Void, Never>?
   /// What says the visit's waits have lasted, and takes a passing note away: each cancelled by the next of its kind,
   /// and all as the visit lets go of the Mac.
-  @ObservationIgnored var connectingLasts: Task<Void, Never>?
-  @ObservationIgnored var notePasses: Task<Void, Never>?
+  @ObservationIgnored let connectingLasts: Hold
+  @ObservationIgnored let notePasses: Hold
   @ObservationIgnored var waitLasts: Task<Void, Never>?
   /// The wait for the other Mac to unlock after its password was typed here.
-  @ObservationIgnored var unlockWait: Task<Void, Never>?
+  @ObservationIgnored let unlockWait: Hold
   @ObservationIgnored let question = CodeQuestion()
   @ObservationIgnored var renderer: PictureRenderer?
   /// The visit's files: dropped, pasted and how each transfer goes.
@@ -104,7 +104,7 @@ package final class Visit {
   /// couldn't read what was copied, so a bring the person asked for can tell whether it was answered since a moment.
   @ObservationIgnored package internal(set) var copiesHeard = 0
   /// What says nothing new was copied on the Mac, once its answer to a bring the person asked for could no longer come.
-  @ObservationIgnored var bringWaits: Task<Void, Never>?
+  @ObservationIgnored let bringWaits: Hold
   /// The line saying the Mac is asked for what was copied there, while a bring waits for its answer.
   @ObservationIgnored var bringNote: String?
   /// ``copiesHeard`` as the palette of the bring waiting opened.
@@ -118,6 +118,10 @@ package final class Visit {
   package init(front: VisitFront, clock: any Clock<Duration> = ContinuousClock()) {
     self.front = front
     self.clock = clock
+    connectingLasts = Hold(on: clock)
+    notePasses = Hold(on: clock)
+    unlockWait = Hold(on: clock)
+    bringWaits = Hold(on: clock)
     // The visit reads the person's choices afresh each time it draws, so a name or shortcut chosen meanwhile is drawn,
     // and keys routed by it, at once. Once the visit is gone it reads nothing, and the following ends.
     follow { [weak self] in
@@ -172,13 +176,10 @@ package final class Visit {
     renderer = front.surface.renderer()
     beginPicture()
     redraw()
-    // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
-    connectingLasts = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Self.connectingDelay)) != nil, let self else {
-        return
-      }
-      self.state.connectingLasted()
-      self.redraw()
+    // Connecting shows only after 300 ms, so a quick connect never flashes it; stopped with the visit.
+    connectingLasts.start(for: Self.connectingDelay) { [weak self] in
+      self?.state.connectingLasted()
+      self?.redraw()
     }
     count(first)
     start()
@@ -271,10 +272,10 @@ package final class Visit {
     question.answer(false)
     let drained = drain(files, sessions: sessions, left: leaving.left)
     sessions = nil
-    connectingLasts?.cancel()
-    notePasses?.cancel()
+    connectingLasts.stop()
+    notePasses.stop()
     waitLasts?.cancel()
-    unlockWait?.cancel()
+    unlockWait.stop()
     state.unlockTry = .ready
     bringEnds()
     files?.end()
@@ -305,7 +306,7 @@ package final class Visit {
   func end(_ ending: ViewerEnding) {
     files?.close()
     bringEnds()
-    unlockWait?.cancel()
+    unlockWait.stop()
     state.unlockTry = .ready
     endPicture()
     state.end(ending)
