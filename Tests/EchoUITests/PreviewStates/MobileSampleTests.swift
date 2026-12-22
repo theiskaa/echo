@@ -159,21 +159,12 @@ struct MobileSampleTests {
     #expect(leaf.state.savingCard == nil)
   }
 
-  @Test("the saving mark brings back a sample's own card, as it stood")
-  func ownSavingCard() throws {
-    var warm = try sample("saving-card-warm-off")
-    let own = try #require(warm.state.savingCard)
-    warm.answer(.closeSaving)
-    warm.answer(.openSaving)
-    #expect(warm.state.savingCard == own)
-  }
-
   @Test("the card's switch turns saving energy on and off on the card, and Settings' on the page in Settings")
   func saveEnergy() throws {
-    var card = try sample("saving-card-warm")
+    var card = try sample("saving-card-low-power")
     let onCard = try #require(card.state.savingCard?.saveEnergy)
     card.answer(.saveEnergy(!onCard.isOn))
-    #expect(card.state.savingCard?.saveEnergy.isOn == !onCard.isOn)
+    #expect(card.state.savingCard?.saveEnergy?.isOn == !onCard.isOn)
     var settings = try sample("settings-picture")
     let onPage = try #require(settings.state.settings?.picture.saveEnergy)
     settings.answer(.saveEnergy(!onPage.isOn))

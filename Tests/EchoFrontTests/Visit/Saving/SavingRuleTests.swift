@@ -52,6 +52,20 @@ struct SavingRuleTests {
     #expect(saved.note == .hot)
   }
 
+  @Test("once a warm or hot device cools, only a mode the person lets Echo save for still caps the Mac")
+  func cooled() {
+    for heat in [Heat.warm, .hot] {
+      #expect(saving(heat).cooledCap == .sixty)
+      let inMode = saving(heat) { $0.lowPowerMode = true }
+      #expect(inMode.cooledCap == SavingRule.modeCap)
+      let refused = saving(heat) {
+        $0.lowPowerMode = true
+        $0.saveEnergy = false
+      }
+      #expect(refused.cooledCap == .sixty)
+    }
+  }
+
   @Test("Low Power Mode caps at 30 and takes the device's Low Power Mode quiet time")
   func lowPowerMode() {
     let saved = saving { $0.lowPowerMode = true }

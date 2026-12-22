@@ -82,6 +82,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var reconnectingDetail: String?
   /// A note at the bottom of the picture, such as why Control is greyed out.
   public var note: String?
+  /// Whether ``note`` says the device is warm or hot, which the card its mark opens says too.
+  public var noteSaysHeat = false
   /// The control note, shown as control begins.
   public var controlNote: ControlNote
   /// The stats card's rows; none while the card is hidden.

@@ -382,6 +382,24 @@ struct MobilePresenterTests {
     #expect(lifted.savingCard == nil)
   }
 
+  @Test("while the card says the iPad is hot, the picture's note doesn't say it too")
+  func hotSaidOnce() {
+    let hot = SavingShown(reason: .hot, cap: .fifteen, sleepsSooner: false, saveEnergy: true, note: .hot)
+    let saves = visit(.connected(watching), saving: hot)
+    let shut = state([studio], chosen: chosen, visit: saves)
+    #expect(shut.picture?.chrome.note == "This iPad is hot. Studio's picture is slower until it cools.")
+    let open = state([studio], chosen: chosen, visit: saves, savingOpen: true)
+    #expect(open.savingCard?.title == "This iPad is hot")
+    #expect(open.picture?.chrome.note == nil)
+    // A note about anything else stays.
+    var watched = watching
+    watched.control = .watchOnly
+    let only = visit(.connected(watched), saving: hot)
+    let kept = state([studio], chosen: chosen, visit: only, savingOpen: true)
+    #expect(kept.savingCard?.title == "This iPad is hot")
+    #expect(kept.picture?.chrome.note == ViewerWords.watchOnly("Studio"))
+  }
+
   @Test("with no Mac known nothing is chosen and the page is bare, as a Mac is added in its sheet")
   func bareWithNoMac() {
     let shown = state([], looking: true)

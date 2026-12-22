@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The card the saving mark opens, in a popover: why the device saves, beside the mark's symbol, a line for each step
-/// that holds, and Save Energy's switch with its note, on a group as Settings draws one, the symbol, the lines and the
-/// switch's name on one leading edge. In a popover it takes its width, wider at an accessibility text size; as a sheet
+/// The card the saving mark opens, in a popover: why the device saves, beside the mark's symbol, under the
+/// title a line for each step that holds, and under a mode the person chose, Save Energy's switch with its note, on a
+/// group as Settings draws one. In a popover it takes its width, wider at an accessibility text size; as a sheet
 /// on a phone, the sheet's whole width, and the sheet stands exactly as tall as it is
 /// (``SwiftUI/View/fittedSheet(height:)``). It grows down with its words, and where they are taller than its room, as
 /// at the largest text sizes, it scrolls. Esc on a keyboard closes it.
@@ -45,26 +45,28 @@ struct SavingCard: View {
 
   private var content: some View {
     VStack(alignment: .leading, spacing: SavingLayout.savingCardGap) {
-      VStack(alignment: .leading, spacing: Spacing.s) {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-          Image(systemName: state.symbol)
-            .foregroundStyle(state.tone.color)
-            .accessibilityHidden(true)
-          Text(state.title)
-            .accessibilityAddTraits(.isHeader)
-        }
-        .font(Typography.headline)
+      HStack(alignment: .top, spacing: Spacing.m) {
+        Image(systemName: state.symbol)
+          .font(Typography.savingSymbol)
+          .foregroundStyle(state.tone.color)
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: SavingLayout.savingLineGap) {
+          Text(state.title)
+            .font(Typography.headline)
+            .accessibilityAddTraits(.isHeader)
           ForEach(state.lines, id: \.self) { line in
             Text(line)
+              .font(Typography.small)
+              .foregroundStyle(.secondary)
           }
         }
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
       }
       .padding(.horizontal, FormLook.page.titleInset)
-      FormGroup(footnote: state.footnote, look: .page) {
-        SwitchRow(row: state.saveEnergy, set: set)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if let saveEnergy = state.saveEnergy {
+        FormGroup(footnote: state.footnote, look: .page) {
+          SwitchRow(row: saveEnergy, set: set)
+        }
       }
     }
     .fixedSize(horizontal: false, vertical: true)

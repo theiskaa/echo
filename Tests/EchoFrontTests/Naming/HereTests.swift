@@ -109,12 +109,6 @@ struct HereTests {
       onMac: "This Mac's screen may sleep sooner while Studio's screen is still."
     ),
     Said(
-      { ViewerWords.savingHeatFootnote($0) },
-      "A warm iPad slows the picture even with Save Energy off, to protect it.",
-      iPhone: "A warm iPhone slows the picture even with Save Energy off, to protect it.",
-      onMac: "A warm Mac slows the picture even with Save Energy off, to protect it."
-    ),
-    Said(
       { ViewerWords.savingNote(.warm, name: "Studio", here: $0) },
       "This iPad is warm. Studio's picture is slower until it cools.",
       iPhone: "This iPhone is warm. Studio's picture is slower until it cools.",

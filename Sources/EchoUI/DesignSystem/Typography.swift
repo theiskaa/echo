@@ -65,6 +65,8 @@ enum Typography {
     .monospacedDigit()
   /// What a value in the stats on the pad measures.
   static let padStatsLabel = Font.footnote
+  /// The symbol beside the saving card's words, as tall as its title and the start of the line under it.
+  static let savingSymbol = Platform.pick(mac: Font.system(size: 18, weight: .medium), mobile: Font.title2)
   /// The key caps in notes.
   static let keyCap = Font.system(size: 11)
   /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every

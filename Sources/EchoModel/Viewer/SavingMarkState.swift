@@ -1,6 +1,6 @@
 /// The mark beside a visit's state in the bar while the device saves: a symbol, quiet for a saving the person chose
-/// and orange for one the device needs, and what VoiceOver reads for it. It opens the card that says what is saved and
-/// turns it off (``SavingCardState``).
+/// and orange for one the device needs, and what VoiceOver reads for it. It opens the card that says what is saved
+/// (``SavingCardState``).
 public struct SavingMarkState: Equatable, Sendable {
   /// Why the device saves, which colours the mark.
   public enum Tone: Equatable, Sendable {

@@ -190,7 +190,10 @@ extension ViewerPresenter {
       state.saving = savingMark(saving, here: facts.here)
       state.savingCard = savingCard(saving, name: facts.name, here: facts.here)
       // Why the picture is slower gives way to a note already there.
-      state.note = state.note ?? saving.note.map { ViewerWords.savingNote($0, name: facts.name, here: facts.here) }
+      if state.note == nil, let note = saving.note {
+        state.note = ViewerWords.savingNote(note, name: facts.name, here: facts.here)
+        state.noteSaysHeat = true
+      }
     }
   }
 

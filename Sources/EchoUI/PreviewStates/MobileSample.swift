@@ -50,7 +50,7 @@
       fitShape = sample.picture?.shape
       keys = sample.keys
       settings = sample.settings ?? device.samples { PreviewStates.mobileSettings }
-      savingCard = sample.savingCard ?? device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
+      savingCard = device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
       rowEditor = device.samples { PreviewStates.mobileRowEditing.home.editor }
       connectingFails = name == PreviewStates.connectFails
       palette = sample.palette
@@ -185,7 +185,7 @@
       case .closeSaving:
         state.savingCard = nil
       case .saveEnergy(let on), .settings(.picture(.saveEnergy(let on))):
-        state.savingCard?.saveEnergy.isOn = on
+        state.savingCard?.saveEnergy?.isOn = on
         state.settings?.picture.saveEnergy?.isOn = on
       case .openPalette:
         openPalette()

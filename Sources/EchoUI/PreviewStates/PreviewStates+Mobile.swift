@@ -180,11 +180,7 @@
         PreviewSample(name: "saving-card-warm", state: mobileSaving(savingMarks[1].state, card: savingWarm)),
         PreviewSample(
           name: "saving-card-hot",
-          state: mobileSaving(savingMarks[2].state, note: savingHotNote, card: savingHot)
-        ),
-        PreviewSample(
-          name: "saving-card-warm-off",
-          state: mobileSaving(savingMarks[1].state, note: savingWarmNote, card: savingWarmOff)
+          state: mobileSaving(savingMarks[2].state, card: savingHot)
         ),
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
         PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),

@@ -155,7 +155,12 @@ enum MobilePresenter {
     } else {
       stage = .ground
     }
-    let shownPicture = visit.map { MobilePicturePresenter.state($0, facts: picture, preferences: preferences) }
+    let savingCard = overlays.savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
+    var shownPicture = visit.map { MobilePicturePresenter.state($0, facts: picture, preferences: preferences) }
+    // The open card says that note's news, and more.
+    if savingCard != nil, visit?.chrome.noteSaysHeat == true {
+      shownPicture?.chrome.note = nil
+    }
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
@@ -193,7 +198,7 @@ enum MobilePresenter {
           watching: shownPicture?.watching
         ),
       gestures: overlays.gestures,
-      savingCard: overlays.savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
+      savingCard: savingCard,
       scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,
       palette: overlays.palette
     )
