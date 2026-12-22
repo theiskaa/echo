@@ -31,16 +31,10 @@ final class MobileController {
     set { preferences.choice.chosen = newValue }
   }
   // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
-  // and again once they go back. Kept with the row. Back to the list leaves the visit's picture: its sound is muted
-  // then and there, and only a press on its speaker brings it back.
+  // and again once they go back. Kept with the row.
   private var front: MobileFront {
     get { preferences.choice.front }
-    set {
-      preferences.choice.front = newValue
-      if newValue == .list {
-        visit?.muteSound()
-      }
-    }
+    set { preferences.choice.front = newValue }
   }
   // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
   // the window has room for both.
@@ -451,9 +445,9 @@ final class MobileController {
       case .show:
         showVisit()
       case .add:
-        front = .list
+        backToList()
       case .home:
-        front = .list
+        backToList()
       case .page(let choiceID):
         select(choiceID: choiceID)
       case .open(let choiceID, let scale):
@@ -531,7 +525,7 @@ final class MobileController {
     case .cardInSight(let inSight):
       cardInSight = inSight
     case .goBack:
-      front = .list
+      backToList()
     case .columns(let made):
       keepColumns(made)
     case .openSettings:
@@ -861,6 +855,13 @@ final class MobileController {
     keepColumns(.page)
   }
 
+  // The list comes in front, which leaves the visit's picture: its sound is muted then and there, and only a press on
+  // its speaker brings it back.
+  private func backToList() {
+    front = .list
+    visit?.muteSound()
+  }
+
   // The visit just left gives the window, one column wide, to where ``LeaveLanding`` says. With room for both the
   // page beside the list stays the Mac's; a Mac added in the sheet that no look lists leaves nothing chosen.
   private func land() {
@@ -869,7 +870,7 @@ final class MobileController {
     }
     switch LeaveLanding.of(letIn: letIn, began: began) {
     case .home:
-      front = .list
+      backToList()
     case .page:
       front = .page
     }
@@ -1025,7 +1026,7 @@ final class MobileController {
       if let shown = visit?.shown, !shown.ended {
         showVisit()
       } else {
-        front = .list
+        backToList()
       }
     }
   }
@@ -1047,7 +1048,7 @@ final class MobileController {
         pairedRead = true
         if paired.isEmpty {
           // With no Mac to list, the first thing in front is the home, which says how to add one.
-          front = .list
+          backToList()
         }
         #if DEBUG
           leftWaits = !settleGlanceOnList()
