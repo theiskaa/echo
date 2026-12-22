@@ -110,6 +110,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         MobileSettingsView(state: settings, send: { send(MobileEvent($0)) }) {
           recorder
         }
+        .modifier(BarOnTop())
         .presentationSizing(.form)
       }
     }

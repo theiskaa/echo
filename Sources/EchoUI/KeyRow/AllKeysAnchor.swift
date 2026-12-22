@@ -20,6 +20,7 @@ struct AllKeysAnchor: ViewModifier {
         .popover(isPresented: Binding(get: { list != nil }, set: { if !$0 { send(.closeAllKeys) } })) {
           if let list {
             AllKeysList(state: list, send: send)
+              .modifier(BarOnTop())
               .frame(idealWidth: width, idealHeight: height)
               .presentationBackground(Colors.page)
               .presentationCompactAdaptation(.sheet)
