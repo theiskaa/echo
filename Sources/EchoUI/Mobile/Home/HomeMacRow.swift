@@ -4,10 +4,11 @@ import SwiftUI
 /// page, the same at any width; its icon on a tile, faded for a Mac away, its name, and where it stands in one line
 /// that keeps to its first half where the row is narrow (``HomeLine``). At its end a paired Mac has the info button, a
 /// quiet button of its own that shows the Mac's page; a Mac found nearby has "Pair" in blue, a sign, not a second
-/// button; and a Mac being opened a spinner, in the info button's place, so the one gives way to the other there and
-/// the words stay where they are. Beside the page it is drawn chosen while its page shows. Where text is at an
-/// accessibility size the words stand under the tile, the tile grows with the text, and the word for pairing goes under
-/// them where the two don't fit side by side.
+/// button, drawn as the blue capsule where pairing it is the one thing to do on the home; and a Mac being opened a
+/// spinner, in the info button's place, so the one gives way to the other there and the words stay where they are.
+/// Beside the page it is drawn chosen while its page shows. Where text is at an accessibility size the words stand
+/// under the tile, the tile grows with the text, and the word for pairing goes under them where the two don't fit side
+/// by side.
 struct HomeMacRow: View {
   let mac: HomeMacState
   /// Whether it is the row chosen, its page beside the list.
@@ -140,11 +141,20 @@ struct HomeMacRow: View {
   @ViewBuilder private var end: some View {
     switch mac.action {
     case .pair(let word, _):
-      Text(word)
-        .font(Typography.body)
-        .foregroundStyle(.tint)
-        .accessibilityHidden(true)
-        .transition(.opacity)
+      if mac.isPrimary {
+        // The capsule's look alone: the row takes the tap.
+        Button(word, action: tap)
+          .buttonStyle(.capsule(.primary, .small))
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+          .transition(.opacity)
+      } else {
+        Text(word)
+          .font(Typography.body)
+          .foregroundStyle(.tint)
+          .accessibilityHidden(true)
+          .transition(.opacity)
+      }
     case .busy, .open, .page:
       StateSlot(value: mac.action == .busy) { busy in
         if busy {
@@ -157,10 +167,13 @@ struct HomeMacRow: View {
 }
 
 #if DEBUG
-  #Preview("Ready, away, found nearby, being opened and chosen, light and dark") {
+  #Preview("Ready, away, found nearby, found before any Mac is paired, being opened and chosen, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.xxs) {
         ForEach(PreviewStates.homeMacs + [PreviewStates.homeFoundNearby]) { mac in
+          HomeMacRow(mac: mac, isChosen: false, corner: HomeLayout.pressCorner(oneColumn: true), tap: {}, info: {})
+        }
+        ForEach(PreviewStates.mobileHomeFound(paired: false).home.nearby) { mac in
           HomeMacRow(mac: mac, isChosen: false, corner: HomeLayout.pressCorner(oneColumn: true), tap: {}, info: {})
         }
         HomeMacRow(

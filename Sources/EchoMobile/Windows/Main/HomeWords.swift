@@ -21,6 +21,10 @@ enum HomeWords {
     localized: "Nearby",
     comment: "Home: the heading over the Macs found nearby and never paired"
   )
+  static let notHere = String(
+    localized: "Not here?",
+    comment: "Home with no Mac yet: the heading over what to do on the Mac, under the Macs found nearby"
+  )
   static let details = String(localized: "Details", comment: "Home: in a paired Mac's menu; shows the Mac's page")
   static let more = String(
     localized: "More",

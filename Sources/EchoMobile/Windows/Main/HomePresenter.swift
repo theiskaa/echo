@@ -11,7 +11,8 @@ import EchoUI
 /// away, when it was last opened here. Away Macs are drawn faded. Until the paired Macs are read the home says nothing:
 /// neither that it is looking nor that there are no Macs. With no paired Mac it says what to do on the Mac, over the
 /// Macs found nearby, or while a look finds none yet over that it is looking, and the button at its foot says Scan
-/// Code where the device can scan.
+/// Code where the device can scan. A Mac found nearby is then the one thing to do, its Pair in blue, and that button
+/// goes quiet.
 enum HomePresenter {
   /// The home.
   ///
@@ -57,11 +58,12 @@ enum HomePresenter {
       mac(shown, facts: facts, visiting: card != nil, hasPaired: hasPaired)
     }
     let none = read && card == nil && paired.isEmpty
+    let found = none && !nearby.isEmpty
     // What to do on the Mac shows from the start of a look, so it stands in one place as the look finds Macs or none.
-    let empty = none ? empty(here: facts.here, camera: camera) : nil
+    let empty = none ? empty(here: facts.here, camera: camera, found: found) : nil
     return HomeState(
       title: HomeWords.title,
-      add: read ? add(camera: camera, labelled: empty != nil) : nil,
+      add: read ? add(camera: camera, labelled: empty != nil, isPrimary: !found) : nil,
       addLabelled: empty != nil,
       settings: MobileWords.settings,
       openNow: card,
@@ -69,7 +71,7 @@ enum HomePresenter {
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
       nearbyHeading: nearby.isEmpty ? nil : HomeWords.nearby,
-      nearby: nearby.map(row),
+      nearby: nearby.map { primary(row($0), found) },
       looking: none && looking && nearby.isEmpty ? MacWords.lookingForMacs : nil,
       empty: empty,
       menu: menu,
@@ -101,7 +103,7 @@ enum HomePresenter {
   // The button at the list's foot, which opens the sheet for adding a Mac: scanning a Mac's code where the device can
   // scan, and where it can't saying why over the other ways. With its words, on the home with no Mac, it says which of
   // the two it is; its symbol, scanning's, shows with them only where it scans.
-  private static func add(camera: CameraAccess?, labelled: Bool) -> HomeAction {
+  private static func add(camera: CameraAccess?, labelled: Bool, isPrimary: Bool) -> HomeAction {
     let scans = scans(camera)
     guard labelled else {
       return HomeAction(title: MacWords.addMacTitle, symbol: "qrcode.viewfinder", event: .scan(.open))
@@ -109,8 +111,16 @@ enum HomePresenter {
     return HomeAction(
       title: scans ? MobileWords.scanCode : MacWords.addMacTitle,
       symbol: scans ? "qrcode.viewfinder" : nil,
-      event: .scan(.open)
+      event: .scan(.open),
+      isPrimary: isPrimary
     )
+  }
+
+  // A Mac found nearby, pairing it being what there is to do on the home while this device knows no Mac.
+  private static func primary(_ mac: HomeMacState, _ isPrimary: Bool) -> HomeMacState {
+    var mac = mac
+    mac.isPrimary = isPrimary
+    return mac
   }
 
   // Whether the device can scan a Mac's code: it has a camera Echo may use, or may ask for.
@@ -121,11 +131,12 @@ enum HomePresenter {
   // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
   // the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why the
   // camera can't where it has one, with Open Settings where the person said no and can say yes there.
-  private static func empty(here: Here, camera: CameraAccess?) -> HomeEmptyState {
+  private static func empty(here: Here, camera: CameraAccess?, found: Bool) -> HomeEmptyState {
     let canScan = scans(camera)
     return HomeEmptyState(
       title: HomeWords.firstMac,
       detail: HomeWords.firstMacDetail(here),
+      stepsHeading: found ? HomeWords.notHere : nil,
       steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
       other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .scan(.otherWays)) : nil,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },

@@ -11,6 +11,9 @@ public struct HomeMacState: Equatable, Sendable, Identifiable {
   public var hint: String
   /// What VoiceOver calls its info button: "Details of Studio".
   public var info: String
+  /// Whether pairing it is what there is to do on the home, its word then drawn as the blue button: a Mac found
+  /// nearby while this device knows none.
+  public var isPrimary: Bool
 
   /// Creates the row.
   public init(
@@ -18,12 +21,14 @@ public struct HomeMacState: Equatable, Sendable, Identifiable {
     summary: HomeMacSummary,
     action: HomeRowAction,
     hint: String,
-    info: String
+    info: String,
+    isPrimary: Bool = false
   ) {
     self.id = id
     self.summary = summary
     self.action = action
     self.hint = hint
     self.info = info
+    self.isPrimary = isPrimary
   }
 }

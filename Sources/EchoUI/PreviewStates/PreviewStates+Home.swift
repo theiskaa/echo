@@ -292,6 +292,13 @@
       )
     }
 
+    /// The home with no Mac while one is found nearby: the steps follow it, under their heading.
+    static var homeEmptyFound: HomeEmptyState {
+      var empty = homeEmpty
+      empty.stepsHeading = "Not here?"
+      return empty
+    }
+
     /// The home with no Mac once the person said no to the camera: Add a Mac alone, and over it why, with Open
     /// Settings.
     static var homeEmptyCameraDenied: HomeEmptyState {
@@ -359,8 +366,10 @@
       state.home.nearbyHeading = "Nearby"
       state.home.nearby = [homeMac(homeFoundNearby, action: .pair("Pair", opens: paired))]
       if !paired {
-        state.home.empty = homeEmpty
+        state.home.nearby[0].isPrimary = true
+        state.home.empty = homeEmptyFound
         state.home.add = homeScanCode
+        state.home.add?.isPrimary = false
         state.home.addLabelled = true
       }
       return state

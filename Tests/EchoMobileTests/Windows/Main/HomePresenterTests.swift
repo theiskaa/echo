@@ -435,6 +435,22 @@ struct HomePresenterTests {
     #expect(shown.addLabelled)
   }
 
+  @Test("a Mac found nearby before the first pairing is the one thing to do, Scan Code quiet and the steps after it")
+  func foundLeads() {
+    var found = studio
+    found.pairedKey = nil
+    let first = home([found], hasPaired: false)
+    #expect(first.nearby.map(\.isPrimary) == [true])
+    #expect(first.add?.isPrimary == false)
+    #expect(first.empty?.stepsHeading == "Not here?")
+    let none = home([], hasPaired: false)
+    #expect(none.add?.isPrimary == true)
+    #expect(none.empty?.stepsHeading == nil)
+    let later = home([work, found])
+    #expect(later.nearby.map(\.isPrimary) == [false])
+    #expect(later.add?.isPrimary == true)
+  }
+
   @Test("a visit no look lists still has its card")
   func unlistedHasCard() throws {
     let shown = home([work], visit: visit(.connected(.studio)))

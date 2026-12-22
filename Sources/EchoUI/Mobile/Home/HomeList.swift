@@ -62,14 +62,16 @@ struct HomeList<Live: View>: View {
             HomeEmpty(
               empty: empty,
               notes: oneColumn,
-              beside: emptyBeside(in: room.size) ? firstActions : nil,
+              beside: besideActions(in: room.size),
               looking: home.looking,
               holdsLooking: home.nearby.isEmpty,
               send: send
-            )
+            ) {
+              nearby
+            }
             .frame(minHeight: home.nearby.isEmpty ? emptyHeight(in: room.size) : 0)
           }
-          if !beside(in: room.size) {
+          if !beside(in: room.size), besideActions(in: room.size) == nil {
             nearby
           }
           if let add = home.add, !home.addLabelled, !addFloats {
@@ -135,7 +137,7 @@ struct HomeList<Live: View>: View {
     if home.openNow != nil {
       openNow
     } else if let last = home.last {
-      section(last.heading) {
+      HomeSection(heading: last.heading) {
         LastMacCard(card: last) {
           menu(for: last.id, details: true)
         } send: { event in
@@ -154,7 +156,7 @@ struct HomeList<Live: View>: View {
   // The other paired Macs, under their heading after a card.
   @ViewBuilder private var others: some View {
     if !home.macs.isEmpty {
-      section(home.heading) {
+      HomeSection(heading: home.heading) {
         rows(home.macs)
       }
     }
@@ -163,7 +165,7 @@ struct HomeList<Live: View>: View {
   // The Macs found nearby and never paired, under their heading.
   @ViewBuilder private var nearby: some View {
     if !home.nearby.isEmpty {
-      section(home.nearbyHeading) {
+      HomeSection(heading: home.nearbyHeading) {
         rows(home.nearby)
       }
     }
@@ -172,7 +174,7 @@ struct HomeList<Live: View>: View {
   // The Mac open here in its card, under its heading: its tap goes back to the visit, and it has a paired Mac's menu.
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
-      section(open.heading) {
+      HomeSection(heading: open.heading) {
         OpenNowCard(card: open, live: live) { send(.showVisit) }
           .onScrollVisibilityChange { cardScrolledIn = $0 }
           .menuLift(corner: Radius.group)
@@ -247,6 +249,12 @@ struct HomeList<Live: View>: View {
     return HomeFirstActions(add: add, other: oneColumn ? home.empty?.other : nil, send: send)
   }
 
+  // The buttons under the words of the home with no Mac, where the words stand beside its steps and the Macs found
+  // nearby lead them; nil where the foot has the buttons and the Macs found follow the steps.
+  private func besideActions(in room: CGSize) -> HomeFirstActions? {
+    emptyBeside(in: room) ? firstActions : nil
+  }
+
   // Whether the home with no Mac stands its words beside its steps, with its buttons under them; never where text is at
   // an accessibility size, which would push them out of sight.
   private func emptyBeside(in room: CGSize) -> Bool {
@@ -304,21 +312,6 @@ struct HomeList<Live: View>: View {
     }
     .background(oneColumn ? Colors.listCard : .clear, in: RoundedRectangle(cornerRadius: Radius.group))
     .clipShape(RoundedRectangle(cornerRadius: oneColumn ? Radius.group : 0))
-  }
-
-  // A part of the home under its heading, if it has one.
-  private func section(_ heading: String?, @ViewBuilder content: () -> some View) -> some View {
-    VStack(alignment: .leading, spacing: HomeLayout.headingGap) {
-      if let heading {
-        Text(heading)
-          .font(Typography.section)
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, HomeLayout.headingInset)
-          .accessibilityAddTraits(.isHeader)
-          .transition(.opacity)
-      }
-      content()
-    }
   }
 
   // A paired Mac's menu, each item beside its symbol; a Mac not paired has none.

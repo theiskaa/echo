@@ -6,8 +6,9 @@ import SwiftUI
 /// place kept while no Mac is found, so a look starting or ending moves nothing.
 /// It takes the whole height it is given, its words standing above the middle, over ``HomeFirstActions`` at the
 /// window's foot; in a low, wide room, as on a phone held sideways, its words stand beside the steps instead, those
-/// buttons under them, so all is in sight at once.
-struct HomeEmpty: View {
+/// buttons under them, so all is in sight at once. There the Macs found nearby lead the steps, which follow under
+/// their own heading; elsewhere the home draws those Macs after it.
+struct HomeEmpty<Found: View>: View {
   let empty: HomeEmptyState
   /// Whether why the camera can't scan shows: not where the page for adding a Mac, which says so, shows beside the
   /// home.
@@ -21,29 +22,38 @@ struct HomeEmpty: View {
   /// look starting and ending moves nothing.
   var holdsLooking = false
   let send: (MobileEvent) -> Void
+  /// The Macs found nearby under their heading, drawn over the steps where the words stand beside them.
+  @ViewBuilder let found: Found
 
   var body: some View {
     if let beside {
-      HStack(spacing: Spacing.xxxl) {
+      HStack(alignment: .top, spacing: Spacing.xxxl) {
         VStack(spacing: Spacing.l) {
-          intro
+          intro(.leading, words: .leading)
+            // VoiceOver reads the words, the Macs found and the steps, then the buttons, as it does with the words
+            // over the steps and the buttons at the foot.
+            .accessibilitySortPriority(2)
           beside
         }
         .frame(width: HomeLayout.emptyBeside)
-        // VoiceOver reads the words first, as it does with them over the steps, though the steps start higher.
-        .accessibilitySortPriority(1)
-        VStack(spacing: Spacing.l) {
-          MacSteps(steps: empty.steps)
+        // In as far as Echo's lockup stands in the bar over them.
+        .padding(.leading, HomeLayout.cardInset)
+        VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
+          found
+          HomeSection(heading: empty.stepsHeading) {
+            MacSteps(steps: empty.steps)
+          }
           cameraNote
           lookingSlot
         }
+        .accessibilitySortPriority(1)
       }
       .accessibilityElement(children: .contain)
     } else {
       VStack(spacing: .zero) {
         Spacer(minLength: .zero)
         VStack(spacing: Spacing.xl) {
-          intro
+          intro(.center, words: .center)
           MacSteps(steps: empty.steps)
           lookingSlot
         }
@@ -56,9 +66,9 @@ struct HomeEmpty: View {
     }
   }
 
-  // The title and the line under it, centred.
-  private var intro: some View {
-    VStack(spacing: Spacing.s) {
+  // The title and the line under it: centred over the steps, and from the leading side beside them.
+  private func intro(_ alignment: HorizontalAlignment, words: TextAlignment) -> some View {
+    VStack(alignment: alignment, spacing: Spacing.s) {
       Text(empty.title)
         .font(Typography.introTitle)
         .accessibilityAddTraits(.isHeader)
@@ -67,8 +77,8 @@ struct HomeEmpty: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
-    .multilineTextAlignment(.center)
-    .frame(maxWidth: .infinity)
+    .multilineTextAlignment(words)
+    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
   }
 
   // That a look is under way, in the place kept for it under the steps.
@@ -97,10 +107,12 @@ struct HomeEmpty: View {
 #if DEBUG
   #Preview("Light and dark") {
     LightAndDark {
-      HomeEmpty(empty: PreviewStates.homeEmpty, notes: true) { _ in }
-        .padding()
-        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
-        .background(Colors.listGround)
+      HomeEmpty(empty: PreviewStates.homeEmpty, notes: true) { _ in
+      } found: {
+      }
+      .padding()
+      .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
+      .background(Colors.listGround)
     }
   }
 
@@ -109,7 +121,31 @@ struct HomeEmpty: View {
       empty: PreviewStates.homeEmpty,
       notes: true,
       beside: HomeFirstActions(add: PreviewStates.homeScanCode, other: PreviewStates.homeEmpty.other) { _ in }
-    ) { _ in }
+    ) { _ in
+    } found: {
+    }
+    .padding()
+    .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
+    .background(Colors.listGround)
+  }
+
+  #Preview("Held sideways with a Mac found nearby, which leads the steps") {
+    let home = PreviewStates.mobileHomeFound(paired: false).home
+    HomeEmpty(
+      empty: PreviewStates.homeEmptyFound,
+      notes: true,
+      beside: home.add.map { HomeFirstActions(add: $0, other: PreviewStates.homeEmpty.other) { _ in } }
+    ) { _ in
+    } found: {
+      HomeSection(heading: home.nearbyHeading) {
+        ForEach(home.nearby) { mac in
+          HomeMacRow(mac: mac, isChosen: false, corner: Radius.group) {
+          } info: {
+          }
+          .background(Colors.listCard, in: RoundedRectangle(cornerRadius: Radius.group))
+        }
+      }
+    }
     .padding()
     .frame(width: PreviewStates.phoneWidth * 2, height: PreviewStates.phoneWidth)
     .background(Colors.listGround)
@@ -117,10 +153,12 @@ struct HomeEmpty: View {
 
   #Preview("The camera denied, light and dark") {
     LightAndDark {
-      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied, notes: true) { _ in }
-        .padding()
-        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
-        .background(Colors.listGround)
+      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied, notes: true) { _ in
+      } found: {
+      }
+      .padding()
+      .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
+      .background(Colors.listGround)
     }
   }
 #endif
