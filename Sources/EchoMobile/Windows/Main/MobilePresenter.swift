@@ -89,11 +89,7 @@ enum MobilePresenter {
       .map(\.row)
     let seenAs = naming.map { typed in
       let name = MacName.chosen(typed, own: ownName) ?? ownName
-      return SeenAsState(
-        sentence: MobileWords.yourMacSees(name, here: facts.here),
-        name: name.inSentence,
-        change: MobileWords.change
-      )
+      return SeenAsState(title: MobileWords.ownName(facts.here), name: name)
     }
     let adding = addPage(
       unpaired,
@@ -261,18 +257,15 @@ enum MobilePresenter {
     )
   }
 
-  // Under the title of the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code; or,
-  // while the camera can't scan, the other ways to add a Mac, naming only those the page shows, and in the button's
-  // place why, with Open Settings where the person said no and can say yes there.
-  private static func scanOffer(_ camera: CameraAccess?, here: Here, listed: Bool) -> AddMacScanState? {
+  // On the page for adding a Mac where the device can scan: the row that opens the camera; or, while the camera can't
+  // scan, why in its place, with Open Settings where the person said no and can say yes there.
+  private static func scanOffer(_ camera: CameraAccess?, here: Here) -> AddMacScanState? {
     guard let camera else {
       return nil
     }
-    let note = MobileWords.cameraNote(camera, here: here)
     return AddMacScanState(
-      line: note == nil ? MobileWords.scanLine : listed ? MobileWords.pairWithoutCamera : MobileWords.typeWithoutCamera,
-      scan: MobileWords.scanCode,
-      note: note,
+      scan: MobileWords.scanItsCode,
+      note: MobileWords.cameraNote(camera, here: here),
       openSettings: camera == .denied ? MobileWords.openSettings : nil
     )
   }
@@ -373,10 +366,10 @@ enum MobilePresenter {
     }
   }
 
-  // The page for adding a Mac: what to do on the Mac and Scan Code where the device can scan; that Local Network is off
-  // for Echo, when a look found it so; what the Mac will see this device as, until it first pairs; the Macs found that
-  // this device isn't paired with, under where they were found, a title only while one is; the field for a Mac's
-  // Tailscale name, with Pair once what is typed is a name or an address; and where to get Echo for the Mac.
+  // The page for adding a Mac: that Local Network is off for Echo, when a look found it so; the Macs found that this
+  // device isn't paired with, under where they were found, a title only while one is; the field for a Mac's Tailscale
+  // name, with Pair once what is typed is a name or an address, and the way to scan where the device can; what Macs
+  // will see this device as, until it first pairs; and where to get Echo for the Mac.
   private static func addPage(
     _ found: [PanelMac],
     routes: [String: MacRoute],
@@ -388,31 +381,44 @@ enum MobilePresenter {
   ) -> AddMacPageState {
     AddMacPageState(
       title: MacWords.addMacTitle,
-      scan: scanOffer(camera, here: here, listed: !found.isEmpty),
+      scan: scanOffer(camera, here: here),
       seenAs: seenAs,
       groups: foundGroups(found, routes: routes),
       pair: MobileWords.pair,
       localNetwork: localNetwork,
       openSettings: MobileWords.openSettings,
-      tailscale: MobileWords.typeTailscaleName,
-      typedPlaceholder: MobileWords.typedPlaceholder,
+      elsewhere: MobileWords.somewhereElse,
+      tailscale: MobileWords.tailscaleName,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
+      before: MobileWords.beforeYouPair,
       getEcho: MobileWords.getEcho,
+      site: download?.host() ?? "",
       share: MobileWords.share,
       link: download
     )
   }
 
   // The Macs found, in a group for where they were found: those on the tailnet under "On Tailscale", the rest under
-  // "On this network". A group with none isn't there.
+  // "On this network". A group with none isn't there. One that can be paired with says "Not paired", as on the home;
+  // one that can't keeps what its row says, which is why.
   private static func foundGroups(_ found: [PanelMac], routes: [String: MacRoute]) -> [AddMacGroupState] {
-    let onTailnet = found.filter { routes[$0.id] == .tailnet }
-    let onNetwork = found.filter { routes[$0.id] != .tailnet }
+    let rows = found.map { mac in
+      mac.canOpen ? notPaired(mac) : mac
+    }
+    let onTailnet = rows.filter { routes[$0.id] == .tailnet }
+    let onNetwork = rows.filter { routes[$0.id] != .tailnet }
     let groups = [
       AddMacGroupState(title: MacWords.onThisNetwork, macs: onNetwork),
       AddMacGroupState(title: MobileWords.onTailscale, macs: onTailnet),
     ]
     return groups.filter { !$0.macs.isEmpty }
+  }
+
+  private static func notPaired(_ mac: PanelMac) -> PanelMac {
+    var row = mac
+    row.detail = HomeWords.notPaired
+    row.dot = nil
+    return row
   }
 }

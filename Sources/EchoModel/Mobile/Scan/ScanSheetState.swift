@@ -21,8 +21,8 @@ public struct ScanSheetState: Equatable, Sendable {
   /// How many times the person chose to type a Mac's name since the sheet went up: each time the sheet stands at its
   /// full height and the field for it takes the keyboard.
   public var nameAsks: Int
-  /// The other ways to add a Mac: why the camera can't scan where it can't, the Macs found nearby, a Mac by its name,
-  /// and where to get Echo for the Mac.
+  /// The other ways to add a Mac: the Macs found nearby, a Mac by its name, with why the camera can't scan where it
+  /// can't, and where to get Echo for the Mac.
   public var page: AddMacPageState
   /// Whether it opens at its full height, the other ways in sight, rather than at the height of the camera.
   public var opensLarge: Bool

@@ -33,10 +33,7 @@ struct PageLink<Page: Hashable>: View {
               .lineLimit(1)
               .minimumScaleFactor(Typography.oneLineLeastScale)
           }
-          Image(systemName: "chevron.right")
-            .font(Typography.chevron)
-            .foregroundStyle(.tertiary)
-            .accessibilityHidden(true)
+          RowChevron()
         }
         .layoutPriority(-1)
       }

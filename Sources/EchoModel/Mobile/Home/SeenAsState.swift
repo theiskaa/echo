@@ -1,17 +1,14 @@
-/// The line under Scan Code on the page for adding a Mac, until this device first pairs: what the Mac will see it
-/// as, and Change, which opens Settings where its name is typed.
+/// The row on the page for adding a Mac, until this device first pairs: what Macs will see it as. A tap opens Settings
+/// where its name is typed.
 public struct SeenAsState: Equatable, Sendable {
-  /// "Your Mac will see this iPhone as Maya's iPhone.", the whole sentence.
-  public var sentence: String
-  /// The device's name as the sentence holds it, as typed or as its kind names it.
+  /// "This iPhone's name".
+  public var title: String
+  /// The device's name, as typed or as its kind names it.
   public var name: String
-  /// "Change".
-  public var change: String
 
-  /// Creates the line.
-  public init(sentence: String, name: String, change: String) {
-    self.sentence = sentence
+  /// Creates the row.
+  public init(title: String, name: String) {
+    self.title = title
     self.name = name
-    self.change = change
   }
 }

@@ -57,12 +57,22 @@ enum FormLook {
     }
   }
 
-  /// A Mac's round tile in a row: a little larger than a setting's icon in the Mac's Settings, and as large as one
-  /// elsewhere.
+  /// A Mac's tile in a row: a little larger than a setting's icon in the Mac's Settings, as large as the home's rows
+  /// have it on a page, and as large as the look's own tile elsewhere.
   var deviceTile: CGFloat {
     switch self {
-    case .window, .page, .sheet: tile
+    case .window, .sheet: tile
     case .card: SettingsLayout.deviceTile
+    case .page: HomeLayout.tile
+    }
+  }
+
+  /// The corner and the symbol's size of a Mac's tile where it is a square of its own, as the home's rows on iOS draw
+  /// a Mac, so a Mac looks the same on every page; nil where a Mac's tile is the look's.
+  var deviceSquare: (corner: CGFloat, icon: CGFloat)? {
+    switch self {
+    case .window, .card, .sheet: nil
+    case .page: (HomeLayout.tileCorner, HomeLayout.tileIcon)
     }
   }
 

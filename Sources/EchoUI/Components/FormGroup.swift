@@ -70,6 +70,7 @@ struct FormGroup<Content: View>: View {
     let tile: CGFloat? =
       switch rowsLead {
       case .tile: look.tile
+      case .device: look.deviceTile
       case .icon: IconLayout.icon
       case .nothing: nil
       }
@@ -168,7 +169,7 @@ struct FormGroup<Content: View>: View {
           }
         }
         FormRow(symbol: "globe") {
-          TextField(add.tailscale, text: $typed, prompt: Text(add.typedPlaceholder))
+          TextField(add.tailscale, text: $typed)
             .rowField()
         } trailing: {
           Button(add.pair) {}

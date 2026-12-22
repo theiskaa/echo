@@ -12,17 +12,29 @@ enum MobileWords {
       "iPad: in a paired Mac's menu on the home; opens the editor of its name and icon"
   )
   static let getEcho = String(
-    localized: "No Echo on your Mac yet? Get it at echotail.net.",
-    comment: "Add a Mac: at the page's foot, beside Share"
+    localized: "Get Echo for your Mac",
+    comment: "Add a Mac: the row that shares where Echo for the Mac is downloaded"
+  )
+  static let somewhereElse = String(
+    localized: "Somewhere else",
+    comment: "Add a Mac: the heading over the field for a Mac's Tailscale name and the way to scan its code"
+  )
+  static let beforeYouPair = String(
+    localized: "Before you pair",
+    comment: "Add a Mac: the heading over this device's name and where to get Echo for the Mac"
+  )
+  static let scanItsCode = String(
+    localized: "Scan its code",
+    comment: "Add a Mac: the row under the field for a Mac's name, which opens the camera to scan a Mac's code"
   )
   static let share = String(
     localized: "Share",
-    comment: "iPad: shares where Echo for the Mac is downloaded, to send it to the Mac"
+    comment: "Add a Mac: what VoiceOver reads for the symbol on the row that shares where Echo is downloaded"
   )
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
   static let localNetworkOff = String(
     localized: "Local Network is off for Echo, so it can't find Macs on this network.",
-    comment: "Add a Mac: under Scan Code, above Open Settings, once a look found Local Network off for Echo"
+    comment: "Add a Mac: over its groups, above Open Settings, once a look found Local Network off for Echo"
   )
   static let openSettings = String(
     localized: "Open Settings",
@@ -32,57 +44,38 @@ enum MobileWords {
     localized: "On Tailscale",
     comment: "Add a Mac: the heading over the Macs found on the person's tailnet"
   )
-  static let typeTailscaleName = String(
-    localized: "Or type its Tailscale name",
-    comment: "Add a Mac: the heading over the field for a Mac's Tailscale name"
+  static let tailscaleName = String(
+    localized: "Its Tailscale name",
+    comment: "Add a Mac: in the field for a Mac's Tailscale name while nothing is typed"
   )
   static let typeName = String(
     localized: "Type Its Name Instead",
     comment: "The scan sheet: the button under the camera; opens the field for a Mac's Tailscale name instead"
   )
-  static let change = String(
-    localized: "Change",
-    comment: "Add a Mac: beside what the Mac will see this device as; opens Settings where its name is typed"
-  )
-  static let scanLine = String(
-    localized: """
-      On your Mac, open Echo's menu, turn on \(SettingLabelWords.shareThisMac), choose \
-      \(SettingLabelWords.pairIPhoneOrIPad), and scan the code it shows.
-      """,
-    comment: "Add a Mac: under the title, above Scan Code; says where the Mac shows its code"
-  )
-  static let pairWithoutCamera = String(
-    localized: "Pair a Mac listed below, or type its Tailscale name.",
-    comment: "Add a Mac: under the title in Scan Code's place, while the camera can't scan and a Mac is listed to pair"
-  )
-  static let typeWithoutCamera = String(
-    localized: "Type your Mac's Tailscale name below.",
-    comment: "Add a Mac: under the title in Scan Code's place, while the camera can't scan and no Mac is listed to pair"
-  )
   static let scanCode = String(
     localized: "Scan Code",
-    comment: "Add a Mac: the button under the title, which opens the camera to scan a Mac's code"
+    comment: "Home: the button that opens the camera to scan a Mac's code"
   )
   static let cameraDenied = String(
     localized: "Echo can't use the camera. Turn on Camera for Echo in Settings.",
-    comment: "Add a Mac: in Scan's place once the person said no to the camera, above Open Settings"
+    comment: "Add a Mac: in the place of the row that scans once the person said no to the camera, above Open Settings"
   )
 
   static let cameraUnavailable = String(
     localized: "The camera can't scan right now.",
-    comment: "Add a Mac: in Scan's place when the camera is allowed but the scanner couldn't start, or stopped"
+    comment: "Add a Mac: in the scanning row's place when the camera is allowed but the scanner can't run"
   )
 
   static func cameraRestricted(_ here: Here) -> String {
     String(
       localized: "The camera is off on \(here.inHand.named).",
       comment: """
-        Add a Mac: in Scan's place where the device doesn't let its camera be used; it is named as "this iPad"
+        Add a Mac: in the scanning row's place where the device doesn't let its camera be used; named as "this iPad"
         """
     )
   }
 
-  /// Why Echo can't use the camera, said in Scan Code's place.
+  /// Why Echo can't use the camera, said in the place of the row that scans.
   ///
   /// - Parameters:
   ///   - camera: Whether Echo may use the camera, as the system last said.
@@ -153,10 +146,6 @@ enum MobileWords {
     )
   }
 
-  static let typedPlaceholder = String(
-    localized: "studio.example.ts.net",
-    comment: "Add a Mac: in the field for a Mac's Tailscale name while nothing is typed, an example of one"
-  )
   static let renameMac = String(
     localized: "Rename",
     comment: "A paired Mac's page on iOS: the row that opens the editor of its name and icon"
@@ -286,12 +275,12 @@ enum MobileWords {
     )
   }
 
-  static func yourMacSees(_ name: String, here: Here) -> String {
+  static func ownName(_ here: Here) -> String {
     String(
-      localized: "Your Mac will see \(here.inHand.named) as \(name.inSentence).",
+      localized: "\(here.inHand.namedFirst)'s name",
       comment: """
-        Under Scan Code on the page for adding a Mac, until this device first pairs; it is named as "this iPad", and \
-        the second name is its own
+        Add a Mac, until this device first pairs: the row that says what Macs will see it as; it is named as "This \
+        iPad"
         """
     )
   }

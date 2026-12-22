@@ -552,16 +552,14 @@ struct MobilePresenterTests {
     #expect(away.groups.map(\.title) == ["On Tailscale"])
   }
 
-  @Test("until the first pairing one line says how this device shows on the Mac, with Change")
+  @Test("until the first pairing a row says what Macs will see this device as")
   func seenAsUntilPaired() throws {
     let paired = pairedStudio.known
     let add = try #require(addPage(state([studio], chosen: .add).stage))
     let named = try #require(addPage(state([studio], chosen: .add, name: "Maya's iPad").stage))
     let addPaired = try #require(addPage(state([studio], paired: [paired], chosen: .add).stage))
-    #expect(add.seenAs == SeenAsState(sentence: "Your Mac will see this iPad as iPad.", name: "iPad", change: "Change"))
-    let typed = "Maya's iPad".inSentence
-    #expect(named.seenAs?.sentence == "Your Mac will see this iPad as \(typed).")
-    #expect(named.seenAs?.name == typed)
+    #expect(add.seenAs == SeenAsState(title: "This iPad's name", name: "iPad"))
+    #expect(named.seenAs?.name == "Maya's iPad")
     #expect(addPaired.seenAs == nil)
   }
 
@@ -582,7 +580,7 @@ struct MobilePresenterTests {
     #expect(withPaired.naming == nil)
   }
 
-  @Test("on an iPhone, the line about its name and a Mac's page name this iPhone")
+  @Test("on an iPhone, the row for its name and a Mac's page name this iPhone")
   func iPhoneNamesItself() {
     let chosen = Chosen.mac(choiceID: "Studio.local")
     let found = PageFacts(here: .iPhone, unpaired: [studio.id])
@@ -592,7 +590,7 @@ struct MobilePresenterTests {
       Issue.record("the pages didn't show")
       return
     }
-    #expect(add.seenAs?.sentence.hasPrefix("Your Mac will see this iPhone as ") == true)
+    #expect(add.seenAs?.title == "This iPhone's name")
     #expect(shown.naming?.label == "Studio will see this iPhone as")
     #expect(shown.page.note == "Opening it asks Studio to allow this iPhone.")
   }
@@ -614,32 +612,47 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
-  @Test("the page says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
-  func scanFirst() throws {
+  @Test("the page offers to scan a Mac's code before the camera was asked for and once allowed")
+  func scanOffered() throws {
     for camera in [CameraAccess.notAsked, .allowed] {
       let page = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: camera)).stage))
-      let scan = AddMacScanState(
-        line:
-          "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
-        scan: "Scan Code",
-        note: nil,
-        openSettings: nil
-      )
-      #expect(page.scan == scan)
+      #expect(page.scan == AddMacScanState(scan: "Scan its code", note: nil, openSettings: nil))
     }
   }
 
-  @Test("with no scanner the page opens with the Macs nearby, and the field's example is a Tailscale name")
+  @Test("with no scanner the page offers no scan, and names its groups, its field and where Echo is downloaded")
   func noScan() throws {
     let page = try #require(addPage(state([studio], chosen: .add).stage))
     #expect(page.scan == nil)
     #expect(!page.groups.isEmpty)
-    #expect(page.tailscale == "Or type its Tailscale name")
-    #expect(page.typedPlaceholder == "studio.example.ts.net")
-    #expect(page.getEcho == "No Echo on your Mac yet? Get it at echotail.net.")
+    #expect(page.elsewhere == "Somewhere else")
+    #expect(page.tailscale == "Its Tailscale name")
+    #expect(page.before == "Before you pair")
+    #expect(page.getEcho == "Get Echo for your Mac")
+    #expect(page.site == "echotail.net")
+    #expect(page.link?.host() == page.site)
   }
 
-  @Test("with the camera refused the page says so in place of the button, with Open Settings only where it helps")
+  @Test("a Mac found that can be paired with says Not paired with no dot, and one that can't keeps why")
+  func foundSaysNotPaired() throws {
+    let unshared = ListedMac(
+      id: "Den.local",
+      name: "Den",
+      address: "Den.local",
+      online: true,
+      sharing: false,
+      otherKey: false
+    )
+    let page = try #require(addPage(state([studio, unshared], chosen: .add).stage))
+    let macs = page.groups.flatMap(\.macs)
+    #expect(macs.map(\.detail) == ["Not paired", MacWords.notSharing])
+    #expect(macs.map(\.canOpen) == [true, false])
+    #expect(macs.first?.dot == nil)
+  }
+
+  @Test(
+    "with the camera refused the page says so in place of the row that scans, with Open Settings only where it helps"
+  )
   func cameraOff() throws {
     let denied = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: .denied)).stage))
     let restricted = try #require(
@@ -656,29 +669,6 @@ struct MobilePresenterTests {
     let page = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: .unavailable)).stage))
     #expect(page.scan?.note == "The camera can't scan right now.")
     #expect(page.scan?.openSettings == nil)
-  }
-
-  @Test("while the camera can't scan, the line under the title gives the other ways to add a Mac the page shows")
-  func lineWithoutCamera() throws {
-    let found = ListedMac(
-      id: "100.64.0.2",
-      name: "desk",
-      address: "100.64.0.2",
-      online: true,
-      sharing: true,
-      otherKey: false
-    )
-    let facts = PageFacts(here: .iPhone, routes: [found.id: .tailnet])
-    for camera in [CameraAccess.denied, .restricted, .unavailable] {
-      let scan = ScanFacts(camera: camera)
-      let none = try #require(addPage(state([], chosen: .add, localNetworkOff: true, scan: scan).stage))
-      let listed = try #require(
-        addPage(state([found], chosen: .add, localNetworkOff: true, scan: scan, facts: facts).stage)
-      )
-      #expect(none.scan?.line == "Type your Mac's Tailscale name below.", "\(camera)")
-      #expect(listed.scan?.line == "Pair a Mac listed below, or type its Tailscale name.", "\(camera)")
-      #expect(listed.groups.isEmpty == false)
-    }
   }
 
   @Test("after a read the sheet says the Mac was scanned and that it connects, then to click Allow there")

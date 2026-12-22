@@ -12,7 +12,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   /// The colour of a setting's icon where it has one of its own, as a permission's; nil for the quiet grey. Drawn
   /// only where the look's tile is a setting's icon.
   var tint: RowTint?
-  /// Whether the symbol is a device's, as a Mac's, which keeps a round tile where a setting's is an icon.
+  /// Whether the symbol is a device's, as a Mac's, which keeps a tile of its own: round where a setting's is an icon,
+  /// and the home's square one on a page.
   var isDevice = false
   var detail: String?
   /// The dot before the line under the name, if any, as a Mac's state has.
@@ -55,11 +56,19 @@ struct FormRow<Name: View, Trailing: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  // A section's icon in its own look; a device's round tile, where a setting's is an icon; a setting's icon in its
-  // colour; or the look's tile.
+  // A section's icon in its own look; a device's square tile, where the look has one; its round tile, where a
+  // setting's is an icon; a setting's icon in its colour; or the look's tile.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if let icon {
       IconTile(symbol: symbol, look: icon, side: IconLayout.icon * tileScale)
+    } else if isDevice, let square = look.deviceSquare {
+      Tile(
+        symbol: symbol,
+        side: look.deviceTile * tileScale,
+        iconSize: square.icon * tileScale,
+        shape: .square,
+        corner: square.corner
+      )
     } else if isDevice && look.tileShape == .icon {
       Tile(
         symbol: symbol,

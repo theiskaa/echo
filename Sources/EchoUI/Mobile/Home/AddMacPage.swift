@@ -1,18 +1,19 @@
 import SwiftUI
 
-/// The page for adding a Mac on iOS, and what shows while none is known: one column down the ground of a page of
-/// lists, from its top. It opens centred with Echo's icon and its title, and, where the device can scan, what to do on
-/// the Mac and Scan Code, blue and as wide as the column, or in the button's place why Echo can't use the camera, with
-/// Open Settings where the person can change that, and that Local Network is off for Echo, with Open Settings, when a
-/// look found it so. Then, until this device first pairs, one quiet line that says what the Mac will see it as, with
-/// Change; the Macs found, each with Pair, a section for each place they were found that shows only with one; the field
-/// for a Mac's Tailscale name, with Pair at its end once what is typed is a name or an address; and at the foot where
-/// to get Echo for the Mac, with Share. The page is iOS's own because pairing starts on it: the Mac's empty page only
-/// leads to Setup, and the Macs it finds are rows of its sidebar.
+/// The page for adding a Mac on iOS: one column down the ground of a page of lists, everything from one leading edge.
+/// Its title, large, then three groups. The Macs found, each on the tile the home draws a Mac on, with Pair, the
+/// page's one blue button, a group for each place they were found that shows only with one. "Somewhere else": the
+/// field for a Mac's Tailscale name, with Pair at its end once what is typed is a name or an address, and under it the
+/// row that opens the camera to scan a Mac's code, or in its place why Echo can't use the camera, with Open Settings
+/// where the person can change that. "Before you pair": what Macs will see this device as, until it first pairs, a row
+/// that opens Settings where its name is typed, and where to get Echo for the Mac, a row that shares the link. Over
+/// them all, that Local Network is off for Echo, with Open Settings, when a look found it so. The page is iOS's own
+/// because pairing starts on it: the Mac's empty page only leads to Setup, and the Macs it finds are rows of its
+/// sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
-  /// Whether it stands in the sheet for adding a Mac, under the camera: there the sheet's bar has the title and the
-  /// camera is Scan Code, so its top says only why the camera can't scan, where it can't.
+  /// Whether it stands in the sheet for adding a Mac: there the sheet's bar has the title and the camera is the way
+  /// to scan, so it has neither, and says only why the camera can't scan, where it can't.
   var inSheet = false
   /// How many times the person chose to type a Mac's name: each time the field for it takes the keyboard.
   var nameAsks = 0
@@ -20,26 +21,25 @@ struct AddMacPage: View {
   /// type one.
   var nameOnly = false
   let send: (MobileEvent) -> Void
-  private let look = FormLook.page
   @FocusState private var nameFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
       if nameOnly {
-        byName
+        elsewhere
       } else {
-        if inSheet {
-          cameraNote
-        } else {
-          intro
+        if !inSheet {
+          Text(page.title)
+            .font(Typography.listTitle)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, FormLook.sheet.titleInset)
+            .accessibilityAddTraits(.isHeader)
         }
         localNetwork
-        seenAsLine
         nearby
-        byName
-        getEcho
+        elsewhere
+        before
       }
     }
     .frame(maxWidth: SheetLayout.column)
@@ -48,106 +48,16 @@ struct AddMacPage: View {
     .padding(.bottom, nameOnly ? .zero : Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
     // What the page finds and what keeps it from finding changes in place: the Macs found, Local Network turned off,
-    // the camera's note giving way to Scan Code.
+    // the camera's note giving way to the row that scans.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.groups)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.localNetwork)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.scan)
   }
 
-  // Echo's icon and the title, centred, then what to do on the Mac and Scan Code, or why the camera can't scan.
-  private var intro: some View {
-    VStack(spacing: Spacing.m) {
-      AppIconArt(side: ScanLayout.icon)
-        .accessibilityHidden(true)
-      Text(page.title)
-        .font(Typography.introTitle)
-        .accessibilityAddTraits(.isHeader)
-      if let scan = page.scan {
-        Text(scan.line)
-          .font(Typography.body)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-        scanCode(scan)
-          .padding(.top, Spacing.s)
-      }
-    }
-    .multilineTextAlignment(.center)
-    .frame(maxWidth: .infinity)
-  }
-
-  // In the sheet, where the camera can't scan: the other ways to add a Mac, and why, with Open Settings where the
-  // person can turn it on.
-  @ViewBuilder private var cameraNote: some View {
-    if let scan = page.scan, scan.note != nil {
-      VStack(spacing: Spacing.m) {
-        Text(scan.line)
-          .font(Typography.body)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
-        scanCode(scan)
-      }
-      .frame(maxWidth: .infinity)
-    }
-  }
-
-  // Scan Code, as wide as the column; or in its place why Echo can't use the camera, with Open Settings where the
-  // person can turn it on.
-  @ViewBuilder private func scanCode(_ scan: AddMacScanState) -> some View {
-    if let note = scan.note {
-      FormGroup(look: look) {
-        NoteRow(text: note, action: scan.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
-      }
-      .multilineTextAlignment(.leading)
-      // At its whole height: without it the page drew the group shorter than its sentence and button.
-      .fixedSize(horizontal: false, vertical: true)
-    } else {
-      Button {
-        send(.scan(.open))
-      } label: {
-        Label(scan.scan, systemImage: "qrcode.viewfinder")
-      }
-      .buttonStyle(.capsule(.primary, .page, fills: true))
-    }
-  }
-
-  // The name Macs see this device as, with the button that changes it; where text is at an accessibility size the
-  // button goes under the words where the two don't fit side by side, so neither is broken inside a word.
-  @ViewBuilder private var seenAsLine: some View {
-    if let seenAs = page.seenAs {
-      Group {
-        if ControlLayout.controlMayGoUnder(at: textSize) {
-          BesideOrUnderLayout(gap: Spacing.s, spacing: Spacing.s) {
-            seenAsWords(seenAs)
-            change(seenAs)
-          }
-        } else {
-          HStack(spacing: Spacing.s) {
-            seenAsWords(seenAs)
-              .frame(maxWidth: .infinity, alignment: .leading)
-            change(seenAs)
-          }
-        }
-      }
-      .padding(.horizontal, Spacing.xs)
-    }
-  }
-
-  private func seenAsWords(_ seenAs: SeenAsState) -> some View {
-    Text(seenAs.text(quiet: .secondary, strong: .primary))
-      .font(Typography.small)
-      .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private func change(_ seenAs: SeenAsState) -> some View {
-    Button(seenAs.change) { send(.deviceName) }
-      .buttonStyle(.capsule(.quiet, .small))
-  }
-
   // That Local Network is off for Echo, with the button to its page in Settings.
   @ViewBuilder private var localNetwork: some View {
     if let localNetwork = page.localNetwork {
-      FormGroup(look: look) {
+      FormGroup(look: .sheet) {
         NoteRow(text: localNetwork, action: FormAction(title: page.openSettings) { send(.openSystemSettings) })
       }
     }
@@ -156,11 +66,11 @@ struct AddMacPage: View {
   // The Macs found, to pair with, a row each, under where they were found.
   private var nearby: some View {
     ForEach(page.groups) { group in
-      FormGroup(title: group.title, look: look) {
+      FormGroup(title: group.title, look: .page, rowsLead: .device) {
         ForEach(group.macs) { mac in
-          FormRow(symbol: mac.symbol, title: mac.name) {
+          FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail) {
             Button(page.pair) { send(.main(.open(id: mac.id))) }
-              .buttonStyle(.capsule(.quiet, .small))
+              .buttonStyle(.capsule(.primary, .small))
               .disabled(!mac.canOpen)
           }
         }
@@ -168,28 +78,27 @@ struct AddMacPage: View {
     }
   }
 
-  // A Mac by its name or address, typed, with Pair once there is something to pair with.
-  private var byName: some View {
-    FormGroup(title: page.tailscale, look: look, rowsLead: .nothing) {
+  // A Mac that wasn't found: by its name or address, typed, with Pair once there is something to pair with, and by
+  // its code, scanned. The field alone has no heading: the sheet it stands in says what it is for.
+  private var elsewhere: some View {
+    FormGroup(title: nameOnly ? nil : page.elsewhere, look: .sheet, rowsLead: .nothing) {
       FormRow {
-        TextField(
-          page.tailscale,
-          text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
-          prompt: Text(page.typedPlaceholder)
-        )
-        .rowField()
-        .focused($nameFocused)
-        .submitLabel(.go)
-        .onSubmit { send(.pairTyped) }
+        TextField(page.tailscale, text: Binding(get: { page.typed }, set: { send(.typed($0)) }))
+          .rowField()
+          .focused($nameFocused)
+          .submitLabel(.go)
+          .onSubmit { send(.pairTyped) }
       } trailing: {
         if page.canPairTyped {
           Button(page.pair) { send(.pairTyped) }
-            .buttonStyle(.capsule(.quiet, .small))
+            .buttonStyle(.capsule(.primary, .small))
             .transition(.opacity)
         }
       }
+      if !nameOnly, let scan = page.scan {
+        scanRow(scan)
+      }
     }
-    .modifier(ClearOfKeyboard())
     .onChange(of: nameAsks, initial: true) { _, asks in
       if asks > 0 {
         nameFocused = true
@@ -197,20 +106,73 @@ struct AddMacPage: View {
     }
   }
 
-  // Where a Mac gets Echo, with the link to send it.
-  private var getEcho: some View {
-    HStack(spacing: Spacing.s) {
-      Text(page.getEcho)
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
+  // Why Echo can't use the camera, with Open Settings where the person can turn it on; or, on the page, the row that
+  // opens the camera. In the sheet the camera is over the page already.
+  @ViewBuilder private func scanRow(_ scan: AddMacScanState) -> some View {
+    if let note = scan.note {
+      NoteRow(text: note, action: scan.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
+    } else if !inSheet {
+      Button {
+        send(.scan(.open))
+      } label: {
+        FormRow {
+          Label(scan.scan, systemImage: "qrcode.viewfinder")
+        } trailing: {
+          RowChevron()
+        }
+        .contentShape(.rect)
+      }
+      .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
+    }
+  }
+
+  // What Macs will see this device as, a row that opens where its name is typed, and where a Mac gets Echo, a row that
+  // shares the link.
+  private var before: some View {
+    FormGroup(title: page.before, look: .sheet, rowsLead: .nothing) {
+      if let seenAs = page.seenAs {
+        Button {
+          send(.deviceName)
+        } label: {
+          valueRow(seenAs.title, value: seenAs.name) {
+            RowChevron()
+          }
+        }
+        .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
+      }
       if let link = page.link {
-        ShareLink(page.share, item: link)
-          .buttonStyle(.capsule(.quiet, .small))
+        ShareLink(item: link) {
+          valueRow(page.getEcho, value: page.site) {
+            Image(systemName: "square.and.arrow.up")
+              .font(Typography.rowValue)
+              .foregroundStyle(.secondary)
+              .accessibilityLabel(page.share)
+          }
+        }
+        .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
       }
     }
-    .padding(.horizontal, Spacing.xs)
+  }
+
+  // A row that does something, with where it stands quietly at its end, on one line, before what marks it. The name
+  // keeps its room and the value is smaller, then shortened, where the row is narrow.
+  private func valueRow<Mark: View>(
+    _ title: String,
+    value: String,
+    @ViewBuilder mark: () -> Mark
+  ) -> some View {
+    FormRow(title: title) {
+      HStack(spacing: Spacing.s) {
+        Text(value)
+          .font(Typography.rowValue)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+          .minimumScaleFactor(Typography.oneLineLeastScale)
+        mark()
+      }
+      .layoutPriority(-1)
+    }
+    .contentShape(.rect)
   }
 }
 
@@ -231,7 +193,7 @@ struct AddMacPage: View {
     .frame(height: PreviewStates.iPadSize.height)
   }
 
-  #Preview("With Scan Code, and with the camera off, in a narrow room") {
+  #Preview("With the row that scans, and with the camera off, in a narrow room") {
     HStack(spacing: 0) {
       ForEach(PreviewStates.addMacScans, id: \.name) { sample in
         PageScroll(alignment: .top) {

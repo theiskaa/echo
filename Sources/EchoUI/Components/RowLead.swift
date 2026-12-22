@@ -2,6 +2,8 @@
 enum RowLead {
   /// A tile of the group's look.
   case tile
+  /// A Mac's tile, where the look gives it one larger than its own (``FormLook/deviceSquare``).
+  case device
   /// An icon in colours of its own (``FormRow``), smaller than the look's tile.
   case icon
   /// Nothing: the lines start where the rows' words do.

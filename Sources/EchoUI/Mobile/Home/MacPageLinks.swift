@@ -18,10 +18,7 @@ struct MacPageLinks: View {
         send(.main(.edit(.mac(id), .onPage)))
       } label: {
         FormRow(title: links.rename) {
-          Image(systemName: "chevron.right")
-            .font(Typography.chevron)
-            .foregroundStyle(.tertiary)
-            .accessibilityHidden(true)
+          RowChevron()
         }
         .contentShape(.rect)
       }

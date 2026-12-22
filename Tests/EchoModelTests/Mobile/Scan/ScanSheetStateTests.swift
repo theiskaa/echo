@@ -12,11 +12,13 @@ struct ScanSheetStateTests {
       pair: "",
       localNetwork: nil,
       openSettings: "",
+      elsewhere: "",
       tailscale: "",
-      typedPlaceholder: "",
       typed: "",
       canPairTyped: false,
+      before: "",
       getEcho: "",
+      site: "",
       share: "",
       link: nil
     )

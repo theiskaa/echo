@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// The page for adding a Mac on iOS, and the scan sheet after a read: the tick at its top and the card that
+/// The scan sheet on iOS: its camera and the corners over it, and after a read the tick at its top and the card that
 /// waits on the Mac.
 enum ScanLayout {
-  /// Echo's icon at the top of the page for adding a Mac, leading it over its title.
-  static let icon: CGFloat = 96
-
   /// The tick after a read, in its ring: small enough that the chip under it stands clear of the card that
   /// waits on the Mac.
   static let tick: CGFloat = 80

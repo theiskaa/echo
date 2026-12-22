@@ -10,7 +10,7 @@ struct MobileWordsTests {
   // Every sentence the window and Settings on iOS say differently for the device in hand.
   private let sentences: [(Here) -> String] = [
     { MobileWords.keyUnreadable($0) },
-    { MobileWords.yourMacSees("Maya's", here: $0) },
+    { MobileWords.ownName($0) },
     { MobileWords.seesAs("Studio", here: $0) },
     { MobileWords.sheetAsks($0) },
     { MobileWords.cameraRestricted($0) },
@@ -37,7 +37,7 @@ struct MobileWordsTests {
   func iPadWords() {
     let iPad = [
       "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
-      "Your Mac will see this iPad as Maya's.",
+      "This iPad's name",
       "Studio will see this iPad as",
       "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
       "The camera is off on this iPad.",
@@ -75,14 +75,5 @@ struct MobileWordsTests {
     let times = ZoomHint.figure(0.79, fit: 0.25, fitName: chrome.fit, actualName: MobileWords.actualSize)
     let zoomed = MobileWords.stageValue(chrome, zoom: .zoomed(0.79), fit: 0.25)
     #expect(zoomed.hasSuffix(", \(times)"))
-  }
-
-  @Test("the scan sheet and the page for adding a Mac quote the Mac's labels exactly")
-  func sharedWords() {
-    #expect(MobileWords.connectingTo("Studio") == "Connecting to Studio…")
-    #expect(
-      MobileWords.scanLine
-        == "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows."
-    )
   }
 }
