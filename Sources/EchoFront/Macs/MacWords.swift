@@ -37,13 +37,13 @@ package enum MacWords {
     localized: "Offline",
     comment: "A Mac's page: Open, for a Mac offline"
   )
-  package static let notSharingButton = String(
-    localized: "Not Sharing",
-    comment: "A Mac's page: Open, for a Mac that isn't shared"
-  )
   package static let offlineWakeIt = String(
     localized: "Offline. Wake it, or check Tailscale on it.",
     comment: "A Mac's page: under its name, for a Mac offline; Look Again is under it"
+  )
+  package static let notSharingTurnOn = String(
+    localized: "Turn on \(SettingLabelWords.shareThisMac) on it to open it.",
+    comment: "A Mac's page: under its name, for a Mac that isn't shared; Look Again is under it"
   )
   package static let openedYesterday = String(
     localized: "Last opened yesterday",
@@ -109,30 +109,10 @@ package enum MacWords {
     )
   }
 
-  package static func asksToAllow(_ name: String, here: Here) -> String {
+  package static func asksToAllow(here: Here) -> String {
     String(
-      localized: "Opening it asks \(name) to allow \(here.named).",
-      comment: """
-        Under Open, on the page of a Mac never paired; the first name is that Mac's, the second this device, as "this \
-        Mac"
-        """
-    )
-  }
-
-  /// What the page of a Mac never paired says when it was found on Tailscale, so the person may be far from it: that
-  /// opening it asks the Mac, and that Allow is clicked there.
-  ///
-  /// - Parameters:
-  ///   - name: The Mac's name, in a sentence.
-  ///   - here: This device.
-  /// - Returns: "Opening it asks Office to allow this iPhone. Click Allow on Office when you're there."
-  static func asksToAllowThere(_ name: String, here: Here) -> String {
-    String(
-      localized: "Opening it asks \(name) to allow \(here.named). Click Allow on \(name) when you're there.",
-      comment: """
-        Under Open, on the page of a Mac never paired that was found on Tailscale, so the person may be away from it; \
-        the first and last names are that Mac's, the second this device, as "this iPhone"
-        """
+      localized: "It will ask someone there to allow \(here.named).",
+      comment: "Under Open, on the page of a Mac never paired; the name is this device, as \"this Mac\""
     )
   }
 

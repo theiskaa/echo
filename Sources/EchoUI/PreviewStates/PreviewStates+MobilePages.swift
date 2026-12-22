@@ -27,9 +27,9 @@
       )
     }
 
-    /// A Mac's page as iOS draws it, from the page the Mac's window draws: no badge on its corner and no pencil, its
-    /// line saying its state after its row's dot, a note only where there is something to do, and, for a paired Mac,
-    /// its facts and the rows that rename and forget it.
+    /// A Mac's page as iOS draws it, from the page the Mac's window draws: no badge on its corner, no pencil and no
+    /// Look Again, its line saying its state after its row's dot, a note only where there is something to do, and, for
+    /// a paired Mac, its facts and the rows that rename and forget it.
     static func mobileMacPage(
       _ page: MacPageState,
       line: String,
@@ -39,7 +39,7 @@
     ) -> MobileMacPageState {
       var page = page
       (page.badge, page.edit, page.line, page.dot, page.note) = (nil, nil, line, dot, note)
-      (page.facts, page.forget) = (nil, nil)
+      (page.facts, page.forget, page.look) = (nil, nil, nil)
       let known = pairedMac(page.name, "\(page.id).example.ts.net", page.symbol)
       return MobileMacPageState(
         page: page,
@@ -101,7 +101,7 @@
     }
 
     static var mobileUnpairedOnTailscale: MobileMainState {
-      mobileUnpaired("Sharing · Tailscale", extra: " Click Allow on Office when you're there.")
+      mobileUnpaired("Sharing · Tailscale")
     }
 
     /// The page of a Mac this device has not paired with, which asks the name the Mac will see it by.
@@ -109,12 +109,12 @@
       mobileUnpairedPage("Sharing · on this network")
     }
 
-    private static func mobileUnpaired(_ line: String, extra: String = "") -> MobileMainState {
-      variant(mobileHome) { $0.stage = .mac(mobileUnpairedPage(line, extra: extra)) }
+    private static func mobileUnpaired(_ line: String) -> MobileMainState {
+      variant(mobileHome) { $0.stage = .mac(mobileUnpairedPage(line)) }
     }
 
-    private static func mobileUnpairedPage(_ line: String, extra: String = "") -> MobileMacPageState {
-      let note = "Opening it asks Office to allow this \(SampleDevice.current.name)." + extra
+    private static func mobileUnpairedPage(_ line: String) -> MobileMacPageState {
+      let note = "It will ask someone there to allow this \(SampleDevice.current.name)."
       var page = mobileMacPage(sharingPage, line: line, dot: .live, note: note, paired: false)
       page.naming = nameFieldTyped
       return page

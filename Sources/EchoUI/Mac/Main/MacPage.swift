@@ -2,71 +2,49 @@ import SwiftUI
 
 /// A Mac's page in the Mac's card: the Mac drawn large, thin and grey, with its state on its corner, its name with the
 /// pencil that changes it and its icon, how it is reached or where it stands, the button that opens it, or looks again
-/// for one that is offline, a note under it, when the Mac was last opened and where it is reached, and Forget…, last.
-/// Of an offline Mac's page only the drawing is faded. iOS draws its own (``HomeMacPage``).
+/// for one that is offline or not shared, and under it what differs from Mac to Mac: a note, when the Mac was last
+/// opened and where it is reached, and Forget…, last. Of an offline Mac's page only the drawing is faded. iOS draws
+/// its own (``HomeMacPage``).
 struct MacPage: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    VStack(spacing: MainLayout.pageGap) {
-      DeviceBadge(
-        device: page.symbol,
-        badge: page.badge,
-        figure: .page,
-        ground: Colors.page,
-        faded: page.isDimmed
-      )
-      Text(page.name)
-        .font(Typography.pageTitle)
-        .accessibilityAddTraits(.isHeader)
-        // Beside the name without moving it off the page's middle.
-        .overlay(alignment: .trailing) {
-          if let edit = page.edit {
-            Button {
-              send(.edit(.mac(page.id), .onPage))
-            } label: {
-              Image(systemName: "pencil")
-            }
-            .buttonStyle(.circle(.quiet, .small))
-            .help(edit)
-            .accessibilityLabel(edit)
-            .macEditor(page.editor, for: .mac(page.id), at: .onPage, arrowEdge: .trailing) { send(.editor($0)) }
-            .offset(x: ControlLayout.smallButton + MainLayout.pencilGap)
+    MacPageStand {
+      VStack(spacing: MainLayout.pageGap) {
+        DeviceBadge(
+          device: page.symbol,
+          badge: page.badge,
+          figure: .page,
+          ground: Colors.page,
+          faded: page.isDimmed
+        )
+        VStack(spacing: Spacing.xs) {
+          name
+          if let line = page.line {
+            StateLine(detail: line, dot: page.dot?.color)
+              .font(Typography.body)
+              .foregroundStyle(.secondary)
+              .contentTransition(.opacity)
           }
         }
         .padding(.top, MainLayout.pageTitleGap)
-      if let line = page.line {
-        StateLine(detail: line, dot: page.dot?.color)
-          .font(Typography.body)
-          .foregroundStyle(.secondary)
-          .contentTransition(.opacity)
-      }
-      Group {
-        if let look = page.look {
-          MacPageLook(look: look) { send(.lookAgain) }
-        } else {
-          Button(page.open) {
-            send(.open(id: page.id))
-          }
-          .buttonStyle(.capsule(.primary, .page))
-          .disabled(!page.canOpen)
+        button
+          .padding(.top, MainLayout.openGap)
+        if let note = page.note {
+          Text(note)
+            .font(Typography.small)
+            .foregroundStyle(.secondary)
         }
-      }
-      .padding(.top, MainLayout.openGap)
-      if let note = page.note {
-        Text(note)
-          .font(Typography.small)
-          .foregroundStyle(.tertiary)
-      }
-      if let facts = page.facts {
-        MacPageFacts(facts: facts)
-          .padding(.top, Spacing.s)
-      }
-      if let forget = page.forget {
-        MacPageForget(forget: forget, send: send)
-          .padding(.top, Spacing.xs)
+        if let facts = page.facts {
+          MacPageFacts(facts: facts)
+            .padding(.top, MainLayout.openGap)
+        }
+        if let forget = page.forget {
+          MacPageForget(forget: forget, send: send)
+            .padding(.top, Spacing.xs)
+        }
       }
     }
     .multilineTextAlignment(.center)
@@ -74,7 +52,40 @@ struct MacPage: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.line)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.note)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.isDimmed)
-    .pageFrame()
+  }
+
+  private var name: some View {
+    Text(page.name)
+      .font(Typography.pageTitle)
+      .accessibilityAddTraits(.isHeader)
+      // Beside the name without moving it off the page's middle.
+      .overlay(alignment: .trailing) {
+        if let edit = page.edit {
+          Button {
+            send(.edit(.mac(page.id), .onPage))
+          } label: {
+            Image(systemName: "pencil")
+          }
+          .buttonStyle(.circle(.quiet, .small))
+          .help(edit)
+          .accessibilityLabel(edit)
+          .macEditor(page.editor, for: .mac(page.id), at: .onPage, arrowEdge: .trailing) { send(.editor($0)) }
+          .offset(x: ControlLayout.smallButton + MainLayout.pencilGap)
+        }
+      }
+  }
+
+  // Open, or Look Again in its place.
+  @ViewBuilder private var button: some View {
+    if let look = page.look {
+      MacPageLook(look: look) { send(.lookAgain) }
+    } else {
+      Button(page.open) {
+        send(.open(id: page.id))
+      }
+      .buttonStyle(.capsule(.primary, .page))
+      .disabled(!page.canOpen)
+    }
   }
 }
 

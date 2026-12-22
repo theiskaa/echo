@@ -49,22 +49,12 @@ struct MacPagePresenterTests {
     #expect(pages.map(\.editor) == [onPage, nil, nil])
   }
 
-  @Test("a Mac never paired found on Tailscale also says Allow is clicked there, and one on this network doesn't")
-  func allowThere() {
-    let mac = listed("Office", at: "100.64.0.2")
-    let tailnet = PageFacts(here: .iPhone, unpaired: [mac.id], routes: [mac.id: .tailnet])
-    let network = PageFacts(here: .iPhone, unpaired: [mac.id], routes: [mac.id: .network])
-    let there = "Opening it asks Office to allow this iPhone. Click Allow on Office when you're there."
-    #expect(page(mac, facts: tailnet).note == there)
-    #expect(page(mac, facts: network).note == "Opening it asks Office to allow this iPhone.")
-  }
-
-  @Test("a Mac not sharing can't be opened and says how to open it")
+  @Test("a Mac not sharing can't be opened and says first how to open it")
   func notSharing() {
     let shown = page(listed("work", sharing: false))
     #expect(shown.canOpen == false)
-    #expect(shown.open == MacWords.notSharingButton)
-    #expect(shown.note == MacWords.turnOnSharing("work"))
+    #expect(shown.line == MacWords.notSharingTurnOn)
+    #expect(shown.note == nil)
   }
 
   @Test("a Mac answering with another key takes care, and Check… explains")
@@ -96,7 +86,7 @@ struct MacPagePresenterTests {
   @Test("a page read on an iPad names this iPad, where a Mac's names this Mac")
   func here() {
     let unpaired = page(listed("Office"), facts: PageFacts(here: .iPad, unpaired: ["Office"]))
-    #expect(unpaired.note == MacWords.asksToAllow("Office", here: .iPad))
+    #expect(unpaired.note == MacWords.asksToAllow(here: .iPad))
     #expect(page(listed("Office"), facts: PageFacts(here: .iPad)).note == MacWords.notOpened(.iPad))
     #expect(MacWords.notOpened(.iPad) != MacWords.notOpened(.mac))
   }
@@ -148,20 +138,21 @@ struct MacPagePresenterTests {
     #expect(shown.map(\.badge?.tone) == [.waiting, .ended, nil, nil, .ended, .ready, .ready, .ready])
     #expect(
       shown.map(\.line) == [
-        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking, MacWords.notSharing,
+        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking,
+        MacWords.notSharingTurnOn,
         MacWords.reachedOverTailscale, MacWords.reachedOverTailscale, MacWords.reachedOverTailscale,
       ]
     )
     #expect(
       shown.map(\.open) == [
         MacWords.check, MacWords.open("work"), MacWords.offlineButton, MacWords.open("work"),
-        MacWords.notSharingButton, MacWords.open("work"), MacWords.show("work"), MacWords.switchTo,
+        MacWords.open("work"), MacWords.open("work"), MacWords.show("work"), MacWords.switchTo,
       ]
     )
     #expect(shown.map(\.canOpen) == [true, true, false, true, false, false, true, false])
     #expect(
       shown.map(\.note) == [
-        nil, opened, nil, openedThere, MacWords.turnOnSharing("work"), opened, opened, opened,
+        nil, opened, nil, openedThere, nil, opened, opened, opened,
       ]
     )
     #expect(shown.map(\.dot) == Array(repeating: nil, count: cases.count))

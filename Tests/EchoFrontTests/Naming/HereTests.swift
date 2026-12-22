@@ -200,16 +200,10 @@ struct HereTests {
 
   private let macsAndSettings: [Said] = [
     Said(
-      { MacWords.asksToAllow("Studio", here: $0) },
-      "Opening it asks Studio to allow this iPad.",
-      iPhone: "Opening it asks Studio to allow this iPhone.",
-      onMac: "Opening it asks Studio to allow this Mac."
-    ),
-    Said(
-      { MacWords.asksToAllowThere("Studio", here: $0) },
-      "Opening it asks Studio to allow this iPad. Click Allow on Studio when you're there.",
-      iPhone: "Opening it asks Studio to allow this iPhone. Click Allow on Studio when you're there.",
-      onMac: "Opening it asks Studio to allow this Mac. Click Allow on Studio when you're there."
+      { MacWords.asksToAllow(here: $0) },
+      "It will ask someone there to allow this iPad.",
+      iPhone: "It will ask someone there to allow this iPhone.",
+      onMac: "It will ask someone there to allow this Mac."
     ),
     Said(
       { MacWords.notOpened($0) },

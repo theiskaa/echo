@@ -454,7 +454,7 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([studio], chosen: chosen, facts: found)))
     #expect(shown.facts == nil)
     #expect(shown.links == nil)
-    #expect(shown.page.note == MacWords.asksToAllow("Studio", here: .iPad))
+    #expect(shown.page.note == MacWords.asksToAllow(here: .iPad))
   }
 
   @Test("the page of a Mac that can't be reached tries it again")
@@ -657,7 +657,7 @@ struct MobilePresenterTests {
     }
     #expect(add.seenAs?.title == "This iPhone's name")
     #expect(shown.naming?.label == "Studio will see this iPhone as")
-    #expect(shown.page.note == "Opening it asks Studio to allow this iPhone.")
+    #expect(shown.page.note == "It will ask someone there to allow this iPhone.")
   }
 
   @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")

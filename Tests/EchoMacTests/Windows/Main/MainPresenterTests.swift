@@ -49,7 +49,6 @@ struct MainPresenterTests {
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
     looking: Bool = false,
-    canLook: Bool = true,
     opening: String? = nil,
     visiting: String? = nil,
     visit: VisitShown? = nil,
@@ -65,7 +64,6 @@ struct MainPresenterTests {
       host: host,
       permissions: permissions,
       looking: looking,
-      canLook: canLook,
       opening: opening,
       visiting: visiting,
       visit: visit,
@@ -83,7 +81,6 @@ struct MainPresenterTests {
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
     looking: Bool = false,
-    canLook: Bool = true,
     opening: String? = nil,
     visiting: String? = nil,
     visit: VisitShown? = nil,
@@ -110,7 +107,7 @@ struct MainPresenterTests {
       name: looks.thisDevice.shownName(own: "MacBook Pro"),
       icon: looks.thisDevice.shownIcon(own: "MacBook Pro"),
       looks: looks,
-      canLook: canLook,
+      canLook: true,
       looking: looking,
       permissions: permissions,
       opening: opening,
@@ -184,15 +181,15 @@ struct MainPresenterTests {
     #expect(shown.header.dot == .acting)
   }
 
-  @Test("an offline Mac's page looks again in Open's place, which waits while a look runs, and is gone with no key")
-  func offline() {
-    var air = listed("Air")
-    (air.online, air.sharing) = (false, nil)
-    let rest = page(state(macs: [air]))
-    #expect(rest?.look == MacPageLookState(title: MacWords.lookAgain, isLooking: false))
-    #expect(page(state(macs: [air], looking: true))?.look?.isLooking == true)
-    #expect(page(state(macs: [air], canLook: false))?.look == nil)
-    #expect(page(state(macs: [air], opening: "Air"))?.look == nil)
+  @Test("the page of a Mac offline or not shared looks again in Open's place, which waits while a look runs")
+  func looksAgain() {
+    let away = [listed("Air", online: false, sharing: nil), listed("Air", sharing: false)]
+    for air in away {
+      let rest = page(state(macs: [air]))
+      #expect(rest?.look == MacPageLookState(title: MacWords.lookAgain, isLooking: false))
+      #expect(page(state(macs: [air], looking: true))?.look?.isLooking == true)
+      #expect(page(state(macs: [air], opening: "Air"))?.look == nil)
+    }
     #expect(page(state(macs: [listed("Office")]))?.look == nil)
   }
 
@@ -212,20 +209,9 @@ struct MainPresenterTests {
     }
     #expect(page.canOpen)
     #expect(page.badge?.tone == .ready)
-    #expect(page.note == MacWords.asksToAllow("Office", here: .mac))
+    #expect(page.note == MacWords.asksToAllow(here: .mac))
     #expect(shown.header.name == "Office")
     #expect(shown.header.dot == .live)
-  }
-
-  @Test("a Mac not yet paired found on Tailscale says Allow is clicked there, as it may be far from this one")
-  func notPairedOnTailscale() {
-    let shown = state(macs: [listed("Office")], unpaired: ["Office"], routes: ["Office": .tailnet])
-    guard case .mac(let page) = shown.stage else {
-      Issue.record("no Mac's page")
-      return
-    }
-    #expect(page.canOpen)
-    #expect(page.note == "Opening it asks Office to allow this Mac. Click Allow on Office when you're there.")
   }
 
   private func pairPage(_ shown: MainState) -> PairPageState? {

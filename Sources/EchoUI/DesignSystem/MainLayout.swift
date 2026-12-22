@@ -77,9 +77,13 @@ public enum MainLayout {
   static let dimmed = 0.5
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
-  /// Above the page's name, and above its button.
+  /// Above the page's name, and above its button and its facts.
   static let pageTitleGap = Spacing.s
-  static let openGap: CGFloat = 10
+  static let openGap: CGFloat = 6
+  /// How tall a Mac's page is on the Mac with all it may hold, a Mac's facts and Forget…, measured; and the least above
+  /// a page in a low card.
+  static let pageHeight: CGFloat = 361
+  static let pageTop = Spacing.l
   /// The connecting mark's rings, the mark in them, and their line.
   static let rings: CGFloat = Platform.pick(mac: 84, mobile: 96)
   static let ringMark: CGFloat = 52

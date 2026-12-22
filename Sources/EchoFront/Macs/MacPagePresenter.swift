@@ -37,7 +37,8 @@ package enum MacPagePresenter {
       saysOpened && opened == nil
       ? LastOpenedWords.note(facts.opened(mac), here: facts.here, now: facts.now, calendar: facts.calendar) : nil
     let route = facts.routes[mac.id].map(Self.route)
-    let note = Self.note(mac, row: row, facts: facts, lastOpened: lastOpened)
+    // On a Mac never paired, that opening it asks there; on any other, when it was last opened.
+    let note = facts.unpaired.contains(mac.id) ? MacWords.asksToAllow(here: facts.here) : lastOpened
     var page = MacPageState(
       id: mac.id,
       symbol: row.symbol,
@@ -64,7 +65,7 @@ package enum MacPagePresenter {
     case .offline:
       (page.open, page.note) = (MacWords.offlineButton, nil)
     case .notSharing:
-      (page.open, page.note) = (MacWords.notSharingButton, row.hint)
+      page.note = nil
     case .outOfReach, .sharing, .unknown:
       break
     }
@@ -99,13 +100,14 @@ package enum MacPagePresenter {
     }
   }
 
-  // The line under the name: how the Mac is reached while it can be opened, what helps while it is offline, else what
-  // its row says.
+  // The line under the name: how the Mac is reached while it can be opened, what helps while it is offline or not
+  // shared, else what its row says.
   private static func line(_ availability: MacAvailability, row: PanelMac, route: String?) -> String? {
     switch availability {
     case .opening, .visiting, .sharing: route
     case .offline: MacWords.offlineWakeIt
-    case .otherKey, .outOfReach, .notSharing, .unknown: row.detail
+    case .notSharing: MacWords.notSharingTurnOn
+    case .otherKey, .outOfReach, .unknown: row.detail
     }
   }
 
@@ -114,18 +116,5 @@ package enum MacPagePresenter {
     case .tailnet: MacWords.reachedOverTailscale
     case .network: MacWords.onThisNetwork
     }
-  }
-
-  // Under Open: on a Mac never paired, that opening it asks the Mac, and also that Allow is clicked there when it was
-  // found on Tailscale, as the person may be away from it; on any other, when it was last opened.
-  private static func note(_ mac: ListedMac, row: PanelMac, facts: PageFacts, lastOpened: String?) -> String? {
-    guard facts.unpaired.contains(mac.id) else {
-      return lastOpened
-    }
-    let name = row.name.inSentence
-    if facts.routes[mac.id] == .tailnet {
-      return MacWords.asksToAllowThere(name, here: facts.here)
-    }
-    return MacWords.asksToAllow(name, here: facts.here)
   }
 }

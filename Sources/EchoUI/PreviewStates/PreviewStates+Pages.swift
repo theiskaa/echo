@@ -26,7 +26,7 @@
 
     static let neverPairedPage = variant(sharingPage) { page in
       page.line = "On this network"
-      page.note = "Opening it asks MacBook Air to allow this Mac."
+      page.note = "It will ask someone there to allow this Mac."
       (page.facts, page.forget) = (nil, nil)
     }
 
@@ -91,11 +91,12 @@
       symbol: "laptopcomputer",
       badge: ViewerBadge(symbol: "minus", tone: .ended),
       name: "Work MacBook",
-      line: "Not sharing",
-      open: "Not Sharing",
+      line: "Turn on Share this Mac on it to open it.",
+      open: "Open Work MacBook",
       canOpen: false,
+      look: lookAgain,
       isDimmed: false,
-      note: "Turn on sharing on \("Work MacBook".inSentence) to open it",
+      note: nil,
       edit: "Edit Name and Icon…"
     )
 
@@ -104,7 +105,7 @@
       $0.line = "Not the Mac you paired"
       $0.open = "Check…"
       $0.canOpen = true
-      $0.note = nil
+      $0.look = nil
     }
 
     /// MacBook Air's page while its name and icon are being changed from it.

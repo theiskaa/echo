@@ -6,7 +6,7 @@ struct MacPageFacts: View {
   let facts: MacPageFactsState
 
   var body: some View {
-    FormGroup(look: .window, rowsLead: .nothing) {
+    FormGroup(look: .card, rowsLead: .nothing) {
       FormRow(title: facts.lastOpened) {
         Text(facts.opened)
           .foregroundStyle(.secondary)
