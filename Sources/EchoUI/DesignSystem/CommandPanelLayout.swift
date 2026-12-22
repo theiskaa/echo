@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// How the panel of the Mac's commands lays out at the row's width in the room above it: its commands in balanced
-/// lines of equal cells, as few lines as its cells allow, across a phone's row and no wider than its cells on a wide
+/// How the panel of the Mac's commands lays out at the row's width in the room above it: each group of its
+/// commands in balanced lines of equal cells, as few lines as its cells allow, across a phone's row and no wider than
+/// its cells on a wide one, a rule between two groups; one command on a line of its own at the foot, where there is
 /// one; how wide it stands; and whether it scrolls. Where its lines don't all fit in the room under its title they
 /// scroll there, and where the room can't hold the title and a line, the title scrolls with them. While anything
 /// scrolls only the part of a tile in sight is told to the row, so a finger sliding past the panel's top never chooses
@@ -17,33 +18,48 @@ struct CommandPanelLayout: Equatable {
     case all(CGFloat)
   }
 
-  /// The commands, line by line, in the person's order.
-  var lines: [[CommandPanelState.Item]]
+  /// The commands, group by group and line by line, in their order.
+  var groups: [[[CommandPanelState.Item]]]
   /// A cell's width, every command's the same.
   var cell: CGFloat
   /// A line's height.
   var line: CGFloat
+  /// The height of the line at the foot that holds one command alone; nil where there is none.
+  var last: CGFloat?
+  /// The panel's width inside its padding: its longest line's cells, which its title and rules stand as wide as.
+  var width: CGFloat
   /// What of the panel scrolls.
   var scrolling: Scrolling
-
-  /// The panel's width inside its padding: its longest line's cells, which its title stands as wide as.
-  var width: CGFloat {
-    cell * CGFloat(lines.first?.count ?? .zero)
-  }
 
   /// Lays the panel out.
   ///
   /// - Parameters:
-  ///   - items: The commands, in order.
+  ///   - groups: The commands, group by group, in order.
+  ///   - last: Whether a command stands on a line of its own at the foot.
   ///   - width: The row's width.
   ///   - key: A key's height, as scaled.
   ///   - room: The most the panel may stand tall: the room above the row.
   ///   - title: The title's height, as it last laid out.
-  init(_ items: [CommandPanelState.Item], width: CGFloat, key: CGFloat, room: CGFloat, title: CGFloat) {
-    lines = Self.lines(items, cells: Self.columns(width: width, key: key))
-    cell = Self.cell(width: width, key: key, lines: lines)
+  init(
+    _ groups: [[CommandPanelState.Item]],
+    last: Bool = false,
+    width: CGFloat,
+    key: CGFloat,
+    room: CGFloat,
+    title: CGFloat
+  ) {
+    let columns = Self.columns(width: width, key: key)
+    self.groups = groups.map { Self.lines($0, cells: columns) }
+    let firsts = self.groups.compactMap { $0.first?.count }
+    let longest = firsts.max() ?? .zero
+    // A line of its own holds a symbol, a name and its keys side by side, so it needs a few cells' width.
+    let across = last ? max(longest, min(columns, KeyRowLayout.panelLastCells)) : longest
+    cell = Self.cell(width: width, key: key, across: across)
+    self.width = cell * CGFloat(across)
     line = Self.line(key: key)
-    let scroll = Self.scroll(lines: lines.count, key: key, room: room, title: title)
+    self.last = last ? KeyRowFit.key(key) : nil
+    let height = Self.height(lines: self.groups.map(\.count), last: last, key: key)
+    let scroll = Self.scroll(height: height, room: room, title: title)
     switch scroll {
     case nil:
       scrolling = .none
@@ -52,6 +68,11 @@ struct CommandPanelLayout: Equatable {
     case .some(let height):
       scrolling = .lines(height)
     }
+  }
+
+  /// Whether a rule stands between the groups and the line at the foot.
+  var ruleBeforeLast: Bool {
+    last != nil && !groups.isEmpty
   }
 
   /// Where each tile stands as told to the row: all of each while nothing scrolls; while something does, the part of
@@ -94,28 +115,40 @@ struct CommandPanelLayout: Equatable {
     KeyRowFit.key(key) * KeyRowLayout.panelLine
   }
 
+  /// How tall the groups' lines, the rules between them and the last line stand together.
+  ///
+  /// - Parameters:
+  ///   - lines: How many lines each group has.
+  ///   - last: Whether a command stands on a line of its own at the foot.
+  ///   - key: A key's height, as scaled.
+  /// - Returns: Their height.
+  static func height(lines: [Int], last: Bool, key: CGFloat) -> CGFloat {
+    let rules = max(lines.count + (last ? 1 : .zero) - 1, .zero)
+    return line(key: key) * CGFloat(lines.reduce(.zero, +))
+      + KeyRowLayout.panelRule * CGFloat(rules)
+      + (last ? KeyRowFit.key(key) : .zero)
+  }
+
   /// How tall the lines stand where they don't all fit in the room above the row, as with many commands at a large
   /// text size: they scroll in what the room leaves under the title. Less than a line where the room can't hold the
   /// title and a line, when the title scrolls with them.
   ///
   /// - Parameters:
-  ///   - lines: How many lines the panel has.
-  ///   - key: A key's height, as scaled.
+  ///   - height: How tall the lines stand together.
   ///   - room: The most the panel may stand tall.
   ///   - title: The title's height.
   /// - Returns: The lines' height while they scroll; nil where they all fit.
-  static func scroll(lines: Int, key: CGFloat, room: CGFloat, title: CGFloat) -> CGFloat? {
-    let line = line(key: key)
+  static func scroll(height: CGFloat, room: CGFloat, title: CGFloat) -> CGFloat? {
     let left = room - title - KeyRowLayout.padding * 2
-    guard line * CGFloat(lines) > left else {
+    guard height > left else {
       return nil
     }
     return max(left, .zero)
   }
 
-  /// The commands, line by line, in the person's order: as few lines as the cells allow, the commands shared among
-  /// them so two lines differ by one at most, the longer first. Where a line holds three cells or more, no command
-  /// stands alone; at two, an odd count leaves one.
+  /// A group's commands, line by line, in their order: as few lines as the cells allow, the commands shared
+  /// among them so two lines differ by one at most, the longer first. Where a line holds three cells or more, no
+  /// command stands alone; at two, an odd count leaves one.
   ///
   /// - Parameters:
   ///   - items: The commands, in order.
@@ -143,10 +176,10 @@ struct CommandPanelLayout: Equatable {
   /// - Parameters:
   ///   - width: The panel's room across, as the row's.
   ///   - key: A key's height, as scaled.
-  ///   - lines: Its lines (``lines(_:cells:)``), the first as long as any.
+  ///   - across: How many cells its longest line holds.
   /// - Returns: The width.
-  static func cell<Item>(width: CGFloat, key: CGFloat, lines: [[Item]]) -> CGFloat {
-    let shared = (width - KeyRowLayout.padding * 2) / CGFloat(max(lines.first?.count ?? 1, 1))
+  static func cell(width: CGFloat, key: CGFloat, across: Int) -> CGFloat {
+    let shared = (width - KeyRowLayout.padding * 2) / CGFloat(max(across, 1))
     return max(min(shared, KeyRowFit.key(key) * KeyRowLayout.panelCellMost), KeyRowFit.cell(key))
   }
 }

@@ -233,7 +233,7 @@
       let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
       let functions = (1...12)
         .map(KeyRowKey.function)
-      let commands = commandPanelAll.items.map { item in
+      let commands = allCommandItems.map { item in
         KeyRowCap(
           key: .macCommand(item.command),
           face: .symbol(item.symbol),

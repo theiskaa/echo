@@ -245,6 +245,23 @@ package enum KeyRowKeyWords {
     }
   }
 
+  /// One of the Mac's commands under its key: its name in the Mac's menus, shorter where that is too long for a tile.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Its name.
+  package static func macCommand(_ command: MacCommand) -> String {
+    switch command {
+    case .closeWindow:
+      String(localized: "Close Window", comment: "Keys row: the Mac's command, ⌘W, under its symbol on a narrow tile")
+    case .screenshotToolbar:
+      String(
+        localized: "Capture Tools",
+        comment: "Keys row: the Mac's command that opens its toolbar for screenshots, ⇧⌘5, on a narrow tile"
+      )
+    default: MacMenuWords.command(command)
+    }
+  }
+
   package static let shortcutsShown = String(
     localized: "Shown",
     comment: "Keys row, VoiceOver: the value of More Keys while the favorites stand in the row's middle"

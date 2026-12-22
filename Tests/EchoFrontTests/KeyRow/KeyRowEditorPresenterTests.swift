@@ -53,7 +53,7 @@ struct KeyRowEditorPresenterTests {
     #expect(
       groups[3].rows.map(\.key)
         == [
-          .redo, .cut, .paste, .save, .newTab, .closeWindow, .minimize, .hideApp, .commandB, .screenshotToolbar,
+          .redo, .cut, .paste, .save, .newTab, .closeWindow, .minimize, .hideApp, .screenshotToolbar, .commandB,
           .quitApp,
         ]
         .map(KeyRowKey.macCommand)

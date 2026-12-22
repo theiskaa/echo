@@ -125,13 +125,23 @@ public enum KeyRowLayout {
   public static var rowSpace: NamedCoordinateSpace {
     .named("KeyRowLayout.rowSpace")
   }
-  /// The most cells across a line of the panel of the Mac's commands: on a phone four, and on a wide row two lines of
-  /// six, so the panel stays a panel over the pad, never a strip.
-  static let panelColumnsMost = 6
+  /// The most cells across a line of the panel of the Mac's commands, on a phone and on a wide row alike: the eight
+  /// that edit fill two lines, and the panel stays a panel over the pad, never a strip.
+  static let panelColumnsMost = 4
   /// A line of the panel of the Mac's commands, down, of a key's height: a symbol over a name over its keys.
   static let panelLine: CGFloat = 1.6
+  /// The room a rule between two groups on the panel takes, the rule in its middle.
+  static let panelRule: CGFloat = 14
+  /// How far a rule, and the line at the panel's foot, stand in from the panel's sides, as its title does.
+  static let panelInset: CGFloat = 14
+  /// How strong a command's keys stand on the panel, in its name's own ink: about 5.5 to 1 on the panel, where the
+  /// system's second ink came to 3 to 1 on its glass.
+  static let panelKeys = 0.62
+  /// The least cells across a panel with a line of its own at its foot, which holds a name and its keys side by side,
+  /// or as many as fit where that is fewer.
+  static let panelLastCells = 3
   /// Around the panel's title and its Close, inside the panel.
-  static let panelTitlePadding = EdgeInsets(top: 8, leading: 12, bottom: 2, trailing: 4)
+  static let panelTitlePadding = EdgeInsets(top: 0, leading: 14, bottom: 2, trailing: 0)
   /// A key's face beside its name in Customize Keys.
   static let mark: CGFloat = 36
   /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.

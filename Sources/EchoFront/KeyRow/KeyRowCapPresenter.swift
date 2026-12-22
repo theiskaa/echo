@@ -92,14 +92,21 @@ package enum KeyRowCapPresenter {
       isEnabled: isEnabled,
       middleStart: middleStart,
       nudges: nudges,
-      panel: shown.commands.map { commands in
-        CommandPanelState(
-          title: KeyRowKeyWords.commands,
-          items: commands.map(commandItem),
-          under: shown.under,
-          close: KeyRowKeyWords.closeCommands
-        )
-      }
+      panel: shown.commands.map { panel($0, under: shown.under) }
+    )
+  }
+
+  // The panel of the Mac's commands with `commands` on it, in their groups, Quit App apart from them.
+  private static func panel(_ commands: [MacCommand], under: MacCommand?) -> CommandPanelState {
+    let groups = [KeyRowCommands.editing, KeyRowCommands.windows]
+      .map { commands.filter($0.contains) }
+    return CommandPanelState(
+      title: KeyRowKeyWords.commands,
+      groups: groups.filter { !$0.isEmpty }
+        .map { $0.map(commandItem) },
+      last: commands.contains(.quitApp) ? commandItem(.quitApp) : nil,
+      under: under,
+      close: KeyRowKeyWords.closeCommands
     )
   }
 
@@ -157,7 +164,7 @@ package enum KeyRowCapPresenter {
     let spoken = modifiers + [key]
     return CommandPanelState.Item(
       command: command,
-      name: MacMenuWords.command(command),
+      name: KeyRowKeyWords.macCommand(command),
       keys: written,
       spoken: spoken.joined(separator: " "),
       symbol: KeyRowSymbols.command(command)
@@ -271,7 +278,7 @@ package enum KeyRowCapPresenter {
     case .customize: (.symbol(KeyRowSymbols.customize), KeyRowKeyWords.customize)
     case .palette: (.symbol(KeyRowSymbols.palette), PaletteWords.title)
     case .allKeys: (.symbol(KeyRowSymbols.allKeys), KeyRowKeyWords.allKeys)
-    case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), MacMenuWords.command(command))
+    case .macCommand(let command): (.symbol(KeyRowSymbols.command(command)), KeyRowKeyWords.macCommand(command))
     case .character: (.word(RowShortcutRules.face(key)), RowShortcutRules.face(key))
     case .shortcut: (.word(""), "")
     }

@@ -37,7 +37,7 @@ struct AllKeysList: View {
   private func group(_ section: AllKeysSection) -> some View {
     VStack(alignment: .leading, spacing: AllKeysLayout.titleGap) {
       Text(section.title)
-        .font(Typography.rowCommandsTitle)
+        .font(Typography.keysGroupTitle)
         .foregroundStyle(Colors.secondaryLabel)
         .padding(.horizontal, AllKeysLayout.titleInset)
         .accessibilityAddTraits(.isHeader)

@@ -129,6 +129,19 @@ struct KeyRowCapPresenterTests {
     #expect(list.favorites == KeyRowCatalog.standard.more)
   }
 
+  @Test("the panel shows the commands that edit, then the rest, no empty group, and Quit App apart from them")
+  func panelGroups() throws {
+    var shown = KeyRowDisplay()
+    shown.commands = [.undo, .find, .newTab, .screenshot, .quitApp]
+    let panel = try #require(KeyRowCapPresenter.state(shown, isEnabled: true).panel)
+    #expect(panel.groups.map { $0.map(\.command) } == [[.undo, .find], [.newTab, .screenshot]])
+    #expect(panel.last?.command == .quitApp)
+    shown.commands = [.minimize]
+    let one = try #require(KeyRowCapPresenter.state(shown, isEnabled: true).panel)
+    #expect(one.groups.map { $0.map(\.command) } == [[.minimize]])
+    #expect(one.last == nil)
+  }
+
   @Test("the panel of the Mac's commands and the list of every key share one list of commands and their words")
   func commandsShared() throws {
     let list = KeyRowCapPresenter.allKeys(KeyRowChoice())
@@ -136,6 +149,14 @@ struct KeyRowCapPresenterTests {
     let items = KeyRowCommands.catalog.map(KeyRowCapPresenter.commandItem)
     #expect(listed.map(\.name) == items.map(\.name))
     #expect(listed.map(\.keys) == items.map(\.keys))
+  }
+
+  @Test("a command's name on a key is short enough for its tile, while the Mac's menu keeps the whole of it")
+  func shortNames() {
+    #expect(KeyRowCapPresenter.commandItem(.closeWindow).name == "Close Window")
+    #expect(KeyRowCapPresenter.commandItem(.screenshotToolbar).name == "Capture Tools")
+    #expect(MacMenuWords.command(.closeWindow) == "Close Tab or Window")
+    #expect(MacMenuWords.command(.screenshotToolbar) == "Screenshot Toolbar")
   }
 
   @Test("with no favorites their group still stands first, with Add alone in it")
