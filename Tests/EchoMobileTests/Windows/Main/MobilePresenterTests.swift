@@ -280,7 +280,7 @@ struct MobilePresenterTests {
     #expect(shown.page.name == "Garage")
   }
 
-  @Test("the page says its state with the row's dot, and has no badge")
+  @Test("the page says its state with the row's dot and no badge, and warns where the Mac may not be the one paired")
   func pageLine() throws {
     let (paired, known) = pairedStudio
     let chosen = Chosen.mac(choiceID: paired.choiceID)
@@ -292,8 +292,11 @@ struct MobilePresenterTests {
     var other = paired
     other.otherKey = true
     let caution = try #require(page(state([other], paired: [known], chosen: chosen)))
-    #expect(caution.page.line == "Not the Mac you paired")
+    #expect(caution.page.line == "May not be the Mac you paired")
     #expect(caution.page.dot == .caution)
+    #expect(caution.otherKey?.title == "It answered with a different key")
+    #expect(caution.otherKey?.pairAgain == "Pair Again…")
+    #expect(sharing.otherKey == nil)
     #expect(caution.page.badge == nil)
   }
 
@@ -315,7 +318,7 @@ struct MobilePresenterTests {
     }
     #expect(
       pages.map(\.line) == [
-        "Sharing · over Tailscale", "Not the Mac you paired", "Offline. Wake it, or check Tailscale.",
+        "Sharing · over Tailscale", "May not be the Mac you paired", "Offline. Wake it, or check Tailscale.",
         "Sharing is off",
         MacWords.looking,
       ]
@@ -329,6 +332,17 @@ struct MobilePresenterTests {
     )
     #expect(pages.map(\.canOpen) == [true, true, true, true, true])
     #expect(pages.map(\.note) == [nil, nil, nil, nil, nil])
+  }
+
+  @Test("the warning that a Mac may not be the one paired stays on its page for the moment before connecting shows")
+  func warningStaysWhileOpening() throws {
+    var mac = studio
+    mac.otherKey = true
+    var opening = visit(.connecting)
+    opening.chrome.message = nil
+    let shown = try #require(page(state([mac], chosen: chosen, visit: opening)))
+    #expect(shown.page.line == MacWords.connecting)
+    #expect(shown.otherKey != nil)
   }
 
   @Test("the page of a Mac there but not sharing says how to turn sharing on, and no other page does")

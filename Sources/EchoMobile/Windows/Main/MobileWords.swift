@@ -175,6 +175,25 @@ enum MobileWords {
     localized: "Needs Tailscale on both",
     comment: "A paired Mac's page on iOS: under Away from home?; Tailscale on the Mac and on this device"
   )
+  static let mayNotBePaired = String(
+    localized: "May not be the Mac you paired",
+    comment: "A paired Mac's page on iOS: under its name, once something answered at its address with another key"
+  )
+  static let otherKeyTitle = String(
+    localized: "It answered with a different key",
+    comment: "A paired Mac's page on iOS: the title in Open's place, once the Mac answered with another key"
+  )
+  static let otherKeyDetail = String(
+    localized: """
+      That happens when Echo is installed again, or when another Mac has its address. Pair again only if you know Echo \
+      was installed again.
+      """,
+    comment: "A paired Mac's page on iOS: under It answered with a different key, over Pair Again…"
+  )
+  static let pairAgain = String(
+    localized: "Pair Again…",
+    comment: "A paired Mac's page on iOS: asks the Mac once more, then asks before it pairs with the new key"
+  )
   static let addByName = String(
     localized: "Add by Name",
     comment:

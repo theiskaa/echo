@@ -176,8 +176,17 @@
     }
 
     static var mobileOtherKeyPage: MobileMacPageState {
-      mobileMacPage(notPairedPage, line: "Not the Mac you paired", dot: .caution)
+      variant(mobileMacPage(notPairedPage, line: "May not be the Mac you paired", dot: .caution)) {
+        $0.otherKey = otherKeyNote
+      }
     }
+
+    static let otherKeyNote = OtherKeyNoteState(
+      title: "It answered with a different key",
+      detail: "That happens when Echo is installed again, or when another Mac has its address. "
+        + "Pair again only if you know Echo was installed again.",
+      pairAgain: "Pair Again…"
+    )
 
     /// The page of the Mac whose row says it was opened yesterday, so its facts say so too.
     static var mobileOfflinePage: MobileMacPageState {

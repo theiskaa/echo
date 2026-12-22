@@ -10,6 +10,8 @@ public struct MobileMacPageState: Equatable, Sendable {
   /// What to do on a Mac that isn't sharing, a step each, with the names of what to choose there in bold; none
   /// otherwise.
   public var steps: [AttributedString]
+  /// In Open's place, what to know before pairing again with a Mac that answered with another key; nil otherwise.
+  public var otherKey: OtherKeyNoteState?
   /// The field for this device's name, until it first pairs.
   public var naming: NameFieldState?
   /// How to reach a Mac out of reach away from its network, when no route there is kept.
@@ -23,6 +25,7 @@ public struct MobileMacPageState: Equatable, Sendable {
   public init(
     page: MacPageState,
     steps: [AttributedString] = [],
+    otherKey: OtherKeyNoteState? = nil,
     naming: NameFieldState? = nil,
     away: AwayNoteState? = nil,
     facts: MacFactsState? = nil,
@@ -30,6 +33,7 @@ public struct MobileMacPageState: Equatable, Sendable {
   ) {
     self.page = page
     self.steps = steps
+    self.otherKey = otherKey
     self.naming = naming
     self.away = away
     self.facts = facts
