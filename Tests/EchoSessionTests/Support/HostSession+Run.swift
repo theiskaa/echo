@@ -49,7 +49,7 @@ extension HostSession {
         sent: { _, _ in },
         routes: routes,
         tailnetMacs: tailnetMacs,
-        soundGrant: SoundGrant(leave: true)
+        soundGrant: SoundGrant(leave: true, paired: true)
       ),
       files: Files(
         landing: landing,
