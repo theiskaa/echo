@@ -114,14 +114,8 @@ final class ViewerController {
     pane.placesInput = { [weak visit] in visit?.placesInput ?? false }
     pane.startedAsked = { [weak visit] in visit?.startedAsked ?? false }
     // The zoom is kept for each of the shown Mac's displays, and opens there again.
-    pane.keptZoom = { [weak visit, preferences] display in
-      visit?.shown.flatMap { preferences.zooms[$0.choiceID]?[String(display)] }
-    }
-    pane.keepZoom = { [weak visit, preferences] display, kept in
-      if let mac = visit?.shown?.choiceID {
-        preferences.zooms[mac, default: [:]][String(display)] = kept
-      }
-    }
+    pane.keptZoom = { [weak visit, preferences] in preferences.shared.keptZoom($0, in: visit) }
+    pane.keepZoom = { [weak visit, preferences] in preferences.shared.keep($1, for: $0, in: visit) }
     let zoomsToType = follow { [weak preferences] in
       preferences?.zoomsToType ?? false
     } apply: { [weak pane] on in

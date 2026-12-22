@@ -171,14 +171,8 @@ final class StageController {
     pane.input.lineKept = { [weak visit] in
       preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
     }
-    pane.keptZoom = { [weak visit] display in
-      visit?.shown.flatMap { preferences.zooms[$0.choiceID]?[String(display)] }
-    }
-    pane.keepZoom = { [weak visit] display, kept in
-      if let mac = visit?.shown?.choiceID {
-        preferences.zooms[mac, default: [:]][String(display)] = kept
-      }
-    }
+    pane.keptZoom = { [weak visit] in preferences.shared.keptZoom($0, in: visit) }
+    pane.keepZoom = { [weak visit] in preferences.shared.keep($1, for: $0, in: visit) }
     pane.trackingSpeed = { preferences.trackingSpeed }
     pane.dragLock = { preferences.dragLock }
     pane.padPlaces = { preferences.padPlaces }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -66,6 +67,25 @@ struct SharedPreferencesTests {
     #expect(suite.defaults.data(forKey: "zooms") != nil)
     suite.defaults.set(Data("no".utf8), forKey: "zooms")
     #expect(SharedPreferences(store, defaults: Self.firsts).zooms.isEmpty)
+  }
+
+  @Test("a display's zoom is kept by the Mac on show and the display's number there, and nowhere with no Mac on show")
+  func keptZoomOfVisit() async throws {
+    let suite = try TestDefaults()
+    let front = try await RecordedFront.home(dial: RecordedFront.unanswered)
+    let visit = Visit(front: front.front, clock: ManualClock())
+    let preferences = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
+    let kept = KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75))
+    preferences.keep(kept, for: 2, in: visit)
+    #expect(preferences.zooms.isEmpty)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    preferences.keep(kept, for: 2, in: visit)
+    #expect(preferences.zooms == ["Studio.local": ["2": kept]])
+    #expect(preferences.keptZoom(2, in: visit) == kept)
+    #expect(preferences.keptZoom(1, in: visit) == nil)
+    preferences.keep(nil, for: 2, in: visit)
+    #expect(preferences.keptZoom(2, in: visit) == nil)
+    visit.disconnect()
   }
 
   @Test("zooms an iPad kept before the Mac kept them too read back as they were written")
