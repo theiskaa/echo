@@ -87,6 +87,16 @@ struct PictureZoomTests {
     }
   }
 
+  @Test(
+    "a zoom let go at a speed that is no number rests as one let go still",
+    arguments: [CGFloat.nan, .infinity, -.infinity]
+  )
+  func noNumberIsNoSpeed(speed: CGFloat) {
+    for shown in [CGFloat(1.5), 2.3] {
+      #expect(PictureZoom.shownSpeed(speed, shown: shown, fit: phone) == 0)
+    }
+  }
+
   @Test("where Fit is past 100% Fit is the only stop")
   func fitPastActual() {
     let fit: CGFloat = 1.3
