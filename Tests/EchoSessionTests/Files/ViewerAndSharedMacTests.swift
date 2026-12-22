@@ -63,7 +63,7 @@ struct ViewerAndSharedMacTests {
     Landing(
       folder: folder(in: target),
       spot: { _ in DropSpot() },
-      save: { _, _ in nil },
+      save: { items, _ in KeptItems(moved: [], left: items) },
       saveSent: { KeptItems(moved: $0) },
       hold: { _ in nil },
       adopt: { _ in nil }

@@ -30,6 +30,16 @@ extension ArrivalsTests {
     #expect(hands.drops.withLock { $0.isEmpty } && hands.pasted.withLock { $0.isEmpty })
   }
 
+  @Test("of files sent to be kept that were saved only in part, one that is shown is named")
+  func keptPartWay() async throws {
+    landing.sentStays.withLock { $0 = ["b.txt"] }
+    let tree = FileTree([
+      "/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false), "/d/b.txt": .file(Data("b".utf8), runs: false),
+    ])
+    let end = try await drop(["/d/a.txt", "/d/b.txt"], from: tree.source, as: .kept)
+    #expect(end == .landed(FileLanding(outcome: .shown, name: "b.txt")))
+  }
+
   @Test("files sent to be kept that are saved where it can't be told for sure are said saved, and nothing is shown")
   func keptSavedUnplaced() async throws {
     landing.sentUnplaced.withLock { $0 = ["report.pdf"] }
