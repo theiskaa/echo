@@ -37,6 +37,35 @@ struct HomeLayoutTests {
     #expect(HomeLayout.lockupInset(column: 0, place: 16 + HomeLayout.cardInset) == 0)
   }
 
+  @Test("the scan button floats while the list ends above it, and stands in the bar once the list outgrows the room")
+  func addInBarOnceOutgrown() {
+    let floating = HomeLayout.addRoom(side: HomeLayout.addButton)
+    let fits = 600 - floating - HomeLayout.listPadding * 2
+    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: floating, list: fits, room: 600))
+    #expect(HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: floating, list: fits + 1, room: 600))
+    #expect(!HomeLayout.addInBar(oneColumn: false, lowRoom: false, floating: floating, list: 900, room: 600))
+  }
+
+  @Test("the floating scan button takes its glass, 70 points across, its lift and the gap kept above it")
+  func addRoom() {
+    #expect(HomeLayout.addButton + HomeLayout.glassAround * 2 == 70)
+    #expect(HomeLayout.addRoom(side: HomeLayout.addButton) == 70 + HomeLayout.addLift + HomeLayout.addGap)
+  }
+
+  @Test("a Mac's name keeps to one line where the rows share a card, and may take two in the list beside a page")
+  func nameLines() {
+    #expect(HomeLayout.nameLines(oneColumn: true) == 1)
+    #expect(HomeLayout.nameLines(oneColumn: false) == 2)
+  }
+
+  @Test("a button that never floats, and a room not yet measured, leave the bar as it is, but for a low room")
+  func addInBarOnlyWhereItFloats() {
+    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: 0, list: 900, room: 600))
+    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: 76, list: 0, room: 0))
+    #expect(HomeLayout.addInBar(oneColumn: true, lowRoom: true, floating: 0, list: 0, room: 0))
+    #expect(!HomeLayout.addInBar(oneColumn: false, lowRoom: true, floating: 76, list: 900, room: 600))
+  }
+
   @Test("the home's own buttons in the bar end where the list's column does, however far in, never past the room")
   func barInset() {
     #expect(HomeLayout.barInset(column: 796, place: 836, room: 78) == 40)

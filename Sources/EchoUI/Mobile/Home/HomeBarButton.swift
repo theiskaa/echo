@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One of the home's own round buttons in the bar, where a low room puts the scan button beside Settings: the system's
-/// plain glass, as large as the bar's own buttons at any text size, its symbol in ink. A long press shows it larger.
+/// One of the home's own round buttons in the bar, where a low room or a long list puts the scan button beside
+/// Settings: the system's plain glass, as large as the bar's own buttons at any text size, its symbol in ink. A long
+/// press shows it larger.
 struct HomeBarButton<Symbol: View>: View {
   let action: () -> Void
   @ViewBuilder let label: Symbol

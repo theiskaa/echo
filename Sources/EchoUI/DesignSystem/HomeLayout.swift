@@ -151,7 +151,8 @@ enum HomeLayout {
     max(.zero, column + cardInset - place)
   }
 
-  /// The home's own round buttons in the bar, where a low room puts the scan button beside Settings: the side of
+  /// The home's own round buttons in the bar, where a low room or a long list puts the scan button beside Settings:
+  /// the side of
   /// what each holds, which the system's glass stands 7 pt around, so it is as large as the bar's own 44 pt button
   /// (measured on iOS 27.2); how far apart they stand, as the bar stands two of its own; and the text size they keep,
   /// as the bar's own buttons keep theirs.
@@ -181,6 +182,50 @@ enum HomeLayout {
   /// - Returns: The inset: none where the place ends before the column does, and never more than the room.
   static func barInset(column: CGFloat, place: CGFloat, room: CGFloat) -> CGFloat {
     min(room, max(.zero, place - column))
+  }
+
+  /// How far the system's glass stands round what a glass button holds, each way: the scan button, its side 56 pt, is
+  /// 70 pt across (measured on iOS 27.2).
+  static let glassAround: CGFloat = 7
+
+  /// The height the floating scan button takes of the list's room, with the gap kept above it: its side, the glass
+  /// round it, how far it stands up from the room's foot, and the gap.
+  ///
+  /// - Parameter side: The button's side, as it grows with text.
+  /// - Returns: The height.
+  static func addRoom(side: CGFloat) -> CGFloat {
+    side + glassAround * 2 + addLift + addGap
+  }
+
+  /// How many lines a Mac's name may take in its row: one where the rows share a card, one column wide, so every row
+  /// is one height and a long name is cut at its end; two in the list beside a page, which is too narrow to keep
+  /// what tells two long names apart on one.
+  ///
+  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Returns: The most lines.
+  static func nameLines(oneColumn: Bool) -> Int {
+    oneColumn ? 1 : 2
+  }
+
+  /// Whether the scan button stands in the bar beside Settings rather than floating at the list's foot: where the
+  /// list is one column wide, in a low room, as on a phone held sideways, and in one the list outgrows, as a long list
+  /// does on a small screen, since floating it there would stand over a Mac's row and its info button. Where the list
+  /// ends above the floating button it floats, under the thumb.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - lowRoom: Whether the room is low, as a phone's held sideways is.
+  ///   - floating: The height the floating button takes of the room, with the gap kept above it; zero where it
+  ///     never floats.
+  ///   - list: The list's height, without its padding.
+  ///   - room: The room's height; zero until it is measured.
+  /// - Returns: Whether it stands in the bar.
+  static func addInBar(oneColumn: Bool, lowRoom: Bool, floating: CGFloat, list: CGFloat, room: CGFloat) -> Bool {
+    guard oneColumn else {
+      return false
+    }
+    let outgrown = floating > .zero && room > .zero && list + listPadding * 2 > room - floating
+    return lowRoom || outgrown
   }
 
   /// How far Add a Mac stands in from the trailing side of the list's room: the list's inset, or further, so it keeps

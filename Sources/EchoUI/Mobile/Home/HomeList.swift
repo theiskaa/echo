@@ -6,16 +6,16 @@ import SwiftUI
 /// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
 /// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
 /// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot. In a
-/// low room one column wide, as on a phone held sideways, the scan button stands in the bar beside Settings instead,
-/// where it is over no Mac, and the two end where the cards do. In a wide list the card takes the leading half and the
-/// other Macs the trailing half. A tap on a row does what its end shows, at any width, and a paired Mac's info button
-/// shows its page. One column wide the rows share a card and the home stands on the ground of a page of lists; with
-/// room for the list and the page each row stands alone, drawn chosen while its page shows beside. A paired Mac's row
-/// or card, held, and the card's menu button open its menu, a row or card lifting into it in its own rounded shape:
-/// Rename… opens the Mac's own editor of its name and icon, Details shows its page, and Forget asks first, as on its
-/// page; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs again. It says whether
-/// the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and the card is scrolled
-/// into it.
+/// low room one column wide, as on a phone held sideways, and in one the list outgrows, the scan button stands in the
+/// bar beside Settings instead, where it is over no Mac, and the two end where the cards do. In a wide list the card
+/// takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows, at any width,
+/// and a paired Mac's info button shows its page. One column wide the rows share a card and the home stands on the
+/// ground of a page of lists; with room for the list and the page each row stands alone, drawn chosen while its page
+/// shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a row or card lifting into
+/// it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details shows its page, and
+/// Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the list down looks for the
+/// Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list
+/// is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -45,6 +45,9 @@ struct HomeList<Live: View>: View {
   // Where the list's column and the window end across the window.
   @State private var columnTrailing: CGFloat = 0
   @State private var windowTrailing: CGFloat = 0
+  // How tall the list and its room are, as they last laid out.
+  @State private var listHeight: CGFloat = 0
+  @State private var roomHeight: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -96,6 +99,11 @@ struct HomeList<Live: View>: View {
         } action: { trailing in
           columnTrailing = trailing
         }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.size.height
+        } action: { height in
+          listHeight = height
+        }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
         .frame(
@@ -124,6 +132,17 @@ struct HomeList<Live: View>: View {
       windowTrailing = trailing
     }
     .background {
+      // Measured from inside the room a keyboard is left out of, so one that comes up over the home, as for a Mac's
+      // name, never counts as a list that outgrew its room.
+      Color.clear
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.size.height
+        } action: { height in
+          roomHeight = height
+        }
+        .ignoresSafeArea(.keyboard)
+    }
+    .background {
       if oneColumn {
         Colors.listGround
           .ignoresSafeArea()
@@ -142,8 +161,9 @@ struct HomeList<Live: View>: View {
       ToolbarItem(placement: .principal) {
         lockup
       }
-      // In a low room the bar's trailing end is the home's own: the scan button beside Settings, each a round button of
-      // its own, the two ending where the list's column does. Elsewhere Settings is the bar's own button.
+      // In a low room, and in one the list outgrows, the bar's trailing end is the home's own: the scan button beside
+      // Settings, each a round button of its own, the two ending where the list's column does. Elsewhere Settings is
+      // the bar's own button.
       if addInBar {
         ToolbarItem(placement: .primaryAction) {
           HStack(spacing: HomeLayout.barGap) {
@@ -285,9 +305,22 @@ struct HomeList<Live: View>: View {
   }
 
   // Whether the scan button stands in the bar, beside Settings: in a low room one column wide, as on a phone held
-  // sideways, where floating it would stand over the Macs.
+  // sideways, and in one the list outgrows, where floating it would stand over the Macs.
   private var addInBar: Bool {
-    oneColumn && verticalSizeClass == .compact
+    HomeLayout.addInBar(
+      oneColumn: oneColumn,
+      lowRoom: verticalSizeClass == .compact,
+      floating: floatingRoom,
+      list: listHeight,
+      room: roomHeight
+    )
+  }
+
+  // The height the round button takes of the list's room where it floats, with the gap kept above it; zero where it
+  // never floats, with no Mac or where text is at an accessibility size.
+  private var floatingRoom: CGFloat {
+    home.add == nil || home.addLabelled || textSize.isAccessibilitySize
+      ? .zero : HomeLayout.addRoom(side: addSide)
   }
 
   // From where the list's column ends to where the window does, which the bar's place for the home's buttons ends in.
@@ -353,6 +386,7 @@ struct HomeList<Live: View>: View {
         HomeMacRow(
           mac: mac,
           isChosen: chosen == .mac(mac.id),
+          nameLines: HomeLayout.nameLines(oneColumn: oneColumn),
           corner: HomeLayout.pressCorner(oneColumn: oneColumn)
         ) {
           send(.main(mac.action.event(for: mac.id)))

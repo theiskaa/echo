@@ -5,10 +5,10 @@
 public struct HomeState: Equatable, Sendable {
   /// "Echo".
   public var title: String
-  /// The button at the list's foot, or in the bar in a low room: it scans a Mac's code where the device can scan, and
-  /// opens the page for adding a Mac where it can't. On the home with no Mac it shows its words, "Scan Code" or "Add a
-  /// Mac", as the one thing to do unless a Mac found nearby is; with a Mac it is its symbol alone, read as "Add a Mac".
-  /// Nil before the Macs are read.
+  /// The button at the list's foot, or in the bar in a low room or over a long list: it scans a Mac's code where the
+  /// device can scan, and opens the page for adding a Mac where it can't. On the home with no Mac it shows its words,
+  /// "Scan Code" or "Add a Mac", as the one thing to do unless a Mac found nearby is; with a Mac it is its symbol
+  /// alone, read as "Add a Mac". Nil before the Macs are read.
   public var add: HomeAction?
   /// Whether the button stands across the foot with its words: on the home with no Mac.
   public var addLabelled: Bool

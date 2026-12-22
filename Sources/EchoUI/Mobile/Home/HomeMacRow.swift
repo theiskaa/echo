@@ -13,6 +13,8 @@ struct HomeMacRow: View {
   let mac: HomeMacState
   /// Whether it is the row chosen, its page beside the list.
   let isChosen: Bool
+  /// The most lines its name takes (``HomeLayout/nameLines(oneColumn:)``).
+  var nameLines = 1
   /// The corner of what lights under it as it is pressed or chosen.
   let corner: CGFloat
   let tap: () -> Void
@@ -94,9 +96,9 @@ struct HomeMacRow: View {
     VStack(alignment: .leading, spacing: Typography.lineGap) {
       Text(mac.summary.name)
         .font(isChosen ? Typography.headline : Typography.name)
-        // A long name wraps between its words before it is cut; where text is at an accessibility size, when the words
-        // stand under the tile, it is never cut, as the name says which Mac the row is.
-        .lineLimit(textSize.isAccessibilitySize ? nil : 2)
+        // A long name is cut after the lines it may take; where text is at an accessibility size, when the words stand
+        // under the tile, it is never cut, as the name says which Mac the row is.
+        .lineLimit(textSize.isAccessibilitySize ? nil : nameLines)
         .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
       HomeLine(line: mac.summary.line, status: mac.summary.status, dot: mac.summary.dot?.color)
         .font(Typography.caption)

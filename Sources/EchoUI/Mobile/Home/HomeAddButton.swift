@@ -4,7 +4,7 @@ import SwiftUI
 /// button of the system's plain glass with scanning's symbol in ink, so the home's one blue button stays the first
 /// thing to see. VoiceOver reads it by its words, and a long press shows it larger. It grows with the person's text
 /// size as far as the bar's lockup does. With no Mac ``HomeFirstActions`` stands at the foot instead, and in a low
-/// room, as on a phone held sideways, the bar has the button, beside Settings.
+/// room, as on a phone held sideways, or one the list outgrows, the bar has the button, beside Settings.
 struct HomeAddButton: View {
   let add: HomeAction
   let send: (MobileEvent) -> Void
