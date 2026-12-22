@@ -984,8 +984,12 @@ final class StageInput {
       default: break
       }
     }
-    if CaretFollow.isTyping(message, held: macModifiers) {
-      tellKeyTyped()
+    switch message {
+    case .pointer: break
+    default:
+      for follower in followers.values {
+        follower.sent(message, macModifiers)
+      }
     }
     switch message {
     case .key(let key):
@@ -994,14 +998,6 @@ final class StageInput {
       macModifiers = []
     default:
       break
-    }
-  }
-
-  // The person typed on the Mac, a character or a key through text, never a shortcut: whoever follows the input is
-  // told.
-  private func tellKeyTyped() {
-    for follower in followers.values {
-      follower.typed()
     }
   }
 }

@@ -104,7 +104,7 @@ struct CaretReplayTests {
     )
   }
 
-  @Test("a click aims typing and the caret is followed only while typing, as before")
+  @Test("a click aims typing, and the caret is followed only for a moment after typing, the keyboard up or not")
   func aimAndFollow() {
     var taken: [Double] = []
     var aim = ClickAim()
@@ -123,16 +123,16 @@ struct CaretReplayTests {
     late.typed(at: .seconds(11))
     taken.append(late.place == nil ? 0 : 1)
     var follow = CaretFollow()
-    taken.append(follow.follows(at: .zero, keyboardUp: true) ? 1 : 0)
+    taken.append(follow.follows(at: .zero) ? 1 : 0)
     follow.typed(at: .seconds(1))
-    for (now, up) in [(Duration.seconds(1), true), (.seconds(2), false), (.seconds(3), true), (.seconds(4), true)] {
-      taken.append(follow.follows(at: now, keyboardUp: up) ? 1 : 0)
+    for now in [Duration.seconds(1), .seconds(2), .seconds(3), .seconds(4)] {
+      taken.append(follow.follows(at: now) ? 1 : 0)
     }
     follow.handMoved()
-    taken.append(follow.follows(at: .seconds(1), keyboardUp: true) ? 1 : 0)
+    taken.append(follow.follows(at: .seconds(1)) ? 1 : 0)
     #expect(
       taken == [
-        0.0, 0.25, 0.75, 0.194, 0.732, 0.111, 0.036, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0,
+        0.0, 0.25, 0.75, 0.194, 0.732, 0.111, 0.036, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0,
       ]
     )
   }

@@ -331,6 +331,7 @@ final class StagePane {
   func end() {
     mapAsked = false
     endTypingZoom()
+    caretFollow = CaretFollow()
     keep()
     zoomDisplay = nil
     shape = nil
@@ -394,6 +395,7 @@ final class StagePane {
     // A caret is a place on the display the Mac posts to, which, while another is asked for, may not be the one shown.
     let caret = input.fence.awaits ? nil : focus.placedCaret
     if !input.fence.awaits {
+      caretFollow.heard(caret, turn: focus.turn, at: input.elapsed())
       caretHeard(caret)
     }
     input.fieldHeard(focus)
@@ -427,6 +429,7 @@ final class StagePane {
       mapAsked = false
       input.forgetPlaces()
       endTypingZoom()
+      caretFollow = CaretFollow()
       keep()
       ask.forget()
       moving = MoveAsk()
