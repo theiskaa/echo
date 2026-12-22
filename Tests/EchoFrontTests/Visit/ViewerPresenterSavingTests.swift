@@ -208,8 +208,8 @@ struct ViewerPresenterSavingTests {
     var iPad = mac
     (iPad.here, iPad.saving) = (.iPad, saving(.lowDataMode))
     let state = VisitState()
-    #expect(state.chromeFacts(mac, canDownload: false) { .zero }.carried == nil)
-    #expect(state.chromeFacts(iPad, canDownload: false) { .zero }.carried != nil)
+    #expect(state.chromeFacts(mac) { .zero }.carried == nil)
+    #expect(state.chromeFacts(iPad) { .zero }.carried != nil)
   }
 
   @Test("a hot iPad says so at the picture's foot, under a note already there")

@@ -134,14 +134,13 @@
       return state
     }
 
-    /// Studio's Echo is newer, as iOS says it: iOS has nowhere to download the Mac's update from, so the words ask
-    /// for Echo to be updated, and Back is the way out.
+    /// Studio's Echo is newer, as iOS says it: the button opens the app Echo is updated in.
     static var mobileNewer: MobileMainState {
       var message = newer
       message.device = SampleDevice.current.symbol
-      message.body = "Studio has a newer Echo than this \(SampleDevice.current.name). Update Echo, then try again."
-      message.action = ViewerAction(title: "Close", event: .close, isDefault: true)
-      message.secondary = nil
+      message.title = "Update Echo on this \(SampleDevice.current.name)"
+      message.body = "Studio has a newer Echo. Once Echo here is updated, open Studio again."
+      message.action?.title = "Open TestFlight"
       return mobileEnded(message, "Needs an update")
     }
   }

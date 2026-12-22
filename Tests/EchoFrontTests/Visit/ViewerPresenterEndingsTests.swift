@@ -221,10 +221,10 @@ struct ViewerPresenterEndingsTests {
   func otherVersion() {
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)))
     #expect(newer.status == ViewerWords.needsUpdateState)
-    #expect(newer.message?.title == ViewerWords.newerThere("work"))
+    #expect(newer.message?.title == ViewerWords.newerThere("work", here: .mac))
     #expect(newer.message?.device == ChromeFacts.here)
     #expect(
-      newer.message?.action == ViewerAction(title: ViewerWords.downloadUpdate, event: .download, isDefault: true)
+      newer.message?.action == ViewerAction(title: ViewerWords.getUpdate(.mac), event: .download, isDefault: true)
     )
     let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)))
     #expect(older.status == ViewerWords.otherVersionState)
@@ -233,7 +233,7 @@ struct ViewerPresenterEndingsTests {
     #expect(older.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 
-  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers Close alone")
+  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers TestFlight")
   func onAnIPad() {
     let code = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
     #expect(code?.codeLabel == ViewerWords.thisDeviceShows(.iPad))
@@ -244,8 +244,8 @@ struct ViewerPresenterEndingsTests {
     )
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
-    #expect(newer?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
-    #expect(newer?.secondary == nil)
+    #expect(newer?.action == ViewerAction(title: "Open TestFlight", event: .download, isDefault: true))
+    #expect(newer?.device == ChromeFacts.here)
     let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
     #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
     #expect(ChromeFacts.chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))

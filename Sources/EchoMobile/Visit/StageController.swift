@@ -140,7 +140,7 @@ final class StageController {
         bringAlone: MobileArrivals.alone,
         surface: .stage(pane),
         present: {},
-        download: nil,
+        download: seams.openUpdates,
         changed: { onChange() },
         firstPicture: { picture in
           if let line = picture.line {

@@ -39,10 +39,6 @@ package enum ViewerWords {
     localized: "Pair Again",
     comment: "Viewer on an iPad or iPhone: pairs again, once the old pairing is removed on the Mac"
   )
-  static let downloadUpdate = String(
-    localized: "Download Update",
-    comment: "Viewer: opens the page Echo is downloaded from"
-  )
   static let theyDontMatch = String(
     localized: "They Don't Match",
     comment: "Viewer: the code here isn't the one the other Mac shows"
@@ -357,23 +353,35 @@ package enum ViewerWords {
     String(localized: "This may not be your \(name)", comment: "Viewer: the Mac answered with another key")
   }
 
-  static func newerThere(_ name: String) -> String {
-    String(localized: "Update Echo to open \(name)", comment: "Viewer: the other Mac's Echo is newer")
+  static func newerThere(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Update Echo on \(here.named)",
+        comment: "Viewer on an iPad or iPhone, named as \"this iPhone\": the other Mac's Echo is newer"
+      )
+      : String(localized: "Update Echo to open \(name)", comment: "Viewer: the other Mac's Echo is newer")
   }
 
   static func newerThereBody(_ name: String, here: Here) -> String {
-    // A Mac downloads Echo from its page; an iPad or an iPhone updates it where it got it.
-    let update =
-      here.isTapped
-      ? String(localized: "Update Echo", comment: "Viewer on an iPad or iPhone: how a newer Echo is got, in a sentence")
-      : String(localized: "Download the update", comment: "Viewer: how a newer Echo is got on a Mac, in a sentence")
-    return String(
-      localized: "\(name) has a newer Echo than \(here.named). \(update), then try again.",
-      comment: """
-        Viewer: under the newer-version title; the second name is this device, as "this Mac", then how the update is \
-        got
-        """
-    )
+    here.isTapped
+      ? String(
+        localized: "\(name) has a newer Echo. Once Echo here is updated, open \(name) again.",
+        comment: "Viewer on an iPad or iPhone: under Update Echo on this iPhone"
+      )
+      : String(
+        localized: "\(name) has a newer Echo than this Mac. Download the update, then try again.",
+        comment: "Viewer: under the newer-version title"
+      )
+  }
+
+  static func getUpdate(_ here: Here) -> String {
+    // An iPad's or an iPhone's Echo comes from TestFlight until it is on the App Store.
+    here.isTapped
+      ? String(
+        localized: "Open TestFlight",
+        comment: "Viewer on an iPad or iPhone: opens the app Echo is updated in"
+      )
+      : String(localized: "Download Update", comment: "Viewer: opens the page Echo is downloaded from")
   }
 
   static func olderThere(_ name: String) -> String {

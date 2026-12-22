@@ -20,7 +20,7 @@ public enum ViewerEvent: Equatable, Sendable {
   case close
   /// Forgets the Mac this one pairs with at that address and pairs again, comparing a code.
   case pairAgain
-  /// Opens the page where Echo's update is downloaded.
+  /// Gets the newer Echo the other Mac asked for.
   case download
   /// Scans the Mac's code again after the visit a scan began ended: Scan Again.
   case scanAgain

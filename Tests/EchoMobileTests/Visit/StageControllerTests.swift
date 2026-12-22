@@ -26,6 +26,14 @@ struct StageControllerTests {
   )
   private let clock = ManualClock()
 
+  @Test("the button on the page of a Mac whose Echo is newer opens the app Echo is updated in")
+  func downloadOpensUpdates() async throws {
+    let opened = Recorder<Int>()
+    let (stage, _) = try await makeStage(openUpdates: { opened.record(1) })
+    stage.visit.send(.download)
+    #expect(opened.all.count == 1)
+  }
+
   @Test("the picture's shape is the display's, kept while reconnecting and gone when the visit ends")
   func shapeFollowsDisplay() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -1058,6 +1066,7 @@ struct StageControllerTests {
     kind: DeviceKind = .iPad,
     heard: HapticsHeard? = nil,
     pasteboard: Pasteboard = .empty,
+    openUpdates: @escaping @MainActor @Sendable () -> Void = {},
     now: @escaping @MainActor @Sendable () -> Date = { MobileSeams.testDate },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ throws(LinkError) in throw .closed }
   ) async throws -> (StageController, MobilePreferences) {
@@ -1079,6 +1088,7 @@ struct StageControllerTests {
         signals: signals,
         playsHaptics: heard != nil,
         haptics: heard?.player ?? .none,
+        openUpdates: openUpdates,
         pasteboard: pasteboard
       ),
       uncover: {},

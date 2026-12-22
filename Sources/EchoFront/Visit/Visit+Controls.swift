@@ -82,7 +82,7 @@ extension Visit {
     case .pairAgain:
       pairAgain()
     case .download:
-      front.download?()
+      front.download()
     case .scanAgain:
       // The front end that scans leaves the visit and opens its scanner.
       break

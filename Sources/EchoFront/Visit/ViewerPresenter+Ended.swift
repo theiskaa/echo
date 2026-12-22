@@ -145,16 +145,14 @@ extension ViewerPresenter {
     return Said(status: ViewerWords.otherKeyState, dot: .waiting, message: message)
   }
 
-  // Where there is nowhere to get the newer Echo from yet, Close is the next step.
   private static func newerThere(_ facts: ChromeFacts) -> Said {
-    let download = next(ViewerWords.downloadUpdate, .download)
     let message = ViewerMessage(
       device: facts.hereFigure,
       badge: grey(ViewerFigure.download),
-      title: ViewerWords.newerThere(facts.name),
+      title: ViewerWords.newerThere(facts.name, here: facts.here),
       body: ViewerWords.newerThereBody(facts.name, here: facts.here),
-      secondary: facts.canDownload ? close : nil,
-      action: facts.canDownload ? download : next(ViewerWords.close, .close)
+      secondary: close,
+      action: next(ViewerWords.getUpdate(facts.here), .download)
     )
     return Said(status: ViewerWords.needsUpdateState, message: message)
   }

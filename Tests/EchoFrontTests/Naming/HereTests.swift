@@ -35,9 +35,21 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.newerThereBody("Studio", here: $0) },
-      "Studio has a newer Echo than this iPad. Update Echo, then try again.",
-      iPhone: "Studio has a newer Echo than this iPhone. Update Echo, then try again.",
+      "Studio has a newer Echo. Once Echo here is updated, open Studio again.",
+      iPhone: "Studio has a newer Echo. Once Echo here is updated, open Studio again.",
       onMac: "Studio has a newer Echo than this Mac. Download the update, then try again."
+    ),
+    Said(
+      { ViewerWords.newerThere("Studio", here: $0) },
+      "Update Echo on this iPad",
+      iPhone: "Update Echo on this iPhone",
+      onMac: "Update Echo to open Studio"
+    ),
+    Said(
+      { ViewerWords.getUpdate($0) },
+      "Open TestFlight",
+      iPhone: "Open TestFlight",
+      onMac: "Download Update"
     ),
     Said(
       { ViewerWords.olderThereBody("Studio", here: $0) },

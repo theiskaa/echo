@@ -24,6 +24,7 @@ extension MobileSeams {
   ///   - playsHaptics: Whether the device plays haptics.
   ///   - haptics: What plays them.
   ///   - openSettings: Opens Echo's page in the system's Settings.
+  ///   - openUpdates: Opens the app Echo is updated in.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   ///   - keyboardChanges: A keyboard being attached or going, as the test says.
   ///   - camera: The camera that scans a Mac's code.
@@ -41,6 +42,7 @@ extension MobileSeams {
     playsHaptics: Bool = false,
     haptics: HapticPlayer = .none,
     openSettings: @escaping @MainActor @Sendable () -> Void = {},
+    openUpdates: @escaping @MainActor @Sendable () -> Void = {},
     hardwareKeyboard: Bool = true,
     keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() },
     camera: ScanCamera = .none,
@@ -61,6 +63,7 @@ extension MobileSeams {
       playsHaptics: playsHaptics,
       haptics: haptics,
       openSettings: openSettings,
+      openUpdates: openUpdates,
       hardwareKeyboard: { hardwareKeyboard },
       hardwareKeyboardChanges: { keyboardChanges },
       camera: camera,
