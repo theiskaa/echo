@@ -74,25 +74,14 @@
       return row
     }
 
-    /// The tip over the row the first time its Paste is used.
+    /// The tip the first time the row's Paste is used.
     static var keyRowPasteTip: KeyRowState {
-      var row = keyRow
-      row.tip = KeyRowTip(
-        words: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
-        open: "Open Settings"
-      )
-      return row
+      variant(keyRow) { $0.tip = pasteTip }
     }
 
-    /// The tip over the row when its Paste sent nothing, whose button pastes the Mac's own copy instead.
+    /// The tip when the row's Paste sent nothing.
     static var keyRowPasteMissed: KeyRowState {
-      var row = keyRow
-      row.tip = KeyRowTip(
-        words: "Its app marked the copy on this \(SampleDevice.current.name) private, so Echo doesn't send it.",
-        open: "Paste from Studio",
-        action: .pasteMacCopy
-      )
-      return row
+      variant(keyRow) { $0.tip = pasteMissedTip }
     }
 
     /// ⌃ and ⌘ held once, ⌥ and ⇧ locked, so each modifier's look can be measured against the other's.

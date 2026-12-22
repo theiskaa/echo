@@ -180,7 +180,7 @@ struct KeyRail: View {
         .fixedSize()
         .transition(panelMotion)
       } else if let tip = state.tip {
-        KeyRowTipView(tip: tip) { send(tip.action) }
+        NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
           .frame(width: panelWidth / 2)
           .transition(AnyTransition(OpacityTransition()))
       }

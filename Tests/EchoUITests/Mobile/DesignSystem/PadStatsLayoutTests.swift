@@ -25,9 +25,10 @@ struct PadStatsLayoutTests {
 
   @Test("the cards at the pad's top stand together as tall as each and the gap between them")
   func cards() {
-    #expect(PadStatsLayout.cards(stats: nil, files: nil) == nil)
-    #expect(PadStatsLayout.cards(stats: 200, files: nil) == 200)
-    #expect(PadStatsLayout.cards(stats: nil, files: 54) == 54)
-    #expect(PadStatsLayout.cards(stats: 200, files: 54) == 254 + CornerCardLayout.noteGap)
+    #expect(PadStatsLayout.cards(nil, nil) == nil)
+    #expect(PadStatsLayout.cards(200, nil) == 200)
+    #expect(PadStatsLayout.cards(nil, 54) == 54)
+    #expect(PadStatsLayout.cards(200, nil, 54) == 254 + CornerCardLayout.noteGap)
+    #expect(PadStatsLayout.cards(200, 100, 54) == 354 + CornerCardLayout.noteGap * 2)
   }
 }

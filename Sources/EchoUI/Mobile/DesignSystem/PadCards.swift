@@ -1,0 +1,36 @@
+import SwiftUI
+
+/// Which of a visit's cards stand at the top of the pad under an iOS picture: the stats, the visit's notes and the
+/// files card. The one answer the picture's card and the page take, so a tip the pad doesn't hold stands over the keys
+/// row, and never in both places or neither. Pure.
+struct PadCards: Equatable, Sendable {
+  /// Whether the stats stand there while they show, rather than on the picture.
+  var stats = false
+  /// Whether the visit's notes do, rather than on the picture and over the keys row.
+  var notes = false
+  /// Whether the files card does, rather than on the picture.
+  var files = false
+
+  /// Which cards the pad holds: none without a trackpad under the picture. The notes stand there only where the stats
+  /// and the files card there now leave a finger its room under them.
+  ///
+  /// - Parameters:
+  ///   - pad: The pad as it is drawn; nil while none is.
+  ///   - state: The picture and what shows with it; nil while no visit is under way.
+  ///   - size: The text's size.
+  /// - Returns: The cards it holds.
+  static func on(_ pad: CGRect?, state: MobilePictureState?, at size: DynamicTypeSize) -> PadCards {
+    guard let pad, let state, state.trackpadRoom else {
+      return PadCards()
+    }
+    let lesson = state.lesson != nil
+    let stats = PadStatsLayout.onPad(pad, lesson: lesson)
+    let files = CornerCardLayout.onPad(pad, lesson: lesson, at: size)
+    let taken = [
+      stats && state.chrome.padStats != nil ? PadStatsLayout.room(brief: state.chrome.mode == .controlling) : .zero,
+      files && state.chrome.transfer != nil ? CornerCardLayout.padRoom : .zero,
+    ]
+    let notes = NoteCardLayout.onPad(pad, taken: taken.reduce(.zero, +), lesson: lesson)
+    return PadCards(stats: stats, notes: notes, files: files)
+  }
+}

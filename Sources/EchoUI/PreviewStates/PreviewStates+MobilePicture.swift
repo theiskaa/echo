@@ -235,7 +235,7 @@
     static var mobilePasteMissedNote: MobileMainState {
       var state = mobileViewMenu
       state.picture?.chrome.note =
-        "Its app marked the copy on this \(SampleDevice.current.name) private, so Echo doesn't send it."
+        "Not pasted. The app you copied from keeps this private, so Echo doesn't send it."
       return state
     }
 

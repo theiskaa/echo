@@ -445,7 +445,7 @@ struct StageControllerTests {
   func pasteMissedWhereSeen() async throws {
     let (stage, _) = try await makeStage()
     _ = controlling(stage)
-    let why = ViewerWords.pasteMissed(.marked, here: .iPad, mac: "")
+    let why = ViewerWords.pasteMissedLine(.marked, here: .iPad, mac: "")
     stage.row(shows: true)
     stage.pane.input.pasteMissed(.marked)
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.marked, here: .iPad, mac: ""))
@@ -536,6 +536,17 @@ struct StageControllerTests {
     stage.keys(.pasteMacCopy)
     #expect(stage.pane.rowTip == nil)
     #expect(try sent.all == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+  }
+
+  @Test("the tip's ✕ puts it away and pastes nothing")
+  func tipCloses() async throws {
+    let (stage, _) = try await makeStage()
+    let sent = controlling(stage)
+    stage.keys(.activate(.paste))
+    #expect(stage.pane.rowTip != nil)
+    stage.keys(.closeTip)
+    #expect(stage.pane.rowTip == nil)
+    #expect(sent.all.isEmpty)
   }
 
   @Test("the row's Paste while watching shows no tip")

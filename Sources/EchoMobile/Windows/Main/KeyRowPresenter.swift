@@ -6,7 +6,16 @@ import EchoWire
 /// The keys row's tips and the strip of typed text over it; its keys as they show are ``KeyRowCapPresenter``'s. Pure.
 nonisolated enum KeyRowPresenter {
   /// The tip about pasting without being asked.
-  static let pasteTip = KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings)
+  static let pasteTip = KeyRowTip(
+    NoteCardState(
+      title: KeyRowWords.pasteTipTitle,
+      words: KeyRowWords.pasteTip,
+      action: KeyRowWords.openSettings,
+      close: KeyRowWords.closeTip
+    ),
+    isAdvice: true
+  )
+
   /// The tip when the row's Paste sent nothing: why, and, unless the person can allow the read in Settings, the button
   /// that pastes what the Mac's own clipboard holds instead.
   ///
@@ -16,15 +25,21 @@ nonisolated enum KeyRowPresenter {
   ///   - mac: The Mac's name.
   /// - Returns: The tip.
   static func pasteMissedTip(_ miss: PasteMiss, here: Here, mac: String) -> KeyRowTip {
-    let words = ViewerWords.pasteMissed(miss, here: here, mac: mac)
+    var note = NoteCardState(
+      title: ViewerWords.notPasted,
+      words: ViewerWords.pasteMissed(miss, here: here, mac: mac),
+      action: KeyRowWords.pasteFrom(mac),
+      close: KeyRowWords.closeTip
+    )
     guard miss != .unreadable else {
-      return KeyRowTip(words: words, open: KeyRowWords.openSettings)
+      note.action = KeyRowWords.openSettings
+      return KeyRowTip(note)
     }
-    return KeyRowTip(words: words, open: KeyRowWords.pasteFrom(mac), action: .pasteMacCopy)
+    return KeyRowTip(note, action: .pasteMacCopy)
   }
 
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
-  static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
+  static let scrollTip = KeyRowTip(NoteCardState(words: KeyRowWords.scrollTip), isAdvice: true)
 
   /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
   ///
@@ -35,7 +50,9 @@ nonisolated enum KeyRowPresenter {
   /// - Returns: The tip.
   static func cutOffTip(_ cut: CutOff, modifiers: Modifiers, mac: String) -> KeyRowTip {
     let keys = KeyCharacters.symbols(modifiers.intersection(.chord))
-    return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
+    return KeyRowTip(
+      NoteCardState(title: KeyRowWords.notSent, words: KeyRowWords.cutOff(cut, keys: keys, mac: mac))
+    )
   }
 
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's

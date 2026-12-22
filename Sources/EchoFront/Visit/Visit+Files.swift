@@ -49,7 +49,7 @@ extension Visit {
           return
         }
         let macs = self.state.macs(self.front.facts())
-        self.say(ViewerWords.pasteMissed(miss, here: macs.here, mac: macs.name))
+        self.say(ViewerWords.pasteMissedLine(miss, here: macs.here, mac: macs.name))
       },
       sendRepeat: { [weak self] key in
         guard let self, self.state.sends(input: made) else {

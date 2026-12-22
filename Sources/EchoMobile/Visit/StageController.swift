@@ -398,7 +398,7 @@ final class StageController {
     case .press(let key) where pane.input.keys.pastes(key), .activate(let key) where pane.input.keys.pastes(key):
       // So does a shortcut of the person's own that is ⌘V, never the Mac's older copy in place of a newer one here.
       pasteFromRow()
-    case .openSystemSettings:
+    case .closeTip, .openSystemSettings:
       pane.hideRowTip()
     case .pasteMacCopy:
       pane.hideRowTip()
@@ -485,9 +485,9 @@ final class StageController {
     pane.showRowTip(KeyRowPresenter.pasteTip)
   }
 
-  // A paste sent nothing, as what was copied here couldn't go: felt, and the tip over the keys row says why, with the
+  // A paste sent nothing, as what was copied here couldn't go: felt, and the tip about the keys says why, with the
   // way to paste the Mac's own copy instead. A ⌘V the row never saw, with the row away, as with a hardware keyboard or
-  // Never, has the note at the picture's foot say why in its place, where it is seen, and VoiceOver read it.
+  // Never, has the visit's note say why in its place, where it is seen, and VoiceOver read it.
   private func showPasteMissed(_ miss: PasteMiss, rowSeen: Bool) {
     pane.input.haptics.feel(.pasteRefused)
     guard rowSeen else {
@@ -495,7 +495,7 @@ final class StageController {
       if pane.rowTip?.action == .pasteMacCopy {
         pane.hideRowTip()
       }
-      let why = ViewerWords.pasteMissed(miss, here: kind.here, mac: visit.shown?.chrome.name ?? "")
+      let why = ViewerWords.pasteMissedLine(miss, here: kind.here, mac: visit.shown?.chrome.name ?? "")
       visit.say(why)
       // Read as it shows, once, as nothing else would draw VoiceOver to the note.
       AccessibilityNotification.Announcement(why)

@@ -6,13 +6,28 @@ import Foundation
 /// The keys row's tips and the typing strip's words. The keys' own words are ``KeyRowKeyWords``.
 nonisolated enum KeyRowWords {
   static let scrollTip = String(
-    localized: "Swipe these keys for more.",
+    localized: "Swipe the keys for more.",
     comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
   )
 
   static let pasteTip = String(
-    localized: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
+    localized: "Set Paste from Other Apps to Allow in Settings › Echo.",
     comment: "Keys row: the tip the first time Paste is used; Settings › Echo is Echo's page in the system's Settings"
+  )
+
+  static let pasteTipTitle = String(
+    localized: "Paste without being asked",
+    comment: "Keys row: the title of the tip the first time Paste is used, over how to stop iOS asking each time"
+  )
+
+  static let notSent = String(
+    localized: "Not sent",
+    comment: "Keys row: the title of the tip when a letter typed wasn't sent, over why"
+  )
+
+  static let closeTip = String(
+    localized: "Close",
+    comment: "Keys row, VoiceOver: the ✕ of a tip, which puts it away"
   )
 
   static let openSettings = String(
@@ -22,7 +37,7 @@ nonisolated enum KeyRowWords {
 
   static func pasteFrom(_ mac: String) -> String {
     String(
-      localized: "Paste from \(mac)",
+      localized: "Paste What \(mac) Copied",
       comment: "Keys row: the button of the tip when Paste sent nothing, which pastes what the Mac's clipboard holds"
     )
   }

@@ -16,28 +16,29 @@ struct KeyRowPresenterTests {
   @Test("a Paste that sent nothing says why, naming this device, and offers the Mac's own copy by name")
   func pasteMissedTip() {
     let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")
-    #expect(phone.words == "Its app marked the copy on this iPhone private, so Echo doesn't send it.")
-    #expect(phone.open == "Paste from Studio")
+    #expect(phone.note.title == "Not pasted")
+    #expect(phone.note.words == "The app you copied from keeps this private, so Echo doesn't send it.")
+    #expect(phone.note.action == "Paste What Studio Copied")
     #expect(phone.action == .pasteMacCopy)
     let pad = KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: "Studio")
-    #expect(pad.words == "Nothing copied on this iPad to paste.")
+    #expect(pad.note.words == "Nothing is copied on this iPad.")
     #expect(pad.action == .pasteMacCopy)
   }
 
   @Test("a Paste whose read wasn't allowed points to Settings instead")
   func pasteUnreadableTip() {
     let tip = KeyRowPresenter.pasteMissedTip(.unreadable, here: .iPhone, mac: "Studio")
-    #expect(tip.open == "Open Settings")
+    #expect(tip.note.action == "Open Settings")
     #expect(tip.action == .openSystemSettings)
   }
 
   @Test("a Paste whose files weren't ready, or couldn't be kept here, says so and to paste again, not to open Settings")
   func pasteNotReadyTip() {
     let late = KeyRowPresenter.pasteMissedTip(.notReady, here: .iPad, mac: "Studio")
-    #expect(late.words == "Your copy wasn't ready on this iPad yet, so nothing was pasted. Paste again in a moment.")
+    #expect(late.note.words == "Your copy wasn't ready yet. Paste again in a moment.")
     #expect(late.action == .pasteMacCopy)
     let full = KeyRowPresenter.pasteMissedTip(.notCopied, here: .iPhone, mac: "Studio")
-    #expect(full.words == "Echo couldn't keep your copy on this iPhone, so nothing was pasted. Paste again.")
+    #expect(full.note.words == "Echo couldn't keep your copy on this iPhone. Paste again.")
     #expect(full.action == .pasteMacCopy)
     let onMac = ViewerWords.pasteMissed(.notReady, here: .mac, mac: "Studio")
     #expect(!onMac.contains("Settings"))
@@ -47,16 +48,18 @@ struct KeyRowPresenterTests {
   func pasteTip() {
     #expect(KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true).tip == nil)
     let tip = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, tip: KeyRowPresenter.pasteTip).tip
-    #expect(tip?.words == "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.")
-    #expect(tip?.open == "Open Settings")
+    #expect(tip?.note.title == "Paste without being asked")
+    #expect(tip?.note.words == "Set Paste from Other Apps to Allow in Settings › Echo.")
+    #expect(tip?.note.action == "Open Settings")
   }
 
   @Test("the tip for a refused q names the modifiers on, as macOS writes them, and the Mac")
   func cutOffTip() {
     let lock = KeyRowPresenter.cutOffTip(.locks, modifiers: [.command, .control, .capsLock], mac: "Studio")
-    #expect(lock.words == "With ⌃⌘ on, this would lock Studio's screen.")
+    #expect(lock.note.title == "Not sent")
+    #expect(lock.note.words == "With ⌃⌘ on, this would lock Studio's screen.")
     let out = KeyRowPresenter.cutOffTip(.logsOut, modifiers: [.shift, .command], mac: "Studio")
-    #expect(out.words == "With ⇧⌘ on, this would log out of Studio.")
+    #expect(out.note.words == "With ⇧⌘ on, this would log out of Studio.")
   }
 
   @Test("the strip shows only while text is held")

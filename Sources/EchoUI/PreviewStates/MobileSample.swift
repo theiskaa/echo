@@ -240,7 +240,7 @@
         state.keys?.allKeys = PreviewStates.allKeys
       case .closeAllKeys:
         state.keys?.allKeys = nil
-      case .openSystemSettings:
+      case .closeTip, .openSystemSettings, .pasteMacCopy:
         state.keys?.tip = nil
       case .lift(.palette), .activate(.palette):
         openPalette()

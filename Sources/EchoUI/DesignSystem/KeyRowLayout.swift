@@ -144,12 +144,8 @@ public enum KeyRowLayout {
   static let panelTitlePadding = EdgeInsets(top: 0, leading: 14, bottom: 2, trailing: 0)
   /// A key's face beside its name in Customize Keys.
   static let mark: CGFloat = 36
-  /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.
-  static let tipWidth: CGFloat = 420
-  /// The paste tip's corners.
-  static let tipCorner: CGFloat = 16
-  /// Above and below the paste tip's words.
-  static let tipPadding: CGFloat = 8
+  /// The corners of the card of notes and sends over the typing row.
+  static let stripCorner: CGFloat = 16
   /// Inside the card of notes and sends that may not have reached the Mac over the typing row, round its words and
   /// buttons.
   static let stripPadding = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6)

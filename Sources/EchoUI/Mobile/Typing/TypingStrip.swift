@@ -100,7 +100,7 @@ struct TypingStrip: View {
     }
     .padding(KeyRowLayout.stripPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .glassCard(radius: KeyRowLayout.tipCorner)
+    .glassCard(radius: KeyRowLayout.stripCorner)
   }
 
   // A send that may not have reached the Mac: its text from the start, so its first line reads whole, then Edit and

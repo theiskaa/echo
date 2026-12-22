@@ -41,6 +41,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// The middle showed once that it scrolls, the first time it did: it slid toward its keys waiting and back, or,
   /// with Reduce Motion, it didn't slide, for a tip to say so instead.
   case nudged(slid: Bool)
+  /// The tip's ✕.
+  case closeTip
   /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.
   case openSystemSettings
   /// The button of the tip when Paste sent nothing: a plain ⌘V pastes what the Mac's own clipboard holds.

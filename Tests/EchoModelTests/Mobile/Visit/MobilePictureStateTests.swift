@@ -109,4 +109,45 @@ struct MobilePictureStateTests {
     state.watching = WatchingBarState(note: "", take: "", cards: KeyRowCards(left: [], middle: [], right: []))
     #expect(!state.marksPad)
   }
+
+  // What the pad says of a visit whose own note is `note`, under the control note where `control` is set.
+  private func said(
+    _ note: String?,
+    control: String? = nil,
+    tip: KeyRowTip? = nil,
+    _ change: (inout MobilePictureState) -> Void = { _ in }
+  ) -> NoteCardState? {
+    var state = picture()
+    state.chrome.note = note
+    if let control {
+      state.chrome.controlNote.lead = control
+      state.showsControlNote = true
+    }
+    change(&state)
+    return state.noteCard(tip: tip)
+  }
+
+  private let missed = KeyRowTip(NoteCardState(title: "Not pasted", words: "Why"), action: .pasteMacCopy)
+  private let advice = KeyRowTip(NoteCardState(words: "How"), isAdvice: true)
+
+  @Test("the pad says one note at a time: what the keys did, then the control note, then the visit's own")
+  func oneNote() {
+    #expect(said("Own", control: "Control", tip: missed) == missed.note)
+    #expect(said("Own", control: "Control") == NoteCardState(words: "Control"))
+    #expect(said("Own") == NoteCardState(words: "Own"))
+    #expect(said(nil) == nil)
+  }
+
+  @Test("a tip that only advises gives way to what just happened, but not to the note that the device is hot")
+  func adviceGivesWay() {
+    #expect(said("Own", tip: advice) == NoteCardState(words: "Own"))
+    #expect(said(nil, control: "Control", tip: advice) == NoteCardState(words: "Control"))
+    #expect(said("Hot", tip: advice) { $0.chrome.noteSaysHeat = true } == advice.note)
+    #expect(said("Hot") { $0.chrome.noteSaysHeat = true } == NoteCardState(words: "Hot"))
+  }
+
+  @Test("the note of files dragged over the picture stays off the pad, as they drop on the picture")
+  func droppingStaysOnThePicture() {
+    #expect(said("Drop to send to Studio") { $0.chrome.dropping = true } == nil)
+  }
 }

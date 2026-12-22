@@ -18,6 +18,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
   @Environment(\.keyboardRoom) private var keyboardRoom
+  @Environment(\.dynamicTypeSize) private var typeSize
   // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
@@ -202,6 +203,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) },
         act: { send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles))) },
+        tip: state.keys?.tip,
+        tipActs: state.keys?.isEnabled ?? false,
+        answerTip: { send(.keys($0)) },
         cancelTransfer: { send(.main(.viewer(.cancelTransfer))) }
       ) {
         picture
@@ -342,9 +346,27 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
-  // as the palette and its keyboard come, on their curve.
+  // as the palette and its keyboard come, on their curve. Its tip goes to the pad where that holds the visit's notes.
   private var keys: KeyRowState? {
-    paletteRisen ? nil : state.keys
+    guard !paletteRisen, var keys = state.keys else {
+      return nil
+    }
+    if padHoldsNotes {
+      keys.tip = nil
+    }
+    return keys
+  }
+
+  // Whether the pad under the picture holds the visit's notes (``PadCards``), by the pad as the picture's card draws
+  // it.
+  private var padHoldsNotes: Bool {
+    guard let picture = state.picture else {
+      return false
+    }
+    let size = fitsRoom ? room.fitting : room.whole
+    let split = CardSplit.card(size, room: room, fits: fitsRoom, besideRail: stand != nil, state: picture)
+    let pad = split.drawnPad(in: size, lift: picture.lift, watched: slot.watchedPad)
+    return PadCards.on(pad, state: picture, at: typeSize).notes
   }
 
   // The height of the keys row's place as it stands now, on its one line or its two.
@@ -474,7 +496,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   private var slot: KeySlot {
     let watching = state.picture?.watching
     return KeySlotRule.slot(
-      keys: watching?.row ?? (keys != nil),
+      keys: watching?.row ?? (!paletteRisen && state.keys != nil),
       watching: watching != nil,
       underBar: stand == nil,
       keyboardUp: keyboardRoom > .zero,

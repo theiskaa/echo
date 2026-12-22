@@ -39,6 +39,18 @@ struct CardSplit: Equatable, Sendable {
     return CardSplit(picture: frame, pad: DeckRule.frame(in: size, picture: lifted, cover: room.cover))
   }
 
+  /// The pad as the card draws it, under the picture risen clear of a keyboard
+  /// (``DeckRule/drawn(_:picture:in:watched:)``).
+  ///
+  /// - Parameters:
+  ///   - size: The card's room, as it measures.
+  ///   - lift: How far the picture has risen.
+  ///   - watched: While the person watches, whether the pad stands; nil while they control.
+  /// - Returns: The pad; nil while none is drawn.
+  func drawnPad(in size: CGSize, lift: CGFloat, watched: Bool?) -> CGRect? {
+    DeckRule.drawn(pad, picture: picture.offsetBy(dx: .zero, dy: -lift), in: size, watched: watched)
+  }
+
   // Where the picture stands in a card's room at `size`: across the whole room past Fit, and beside the rail once a
   // zoom rests past Fit; at its top where a deck stands under it, a keyboard leaves no room or the rail stands beside
   // it; else with the keys row as one block in the room's middle.

@@ -26,6 +26,14 @@ enum PadStatsLayout {
   /// The least height of a pad the card stands on: a finger's room under its numbers.
   static let leastPad: CGFloat = 180
 
+  /// What the card takes of the pad at the text's usual size, the gap to the next card included.
+  ///
+  /// - Parameter brief: Whether only its numbers show, as while the person controls the Mac.
+  /// - Returns: The room, in points.
+  static func room(brief: Bool) -> CGFloat {
+    brief ? 74 : 194
+  }
+
   /// Whether the stats stand on the pad rather than on the picture: where one shows, tall enough, and the trackpad's
   /// lesson isn't on it.
   ///
@@ -56,14 +64,13 @@ enum PadStatsLayout {
 
   /// How tall the cards at the pad's top stand together, from the first's top to the last's foot.
   ///
-  /// - Parameters:
-  ///   - stats: The stats card's height; nil while it isn't there.
-  ///   - files: The files card's; nil while it isn't there.
-  /// - Returns: Their height; nil with neither.
-  static func cards(stats: CGFloat?, files: CGFloat?) -> CGFloat? {
-    guard let stats, let files else {
-      return stats ?? files
+  /// - Parameter heights: Each card's height; nil for one that isn't there.
+  /// - Returns: Their height; nil with none.
+  static func cards(_ heights: CGFloat?...) -> CGFloat? {
+    let there = heights.compactMap(\.self)
+    guard !there.isEmpty else {
+      return nil
     }
-    return stats + CornerCardLayout.noteGap + files
+    return there.reduce(.zero, +) + CornerCardLayout.noteGap * CGFloat(there.count - 1)
   }
 }

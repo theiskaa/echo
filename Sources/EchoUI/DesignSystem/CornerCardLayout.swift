@@ -17,6 +17,8 @@ public enum CornerCardLayout {
   static let leastPad: CGFloat = 260
   /// How tall a card of two lines stands with its buttons under them, at the text's usual size.
   static let stacked: CGFloat = 90
+  /// What it takes of the pad with its line and the line under it, the gap to the next card included.
+  static let padRoom: CGFloat = 62
   /// Its distance from the pad's top and sides, where it stands on the pad under the picture.
   static let padInset = Spacing.s
   /// The gap between the card's top and a note that rises over it.

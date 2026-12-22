@@ -99,7 +99,7 @@ final class StagePane {
   /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
   /// about how the scene last left while it plays at the picture's foot.
   var lines = StageLines()
-  /// The tip over the keys row, about pasting without being asked or about the middle's keys scrolling, while it shows.
+  /// The tip about the keys (``KeyRowTip``), while it shows.
   var rowTip: KeyRowTip?
   /// The key first in view where the keys row's middle rests, kept for the visit; nil for its start.
   private(set) var middleStart: KeyRowKey?

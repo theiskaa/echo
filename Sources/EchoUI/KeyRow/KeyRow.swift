@@ -77,7 +77,7 @@ struct KeyRow<Strip: View>: View {
               Group {
                 // The panel of the Mac's commands in the tip's place while it is open, as the rail has it.
                 if let tip = state.tip, state.panel == nil {
-                  KeyRowTipView(tip: tip) { send(tip.action) }
+                  NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
                     .transition(AnyTransition(OpacityTransition()))
                 }
                 if let panel = state.panel {

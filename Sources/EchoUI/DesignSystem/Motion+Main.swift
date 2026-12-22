@@ -102,7 +102,7 @@ extension Motion {
   static let nudge = Animation.easeInOut(duration: 0.35)
   /// How long the row stands still before the middle shows it scrolls.
   static let nudgeDelay = 0.6
-  /// How long the tip over the keys row stays, long enough to read its two lines and reach its button.
+  /// How long a tip about the keys stays, long enough to read its two lines and reach its button.
   public static let tipLength = Duration.seconds(12)
   /// A tap's ring growing and fading where the finger landed, in seconds: quick, as it answers the tap.
   public static let ring = 0.35
