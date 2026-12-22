@@ -176,6 +176,66 @@ final class StageInputPasteRaceTests {
     #expect(typed == [text])
   }
 
+  @Test(
+    "Quit App with ⌘ held types Q with ⌘ after a bare Esc sent before a ⌘V of a picture, or behind one still read",
+    arguments: [true, false]
+  )
+  func quitAfterPicture(escapesFirst: Bool) async throws {
+    let (input, _) = controlling()
+    let escape = {
+      _ = input.began(.test(0x37, 0, MobileKeyCharacters.escape))
+      _ = input.ended(.test(0x37, 0, MobileKeyCharacters.escape))
+    }
+    _ = input.began(.test(leftCommand, commandFlag))
+    if escapesFirst {
+      escape()
+    }
+    _ = input.began(.test(0x19, commandFlag, "v"))
+    input.paste()
+    if escapesFirst {
+      await pasted.until { [pasted] in pasted.all.count == 1 }
+    }
+    _ = input.ended(.test(0x19, commandFlag, "v"))
+    if !escapesFirst {
+      escape()
+    }
+    input.run(.quitApp)
+    let q = InputMessage.text(try #require(TypedText("q")))
+    await sent.until { [sent] in sent.all.contains(q) }
+    #expect(
+      try Array(sent.all.suffix(3)) == [
+        .key(KeyCode.leftCommand, false), .key(KeyCode.leftCommand, true, .command), q,
+      ]
+    )
+  }
+
+  @Test("Copy with ⌘ still held here after the Mac let go of it puts ⌘ down there again first")
+  func copyAfterMacLetGo() throws {
+    let (input, visit) = controlling()
+    _ = input.began(.test(leftCommand, commandFlag))
+    visit.bring()
+    input.run(.copy)
+    let c = InputMessage.text(try #require(TypedText("c")))
+    #expect(try Array(sent.all.suffix(2)) == [.key(KeyCode.leftCommand, true, .command), c])
+  }
+
+  @Test(
+    "Copy chosen while a picture's ⌘V is still read presses ⌘ once, and not again with ⌘ held",
+    arguments: [false, true]
+  )
+  func copyWhilePictureRead(holds: Bool) async throws {
+    let (input, _) = controlling()
+    if holds {
+      _ = input.began(.test(leftCommand, commandFlag))
+    }
+    input.pasteFromRow()
+    input.run(.copy)
+    let c = InputMessage.text(try #require(TypedText("c")))
+    await sent.until { [sent] in sent.all.contains(c) }
+    let up = try InputMessage.key(KeyCode.leftCommand, false)
+    #expect(try sent.all == [.key(KeyCode.leftCommand, true, .command), c] + (holds ? [] : [up]))
+  }
+
   @Test("a let go while an app hands a file over drops that paste; the next ⌘V reads it afresh and sends it alone")
   func letGoWhileHandedOver() async throws {
     let (input, visit) = controlling()

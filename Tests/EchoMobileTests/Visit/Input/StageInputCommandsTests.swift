@@ -248,6 +248,17 @@ struct StageInputCommandsTests {
     #expect(heldAfter(sent) == .command)
   }
 
+  @Test("Copy after ⌥Tab, ⌥ still held, and Paste from Mac types C with ⌘ alone, never with ⌥")
+  func copyAfterMacPaste() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftOption, option))
+    _ = input.began(.test(0x2B, option, "\t"))
+    _ = input.ended(.test(0x2B, option, "\t"))
+    input.pasteMacCopy()
+    input.run(.copy)
+    #expect(heldAtText(sent) == .command)
+  }
+
   @Test("Spotlight from the menu with ⌃ and ⌥ held goes as ⌘Space alone, never ⌃⌥Space")
   func spotlightWithControlOptionHeld() throws {
     let (input, sent) = StageInput.controlling()

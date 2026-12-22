@@ -90,6 +90,24 @@ extension VisitInputTests {
     }
   }
 
+  @Test("a paste that waited for files leaves ⌘ down there while ⌘'s up still waits behind a copy being read")
+  func waitedPasteLeavesWhatItFound() async throws {
+    let pasting = try FilePaste()
+    let command = try #require(Key(code: 55, down: true, modifiers: .command))
+    let commandUp = try #require(Key(code: 55, down: false, modifiers: []))
+    let text = try #require(ClipboardText("newer"))
+    pasting.input.input(.key(command))
+    await pasting.pasteFile()
+    pasting.input.input(.key(pasting.up))
+    pasting.input.paste(text, with: pasting.key)
+    pasting.input.input(.key(pasting.up))
+    // Read only once this turn of the main actor is over, after the files landed.
+    pasting.input.paste(pasting.key)
+    pasting.input.input(.key(commandUp))
+    pasting.input.pasteEnded(1, FilePaste.onClipboard)
+    #expect(pasting.sent.all == [.key(command), .pasted(text, with: pasting.key), .key(pasting.up)])
+  }
+
   @Test("a ⌘ that came up there as the device stopped holding the Mac is not put back down by a paste that waited")
   func waitedPasteLeavesUpWhatCameUp() async throws {
     let pasting = try FilePaste()

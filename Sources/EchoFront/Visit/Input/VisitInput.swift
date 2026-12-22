@@ -73,6 +73,9 @@ package final class VisitInput {
   /// handed in, a ⌘V and an up that goes nowhere among them; none once everything held came up there, by a let go or
   /// as this device stopped holding the Mac for a moment (``hold(_:)``, ``controlStopped(returns:)``).
   package private(set) var modifiers: Modifiers = []
+  // The modifiers of the last key that went to the other Mac, which it gives the text and clicks after it; none once a
+  // let go went.
+  private var given: Modifiers = []
   // The buttons whose press went to the other Mac and whose release hasn't, each with the press, and where the pointer
   // last went with one held, where a release this device makes for them lands.
   private var pressed: [UInt8: Click] = [:]
@@ -173,10 +176,13 @@ package final class VisitInput {
     switch message {
     case .key(let key) where key.down:
       held.insert(key.code)
+      given = key.modifiers
     case .key(let key):
       held.remove(key.code)
+      given = key.modifiers
     case .paste(let paste):
       held.insert(paste.key.code)
+      given = paste.key.modifiers
     case .click(let click) where click.down:
       if pressed.isEmpty {
         pressedAt = nil
@@ -189,6 +195,7 @@ package final class VisitInput {
     case .letGo:
       held = []
       modifiers = []
+      given = []
       pressed = [:]
       pressedAt = nil
     default:
@@ -196,6 +203,22 @@ package final class VisitInput {
     }
     send(message)
     went(message)
+  }
+
+  /// Whether the other Mac gives what goes next exactly `modifiers`, as the last key that went there says: never one
+  /// that went nowhere, as the V of a paste of files. While a ⌘V's copy is being read, only when every key waiting
+  /// carries them too, as which of those go is only known after.
+  ///
+  /// - Parameter modifiers: The modifiers.
+  /// - Returns: Whether it surely does.
+  package func gives(_ modifiers: Modifiers) -> Bool {
+    given == modifiers
+      && queue.allSatisfy { queued in
+        switch queued {
+        case .input(.key(let key)), .paste(_, let key, _): key.modifiers == modifiers
+        case .input: true
+        }
+      }
   }
 
   /// Whether this device holds the other Mac now: controlling it, which the session going and the window's focus end,
@@ -531,10 +554,12 @@ package final class VisitInput {
   // wait for in turn; text with its ⌘V, and a ⌘V with nothing new or that may not be read as itself, each with its
   // V's up after it, whether that came here as it waited or is still to come, with the modifiers held now and not
   // those of its press: the other Mac keeps a key's modifiers for what follows, so one let go meanwhile would stay
-  // down there.
+  // down there. While a copy is being read the newest key may wait behind it, so the up leaves the other Mac the
+  // modifiers it had before the paste, which what was handed in before that key still needs.
   private func goOn() {
     while copies.isEmpty, !waiting.isEmpty {
       let (number, key, copy) = waiting.removeFirst()
+      let after = queue.isEmpty ? modifiers : given
       switch copy?.copy {
       case .files, .picture:
         if let copy {
@@ -552,7 +577,7 @@ package final class VisitInput {
         continue
       }
       copy?.done()
-      if let up = Key(code: key.code, down: false, modifiers: modifiers) {
+      if let up = Key(code: key.code, down: false, modifiers: after) {
         transmit(.key(up))
       }
     }
