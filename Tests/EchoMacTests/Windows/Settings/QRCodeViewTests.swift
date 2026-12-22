@@ -15,9 +15,9 @@ struct QRCodeViewTests {
     arguments: [false, true],
     [ColorScheme.light, .dark]
   )
-  func readsBack(long: Bool, scheme: ColorScheme) throws {
+  func readsBack(long: Bool, scheme: ColorScheme) async throws {
     let invite = try #require(long ? Invite.longestFixture : Invite.usualFixture)
-    let code = try #require(QRModules.make(invite.text))
+    let code = try #require(await QRModules.make(invite.text))
     // A Retina screen, and one that is not.
     for scale in [2.0, 1.0] {
       let picture = try Self.draw(code, scheme: scheme, scale: scale)

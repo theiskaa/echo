@@ -34,7 +34,7 @@ final class PairCodeController {
   private var following: Following?
   // The wait for the sheet to be out of the picture, and, after it, each code with its half minute.
   private var leavingOut: Task<Void, Never>?
-  private var showing: Task<Void, Never>?
+  private(set) var showing: Task<Void, Never>?
   private var counting: Task<Void, Never>?
   private var going: Task<Void, Never>?
   private var stopWaitingForEnd: (() -> Void)?
@@ -293,6 +293,10 @@ final class PairCodeController {
     // Unstructured: one code and its half minute, cancelled as the sheet closes, hides its code or asks again.
     showing = Task { [weak self, sharing, pause] in
       let invite = await sharing.newInvite()
+      guard !Task.isCancelled else {
+        return
+      }
+      let code: QRModules? = if let invite { await QRModules.make(invite.text) } else { nil }
       guard let self, !Task.isCancelled, self.session?.isShown == true else {
         return
       }
@@ -301,7 +305,7 @@ final class PairCodeController {
         self.fail(.inPicture)
         return
       }
-      guard let invite, let code = QRModules.make(invite.text) else {
+      guard let invite, let code else {
         self.fail(.nowhere)
         return
       }
