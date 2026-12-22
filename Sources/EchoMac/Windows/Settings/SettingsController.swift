@@ -217,14 +217,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
       pairCode?.ask()
     case .closePairCode:
       pairCode?.close()
-    case .allowScan:
-      pairCode?.allow()
-    case .hearScan(let on):
-      pairCode?.letHear(on)
-    case .unlockScan(let on):
-      pairCode?.letUnlock(on)
-    case .denyScan:
-      pairCode?.deny()
+    case .answerScan(let answer):
+      pairCode?.answer(answer)
     case .letHear(let row, let allows):
       letHear(row, allows: allows)
     case .letUnlock(let row, let allows):

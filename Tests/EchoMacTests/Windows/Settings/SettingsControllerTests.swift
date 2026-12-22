@@ -57,8 +57,8 @@ struct SettingsControllerTests {
     let session = settings.session
     settings.send(.showPairCode)
     #expect(settings.pairCode?.session?.isShown == true)
-    settings.send(.allowScan)
-    settings.send(.denyScan)
+    settings.send(.answerScan(.allow))
+    settings.send(.answerScan(.deny))
     #expect(settings.pairCode?.session?.isShown == true)
     settings.send(.closePairCode)
     #expect(settings.pairCode?.session?.isShown != true)

@@ -103,19 +103,7 @@
     /// A device scanned the code.
     static let pairCodeAllow = variant(pairCode) { state in
       state.tile = .empty
-      state.request = PairAllowState(
-        symbol: "iphone",
-        title: "Allow Maya’s iPhone?",
-        message:
-          "Maya’s iPhone scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
-        countdown: approval.countdown,
-        urgent: approval.urgent,
-        hear: approval.hear,
-        unlock: approval.unlock,
-        choicesNote: "You can change these later in Settings › Macs.",
-        deny: approval.deny,
-        allow: approval.allow
-      )
+      state.request = approvalScanned
     }
 
     /// Sharing's page with the row that shows the code.

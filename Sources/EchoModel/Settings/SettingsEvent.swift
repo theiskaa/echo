@@ -52,14 +52,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case showPairCode
   /// Closes that sheet, which ends its codes.
   case closePairCode
-  /// Allows the device that scanned the code.
-  case allowScan
-  /// Whether the device that scanned the code may hear this Mac, once allowed.
-  case hearScan(Bool)
-  /// Whether the device that scanned the code may unlock this Mac from its lock screen, once allowed.
-  case unlockScan(Bool)
-  /// Doesn't allow it.
-  case denyScan
+  /// Something the person does with that sheet's question whether to allow the device that scanned the code.
+  case answerScan(ApprovalEvent)
   /// Opens the editor of this Mac's name and icon.
   case editThisMac
   /// Something the person does in that editor.

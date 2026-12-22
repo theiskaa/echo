@@ -81,8 +81,23 @@ final class PairCodeController {
     }
   }
 
-  /// Allow, on the sheet, for the device that scanned a code and waits.
-  func allow() {
+  /// What the person did with the question about the device that scanned a code and waits.
+  ///
+  /// - Parameter answer: What they did.
+  func answer(_ answer: ApprovalEvent) {
+    switch answer {
+    case .allow: allow()
+    case .deny: deny()
+    case .letHear(let on): letHear(on)
+    case .letUnlock(let on): letUnlock(on)
+    case .letControl, .remember:
+      // Never asked on the sheet: a device that scanned may what new Macs may, and is always remembered.
+      break
+    }
+  }
+
+  // Allow, for the device that scanned a code and waits.
+  private func allow() {
     // The press is read while AppKit is still handling the click or key that ran the action, if one did.
     guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
       return
@@ -90,11 +105,8 @@ final class PairCodeController {
     press.allow(request, from: origin)
   }
 
-  /// Let it hear this Mac, on the sheet, for the device that scanned a code and waits: counted as a choice beside
-  /// Allow, as Unlock is.
-  ///
-  /// - Parameter on: Whether it may hear this Mac.
-  func letHear(_ on: Bool) {
+  // Whether that device may hear this Mac: counted as a choice beside Allow, as Unlock is.
+  private func letHear(_ on: Bool) {
     guard sharing.asking() != nil, let origin = sheet.pressOrigin() else {
       return
     }
@@ -102,12 +114,9 @@ final class PairCodeController {
     sharing.letHear(on)
   }
 
-  /// Let it unlock this Mac, on the sheet, for the device that scanned a code and waits: counted as a choice beside
-  /// Allow, so one changed other than by the person's own click or key has macOS confirm the owner before Allow lets
-  /// the device in.
-  ///
-  /// - Parameter on: Whether it may unlock this Mac.
-  func letUnlock(_ on: Bool) {
+  // Whether that device may unlock this Mac: counted as a choice beside Allow, so one changed other than by the
+  // person's own click or key has macOS confirm the owner before Allow lets the device in.
+  private func letUnlock(_ on: Bool) {
     guard sharing.asking() != nil, let origin = sheet.pressOrigin() else {
       return
     }
@@ -115,8 +124,8 @@ final class PairCodeController {
     sharing.letUnlock(on)
   }
 
-  /// Don't Allow, on the sheet, for the device that scanned a code and waits.
-  func deny() {
+  // Don't Allow, for that device.
+  private func deny() {
     if let request = sharing.asking() {
       press.deny(request)
     }
@@ -340,7 +349,7 @@ final class PairCodeController {
     let was = session?.asking
     session?.asking = request?.id
     if let request, press.shows(request) {
-      sheet.announce(PairCodeWords.allow(ApprovalPresenter.shown(request.name)))
+      sheet.announce(ApprovalWords.title(ApprovalPresenter.shown(request.name)))
       count()
     }
     if request == nil, was != nil {

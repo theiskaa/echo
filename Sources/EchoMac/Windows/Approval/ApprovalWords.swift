@@ -1,71 +1,87 @@
 import EchoWire
 import Foundation
 
-/// The prompt's words.
+/// The words of the question whether a device may use this Mac, on the prompt and on the sheet whose code it scanned.
 enum ApprovalWords {
   static let message = String(
-    localized: "Allow it only if you are expecting it.",
-    comment: "Approval prompt: a Mac is asking to use this one"
+    localized: "It wants to use this Mac with Echo. Allow it only if you are expecting it.",
+    comment: "Approval prompt: under the title, which names the device asking"
   )
   static let control = String(localized: "Let it control this Mac", comment: "Approval prompt: switch")
+  static let remember = String(
+    localized: "Remember it",
+    comment: "Approval prompt: switch; a device remembered opens this Mac again without asking"
+  )
   static let hear = String(
     localized: "Let it hear this Mac",
     comment: "Approval prompt and the pairing sheet: switch, off unless chosen, for a device remembered"
   )
   static let hearDetail = String(
     localized: "It hears everything this Mac plays: other apps, alerts and calls too.",
-    comment: "Approval prompt and the pairing sheet: under Let it hear this Mac"
+    comment: "Approval prompt and the pairing sheet: under Let it hear this Mac, once on"
   )
   static let unlock = String(
     localized: "Let it unlock this Mac",
-    comment: "Approval prompt: switch, off unless chosen, for a device remembered that may control this Mac"
+    comment: "Approval prompt and the pairing sheet: switch, off unless chosen, for a device that may control this Mac"
+  )
+  static let needsRemember = String(
+    localized: "Remember it to let it hear or unlock this Mac.",
+    comment: "Approval prompt: under the switches, while Remember it is off, so neither can be turned on"
+  )
+  static let needsRememberToHear = String(
+    localized: "Remember it to let it hear this Mac.",
+    comment: "Approval prompt: under the switches, while control and Remember it are off, so it could only hear"
   )
   static let unlockNeedsControl = String(
     localized: "Let it control this Mac to let it unlock it too.",
     comment: "Approval prompt: under the switches, while control is off, so Unlock can't be turned on"
   )
   static let unlockDetail = String(
-    localized: "It can type this Mac's password at the lock screen. Echo never keeps it.",
-    comment: "Approval prompt and the pairing sheet: under Let it unlock this Mac"
+    localized: "It can type your password at the lock screen. Echo never keeps it.",
+    comment: "Approval prompt and the pairing sheet: under Let it unlock this Mac, once on"
   )
-  static let deny = String(localized: "Don't Allow", comment: "Approval prompt: button")
-  static let allow = String(localized: "Allow", comment: "Approval prompt: button")
+  static let changeSomeLater = String(
+    localized: "You can change sound and unlock in Settings › Macs.",
+    comment: "Approval prompt: under its four switches, of which only Sound and Unlock change there"
+  )
+  static let changeLater = String(
+    localized: "You can change these in Settings › Macs.",
+    comment: "Pairing sheet: under Let it hear this Mac and Let it unlock this Mac"
+  )
+  static let changeThisLater = String(
+    localized: "You can change this in Settings › Macs.",
+    comment: "Pairing sheet: under Let it hear this Mac alone, for a device that will only watch"
+  )
+  static let deny = String(localized: "Don't Allow", comment: "Approval prompt and the pairing sheet: button")
+  static let allow = String(localized: "Allow", comment: "Approval prompt and the pairing sheet: button")
   static let noAnswerInTime = String(
     localized: "No answer in time",
     comment: "Approval prompt, held a moment after nobody answered: title"
   )
 
   static func title(_ name: String) -> String {
-    String(localized: "\(name) wants to use this Mac", comment: "Approval prompt: title")
+    String(
+      localized: "Allow \(name)?",
+      comment: "Approval prompt and the pairing sheet: title; the name is whatever the device asking chose"
+    )
   }
 
-  static func remember(_ name: String, device: ViewerKind) -> String {
-    switch device {
-    case .iPad:
-      String(localized: "Remember this iPad", comment: "Approval prompt: switch, when an iPad asks")
-    case .iPhone:
-      String(localized: "Remember this iPhone", comment: "Approval prompt: switch, when an iPhone asks")
-    case .mac:
-      String(localized: "Remember \(name)", comment: "Approval prompt: switch, when a Mac asks; the name is its own")
-    }
-  }
-
-  static func needsRemember(_ name: String, device: ViewerKind) -> String {
+  static func scanned(_ device: ViewerKind) -> String {
     switch device {
     case .iPad:
       String(
-        localized: "Remember this iPad to let it hear or unlock this Mac.",
-        comment: "Approval prompt: under the switches, while Remember is off for an iPad"
+        localized: "It scanned the code on this Mac. Allow it only if the iPad says Click Allow.",
+        comment: "Pairing sheet, after an iPad's scan: under the title, which names the iPad"
       )
     case .iPhone:
       String(
-        localized: "Remember this iPhone to let it hear or unlock this Mac.",
-        comment: "Approval prompt: under the switches, while Remember is off for an iPhone"
+        localized: "It scanned the code on this Mac. Allow it only if the iPhone says Click Allow.",
+        comment: "Pairing sheet, after an iPhone's scan: under the title, which names the iPhone"
       )
     case .mac:
       String(
-        localized: "Remember \(name) to let it hear or unlock this Mac.",
-        comment: "Approval prompt: under the switches, while Remember is off; the name is the Mac's own"
+        localized: "It scanned the code on this Mac. Allow it only if the other Mac says Click Allow.",
+        comment: "Pairing sheet, after a Mac took the code: under the title, which names that Mac"
       )
     }
   }
@@ -129,6 +145,6 @@ enum ApprovalWords {
   }
 
   static func countdown(_ time: String) -> String {
-    String(localized: "Closes in \(time) if you don't answer.", comment: "Approval prompt: time left, as 0:52")
+    String(localized: "Closes in \(time)", comment: "Approval prompt and the pairing sheet: time left, as 0:52")
   }
 }

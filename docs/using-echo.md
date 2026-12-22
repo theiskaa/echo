@@ -71,9 +71,11 @@ You make these choices on the Mac you're sharing.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 
-Sound and Unlock are off by default. When your Mac locks, file transfers, clipboard sharing and
-sound stop. Regular clicks and keystrokes won't go through until you unlock the Mac. You can do
-that at the Mac itself or use **Unlock** on a device you've approved.
+Sound and Unlock are off by default. You can change them later in **Settings → Macs**.
+
+When your Mac locks, file transfers, clipboard sharing and sound stop. Regular clicks and
+keystrokes won't go through until you unlock the Mac. You can do that at the Mac itself or use
+**Unlock** on a device you've approved.
 
 ## Work between Macs
 

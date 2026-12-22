@@ -58,20 +58,7 @@ extension SettingsPresenter {
       request: nil
     )
     if let scan = AllowRule.scanned(request) {
-      let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
-      let name = ApprovalPresenter.shown(scan.name)
-      state.request = PairAllowState(
-        symbol: MacIcon.shown(scan.device, named: scan.name).symbol,
-        title: PairCodeWords.allow(name),
-        message: PairCodeWords.scanned(name, device: scan.device),
-        countdown: countdown.text,
-        urgent: countdown.urgent,
-        hear: ApprovalPresenter.hear(choice),
-        unlock: choice.offersUnlock ? ApprovalPresenter.unlock(choice) : nil,
-        choicesNote: PairCodeWords.changeLater,
-        deny: ApprovalWords.deny,
-        allow: ApprovalWords.allow
-      )
+      state.request = ApprovalPresenter.scanned(scan, choice: choice, left: left, locale: locale)
     } else if let reopening {
       state.tile = .preparing
       state.line = reopening

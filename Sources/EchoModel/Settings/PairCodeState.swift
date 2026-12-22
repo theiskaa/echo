@@ -30,7 +30,7 @@ public struct PairCodeState: Equatable, Sendable {
   /// "Close".
   public var close: String
   /// The question a scan turned the sheet into; nil while the code shows.
-  public var request: PairAllowState?
+  public var request: ApprovalState?
 
   /// Whether what stands in the tile comes in softly: only a code does, over the one before it. A code that goes,
   /// goes at once, so none is still fading as its window comes back into the picture this Mac shares.
@@ -49,7 +49,7 @@ public struct PairCodeState: Equatable, Sendable {
     cantScanTitle: String,
     cantScan: String,
     close: String,
-    request: PairAllowState?
+    request: ApprovalState?
   ) {
     self.title = title
     self.tile = tile

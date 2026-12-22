@@ -19,6 +19,7 @@ struct PairCodePresenterTests {
     problem: Problem? = nil,
     reopening: String? = nil,
     request: PairingRequest? = nil,
+    choice: PromptChoice = PromptChoice(),
     left: Duration = .seconds(52)
   ) -> PairCodeState? {
     SettingsPresenter.pairCode(
@@ -27,6 +28,7 @@ struct PairCodePresenterTests {
       problem: problem,
       reopening: reopening,
       request: request,
+      choice: choice,
       left: left,
       locale: english
     )
@@ -48,24 +50,6 @@ struct PairCodePresenterTests {
     #expect(state(nil) == nil)
   }
 
-  @Test("the sheet offers Sound to a device that scanned the code, and Unlock only while it may control this Mac")
-  func unlockOffered() {
-    let controls = state(showing(), request: scan)
-    #expect(controls?.request?.unlock?.title == ApprovalWords.unlock)
-    #expect(controls?.request?.hear.isEnabled == true)
-    let watches = SettingsPresenter.pairCode(
-      showing(),
-      sharing: true,
-      problem: nil,
-      request: scan,
-      choice: PromptChoice(control: false),
-      left: .seconds(52)
-    )
-    #expect(watches?.request != nil)
-    #expect(watches?.request?.unlock == nil)
-    #expect(watches?.request?.hear.isEnabled == true)
-  }
-
   @Test("a code with no route into the tailnet says Tailscale is off on this Mac")
   func noRoute() {
     var session = showing()
@@ -74,33 +58,13 @@ struct PairCodePresenterTests {
     #expect(state(session)?.note == PairCodeWords.tailscaleOff)
   }
 
-  @Test("a scan's request turns the sheet into Allow with the device's name and the time left, and no code")
+  @Test("a scan's request turns the sheet into the question about that device, as answered so far, and no code")
   func allow() {
-    let asking = state(showing(), request: scan)
-    #expect(asking?.request?.symbol == MacIcon.iPhone.symbol)
-    #expect(asking?.request?.title == PairCodeWords.allow("Maya’s iPhone"))
-    #expect(asking?.request?.message == PairCodeWords.scanned("Maya’s iPhone", device: .iPhone))
-    #expect(asking?.request?.countdown == ApprovalWords.countdown("0:52"))
-    #expect(asking?.request?.urgent == false)
-    #expect(asking?.request?.allow == ApprovalWords.allow)
-    #expect(asking?.request?.deny == ApprovalWords.deny)
+    let choice = PromptChoice(control: false, hear: true)
+    let asking = state(showing(), request: scan, choice: choice)
+    #expect(asking?.request == ApprovalPresenter.scanned(scan, choice: choice, left: .seconds(52), locale: english))
     #expect(asking?.tile == .empty)
     #expect(state(showing(), request: scan, left: .seconds(9))?.request?.urgent == true)
-  }
-
-  @Test("the sheet says which device to look at by what the device said it is, not by its name")
-  func scannedKind() {
-    let iPad = PairingRequest(scanned: "Studio", device: .iPad)
-    #expect(state(showing(), request: iPad)?.request?.message == PairCodeWords.scanned("Studio", device: .iPad))
-    #expect(state(showing(), request: iPad)?.request?.symbol == MacIcon.iPad.symbol)
-    #expect(
-      PairCodeWords.scanned("Studio", device: .iPad)
-        == "Studio scanned the code on this Mac. Allow it only if your iPad says Click Allow."
-    )
-    #expect(
-      PairCodeWords.scanned("Maya’s iPad", device: .iPhone)
-        == "Maya’s iPad scanned the code on this Mac. Allow it only if your iPhone says Click Allow."
-    )
   }
 
   @Test("a request with a code to compare is the prompt's: the sheet goes on showing its code")
@@ -108,13 +72,6 @@ struct PairCodePresenterTests {
     let compared = PairingRequest(name: "work", code: SampleCode.code, device: .mac)
     #expect(state(showing(), request: compared)?.request == nil)
     #expect(state(showing(), request: compared)?.tile == .code(try #require(code)))
-  }
-
-  @Test("a name the asking device chose is cut to what the sheet can show, as the prompt cuts it")
-  func longName() {
-    let long = PairingRequest(scanned: String(repeating: "x", count: 255), device: .mac)
-    let cut = String(repeating: "x", count: 40) + "…"
-    #expect(state(showing(), request: long)?.request?.title == PairCodeWords.allow(cut))
   }
 
   @Test("a sheet that stopped, or whose Mac isn't shared, shows no code and the one step that brings one back")

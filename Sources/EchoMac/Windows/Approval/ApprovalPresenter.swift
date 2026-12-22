@@ -5,16 +5,17 @@ import EchoUI
 import EchoWire
 import Foundation
 
-/// The prompt's state, from the shared Mac's.
+/// The question whether a device may use this Mac, from the shared Mac's state: on the prompt, with a code to compare,
+/// and on the sheet whose code the device scanned.
 enum ApprovalPresenter {
   // The countdown turns orange for its last ten seconds: still time to compare six digits and answer, and a warning
-  // that the prompt is about to go.
+  // that the question is about to go.
   static let urgentFrom = Duration.seconds(10)
 
-  /// The prompt, while a Mac is asking.
+  /// The prompt, while a device whose code is compared is asking.
   ///
   /// - Parameters:
-  ///   - request: The Mac asking.
+  ///   - request: The device asking.
   ///   - choice: The person's choices so far.
   ///   - left: The time left to answer.
   ///   - locale: How the time left is written.
@@ -26,27 +27,27 @@ enum ApprovalPresenter {
     locale: Locale = .current
   ) -> ApprovalState {
     let countdown = countdown(left: left, locale: locale)
-    let name = Self.shown(request.name)
+    let name = shown(request.name)
     return ApprovalState(
+      symbol: symbol(of: request),
       title: ApprovalWords.title(name),
       message: ApprovalWords.message,
-      codeLabel: ApprovalWords.codeLabel(name),
-      code: request.code?.grouped ?? "",
+      code: request.code.map { ApprovalState.Code(label: ApprovalWords.codeLabel(name), digits: $0.grouped) },
       control: SwitchRowState(
         title: ApprovalWords.control,
         detail: nil,
         isOn: choice.control,
-        symbol: Self.controlSymbol
+        symbol: controlSymbol
       ),
       remember: SwitchRowState(
-        title: ApprovalWords.remember(name, device: request.device),
+        title: ApprovalWords.remember,
         detail: nil,
         isOn: choice.remember,
-        symbol: Self.rememberSymbol
+        symbol: rememberSymbol
       ),
       hear: hear(choice),
       unlock: unlock(choice),
-      choicesNote: choicesNote(choice, name: name, device: request.device),
+      note: note(choice),
       deny: ApprovalWords.deny,
       allow: ApprovalWords.allow,
       countdown: countdown.text,
@@ -54,42 +55,71 @@ enum ApprovalPresenter {
     )
   }
 
-  /// "Let it hear this Mac", as the prompt and the sheet that pairs an iPhone or iPad both show it: off, and can't be
-  /// turned on, while the device won't be remembered.
+  /// The question on the sheet that pairs an iPhone or iPad, once a device scanned its code: that device may what new
+  /// devices may and is always remembered, so only Sound is asked, and Unlock where it may control this Mac.
   ///
-  /// - Parameter choice: The person's choices so far.
-  /// - Returns: The switch.
-  static func hear(_ choice: PromptChoice) -> SwitchRowState {
+  /// - Parameters:
+  ///   - scan: The device that scanned the code.
+  ///   - choice: The person's choices so far.
+  ///   - left: The time left to answer.
+  ///   - locale: How the time left is written.
+  /// - Returns: What the sheet draws.
+  static func scanned(
+    _ scan: PairingRequest,
+    choice: PromptChoice,
+    left: Duration,
+    locale: Locale = .current
+  ) -> ApprovalState {
+    let countdown = countdown(left: left, locale: locale)
+    return ApprovalState(
+      symbol: symbol(of: scan),
+      title: ApprovalWords.title(shown(scan.name)),
+      message: ApprovalWords.scanned(scan.device),
+      hear: hear(choice),
+      unlock: choice.offersUnlock ? unlock(choice) : nil,
+      note: choice.offersUnlock ? ApprovalWords.changeLater : ApprovalWords.changeThisLater,
+      deny: ApprovalWords.deny,
+      allow: ApprovalWords.allow,
+      countdown: countdown.text,
+      urgent: countdown.urgent
+    )
+  }
+
+  // Off, and can't be turned on, while the device won't be remembered. What it gives away is said once it is on.
+  private static func hear(_ choice: PromptChoice) -> SwitchRowState {
     SwitchRowState(
       title: ApprovalWords.hear,
-      detail: ApprovalWords.hearDetail,
+      detail: choice.hears ? ApprovalWords.hearDetail : nil,
       isOn: choice.hears,
       symbol: SettingsRowSymbols.sound,
       isEnabled: choice.offersHear
     )
   }
 
-  /// "Let it unlock this Mac", as the prompt and the sheet that pairs an iPhone or iPad both show it: off, and can't be
-  /// turned on, while the device won't be remembered or may only watch.
-  ///
-  /// - Parameter choice: The person's choices so far.
-  /// - Returns: The switch.
-  static func unlock(_ choice: PromptChoice) -> SwitchRowState {
+  // Off, and can't be turned on, while the device won't be remembered or may only watch. What it gives away is said
+  // once it is on.
+  private static func unlock(_ choice: PromptChoice) -> SwitchRowState {
     SwitchRowState(
       title: ApprovalWords.unlock,
-      detail: ApprovalWords.unlockDetail,
+      detail: choice.unlocks ? ApprovalWords.unlockDetail : nil,
       isOn: choice.unlocks,
       symbol: SettingsRowSymbols.unlock,
       isEnabled: choice.offersUnlock
     )
   }
 
-  // Why a switch can't be turned on, naming what turns it on: Remember for Sound and Unlock, control for Unlock.
-  private static func choicesNote(_ choice: PromptChoice, name: String, device: ViewerKind) -> String? {
+  // Why a switch can't be turned on, naming what turns it on: Remember for Sound, and for Unlock where the device may
+  // control this Mac; then control for Unlock. With both offered, where they are changed later.
+  private static func note(_ choice: PromptChoice) -> String {
     if !choice.offersHear {
-      return ApprovalWords.needsRemember(name, device: device)
+      return choice.control ? ApprovalWords.needsRemember : ApprovalWords.needsRememberToHear
     }
-    return choice.offersUnlock ? nil : ApprovalWords.unlockNeedsControl
+    return choice.offersUnlock ? ApprovalWords.changeSomeLater : ApprovalWords.unlockNeedsControl
+  }
+
+  private static func symbol(of request: PairingRequest) -> String {
+    MacIcon.shown(request.device, named: request.name)
+      .symbol
   }
 
   private static let controlSymbol = "cursorarrow"
@@ -112,10 +142,11 @@ enum ApprovalPresenter {
 
   /// The prompt held a moment after nobody answered in time: what happened, with nothing to press.
   ///
-  /// - Parameter request: The Mac that asked.
+  /// - Parameter request: The device that asked.
   /// - Returns: What the prompt draws.
   static func ranOut(_ request: PairingRequest) -> ApprovalState {
     var state = placeholder
+    state.symbol = symbol(of: request)
     state.title = ApprovalWords.noAnswerInTime
     state.message = ApprovalWords.wasntLetIn(Self.shown(request.name))
     state.ranOut = true
@@ -141,14 +172,12 @@ enum ApprovalPresenter {
 
   /// A prompt with nothing in it, before the first request.
   static let placeholder = ApprovalState(
+    symbol: "",
     title: "",
     message: "",
-    codeLabel: "",
-    code: "",
-    control: SwitchRowState(title: "", detail: nil, isOn: true),
-    remember: SwitchRowState(title: "", detail: nil, isOn: true),
     hear: SwitchRowState(title: "", detail: nil, isOn: false),
-    unlock: SwitchRowState(title: "", detail: nil, isOn: false),
+    unlock: nil,
+    note: "",
     deny: "",
     allow: "",
     countdown: ""

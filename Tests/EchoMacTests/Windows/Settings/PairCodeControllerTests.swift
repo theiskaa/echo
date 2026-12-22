@@ -262,7 +262,7 @@ struct PairCodeControllerTests {
     bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     let asking = await bench.drawn { $0?.asking != nil }
     #expect(asking?.code == nil)
-    #expect(bench.announced == [PairCodeWords.allow("Maya’s iPhone")])
+    #expect(bench.announced == [ApprovalWords.title("Maya’s iPhone")])
     await bench.pauses.asked(for: PairCodeController.tick)
     bench.pauses.end(PairCodeController.tick)
     await bench.countedDown()
@@ -295,6 +295,18 @@ struct PairCodeControllerTests {
     #expect(bench.pauses.holding(PairCodeController.tick) == 0)
     await bench.turn()
     #expect(bench.countdowns == 3)
+  }
+
+  @Test("a switch in the question changes its own choice for the device asking, and nothing while none asks")
+  func choices() throws {
+    let bench = try PairCodeBench()
+    bench.controller.answer(.letHear(true))
+    #expect(bench.chosen.isEmpty)
+    bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .iPhone)
+    bench.controller.answer(.letHear(true))
+    bench.controller.answer(.letUnlock(true))
+    bench.controller.answer(.letHear(false))
+    #expect(bench.chosen == [.letHear(true), .letUnlock(true), .letHear(false)])
   }
 
   @Test("Settings closing takes the sheet with it, and one asked for meanwhile doesn't come back")

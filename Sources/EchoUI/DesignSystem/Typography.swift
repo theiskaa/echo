@@ -7,7 +7,7 @@ enum Typography {
   static let hero = Font.system(size: 22, weight: .semibold)
   /// A viewer state's title.
   static let stateTitle = Platform.pick(mac: Font.system(size: 17, weight: .semibold), mobile: Font.title2.bold())
-  /// Headers, the prompt's title, the viewer's name.
+  /// Headers, the viewer's name.
   static let headline = Platform.pick(mac: Font.system(size: 13, weight: .semibold), mobile: Font.headline)
   /// Row text.
   static let body = Platform.pick(mac: Font.system(size: 13), mobile: Font.body)

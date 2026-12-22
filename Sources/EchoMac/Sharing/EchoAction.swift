@@ -7,7 +7,7 @@ enum EchoAction: Equatable {
   case share(Bool)
   /// The prompt's "Let it control this Mac".
   case letControl(Bool)
-  /// The prompt's "Remember this Mac".
+  /// The prompt's "Remember it".
   case remember(Bool)
   /// The prompt's "Let it hear this Mac", which the sheet that pairs an iPhone or iPad asks too.
   case promptHear(Bool)

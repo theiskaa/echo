@@ -29,6 +29,7 @@ struct FormGroup<Content: View>: View {
       stack
         .clipShape(RoundedRectangle(cornerRadius: Radius.group))
         .environment(\.formLook, look)
+        .environment(\.rowsLead, rowsLead)
         .background(ground ?? look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
         .overlay {
           RoundedRectangle(cornerRadius: Radius.group)
@@ -63,7 +64,7 @@ struct FormGroup<Content: View>: View {
   private var separator: EdgeInsets {
     let tile: CGFloat? =
       switch rowsLead {
-      case .tile: look.tile
+      case .tile, .symbol: look.tile
       case .device: look.deviceTile
       case .icon: IconLayout.icon
       case .nothing: nil

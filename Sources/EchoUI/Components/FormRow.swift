@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
 /// Its name is words, in the look's type, or a view that takes the row's room, such as a field to type in. Its tile is
-/// the look's, a device's own, or a section's icon in its own look, as on Settings' first page on iOS.
+/// the look's, a device's own, or a section's icon in its own look, as on Settings' first page on iOS; in a group that
+/// leads with symbols, a symbol alone.
 /// Where text grows, the tile grows with it, less than the words; at an accessibility size, or at any size where the
 /// control is as wide as its words, the control goes under the name where the two don't fit side by side, so neither
 /// breaks inside a word.
@@ -28,6 +29,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   /// Whether the control is as wide as its words (``endingWide()``).
   private var endsWide = false
   @Environment(\.formLook) private var look
+  @Environment(\.rowsLead) private var lead
   @Environment(\.dynamicTypeSize) private var textSize
   // How much the tile and its symbol grow with text where text grows.
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
@@ -57,10 +59,17 @@ struct FormRow<Name: View, Trailing: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  // A section's icon in its own look; a device's square tile, where the look has one; its round tile, where a
-  // setting's is an icon; a setting's icon in its colour; or the look's tile.
+  // A symbol alone, where its group's rows lead with one; a section's icon in its own look; a device's square tile,
+  // where the look has one; its round tile, where a setting's is an icon; a setting's icon in its colour; or the
+  // look's tile.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
-    if let icon {
+    if lead == .symbol {
+      Image(systemName: symbol)
+        .font(.system(size: ControlLayout.rowSymbol * tileScale))
+        .foregroundStyle(.secondary)
+        .frame(width: look.tile * tileScale)
+        .accessibilityHidden(true)
+    } else if let icon {
       IconTile(symbol: symbol, look: icon, side: IconLayout.icon * tileScale)
     } else if isDevice, let square = look.deviceSquare {
       Tile(
