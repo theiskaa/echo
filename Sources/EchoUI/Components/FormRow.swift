@@ -25,8 +25,6 @@ struct FormRow<Name: View, Trailing: View>: View {
   var hint: String?
   @ViewBuilder let name: Name
   @ViewBuilder let trailing: Trailing
-  /// Whether the line under the name stays on one line (``detailInOneLine(_:)``).
-  private var detailIsOneLine = false
   /// Whether the control is as wide as its words (``endingWide()``).
   private var endsWide = false
   @Environment(\.formLook) private var look
@@ -99,9 +97,6 @@ struct FormRow<Name: View, Trailing: View>: View {
         StateLine(detail: detail, dot: dot)
           .font(look.detail)
           .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
-          .lineLimit(detailIsOneLine ? 1 : nil)
-          .minimumScaleFactor(detailIsOneLine ? Typography.oneLineLeastScale : 1)
-          .truncationMode(detailIsOneLine ? .middle : .tail)
           .fixedSize(horizontal: false, vertical: true)
       }
       if let hint {
@@ -123,14 +118,6 @@ struct FormRow<Name: View, Trailing: View>: View {
   func endingWide() -> Self {
     var row = self
     row.endsWide = true
-    return row
-  }
-
-  /// The row with the line under its name on one line, smaller where it doesn't fit, then shortened in its middle: an
-  /// address's line, which has no spaces to break at.
-  func detailInOneLine(_ oneLine: Bool) -> Self {
-    var row = self
-    row.detailIsOneLine = oneLine
     return row
   }
 }

@@ -5,25 +5,24 @@ import Foundation
 
 /// The window on iOS, from the look, the visit and the person's choice. The home lists the Macs (``HomePresenter``),
 /// and a Mac's page starts from the one every front end draws (``MacPagePresenter``), in the name and icon chosen for
-/// it. This device renames and forgets a paired Mac from the foot of its page, from its row's menu, or from its page in
-/// Settings, and its page says when it was last opened, its address and how fingers point on it; a Mac not paired has
-/// none of these. A paired Mac out of reach with no route kept has, in place of its page's note, a note of
-/// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
-/// found Local Network off for Echo says so, with Open Settings; one that found no Mac on this network, or only Macs
-/// already paired, shows no section for them. A visit to a Mac no look lists, or one opened by the name typed or
-/// begun by a scan, shows on the page for adding a Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says,
-/// holds that page's ways under the camera where the device can scan, or why Echo can't use the camera in its place,
-/// says over the camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
-/// visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has the whole
-/// window from its first picture until the visit ends, also while a lock or a reconnect stands in its place: the list
-/// of Macs is away until the person brings it back. Add a Mac or another Mac's page chosen meanwhile shows in its
-/// place, the list beside it, while the visit goes on behind, its picture kept and its card still first on the home,
-/// until the person shows it again. Over the
-/// picture, as on a Mac, the control note shows as control first begins, and a line at its foot says the control
-/// shortcut as the picture first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the
-/// Mac. Both talk as the person last worked: to a finger they say to tap Control or Watch, with no key; and once ever,
-/// just after the note, the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of
-/// the picture's room only while the picture does, and the picture rises clear of a keyboard as the stage says.
+/// it. This device renames and forgets a paired Mac from the foot of its page or from its row's menu, and its page says
+/// when it was last opened, its address and how fingers point on it; a Mac not paired has none of these. A paired Mac
+/// out of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from its
+/// network, over the button that adds it by its Tailscale name. A look that found Local Network off for Echo says so,
+/// with Open Settings; one that found no Mac on this network, or only Macs already paired, shows no section for them. A
+/// visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows on the page for adding a
+/// Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says, holds that page's ways under the camera where the
+/// device can scan, or why Echo can't use the camera in its place, says over the camera how to scan or what was wrong
+/// with the last read, then waits on the Mac just scanned. A visit's picture takes the shown display's shape, under
+/// what the Mac's window draws over its own, and has the whole window from its first picture until the visit ends, also
+/// while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Add a Mac
+/// or another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes on behind, its
+/// picture kept and its card still first on the home, until the person shows it again. Over the picture, as on a Mac,
+/// the control note shows as control first begins, and a line at its foot says the control shortcut as the picture
+/// first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the
+/// person last worked: to a finger they say to tap Control or Watch, with no key; and once ever, just after the note,
+/// the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only
+/// while the picture does, and the picture rises clear of a keyboard as the stage says.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -120,7 +119,7 @@ enum MobilePresenter {
           facts: facts,
           opening: opening,
           visiting: visiting,
-          editor: overlays.settings == nil ? editor : nil
+          editor: editor
         ),
         steps: availability == .notSharing ? HomeWords.turnOnSharing(row.name) : [],
         // It stays while the Mac is asked once more, so the page doesn't change under the finger for a moment.
@@ -148,9 +147,10 @@ enum MobilePresenter {
         }
         shown.links = MacLinksState(
           rename: MobileWords.renameMac,
-          forgetMac: MobileSettingsWords.forgetMac,
+          forgetMac: MobileWords.forgetMac,
           forget: MacWords.forget,
-          mac: known
+          mac: known,
+          failure: selection.forgetFailed.flatMap { $0.id == known.id ? $0.why : nil }
         )
       }
       shown.page.facts = nil
@@ -280,17 +280,37 @@ enum MobilePresenter {
     var rows: [String: RememberedMac] = [:]
     for mac in macs {
       if let known = paired.first(where: { $0.key == mac.pairedKey }) {
-        rows[mac.id] = MobileSettingsPresenter.remembered(known, looks: looks, here: here)
+        rows[mac.id] = remembered(known, looks: looks, here: here)
       }
     }
     return rows
   }
 
+  /// A paired Mac as Forget asks about it, from its page and from its row's menu: by the name and icon shown, with
+  /// its address.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac.
+  ///   - looks: The names and icons shown.
+  ///   - here: The device, which Forget's question asks to be forgotten on the Mac too.
+  /// - Returns: The Mac, with Forget's question and what Forget sends.
+  static func remembered(_ mac: PairedMac, looks: MacLooks, here: Here) -> RememberedMac {
+    RememberedMacPresenter.opened(
+      mac,
+      id: mac.choiceID,
+      forgets: mac.choiceID,
+      detail: mac.address ?? "",
+      looks: looks
+    ) { shown in
+      (MacWords.forgetQuestion(shown.inSentence), MobileWords.forgetDetail(shown.inSentence, here: here))
+    }
+  }
+
   // A Mac's page as iOS draws it: no badge on its corner and no pencil by its name, as the line under the name says its
   // state with its row's dot, and how a sharing Mac is reached; the editor of its name and icon opens from the foot of
-  // the page, and Settings over the page shows its own. When it was last opened is among its facts, not a note under
-  // Open. Its button for a Mac that is away or not sharing tries it again, or says Switch while another Mac is open
-  // here, which it leaves, and its line or its steps say what may help; it is off only where no address is known.
+  // the page. When it was last opened is among its facts, not a note under Open. Its button for a Mac that is away or
+  // not sharing tries it again, or says Switch while another Mac is open here, which it leaves, and its line or its
+  // steps say what may help; it is off only where no address is known.
   private static func page(
     _ mac: ListedMac,
     row: PanelMac,

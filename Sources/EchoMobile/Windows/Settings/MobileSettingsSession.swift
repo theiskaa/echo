@@ -1,17 +1,14 @@
 import EchoFront
 import EchoUI
 
-/// What Settings keeps of its own on iOS: whether it is open, the pages open over its first page, why the last Forget
-/// failed, this device's name while the person changes it on the first page, a paired Mac's name and icon while the
-/// person changes them, on the Mac's page in Settings or from its row in the sidebar or its page beside it, and a
-/// shortcut of the person's own while its form is open. Pure.
+/// What Settings keeps of its own on iOS: whether it is open, the pages open over its first page, this device's name
+/// while the person changes it on the first page, a paired Mac's name and icon while the person changes them from its
+/// row in the sidebar or its page beside it, and a shortcut of the person's own while its form is open. Pure.
 nonisolated struct MobileSettingsSession: Equatable {
   /// Whether Settings is open.
   private(set) var isOpen = false
   /// The pages open over Settings' first page, in the order they opened.
   private(set) var path: [MobileSettingsPage] = []
-  /// Why the last Forget failed, shown under the paired Macs until Settings closes.
-  private(set) var forgetFailed: String?
   /// This device's name, or a Mac's name and icon, while they are changed; every place the device or the Mac shows
   /// follows the draft until it is saved or put back.
   private(set) var editing: MacEdit?
@@ -35,8 +32,7 @@ nonisolated struct MobileSettingsSession: Equatable {
     return answer(.save)
   }
 
-  /// Closes Settings. It opens on its first page next time, with no failure shown, and a name being changed is kept
-  /// as it shows.
+  /// Closes Settings. It opens on its first page next time, and a name being changed is kept as it shows.
   ///
   /// - Returns: The draft to keep, if one was open.
   mutating func close() -> MacEdit? {
@@ -106,32 +102,12 @@ nonisolated struct MobileSettingsSession: Equatable {
     MacEdit.answer(event, to: &editing)
   }
 
-  /// Forget was asked for a paired Mac: its page goes, so Macs shows as it is forgotten.
+  /// A paired Mac was forgotten: a change to its name goes with it.
   ///
-  /// - Parameter id: The Mac's id in Settings' list.
-  mutating func forgetting(_ id: String) {
-    path.removeAll { $0 == .mac(id) }
-  }
-
-  /// A paired Mac was forgotten: no failure shows any more, and a change to its name goes with it.
-  ///
-  /// - Parameter id: The Mac's id in Settings' list.
+  /// - Parameter id: The Mac's ``ListedMac/choiceID``.
   mutating func forgot(_ id: String) {
-    forgetFailed = nil
     if editing?.mac == .other(id: id) {
       editing = nil
-    }
-  }
-
-  /// A paired Mac couldn't be forgotten: Settings shows why under the paired Macs. Closed, as when Forget came from the
-  /// Mac's row in the sidebar, it opens on Macs.
-  ///
-  /// - Parameter why: Why it failed, as a sentence.
-  mutating func couldNotForget(_ why: String) {
-    forgetFailed = why
-    if !isOpen {
-      isOpen = true
-      path = [.section(.macs)]
     }
   }
 }

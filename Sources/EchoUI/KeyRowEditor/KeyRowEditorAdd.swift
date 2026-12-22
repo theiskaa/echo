@@ -31,7 +31,7 @@ struct KeyRowEditorAdd<Places: View>: View {
         }
         .padding(FormLook.sheet.rowInset)
       }
-      ActionRow(title: newShortcut, isPlain: true, action: new)
+      ActionRow(title: newShortcut, action: new)
     }
   }
 

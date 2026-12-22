@@ -296,7 +296,6 @@ struct MobileControllerTests {
   func everyWayIntoAdd() async throws {
     let ways: [(String, (MobileController) -> Void)] = [
       ("Add a Mac", { $0.send(.main(.select(.add))) }),
-      ("Settings", { $0.send(.addMac) }),
       ("an outside request", { $0.take(.add, counting: FirstPicture()) }),
     ]
     for (way, add) in ways {
@@ -1443,7 +1442,7 @@ struct MobileControllerTests {
     #expect(!controller.recorder.isRecording)
   }
 
-  @Test("Esc is not Settings' to close while the control shortcut is recorded or a Mac's name is changed")
+  @Test("Esc is not Settings' to close while the control shortcut is recorded or this device's name is changed")
   func escapeEndsWhatIsUnderWay() async throws {
     let controller = try await twoPaired()
     controller.send(.openSettings)
@@ -1453,35 +1452,11 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.closesOnEscape == false)
     controller.send(.settings(.recordShortcut))
     #expect(controller.state.settings?.closesOnEscape == true)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.editMac(studio.id))
+    controller.send(.settingsPath([]))
+    controller.send(.deviceName)
     #expect(controller.state.settings?.closesOnEscape == false)
     controller.send(.settings(.editor(.cancel)))
     #expect(controller.state.settings?.closesOnEscape == true)
-  }
-
-  @Test("Add a Mac in Settings closes it and opens the sheet for adding a Mac")
-  func addMacFromSettings() async throws {
-    let controller = try await twoPaired()
-    controller.send(.main(.select(.mac("Studio.local"))))
-    controller.send(.openSettings)
-    controller.send(.settingsPath([.section(.macs)]))
-    controller.send(.addMac)
-    #expect(controller.state.settings == nil)
-    #expect(controller.state.scan != nil)
-    #expect(controller.state.selected == .mac("Studio.local"))
-  }
-
-  @Test("Forget on a Mac's page goes back to Macs, where the Mac leaves once forgotten")
-  func forgetGoesBack() async throws {
-    let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
-    controller.send(.settings(.forgetOpened(studio.id)))
-    #expect(controller.state.settings?.path == [.section(.macs)])
-    await eventually { controller.state.settings?.macs.list.macs.count == 1 }
-    #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work"])
   }
 
   @Test("Save Energy turned off in Settings is kept, and turned on again")
@@ -1493,6 +1468,15 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.saveEnergy.isOn == false)
     controller.send(.settings(.picture(.saveEnergy(true))))
     #expect(MobilePreferences(choices, kind: .iPad).saveEnergy)
+  }
+
+  @Test("Files' choice on Settings' first page is kept, and shows there")
+  func sentFilesFromSettings() async throws {
+    let controller = try await controller()
+    controller.send(.openSettings)
+    controller.send(.sentFiles(1))
+    #expect(MobilePreferences(choices, kind: .iPad).sentFiles == .save)
+    #expect(controller.state.settings?.files.chosen == 1)
   }
 
   @Test("Save Energy turned off on the saving card is kept, and shows on its switch in Settings")
@@ -1626,7 +1610,6 @@ struct MobileControllerTests {
     controller.send(.pointing(2))
     #expect(MobilePreferences(choices, kind: .iPad).pointingDefault == nil)
     let touch = controller.state.settings?.sections
-      .joined()
       .first { $0.section == .touch }
     #expect(touch?.value == "Automatically")
   }
@@ -1634,48 +1617,34 @@ struct MobileControllerTests {
   @Test("Pointing on a Mac's page sets the way for that Mac alone, and Default gives it back to Settings › Touch")
   func macPointing() async throws {
     let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.macPointing(studio.id, 2))
-    #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 2)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    let studio = try #require(links(controller)?.mac.id)
+    controller.send(.macPointing(studio, 2))
+    #expect(pagePointing(controller) == 2)
     let picked = MobilePreferences(choices, kind: .iPad)
-    #expect(picked.pointing == [studio.id: .touch])
+    #expect(picked.pointing == [studio: .touch])
     #expect(picked.pointingDefault == .trackpad)
-    controller.send(.macPointing(studio.id, 0))
-    #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 0)
+    controller.send(.main(.select(.mac("Work.local"))))
+    #expect(pagePointing(controller) == 0)
+    controller.send(.macPointing(studio, 0))
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(pagePointing(controller) == 0)
     let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.pointing.isEmpty)
-  }
-
-  @Test("a Mac renamed on its page in Settings shows its new name everywhere as it is typed, and Save keeps it")
-  func renameAndSave() async throws {
-    let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
-    controller.send(.editMac(studio.id))
-    #expect(controller.state.settings?.macs.editor?.shows(.mac(studio.id), at: .onPage) == true)
-    controller.send(.settings(.editor(.name("Desk"))))
-    controller.send(.settings(.editor(.icon(.iMac))))
-    let names = controller.state.home.everyMac.map(\.summary.name)
-    #expect(names.contains("Desk"))
-    #expect(controller.state.settings?.macs.mac(studio.id)?.symbol == MacIcon.iMac.symbol)
-    controller.send(.settings(.editor(.save)))
-    #expect(controller.state.settings?.macs.editor == nil)
-    let kept = MobilePreferences(choices, kind: .iPad)
-    #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk", icon: .iMac))
   }
 
   @Test("Cancel in a Mac's editor puts its name and icon back")
   func renameAndCancel() async throws {
     let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.editMac(studio.id))
+    controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
     controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settings(.editor(.icon(.iMac))))
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
     controller.send(.settings(.editor(.cancel)))
-    #expect(controller.state.settings?.macs.mac(studio.id)?.name == "Studio")
-    #expect(controller.state.settings?.macs.editor == nil)
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Studio"])
+    #expect(controller.state.home.editor == nil)
+    let kept = MobilePreferences(choices, kind: .iPad)
+    #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook())
   }
 
   @Test("Rename… in a paired Mac's row's menu opens the editor beside the row, and Save keeps the name")
@@ -1692,9 +1661,7 @@ struct MobileControllerTests {
     #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
   }
 
-  @Test(
-    "the pencil on a paired Mac's page opens the editor there, which Settings over the page takes, and Save keeps it"
-  )
+  @Test("Rename on a paired Mac's page opens the editor there, every place shows the draft, and Save keeps it")
   func renameFromPage() async throws {
     let controller = try await twoPaired()
     controller.send(.main(.select(.mac("Studio.local"))))
@@ -1702,96 +1669,117 @@ struct MobileControllerTests {
     let editor = pageEditor(controller)
     #expect(editor?.shows(.mac("Studio.local"), at: .onPage) == true)
     controller.send(.main(.editor(.name("Desk"))))
+    controller.send(.main(.editor(.icon(.iMac))))
     #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
+    #expect(controller.state.home.everyMac.last?.summary.symbol == MacIcon.iMac.symbol)
     controller.send(.main(.editor(.save)))
     #expect(pageEditor(controller) == nil)
     let kept = MobilePreferences(choices, kind: .iPad)
-    #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Desk" })
-    controller.send(.editMac(studio.id))
-    #expect(controller.state.settings?.macs.editor != nil)
-    #expect(pageEditor(controller) == nil)
+    let look = kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio")))
+    #expect(look == MacLook(name: "Desk", icon: .iMac))
   }
 
-  @Test("Forget in a row's menu forgets the Mac, and one that fails opens Settings on Macs, which says why")
+  @Test("Forget in a row's menu forgets the Mac, and one that fails shows the Mac's page, which says why")
   func forgetFromRow() async throws {
-    let (keeping, refuse) = Self.refusingKeeping()
-    let controller = try await twoPaired(keeping: keeping)
+    let (keeping, refuse, _) = Self.refusingKeeping()
+    let den = PairedMac(name: "Den", address: "Den.local", key: KeyHash.sample("Den"), mayConnectHere: false)
+    let controller = try await controller(paired: [work, pairedStudio, den], keeping: keeping)
+    controller.enter(.active)
+    await eventually { controller.state.home.everyMac.count == 3 }
     let menu = controller.state.home.menu
-    let work = try #require(menu.macs["Work.local"]?.forgetEvent)
-    controller.send(.settings(work))
-    await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Studio"] }
+    let forgetDen = try #require(menu.macs["Den.local"]?.forgetEvent)
+    controller.send(.settings(forgetDen))
+    await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Work", "Studio"] }
     #expect(controller.state.settings == nil)
+    controller.send(.main(.select(.mac("Work.local"))))
+    controller.send(.goBack)
     refuse()
     let studio = try #require(menu.macs["Studio.local"]?.forgetEvent)
     controller.send(.settings(studio))
-    await eventually { controller.state.settings != nil }
-    #expect(controller.state.settings?.path == [.section(.macs)])
-    #expect(controller.state.settings?.macs.list.footnote == LinkError.pairedMacsUnsaved.description)
-    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Studio"])
+    await eventually { links(controller)?.failure != nil }
+    #expect(links(controller)?.failure == LinkError.pairedMacsUnsaved.description)
+    #expect(controller.state.selected == .mac("Studio.local"))
+    #expect(controller.state.front == .page)
+    #expect(controller.state.settings == nil)
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Studio"])
   }
 
-  @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
-  func closingKeepsDraft() async throws {
+  @Test("opening Settings keeps the name being changed in a Mac's editor, as it shows")
+  func openingSettingsKeepsDraft() async throws {
     let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.editMac(studio.id))
+    controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
     controller.send(.settings(.editor(.name("Desk"))))
-    controller.send(.closeSettings)
-    #expect(controller.state.settings == nil)
+    controller.send(.openSettings)
+    #expect(controller.state.home.editor == nil)
     let kept = MobilePreferences(choices, kind: .iPad)
-    #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
+    #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
     #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Desk"])
   }
 
   @Test("starting to change a second Mac keeps the first one's name as it shows")
   func secondEditKeepsFirst() async throws {
     let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let macs = try #require(controller.state.settings?.macs.list.macs)
-    let studio = try #require(macs.first { $0.name == "Studio" })
-    let work = try #require(macs.first { $0.name == "Work" })
-    controller.send(.editMac(studio.id))
+    controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
     controller.send(.settings(.editor(.name("Desk"))))
-    controller.send(.editMac(work.id))
+    controller.send(.main(.edit(.mac("Work.local"), .onRow)))
     let kept = MobilePreferences(choices, kind: .iPad)
-    #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
-    #expect(controller.state.settings?.macs.editor?.shows(.mac(work.id), at: .onPage) == true)
+    #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
+    #expect(controller.state.home.editor?.shows(.mac("Work.local"), at: .onRow) == true)
   }
 
-  @Test("a Forget that fails says why under the paired Macs, and the Mac stays")
+  @Test("a Forget that fails says why on the Mac's page until another page is chosen, and the Mac stays")
   func failedForgetShowsWhy() async throws {
-    let (keeping, refuse) = Self.refusingKeeping()
+    let (keeping, refuse, _) = Self.refusingKeeping()
     let controller = try await twoPaired(keeping: keeping)
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
+    controller.send(.main(.select(.mac("Studio.local"))))
+    let studio = try #require(links(controller)?.mac.forgetEvent)
     refuse()
-    controller.send(.settings(.forgetOpened(studio.id)))
-    await eventually { controller.state.settings?.macs.list.footnote != nil }
-    #expect(controller.state.settings?.macs.list.footnote == LinkError.pairedMacsUnsaved.description)
-    #expect(controller.state.settings?.path == [.section(.macs)])
-    #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work", "Studio"])
+    controller.send(.settings(studio))
+    await eventually { links(controller)?.failure != nil }
+    #expect(links(controller)?.failure == LinkError.pairedMacsUnsaved.description)
+    #expect(controller.state.home.everyMac.map(\.summary.name) == ["Work", "Studio"])
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(links(controller)?.failure != nil)
+    controller.send(.main(.select(.mac("Work.local"))))
+    #expect(links(controller)?.failure == nil)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(links(controller)?.failure == nil)
   }
 
-  @Test("Pointing chosen on a Mac's page shows on its page in Settings too, as the two are one choice")
-  func pagePointingIsSettings() async throws {
-    let controller = try await twoPaired()
+  @Test("Forget asked again, or the Mac opened, takes away why the last Forget failed")
+  func failedForgetCleared() async throws {
+    let (keeping, refuse, refused) = Self.refusingKeeping()
+    let controller = try await twoPaired(keeping: keeping)
     controller.send(.main(.select(.mac("Studio.local"))))
-    guard case .mac(let before) = controller.state.stage, let facts = before.facts else {
-      Issue.record("Studio's facts didn't show")
-      return
-    }
-    controller.send(.macPointing(facts.id, 1))
-    guard case .mac(let after) = controller.state.stage else {
-      Issue.record("Studio's page didn't show")
-      return
-    }
-    #expect(after.facts?.pointing.chosen == 1)
-    controller.send(.openSettings)
-    #expect(controller.state.settings?.macs.pointing[facts.id]?.chosen == 1)
+    let studio = try #require(links(controller)?.mac.forgetEvent)
+    refuse()
+    controller.send(.settings(studio))
+    await eventually { links(controller)?.failure != nil }
+    controller.send(.settings(studio))
+    #expect(links(controller)?.failure == nil)
+    await eventually { refused() == 2 && links(controller)?.failure != nil }
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.main(.viewer(.leave)))
+    await eventually { links(controller) != nil }
+    #expect(links(controller)?.failure == nil)
+  }
+
+  @Test("a Forget that fails during a visit leaves the visit as it is, and the Mac's page says why once it is chosen")
+  func failedForgetDuringVisit() async throws {
+    let (keeping, refuse, refused) = Self.refusingKeeping()
+    let (controller, close) = try await visiting(with: [work], keeping: keeping)
+    defer { close() }
+    let stage = controller.state.stage
+    let front = controller.state.front
+    refuse()
+    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Work")))))
+    await eventually { refused() == 1 }
+    await settle()
+    #expect(controller.state.stage == stage)
+    #expect(controller.state.front == front)
+    #expect(controller.state.selected == .mac("Studio.local"))
+    controller.send(.main(.select(.mac("Work.local"))))
+    #expect(links(controller)?.failure == LinkError.pairedMacsUnsaved.description)
   }
 
   @Test("Forget on a Mac's page asks as its row does, and gives the window back to the home")
@@ -1811,16 +1799,17 @@ struct MobileControllerTests {
 
   @Test("forgetting a Mac forgets the name chosen for it")
   func forgetForgetsLook() async throws {
+    let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
     let controller = try await twoPaired()
-    controller.send(.openSettings)
-    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
-    controller.send(.editMac(studio.id))
+    controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.settings(.editor(.save)))
-    controller.send(.settings(.forgetOpened(studio.id)))
-    await eventually { controller.state.settings?.macs.list.macs.count == 1 }
+    let named = MobilePreferences(choices, kind: .iPad)
+    #expect(named.macLooks.look(studio) == MacLook(name: "Desk"))
+    controller.send(.settings(.forgetOpened(studio)))
+    await eventually { controller.state.home.everyMac.count == 1 }
     let kept = MobilePreferences(choices, kind: .iPad)
-    #expect(kept.macLooks.look(studio.id) == MacLook())
+    #expect(kept.macLooks.look(studio) == MacLook())
   }
 
   @Test("forgetting a Mac forgets the way fingers point on it, and leaves another Mac's")
@@ -1910,23 +1899,6 @@ struct MobileControllerTests {
     #expect(controller.state.isOnStage)
     #expect(controller.state.front == .page)
     #expect(controller.state.keys != nil)
-  }
-
-  @Test(
-    "Add a Mac in Settings during a visit closes Settings and opens the sheet for adding a Mac, the visit going on",
-    .enabled(if: Frame.pictureDecodes)
-  )
-  func addFromSettingsDuringVisit() async throws {
-    let (controller, input, close) = try await controlledInput()
-    defer { close() }
-    controller.send(.openSettings)
-    controller.send(.addMac)
-    #expect(controller.state.settings == nil)
-    #expect(controller.state.scan != nil)
-    #expect(controller.stage?.visit.shown?.ended == false)
-    // The sheet covers the picture, so nothing goes to the Mac under it.
-    await settle()
-    #expect(!input.controlling)
   }
 
   @Test(
@@ -2030,10 +2002,14 @@ struct MobileControllerTests {
   // Studio is paired, after `others`, and visited: it let this device in and says its screen can't be recorded, so
   // the visit shows that at once, with no picture to draw. For what holds of any visit under way. The other Macs can't
   // be reached.
-  private func visiting(with others: [PairedMac] = []) async throws -> (MobileController, @Sendable () -> Void) {
+  private func visiting(
+    with others: [PairedMac] = [],
+    keeping: ListKeeping = .unsaved()
+  ) async throws -> (MobileController, @Sendable () -> Void) {
     let (viewer, host, close) = studioPair()
     let controller = try await controller(
       paired: others + [pairedStudio],
+      keeping: keeping,
       dial: { address, _, _, _, _ throws(LinkError) in
         guard address == "Studio.local" else {
           throw .closed
@@ -2166,6 +2142,22 @@ struct MobileControllerTests {
     return file
   }
 
+  // The rows that rename and forget the Mac whose page shows, with why its last Forget failed.
+  private func links(_ controller: MobileController) -> MacLinksState? {
+    guard case .mac(let shown) = controller.state.stage else {
+      return nil
+    }
+    return shown.links
+  }
+
+  // Which of Pointing's choices is chosen on the page that shows.
+  private func pagePointing(_ controller: MobileController) -> Int? {
+    guard case .mac(let shown) = controller.state.stage else {
+      return nil
+    }
+    return shown.facts?.pointing.chosen
+  }
+
   // The editor on the page shown beside the Macs, if any.
   private func pageEditor(_ controller: MobileController) -> MacEditorState? {
     guard case .mac(let shown) = controller.state.stage else {
@@ -2186,16 +2178,24 @@ struct MobileControllerTests {
   }
 
   // A place for the paired Macs that keeps nothing new once told to refuse, as when the Keychain does.
-  private static func refusingKeeping() -> (keeping: ListKeeping, refuse: @Sendable () -> Void) {
+  // `refused` says how many times it has.
+  private static func refusingKeeping() -> (
+    keeping: ListKeeping, refuse: @Sendable () -> Void, refused: @Sendable () -> Int
+  ) {
     let kept = ListKeeping.unsaved()
-    let refuses = Mutex(false)
+    // Whether it refuses, and how many times it has.
+    let refuses = Mutex((false, 0))
     let keeping = ListKeeping(read: kept.read) { data throws(LinkError) in
-      guard !refuses.withLock({ $0 }) else {
+      let refused = refuses.withLock { state in
+        state.1 += state.0 ? 1 : 0
+        return state.0
+      }
+      guard !refused else {
         throw .pairedMacsUnsaved
       }
       try kept.write(data)
     }
-    return (keeping, { refuses.withLock { $0 = true } })
+    return (keeping, { refuses.withLock { $0.0 = true } }, { refuses.withLock { $0.1 } })
   }
 
   // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let

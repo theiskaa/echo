@@ -60,7 +60,8 @@ struct MobilePresenterTests {
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     actions: Bool = false,
-    picks: [String: TouchMode] = [:]
+    picks: [String: TouchMode] = [:],
+    forgetFailed: (id: String, why: String)? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       directory: DirectoryFacts(
@@ -72,7 +73,14 @@ struct MobilePresenterTests {
         localNetworkOff: localNetworkOff,
         pairedRead: pairedRead
       ),
-      selection: SelectionFacts(chosen: chosen, aside: aside, editing: editing, scan: scan, columns: columns),
+      selection: SelectionFacts(
+        chosen: chosen,
+        aside: aside,
+        editing: editing,
+        forgetFailed: forgetFailed,
+        scan: scan,
+        columns: columns
+      ),
       visit: visit,
       picture: PictureFacts(
         shape: shape,
@@ -201,7 +209,7 @@ struct MobilePresenterTests {
     #expect(menu.forget == "Forget")
     #expect(Array(menu.macs.keys) == ["Studio.local"])
     let asked = try #require(menu.macs["Studio.local"])
-    #expect(asked == MobileSettingsPresenter.remembered(known, looks: MacLooks(), here: .iPad))
+    #expect(asked == MobilePresenter.remembered(known, looks: MacLooks(), here: .iPad))
     #expect(asked.forgetQuestion == "Forget Studio?")
     #expect(asked.forgetEvent == .forgetOpened(ListedMac.choiceID(key: studioKey)))
   }
@@ -261,6 +269,35 @@ struct MobilePresenterTests {
   @Test("the home's title is Echo")
   func homeTitle() {
     #expect(state([studio]).home.title == "Echo")
+  }
+
+  @Test("a Mac's page says why its Forget failed under Forget This Mac, and says nothing of another Mac's")
+  func forgetFailed() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let failed = state([paired], paired: [known], chosen: chosen, forgetFailed: (paired.choiceID, "No room."))
+    #expect(try #require(page(failed)).links?.failure == "No room.")
+    let other = state([paired], paired: [known], chosen: chosen, forgetFailed: ("key other", "No room."))
+    #expect(try #require(page(other)).links?.failure == nil)
+    #expect(try #require(page(state([paired], paired: [known], chosen: chosen))).links?.failure == nil)
+  }
+
+  @Test("a paired Mac is asked about by its key, with the name chosen for it, and one with no address says none")
+  func rememberedIdentity() {
+    let key = KeyHash(bytes: Data(repeating: 3, count: 32))
+    let id = "key " + key.bytes.base64EncodedString()
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk Mac", icon: .iMac), for: id)
+    let mac = PairedMac(name: "Studio", address: nil, key: key, mayConnectHere: true)
+    let asked = MobilePresenter.remembered(mac, looks: looks, here: .iPhone)
+    #expect(asked.id == id)
+    #expect(asked.name == "Desk Mac")
+    #expect(asked.detail.isEmpty)
+    #expect(asked.symbol == MacIcon.iMac.symbol)
+    #expect(asked.forgetQuestion == MacWords.forgetQuestion("Desk Mac".inSentence))
+    #expect(asked.forgetDetail == MobileWords.forgetDetail("Desk Mac".inSentence, here: .iPhone))
+    #expect(asked.forgetDetail.hasSuffix("forget this iPhone too."))
+    #expect(asked.forgetEvent == .forgetOpened(id))
   }
 
   @Test("a Mac's page on iOS has no pencil, and Rename at its foot, which opens the editor on the page")

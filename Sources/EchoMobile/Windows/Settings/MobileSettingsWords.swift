@@ -5,18 +5,6 @@ import Foundation
 enum MobileSettingsWords {
   static let title = String(localized: "Settings", comment: "Settings: the title of its first page")
   static let close = String(localized: "Close", comment: "Settings: what VoiceOver reads for the button that closes it")
-  static let pairedMacs = String(
-    localized: "Paired Macs",
-    comment: "Settings › Macs: the group of the Macs this device has paired with"
-  )
-  static let none = String(
-    localized: "None yet. A Mac you pair with is listed here.",
-    comment: "Settings › Macs: in place of the Macs, above Add a Mac, before any is paired"
-  )
-  static let forgetMac = String(
-    localized: "Forget This Mac",
-    comment: "A Mac's page, in Settings and from the home: forgets the Mac, after asking"
-  )
   static let remaps = String(
     localized: "⌥Tab and ⌥Space",
     comment: "Settings › Keyboard: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"
@@ -177,11 +165,7 @@ enum MobileSettingsWords {
   }
   static let pointingDefault = String(
     localized: "Default",
-    comment: "Settings › Macs, a Mac's page: Pointing's choice that follows the way chosen in Settings › Touch"
-  )
-  static let macPointingFootnote = String(
-    localized: "Default follows Settings › Touch.",
-    comment: "Settings › Macs, a Mac's page: under Pointing's menu"
+    comment: "A Mac's page: Pointing's choice that follows the way chosen in Settings › Touch"
   )
   static let trackpadSettings = String(
     localized: "Trackpad",
@@ -225,19 +209,19 @@ enum MobileSettingsWords {
   )
   static let sentFiles = String(
     localized: "Files",
-    comment: "Settings › Macs: the menu of where files sent or pasted from this device go on the Mac"
+    comment: "Settings: the menu of where files sent or pasted from this device go on a Mac"
   )
   static let sentFilesPlace = String(
     localized: "Place where I'm working",
-    comment: "Settings › Macs › Files: files go into the document or field in front on the Mac, as a paste does"
+    comment: "Settings › Files: files go into the document or field in front on the Mac, as a paste does"
   )
   static let sentFilesSave = String(
     localized: "Save to Downloads/Echo",
-    comment: "Settings › Macs › Files: files are saved in the Echo folder in the Mac's Downloads, and put nowhere"
+    comment: "Settings › Files: files are saved in the Echo folder in the Mac's Downloads, and put nowhere"
   )
   static let sentFilesFootnote = String(
     localized: "Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.",
-    comment: "Settings › Macs: under Files; what it is for, and that files dragged onto the Mac's picture aren't"
+    comment: "Settings: under Files; what it is for, and that files dragged onto the Mac's picture aren't"
   )
   static let gestures = String(
     localized: "Gestures",
@@ -278,16 +262,6 @@ enum MobileSettingsWords {
     String(
       localized: "Your Macs see this name. Clear it to go back to \(own).",
       comment: "Settings: under the field of this device's name, with the device's own name, iPhone or iPad"
-    )
-  }
-
-  static func forgetDetail(_ name: String, here: Here) -> String {
-    String(
-      localized: "To open it again, pair again while you're near it. On \(name), forget \(here.inHand.named) too.",
-      comment: """
-        Settings › Macs: under the question before forgetting a Mac; the name is the Mac's, and the device is named as \
-        "this iPad"
-        """
     )
   }
 }

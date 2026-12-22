@@ -4,14 +4,9 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case close
   /// Opens a page of Settings, or goes back: the pages open over the first, as they stand now.
   case path([MobileSettingsPage])
-  /// Closes Settings and shows the page for adding a Mac, from Macs.
-  case addMac
-  /// Opens the editor of a paired Mac's name and icon, from its page, by its row's id.
-  case editMac(String)
   /// Starts changing this device's name where it stands on the first page, as its field takes the keyboard.
   case deviceName
-  /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice,
-  /// and the control shortcut's card.
+  /// What the views it shares with the Mac's Settings send: the control shortcut's card, and Save Energy's switch.
   case settings(SettingsEvent)
   /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling.
   case remaps(Bool)
@@ -34,16 +29,13 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case swipeKey(Int)
   /// How fingers point on a Mac the person picked no way for: the choice of Touch, by its place.
   case pointing(Int)
-  /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page, by the Mac's id there and
-  /// the choice's place.
-  case macPointing(String, Int)
   /// How fast Trackpad mode's pointer goes: the step of the slider.
   case trackingSpeed(Int)
   /// Whether the pad's corner stands on its left: Left Hand's switch in Touch.
   case leftHanded(Bool)
   /// When a drag on the pad drops: Dragging's choice in Touch, by its place.
   case dragging(Int)
-  /// Where files sent or pasted go on every Mac: Files' choice in Macs, by its place.
+  /// Where files sent or pasted go on every Mac: Files' choice on the first page, by its place.
   case sentFiles(Int)
   /// Asks for the trackpad's lesson again, from Touch: it plays the next time the room is a trackpad.
   case showLesson

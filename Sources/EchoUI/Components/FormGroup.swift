@@ -147,20 +147,18 @@ struct FormGroup<Content: View>: View {
   #Preview("On a page's ground, holding each kind of row, light and dark") {
     @Previewable @State var typed = ""
     let add = PreviewStates.addMacLocalNetworkOff
-    let macs = PreviewStates.mobileSettings.macs
+    let links = PreviewStates.macLinks
     let look = FormLook.page
     LightAndDark(alignment: .top) {
       FormGroup(
-        title: macs.list.title,
-        footnote: macs.pointingFootnote,
+        title: links.mac.name,
+        footnote: links.mac.forgetDetail,
         look: look,
-        action: FormAction(title: macs.edit) {}
+        action: FormAction(title: links.rename) {}
       ) {
-        ForEach(macs.list.macs) { mac in
-          FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
-            Button(macs.forget) {}
-              .buttonStyle(.capsule(look.button, .small))
-          }
+        FormRow(symbol: links.mac.symbol, title: links.mac.name, detail: links.mac.detail) {
+          Button(links.forget) {}
+            .buttonStyle(.capsule(look.button, .small))
         }
         ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in
           FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {

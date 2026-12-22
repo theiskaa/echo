@@ -150,6 +150,20 @@ enum MobileWords {
     localized: "Rename",
     comment: "A paired Mac's page on iOS: the row that opens the editor of its name and icon"
   )
+  static let forgetMac = String(
+    localized: "Forget This Mac",
+    comment: "A paired Mac's page on iOS: forgets the Mac, after asking"
+  )
+
+  static func forgetDetail(_ name: String, here: Here) -> String {
+    String(
+      localized: "To open it again, pair again while you're near it. On \(name), forget \(here.inHand.named) too.",
+      comment: """
+        A paired Mac's page and its row's menu on iOS: under the question before forgetting it; the name is the \
+        Mac's, and the device is named as "this iPad"
+        """
+    )
+  }
   static let offlineWakeIt = String(
     localized: "Offline. Wake it, or check Tailscale.",
     comment: "A paired Mac's page on iOS: under its name, while the Mac is offline; Try Again is under it"

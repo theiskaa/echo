@@ -75,12 +75,12 @@ struct MobileSampleTests {
 
   @Test("the gear brings back a sample's own Settings, as it stood, not the usual one")
   func ownSettings() throws {
-    var macs = try sample("settings-macs")
-    let own = try #require(macs.state.settings)
+    var keyboard = try sample("settings-keyboard")
+    let own = try #require(keyboard.state.settings)
     #expect(own != PreviewStates.mobileSettings)
-    macs.answer(.closeSettings)
-    macs.answer(.openSettings)
-    #expect(macs.state.settings == own)
+    keyboard.answer(.closeSettings)
+    keyboard.answer(.openSettings)
+    #expect(keyboard.state.settings == own)
   }
 
   @Test("changing this device's name opens Settings with the name being changed, and ending the change leaves it open")
@@ -200,17 +200,6 @@ struct MobileSampleTests {
     #expect(watching.state.keys == nil)
   }
 
-  @Test("Save or Cancel in the editor of a Mac in Settings puts it away, and Settings closes on Escape again")
-  func settingsEditor() throws {
-    for event in [MacEditorEvent.save, .cancel] {
-      var editing = try sample("settings-mac-editing")
-      #expect(editing.state.settings?.macs.editor != nil)
-      editing.answer(.settings(.editor(event)))
-      #expect(editing.state.settings?.macs.editor == nil)
-      #expect(editing.state.settings?.closesOnEscape == true)
-    }
-  }
-
   @Test("Save in the editor on a Mac's page puts it away")
   func pageEditorSaved() throws {
     var editing = try sample("mac-page-editing")
@@ -231,7 +220,7 @@ struct MobileSampleTests {
   func unanswered() throws {
     var keys = try sample("keys")
     let before = keys.state
-    for event in [MobileEvent.addMac, .toggleControl, .main(.toggleSidebar), .keys(.press(.escape))] {
+    for event in [MobileEvent.toggleControl, .main(.toggleSidebar), .keys(.press(.escape))] {
       keys.answer(event)
     }
     #expect(keys.state == before)

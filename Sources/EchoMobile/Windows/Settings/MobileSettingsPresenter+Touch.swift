@@ -70,16 +70,13 @@ extension MobileSettingsPresenter {
 
   /// Pointing's menu on a paired Mac's page.
   ///
-  /// - Parameters:
-  ///   - picked: The person's pick for the Mac; nil for Default.
-  ///   - symbol: The row's symbol, in Settings › Macs, whose rows each have one; nil on the Mac's page beside the list.
+  /// - Parameter picked: The person's pick for the Mac; nil for Default.
   /// - Returns: What it draws.
-  static func pointingMenu(picked: TouchMode?, symbol: String? = nil) -> MenuRowState {
+  static func pointingMenu(picked: TouchMode?) -> MenuRowState {
     MenuRowState(
       title: MobileSettingsWords.pointing,
       choices: macPointings.map { $0.map(pointingWord) ?? MobileSettingsWords.pointingDefault },
-      chosen: macPointings.firstIndex(of: picked) ?? .zero,
-      symbol: symbol
+      chosen: macPointings.firstIndex(of: picked) ?? .zero
     )
   }
 

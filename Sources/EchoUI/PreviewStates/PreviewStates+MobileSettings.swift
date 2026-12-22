@@ -7,11 +7,6 @@
       return state
     }
 
-    /// Office's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
-    static var mobileSettingsMacEditing: MobileMainState {
-      variant(mobileRenaming) { $0.settings = mobileSettingsEditing }
-    }
-
     static var mobileSettings: MobileSettingsState {
       MobileSettingsState(
         title: "Settings",
@@ -19,11 +14,8 @@
         closesOnEscape: true,
         path: [],
         sections: [
-          [
-            SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
-            SettingsSectionRow(section: .keyboard, title: "Keyboard"),
-            SettingsSectionRow(section: .touch, title: "Touch", value: "Trackpad"),
-          ]
+          SettingsSectionRow(section: .keyboard, title: "Keyboard"),
+          SettingsSectionRow(section: .touch, title: "Touch", value: "Trackpad"),
         ],
         device: DeviceNameState(
           symbol: SampleDevice.current.symbol,
@@ -34,42 +26,22 @@
           clear: "Clear",
           footnote: "Your Macs see this name. Clear it to go back to \(SampleDevice.current.name)."
         ),
-        macs: MobileMacsSettingsState(
-          list: MacListState(
-            title: "Paired Macs",
-            macs: [
-              pairedMac("Office", "office.local", "laptopcomputer"),
-              pairedMac("Studio", "studio.example.ts.net", "macstudio"),
-            ],
-            empty: "None yet. A Mac you pair with is listed here.",
-            footnote: nil
-          ),
-          add: "Add a Mac…",
-          edit: "Edit…",
-          editor: nil,
-          address: "Address",
-          pointing: [
-            "Office": pointingMenu(chosen: 0),
-            "Studio": pointingMenu(chosen: 1),
-          ],
-          pointingFootnote: "Default follows Settings › Touch.",
-          forgetMac: "Forget This Mac",
-          forget: "Forget",
-          sentFiles: MenuRowState(
-            title: "Files",
-            choices: ["Place where I'm working", "Save to Downloads/Echo"],
-            chosen: 0,
-            symbol: SettingsRowSymbols.sentFiles
-          ),
-          sentFilesFootnote: """
-            Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
-            """
+        files: MenuRowState(
+          title: "Files",
+          choices: ["Place where I'm working", "Save to Downloads/Echo"],
+          chosen: 0,
+          symbol: SettingsRowSymbols.sentFiles,
+          tint: .blue
         ),
+        filesFootnote: """
+          Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
+          """,
         saveEnergy: SwitchRowState(
           title: "Save Energy",
           detail: nil,
           isOn: true,
-          symbol: SettingsRowSymbols.saveEnergy
+          symbol: SettingsRowSymbols.saveEnergy,
+          tint: .green
         ),
         saveEnergyNote: "Fewer pictures a second in Low Power Mode and Low Data Mode.",
         keyboard: MobileKeyboardSettingsState(
@@ -139,7 +111,7 @@
       )
     }
 
-    /// A paired Mac as Settings on iOS lists it, by its name, with its address and Forget's question.
+    /// A paired Mac as Forget asks about it on iOS, by its name, with its address and Forget's question.
     static func pairedMac(_ name: String, _ address: String, _ symbol: String) -> RememberedMac {
       RememberedMac(
         id: name,
@@ -152,16 +124,6 @@
           too.
           """,
         forgetEvent: .forgetOpened(name)
-      )
-    }
-
-    /// Pointing's menu on a paired Mac's page in Settings, with `chosen` chosen.
-    static func pointingMenu(chosen: Int) -> MenuRowState {
-      MenuRowState(
-        title: "Pointing",
-        choices: ["Default", "Trackpad", "Touch"],
-        chosen: chosen,
-        symbol: SettingsRowSymbols.pointing
       )
     }
 
@@ -178,24 +140,6 @@
     static func mobileSettings(at path: [MobileSettingsPage]) -> MobileSettingsState {
       var settings = mobileSettings
       settings.path = path
-      return settings
-    }
-
-    /// Settings' Macs with none paired: no count on the first page, and the list's sentence in its place.
-    static var mobileSettingsNoMacs: MobileSettingsState {
-      var settings = mobileSettings(at: [.section(.macs)])
-      settings.sections[0][0].badge = nil
-      settings.macs.list.macs = []
-      return settings
-    }
-
-    /// Office's page with the editor of its name and icon open, a name typed and Mac mini picked.
-    static var mobileSettingsEditing: MobileSettingsState {
-      var settings = mobileSettings(at: [.section(.macs), .mac("Office")])
-      settings.macs.editor = officeEditor(at: .onPage)
-      settings.macs.list.macs[0].name = "Desk"
-      settings.macs.list.macs[0].symbol = MacIcon.macMini.symbol
-      settings.closesOnEscape = false
       return settings
     }
 

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The two rows at the foot of a paired Mac's page on iOS, in a group of their own: Rename, which opens the Mac's own
-/// editor of its name and icon, a sheet on a phone, and Forget This Mac in red, which asks first, as in Settings.
+/// editor of its name and icon, a sheet on a phone, and Forget This Mac in red, which asks first, as its row's menu
+/// does. Why a Forget failed stands under them.
 struct MacPageLinks: View {
   let links: MacLinksState
   /// The page's Mac, by its row's id.
@@ -13,7 +14,7 @@ struct MacPageLinks: View {
   @State private var forgetting: RememberedMac?
 
   var body: some View {
-    FormGroup(look: .sheet, rowsLead: .nothing) {
+    FormGroup(footnote: links.failure, look: .sheet, rowsLead: .nothing) {
       Button {
         send(.main(.edit(.mac(id), .onPage)))
       } label: {

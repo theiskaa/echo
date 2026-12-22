@@ -160,7 +160,6 @@
         state.settings?.device.name = name
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
         state.home.editor = nil
-        state.settings?.macs.editor = nil
         state.settings?.device.isEditing = false
         state.settings?.closesOnEscape = true
       case .keys(let event):

@@ -29,7 +29,7 @@ struct MobileSettingsSessionTests {
     _ = session.open()
     #expect(session.isOpen)
     #expect(session.path.isEmpty)
-    session.show([.section(.macs), .mac("studio")])
+    session.show([.section(.keyboard), .customizeKeys])
     _ = session.close()
     #expect(!session.isOpen)
     _ = session.open()
@@ -90,39 +90,6 @@ struct MobileSettingsSessionTests {
     _ = session.edit(studio)
     #expect(session.answer(.save)?.mac == .other(id: "studio"))
     #expect(session.editing == nil)
-  }
-
-  @Test("a Mac's page goes as Forget is asked for it, and the pages under it stay")
-  func forgettingLeavesItsPage() {
-    var session = MobileSettingsSession()
-    _ = session.open()
-    session.show([.section(.macs), .mac("studio")])
-    session.forgetting("studio")
-    #expect(session.path == [.section(.macs)])
-  }
-
-  @Test("a failed Forget shows why until Settings closes or a Forget goes through")
-  func failureShows() {
-    var session = MobileSettingsSession()
-    _ = session.open()
-    session.show([.section(.macs)])
-    session.couldNotForget("The Macs couldn't be saved.")
-    #expect(session.forgetFailed == "The Macs couldn't be saved.")
-    #expect(session.path == [.section(.macs)])
-    session.forgot("desk")
-    #expect(session.forgetFailed == nil)
-    session.couldNotForget("The Macs couldn't be saved.")
-    _ = session.close()
-    #expect(session.forgetFailed == nil)
-  }
-
-  @Test("a Forget that fails while Settings is closed opens it on Macs, where it says why")
-  func failureOpensMacs() {
-    var session = MobileSettingsSession()
-    session.couldNotForget("The Macs couldn't be saved.")
-    #expect(session.isOpen)
-    #expect(session.path == [.section(.macs)])
-    #expect(session.forgetFailed == "The Macs couldn't be saved.")
   }
 
   @Test("a Mac forgotten takes the change to its name with it, and leaves another Mac's")

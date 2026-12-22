@@ -1,7 +1,7 @@
 /// What a paired Mac's page on iOS says under Open: when it was last opened from this device, its address, and how
-/// fingers point on it, the same choice as on its page in Settings.
+/// fingers point on it.
 public struct MacFactsState: Equatable, Sendable {
-  /// The Mac's id in Settings, which Pointing's choice sends.
+  /// The Mac's ``RememberedMac/id``, which Pointing's choice sends.
   public var id: String
   /// "Last opened".
   public var lastOpened: String

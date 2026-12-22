@@ -24,6 +24,7 @@
         PreviewSample(name: "mac", state: mobileHome),
         PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
         PreviewSample(name: "mac-page-editing", state: mobilePageEditing),
+        PreviewSample(name: "mac-forget-failed", state: mobileForgetFailed),
         PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
         PreviewSample(name: "mac-unpaired-tailscale", state: mobileUnpairedOnTailscale),
         PreviewSample(name: "mac-looking", state: mobileLooking),
@@ -145,13 +146,6 @@
         PreviewSample(name: "cant-start", state: mobileCantStart),
         PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
         PreviewSample(name: "settings-device", state: mobileWithSettings(mobileSettingsDeviceEditing)),
-        PreviewSample(name: "settings-macs", state: mobileWithSettings(mobileSettings(at: [.section(.macs)]))),
-        PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
-        PreviewSample(
-          name: "settings-mac",
-          state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("Office")]))
-        ),
-        PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
         PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
         PreviewSample(
           name: "settings-customize-keys",

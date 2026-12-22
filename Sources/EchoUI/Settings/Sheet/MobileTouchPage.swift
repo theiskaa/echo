@@ -33,7 +33,7 @@ struct MobileTouchPage: View {
       }
       FormGroup(title: state.helpTitle, footnote: state.lessonFootnote, look: .sheet, rowsLead: .nothing) {
         PageLink(page: MobileSettingsPage.gestures, title: state.gestures)
-        ActionRow(title: state.playLesson, isPlain: true) { send(.showLesson) }
+        ActionRow(title: state.playLesson) { send(.showLesson) }
       }
     }
     // The line's row and the groups under it move as its words give way.

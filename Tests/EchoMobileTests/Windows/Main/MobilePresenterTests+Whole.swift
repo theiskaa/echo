@@ -39,13 +39,10 @@ extension MobilePresenterTests {
   private var settings: MobileSettingsState {
     MobileSettingsPresenter.state(
       ownName: "iPad",
-      paired: [],
-      looks: MacLooks(),
+      look: MacLook(),
       editing: nil,
-      forgetFailed: nil,
       keys: MobileKeysChoice(),
       pointing: .touch,
-      picks: [:],
       saveEnergy: true,
       path: [],
       version: (number: "1.0", build: "1"),

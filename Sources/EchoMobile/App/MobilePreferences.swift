@@ -221,7 +221,7 @@ final class MobilePreferences {
     }
   }
 
-  /// Where files sent from a picker or pasted go on every Mac, as Settings › Macs' Files says: placed where the
+  /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: placed where the
   /// person works until they choose to save them in the Mac's Downloads, in Echo.
   var sentFiles: SentFiles {
     get { shared.sentFiles }

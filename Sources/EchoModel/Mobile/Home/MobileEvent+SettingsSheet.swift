@@ -6,8 +6,6 @@ extension MobileEvent {
     switch event {
     case .close: self = .closeSettings
     case .path(let pages): self = .settingsPath(pages)
-    case .addMac: self = .addMac
-    case .editMac(let id): self = .editMac(id)
     case .deviceName: self = .deviceName
     case .settings(let event): self = .settings(event)
     case .remaps(let on): self = .remaps(on)
@@ -20,7 +18,6 @@ extension MobileEvent {
     case .periodEscapes(let on): self = .periodEscapes(on)
     case .swipeKey(let place): self = .swipeKey(place)
     case .pointing(let place): self = .pointing(place)
-    case .macPointing(let id, let place): self = .macPointing(id, place)
     case .trackingSpeed(let step): self = .trackingSpeed(step)
     case .leftHanded(let on): self = .leftHanded(on)
     case .dragging(let place): self = .dragging(place)

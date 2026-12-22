@@ -14,7 +14,7 @@ struct MobileWordsTests {
     { MobileWords.seesAs("Studio", here: $0) },
     { MobileWords.sheetAsks($0) },
     { MobileWords.cameraRestricted($0) },
-    { MobileSettingsWords.forgetDetail("Studio", here: $0) },
+    { MobileWords.forgetDetail("Studio", here: $0) },
   ]
 
   @Test("every sentence that names an iPad has an iPhone's, the same but for the device and its system, never a Mac")

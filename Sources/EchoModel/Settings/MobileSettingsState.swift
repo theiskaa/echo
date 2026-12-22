@@ -1,6 +1,6 @@
-/// Settings on iOS: a first page with this device's name, a row for each section, where it stands at its end, Save
-/// Energy's switch, and the app's name, version and a line on it at the foot; each section's page; and the pages open
-/// over the first.
+/// Settings on iOS, which are about Echo on this device, as each Mac has its page on the home: a first page with this
+/// device's name, a row for each section, Files' menu, Save Energy's switch, and the app's name, version and a line on
+/// it at the foot; each section's page; and the pages open over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
   public var title: String
@@ -11,12 +11,15 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var closesOnEscape: Bool
   /// The pages open over the first, in the order they opened; the last shows.
   public var path: [MobileSettingsPage]
-  /// The first page's rows, in their groups.
-  public var sections: [[SettingsSectionRow]]
+  /// The first page's rows that open a section's page, in one group.
+  public var sections: [SettingsSectionRow]
   /// This device's name, at the top of the first page, changed where it stands.
   public var device: DeviceNameState
-  /// Macs: the paired Macs, each with a page of its own, and the way to add one.
-  public var macs: MobileMacsSettingsState
+  /// Files' menu, after the sections' rows: where files sent or pasted go on every Mac, placed where the person works
+  /// or saved in the Mac's Downloads, in Echo.
+  public var files: MenuRowState
+  /// Under the group: what Files is for, and what it leaves alone.
+  public var filesFootnote: String
   /// Save Energy's switch, on the first page.
   public var saveEnergy: SwitchRowState
   /// Under it, what it does: "Fewer pictures a second in Low Power Mode and Low Data Mode."
@@ -38,9 +41,10 @@ public struct MobileSettingsState: Equatable, Sendable {
     close: String,
     closesOnEscape: Bool,
     path: [MobileSettingsPage],
-    sections: [[SettingsSectionRow]],
+    sections: [SettingsSectionRow],
     device: DeviceNameState,
-    macs: MobileMacsSettingsState,
+    files: MenuRowState,
+    filesFootnote: String,
     saveEnergy: SwitchRowState,
     saveEnergyNote: String,
     keyboard: MobileKeyboardSettingsState,
@@ -55,7 +59,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.path = path
     self.sections = sections
     self.device = device
-    self.macs = macs
+    self.files = files
+    self.filesFootnote = filesFootnote
     self.saveEnergy = saveEnergy
     self.saveEnergyNote = saveEnergyNote
     self.keyboard = keyboard
@@ -69,8 +74,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   ///
   /// - Returns: Its name; empty for a section the first page doesn't list.
   public func title(of section: SettingsSection) -> String {
-    let rows = sections.joined()
-    return rows.first { $0.section == section }?
+    sections.first { $0.section == section }?
       .title ?? ""
   }
 }

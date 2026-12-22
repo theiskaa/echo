@@ -4,10 +4,8 @@ public struct SettingsSectionRow: Equatable, Sendable, Identifiable {
   public var section: SettingsSection
   /// Its name: "Sharing".
   public var title: String
-  /// Where it stands, before the chevron on iOS's first page: "iPad", "⌘ /", "0.1.0"; nil for nothing.
+  /// Where it stands, before the chevron on iOS's first page: "Trackpad"; nil for nothing.
   public var value: String?
-  /// A count in a badge in the value's place, as of the paired Macs; nil for none.
-  public var badge: String?
   /// The names on its page the Mac's search found, under it in the sidebar while something is searched.
   public var found: [String]
 
@@ -17,17 +15,10 @@ public struct SettingsSectionRow: Equatable, Sendable, Identifiable {
   }
 
   /// Creates the row.
-  public init(
-    section: SettingsSection,
-    title: String,
-    value: String? = nil,
-    badge: String? = nil,
-    found: [String] = []
-  ) {
+  public init(section: SettingsSection, title: String, value: String? = nil, found: [String] = []) {
     self.section = section
     self.title = title
     self.value = value
-    self.badge = badge
     self.found = found
   }
 }

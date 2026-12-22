@@ -9,26 +9,11 @@ import Testing
 
 @MainActor
 struct MobileSettingsPresenterTests {
-  private let studio = PairedMac(
-    name: "Studio",
-    address: "studio.local",
-    key: KeyHash.sample("Studio"),
-    mayConnectHere: false
-  )
-  private let desk = PairedMac(
-    name: "Desk",
-    address: "desk.example.ts.net",
-    key: KeyHash.sample("Desk"),
-    mayConnectHere: false
-  )
-
-  @Test("the first page lists Macs, Keyboard and Touch in one group, each by the section's name")
+  @Test("the first page has a row for Keyboard and for Touch, each by the section's name, and none for Macs")
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map { $0.map(\.section) } == [[.macs, .keyboard, .touch]])
-    let titles = rows.joined()
-      .map(\.title)
-    #expect(titles == ["Macs", "Keyboard", "Touch"])
+    #expect(rows.map(\.section) == [.keyboard, .touch])
+    #expect(rows.map(\.title) == ["Keyboard", "Touch"])
   }
 
   @Test("this iPad's name heads the first page as the Macs see it, iPad until one is chosen, with who sees it under it")
@@ -50,7 +35,6 @@ struct MobileSettingsPresenterTests {
     let state = settings(editing: draft)
     #expect(state.device.name == "Desk")
     #expect(state.device.isEditing)
-    #expect(state.macs.editor == nil)
     #expect(!state.closesOnEscape)
     draft.change(.name(""))
     let emptied = settings(editing: draft).device
@@ -67,12 +51,14 @@ struct MobileSettingsPresenterTests {
     #expect(device.name == "iPad")
   }
 
-  @Test("Save Energy and the row of a Mac's page each have their symbol, and Keyboard's and Touch's rows are plain")
+  @Test("Save Energy and Files each have their symbol on its colour, and Keyboard's and Touch's rows are plain")
   func rowSymbols() {
-    let state = settings(MobileKeysChoice(playsHaptics: true), paired: [studio])
+    let state = settings(MobileKeysChoice(playsHaptics: true))
     let keyboard = state.keyboard
-    let symbols = [state.saveEnergy.symbol, state.macs.pointing.values.first?.symbol]
-    #expect(symbols.allSatisfy { $0?.isEmpty == false })
+    #expect(state.saveEnergy.symbol == SettingsRowSymbols.saveEnergy)
+    #expect(state.saveEnergy.tint == .green)
+    #expect(state.files.symbol == SettingsRowSymbols.sentFiles)
+    #expect(state.files.tint == .blue)
     let plain = [
       keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
       keyboard.remaps.symbol, keyboard.periodEscapes.symbol, keyboard.swipeKey.symbol, state.touch.leftHanded.symbol,
@@ -81,17 +67,9 @@ struct MobileSettingsPresenterTests {
     #expect(plain.allSatisfy { $0 == nil })
   }
 
-  @Test("Macs' row counts the paired Macs in a badge, and has none with no Mac paired")
-  func macsRow() {
-    #expect(row(.macs, in: settings(paired: [studio, desk]))?.badge == "2")
-    #expect(row(.macs, in: settings())?.badge == nil)
-    #expect(row(.macs, in: settings())?.value == nil)
-  }
-
   @Test("Keyboard's row has no word at its end, as its page holds more than one thing")
   func keyboardRow() {
     #expect(row(.keyboard, in: settings())?.value == nil)
-    #expect(row(.keyboard, in: settings())?.badge == nil)
   }
 
   @Test("Touch's row shows how fingers point on a Mac with no pick")
@@ -140,17 +118,9 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.macPointing(0) == nil)
     #expect(MobileSettingsPresenter.macPointing(1) == .trackpad)
     #expect(MobileSettingsPresenter.macPointing(2) == .touch)
-    let id = ListedMac.choiceID(key: studio.key)
-    let macs = settings(paired: [studio, desk], picks: [id: .touch]).macs
-    let touch = MenuRowState(
-      title: "Pointing",
-      choices: ["Default", "Trackpad", "Touch"],
-      chosen: 2,
-      symbol: SettingsRowSymbols.pointing
-    )
-    #expect(macs.pointing[id] == touch)
-    #expect(macs.pointing[ListedMac.choiceID(key: desk.key)]?.chosen == 0)
-    #expect(macs.pointingFootnote == "Default follows Settings › Touch.")
+    let touch = MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 2)
+    #expect(MobileSettingsPresenter.pointingMenu(picked: .touch) == touch)
+    #expect(MobileSettingsPresenter.pointingMenu(picked: nil).chosen == 0)
   }
 
   @Test("under Trackpad, Speed is a slider of five steps at the speed the person set, the middle until they move it")
@@ -188,101 +158,24 @@ struct MobileSettingsPresenterTests {
     #expect(state.aboutNote == "Your Mac's screen comes straight to you. No account, no servers.")
   }
 
-  @Test(
-    "Macs' page lists each paired Mac by the name shown, with its address, and Forget asks with the pair-again line"
-  )
-  func macsPage() throws {
-    var looks = MacLooks()
-    looks.keep(MacLook(name: "Desk Mac", icon: .iMac), for: ListedMac.choiceID(key: desk.key))
-    let macs = settings(paired: [studio, desk], looks: looks).macs
-    #expect(macs.list.macs.map(\.name) == ["Studio", "Desk Mac"])
-    #expect(macs.list.macs.map(\.detail) == ["studio.local", "desk.example.ts.net"])
-    #expect(macs.list.macs.map(\.symbol) == [MacIcon.macStudio.symbol, MacIcon.iMac.symbol])
-    let row = try #require(macs.list.macs.first)
-    #expect(row.forgetQuestion == "Forget Studio?")
-    #expect(row.forgetDetail == "To open it again, pair again while you're near it. On Studio, forget this iPad too.")
-    #expect(row.forgetEvent == .forgetOpened(row.id))
-    #expect(macs.mac(row.id) == row)
-    #expect(macs.add == "Add a Mac…")
-    #expect(macs.forgetMac == "Forget This Mac")
-  }
-
-  @Test("Files offers placing before saving, shows the choice made, and reads a place back as its choice")
+  @Test("Files, on the first page, offers placing before saving, shows the choice made, and reads a place back")
   func files() {
-    let macs = settings().macs
-    #expect(macs.sentFiles.title == "Files")
-    #expect(macs.sentFiles.choices == ["Place where I'm working", "Save to Downloads/Echo"])
-    #expect(macs.sentFiles.chosen == 0)
-    #expect(MobileSettingsPresenter.sentFilesMenu(.save).chosen == 1)
+    let state = settings()
+    #expect(state.files.title == "Files")
+    #expect(state.files.choices == ["Place where I'm working", "Save to Downloads/Echo"])
+    #expect(state.files.chosen == 0)
+    #expect(settings(sentFiles: .save).files.chosen == 1)
     #expect([0, 1, 2].map(MobileSettingsPresenter.sentFiles) == [.place, .save, .place])
     #expect(
-      macs.sentFilesFootnote
+      state.filesFootnote
         == "Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them."
     )
-  }
-
-  @Test("a paired Mac is kept by its key, with the name chosen for it, and one with no address says none")
-  func rememberedIdentity() {
-    let key = KeyHash(bytes: Data(repeating: 3, count: 32))
-    let id = "key " + key.bytes.base64EncodedString()
-    var looks = MacLooks()
-    looks.keep(MacLook(name: "Desk Mac", icon: .iMac), for: id)
-    let mac = PairedMac(name: "Studio", address: nil, key: key, mayConnectHere: true)
-    #expect(
-      MobileSettingsPresenter.remembered(mac, looks: looks, here: .iPhone)
-        == RememberedMac(
-          id: id,
-          name: "Desk Mac",
-          detail: "",
-          symbol: MacIcon.iMac.symbol,
-          forgetQuestion: MacWords.forgetQuestion("Desk Mac".inSentence),
-          forgetDetail: MobileSettingsWords.forgetDetail("Desk Mac".inSentence, here: .iPhone),
-          forgetEvent: .forgetOpened(id)
-        )
-    )
-  }
-
-  @Test("a Mac's page has the editor of its name and icon while it is changed there, which only this iPad's name uses")
-  func editor() throws {
-    let id = ListedMac.choiceID(key: studio.key)
-    var edit = MacEdit(.other(id: id), place: .onPage, own: "Studio", look: MacLook())
-    edit.change(.name("Desk"))
-    let macs = settings(paired: [studio], looks: edit.shown(over: MacLooks()), editing: edit).macs
-    let editor = try #require(macs.editor)
-    #expect(editor.shows(.mac(id), at: .onPage))
-    #expect(editor.name == "Desk")
-    #expect(editor.placeholder == "Studio")
-    #expect(editor.note == "Only this iPad uses this name.")
-    #expect(macs.list.macs.first?.name == "Desk")
-    #expect(macs.edit == "Edit…")
-    #expect(settings(paired: [desk], editing: edit).macs.editor == nil)
   }
 
   @Test("Esc closes Settings, but not while the control shortcut is recorded, where it stops the recording")
   func escapeWhileRecording() {
     #expect(settings().closesOnEscape)
     #expect(!settings(MobileKeysChoice(recording: true)).closesOnEscape)
-  }
-
-  @Test("Esc doesn't close Settings while a Mac's name and icon are changed, where it cancels the change")
-  func escapeWhileEditing() {
-    let id = ListedMac.choiceID(key: studio.key)
-    let edit = MacEdit(.other(id: id), place: .onPage, own: "Studio", look: MacLook())
-    #expect(!settings(paired: [studio], editing: edit).closesOnEscape)
-    #expect(settings(paired: [studio]).closesOnEscape)
-  }
-
-  @Test("the pages the person opened stay open while their Macs are paired")
-  func pathKept() {
-    let id = ListedMac.choiceID(key: studio.key)
-    let path: [MobileSettingsPage] = [.section(.macs), .mac(id)]
-    #expect(settings(paired: [studio], path: path).path == path)
-  }
-
-  @Test("a Mac's page goes, with any page over it, once its Mac is no longer paired")
-  func forgottenMacsPageGoes() {
-    let id = ListedMac.choiceID(key: studio.key)
-    #expect(settings(paired: [desk], path: [.section(.macs), .mac(id)]).path == [.section(.macs)])
   }
 
   @Test("the control shortcut's card is the Mac's, with ⌘/ and no way back while it is the one iOS starts with")
@@ -380,12 +273,10 @@ struct MobileSettingsPresenterTests {
   }
 
   @Test("on an iPhone, Settings name this iPhone and iOS")
-  func iPhone() throws {
-    let state = settings(paired: [studio], kind: .iPhone, here: .iPhone)
+  func iPhone() {
+    let state = settings(kind: .iPhone, here: .iPhone)
     #expect(state.device.symbol == MacIcon.iPhone.symbol)
     #expect(state.device.footnote == "Your Macs see this name. Clear it to go back to iPhone.")
-    let row = try #require(state.macs.list.macs.first)
-    #expect(row.forgetDetail.hasSuffix("forget this iPhone too."))
   }
 
   @Test("the haptics switch shows only where the device plays haptics")
@@ -428,36 +319,27 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(saveEnergy: false).saveEnergy.isOn)
   }
 
-  // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,
-  // build 7.
+  // Settings with this iPad's name, the keys, the way to point and the pages open as given, at version 1.0, build 7.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
     name: String? = nil,
-    paired: [PairedMac] = [],
-    looks: MacLooks = MacLooks(),
     editing: MacEdit? = nil,
     pointing: TouchMode? = .trackpad,
-    picks: [String: TouchMode] = [:],
     saveEnergy: Bool = true,
+    sentFiles: SentFiles = .place,
     path: [MobileSettingsPage] = [],
     kind: DeviceKind = .iPad,
     here: Here = .iPad,
     menuBar: Bool = true
   ) -> MobileSettingsState {
-    var looks = looks
-    if let name {
-      looks.thisDevice = MacLook(name: MacName.chosen(name, own: kind.defaultName), icon: .iPad)
-    }
-    return MobileSettingsPresenter.state(
+    MobileSettingsPresenter.state(
       ownName: kind.defaultName,
-      paired: paired,
-      looks: looks,
+      look: MacLook(name: name.flatMap { MacName.chosen($0, own: kind.defaultName) }),
       editing: editing,
-      forgetFailed: nil,
       keys: keys,
       pointing: pointing,
-      picks: picks,
       saveEnergy: saveEnergy,
+      sentFiles: sentFiles,
       path: path,
       version: ("1.0", "7"),
       here: here,
@@ -467,8 +349,6 @@ struct MobileSettingsPresenterTests {
 
   // A section's row on the first page.
   private func row(_ section: SettingsSection, in state: MobileSettingsState) -> SettingsSectionRow? {
-    state.sections
-      .joined()
-      .first { $0.section == section }
+    state.sections.first { $0.section == section }
   }
 }

@@ -9,8 +9,8 @@ import SwiftUI
 /// The window on iOS: the look for the Macs, run each time the scene becomes active with no visit under way, as the
 /// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person chose,
 /// whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and Settings,
-/// with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its page in Settings does;
-/// a Forget that fails from there opens Settings on Macs, which says why. The choice is kept in the preferences, so it
+/// with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its page does;
+/// a Forget that fails shows the Mac's page, which says why. The choice is kept in the preferences, so it
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Mac or another Mac's page chosen while
 /// a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from the
@@ -50,9 +50,11 @@ final class MobileController {
   // Whether the Mac a scene made again left is still to open, as the scene went away while the paired Macs were read:
   // it opens as the scene is active again.
   @ObservationIgnored private var leftWaits = false
-  // Whether Settings is open, the pages open in it, why the last Forget failed, and a Mac's name and icon while they
-  // are changed.
+  // Whether Settings is open, the pages open in it, and a name and icon while they are changed.
   private var settings = MobileSettingsSession()
+  // Why the last Forget failed and for which Mac, by its choice id, which the Mac's page says until another page is
+  // chosen, a Mac is opened or Forget is asked again.
+  private var forgetFailed: (id: String, why: String)?
   private var gesturesOpen = false
   /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
   var palette = PaletteSession()
@@ -321,6 +323,7 @@ final class MobileController {
         chosen: chosen,
         aside: aside,
         editing: settings.editing,
+        forgetFailed: forgetFailed,
         typed: typed,
         scan: scan.facts,
         front: front,
@@ -332,16 +335,13 @@ final class MobileController {
         settings: settings.isOpen
           ? MobileSettingsPresenter.state(
             ownName: kind.defaultName,
-            paired: paired,
-            looks: looks,
+            look: looks.thisDevice,
             editing: settings.editing,
-            forgetFailed: settings.forgetFailed,
             keys: keysChoice,
             pointing: preferences.pointingDefault,
             tracking: preferences.trackingSpeed,
             leftHanded: preferences.padPlaces.leftHanded,
             dragLock: preferences.dragLock,
-            picks: preferences.pointing,
             saveEnergy: preferences.saveEnergy,
             sentFiles: preferences.sentFiles,
             path: settings.path,
@@ -547,19 +547,13 @@ final class MobileController {
       closeSettings()
     case .settingsPath(let path):
       openPages(path)
-    case .addMac:
-      closeSettings()
-      addMac()
     case .deviceName:
       editDevice()
     case .name(let text):
       preferences.name = MacName.typed(text)
-    case .editMac(let id):
-      edit(id)
     case .settings(.editor(let change)):
       keepLook(settings.answer(change))
     case .settings(.forgetOpened(let id)):
-      settings.forgetting(id)
       forget(id)
     case .settings(.recordShortcut):
       recorder.toggle()
@@ -779,15 +773,6 @@ final class MobileController {
     keepLook(settings.edit(MacEdit(.thisDevice, place: .onRow, own: kind.defaultName, look: shown)))
   }
 
-  // Starts changing a paired Mac's name and icon on its page in Settings.
-  private func edit(_ id: String) {
-    guard let mac = search.directory.paired.mac(choiceID: id) else {
-      keepLook(settings.answer(.save))
-      return
-    }
-    keepLook(settings.edit(.renaming(mac, at: .onPage, looks: preferences.macLooks)))
-  }
-
   // Starts changing a paired Mac's name and icon from its row in the sidebar or its page beside it.
   private func editListed(_ id: String, at place: EditPlace) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }), mac.pairedKey != nil else {
@@ -841,6 +826,7 @@ final class MobileController {
   // to it again with the list put away.
   private func select(_ id: String) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
+      forgetFailed = nil
       chosen = nil
       front = .page
       stepAside()
@@ -851,6 +837,9 @@ final class MobileController {
       visit?.send(.close)
     }
     let visiting = visit?.shown.flatMap { $0.ended ? nil : $0.choiceID }
+    if forgetFailed?.id != mac.choiceID {
+      forgetFailed = nil
+    }
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
     switch MobileSelection.of(mac.choiceID, visiting: visiting) {
@@ -901,6 +890,7 @@ final class MobileController {
     }
     began = place
     letIn = false
+    forgetFailed = nil
     return true
   }
 
@@ -997,17 +987,29 @@ final class MobileController {
     else {
       return
     }
+    forgetFailed = nil
     // Unstructured: a tap hands the store one short change.
     Task {
       do throws(LinkError) {
         try await device.store.stopOpening(mac.key)
         forgot(mac, id: id)
       } catch {
-        settings.couldNotForget(error.description)
+        couldNotForget(id, why: error.description)
       }
       let visit = visit
       read(paired: await device.store.macs, visit: visit)
     }
+  }
+
+  // A Forget that failed leaves the Mac paired, and its page says why: the page comes to the front if Forget was
+  // asked from the Mac's row. A visit under way keeps the window, and the page says why once it shows.
+  private func couldNotForget(_ id: String, why: String) {
+    forgetFailed = (id, why)
+    let visiting = visit?.shown.map { !$0.ended } ?? false
+    guard !visiting, let mac = search.directory.listed.first(where: { $0.choiceID == id }) else {
+      return
+    }
+    select(mac.id)
   }
 
   // What goes with a Mac's key once it is forgotten: the visit to it, left as Disconnect leaves it, which keeps its

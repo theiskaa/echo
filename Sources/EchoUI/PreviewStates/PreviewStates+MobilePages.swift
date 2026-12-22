@@ -279,6 +279,16 @@
       return state
     }
 
+    /// Office's page after a Forget that failed, which says why under Forget This Mac.
+    static var mobileForgetFailed: MobileMainState {
+      var state = mobileHome
+      if case .mac(var shown) = state.stage {
+        shown.links?.failure = "Echo couldn't save the paired Mac. Check there's free space and try again."
+        state.stage = .mac(shown)
+      }
+      return state
+    }
+
     /// The home's Macs with Work MacBook among them, as `row` says it stands.
     static func withWork(_ row: HomeMacState) -> [HomeMacState] {
       [homeStudio, homeWork, row, homeAir]

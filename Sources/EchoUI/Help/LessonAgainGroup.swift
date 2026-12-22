@@ -9,7 +9,7 @@ struct LessonAgainGroup: View {
 
   var body: some View {
     FormGroup(footnote: state.footnote, look: look, rowsLead: .nothing) {
-      ActionRow(title: state.again, isPlain: true, action: again)
+      ActionRow(title: state.again, action: again)
     }
   }
 }

@@ -288,7 +288,7 @@ package enum ViewerWords {
     String(
       localized: """
         It isn't the \(name) paired at that address, so nothing was opened. If \(name) was replaced or Echo was \
-        installed on it again, forget it in Settings › Macs first, then scan again.
+        installed on it again, forget it first, then scan again.
         """,
       comment: "Viewer: under This code is for a different Mac; the name is the paired Mac's"
     )

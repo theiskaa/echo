@@ -145,7 +145,7 @@
         title: "This code is for a different Mac",
         body: """
           It isn't the Studio paired at that address, so nothing was opened. If Studio was replaced or Echo was \
-          installed on it again, forget it in Settings › Macs first, then scan again.
+          installed on it again, forget it first, then scan again.
           """,
         action: ViewerAction(title: "Close", event: .close, isDefault: true),
         escape: .close

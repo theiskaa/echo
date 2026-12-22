@@ -11,7 +11,7 @@ import SwiftUI
 /// home stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn
 /// chosen while its page shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a
 /// row or card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon,
-/// Details shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling
+/// Details shows its page, and Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling
 /// the list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and
 /// as it goes: while the list is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {

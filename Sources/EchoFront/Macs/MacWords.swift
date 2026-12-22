@@ -66,7 +66,6 @@ package enum MacWords {
     localized: "Looking for your Macs…",
     comment: "The list of Macs, and the page for adding a Mac: while a look finds none yet"
   )
-  package static let addMac = String(localized: "Add a Mac…", comment: "The sidebar's last row")
   package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
 
@@ -81,7 +80,7 @@ package enum MacWords {
   )
   package static let address = String(
     localized: "Address",
-    comment: "A paired Mac's page, and its page in Settings on iOS: before the name or address the Mac is reached at"
+    comment: "A paired Mac's page: before the name or address the Mac is reached at"
   )
 
   package static func forgetQuestion(_ name: String) -> String {

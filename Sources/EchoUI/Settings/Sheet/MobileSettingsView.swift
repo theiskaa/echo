@@ -1,14 +1,13 @@
 import SwiftUI
 
 /// Settings on iOS, in a sheet over the window, organised as iOS's own Settings is: a first page with a row for each
-/// section, and a page for each, opened over the first in the sheet, with the way back in its bar. A paired Mac's page
-/// opens from Macs, and the gestures from Touch, as Help › Gestures lists them. The pages open are the state's, so
-/// Settings opens on its first page each time, and a sample can show any page. It is iOS's own because it is a sheet:
-/// the Mac's Settings is a window with a sidebar and a page for each section. Its sections' icons and names, its rows,
-/// the shortcut's card and Forget's question are the Mac's; the shortcut's card, Customize Keys and the form for a
-/// shortcut open from Keyboard; the card's recorder is the view given, which takes the next key typed while the card
-/// waits. Esc on a keyboard closes Settings from whichever page is in front, as it closes a sheet on iOS, while the
-/// state says it does; a page back is the bar's own button.
+/// section, and a page for each, opened over the first in the sheet, with the way back in its bar. The gestures open
+/// from Touch, as Help › Gestures lists them. The pages open are the state's, so Settings opens on its first page each
+/// time, and a sample can show any page. It is iOS's own because it is a sheet: the Mac's Settings is a window with a
+/// sidebar and a page for each section. Its sections' icons and names, its rows and the shortcut's card are the Mac's;
+/// the shortcut's card, Customize Keys and the form for a shortcut open from Keyboard; the card's recorder is the view
+/// given, which takes the next key typed while the card waits. Esc on a keyboard closes Settings from whichever page
+/// is in front, as it closes a sheet on iOS, while the state says it does; a page back is the bar's own button.
 struct MobileSettingsView<Recorder: View>: View {
   let state: MobileSettingsState
   let send: (SettingsSheetEvent) -> Void
@@ -29,21 +28,15 @@ struct MobileSettingsView<Recorder: View>: View {
   }
 
   // A page opened over the first. The Mac's own sections never open here, nor Picture and About, which stand on the
-  // first page, and a Mac no longer paired has no page.
+  // first page, nor Macs, as each Mac has its page on the home.
   @ViewBuilder private func destination(_ page: MobileSettingsPage) -> some View {
     switch page {
-    case .section(.macs):
-      MobileMacsPage(state: state.macs, title: state.title(of: .macs), send: send)
     case .section(.keyboard):
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send)
     case .section(.touch):
       MobileTouchPage(state: state.touch, title: state.title(of: .touch), send: send)
-    case .section(.sharing), .section(.picture), .section(.about):
+    case .section(.sharing), .section(.macs), .section(.picture), .section(.about):
       EmptyView()
-    case .mac(let id):
-      if let mac = state.macs.mac(id) {
-        MobileMacPage(mac: mac, state: state.macs, send: send)
-      }
     case .gestures:
       GestureList(state: state.gestures, look: .sheet, again: { send(.showLesson) }, close: nil)
         .sheetPageTitle(state.gestures.title)
