@@ -2,9 +2,10 @@ import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
 /// Its name is words, in the look's type, or a view that takes the row's room, such as a field to type in. Its tile is
-/// the look's, a device's round one, or a section's icon in its own look, as on Settings' first page on iOS.
-/// Where text grows, the tile grows with it, less than the words; at an accessibility size the control goes under the
-/// name where the two don't fit side by side, so neither breaks inside a word.
+/// the look's, a device's own, or a section's icon in its own look, as on Settings' first page on iOS.
+/// Where text grows, the tile grows with it, less than the words; at an accessibility size, or at any size where the
+/// control is a menu, the control goes under the name where the two don't fit side by side, so neither breaks inside a
+/// word.
 struct FormRow<Name: View, Trailing: View>: View {
   var symbol: String?
   /// The icon's look, for a section's icon of its own; nil for the look's tile.
@@ -26,6 +27,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   @ViewBuilder let trailing: Trailing
   /// Whether the line under the name stays on one line (``detailInOneLine(_:)``).
   private var detailIsOneLine = false
+  /// Whether the control is a menu that shows its choice (``endingInMenu()``).
+  private var endsInMenu = false
   @Environment(\.formLook) private var look
   @Environment(\.dynamicTypeSize) private var textSize
   // How much the tile and its symbol grow with text where text grows.
@@ -111,7 +114,15 @@ struct FormRow<Name: View, Trailing: View>: View {
   }
 
   private var controlMayGoUnder: Bool {
-    ControlLayout.controlMayGoUnder(at: textSize)
+    ControlLayout.controlMayGoUnder(at: textSize, menu: endsInMenu)
+  }
+
+  /// The row with its control known to be a menu that shows its choice, which goes under the name at every text size
+  /// where the two don't fit side by side (``ControlLayout/controlMayGoUnder(at:menu:)``).
+  func endingInMenu() -> Self {
+    var row = self
+    row.endsInMenu = true
+    return row
   }
 
   /// The row with the line under its name on one line, smaller where it doesn't fit, then shortened in its middle: an

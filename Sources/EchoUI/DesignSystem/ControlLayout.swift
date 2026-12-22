@@ -12,11 +12,15 @@ enum ControlLayout {
   /// don't both fit, and the name would break inside a word, so there the control goes under the name where the two
   /// don't fit whole on one line, and a control wider than the row shrinks to it. At other sizes, and on the Mac,
   /// where text keeps its size, the control stays beside at its own width, and a long name wraps between its words.
+  /// A menu may go under at every size text grows to: it shows its choice, often longer than the row's name, and from
+  /// one step over the standard size the name beside it breaks inside a word, and three steps over is gone.
   ///
-  /// - Parameter textSize: The person's text size.
+  /// - Parameters:
+  ///   - textSize: The person's text size.
+  ///   - menu: Whether the control is a menu that shows its choice.
   /// - Returns: Whether it may.
-  static func controlMayGoUnder(at textSize: DynamicTypeSize) -> Bool {
-    growsWithText && textSize.isAccessibilitySize
+  static func controlMayGoUnder(at textSize: DynamicTypeSize, menu: Bool = false) -> Bool {
+    growsWithText && (menu || textSize.isAccessibilitySize)
   }
 
   static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
