@@ -33,6 +33,30 @@ struct PictureFramesTests {
     await picture.finish()
   }
 
+  @Test("a frame tells when its own capture came, not when it went or when one it took the place of came")
+  func tellsWhenItCame() async throws {
+    let (picture, attached) = try await streams.started(for: viewport)
+    var frames = attached
+    streams.hold(.encode)
+    streams.now.withLock { $0 = 14 }
+    await streams.capture(from: 1, late: 4)
+    let encode = await streams.waiting(.encode)
+    streams.now.withLock { $0 = 30 }
+    await streams.capture(from: 1, late: 9)
+    streams.now.withLock { $0 = 40 }
+    await streams.capture(from: 1, late: 2)
+    streams.now.withLock { $0 = 50 }
+    streams.letThrough(.encode)
+    encode?.open()
+    let first = await streams.next(of: picture, on: &frames)
+    let second = await streams.next(of: picture, on: &frames)
+    #expect(first?.notes.came == 14)
+    #expect(second?.capturedAt == 38)
+    #expect(second?.notes.came == 40)
+    #expect(second?.notes.encodeStarted == 50)
+    await picture.finish()
+  }
+
   @Test(
     "an encode still out as a new stream takes the running one's place goes nowhere, and neither does a capture that waited behind it"
   )

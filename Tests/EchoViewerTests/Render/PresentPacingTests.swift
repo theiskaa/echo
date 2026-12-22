@@ -89,6 +89,7 @@ struct PresentPacingTests {
   func learnsRefresh() {
     var pacing = PresentPacing<Int>()
     #expect(pacing.interval == PresentPacing<Int>.fastest)
+    #expect(pacing.learned == nil)
     let sixty: UInt64 = 16_666_667
     var landed: UInt64 = 0
     for step: UInt64 in 0..<4 {
@@ -97,6 +98,7 @@ struct PresentPacingTests {
       _ = pacing.presented(at: landed, landed: landed)
     }
     #expect(pacing.interval == sixty)
+    #expect(pacing.learned == sixty)
     // A pause between pictures teaches nothing.
     _ = pacing.presented(at: landed + 500 * Self.millisecond, landed: landed + 500 * Self.millisecond)
     #expect(pacing.interval == sixty)

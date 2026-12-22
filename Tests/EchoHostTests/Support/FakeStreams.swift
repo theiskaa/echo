@@ -186,8 +186,13 @@ final class FakeStreams: Sendable {
   }
 
   /// A new picture from a stream, the whole of it changed, delivered on the capture queue as ScreenCaptureKit does:
-  /// returns once the picture has dealt with it.
-  func capture(from stream: Int, width: Int = FakeStreams.side.width, height: Int = FakeStreams.side.height) async {
+  /// returns once the picture has dealt with it. It comes now, `late` after the screen showed it.
+  func capture(
+    from stream: Int,
+    width: Int = FakeStreams.side.width,
+    height: Int = FakeStreams.side.height,
+    late: UInt64 = 0
+  ) async {
     guard let open = opened.withLock({ $0.indices.contains(stream - 1) ? $0[stream - 1] : nil }) else {
       return
     }
@@ -198,10 +203,11 @@ final class FakeStreams: Sendable {
     }
     // Handed to the capture queue and never touched here again.
     nonisolated(unsafe) let picture = made
-    let at = now.withLock { $0 }
+    let came = now.withLock { $0 }
     await withCheckedContinuation { dealt in
       open.queue.async {
-        open.deliver(picture, at, ChangedArea(nil, width: width, height: height))
+        let changed = ChangedArea(nil, width: width, height: height)
+        open.deliver(Captured(picture: picture, at: came - late, came: came, changed: changed))
         dealt.resume()
       }
     }

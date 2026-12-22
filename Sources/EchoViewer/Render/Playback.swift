@@ -44,6 +44,13 @@ actor Playback {
     unsafe queue.asUnownedSerialExecutor()
   }
 
+  /// The shortest of the last gaps between two landings, in nanoseconds, as the pacing believes it: one refresh of the
+  /// display, or a multiple of it where the pictures came no oftener, as the shared Mac sends at most 60 a second. Nil
+  /// until a gap was learned, for good on a display whose gaps are all outside the pacing's range, as at 30 Hz.
+  var closest: UInt64? {
+    pacing.learned
+  }
+
   /// Draws into this sink from now on, such as a window's layer, and draws the newest picture into it.
   ///
   /// - Parameters:

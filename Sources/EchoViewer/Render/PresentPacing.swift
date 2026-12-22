@@ -27,6 +27,10 @@ struct PresentPacing<Picture> {
 
   /// One refresh of the display the pictures land on, as learned.
   private(set) var interval = fastest
+  /// ``interval`` once a landing has taught it, for the log; nil while it is only where it starts.
+  var learned: UInt64? {
+    recentGaps.isEmpty ? nil : interval
+  }
   private var lastLanded: UInt64?
   private var recentGaps: [UInt64] = []
   private var pending = false

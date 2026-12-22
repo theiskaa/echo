@@ -1,6 +1,8 @@
-/// What the picture knew as a frame went to the session, for the log of how it fared: when its encode began, the
-/// stream's size, and what the schedule believed of the link then. None of it goes on the wire.
+/// What the picture knew as a frame went to the session, for the log of how it fared: when its capture came and its
+/// encode began, the stream's size, and what the schedule believed of the link then. None of it goes on the wire.
 struct FrameNotes: Sendable {
+  /// When the capture queue took the capture it was made of, in host time (``Captured/came``).
+  var came: UInt64 = 0
   /// When its encode began, in host time.
   var encodeStarted: UInt64 = 0
   /// The stream's size in pixels.

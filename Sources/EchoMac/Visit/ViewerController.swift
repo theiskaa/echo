@@ -95,7 +95,11 @@ final class ViewerController {
         present: { asks.present() },
         download: { asks.download() },
         changed: { asks.changed() },
-        firstPicture: nil,
+        firstPicture: { picture in
+          if let line = picture.line {
+            Log.viewing.notice("\(line, privacy: .public)")
+          }
+        },
         soundOutput: .live
       ),
       clock: clock

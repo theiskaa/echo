@@ -190,12 +190,12 @@ extension ViewerSession {
   // session went can be read from either Mac's log afterwards; they are shown, and so published, only while the
   // overlay is on. While sound plays its counts are logged every few ticks, so a run that never stops cleanly still
   // leaves them. Whether the screen should stay awake is judged on the same tick, and published when it flips.
-  func publishStats() {
+  func publishStats(closest: UInt64?) {
     let summary = stats.summary(at: HostTime.now())
     if let summary, summary.framesPerSecond > 0 {
       Log.picture.notice("Shown: \(summary.logLine, privacy: .public)")
     }
-    if let line = measure.line(at: HostTime.now()) {
+    if let line = measure.line(at: HostTime.now(), closest: closest) {
       Log.picture.notice("Measured: \(line, privacy: .public)")
     }
     let heard = soundCounts
