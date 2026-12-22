@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The button that floats at the foot of the home's list at its trailing side. With a Mac it is a round button of the
-/// system's plain glass with scanning's symbol in blue, so the home's own blue buttons stay the first thing to see; on
+/// system's plain glass with scanning's symbol in ink, so the home's one blue button stays the first thing to see; on
 /// the home with no Mac, where it is the one thing to do, it grows into a capsule of the system's prominent glass that
 /// says what it does, "Scan Code" or "Add a Mac". VoiceOver reads it by its words, and a long press shows it larger. It
 /// grows with the person's text size as far as the bar's lockup does.
@@ -32,7 +32,8 @@ struct HomeAddButton: View {
       } label: {
         symbol
           .font(Typography.homeAdd)
-          .foregroundStyle(.tint)
+          // The colour itself, as a button's label draws the primary style in its tint.
+          .foregroundStyle(Color.primary)
           .frame(width: side, height: side)
           .contentShape(.circle)
       }

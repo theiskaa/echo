@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
-/// faded while it is away, its name and where it stands, a button at its top trailing corner that opens the Mac's
-/// menu, and one large button, Watch, that opens it. Where the Mac didn't answer, or isn't sharing, the card says what
-/// to check on it, a line each, and the button is Try Again; the one gives way to the other in place, the card's top
-/// staying where it is. The button is as wide as the card in a narrow card and as
-/// wide as its words in a wide one. Where text is at an accessibility size the words stand under the tile.
+/// faded while it is away, its name and where it stands, a quiet button at its top trailing corner that opens the Mac's
+/// menu, and one large button, Watch, that opens it, the home's one blue button. Where the Mac didn't answer, or isn't
+/// sharing, the card says what to check on it, a line each, and the button is Try Again; the one gives way to the other
+/// in place, the card's top staying where it is. The button is as wide as the card in a narrow card and as wide as its
+/// words in a wide one. Where text is at an accessibility size the words stand under the tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
   /// The Mac's menu: Rename…, Details and Forget.
@@ -25,7 +25,8 @@ struct LastMacCard<Actions: View>: View {
         Menu(content: menu) {
           Image(systemName: "ellipsis")
             .font(Typography.headline)
-            .foregroundStyle(.primary)
+            // The colour itself, as a menu's label draws the primary style in its tint.
+            .foregroundStyle(Color.primary)
             .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
             .background(Colors.fill, in: .circle)
             .contentShape(.circle)

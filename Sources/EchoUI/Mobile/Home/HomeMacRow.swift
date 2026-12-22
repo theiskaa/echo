@@ -3,9 +3,9 @@ import SwiftUI
 /// A Mac's row on the home on iOS: one button, a tap on which opens the Mac, tries it again, pairs it or shows its
 /// page, the same at any width; its icon on a tile, faded for a Mac away, its name, and where it stands in one line
 /// that keeps to its first half where the row is narrow (``HomeLine``). At its end a paired Mac has the info button, a
-/// button of its own that shows the Mac's page; a Mac found nearby has "Pair" in blue, a sign, not a second button; and
-/// a Mac being opened a spinner, in the info button's place, so the one gives way to the other there and the words
-/// stay where they are. Beside the page it is drawn chosen while its page shows. Where text is at an
+/// quiet button of its own that shows the Mac's page; a Mac found nearby has "Pair" in blue, a sign, not a second
+/// button; and a Mac being opened a spinner, in the info button's place, so the one gives way to the other there and
+/// the words stay where they are. Beside the page it is drawn chosen while its page shows. Where text is at an
 /// accessibility size the words stand under the tile, the tile grows with the text, and the word for pairing goes under
 /// them where the two don't fit side by side.
 struct HomeMacRow: View {
@@ -36,6 +36,8 @@ struct HomeMacRow: View {
         Button(action: info) {
           Image(systemName: "info.circle")
             .font(Typography.rowInfo)
+            // The colour itself, as a button's label draws the secondary style in its tint.
+            .foregroundStyle(Color.secondary)
             .frame(width: infoSide, height: infoSide)
             .contentShape(.rect)
         }
