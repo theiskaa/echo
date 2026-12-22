@@ -57,7 +57,7 @@ struct StatsTests {
       let glass = index.isMultiple(of: 20) ? 900 * millisecond : 40 * millisecond
       stats.add(try Self.timing(presentedAt: at, glass: glass))
     }
-    let latest = stats.summary(at: start + 3_950 * millisecond)
+    let latest = stats.summary(at: start + 3_950 * millisecond, arrived: 0)
     let summary = try #require(latest)
     #expect(summary.framesPerSecond == 10)
     #expect(summary.glass == .milliseconds(40))
@@ -76,7 +76,7 @@ struct StatsTests {
       let at = start + UInt64(index) * 10 * millisecond
       stats.add(try Self.timing(presentedAt: at, glass: UInt64(value) * millisecond))
     }
-    let summary = stats.summary(at: start + UInt64(sample.values.count) * 10 * millisecond)
+    let summary = stats.summary(at: start + UInt64(sample.values.count) * 10 * millisecond, arrived: 0)
     #expect(summary?.glass == sample.upper.map { .milliseconds($0.p50) })
     #expect(summary?.glassSlowest == sample.upper.map { .milliseconds($0.p95) })
     #expect(summary?.network == sample.upper.map { .milliseconds($0.p50) })
@@ -87,16 +87,45 @@ struct StatsTests {
     var stats = Stats()
     stats.add(try Self.timing(presentedAt: 2_000 * millisecond, glass: 40 * millisecond))
     stats.add(try Self.timing(presentedAt: 2_400 * millisecond, glass: 400 * millisecond, sharpening: true))
-    let latest = stats.summary(at: 2_500 * millisecond)
+    let latest = stats.summary(at: 2_500 * millisecond, arrived: 0)
     let summary = try #require(latest)
     #expect(summary.glassSlowest == .milliseconds(40))
     #expect(summary.framesPerSecond == 2)
   }
 
+  @Test("data a second counts every frame that arrived in that second, drawn or not")
+  func data() throws {
+    var stats = Stats()
+    let start: UInt64 = 10_000 * millisecond
+    stats.begin(at: start, arrived: 500)
+    // Three frames of 1,000 bytes arrive, and one of them is drawn.
+    stats.add(try Self.timing(presentedAt: start + 500 * millisecond, glass: 40 * millisecond))
+    let first = stats.summary(at: start + 1_000 * millisecond, arrived: 3_500)
+    #expect(first?.bytesPerSecond == 3_000)
+    // Two more by a summary two seconds later, then none.
+    stats.add(try Self.timing(presentedAt: start + 1_010 * millisecond, glass: 40 * millisecond))
+    let late = stats.summary(at: start + 3_000 * millisecond, arrived: 5_500)
+    #expect(late?.bytesPerSecond == 1_000)
+    let still = stats.summary(at: start + 4_000 * millisecond, arrived: 5_500)
+    #expect(still?.bytesPerSecond == 0)
+  }
+
+  @Test("data that arrived while nothing was drawn isn't counted in the first second something is drawn again")
+  func dataUndrawn() throws {
+    var stats = Stats()
+    let start: UInt64 = 10_000 * millisecond
+    stats.begin(at: start, arrived: 0)
+    let undrawn = stats.summary(at: start + 9_000 * millisecond, arrived: 90_000)
+    #expect(undrawn == nil)
+    stats.add(try Self.timing(presentedAt: start + 9_500 * millisecond, glass: 40 * millisecond))
+    let drawn = stats.summary(at: start + 10_000 * millisecond, arrived: 91_000)
+    #expect(drawn?.bytesPerSecond == 1_000)
+  }
+
   @Test("before any frame there is no summary, rather than zeros that look like results")
   func empty() {
     var stats = Stats()
-    let summary = stats.summary(at: 1)
+    let summary = stats.summary(at: 1, arrived: 0)
     #expect(summary == nil)
   }
 

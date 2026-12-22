@@ -50,6 +50,8 @@ public actor ViewerSession {
   let playback: Playback
   // Every frame that arrived since the session was made, which the silence watch reads.
   let framesArrived = Atomic<Int>(0)
+  // The bytes of those frames, drawn or not, which the stats read each second.
+  nonisolated let bytesArrived = Atomic<Int>(0)
   // What each run's frames went through here, logged a second at a time beside the shared Mac's of the same run.
   let measure = ViewerMeasure()
   let outbox: InputOutbox

@@ -2,8 +2,6 @@
 struct FrameTiming: Equatable {
   /// When it reached the screen here.
   let presentedAt: UInt64
-  /// Its size on the wire.
-  let bytes: Int
   /// The quantizer it was encoded at.
   let qp: UInt8
   /// Whether it was a sharpening step.
@@ -30,7 +28,6 @@ struct FrameTiming: Equatable {
     let captured = Int64(bitPattern: frame.capturedAt) &- offset
     let encoded = Int64(bitPattern: frame.encodedAt) &- offset
     presentedAt = presented
-    bytes = frame.bytes
     qp = frame.qp
     sharpening = frame.sharpening
     encode = Self.span(Int64(bitPattern: frame.capturedAt), Int64(bitPattern: frame.encodedAt))
