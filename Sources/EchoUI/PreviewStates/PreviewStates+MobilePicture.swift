@@ -84,8 +84,22 @@
     /// The line at the picture's foot after ⌘Tab went to this device.
     static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
 
-    /// Studio's picture paused by a reconnect that has lasted: dimmed, under Reconnecting and what to check.
-    static let mobilePaused = MobilePictureState(shape: displayShape, chrome: stillReconnecting)
+    /// Studio's picture paused by a reconnect that has lasted: faded, the pad saying which Mac is looked for and what
+    /// to check, or without a pad dimmed, under Reconnecting.
+    static let mobilePaused: MobilePictureState = {
+      var picture = MobilePictureState(shape: displayShape, chrome: stillReconnecting)
+      picture.search = padSearch(lasts: true)
+      return picture
+    }()
+
+    /// What the pad says while Studio is looked for, once that has lasted or before.
+    static func padSearch(lasts: Bool) -> PadSearchState {
+      PadSearchState(
+        title: "Looking for Studio",
+        detail: "Make sure it's awake and online. Echo keeps trying for 2 minutes.",
+        showsDetail: lasts
+      )
+    }
 
     /// A picture in each shape a room may have to fit, and one before the Mac says its display.
     static let mobilePictures = [

@@ -22,7 +22,9 @@ struct PadCardsTests {
       $0.chrome.padStats = PreviewStates.padStats
       $0.chrome.transfer = PreviewStates.sendingOne
     }
-    #expect(PadCards.on(pad(390), state: full, at: .large) == PadCards(stats: true, notes: true, files: true))
+    #expect(
+      PadCards.on(pad(390), state: full, at: .large) == PadCards(stats: true, notes: true, files: true, search: true)
+    )
   }
 
   @Test("no card stands on a pad that isn't there, isn't the trackpad's or holds the lesson")
@@ -31,6 +33,27 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(390), state: picture { $0.trackpadRoom = false }, at: .large) == PadCards())
     let lesson = picture { $0.lesson = PreviewStates.trackpadLessons[0] }
     #expect(PadCards.on(pad(390), state: lesson, at: .large) == PadCards())
+  }
+
+  @Test("the pad says a Mac is looked for only where the cards on it leave the words their room")
+  func searchGivesWay() {
+    let least = PadSearchLayout.leastPad
+    #expect(PadCards.on(pad(least), state: picture(), at: .large).search)
+    #expect(!PadCards.on(pad(least - 1), state: picture(), at: .large).search)
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    let room = PadStatsLayout.room(brief: true)
+    #expect(PadCards.on(pad(least + room), state: stats, at: .large).search)
+    #expect(!PadCards.on(pad(least + room - 1), state: stats, at: .large).search)
+    // A pause leaves the stats as they stood: control comes back with the picture.
+    let paused = picture {
+      $0.chrome.padStats = PreviewStates.padStats
+      $0.chrome.mode = .watching
+      $0.chrome.controlReturns = true
+    }
+    #expect(PadCards.on(pad(least + room), state: paused, at: .large).search)
+    #expect(
+      !PadCards.on(pad(least), state: picture { $0.lesson = PreviewStates.trackpadLessons[0] }, at: .large).search
+    )
   }
 
   @Test("the notes leave the pad where the stats and the files card there leave a finger no room under them")

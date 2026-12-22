@@ -66,8 +66,8 @@ struct KeyRow<Strip: View>: View {
   // taller than the room `above` the row leaves it under the window's bar. Its mode is told as it changes.
   private func row(_ layout: KeyRowFit.Layout, width: CGFloat, above: CGFloat) -> some View {
     cards(layout)
+      // Each key fades by its ink: in the row's container of glass the cards' own opacity doesn't show.
       .disabled(!state.isEnabled)
-      .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
       .overlay(alignment: .top) {
         // On nothing as tall, so they stand above the row whatever their own height, and add none to the row's.
         Color.clear

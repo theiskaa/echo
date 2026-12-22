@@ -824,6 +824,24 @@ struct MobilePresenterTests {
     #expect(!live.dimmed)
   }
 
+  @Test("the pad says which Mac is looked for once a pause has lasted, and what to check once it goes on")
+  func pausedPadSearches() throws {
+    func search(_ phase: VisitPhase, shown: Bool) throws -> PadSearchState? {
+      let visit = visit(phase, reconnectingShown: shown)
+      return try #require(state([studio], chosen: chosen, visit: visit).picture).search
+    }
+    #expect(try search(.connected(watching), shown: true) == nil)
+    #expect(try search(.reconnecting(watching), shown: false) == nil)
+    let lasting = try #require(try search(.reconnecting(watching), shown: true))
+    #expect(lasting.title == "Looking for Studio")
+    #expect(!lasting.showsDetail)
+    var still = visit(.reconnecting(watching), reconnectingShown: true)
+    still.chrome.reconnectingDetail = "Still trying"
+    let going = try #require(state([studio], chosen: chosen, visit: still).picture)
+    #expect(going.search?.showsDetail == true)
+    #expect(going.search?.detail == MobileWords.keepsTrying)
+  }
+
   @Test("the list of Macs is away while a picture shows and beside the page while none does")
   func pictureHasTheWindow() {
     #expect(state([studio], chosen: chosen, visit: visit(.connected(watching))).columns == .page)

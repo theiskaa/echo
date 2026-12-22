@@ -389,6 +389,18 @@ enum MobileWords {
     )
   }
 
+  static func lookingFor(_ name: String) -> String {
+    String(
+      localized: "Looking for \(name)",
+      comment: "Picture: the words in the trackpad's middle while the link to the Mac is tried again; the name is its"
+    )
+  }
+
+  static let keepsTrying = String(
+    localized: "Make sure it's awake and online. Echo keeps trying for 2 minutes.",
+    comment: "Picture: under Looking for a Mac, once it has lasted: what to check there"
+  )
+
   static let touchesStay = String(
     localized: "Your touches stay here",
     comment:

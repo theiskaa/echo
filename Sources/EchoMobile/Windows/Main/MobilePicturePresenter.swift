@@ -39,6 +39,7 @@ enum MobilePicturePresenter {
     picture.zoomedPad = fit ? nil : facts.zoomedPad
     picture.zoomMoves = facts.zoomMoves
     picture.watching = watching
+    picture.search = search(chrome)
     picture.rowCards = preferences.rowCards
     return picture
   }
@@ -53,6 +54,18 @@ enum MobilePicturePresenter {
       return ViewerWords.tookControl(visit.chrome.name, for: reason)
     }
     return practising ? MobileWords.lessonNote(visit.chrome.name) : nil
+  }
+
+  // What the pad says once a pause has lasted, and what to check once it goes on.
+  private static func search(_ chrome: ViewerChromeState) -> PadSearchState? {
+    guard chrome.reconnecting != nil else {
+      return nil
+    }
+    return PadSearchState(
+      title: MobileWords.lookingFor(chrome.name),
+      detail: MobileWords.keepsTrying,
+      showsDetail: chrome.reconnectingDetail != nil
+    )
   }
 
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture

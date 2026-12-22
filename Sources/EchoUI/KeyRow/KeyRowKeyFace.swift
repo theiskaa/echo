@@ -29,6 +29,7 @@ struct KeyRowKeyFace: View {
   @State private var waitPressed = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
+  @Environment(\.isEnabled) private var isEnabled
   @Environment(\.keyInk) private var keyInk
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.keyRowSlideFeed) private var device
@@ -128,7 +129,7 @@ struct KeyRowKeyFace: View {
       KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
         .offset(y: ink.offset - lift)
         // Quiet by its ink: on the row's glass the face's own opacity doesn't show.
-        .foregroundStyle(quietInk)
+        .foregroundStyle(faceInk)
       Capsule()
         .fill(Colors.onAccent)
         .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)
@@ -137,9 +138,9 @@ struct KeyRowKeyFace: View {
     }
   }
 
-  // A quiet face's ink, faded; any other's, as the fill sets it.
-  private var quietInk: AnyShapeStyle {
-    cap.quiet ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet)) : AnyShapeStyle(.foreground)
+  // A quiet face's ink, faded, as every key's is while the row sends nothing; any other's, as the fill sets it.
+  private var faceInk: AnyShapeStyle {
+    cap.quiet || !isEnabled ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet)) : AnyShapeStyle(.foreground)
   }
 
   // The most a word takes across: the key's circle inside its inset.

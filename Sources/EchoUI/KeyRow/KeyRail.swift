@@ -42,7 +42,6 @@ struct KeyRail: View {
     }
     .coordinateSpace(KeyRowLayout.rowSpace)
     .disabled(!state.isEnabled)
-    .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .modifier(KeyRowPopupLayer())
@@ -50,6 +49,7 @@ struct KeyRail: View {
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
+    .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
   }
 
   // The keys' card, its lines as `fit` stands them, and the tools' card under it.
@@ -89,6 +89,7 @@ struct KeyRail: View {
       }
       .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) {
         beside
+          .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
       }
       if !cards.tools.isEmpty {
         card(cards.tools)

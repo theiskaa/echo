@@ -40,6 +40,9 @@ public struct MobilePictureState: Equatable, Sendable {
   /// What the pad says while the drag lock holds its button down with no finger: "Dragging · Tap to drop"; nil
   /// otherwise.
   public var padNote: String?
+  /// What the pad says while the link is tried again, once the pause has lasted; nil otherwise. Where no pad has room
+  /// for it the chip over the picture says so instead.
+  public var search: PadSearchState?
   /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage
   /// keeps a short zoomed picture at the room's top; nil at Fit.
   public var shownHeight: CGFloat?
