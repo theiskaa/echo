@@ -1,5 +1,8 @@
-import EchoViewer
 import Foundation
+
+#if DEBUG
+  import EchoViewer
+#endif
 
 /// The viewer's words for the speaker at the picture's top right. `name` is the other Mac's name.
 extension ViewerWords {
@@ -93,18 +96,20 @@ extension ViewerWords {
     )
   }
 
-  static let soundQueue = String(
-    localized: "Sound queue",
-    comment: "Stats, debug builds: what waits to play of the other Mac's sound"
-  )
-
-  static func soundCounts(_ counts: SoundCounts) -> String {
-    let (waiting, target, dry) = (counts.waiting, counts.target, counts.underruns)
-    let (cut, dropped, filled) = (counts.trimmed, counts.dropped, counts.concealed)
-    return String(
-      localized: "\(waiting)/\(target) ms · \(dry) dry · \(cut) ms cut · \(dropped) dropped · \(filled) ms filled",
-      comment:
-        "Stats, debug builds: sound waiting of its aim, times it ran dry, sound cut, packets dropped, gaps filled"
+  #if DEBUG
+    static let soundQueue = String(
+      localized: "Sound queue",
+      comment: "Stats, debug builds: what waits to play of the other Mac's sound"
     )
-  }
+
+    static func soundCounts(_ counts: SoundCounts) -> String {
+      let (waiting, target, dry) = (counts.waiting, counts.target, counts.underruns)
+      let (cut, dropped, filled) = (counts.trimmed, counts.dropped, counts.concealed)
+      return String(
+        localized: "\(waiting)/\(target) ms · \(dry) dry · \(cut) ms cut · \(dropped) dropped · \(filled) ms filled",
+        comment:
+          "Stats, debug builds: sound waiting of its aim, times it ran dry, sound cut, packets dropped, gaps filled"
+      )
+    }
+  #endif
 }
