@@ -61,7 +61,7 @@ enum SetupPresenter {
       unlockTitle: SetupWords.unlock,
       unlockSymbol: "lock.open",
       unlockDetail: SetupWords.unlockDetail,
-      pairCode: SettingsPresenter.pairCodeRow,
+      pairCode: SettingsPresenter.pairCodeRow(isEnabled: true),
       status: left.isEmpty ? SetupWords.ready : SetupWords.left(left),
       later: left.isEmpty ? nil : SetupWords.later,
       done: SetupWords.done

@@ -85,6 +85,13 @@ struct Sidebar: View {
       if state.isLooking {
         LookingRow(title: state.lookingTitle)
       }
+      if let none = state.noneYet {
+        Text(none)
+          .font(Typography.small)
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, MainLayout.rowInset)
+          .padding(.top, MainLayout.headingInset.top)
+      }
       ForEach(state.macs) { row($0) }
       if !state.nearby.isEmpty {
         heading(state.nearbyHeading)

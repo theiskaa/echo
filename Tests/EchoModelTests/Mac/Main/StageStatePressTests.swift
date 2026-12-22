@@ -2,7 +2,7 @@ import EchoModel
 import Testing
 
 struct StageStatePressTests {
-  private func page(canOpen: Bool = true, look: MacPageLookState? = nil) -> StageState {
+  private func page(canOpen: Bool = true, look: LookAgainState? = nil) -> StageState {
     .mac(
       MacPageState(
         id: "studio",
@@ -20,12 +20,18 @@ struct StageStatePressTests {
     )
   }
 
-  @Test("a page's press does what its button does, and nothing while that can't be pressed or no Mac's page shows")
+  @Test("a page's press does what its button does, and nothing while that can't be pressed or there is none")
   func press() {
+    let look = LookAgainState(title: "Look Again", isLooking: false)
+    let looking = LookAgainState(title: "Looking…", isLooking: true)
+    let pair = { (look: LookAgainState?) in StageState.pair(PairPageState(title: "", line: "", look: look)).press }
     #expect(page().press == .open(id: "studio"))
     #expect(page(canOpen: false).press == nil)
-    #expect(page(canOpen: false, look: MacPageLookState(title: "Look Again", isLooking: false)).press == .lookAgain)
-    #expect(page(canOpen: false, look: MacPageLookState(title: "Looking…", isLooking: true)).press == nil)
+    #expect(page(canOpen: false, look: look).press == .lookAgain)
+    #expect(page(canOpen: false, look: looking).press == nil)
+    #expect(pair(look) == .lookAgain)
+    #expect(pair(looking) == nil)
+    #expect(pair(nil) == nil)
     #expect(StageState.picture.press == nil)
   }
 

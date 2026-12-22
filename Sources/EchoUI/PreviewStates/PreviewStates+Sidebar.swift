@@ -166,7 +166,10 @@
       state.isLooking = true
     }
 
-    static let sidebarNoMacs = variant(sidebarLooking) { $0.isLooking = false }
+    static let sidebarNoMacs = variant(sidebarLooking) { state in
+      state.isLooking = false
+      state.noneYet = "None yet"
+    }
 
     static let sidebarInUse = variant(sidebarHome) { $0.thisMac = thisMacUsed }
 

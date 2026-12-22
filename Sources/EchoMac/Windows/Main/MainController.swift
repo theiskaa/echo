@@ -80,6 +80,7 @@ final class MainController {
     let facts = MainFacts(
       panel: echo.panel(looks: looks, macs: listed),
       macs: listed,
+      macsKnown: echo.macsKnown,
       pages: PageFacts(here: .mac, directory: echo.directory, listed: listed, lastOpened: preferences.lastOpened),
       name: looks.thisDevice.shownName(own: echo.ownName),
       icon: looks.thisDevice.shownIcon(own: echo.ownName),
@@ -132,6 +133,12 @@ final class MainController {
     case .panel(let event):
       keepLook()
       router.handle(event)
+    case .showCode:
+      keepLook()
+      if !echo.sharing {
+        router.handle(.share(true))
+      }
+      router.handle(.pairCode)
     case .press(let row):
       if let press = state.press(row: row) {
         send(press)

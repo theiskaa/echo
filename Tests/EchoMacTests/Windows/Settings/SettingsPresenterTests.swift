@@ -81,10 +81,15 @@ struct SettingsPresenterTests {
     )
   }
 
-  @Test("while an install hands sharing over, Settings' switch can't be changed and says Echo is updating")
+  @Test(
+    "while an install hands sharing over, Settings' switch can't be changed and says Echo is updating, nor a code asked"
+  )
   func handingOver() {
     #expect(sharing().share.isEnabled)
-    let share = sharing(handingOver: true).share
+    #expect(sharing().pairCode?.isEnabled == true)
+    let page = sharing(handingOver: true)
+    #expect(page.pairCode?.isEnabled == false)
+    let share = page.share
     #expect(!share.isEnabled)
     #expect(share.isOn)
     #expect(share.detail == UpdateWords.reopening)

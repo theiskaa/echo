@@ -31,8 +31,8 @@ final class EchoController {
   var directory: MacDirectory {
     search.directory
   }
-  /// Whether the last read of the paired Macs could say which they are.
-  var macsKnown = false
+  /// Whether the last read of the paired Macs could say which they are; nil until the first, moments into a launch.
+  var macsKnown: Bool?
   /// What went wrong last, until the person acts again.
   private(set) var failure: Problem?
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until

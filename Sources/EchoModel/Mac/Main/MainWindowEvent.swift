@@ -5,6 +5,9 @@ public enum MainWindowEvent: Equatable, Sendable {
   /// What the menu bar panel does, from the sidebar: sharing on or off, Stop, a callout's button, Settings or Setup;
   /// and a callout's that only the sidebar has, which turns on a permission or reopens Echo.
   case panel(PanelEvent)
+  /// Show Code on the pair page: shows the code an iPhone or iPad scans to pair, turning sharing on first where it is
+  /// off, as its row says.
+  case showCode
   /// A double-click on this Mac's row, or Pair at its end: presses the button that opens it, which the click before
   /// it brought up.
   case press(row: String)

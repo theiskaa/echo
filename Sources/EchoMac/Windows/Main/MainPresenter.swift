@@ -37,6 +37,7 @@ enum MainPresenter {
         selected: card.selected,
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,
+        noneYet: rows.own.isEmpty && facts.macsKnown == true && !facts.looking ? MainWords.noneYet : nil,
         pair: MainWords.pair,
         canPair: SwitchChoice.of(.add, isVisited: false, visit: facts.visit) != .stay,
         pairMac: MainWords.pairMac,
@@ -82,10 +83,11 @@ enum MainPresenter {
     let visitRow = visit?.row(in: facts.macs)
     let macs = apart(facts.macs, facts)
     // The Mac visited stays chosen while its picture has the card, until it is left, and else while it is the choice,
-    // also when no row lists it, as once Pair Again forgot its key. With no row chosen, the sidebar's first is.
+    // also when no row lists it, as once Pair Again forgot its key. With no row chosen, the first of their own is: one
+    // only found nearby waits on the pair page until it is chosen.
     let isVisits = visit.map { $0.onStage || session.chosen == .mac(choiceID: $0.choiceID) } ?? false
-    let selected =
-      isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: macs.own + macs.nearby)
+    let choices = macs.own + macs.nearby.filter { session.chosen == .mac(choiceID: $0.choiceID) }
+    let selected = isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: choices)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
     let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
     // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.

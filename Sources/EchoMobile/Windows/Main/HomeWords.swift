@@ -60,10 +60,6 @@ enum HomeWords {
     localized: "Tailscale is on, here too, if you're away",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it and here"
   )
-  static let firstMac = String(
-    localized: "Add your first Mac",
-    comment: "Home: its title while this device knows no Mac"
-  )
   static let turnOnSharing = AttributedString(
     localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(SettingLabelWords.shareThisMac)**.",
     comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"

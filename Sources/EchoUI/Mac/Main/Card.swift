@@ -110,7 +110,7 @@ struct Card<Picture: View>: View {
       ViewerMessageView(message: message, ground: messageGround) { sendMain(.viewer($0)) }
         .darkOnStage(state.isOnStage)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .picture:
+    case .reading, .picture:
       EmptyView()
     }
   }

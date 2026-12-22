@@ -386,7 +386,7 @@ enum MobilePresenter {
       return (header, .message(page))
     case .picture:
       return (header, .picture)
-    case .mac, .pair:
+    case .reading, .mac, .pair:
       return (header, nil)
     }
   }

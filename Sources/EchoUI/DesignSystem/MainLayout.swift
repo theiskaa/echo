@@ -56,10 +56,12 @@ public enum MainLayout {
   public static let typingCaret = CGSize(width: 2, height: 20)
   /// A page's widest line, and how far above the middle it stands.
   static let pageWidth: CGFloat = 420
-  /// The pair page's width: the card and the list of Macs under it.
-  static let pairPageWidth: CGFloat = 460
-  /// The height of the line under the pair card while no Mac is nearby, the same in each of its states.
-  static let noteSlot: CGFloat = 28
+  /// The pair page's width with its inset, which its groups fill; its Macs' size; its line's width, which breaks it in
+  /// two like halves; and the gap between its parts.
+  static let pairPageWidth: CGFloat = 464
+  static let pairDevice: CGFloat = 68
+  static let pairLineWidth: CGFloat = 280
+  static let pairPartGap: CGFloat = 40
   static let pageLift: CGFloat = Platform.pick(mac: 80, mobile: 114)
   static let pageGap = Spacing.m
   /// A Mac drawn on its page, and the badge on its corner. On iOS the Mac stands on a tile, as on the home's rows and

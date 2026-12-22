@@ -62,8 +62,9 @@
       )
     }
 
-    static let lookAgain = MacPageLookState(title: "Look Again", isLooking: false)
-    static let lookingAgain = MacPageLookState(title: "Looking…", isLooking: true)
+    static let lookAgain = LookAgainState(title: "Look Again", isLooking: false)
+    static let lookAgainMain = variant(lookAgain) { $0.isMain = true }
+    static let lookingAgain = LookAgainState(title: "Looking…", isLooking: true)
 
     static let offlinePage = MacPageState(
       id: "air",

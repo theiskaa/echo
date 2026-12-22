@@ -28,6 +28,7 @@ struct SharingPage: View {
           FormRow(symbol: pair.symbol, title: pair.title, detail: pair.detail) {
             Button(pair.show) { send(.showPairCode) }
               .buttonStyle(.capsule(.quiet, .small))
+              .disabled(!pair.isEnabled)
           }
         }
         SwitchRow(row: state.openAtLogin) { send(.openAtLogin($0)) }

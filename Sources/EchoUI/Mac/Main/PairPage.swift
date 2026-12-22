@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The card's page for the sidebar's plus, and for no Mac listed yet: this Mac's card for an iPhone or iPad, and the
-/// Macs found nearby under it. A page taller than the card, as in the smallest window, scrolls rather than being cut
-/// off.
+/// The card's page for the sidebar's plus, and for no Mac listed yet: two Macs drawn large, what to do on the other one
+/// and Look Again; under them the Macs found nearby, each with Pair; and last, smaller, sharing this Mac and pairing an
+/// iPhone or iPad. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
 struct PairPage: View {
   let page: PairPageState
   let send: (MainWindowEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     ViewThatFits(in: .vertical) {
@@ -14,16 +15,51 @@ struct PairPage: View {
         content
       }
     }
+    // Macs come in under Look Again as they are found, and it gives way to Pair, in one soft step.
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.nearby)
   }
 
   private var content: some View {
-    VStack(spacing: Spacing.xxxl) {
-      PairCardView(card: page.card, send: send)
-      NearbyMacsView(nearby: page.nearby, send: send)
+    VStack(spacing: MainLayout.pairPartGap) {
+      add
+      if let nearby = page.nearby {
+        NearbyMacsView(nearby: nearby, send: send)
+          .transition(.opacity)
+      }
+      if let also = page.also {
+        PairAlsoView(also: also, send: send)
+      }
     }
-    .padding(Spacing.xxl)
+    .padding(Spacing.xxxl)
     .frame(maxWidth: MainLayout.pairPageWidth)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private var add: some View {
+    VStack(spacing: Spacing.xl) {
+      HStack(alignment: .lastTextBaseline, spacing: Spacing.xxl) {
+        Image(systemName: "laptopcomputer")
+        Image(systemName: "desktopcomputer")
+      }
+      .font(.system(size: MainLayout.pairDevice, weight: .thin))
+      .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
+      VStack(spacing: Spacing.s) {
+        Text(page.title)
+          .font(Typography.introTitle)
+          .accessibilityAddTraits(.isHeader)
+        Text(page.line)
+          .font(Typography.body)
+          .lineSpacing(Typography.bodyLeading)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: MainLayout.pairLineWidth)
+      }
+      if let look = page.look {
+        LookAgainButton(look: look) { send(.main(.lookAgain)) }
+      }
+    }
+    .multilineTextAlignment(.center)
   }
 }
 

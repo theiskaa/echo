@@ -31,7 +31,7 @@ enum MainKeys {
   static func event(keyCode: UInt16, on state: MainState) -> MainWindowEvent? {
     switch state.stage {
     case .mac, .pair: state.prompt == nil ? page(keyCode, state) : nil
-    case .connecting, .message, .picture: nil
+    case .reading, .connecting, .message, .picture: nil
     }
   }
 

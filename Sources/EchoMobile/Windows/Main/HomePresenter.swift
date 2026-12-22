@@ -134,7 +134,7 @@ enum HomePresenter {
   private static func empty(here: Here, camera: CameraAccess?, found: Bool) -> HomeEmptyState {
     let canScan = scans(camera)
     return HomeEmptyState(
-      title: HomeWords.firstMac,
+      title: MacWords.addFirstMac,
       detail: HomeWords.firstMacDetail(here),
       stepsHeading: found ? HomeWords.notHere : nil,
       steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],

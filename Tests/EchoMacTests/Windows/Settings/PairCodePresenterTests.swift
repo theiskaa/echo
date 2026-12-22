@@ -160,9 +160,8 @@ struct PairCodePresenterTests {
     )
   }
 
-  @Test("Sharing has the row that shows the code, and Settings draws the sheet while it is up and as it goes away")
+  @Test("Settings draws the sheet that shows the code while it is up and as it goes away")
   func inSettings() {
-    #expect(SettingsPresenter.pairCodeRow.show == PairCodeWords.showCode)
     #expect(settings(nil).pairCode == nil)
     #expect(!settings(nil).showsPairCode)
     #expect(settings(showing()).showsPairCode)

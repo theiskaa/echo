@@ -46,7 +46,7 @@
 
     static let mainNoMacs = variant(mainHome) { state in
       state.sidebar = sidebarNoMacs
-      state.stage = .pair(pairPageNoneSharingOff)
+      state.stage = .pair(pairPageFirst)
     }
 
     /// The plus chosen, with two Macs nearby.

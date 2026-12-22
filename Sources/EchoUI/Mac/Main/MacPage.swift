@@ -78,7 +78,7 @@ struct MacPage: View {
   // Open, with the key that presses it, or Look Again in its place.
   @ViewBuilder private var button: some View {
     if let look = page.look {
-      MacPageLook(look: look) { send(.lookAgain) }
+      LookAgainButton(look: look) { send(.lookAgain) }
     } else {
       Button {
         send(.open(id: page.id))

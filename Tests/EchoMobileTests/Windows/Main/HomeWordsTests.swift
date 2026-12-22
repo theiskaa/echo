@@ -46,7 +46,7 @@ struct HomeWordsTests {
   @Test("no sentence a phone shows says sidebar")
   func noSidebar() {
     let sentences = [
-      HomeWords.title, HomeWords.openNow, HomeWords.otherMacs, HomeWords.details, HomeWords.firstMac,
+      HomeWords.title, HomeWords.openNow, HomeWords.otherMacs, HomeWords.details, MacWords.addFirstMac,
       HomeWords.firstMacDetail(.iPhone), HomeWords.otherWays, HomeWords.showsDetails, HomeWords.showsWhereItStands,
     ]
     for sentence in sentences {

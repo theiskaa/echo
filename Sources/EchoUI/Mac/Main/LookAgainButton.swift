@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Look Again in Open's place on the page of a Mac that can't be opened now, with a spinner while a look is under way.
-struct MacPageLook: View {
-  let look: MacPageLookState
+/// Look Again on a page, in the accent where it is the page's one thing to do, with a spinner in its symbol's place
+/// while a look is under way.
+struct LookAgainButton: View {
+  let look: LookAgainState
   let press: () -> Void
 
   var body: some View {
@@ -18,17 +19,18 @@ struct MacPageLook: View {
         Text(look.title)
       }
     }
-    .buttonStyle(.capsule(.secondary, .page))
+    .buttonStyle(.capsule(look.isMain ? .primary : .secondary, .page))
     .disabled(look.isLooking)
   }
 }
 
 #if DEBUG
-  #Preview("At rest and looking, light and dark") {
+  #Preview("At rest, as the one thing to do, and looking, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.m) {
-        MacPageLook(look: PreviewStates.lookAgain) {}
-        MacPageLook(look: PreviewStates.lookingAgain) {}
+        LookAgainButton(look: PreviewStates.lookAgain) {}
+        LookAgainButton(look: PreviewStates.lookAgainMain) {}
+        LookAgainButton(look: PreviewStates.lookingAgain) {}
       }
       .padding()
       .background(Colors.card)

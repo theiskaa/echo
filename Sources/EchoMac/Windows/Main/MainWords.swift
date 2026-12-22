@@ -38,13 +38,30 @@ enum MainWords {
     localized: "Others can't click or type.",
     comment: "Main window, under Accessibility is off"
   )
-  static let noMacsLine = String(
-    localized: "To pair another Mac, turn on \(SettingLabelWords.shareThisMac) on it.",
-    comment: "Main window, pair page: under the card while no Mac that isn't paired was found"
+  static let addMacLine = String(
+    localized:
+      "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). Then click \(MacWords.lookAgain).",
+    comment: "Main window, pair page: under its title, how another Mac shows up; the button Look Again is under it"
   )
-  static let noKeyLine = String(
-    localized: "Echo can't look for Macs without this Mac's key.",
-    comment: "Main window, pair page: under the card while this Mac has no key to look with"
+  static let cantLook = String(
+    localized: "Echo can't look for Macs",
+    comment: "Main window, pair page: its title while this Mac's key can't be read; under it, what to do"
+  )
+  static let youCanAlso = String(
+    localized: "You can also",
+    comment: "Main window, pair page: heading over sharing this Mac and pairing an iPhone or iPad"
+  )
+  static let shareDetail = String(
+    localized: "So your other devices can open it.",
+    comment: "Main window, pair page: under the switch Share this Mac"
+  )
+  static let sharesThenCode = String(
+    localized: "Turns on sharing, then shows a code.",
+    comment: "Main window, pair page: under Pair iPhone or iPad while this Mac isn't shared, what Show Code does"
+  )
+  static let noneYet = String(
+    localized: "None yet",
+    comment: "Main window: under Your Macs in the sidebar, while no Mac is listed"
   )
   static let pair = String(
     localized: "Pair a Device",
@@ -54,10 +71,6 @@ enum MainWords {
     localized: "Nearby, not paired",
     comment: "Main window: the sidebar's heading over the Macs found that this one isn't paired with"
   )
-  static let pairLine = String(
-    localized: "Show a code on this Mac, then scan it with Echo on your iPhone or iPad.",
-    comment: "Main window, pair page: under the title, before the code shows"
-  )
   static let nearbyMacs = String(
     localized: "Nearby Macs",
     comment: "Main window, pair page: heading over the Macs found"
@@ -65,10 +78,6 @@ enum MainWords {
   static let pairMac = String(
     localized: "Pair",
     comment: "Main window, the sidebar and the pair page: pairs with the Mac in that row"
-  )
-  static let lookingForMacs = String(
-    localized: "Looking for Macs…",
-    comment: "Main window, pair page: while a look for the Macs under way"
   )
   static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar's foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")

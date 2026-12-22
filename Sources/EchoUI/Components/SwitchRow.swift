@@ -3,10 +3,12 @@ import SwiftUI
 /// A ``FormRow`` that ends in the system's own switch.
 struct SwitchRow: View {
   let row: SwitchRowState
+  /// Whether its symbol is a device's, as this Mac's, which keeps a tile of its own.
+  var isDevice = false
   let set: (Bool) -> Void
 
   var body: some View {
-    FormRow(symbol: row.symbol, tint: row.tint, title: row.title, detail: row.detail) {
+    FormRow(symbol: row.symbol, tint: row.tint, isDevice: isDevice, title: row.title, detail: row.detail) {
       Toggle(row.title, isOn: Binding(get: { row.isOn }, set: { set($0) }))
         .toggleStyle(.switch)
         .controlSize(.small)

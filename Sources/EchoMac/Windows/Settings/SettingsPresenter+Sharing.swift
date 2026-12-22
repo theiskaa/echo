@@ -56,7 +56,7 @@ extension SettingsPresenter {
           macOS: facts.macOS
         )
       },
-      pairCode: pairCodeRow
+      pairCode: pairCodeRow(isEnabled: !facts.handingOver)
     )
   }
 

@@ -2,19 +2,6 @@
   import SwiftUI
 
   extension PreviewStates {
-    /// This Mac's card while it is shared.
-    static let pairCard = PairCardState(
-      title: "Pair iPhone or iPad",
-      line: "Show a code on this Mac, then scan it with Echo on your iPhone or iPad.",
-      action: PairCardAction(title: "Show Code", kind: .showCode)
-    )
-
-    /// This Mac's card while it isn't shared, which a code needs.
-    static let pairCardSharingOff = variant(pairCard) { card in
-      card.line = "Turn on Share this Mac to pair."
-      card.action = PairCardAction(title: "Turn On", kind: .turnOn)
-    }
-
     private static func nearby(_ mac: PanelMac) -> NearbyMacState {
       NearbyMacState(
         id: mac.id,
@@ -31,60 +18,63 @@
     static let nearbyMacs = NearbyMacsState(
       heading: "Nearby Macs",
       pair: "Pair",
-      macs: sidebarNearbyMacs.map(nearby),
-      note: nil
+      macs: sidebarNearbyMacs.map(nearby)
     )
 
-    private static let nearbyNoneNote = NearbyNoteState(
-      line: "To pair another Mac, turn on Share this Mac on it.",
-      isLooking: false,
-      action: NearbyNoteAction(title: "Look Again", kind: .lookAgain)
+    /// What else this Mac offers while it isn't shared.
+    static let pairAlso = PairAlsoState(
+      heading: "You can also",
+      share: SwitchRowState(
+        title: "Share this Mac",
+        detail: "So your other devices can open it.",
+        isOn: false,
+        symbol: "laptopcomputer"
+      ),
+      code: PairCodeRowState(
+        symbol: "iphone",
+        title: "Pair iPhone or iPad",
+        detail: "Turns on sharing, then shows a code.",
+        show: "Show Code"
+      )
     )
 
-    /// A look under way, so there is no link.
-    static let nearbySearching = NearbyNoteState(line: "Looking for Macs…", isLooking: true, action: nil)
-
-    /// No key to look with.
-    static let nearbyNoKey = NearbyNoteState(
-      line: "Echo can't look for Macs without this Mac's key.",
-      isLooking: false,
-      action: nil
-    )
-
-    static let nearbyNotes = [nearbyNoneNote, nearbySearching, nearbyNoKey]
-
-    /// The page with two Macs nearby.
-    static let pairPage = PairPageState(card: pairCard, nearby: nearbyMacs)
-
-    /// The page with no Mac nearby.
-    static let pairPageNone = variant(pairPage) { page in
-      page.nearby.macs = []
-      page.nearby.note = nearbyNoneNote
+    /// The same while it is shared.
+    static let pairAlsoShared = variant(pairAlso) { also in
+      also.share.isOn = true
+      also.code.detail = "Scan a code with Echo on your iPhone or iPad."
     }
 
-    /// The page while a look is under way and none is found yet.
-    static let pairPageSearching = variant(pairPageNone) { $0.nearby.note = nearbySearching }
+    /// The page of a new Mac: none listed, and this one not shared.
+    static let pairPageFirst = PairPageState(
+      title: "Add your first Mac",
+      line: "On your other Mac, open Echo and turn on Share this Mac. Then click Look Again.",
+      look: lookAgainMain,
+      also: pairAlso
+    )
+
+    /// The same while a look is under way.
+    static let pairPageLooking = variant(pairPageFirst) { $0.look = lookingAgain }
+
+    /// The page for the plus, with two Macs nearby.
+    static let pairPage = variant(pairPageFirst) { page in
+      page.title = "Add a Mac"
+      page.look = lookAgain
+      page.nearby = nearbyMacs
+      page.also = pairAlsoShared
+    }
 
     /// The page with no key to look with.
-    static let pairPageNoKey = variant(pairPageNone) { page in
-      page.card.line =
+    static let pairPageNoKey = PairPageState(
+      title: "Echo can't look for Macs",
+      line:
         "Echo couldn't read or make this Mac's key in the Keychain. Restart this Mac and log in, then open Echo again."
-      page.card.action = nil
-      page.nearby.note = nearbyNoKey
-    }
-
-    /// The page while this Mac isn't shared.
-    static let pairPageSharingOff = variant(pairPage) { $0.card = pairCardSharingOff }
-
-    /// The page with no Mac nearby while this Mac isn't shared, as the sidebar of the empty window says.
-    static let pairPageNoneSharingOff = variant(pairPageNone) { $0.card = pairCardSharingOff }
+    )
 
     static let pairPages = [
+      PreviewSample(name: "No Mac yet", state: pairPageFirst),
+      PreviewSample(name: "Looking", state: pairPageLooking),
       PreviewSample(name: "Macs nearby", state: pairPage),
-      PreviewSample(name: "None nearby", state: pairPageNone),
-      PreviewSample(name: "Looking", state: pairPageSearching),
       PreviewSample(name: "No key", state: pairPageNoKey),
-      PreviewSample(name: "Sharing off", state: pairPageSharingOff),
     ]
   }
 #endif

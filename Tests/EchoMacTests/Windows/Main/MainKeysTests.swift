@@ -53,15 +53,17 @@ struct MainKeysTests {
     #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
   }
 
-  @Test("Return and Enter press the page's button, and leave a visit's keys and a question's alone")
+  @Test("Return and Enter press the page's button, Look Again on the pair page, and leave a visit's and a question's")
   func pressesPage() {
     var state = PreviewStates.mainHome
     let press = { (code: UInt16) in MainKeys.event(keyCode: code, on: state) }
     #expect(press(KeyCode.returnKey) == .main(.open(id: PreviewStates.sharingPage.id)))
     #expect(press(KeyCode.enter) == .main(.open(id: PreviewStates.sharingPage.id)))
-    let visits = [StageState.connecting(PreviewStates.connecting), .message(PreviewStates.compare), .picture]
-    for visit in visits {
-      state.stage = visit
+    state.stage = .pair(PreviewStates.pairPageFirst)
+    #expect(press(KeyCode.returnKey) == .main(.lookAgain))
+    let others = [StageState.reading, .connecting(PreviewStates.connecting), .message(PreviewStates.compare), .picture]
+    for other in others {
+      state.stage = other
       #expect(press(KeyCode.returnKey) == nil)
       #expect(press(KeyCode.down) == nil)
     }

@@ -18,7 +18,7 @@ extension MainPresenter {
       let mac = facts.macs.first(where: { $0.id == id }),
       let row = facts.panel.macs.first(where: { $0.id == id })
     else {
-      return .pair(pair(facts))
+      return facts.canLook && facts.macsKnown == nil ? .reading : .pair(pair(facts))
     }
     var page = MacPagePresenter.page(
       mac,
@@ -37,13 +37,10 @@ extension MainPresenter {
   static let noHeader = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
 
   // Look Again in Open's place for a Mac that is offline or not shared.
-  private static func look(for mac: ListedMac, _ facts: MainFacts) -> MacPageLookState? {
+  private static func look(for mac: ListedMac, _ facts: MainFacts) -> LookAgainState? {
     switch MacAvailability.of(mac, opening: facts.opening == mac.id, visiting: facts.visiting == mac.id) {
     case .offline, .notSharing:
-      MacPageLookState(
-        title: facts.looking ? MacWords.lookingAgain : MacWords.lookAgain,
-        isLooking: facts.looking
-      )
+      lookAgain(facts)
     case .opening, .visiting, .otherKey, .outOfReach, .sharing, .unknown:
       nil
     }

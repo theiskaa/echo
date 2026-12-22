@@ -4,7 +4,7 @@ import EchoLink
 extension EchoController {
   /// The paired Macs once read, or nil while they are being read or can't be: none known is not none paired.
   var knownMacs: [PairedMac]? {
-    macsKnown ? macs : nil
+    macsKnown == true ? macs : nil
   }
 
   /// Stops letting a paired Mac in, and forgets it once it is paired neither way.
@@ -163,7 +163,7 @@ extension EchoController {
   /// Reads the paired Macs once more while they aren't known, as when a read failed: what a newer version's offer asks
   /// before it warns which Macs need it too.
   func readMacsIfUnknown() {
-    guard thisMac != nil, !macsKnown else {
+    guard thisMac != nil, macsKnown != true else {
       return
     }
     // Unstructured: one read, whose answer the warning shows as it comes.

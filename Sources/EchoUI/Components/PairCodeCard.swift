@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// What heads every place that pairs an iPhone or iPad: an iPhone and an iPad, the title, and a grey line under it,
-/// shared by the sheet over Settings and the main window's pair page.
+/// What heads the sheet that pairs an iPhone or iPad: an iPhone and an iPad, the title, and a grey line under it.
 struct PairCodeCard: View {
   let title: String
   let line: String

@@ -27,6 +27,8 @@ public struct SidebarState: Equatable, Sendable {
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
+  /// "None yet", while no Mac is listed and no look is under way; nil otherwise.
+  public var noneYet: String?
   /// "Pair a Device", what the plus beside the title is for.
   public var pair: String
   /// Whether the plus can be pressed: not while a Mac that let this one in has the card.
@@ -61,6 +63,7 @@ public struct SidebarState: Equatable, Sendable {
     selected: SidebarItem?,
     isLooking: Bool,
     lookingTitle: String,
+    noneYet: String? = nil,
     pair: String,
     canPair: Bool = true,
     pairMac: String,
@@ -83,6 +86,7 @@ public struct SidebarState: Equatable, Sendable {
     self.selected = selected
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
+    self.noneYet = noneYet
     self.pair = pair
     self.canPair = canPair
     self.pairMac = pairMac

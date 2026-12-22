@@ -10,13 +10,16 @@ enum PairCodeWords {
   )
   static let rowDetail = String(
     localized: "Scan a code with Echo on your iPhone or iPad.",
-    comment: "Settings, Sharing: under Pair iPhone or iPad"
+    comment: "Settings, Sharing, and the main window's pair page: under Pair iPhone or iPad"
   )
   static let changeLater = String(
     localized: "You can change these later in Settings › Macs.",
     comment: "Pairing sheet: under Sound and Unlock, for the device that scanned the code"
   )
-  static let showCode = String(localized: "Show Code", comment: "Settings, Sharing: opens the pairing sheet")
+  static let showCode = String(
+    localized: "Show Code",
+    comment: "Settings, Sharing, Setup and the main window's pair page: opens the pairing sheet"
+  )
   static let scan = String(
     localized: "Scan this code with Echo on your iPhone or iPad.",
     comment: "Pairing sheet: under the code"

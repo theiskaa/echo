@@ -8,6 +8,8 @@ struct MainFacts {
   var panel: PanelState
   /// The Macs the panel lists, as found, in the same order.
   var macs: [ListedMac]
+  /// Whether the Macs paired could be read; nil until they were, as Echo opens.
+  var macsKnown: Bool?
   /// What the Macs' pages say beyond their rows.
   var pages: PageFacts
   /// This Mac's name, as other Macs see it.

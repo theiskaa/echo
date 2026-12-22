@@ -18,7 +18,7 @@ public struct MacPageState: Equatable, Sendable {
   /// Whether Open can be pressed.
   public var canOpen: Bool
   /// What stands in Open's place while the Mac can't be opened; nil while Open does.
-  public var look: MacPageLookState?
+  public var look: LookAgainState?
   /// Whether the Mac is drawn faded, as an offline one is; its words never are.
   public var isDimmed: Bool
   /// "Last opened today at 20:47", or what opening it does.
@@ -42,7 +42,7 @@ public struct MacPageState: Equatable, Sendable {
     dot: PanelMac.Dot? = nil,
     open: String,
     canOpen: Bool,
-    look: MacPageLookState? = nil,
+    look: LookAgainState? = nil,
     isDimmed: Bool,
     note: String?,
     edit: String?,

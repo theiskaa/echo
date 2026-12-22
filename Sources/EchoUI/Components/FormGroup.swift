@@ -8,6 +8,8 @@ struct FormGroup<Content: View>: View {
   var title: String?
   var footnote: String?
   var look = FormLook.window
+  /// The look its title is drawn in where that isn't its rows', as a quiet one over rows that come second.
+  var titleLook: FormLook?
   /// The words at the trailing end of the title's line that do something, if any; drawn with a title.
   var action: FormAction?
   /// What its rows lead with, which the lines between them start past.
@@ -104,7 +106,7 @@ struct FormGroup<Content: View>: View {
   }
 
   private func titleText(_ title: String) -> some View {
-    FormTitle(title: title, look: look)
+    FormTitle(title: title, look: titleLook ?? look)
   }
 
   // The words that act. They take a touch as tall as a small button; in the title's line, none of the line's height,

@@ -101,6 +101,16 @@ struct MainControllerTests {
     #expect(asked == [.allow(permission), .reopen])
   }
 
+  @Test("Show Code on a Mac that isn't shared turns sharing on before the code comes up, as a code needs it")
+  func showCode() {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    #expect(!preferences.shareThisMac)
+    var shared: [Bool] = []
+    let main = MainController.bare(preferences, openPairCode: { shared.append(preferences.shareThisMac) })
+    main.send(.showCode)
+    #expect(shared == [true])
+  }
+
   @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")
   func renameStarts() async throws {
     let preferences = Preferences(PreferenceStore.inMemory())

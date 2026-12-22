@@ -66,10 +66,14 @@ package enum MacWords {
     comment: "The list of Macs, and the page for adding a Mac: while a look finds none yet"
   )
   package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
+  package static let addFirstMac = String(
+    localized: "Add your first Mac",
+    comment: "The home on iOS and the pair page on the Mac: the title while this device knows no Mac"
+  )
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
   package static let lookingAgain = String(
     localized: "Looking…",
-    comment: "A Mac's page: in Look Again's place, while a look is under way"
+    comment: "A Mac's page and the pair page: in Look Again's place, while a look is under way"
   )
 
   package static let forget = String(localized: "Forget", comment: "Forgets a Mac, after asking")

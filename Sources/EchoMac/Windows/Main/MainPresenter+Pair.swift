@@ -3,41 +3,62 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The pair page: this Mac's card for an iPhone or iPad, and the Macs found nearby that this one isn't paired with.
+  /// The pair page: how another Mac shows up here, the Macs found nearby that this one isn't paired with, and what else
+  /// this Mac offers. With no key there is nothing to look with, share or show a code for, so it only says why.
   ///
   /// - Parameter facts: What the window draws from, with the rows as the visit marks its own.
   /// - Returns: What the page draws.
   static func pair(_ facts: MainFacts) -> PairPageState {
-    let panel = facts.panel
-    let rows = apart(panel.macs, facts)
+    guard facts.canLook else {
+      return PairPageState(title: MainWords.cantLook, line: LinkError.identityUnavailable.description)
+    }
+    let rows = apart(facts.panel.macs, facts)
     let macs = rows.nearby.map(nearby)
     return PairPageState(
-      card: card(sharing: panel.isSharing, canShare: panel.canShare, hasKey: facts.canLook),
-      nearby: NearbyMacsState(
-        heading: MainWords.nearbyMacs,
-        pair: MainWords.pairMac,
-        macs: macs,
-        note: macs.isEmpty ? note(facts) : nil
-      )
+      title: rows.own.isEmpty && facts.macsKnown == true ? MacWords.addFirstMac : MacWords.addMacTitle,
+      line: MainWords.addMacLine,
+      // With Macs found, Pair is the thing to do.
+      look: lookAgain(facts, isMain: macs.isEmpty),
+      nearby: macs.isEmpty
+        ? nil : NearbyMacsState(heading: MainWords.nearbyMacs, pair: MainWords.pairMac, macs: macs),
+      also: also(facts)
+    )
+  }
+
+  /// Look Again, which says so while a look is under way.
+  ///
+  /// - Parameters:
+  ///   - facts: What the window draws from.
+  ///   - isMain: Whether it is its page's one thing to do, once no look is under way.
+  /// - Returns: The button.
+  static func lookAgain(_ facts: MainFacts, isMain: Bool = false) -> LookAgainState {
+    LookAgainState(
+      title: facts.looking ? MacWords.lookingAgain : MacWords.lookAgain,
+      isLooking: facts.looking,
+      isMain: isMain && !facts.looking
     )
   }
 
   // The code is shown on Settings' sheet, which leaves itself out of the picture this Mac shares: this window is the
   // one a visit shows another Mac in, so a code never draws here.
-  private static func card(sharing: Bool, canShare: Bool, hasKey: Bool) -> PairCardState {
-    let action: PairCardAction? =
-      if !canShare || !hasKey {
-        nil
-      } else if sharing {
-        PairCardAction(title: PairCodeWords.showCode, kind: .showCode)
-      } else {
-        PairCardAction(title: PairCodeWords.turnOn, kind: .turnOn)
-      }
-    return PairCardState(
-      title: SettingLabelWords.pairIPhoneOrIPad,
-      line: hasKey
-        ? (sharing ? MainWords.pairLine : PairCodeWords.sharingOff) : LinkError.identityUnavailable.description,
-      action: action
+  private static func also(_ facts: MainFacts) -> PairAlsoState {
+    let panel = facts.panel
+    return PairAlsoState(
+      heading: MainWords.youCanAlso,
+      share: SwitchRowState(
+        title: panel.shareTitle,
+        detail: MainWords.shareDetail,
+        isOn: panel.isSharing,
+        symbol: facts.icon.symbol,
+        isEnabled: panel.canShare
+      ),
+      code: PairCodeRowState(
+        symbol: "iphone",
+        title: SettingLabelWords.pairIPhoneOrIPad,
+        detail: panel.isSharing ? PairCodeWords.rowDetail : MainWords.sharesThenCode,
+        show: PairCodeWords.showCode,
+        isEnabled: panel.canShare
+      )
     )
   }
 
@@ -50,24 +71,6 @@ extension MainPresenter {
       dot: row.dot,
       isDimmed: row.isDimmed,
       canPair: row.canOpen
-    )
-  }
-
-  private static func note(_ facts: MainFacts) -> NearbyNoteState {
-    if facts.looking {
-      return NearbyNoteState(line: MainWords.lookingForMacs, isLooking: true, action: nil)
-    }
-    if facts.canLook {
-      return NearbyNoteState(
-        line: MainWords.noMacsLine,
-        isLooking: false,
-        action: NearbyNoteAction(title: MacWords.lookAgain, kind: .lookAgain)
-      )
-    }
-    return NearbyNoteState(
-      line: MainWords.noKeyLine,
-      isLooking: false,
-      action: nil
     )
   }
 }

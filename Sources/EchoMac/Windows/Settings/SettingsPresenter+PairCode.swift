@@ -6,12 +6,18 @@ import Foundation
 /// The sheet that pairs an iPhone or iPad, and Sharing's row that opens it.
 extension SettingsPresenter {
   /// Sharing's row.
-  static let pairCodeRow = PairCodeRowState(
-    symbol: "qrcode",
-    title: SettingLabelWords.pairIPhoneOrIPad,
-    detail: PairCodeWords.rowDetail,
-    show: PairCodeWords.showCode
-  )
+  ///
+  /// - Parameter isEnabled: Whether a code can be asked for now: not while an update hands sharing over.
+  /// - Returns: The row.
+  static func pairCodeRow(isEnabled: Bool) -> PairCodeRowState {
+    PairCodeRowState(
+      symbol: "qrcode",
+      title: SettingLabelWords.pairIPhoneOrIPad,
+      detail: PairCodeWords.rowDetail,
+      show: PairCodeWords.showCode,
+      isEnabled: isEnabled
+    )
+  }
 
   /// The sheet.
   ///
