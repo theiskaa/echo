@@ -80,7 +80,7 @@ extension OffersTests {
       while try await viewer.control.receive() != .notice(.locked) {}
       #expect(try await Self.fetch(drag.id, on: viewer) == .refused(.locked))
       // A drag is the person's act under their press, never offered again by itself.
-      #expect(hands.handedBack.withLock { $0 } == 0)
+      #expect(hands.handedBack.all.isEmpty)
     }
   }
 

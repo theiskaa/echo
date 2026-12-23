@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Synchronization
@@ -33,7 +34,7 @@ final class FakeHands: Sendable {
   /// Runs as what is on the clipboard now is taken as seen, once `copies` is emptied.
   let skipping = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times files or a picture were handed back to go again.
-  let handedBack = Mutex(0)
+  let handedBack = Told<Void>()
   /// The files each posted drop carried, in turn.
   let drops = Mutex<[[URL]]>([])
   /// Whether the place under a posted drop takes it.
@@ -232,7 +233,7 @@ final class FakeHands: Sendable {
         await Self.waitIfHeld(self.readsHeld)
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
-      again: { self.handedBack.withLock { $0 += 1 } },
+      again: { self.handedBack.record(()) },
       copyCount: {
         guard let reads = self.reads.withLock({ $0 }) else {
           return self.clipboardCount.withLock { $0 }
