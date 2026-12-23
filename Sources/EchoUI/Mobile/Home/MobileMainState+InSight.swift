@@ -11,12 +11,16 @@ extension MobileMainState {
   }
 
   /// Whether the home's list is in sight: the one in front in a window one column wide, and shown beside the page, or
-  /// over a visit's picture, with room for both.
+  /// over a visit's picture, with room for both. Never under the introduction, nor until the Macs this device knows are
+  /// read, as the introduction may come over it then.
   ///
   /// - Parameter oneColumn: Whether the window is one column wide.
   /// - Returns: Whether the list is in sight.
   func listInSight(oneColumn: Bool) -> Bool {
-    oneColumn ? front == .list : columns == .both
+    guard introduction == nil, stage != .ground else {
+      return false
+    }
+    return oneColumn ? front == .list : columns == .both
   }
 
   /// Whether the page beside the list welcomes the first Mac: with no Mac known, in a window with room for both that
