@@ -17,8 +17,8 @@ nonisolated struct MobileMenuState: Equatable {
   var toggles = false
   /// Whether Settings applies: not while the person records a shortcut.
   var settingsOn = false
-  /// Whether Add a Mac applies: not while its sheet is up already, a picker is, or the person records a shortcut or
-  /// makes one of their own.
+  /// Whether Add a Mac applies: not while its sheet is up already, a picker is, the introduction is over the window, or
+  /// the person records a shortcut or makes one of their own.
   var addsMac = false
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false

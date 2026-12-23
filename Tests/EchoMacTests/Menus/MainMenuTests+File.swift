@@ -101,6 +101,32 @@ extension MainMenuTests {
     #expect(!applies(look))
   }
 
+  @Test("while a page of the introduction shows ⌘N, ⌘O and ⌘R do nothing, and their items are greyed")
+  func restUnderTheIntroduction() async throws {
+    let main = try await home()
+    var cameForward = false
+    let menu = MainMenu.make(bound(main, showWindow: { cameForward = true }))
+    let titles = [MainWords.pair, MacWords.open, MacWords.lookAgain]
+    let items = menu.items.flatMap { $0.submenu?.items ?? [] }
+    let resting = items.filter { titles.contains($0.title) }
+    let lit = { resting.filter { applies($0) } }
+    try #require(lit().map(\.title) == titles)
+    main.preferences.shared.introduction = IntroductionProgress(
+      kept: IntroductionStep.add.rawValue,
+      steps: IntroductionProgress.mac,
+      used: false
+    )
+    #expect(lit().isEmpty)
+    for (key, code) in [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)] {
+      _ = menu.performKeyEquivalent(with: try NSEvent.command(key, shift: false, code: code))
+    }
+    #expect(!cameForward)
+    #expect(!main.echo.isLooking)
+    main.introduce(.next)
+    #expect(!main.pairingShows)
+    #expect(lit() == resting)
+  }
+
   private static let studio = PairedMac(
     name: "Studio",
     address: "Studio.local",

@@ -17,12 +17,18 @@ struct MobileControllerMenuTests {
   private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
 
-  // A window over Studio, paired and listed by a look that ended, on a device with `camera`; every dial finds `link`,
-  // or nobody.
-  private func window(over link: EchoLink.Link? = nil, camera: ScanCamera = .none) async throws -> MobileController {
+  // A window over Studio, paired and listed by a look that ended, or with nothing paired for someone `new` to Echo, on
+  // a device with `camera`; every dial finds `link`, or nobody.
+  private func window(
+    new: Bool = false,
+    over link: EchoLink.Link? = nil,
+    camera: ScanCamera = .none
+  ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
-    try await store.remember(studio)
+    if !new {
+      try await store.remember(studio)
+    }
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPad,
@@ -40,7 +46,7 @@ struct MobileControllerMenuTests {
       )
     )
     controller.enter(.active)
-    await untilObserved { controller.state.home.everyMac.count == 1 && !controller.search.isLooking }
+    await untilObserved { controller.state.home.everyMac.isEmpty == new && !controller.search.isLooking }
     return controller
   }
 
@@ -66,6 +72,17 @@ struct MobileControllerMenuTests {
     let typing = controller.state.scan
     controller.send(.main(.select(.add)))
     #expect(controller.state.scan == typing)
+  }
+
+  @Test("Add a Mac rests while a page of the introduction shows, and puts no sheet over it")
+  func addingRestsUnderTheIntroduction() async throws {
+    let controller = try await window(new: true)
+    await untilObserved { controller.state.introduction != nil }
+    #expect(!controller.menu.addsMac)
+    controller.send(.main(.select(.add)))
+    #expect(controller.state.scan == nil)
+    controller.send(.main(.introduction(.skip)))
+    #expect(controller.menu.addsMac)
   }
 
   @Test("asked to add a Mac again while the sheet waits for Allow, nothing changes")

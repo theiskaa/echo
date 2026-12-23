@@ -556,8 +556,8 @@ final class MobileController {
     }
     switch event {
     case .main(.select(.add)):
-      // Asked again with the sheet up, a Mac it waits on or a name typed in it stays.
-      if !scan.isUp {
+      // With the sheet up, a Mac it waits on or a name typed in it stays, and so does a page of the introduction.
+      if !scan.isUp, !introducing {
         addMac()
       }
     case .main(.select(.mac(let id))):

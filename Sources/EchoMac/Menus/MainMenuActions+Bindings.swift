@@ -3,8 +3,9 @@ import EchoFront
 extension MainMenuActions {
   /// The main menu's items bound to the app: a visit's commands go through the main window's controller, as the menu
   /// gives them, the picture's own through its pane, and the sidebar's item to Settings or the main window, whichever
-  /// is key, and Settings' own items to Settings. The main window's sidebar rests while the introduction is over it.
-  /// Pair… chooses its page before the window comes forward, so the window comes with it.
+  /// is key, and Settings' own items to Settings. The main window's sidebar rests while the introduction is over it,
+  /// and so do Pair…, Open and Look Again. Pair… chooses its page before the window comes forward, so the window comes
+  /// with it.
   ///
   /// - Parameters:
   ///   - main: The main window's controller, with the app's state, the person's choices and the picture.
@@ -51,7 +52,7 @@ extension MainMenuActions {
         main.send(.select(.add))
         showWindow()
       },
-      addMacApplies: { !(mainIsKey() && main.pairingShows) },
+      addMacApplies: { !main.preferences.isIntroducing && !(mainIsKey() && main.pairingShows) },
       open: {
         if let open = main.state.open {
           main.send(open)
@@ -59,7 +60,9 @@ extension MainMenuActions {
       },
       openApplies: { mainIsKey() && main.state.open != nil },
       lookAgain: { main.send(.lookAgain) },
-      lookAgainApplies: { mainIsKey() && !main.onStage && echo.canLook && !echo.isLooking }
+      lookAgainApplies: {
+        mainIsKey() && !main.preferences.isIntroducing && !main.onStage && echo.canLook && !echo.isLooking
+      }
     )
   }
 }

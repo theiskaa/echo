@@ -19,7 +19,7 @@ nonisolated enum MobileMenuPresenter {
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
   ///   Echo's own items without their keys while the keys go to the Mac, as they don't while something covers its
-  ///   picture, and off while a shortcut is recorded.
+  ///   picture, and off while a shortcut is recorded; and Add a Mac off while the introduction is over the window too.
   static func state(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
@@ -41,7 +41,7 @@ nonisolated enum MobileMenuPresenter {
       shortcut: keys.keyboard.shortcut,
       toggles: toggles,
       settingsOn: !keys.recording,
-      addsMac: addsMac && !keys.recording && keys.shortcut == nil,
+      addsMac: addsMac && !introducing && !keys.recording && keys.shortcut == nil,
       statsOn: pictureOn,
       scaleOn: pictureOn,
       showsKeys: !quiet
