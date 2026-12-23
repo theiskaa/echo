@@ -711,6 +711,16 @@ struct MobileControllerTests {
     #expect(MobilePreferences(choices, kind: .iPad).choice == MobileChoice(chosen: studio, front: .list))
   }
 
+  @Test("Details of a Mac gone from the list meanwhile opens no page")
+  func detailsOfGoneMac() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.goBack)
+    controller.send(.main(.select(.mac("Garage.local"))))
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
   @Test("choosing Add a Mac opens its sheet, and what is chosen and in front stays")
   func choosingAddOpensItsSheet() async throws {
     let controller = try await twoPaired()

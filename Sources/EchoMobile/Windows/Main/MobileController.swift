@@ -874,13 +874,10 @@ final class MobileController {
   }
 
   // A Mac chosen in the list (``MobileSelection``): its page, a visit to another Mac going on behind it, or the visit
-  // to it again with the list put away.
+  // to it again with the list put away. Nothing for a row gone from the list meanwhile, as from one whose menu stood
+  // open.
   private func select(_ id: String) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
-      forgetFailed = nil
-      chosen = nil
-      front = .page
-      stepAside()
       return
     }
     // Its own page is asked for, not how a visit to it ended.
