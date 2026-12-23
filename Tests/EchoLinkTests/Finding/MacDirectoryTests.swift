@@ -103,6 +103,21 @@ struct MacDirectoryTests {
     #expect(directory.isHeard(at: route))
   }
 
+  @Test(
+    "a Mac kept with its name's capitals is out of reach after such a visit too, whichever way a look heard it",
+    arguments: ["Studio.local", "studio.local"]
+  )
+  func silentHoweverWritten(heard: String) {
+    var directory = Self.directory(
+      paired: [Self.opened("Studio", at: "Studio.local")],
+      network: [FoundMac(name: "studio", address: "studio.local", online: true)],
+      answers: [heard: Self.key]
+    )
+    directory.fellSilent(heard)
+    #expect(directory.listed.map(\.sharing) == [false])
+    #expect(directory.listed.map(\.online) == [nil])
+  }
+
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
   func toAsk() {
     let found = [

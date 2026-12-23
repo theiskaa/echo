@@ -64,12 +64,14 @@ public struct MacDirectory: Equatable, Sendable {
   public mutating func fellSilent(_ address: String) {
     let mac = pairedMac(at: address)
     let dialled = ReachOrder.addresses(asked: address, kept: mac?.address, routes: mac?.routes ?? [])
-    for address in dialled {
+    for index in onNetwork.indices where Self.has(dialled, onNetwork[index].address) {
+      onNetwork[index].online = nil
+    }
+    // However each is written: a Mac paired by scanning is kept with its name's capitals, and found without them.
+    let written = dialled + [mac?.address].compactMap(\.self) + onNetwork.map(\.address)
+    for address in written where Self.has(dialled, address) {
       answers[address] = .some(nil)
       otherKeys.remove(address)
-    }
-    for index in onNetwork.indices where dialled.contains(onNetwork[index].address) {
-      onNetwork[index].online = nil
     }
   }
 
