@@ -9,7 +9,8 @@ Four things decide every change, in this order when they conflict:
 1. **Fast.** Latency first, then frame rate. A change on the frame or input path comes with numbers.
 2. **Sharp.** Full Retina pixels, 4:4:4 colour, and a still screen always ends sharp.
 3. **Light.** No dependency outside this repository. No timer, socket or polling while nothing is
-   shared or connected. No video bytes while the screen is still.
+   shared or connected, but for one: while the last page of the introduction is open and in front, Echo looks for
+   Macs again 3 s after each look, until one is found (`IntroductionLook`). No video bytes while the screen is still.
 4. **Clean.** The smallest design that does it well. Add a file, type, setting or message only when the
    work needs it, and say in the change what you left out.
 
@@ -41,8 +42,8 @@ Four things decide every change, in this order when they conflict:
 - Each front end is its own level-4 target over the same levels below it: `EchoMac`, the Mac app with its window and
   menu bar item, an executable whose plist and icon are in `Apps/Mac/`; `EchoMobile`, the iPad and iPhone app, a library
   that the Xcode project in `Apps/Mobile/` runs from a shell holding only `@main`, the one read of which device it runs
-  on, its plist, its privacy manifest and its icon; a terminal viewer joins as `EchoTerminal`. Everything a front end
-  shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session, decoding and pacing in
+  on, its plist, its privacy manifest, its launch colour and its icon; a terminal viewer joins as `EchoTerminal`.
+  Everything a front end shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session, decoding and pacing in
   `EchoViewer`; the presenters, the words, the look and the visit's values in `EchoFront`. What a front end owns stays
   in it: its input, its picture's view, its windows and its platform's calls. A front end draws through `EchoViewer`'s
   `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4 knows which one it serves.
