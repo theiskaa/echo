@@ -623,6 +623,22 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "a picture gone back from slides away with its keys, which are gone once the page is out of sight",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func keysSlideAway() async throws {
+    let (controller, close) = try await controlling(kind: .iPhone)
+    defer { close() }
+    controller.send(.pageInSight(true))
+    controller.send(.goBack)
+    #expect(controller.state.front == .list)
+    #expect(controller.state.home.openNow != nil)
+    #expect(controller.state.keys != nil)
+    controller.send(.pageInSight(false))
+    #expect(controller.state.keys == nil)
+  }
+
+  @Test(
     "a draw lists the Macs once, with a visit under way and the keys row up",
     .enabled(if: Frame.pictureDecodes)
   )
