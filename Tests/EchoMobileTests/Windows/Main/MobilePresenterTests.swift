@@ -829,10 +829,8 @@ struct MobilePresenterTests {
     ]
     #expect(scanning.map { state([], scan: $0).scan?.title } == scanning.map { _ in "Scan the Code" })
     let others = [
-      ScanFacts(camera: .denied, isUp: true),
-      ScanFacts(camera: .allowed, isUp: true, showsCamera: true, opensLarge: true),
+      ScanFacts(camera: .allowed, isUp: true),
       ScanFacts(camera: .allowed, isUp: true, showsCamera: true, nameAsks: 1),
-      ScanFacts(camera: .allowed, isUp: true, opensLarge: true, waitsFor: "Studio"),
     ]
     #expect(others.map { state([], scan: $0).scan?.title } == others.map { _ in "Add a Mac" })
   }

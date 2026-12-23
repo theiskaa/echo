@@ -349,6 +349,8 @@ struct MobileControllerTests {
     let ways: [(String, (MobileController) -> Void)] = [
       ("Add a Mac", { $0.send(.main(.select(.add))) }),
       ("an outside request", { $0.take(.add, counting: FirstPicture()) }),
+      ("the home's button", { $0.send(.scan(.open)) }),
+      ("other ways", { $0.send(.scan(.otherWays)) }),
     ]
     for (way, add) in ways {
       let looks = Recorder<Int>()

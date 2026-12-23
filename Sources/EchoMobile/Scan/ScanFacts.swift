@@ -7,8 +7,6 @@ nonisolated struct ScanFacts: Equatable {
   var isUp = false
   /// Whether it shows the camera, as ``ScanSheetRule`` says.
   var showsCamera = false
-  /// Whether it opened at its full height, the other ways in sight.
-  var opensLarge = false
   /// How many times the person chose to type a Mac's name in it, rather than scan.
   var nameAsks = 0
   /// The last read that wasn't a code to act on, while the sheet says so.
@@ -25,6 +23,6 @@ nonisolated struct ScanFacts: Equatable {
   /// Whether scanning is all the sheet is for: the camera, with no other way to add a Mac in sight, also while it
   /// waits on the Mac the camera read.
   var scansAlone: Bool {
-    keepsCamera && !opensLarge && nameAsks == 0
+    keepsCamera && nameAsks == 0
   }
 }

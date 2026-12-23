@@ -4,17 +4,17 @@ import SwiftUI
 /// closes it, how to scan, or for a moment what was wrong with the last read, the camera, with corners that say where
 /// the code goes, and Type Its Name Instead, and it stands exactly as tall as those
 /// (``ScanLayout/fittedHeight(bar:content:least:foot:)``). Type Its Name Instead puts the camera away and shows the
-/// field for a Mac's name in its place, ready to type in, the sheet's height following on the same spring. Where the
-/// camera can't scan, or where the person asked for the other ways, it shows every way to add a Mac at the whole
-/// height, as the page for adding a Mac has them: the Macs found nearby, a Mac by its name, with why the camera can't
-/// scan where it can't, and where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet from the
-/// foot; in a regular width, as on an iPad or an unfolded iPhone Duo, the system makes it a form in the middle, as tall
-/// as what it shows. A swipe down puts it away as the ✕ does, and the camera stops. After a read that opens a visit the
-/// sheet stays, so the person keeps looking where they scanned: the camera gives way to a tick in a green ring at the
-/// sheet's top, over the Mac's name, and a card rises from the foot that says where the visit stands, with Cancel, the
-/// sheet's one way out then. It is generic over the camera's view, as ``MobileMainView`` is over the picture: the
-/// camera is the front end's. Its bar is the one Help › Gestures' sheet has. Its words keep one colour in either
-/// appearance.
+/// field for a Mac's name in its place, ready to type in, the sheet's height following on the same spring; asked for
+/// from the page of a Mac out of reach, the sheet goes up with the field alone. Where the camera can't scan, or where
+/// the person asked for the other ways, it shows every other way to add a Mac at the whole height, as the page for
+/// adding a Mac has them: the Macs found nearby, a Mac by its name, with why the camera can't scan where it can't, and
+/// where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet from the foot; in a regular width,
+/// as on an iPad or an unfolded iPhone Duo, the system makes it a form in the middle, as tall as what it shows. A swipe
+/// down puts it away as the ✕ does, and the camera stops. After a read that opens a visit the sheet stays, so the
+/// person keeps looking where they scanned: the camera gives way to a tick in a green ring at the sheet's top, over the
+/// Mac's name, and a card rises from the foot that says where the visit stands, with Cancel, the sheet's one way out
+/// then. It is generic over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front
+/// end's. Its bar is the one Help › Gestures' sheet has. Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
   let send: (MobileEvent) -> Void
@@ -24,7 +24,7 @@ struct ScanSheet<Camera: View>: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The height it stands at where it fits what it shows, as last measured, and the one it is leaving: the sheet
   // moves between two heights it has, where a height it no longer has would leave it at once.
-  @State private var height = PresentationDetent.height(ScanLayout.firstHeight)
+  @State private var height: PresentationDetent
   @State private var left: PresentationDetent?
   // The heights of its bar, of the camera and what stands with it, of the field for a Mac's name, and of the room the
   // system keeps at its foot, as last measured.
@@ -45,11 +45,12 @@ struct ScanSheet<Camera: View>: View {
     self.state = state
     self.send = send
     self.camera = camera()
+    _height = State(initialValue: .height(state.showsName ? ScanLayout.firstNameHeight : ScanLayout.firstHeight))
   }
 
   var body: some View {
     Group {
-      if showsPage {
+      if state.showsOtherWays {
         page
       } else {
         fitted
@@ -69,25 +70,14 @@ struct ScanSheet<Camera: View>: View {
     .foregroundStyle(Colors.label, Colors.secondaryLabel, Colors.resting)
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
     .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
-    .presentationDetents(showsPage ? [.large] : Set([height] + (left.map { [$0] } ?? [])), selection: detent)
+    .presentationDetents(state.showsOtherWays ? [.large] : Set([height] + (left.map { [$0] } ?? [])), selection: detent)
     .presentationDragIndicator(.hidden)
-    .presentationSizing(.form.fitted(horizontal: false, vertical: !showsPage))
+    .presentationSizing(.form.fitted(horizontal: false, vertical: !state.showsOtherWays))
   }
 
   // The height it stands at: the whole height where that is its only one.
   private var detent: Binding<PresentationDetent> {
-    showsPage ? .constant(.large) : $height
-  }
-
-  // Whether it shows every way to add a Mac, at the whole height: where the camera can't scan, or where the person
-  // asked for the other ways, until a read.
-  private var showsPage: Bool {
-    state.wait == nil && (!state.camera || state.opensLarge)
-  }
-
-  // Whether the field for a Mac's name stands in the camera's place.
-  private var typesName: Bool {
-    state.wait == nil && state.nameAsks > 0
+    state.showsOtherWays ? .constant(.large) : $height
   }
 
   // Its bar, with its ✕ until a read.
@@ -110,7 +100,7 @@ struct ScanSheet<Camera: View>: View {
         }
       ScrollView(.vertical) {
         ZStack(alignment: .top) {
-          if typesName {
+          if state.showsName {
             AddMacPage(page: state.page, inSheet: true, nameAsks: nameAsked, nameOnly: true, send: send)
               .fixedSize(horizontal: false, vertical: true)
               .onGeometryChange(for: CGFloat.self) { proxy in
@@ -144,8 +134,8 @@ struct ScanSheet<Camera: View>: View {
       foot = measured
       fit()
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: typesName)
-    .onChange(of: typesName) {
+    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.showsName)
+    .onChange(of: state.showsName) {
       fit()
     }
     // Once the move is over the height it left goes, so there is one height to stand at.
@@ -156,25 +146,20 @@ struct ScanSheet<Camera: View>: View {
     }
     // The field for a Mac's name takes the keyboard once the sheet has moved to fit it.
     .task(id: state.nameAsks) {
-      if let asks = await timing.nameAsks(state.nameAsks, typesName: typesName) {
+      if let asks = await timing.nameAsks(state.nameAsks, typesName: state.showsName) {
         nameAsked = asks
       }
     }
   }
 
-  // Every way to add a Mac, at the whole height, under the camera where it shows.
+  // Every other way to add a Mac, at the whole height.
   private var page: some View {
     VStack(spacing: .zero) {
       sheetBar
       ScrollView {
-        VStack(spacing: Spacing.xl) {
-          if state.camera {
-            scannerPart
-          }
-          AddMacPage(page: state.page, inSheet: true, nameAsks: state.nameAsks, send: send)
-        }
-        .padding(.horizontal, SettingsLayout.columnInset)
-        .frame(maxWidth: .infinity)
+        AddMacPage(page: state.page, inSheet: true, send: send)
+          .padding(.horizontal, SettingsLayout.columnInset)
+          .frame(maxWidth: .infinity)
       }
     }
   }
@@ -184,8 +169,8 @@ struct ScanSheet<Camera: View>: View {
   private func fit() {
     let fitted = ScanLayout.fittedHeight(
       bar: bar,
-      content: typesName ? name : scanner,
-      least: typesName ? .zero : ScanLayout.camera,
+      content: state.showsName ? name : scanner,
+      least: state.showsName ? .zero : ScanLayout.camera,
       foot: foot
     )
     guard let fitted, .height(fitted) != height else {
@@ -289,7 +274,7 @@ struct ScanSheet<Camera: View>: View {
 }
 
 #if DEBUG
-  #Preview("How to scan, and what was wrong with a read") {
+  #Preview("How to scan, what was wrong with a read, the other ways and the field for a name alone") {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanSheets, id: \.name) { sample in
         ScanSheet(state: sample.state) { _ in

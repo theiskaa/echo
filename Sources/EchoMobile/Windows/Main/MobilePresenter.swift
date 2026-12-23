@@ -267,7 +267,6 @@ enum MobilePresenter {
       typeName: scan.keepsCamera ? MobileWords.typeName : nil,
       nameAsks: scan.nameAsks,
       page: page,
-      opensLarge: scan.opensLarge,
       wait: wait
     )
   }

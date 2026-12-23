@@ -709,7 +709,7 @@ final class MobileController {
     case .pairTyped:
       pairTyped()
     case .scan(.open):
-      scan.open()
+      addMac()
     case .scan(.read(let code)):
       scan.read(code.text, paired: search.directory.paired)
     case .scan(.cancel):
@@ -722,17 +722,21 @@ final class MobileController {
     case .scan(.failed):
       scan.failed()
     case .scan(.otherWays):
-      addMac(large: true)
+      addMac(otherWays: true)
     case .scan(.typeName):
       scan.typeName()
     }
   }
 
   // Adding a Mac, in its sheet: one look begins, after any look under way ends, so a Mac that turned sharing on since
-  // the last one is found nearby, and the sheet goes up, at its full height where `large` says so.
-  private func addMac(large: Bool = false) {
+  // the last one is found nearby, and the sheet goes up, to scan or with the other ways alone.
+  private func addMac(otherWays: Bool = false) {
     lookForMacs(asked: true, afresh: true)
-    scan.open(large: large)
+    if otherWays {
+      scan.openOtherWays()
+    } else {
+      scan.open()
+    }
   }
 
   // Opens the Mac a code is for, carrying the code. A paired Mac opens as Open opens it, its row chosen, expecting the

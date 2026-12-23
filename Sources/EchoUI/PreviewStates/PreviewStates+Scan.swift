@@ -63,6 +63,18 @@
       return sheet
     }
 
+    /// The sheet with the other ways to add a Mac, as the person asked for them rather than to scan.
+    static var scanSheetOtherWays: ScanSheetState {
+      var sheet = scanSheetDenied
+      sheet.page = addMacScan
+      return sheet
+    }
+
+    /// The sheet with the field for a Mac's name alone, as Add by Name opens it.
+    static var scanSheetName: ScanSheetState {
+      variant(scanSheetOtherWays) { $0.nameAsks = 1 }
+    }
+
     static var scanSheets: [PreviewSample<ScanSheetState>] {
       let notEcho = variant(scanSheet) { $0.note = "That isn't an Echo code." }
       let newer = variant(scanSheet) {
@@ -73,6 +85,8 @@
         PreviewSample(name: "Not an Echo code", state: notEcho),
         PreviewSample(name: "A newer Echo's code", state: newer),
         PreviewSample(name: "The camera denied", state: scanSheetDenied),
+        PreviewSample(name: "The other ways", state: scanSheetOtherWays),
+        PreviewSample(name: "A name alone", state: scanSheetName),
       ]
     }
 

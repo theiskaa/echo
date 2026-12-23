@@ -218,7 +218,7 @@ enum MobileWords {
   static let addByName = String(
     localized: "Add by Name",
     comment:
-      "iPad: beside Away from home?, for a paired Mac with no Tailscale route kept; shows the page for adding a Mac"
+      "iPad: beside Away from home?, for a paired Mac with no Tailscale route kept; opens the field for its name"
   )
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
 

@@ -96,7 +96,7 @@ struct HomeMacPage: View {
     if let away = shown.away {
       FormGroup(look: .sheet) {
         FormRow(title: away.title, detail: away.detail) {
-          Button(away.addByName) { send(.main(.select(.add))) }
+          Button(away.addByName) { send(.scan(.typeName)) }
             .buttonStyle(.capsule(.quiet, .small))
         }
       }
