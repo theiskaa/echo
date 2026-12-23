@@ -8,16 +8,16 @@
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``), whose layer
   /// outlives it. It spans the picture card's room, the picture standing where the card is in it: in Trackpad mode
   /// while the person controls the Mac a finger anywhere in the room points as on the picture, and otherwise only what
-  /// lands on the picture acts. While the person controls a zoomed Mac it doesn't scroll itself, as the scrolls are
-  /// the Mac's, and the pointer resting near an edge glides it instead. While they control the Mac the system's back
-  /// swipe is off, so a finger from the left edge goes to the Mac; the bar's back button still goes back. To VoiceOver
-  /// it is one element: the Mac's screen, valued by where the visit stands, which takes touches directly, and hinted
-  /// as a trackpad while it is one.
+  /// lands on the picture acts. While the person controls a zoomed Mac it doesn't scroll itself, as the scrolls are the
+  /// Mac's, and the pointer resting near an edge glides it instead. While they control the Mac, and while the picture
+  /// pans past Fit, a finger goes back a page only from the window's left edge (``SwipeBackGuard``). To VoiceOver it is
+  /// one element: the Mac's screen, valued by where the visit stands, which takes touches directly, and hinted as a
+  /// trackpad while it is one.
   final class StageView: StageResponder {
     /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
     let typer: StageTyping
     /// The scroll view the picture scrolls in while zoomed.
-    let scroller = UIScrollView()
+    let scroller = PictureScroller()
     /// The picture's own view, the size of the picture, whose points are the picture's.
     let canvas = UIView()
     /// The control ring round what shows of the picture.
@@ -141,8 +141,10 @@
     var shown: (zoom: PictureZoom, shape: CGSize?, points: CGSize?)?
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
     private var laidRoom = CGSize.zero
-    // The navigations whose back swipes the stage turned off while the person controls the Mac, held weakly.
-    private let swipesOff = NSHashTable<UINavigationController>.weakObjects()
+    // Keeps iOS's swipe back while the page's bar is hidden.
+    private let swipeBackKeeper = SwipeBackKeeper()
+    /// Leaves iOS's swipe back to the window's edge while a finger on the page is the Mac's or the picture's.
+    private(set) weak var swipeBackGuard: SwipeBackGuard?
 
     /// Creates the stage over its pane.
     ///
@@ -279,7 +281,6 @@
       followTicks.stop()
       hintTimer?.cancel()
       mapTimer?.cancel()
-      Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)
       // Gone, it holds no keys, whatever it last said.
       pane?.input.keyChanged(nil, for: self)
@@ -324,6 +325,7 @@
       }
       apply(pane.input.touchMode)
       watchFingers()
+      keepSwipeBack()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityHint = pane.input.padIsLive ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
@@ -334,12 +336,11 @@
       placeTyper()
     }
 
-    /// Notes what the stage lays out for now, as the pane says, and turns the back swipes on or off for its zoom.
+    /// Notes what the stage lays out for now, as the pane says.
     func noteShown() {
       if let pane {
         shown = (pane.zoom, pane.shape, pane.points)
       }
-      backSwipes()
     }
 
     /// Stands the picture where its card is on the stage: at once, or with the card as it moves when told inside its
@@ -425,7 +426,8 @@
         )
       }
       keyChanged()
-      backSwipes()
+      guardSwipeBack()
+      keepSwipeBack()
       // A zoom under way stops as the stage leaves its window, so its refreshes never run on without it.
       if window == nil {
         stopZoom()
@@ -741,39 +743,39 @@
       keepPointerInSight()
       watchFingers()
       scrollsItself()
-      backSwipes()
     }
 
-    // The back swipes of every navigation the stage is in off while the person controls the Mac on a stage in a
-    // window, and whenever the picture is zoomed past Fit, so a pan or an edge reach from the left is the Mac's or the
-    // picture's: one column wide the split view may nest one in another. On again at Fit as control stops, the visit
-    // ends or the stage leaves the window.
-    func backSwipes() {
-      let zoomed = pane.map { $0.zoom != .fit } ?? false
-      let controlling = window != nil && (pane?.input.controlling == true || zoomed)
-      let navigations = controlling ? self.navigations : []
-      guard Set(navigations) != Set(swipesOff.allObjects) else {
+    /// Puts a guard of iOS's swipe back on the window the stage is in, made anew, as one iOS lost a finger of may
+    /// never begin again.
+    func guardSwipeBack() {
+      if let last = swipeBackGuard {
+        last.view?.removeGestureRecognizer(last)
+      }
+      guard let window else {
         return
       }
-      Self.backSwipes(of: swipesOff.allObjects, on: true)
-      swipesOff.removeAllObjects()
-      Self.backSwipes(of: navigations, on: false)
-      for navigation in navigations {
-        swipesOff.add(navigation)
-      }
+      let made = SwipeBackGuard { [weak self] in self?.holdsSwipeBack($0) ?? false }
+      window.addGestureRecognizer(made)
+      swipeBackGuard = made
     }
 
-    // Every navigation the stage is in, nearest first, as its responders go up to the window.
-    private var navigations: [UINavigationController] {
-      sequence(first: self as UIResponder) { $0.next }
-        .compactMap { $0 as? UINavigationController }
+    // Whether a finger that lands on the page never swipes back, as the visit stands now.
+    private func holdsSwipeBack(_ finger: UITouch) -> Bool {
+      guard let pane else {
+        return false
+      }
+      return StageRules.holdsSwipeBack(
+        from: finger.location(in: nil).x,
+        zoomed: pane.zoom != .fit,
+        controlling: pane.input.controlling,
+        covered: pane.input.covered,
+        dragging: pane.input.padHolds
+      )
     }
 
-    private static func backSwipes(of navigations: [UINavigationController], on: Bool) {
-      for navigation in navigations {
-        navigation.interactivePopGestureRecognizer?.isEnabled = on
-        navigation.interactiveContentPopGestureRecognizer?.isEnabled = on
-      }
+    // Beside the rail, which has Back, the page's bar is hidden, and iOS would turn its swipe back off with it.
+    private func keepSwipeBack() {
+      swipeBackKeeper.keep(besideRail && window != nil ? navigation : nil)
     }
 
     // A keyboard is going: this app's own, not another app's beside it, and while this stage's window is the key one,

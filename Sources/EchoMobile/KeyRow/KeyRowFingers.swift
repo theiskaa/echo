@@ -5,7 +5,8 @@
 
   /// The watch of every finger on the window that lands on a key of the keys row (``KeyRowPressFeed``): it tells the
   /// feed each finger's landing, moves and lift as they come, and recognizes nothing, so it runs beside every gesture
-  /// and holds no touch back. Only a finger on the window's own page counts, never one on a sheet over the row.
+  /// and holds no touch back. Only iOS's swipe back takes its fingers, whose keys come up as cancelled. Only a finger
+  /// on the window's own page counts, never one on a sheet over the row.
   final class KeyRowFingers: UIGestureRecognizer {
     private let feed: KeyRowPressFeed
     // The fingers down on a key.
@@ -50,12 +51,21 @@
       }
     }
 
+    // Ended from outside with fingers still down, as iOS's swipe back begins.
+    override func reset() {
+      super.reset()
+      for touch in fingers {
+        feed.take(ObjectIdentifier(touch))
+      }
+      fingers = []
+    }
+
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool {
       false
     }
 
     override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool {
-      false
+      preventingGestureRecognizer.swipesBack
     }
   }
 #endif

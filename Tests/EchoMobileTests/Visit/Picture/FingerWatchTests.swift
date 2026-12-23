@@ -42,13 +42,18 @@
       #expect(cancels == [false])
     }
 
-    @Test("a watch that is reset lets go of every finger, so none stays counted")
+    @Test("a watch reset with a finger down lets go of it, so none stays counted, and says it was taken")
     func resetLetsGo() {
       let watch = FingerWatch(target: nil, action: nil)
+      var takes = 0
+      watch.taken = { takes += 1 }
       let finger = UITouch()
       watch.touchesBegan([finger], with: StubTouchEvent([finger]))
       watch.reset()
       #expect(watch.isEmpty)
+      #expect(takes == 1)
+      watch.reset()
+      #expect(takes == 1)
     }
 
     // A finger whose touch says it lifted.

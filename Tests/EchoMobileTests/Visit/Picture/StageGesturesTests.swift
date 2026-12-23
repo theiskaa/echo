@@ -57,6 +57,8 @@
     func stuckGestureRenewed() async throws {
       let (gestures, view, _) = twoAndThreeFingers()
       #expect(gestures.apply(.trackpad, controlling: true))
+      var renews = 0
+      gestures.renewed = { renews += 1 }
       let (scroll, swipe) = try pans(on: view)
       let finger = UITouch()
       scroll.touchesBegan([finger], with: StubTouchEvent([finger]))
@@ -68,6 +70,7 @@
       #expect(!scroll.isEnabled)
       #expect(nextScroll.isEnabled)
       #expect(gestures.kind(of: nextScroll) == .twoFingerScroll)
+      #expect(renews == 1)
     }
 
     @Test("the gestures are made anew after iOS lost a finger, though none looks stuck")
@@ -84,6 +87,39 @@
       let (made, _) = try pans(on: view)
       #expect(made !== scroll)
       #expect(!made.isEnabled)
+    }
+
+    @Test("a gesture still holding a finger iOS's swipe back took is kept, and made anew if it is stuck later")
+    func takenFingerKeepsGestures() async throws {
+      let (gestures, view, watch) = twoAndThreeFingers()
+      let (scroll, _) = try pans(on: view)
+      let finger = UITouch()
+      let landing = StubTouchEvent([finger])
+      watch.touchesBegan([finger], with: landing)
+      scroll.touchesBegan([finger], with: landing)
+      watch.reset()
+      gestures.fingersLifted()
+      await MainActor.turn()
+      #expect(try pans(on: view).scroll === scroll)
+      let next = UITouch()
+      watch.touchesBegan([next], with: StubTouchEvent([next]))
+      watch.touchesEnded([next], with: StubTouchEvent([next]))
+      gestures.fingersLifted()
+      await MainActor.turn()
+      #expect(try pans(on: view).scroll !== scroll)
+    }
+
+    @Test("iOS's swipe back is told from the system's other gestures only while a page stands behind")
+    func swipeBackKind() throws {
+      let gestures = StageGestures()
+      let navigation = UINavigationController(rootViewController: UIViewController())
+      let swipe = try #require(navigation.interactiveContentPopGestureRecognizer)
+      let other = UIPanGestureRecognizer()
+      navigation.view.addGestureRecognizer(other)
+      #expect(gestures.kind(of: swipe) == .system)
+      navigation.pushViewController(UIViewController(), animated: false)
+      #expect(gestures.kind(of: swipe) == .swipeBack)
+      #expect(gestures.kind(of: other) == .system)
     }
 
     @Test("a finger down isn't lost when UIKit asks who takes the next before its event lists them both")

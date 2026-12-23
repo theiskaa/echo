@@ -19,6 +19,7 @@
       gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
       gestures.landed = { [weak self] in self?.fingerLanded($0) }
       gestures.fingersCut = { [weak self] in self?.cutPad() }
+      gestures.renewed = { [weak self] in self?.guardSwipeBack() }
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.sampled = { [weak self] in self?.padSampled($0, $1) }
@@ -554,8 +555,8 @@
       return scroller.frame.intersection(bounds)
     }
 
-    // Whether the picture stands beside the rail, where it is Trackpad mode's pad.
-    private var besideRail: Bool {
+    // Whether the picture stands beside the rail, where it is Trackpad mode's pad and the page's bar is hidden.
+    var besideRail: Bool {
       pane?.room?.rail != nil
     }
 

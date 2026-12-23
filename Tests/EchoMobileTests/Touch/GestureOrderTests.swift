@@ -6,7 +6,7 @@ struct GestureOrderTests {
   private let all = StageGesture.allCases
 
   @Test(
-    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view and the slide for the edge, two fingers' pan of the picture for their swipe"
+    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view and the slide for the edge, two fingers' pan of the picture for their swipe, the slide and the edge for iOS's swipe back, and that for a trackpad's scroll"
   )
   func waits() {
     let waiting = all.flatMap { gesture in
@@ -15,7 +15,8 @@ struct GestureOrderTests {
     }
     let expected: Set<[StageGesture]> = [
       [.tap, .hold], [.pictureScroll, .edgeSwipe], [.slide, .edgeSwipe], [.twoFingerTap, .twoFingerHold],
-      [.picturePan, .twoFingerScroll], [.threeFingerTap, .threeFingerSwipe],
+      [.picturePan, .twoFingerScroll], [.threeFingerTap, .threeFingerSwipe], [.slide, .swipeBack],
+      [.edgeSwipe, .swipeBack], [.swipeBack, .pointerScroll],
     ]
     #expect(Set(waiting) == expected)
   }
@@ -30,25 +31,40 @@ struct GestureOrderTests {
         let pair = Set([gesture, other])
         let sameCountTogether = pair == [.twoFingerScroll, .pinch] || pair == [.picturePan, .pinch]
         let expected = gesture.fingers != other.fingers || sameCountTogether
-        #expect(GestureOrder.together(gesture, other) == expected)
-        #expect(GestureOrder.together(gesture, other) == GestureOrder.together(other, gesture))
+        for controlling in [true, false] {
+          #expect(GestureOrder.together(gesture, other, controlling: controlling) == expected)
+          #expect(GestureOrder.together(other, gesture, controlling: controlling) == expected)
+        }
       }
     }
   }
 
-  @Test("a trackpad's or mouse's gesture runs beside every finger's")
+  @Test("a trackpad's or mouse's gestures and the watch of every finger run beside every finger's")
   func pointerDevice() {
-    for gesture in all {
-      #expect(GestureOrder.together(.pointerDevice, gesture))
-      #expect(GestureOrder.together(gesture, .pointerDevice))
+    for gesture in all where gesture != .swipeBack {
+      for beside in [StageGesture.pointerDevice, .pointerPress, .pointerScroll, .watch] {
+        #expect(GestureOrder.together(beside, gesture, controlling: true))
+        #expect(GestureOrder.together(gesture, beside, controlling: true))
+      }
+    }
+  }
+
+  @Test(
+    "no finger's gesture goes on beside iOS's swipe back, nor the watch of every finger, nor while controlling a mouse's press"
+  )
+  func swipeBack() {
+    for gesture in all where ![.pointerDevice, .system, .swipeBack].contains(gesture) {
+      #expect(!GestureOrder.together(gesture, .swipeBack, controlling: true))
+      #expect(!GestureOrder.together(.swipeBack, gesture, controlling: true))
+      #expect(GestureOrder.together(gesture, .swipeBack, controlling: false) == (gesture == .pointerPress))
     }
   }
 
   @Test("the system's own gestures are never held up by the stage's")
   func system() {
     for gesture in all {
-      #expect(GestureOrder.together(.system, gesture))
       for controlling in [true, false] {
+        #expect(GestureOrder.together(.system, gesture, controlling: controlling))
         #expect(!GestureOrder.waits(.system, for: gesture, controlling: controlling))
         #expect(!GestureOrder.waits(gesture, for: .system, controlling: controlling))
       }
@@ -61,9 +77,9 @@ struct GestureOrderTests {
     for controlling in [true, false] {
       for gesture in all {
         for other in all where GestureOrder.waits(gesture, for: other, controlling: controlling) {
-          #expect(!GestureOrder.together(gesture, other))
+          #expect(!GestureOrder.together(gesture, other, controlling: controlling))
           #expect(!GestureOrder.waits(other, for: gesture, controlling: controlling))
-          #expect(gesture.fingers == other.fingers)
+          #expect(gesture.fingers == other.fingers || [gesture, other].contains(.swipeBack))
         }
       }
     }
@@ -109,7 +125,8 @@ struct GestureOrderTests {
   func watching() {
     for mode in [TouchMode.touch, .trackpad] {
       let on = all.filter { GestureOrder.isOn($0, controlling: false, mode: mode) }
-      #expect(Set(on) == [.tap, .doubleTap, .pinch, .pictureScroll, .pointerDevice, .system])
+      let devices: Set<StageGesture> = [.pointerDevice, .pointerPress, .pointerScroll]
+      #expect(Set(on) == devices.union([.tap, .doubleTap, .pinch, .pictureScroll, .watch, .swipeBack, .system]))
     }
   }
 
