@@ -52,9 +52,38 @@ struct KeyRowEditorStateDragTests {
     #expect(editor.shelf(.left, during: editor.lifted(.control, isOut: true)) == .closed(.left))
   }
 
+  @Test("held off the row, a key of the row is leaving it, and one from Add has only left its place there")
+  func leaves() {
+    #expect(editor.lifted(.control, isOut: true).isLeaving)
+    #expect(editor.lifted(.control, isOut: true).fromAdd == nil)
+    #expect(!editor.lifted(.control, isOut: false).isLeaving)
+    #expect(!editor.lifted(.space, isOut: true).isLeaving)
+    #expect(editor.lifted(.space, isOut: true).fromAdd == .space)
+  }
+
   @Test("a part's empty place stands after its keys, and a full one has none")
   func emptyPlace() {
-    #expect(editor.parts[0].slots.map(\.id) == [.key(.tab), .empty(.left)])
-    #expect(KeyRowEditorState.sample(leftTakes: false).parts[0].slots.map(\.id) == [.key(.tab)])
+    let full = KeyRowEditorState.sample(leftTakes: false)
+    #expect(slots(editor.parts[0], during: nil) == [.key(.tab), .empty(.left)])
+    #expect(slots(full.parts[0], during: nil) == [.key(.tab)])
+  }
+
+  @Test("let go off the row, a key that never leaves it goes by another name there, so it is in sight at once")
+  func neverLeaves() {
+    var left = editor.parts[0]
+    left.rows[0].removable = false
+    var drag = editor.lifted(.tab, isOut: true)
+    #expect(slots(left, during: drag) == [.key(.tab), .empty(.left)])
+    drag.isLetGo = true
+    #expect(slots(left, during: drag) == [.kept(.tab), .empty(.left)])
+    #expect(slots(editor.parts[0], during: drag) == [.key(.tab), .empty(.left)])
+  }
+
+  private func slots(
+    _ part: KeyRowEditorState.Part,
+    during drag: KeyRowEditorState.Drag?
+  ) -> [KeyRowEditorState.Slot.ID] {
+    part.slots(during: drag)
+      .map(\.id)
   }
 }

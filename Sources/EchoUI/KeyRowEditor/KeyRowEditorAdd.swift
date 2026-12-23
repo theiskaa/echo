@@ -50,16 +50,19 @@ struct KeyRowEditorAdd<Places: View>: View {
     } label: {
       VStack(spacing: Spacing.xs) {
         KeyTile(cap: row.cap)
+          .modifier(KeyHeld(isHeld: held == row.key))
+        // Its tile alone is dragged: the name fades in under it once it is back.
         Text(row.cap.name)
           .font(Typography.caption)
           .lineLimit(2)
           .multilineTextAlignment(.center)
+          .opacity(held == row.key ? 0 : 1)
+          .animation(Motion.strong(Motion.crossFade), value: held == row.key)
       }
       .frame(maxWidth: .infinity)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .modifier(KeyHeld(isHeld: held == row.key))
     .keyLift(row)
     .contextMenu {
       places(row)

@@ -37,7 +37,7 @@ struct KeyRowEditorPage: View {
           title: state.addTitle,
           groups: state.groups,
           newShortcut: state.newShortcut,
-          held: drag?.key,
+          held: drag?.fromAdd,
           canMove: { state.makesRoom($0, for: drag) },
           add: { send(.move($0.key, to: .middle, before: nil)) },
           new: { send(.newShortcut) },
@@ -71,9 +71,9 @@ struct KeyRowEditorPage: View {
           send: send
         ) { over in
           KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
-            ForEach(part.slots) { slot in
+            ForEach(part.slots(during: drag)) { slot in
               switch slot {
-              case .key(let row): tile(row, in: part)
+              case .key(let row), .kept(let row): tile(row, in: part)
               case .empty:
                 KeyPlace(isTarget: over)
                   // Touched only while a key is dragged, so it takes the key and is never lifted itself.
