@@ -139,6 +139,37 @@ struct ViewerSessionTests {
     }
   }
 
+  @Test("a silence long enough to pause the picture does, if only for a moment, though it ends between two checks")
+  func silenceBetweenChecks() async throws {
+    let reports = Told<ViewerState>()
+    let clock = ManualClock()
+    let session = try makeSession(clock: clock) { reports.record($0) }
+    try await withSession(session) { host in
+      let watched = { @Sendable () -> [Watching] in
+        reports.all.compactMap { if case .connected(let watching) = $0 { watching } else { nil } }
+      }
+      await reports.until { !watched().isEmpty }
+      await loopsAsleep(on: clock)
+      clock.advance(by: .milliseconds(100))
+      try await host.control.send(.clockReply(ClockReply(id: 1, sent: HostTime.now(), received: 2, replied: 2)))
+      try await host.control.send(.typesLate(TypesLate()))
+      await reports.until { watched().last?.typesLate == true }
+      // The last check before the next reply, at a second, finds nine tenths of one without any.
+      for step in [150, 250, 250, 250, 200] {
+        await loopsAsleep(on: clock)
+        clock.advance(by: .milliseconds(step))
+      }
+      let early = watched()
+      #expect(!early.contains { $0.silent })
+      try await host.control.send(.clockReply(ClockReply(id: 2, sent: HostTime.now(), received: 2, replied: 2)))
+      try await host.control.send(.notice(.locked))
+      await reports.until { watched().last?.locked == true }
+      let all = watched()
+      #expect(all.contains { $0.silent })
+      #expect(all.last?.silent == false)
+    }
+  }
+
   @Test("told the session ended, the viewer shows it and leaves at once, without the shared Mac closing the link")
   func endedLeaves() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
