@@ -119,7 +119,11 @@ struct HomeList<Live: View>: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
-          listHeight = height
+          // The floating scan button and the bar's give way to each other as the list comes to outgrow its room or to
+          // fit it again; as it is first measured the one that belongs there stands at once.
+          withAnimation(listHeight == .zero ? nil : (reduceMotion ? Motion.reduced : Motion.stateChange)) {
+            listHeight = height
+          }
         }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
@@ -131,9 +135,9 @@ struct HomeList<Live: View>: View {
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
-        // The card's buttons coming or going, with which it does so (``LastMacCard``), so the rows under it move with
+        // The card growing or shrinking at its foot, on its own move (``LastMacCard``), so the rows under it move with
         // it.
-        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last?.isQuiet)
+        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last)
         .animation(
           reduceMotion ? Motion.reduced : Motion.stateChange,
           value: [home.localNetwork, home.empty?.localNetwork]

@@ -10,6 +10,7 @@ struct HomeFirstActions: View {
   /// The way to the page for adding a Mac; nil where ``add`` opens it, or a found Mac's page shows beside.
   let other: HomeAction?
   let send: (MobileEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: Spacing.xs) {
@@ -38,6 +39,9 @@ struct HomeFirstActions: View {
       }
     }
     .dynamicTypeSize(...HomeLayout.lockupLargest)
+    // It goes quiet as the row of the Mac found glides in, on the same move, which never reaches it at the window's
+    // foot.
+    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: add.isPrimary)
   }
 }
 

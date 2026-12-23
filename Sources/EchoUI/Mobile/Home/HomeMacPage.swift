@@ -56,6 +56,8 @@ struct HomeMacPage: View {
       }
     }
     .padding(.bottom, Spacing.xl)
+    // Another Mac chosen beside its list shows at once: only news about the one shown moves.
+    .animation(nil, value: shown.page.id)
     // Where the Mac stands changes in place: its line, what is asked or said before its button, and what is
     // under it.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.page.line)
