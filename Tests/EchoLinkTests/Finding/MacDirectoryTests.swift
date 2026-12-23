@@ -118,6 +118,19 @@ struct MacDirectoryTests {
     #expect(directory.listed.map(\.online) == [nil])
   }
 
+  @Test("a Mac found and never paired keeps its row as a visit finds nobody there, until a look hears nothing either")
+  func silentNearby() {
+    var directory = Self.directory(
+      network: [FoundMac(name: "Office", address: "office.local", online: true)],
+      answers: ["office.local": Self.key]
+    )
+    directory.fellSilent("office.local")
+    #expect(directory.listed.map(\.id) == ["office.local"])
+    #expect(!directory.isHeard(at: "office.local"))
+    directory.answered("office.local", with: nil)
+    #expect(directory.listed.isEmpty)
+  }
+
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
   func toAsk() {
     let found = [

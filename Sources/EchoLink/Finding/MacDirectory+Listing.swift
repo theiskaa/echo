@@ -1,8 +1,9 @@
 extension MacDirectory {
   /// The list of Macs: the paired Macs this one opens, always, then any other Mac found once it answers as sharing,
-  /// so a tailnet's phones, servers and other devices never crowd it. A Mac only remembered as one that opens this one
-  /// has no row of its own, so it is listed as found. A paired Mac answering at its own address with another key keeps
-  /// its row and says so: opening it then explains, where a "Not sharing" would be a dead end.
+  /// so a tailnet's phones, servers and other devices never crowd it. One that a visit then found nobody at keeps its
+  /// row, where the visit says so, until a look asks it again. A Mac only remembered as one that opens this one has no
+  /// row of its own, so it is listed as found. A paired Mac answering at its own address with another key keeps its
+  /// row and says so: opening it then explains, where a "Not sharing" would be a dead end.
   public var listed: [ListedMac] {
     let opened = openedMacs
     return opened + others(besides: opened)
@@ -92,7 +93,8 @@ extension MacDirectory {
     let listed = Set(opened.map(\.id))
     let pinned = paired.filter { $0.address != nil }
     return found.filter { mac in
-      !listed.contains(mac.address) && !pinned.contains { same($0, mac) } && isSharing(mac.address) == true
+      let heard = isSharing(mac.address) == true || silent.contains(mac.address)
+      return heard && !listed.contains(mac.address) && !pinned.contains { same($0, mac) }
     }
     .map { mac in
       // A device remembered here by the key it answered with keeps the kind it said it is, though it isn't opened.
