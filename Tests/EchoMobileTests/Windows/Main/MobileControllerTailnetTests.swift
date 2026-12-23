@@ -7,6 +7,7 @@ import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoMobile
@@ -31,7 +32,7 @@ struct MobileControllerTailnetTests {
 
   private func controller(
     paired: [PairedMac],
-    tunnel: Bool = true,
+    tunnel: @escaping @autoclosure @Sendable () -> Bool = true,
     nearby: @escaping @Sendable () async -> [FoundMac] = { [] },
     ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ async throws(LinkError) in throw .closed }
@@ -48,7 +49,7 @@ struct MobileControllerTailnetTests {
       search: MacSearch(
         nearby: Nearby(macs: nearby),
         tailnet: .kept(in: preferences, now: { MobileSeams.testDate }),
-        tunnel: { tunnel },
+        tunnel: { tunnel() },
         ask: ask
       ),
       preferences: preferences,
@@ -101,6 +102,31 @@ struct MobileControllerTailnetTests {
     await settle()
     #expect(asked.all == ["Work.local"])
     #expect(!controller.state.home.everyMac.contains { $0.summary.name == "Office" })
+  }
+
+  @Test("with no tunnel up a name typed is dialled on this network, and once one is Try Again dials the tailnet's Mac")
+  func typedFollowsTunnel() async throws {
+    let up = Mutex(false)
+    let dialled = Recorder<String>()
+    let controller = try await controller(
+      paired: [],
+      tunnel: up.withLock { $0 },
+      dial: { address, _, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .unreachable(address)
+      }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.search.lastLook != nil }
+    controller.send(.typed("Ada's MacBook Pro"))
+    controller.send(.pairTyped)
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
+    up.withLock { $0 = true }
+    controller.enter(.active)
+    await untilObserved { controller.search.hasTunnel }
+    controller.send(.main(.viewer(.again)))
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
+    #expect(dialled.all == ["adas-macbook-pro.local", "adas-macbook-pro"])
   }
 
   @Test("a kept tailnet Mac that answers is listed nearby, not paired, with Pair")

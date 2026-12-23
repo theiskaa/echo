@@ -568,6 +568,9 @@ final class MobileController {
       scan.open()
     case .main(.viewer(.openSystemSettings)):
       openSettings()
+    case .main(.viewer(.again)) where typedUnanswered:
+      // Tailscale may be on by now, or the Mac heard on this network, so the name typed may lead elsewhere.
+      pairTyped()
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
         columns.visitStartsAgain()
@@ -1043,7 +1046,7 @@ final class MobileController {
   // is, the visit shows where a Mac is added.
   private func pairTyped() {
     let directory = search.directory
-    guard let address = directory.address(typed: typed) else {
+    guard let address = directory.address(typed: typed, hasTunnel: search.hasTunnel) else {
       return
     }
     let dial = directory.opening(address)
@@ -1056,6 +1059,14 @@ final class MobileController {
     begins(at: .home) {
       visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     }
+  }
+
+  // Whether the visit was to the Mac still typed in the field, and nothing answered it.
+  private var typedUnanswered: Bool {
+    guard let shown = visit?.shown, shown.typed, shown.unanswered else {
+      return false
+    }
+    return TypedAddress.names(typed, dialled: shown.address)
   }
 
   // The choice, while it is still the visit's, goes on with the visit (``Chosen/following(_:to:)``). While it is the

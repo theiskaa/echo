@@ -9,8 +9,8 @@ public enum TypedAddress {
 
   /// The text as an address to dial, without the spaces around it, a name's last dot or an address's brackets, and
   /// lowercased; the name a Mac shows for itself as the one label Tailscale and the Mac both make of it, which goes out
-  /// as ``MacDirectory/address(typed:)`` says. Nil when it is none, such as a name with an empty label, a label that
-  /// starts or ends with `-`, or numbers no IPv4 address reads.
+  /// as ``MacDirectory/address(typed:hasTunnel:)`` says. Nil when it is none, such as a name with an empty label, a
+  /// label that starts or ends with `-`, or numbers no IPv4 address reads.
   ///
   /// - Parameter text: What was typed.
   /// - Returns: The address, or nil.
