@@ -63,30 +63,24 @@ extension MacIntroductionPresenter {
   }
 
   private static func joined(_ facts: MacIntroductionFacts, looks: MacLooks) -> String? {
-    guard let phone = facts.directory.paired.last(where: { $0.address == nil && !isMac($0) }) else {
+    guard let phone = facts.directory.paired.last(where: { $0.address == nil && !IntroductionMacs.isMac($0) }) else {
       return nil
     }
     let look = looks.look(of: phone)
     return look.shownName(own: phone.name)
   }
 
-  // Those to pair with, those that may open this Mac and weren't found, then those paired, each once. Who may open this
-  // Mac is said only while the person shares it.
+  // Those to pair with, those that may open this Mac and weren't found, then those paired.
   private static func macs(_ facts: MacIntroductionFacts, in window: MainFacts) -> [MacDeviceState] {
-    let paired = facts.directory.paired
-    let found = window.macs.filter { $0.pairedKey == nil }
-    let key = { (mac: ListedMac) in mac.address.flatMap { facts.directory.key(at: $0) } }
-    let foundKeys = Set(found.compactMap(key))
-    let letIn = facts.shares ? paired.filter { $0.mayConnectHere && $0.address == nil } : []
+    let macs = IntroductionMacs(facts.directory, listed: window.macs, shares: facts.shares)
     let opening = window.visit?.row(in: window.macs) ?? window.opening
-    let toPair = found.map { mac in
-      toPair(mac, isLetIn: letIn.contains { $0.key == key(mac) }, opening: opening, in: window)
+    let toPair = macs.found.map { mac in
+      let key = mac.address.flatMap { facts.directory.key(at: $0) }
+      return toPair(mac, isLetIn: key.map(macs.letIn.contains) == true, opening: opening, in: window)
     }
-    let away = letIn.filter { isMac($0) && !foundKeys.contains($0.key) }
-    let opened = paired.filter { $0.address != nil }
     return toPair
-      + away.map { known($0, as: MacIntroductionWords.canOpenThisMac, end: .none, looks: window.looks) }
-      + opened.map { known($0, as: MacIntroductionWords.paired, end: .paired, looks: window.looks) }
+      + macs.away.map { known($0, as: MacIntroductionWords.canOpenThisMac, end: .none, looks: window.looks) }
+      + macs.paired.map { known($0, as: MacIntroductionWords.paired, end: .paired, looks: window.looks) }
   }
 
   // A Mac to pair with, as the pair page has it. Until the visit Pair started has a message of its own, its row says
@@ -124,10 +118,6 @@ extension MacIntroductionPresenter {
       canPair: false
     )
     return MacDeviceState(mac: shown, end: end)
-  }
-
-  private static func isMac(_ mac: PairedMac) -> Bool {
-    MacIcon.macs.contains(.shown(mac.device, named: mac.name))
   }
 
   // What the list says of the looks: the line under its rows, the lines in their place while there are none, and

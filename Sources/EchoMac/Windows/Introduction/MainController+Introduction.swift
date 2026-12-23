@@ -194,19 +194,20 @@ extension MainController {
     }
   }
 
-  // What the last page's looks go by; nil on any other page. Whether its list has a row is read from the page itself.
+  // What the last page's looks go by; nil on any other page. Whether its list has a row is asked of the Macs known: the
+  // window's own state would be made again for it at every change it draws from.
   private var look: IntroductionLook? {
     guard preferences.shared.introduction.step == .add else {
       return nil
     }
-    let found =
-      if case .devices(let devices) = state.introduction?.body { !devices.macs.isEmpty } else { false }
+    let directory = echo.directory
+    let macs = IntroductionMacs(directory, listed: directory.listed, shares: preferences.shareThisMac)
     return IntroductionLook(
       onLastPage: true,
       inFront: isKey && !presence.isAway,
       visiting: isVisiting,
       looking: echo.isLooking,
-      found: found,
+      found: !macs.isEmpty,
       lookedHere: lookedHere,
       hasTailscale: configuration.hasTailscale,
       last: echo.search.lastLook?.browse
