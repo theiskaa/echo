@@ -33,7 +33,7 @@ struct ControlShortcutMobileTests {
 
   @Test("⌘+, ⌘= and ⌘− zoom the picture, so they are Echo's own and refused as the control shortcut")
   func zoomKeysRefused() {
-    for chord in [MobileMenuKeys.zoomIn, MobileMenuKeys.zoomInEqual, MobileMenuKeys.zoomOut] {
+    for chord in [MenuKeys.zoomIn, MenuKeys.zoomInEqual, MenuKeys.zoomOut] {
       #expect(MobileMenuKeys.chords.contains(chord))
     }
   }
