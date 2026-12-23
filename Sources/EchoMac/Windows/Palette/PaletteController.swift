@@ -4,8 +4,8 @@ import EchoUI
 import SwiftUI
 
 /// The command palette over the main window: ⌘K opens it from the list of Macs and while watching, ⌃⌘K while
-/// controlling, as ⌘K is the other Mac's then, and so does View › Command Palette…. It lists the main menu's own
-/// actions for the visit and Echo, each with its menu key, the actions run lately first. While it is open the main
+/// controlling, as ⌘K is the other Mac's then, and so does View › Actions. It lists the main menu's own actions
+/// for the visit and Echo, each with its menu key, the actions run lately first. While it is open the main
 /// window isn't key, so nothing typed in it reaches the other Mac. A row run closes it and runs through the menu's own
 /// path once it is gone, with the main window key again, only if it still runs then. Esc, ⌘K, a click beside the
 /// panel, or Echo or the palette losing the keys closes it.

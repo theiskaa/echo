@@ -206,12 +206,12 @@ enum MainMenu {
     return item
   }
 
-  // Command Palette…, which its key opens over the main window: ⌘K, or ⌃⌘K while the keys go to the other Mac, as ⌘K
-  // is that Mac's then. A hidden twin answers ⌃⌘K always.
+  // Actions, the command palette, which its key opens over the main window: ⌘K, or ⌃⌘K while the keys go to the other
+  // Mac, as ⌘K is that Mac's then. A hidden twin answers ⌃⌘K always.
   private static func fillPalette(_ view: NSMenu, _ actions: MainMenuActions) {
     let applies = { MenuAction.Look(enabled: actions.paletteApplies()) }
     let item = MenuAction.item(
-      MainMenuWords.palette,
+      PaletteWords.title,
       chord: PaletteShortcut.menu,
       look: applies,
       action: actions.palette
@@ -221,7 +221,7 @@ enum MainMenu {
       item.keyEquivalentModifierMask = chord.modifiers.eventFlags
     }
     let twin = MenuAction.item(
-      MainMenuWords.palette,
+      PaletteWords.title,
       chord: PaletteShortcut.menuControlling,
       look: applies,
       action: actions.palette
