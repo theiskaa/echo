@@ -295,9 +295,7 @@ struct StageInputDeleteTests {
   @Test("a Delete that takes the last of the text waiting here stops a held Delete there; a new press goes on")
   func heldDeleteStopsAtTheDraftsStart() throws {
     let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("ab")
-    input.dictating(false)
+    input.draft("ab")
     input.typeDelete()
     #expect(input.keyboardStart == -1)
     input.typeDelete()

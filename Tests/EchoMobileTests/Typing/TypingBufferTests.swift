@@ -91,7 +91,7 @@ struct TypingBufferTests {
     #expect(buffer.waiting == "hi")
   }
 
-  @Test("a fix reaching what was sent while dictation holds deletes there, and its words wait for Send")
+  @Test("a fix reaching what was sent while text waits here deletes there, and its words wait for Send")
   func replaceTailWhileHolding() {
     var buffer = typed(sent: "hello ", held: "world")
     #expect(buffer.replace(4..<11, with: "o World") == [.fix(deletes: 2, text: "")])

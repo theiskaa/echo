@@ -190,8 +190,8 @@ struct StagePaneTypingTests {
   func watchTakenInAPause() {
     let (pane, _) = pane()
     pane.input.typing = true
+    pane.input.draft("hello")
     pane.input.dictating(true)
-    pane.input.type("hello")
     pane.input.draw(.studio(.controlling) { .reconnecting($0) })
     #expect(!pane.input.hold.moved)
     pane.input.draw(.studio(.watching) { .reconnecting($0) })

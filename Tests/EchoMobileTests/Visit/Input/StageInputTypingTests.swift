@@ -83,12 +83,10 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("words dictated in Live keep waiting for Insert with what is typed after them, a line break among it")
-  func dictatedWordsStay() {
+  @Test("words waiting in Live keep waiting for Insert with what is typed after them, a line break among it")
+  func waitingWordsStay() {
     let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("hello")
-    input.dictating(false)
+    draft(input, "hello")
     input.type(" a\nb")
     #expect(sent.all.isEmpty)
     #expect(input.typed.waiting == "hello a\nb")
@@ -105,11 +103,11 @@ struct StageInputTypingTests {
     #expect(try sent.all == [text("hello")] + enter + enter)
   }
 
-  @Test("a line break spoken while dictating joins the words, and inserts nothing")
+  @Test("a line break spoken over words that wait in Live joins them, and inserts nothing")
   func spokenLineBreak() {
     let (input, sent) = StageInput.controlling()
+    draft(input, "hello")
     input.dictating(true)
-    input.type("hello")
     input.type("\n")
     #expect(sent.all.isEmpty)
     #expect(input.typed.waiting == "hello\n")
@@ -232,8 +230,7 @@ struct StageInputTypingTests {
   @Test("Send types what waits with nothing held, so a q waiting goes as a q even with ⌃⌘ on")
   func sendGoesPlainly() throws {
     let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("q")
+    draft(input, "q")
     input.tapRow(.control)
     input.tapRow(.command)
     let before = sent.all.count
@@ -648,17 +645,6 @@ struct StageInputTypingTests {
     #expect(input.typed.note == .moved)
   }
 
-  @Test("words dictated on over a paused picture wait in the strip with those before it")
-  func dictationThroughPause() {
-    let (input, _) = StageInput.controlling()
-    input.dictating(true)
-    input.type("hello")
-    input.draw(paused)
-    input.type(" there")
-    input.draw(.studio(.controlling))
-    #expect(input.typed.waiting == "hello there")
-  }
-
   // A click goes to the Mac.
   private func click(_ input: StageInput) throws {
     for down in [true, false] {
@@ -673,11 +659,9 @@ struct StageInputTypingTests {
     input.draw(.studio(.controlling))
   }
 
-  // Dictates `words`, which wait in the strip.
+  // Writes `words`, which wait in the strip.
   private func draft(_ input: StageInput, _ words: String) {
-    input.dictating(true)
-    input.type(words)
-    input.dictating(false)
+    input.draft(words)
   }
 
   @Test("a line still waiting stays through a pause as it was, to insert where it was written for")
@@ -797,7 +781,8 @@ struct StageInputTypingTests {
     input.type(" world")
     #expect(input.typed.waiting == "A")
     input.dictating(false)
-    draft(input, " B")
+    input.dictating(true)
+    input.type(" B")
     #expect(input.typed.waiting == "A B")
   }
 
@@ -857,23 +842,10 @@ struct StageInputTypingTests {
     #expect(told.all == [true, false, true])
   }
 
-  @Test("words dictated wait in the strip until Send")
-  func dictationWaits() throws {
-    let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("hello there")
-    input.dictating(false)
-    #expect(sent.all.isEmpty)
-    input.sendTyped(returning: false)
-    #expect(try sent.all == [text("hello there")])
-  }
-
   @Test("Send and Return sends Return with nothing held too, and leaves a once on")
   func sendAndReturnGoesPlainly() throws {
     let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("ls")
-    input.dictating(false)
+    draft(input, "ls")
     input.tapRow(.command)
     let before = sent.all.count
     input.sendTyped(returning: true)
@@ -889,9 +861,7 @@ struct StageInputTypingTests {
   @Test("Send while an input method composes sends nothing, and the whole draft goes once the word is chosen")
   func sendWhileComposing() throws {
     let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("hello ")
-    input.dictating(false)
+    draft(input, "hello ")
     input.compose("にほん", selected: 3..<3)
     #expect(!input.typed.sends)
     input.sendTyped(returning: true)
@@ -906,9 +876,7 @@ struct StageInputTypingTests {
   @Test("the strip shows a word being chosen in the middle of the draft where it stands")
   func composingInReadingOrder() {
     let (input, _) = StageInput.controlling()
-    input.dictating(true)
-    input.type("ab")
-    input.dictating(false)
+    draft(input, "ab")
     input.selectTyped(1..<1)
     input.compose("かな", selected: 2..<2)
     #expect(input.typed.beforeComposing == "a")
@@ -918,15 +886,13 @@ struct StageInputTypingTests {
 
   @Test("a draft that would press a key partway or lose a character is refused whole, kept, and sends nothing")
   func refusedDrafts() {
-    for draft in ["A\nB", "A\tB", "A\n", "A\r", "A\r\n", "\u{7}", "A\u{FFFC}"] {
+    for words in ["A\nB", "A\tB", "A\n", "A\r", "A\r\n", "\u{7}", "A\u{FFFC}"] {
       for returning in [false, true] {
         let (input, sent) = StageInput.controlling()
-        input.dictating(true)
-        input.type(draft)
-        input.dictating(false)
+        draft(input, words)
         input.sendTyped(returning: returning)
         #expect(sent.all.isEmpty)
-        #expect(input.typed.waiting == draft)
+        #expect(input.typed.waiting == words)
       }
     }
   }
@@ -935,9 +901,7 @@ struct StageInputTypingTests {
   func cleanDraftReturns() throws {
     for returning in [false, true] {
       let (input, sent) = StageInput.controlling()
-      input.dictating(true)
-      input.type("make test")
-      input.dictating(false)
+      draft(input, "make test")
       input.sendTyped(returning: returning)
       let enter = try [InputMessage.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)]
       #expect(try sent.all == [text("make test")] + (returning ? enter : []))
@@ -947,9 +911,7 @@ struct StageInputTypingTests {
   @Test("a one-letter draft sent with ⌘ held on a hardware keyboard types the letter, then ⌘ goes down again")
   func heldCommandDraftLetter() throws {
     let (input, sent) = StageInput.controlling()
-    input.dictating(true)
-    input.type("q")
-    input.dictating(false)
+    draft(input, "q")
     _ = input.began(.test(0xE3, 1 << 20, ""))
     let before = sent.all.count
     input.sendTyped(returning: false)
@@ -958,20 +920,5 @@ struct StageInputTypingTests {
         .key(KeyCode.leftCommand, false), text("q"), .key(KeyCode.leftCommand, true, .command),
       ]
     )
-  }
-
-  @Test("dictation never fixes text already sent, so Clear after its fix deletes nothing on the Mac")
-  func dictationLeavesSentText() throws {
-    let delete = try InputMessage.key(KeyCode.delete, true)
-    let (input, sent) = StageInput.controlling()
-    input.type("hello ")
-    input.dictating(true)
-    input.typeReplacing(0..<6, with: "Hello ")
-    input.clearTyped()
-    input.type("one ")
-    input.sendTyped(returning: false)
-    input.typeReplacing(0..<4, with: "One ")
-    input.clearTyped()
-    #expect(!sent.all.contains(delete))
   }
 }

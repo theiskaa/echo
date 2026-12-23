@@ -1,8 +1,8 @@
 import EchoFront
 import EchoWire
 
-/// When typed text waits in the strip rather than going: while the person dictates or writes a line in Line, and once
-/// where it goes may have changed. What is typed in Live over a paused picture goes by itself as the picture is back,
+/// When typed text waits in the strip rather than going: while the person writes a line in Line, and once where it goes
+/// may have changed. What is typed or dictated in Live over a paused picture goes by itself as the picture is back,
 /// unless where it goes may have changed meanwhile: the Mac's focus moved with no Tab, Return or Esc on its way that
 /// took it, the visit began again on a new link, or a click or a shortcut went just before the pause, which may not
 /// have arrived. Then it is kept apart with what went just before the pause, to look at, edit again or discard; none of
@@ -83,7 +83,7 @@ nonisolated struct HeldText {
 
   /// Whether the picture is paused.
   private(set) var paused = false
-  /// Whether the person dictates, whose words wait until Send.
+  /// Whether the person dictates.
   var dictating = false
   /// Whether the person writes a line here, in Line, which waits until Insert.
   var line = false
@@ -134,7 +134,7 @@ nonisolated struct HeldText {
 
   /// Whether committed text waits in the strip instead of going.
   var holds: Bool {
-    dictating || moved || line
+    moved || line
   }
 
   /// Whether nothing typed goes now, as the picture is paused or the person dictates: what is typed into a password

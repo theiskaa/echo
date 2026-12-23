@@ -19,13 +19,11 @@ struct StageInputDestinationTests {
     Focus(window: nil, caret: nil, field: field, turn: turn)
   }
 
-  // Input controlling Studio, its focus in field A, with `words` dictated and waiting in the strip.
+  // Input controlling Studio, its focus in field A, with `words` waiting in the strip.
   private func drafted(_ words: String = "deploy now") -> (StageInput, Recorder<InputMessage>) {
     let (input, sent) = StageInput.controlling()
     input.fieldHeard(focus(1))
-    input.dictating(true)
-    input.type(words)
-    input.dictating(false)
+    input.draft(words)
     return (input, sent)
   }
 
@@ -154,17 +152,18 @@ struct StageInputDestinationTests {
   }
 
   @Test("dictation that still gives words after control stopped is dropped until it ends")
-  func lateDictationDropped() {
-    let (input, _) = StageInput.controlling()
+  func lateDictationDropped() throws {
+    let (input, sent) = StageInput.controlling()
     input.dictating(true)
     input.letGo()
+    let before = sent.all.count
     input.type("late words")
     input.typeReplacing(0..<0, with: "more")
-    #expect(input.typed.waiting.isEmpty)
+    #expect(sent.all.count == before)
     input.dictating(false)
     input.dictating(true)
     input.type("new words")
-    #expect(input.typed.waiting == "new words")
+    #expect(try sent.all.dropFirst(before) == [text("new words")])
   }
 
   @Test("after a row Paste, the keyboard fixing a word typed before it deletes nothing on the Mac")

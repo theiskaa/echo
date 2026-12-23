@@ -1,0 +1,116 @@
+/// What the Mac has of the text dictated in Live. iOS types its guess at a sentence, puts a longer one in its place
+/// again and again, and at the end takes that back and types the final words. The Mac gets only what differs: what is
+/// added goes at once, and a change waits for the rest of it, then goes as one fix. What was typed before the dictation
+/// never changes on the Mac, nor what went before its caret may have moved: from then on only what is said next goes.
+/// Pure.
+nonisolated struct DictatedText: Equatable {
+  /// How long a change waits for the rest of it: iOS types a sentence's final words up to 5 ms after it takes the guess
+  /// back, and changes a guess again 17 to 50 ms after the last change, as measured on iOS 26.5 and 27.0 in the iPhone
+  /// simulator with made-up results.
+  static let settling = Duration.milliseconds(100)
+
+  // How the keyboard's text starts, of which nothing changes on the Mac.
+  private var kept: String
+  // What the Mac has after it.
+  private var onMac: String
+  /// The rest of the keyboard's text, from the first character on that can't go as text, as a line break: none of it
+  /// went.
+  private(set) var refused = ""
+  // Whether what is kept is no longer known to be there before the Mac's caret.
+  private var moved = false
+
+  /// A dictation begins, or once it is over, the text it left.
+  ///
+  /// - Parameters:
+  ///   - typed: The keyboard's text before it, which it never changes on the Mac.
+  ///   - onMac: What the Mac has after that, which may still change.
+  init(after typed: String, onMac: String = "") {
+    kept = typed
+    self.onMac = onMac
+  }
+
+  /// What is known to be there before the Mac's caret.
+  var tail: String {
+    moved ? onMac : kept + onMac
+  }
+
+  /// Whether some of what the Mac has is no longer in the keyboard's `text`, so a fix is to go once it is whole.
+  func owes(_ text: String) -> Bool {
+    !onMac.isEmpty && !text.hasPrefix(kept + onMac)
+  }
+
+  /// The Mac gets what differs from the keyboard's text: one Delete for each character from the first that does, then
+  /// the text from there on.
+  ///
+  /// - Parameter text: The keyboard's text.
+  /// - Returns: What goes to the Mac.
+  mutating func settle(_ text: String) -> [TypingBuffer.Sent] {
+    let start = known(in: text)
+    let rest = text.dropFirst(start)
+    moved = moved || !text.hasPrefix(kept)
+    // A guess taken back says nothing of what is kept, which the final words are still to be told from.
+    if !rest.isEmpty {
+      kept = String(text.prefix(start))
+    }
+    let same = zip(onMac, rest).prefix { $0 == $1 }.count
+    let deletes = onMac.count - same
+    let added = rest.dropFirst(same)
+      .prefix { TextSending.problem(String($0)) == nil }
+    onMac = String(rest.prefix(same) + added)
+    refused = String(rest.dropFirst(onMac.count))
+    return deletes == 0 && added.isEmpty ? [] : [.fix(deletes: deletes, text: String(added))]
+  }
+
+  /// Return or Tab typed by itself after the keyboard's `text` goes as the key it is, after what is owed, and nothing
+  /// before it changes any more, as the Mac's line or field is a new one. Where iOS took it back and types it again it
+  /// is the same press, and after text that can't go it waits with that.
+  ///
+  /// - Returns: What goes to the Mac.
+  mutating func press(_ key: Character, after text: String) -> [TypingBuffer.Sent] {
+    let owed = settle(text)
+    let typed = text + String(key)
+    guard refused.isEmpty, typed != kept else {
+      return owed + settle(typed)
+    }
+    kept = typed
+    onMac = ""
+    moved = true
+    return owed + [.typed(key)]
+  }
+
+  /// The Mac's caret may have moved: nothing that went changes any more.
+  mutating func keep() {
+    kept += onMac
+    onMac = ""
+    moved = true
+  }
+
+  // How much of `text` says what is kept, however iOS changed it since: of its starts up to where a word begins, the
+  // one that differs least, and the longest of several, so nothing that went goes again and no part of a word goes.
+  private func known(in text: String) -> Int {
+    guard !text.hasPrefix(kept) else {
+      return kept.count
+    }
+    let same = zip(kept, text).prefix { $0 == $1 }.count
+    let now = Array(text.dropFirst(same))
+    // How many characters each start of `now` differs in from as much of what is kept as was gone through.
+    var differs = Array(0...now.count)
+    for character in kept.dropFirst(same) {
+      var corner = differs[0]
+      differs[0] += 1
+      for (index, other) in now.enumerated() {
+        let replaced = corner + (character == other ? 0 : 1)
+        corner = differs[index + 1]
+        differs[index + 1] = min(replaced, differs[index] + 1, corner + 1)
+      }
+    }
+    let ends = now.indices.filter { Self.beginsWord(now[$0]) } + [now.count]
+    let least = ends.map { differs[$0] }.min()
+    return same + (ends.last { differs[$0] == least } ?? now.count)
+  }
+
+  // Whether a new word may begin there: at a space, or at an ideograph, which is written with none before it.
+  private static func beginsWord(_ character: Character) -> Bool {
+    character.isWhitespace || character.unicodeScalars.contains { $0.properties.isIdeographic }
+  }
+}

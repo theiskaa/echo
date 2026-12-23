@@ -20,7 +20,7 @@ extension StageInput {
     let turned = focusTurn.map { $0 != focus.turn } ?? false
     let unnamed = focus.field == .unknown || focus.field == .notText
     if turned || unnamed {
-      forgetTail()
+      forgetTail(moved: true)
     }
     if turned && !(hold.paused && focus.field == .text) || unnamed {
       typedMayMove()
@@ -32,10 +32,12 @@ extension StageInput {
     showTyped()
   }
 
-  /// A new session began, whose turns count from the start again: where the waiting text goes is no longer known.
+  /// A new session began, whose turns count from the start again: where the text sent before and the waiting text go is
+  /// no longer known.
   func focusStartsOver() {
     focusTurn = nil
     hold.aheadMoves()
+    forgetTail(moved: true)
     typedMayMove()
   }
 

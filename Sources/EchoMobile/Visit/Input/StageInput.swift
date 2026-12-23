@@ -155,8 +155,11 @@ final class StageInput {
     didSet {
       buffer.holds = hold.holds
       buffer.dropsSecret = hold.stops
+      buffer.dictates = hold.dictating
     }
   }
+  /// What key repeats and changes to dictated words are timed on.
+  @ObservationIgnored let clock: any Clock<Duration>
   /// Time since the input was made, which text sent from the strip is timed by.
   @ObservationIgnored let elapsed: () -> Duration
   /// What the person feels of the keys row and the stage's touches.
@@ -200,6 +203,8 @@ final class StageInput {
   /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
   /// until that dictation ends.
   @ObservationIgnored var dropsDictation = false
+  /// Waits for the rest of a change iOS makes to dictated words, or for the dictation's last; nil with none to come.
+  @ObservationIgnored var dictationSettles: Task<Void, Never>?
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
@@ -283,7 +288,7 @@ final class StageInput {
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
-  ///   - clock: What key repeats are timed on.
+  ///   - clock: What key repeats and changes to dictated words are timed on.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   ///   - hapticPlayer: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether what the person feels plays now; never unless given.
@@ -298,6 +303,7 @@ final class StageInput {
     self.clipboard = clipboard
     self.choice = choice
     self.hardwareKeyboard = hardwareKeyboard
+    self.clock = clock
     elapsed = clock.elapsed()
     haptics = Haptics(now: elapsed, player: hapticPlayer, allowed: playsHaptics)
     keys = StageKeys(choice: choice, clock: clock)
@@ -322,6 +328,10 @@ final class StageInput {
     keys.commandKeysShown = { [weak self] in
       self?.commandKeysDown = $0
     }
+  }
+
+  isolated deinit {
+    dictationSettles?.cancel()
   }
 
   /// Follows the input for `owner`, in place of what was following it for that object before.

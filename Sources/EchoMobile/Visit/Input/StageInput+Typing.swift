@@ -32,7 +32,7 @@ extension StageInput {
       return
     }
     // The keyboard's Return inserts what waits, and only where it was written for: in Line with no Return on the Mac,
-    // and in Live, as over words dictated before, with one. One that comes while the person dictates may be spoken.
+    // and in Live, as over a line back to edit, with one. One that comes while the person dictates may be spoken.
     if !secret, line || !hold.dictating && !buffer.waiting.isEmpty, text.count == 1, let character = text.first,
       CommittedText.key(character) == KeyCode.returnKey
     {
@@ -130,15 +130,21 @@ extension StageInput {
     showTyped()
   }
 
-  /// Whether the person dictates, whose words wait in the strip until Send and never fix what was sent.
+  /// Whether the person dictates. In Live the words go as they come, and iOS changes only those of them it gave the
+  /// Mac; the last may come after the dictation is over.
   ///
   /// - Parameter dictating: Whether they do.
   func dictating(_ dictating: Bool) {
-    hold.dictating = dictating
+    guard dictating != hold.dictating else {
+      return
+    }
     if dictating {
-      forgetTail()
-    } else {
+      settleDictated()
+    }
+    hold.dictating = dictating
+    if !dictating {
       dropsDictation = false
+      settleLater()
     }
   }
 
@@ -223,8 +229,14 @@ extension StageInput {
     dropsDictation = hold.dictating
   }
 
-  /// The tail empties, as the Mac's caret may have moved, and the keyboard is told.
-  func forgetTail() {
+  /// The tail empties, as the Mac's caret may move, and the keyboard is told. A change to dictated words that waits for
+  /// the rest of it goes first, unless the caret may have moved already.
+  ///
+  /// - Parameter moved: Whether it may have.
+  func forgetTail(moved: Bool = false) {
+    if controlling, !moved {
+      settleDictated()
+    }
     if buffer.forgetTail() {
       tellTyped()
     }
@@ -239,9 +251,10 @@ extension StageInput {
     }
     guard !paused else {
       hold.pause(at: elapsed(), leaving: !isActive)
-      forgetTail()
+      forgetTail(moved: true)
       return
     }
+    settleDictated()
     if !controlling {
       hold.aheadMoves()
     }
@@ -337,8 +350,35 @@ extension StageInput {
     } else {
       showTyped()
     }
-    if controlling {
+    if controlling, !hold.paused {
       send(sent)
+    }
+    if buffer.owes {
+      settleLater()
+    }
+  }
+
+  // A change to dictated words, or the end of a dictation, waits for the rest of it (``DictatedText/settling``).
+  private func settleLater() {
+    guard dictationSettles == nil, buffer.dictated != nil else {
+      return
+    }
+    let wait = clock.wait(DictatedText.settling)
+    // Unstructured: waits for the rest of the change; cancelled as what is owed goes before that or the input goes.
+    dictationSettles = Task { [weak self] in
+      guard (try? await wait()) != nil, !Task.isCancelled, let self else {
+        return
+      }
+      settleDictated()
+    }
+  }
+
+  // The Mac gets what dictation still owes it, and once the dictation is over, what of it can't go is kept apart.
+  private func settleDictated() {
+    dictationSettles?.cancel()
+    dictationSettles = nil
+    if buffer.dictated != nil {
+      go { $0.settleDictated() }
     }
   }
 

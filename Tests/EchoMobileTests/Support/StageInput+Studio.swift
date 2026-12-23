@@ -81,6 +81,16 @@ extension StageInput {
     activeChanged(true)
   }
 
+  /// Words written in Line, which wait in the strip, Live or Line then as it was.
+  ///
+  /// - Parameter words: The words.
+  func draft(_ words: String) {
+    let wasLine = line
+    line = true
+    type(words)
+    line = wasLine
+  }
+
   /// The stage's window stops being the one in front, as a menu's or a sheet's window of its own scene, or another app
   /// beside it, takes the key, while the stage keeps the keys.
   ///

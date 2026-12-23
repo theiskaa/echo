@@ -455,12 +455,11 @@ struct HeldTextTests {
     #expect(hold.dropAttempt(5) == nil)
   }
 
-  @Test("dictation holds what it writes until Send")
+  @Test("dictation holds nothing it writes, and stops only what would go into a password field")
   func dictation() {
     var hold = HeldText()
     hold.dictating = true
-    #expect(hold.holds)
-    hold.dictating = false
     #expect(!hold.holds)
+    #expect(hold.stops)
   }
 }

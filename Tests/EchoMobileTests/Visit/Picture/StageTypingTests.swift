@@ -56,6 +56,13 @@
       #expect(try !caretPastStart(typer))
     }
 
+    @Test("the keyboard finds a stand-in for a dictation's last words, so it types no ten spaces there until they come")
+    func standsInForLastWords() {
+      let typer = typing(.controlling)
+      #expect(typer.responds(to: #selector(getter: UITextInput.insertDictationResultPlaceholder)))
+      #expect(typer.responds(to: #selector(UITextInput.removeDictationResultPlaceholder(_:willInsertResult:))))
+    }
+
     @Test("in Line, the keyboard's text is only the line, so a held Delete stops as the line empties")
     func lineHasOnlyTheLine() throws {
       let typer = typing(.controlling)

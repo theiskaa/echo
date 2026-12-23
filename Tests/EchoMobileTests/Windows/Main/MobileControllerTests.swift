@@ -1645,7 +1645,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "with Never the keys row hides while controlling, and words dictated still wait in sight with Send",
+    "with Never the keys row hides while controlling, and words waiting still show with Send",
     .enabled(if: Frame.pictureDecodes)
   )
   func showKeysNever() async throws {
@@ -1654,8 +1654,7 @@ struct MobileControllerTests {
     #expect(controller.state.keys != nil)
     controller.send(.showKeys(2))
     #expect(controller.state.keys == nil)
-    input.dictating(true)
-    input.type("hello")
+    input.draft("hello")
     #expect(controller.state.keys == nil)
     #expect(controller.state.strip?.waiting == "hello")
   }
@@ -1667,8 +1666,7 @@ struct MobileControllerTests {
   func backgroundVeilsTyping() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
-    input.dictating(true)
-    input.type("hello")
+    input.draft("hello")
     controller.enter(.background)
     #expect(controller.state.strip?.veiled == true)
     #expect(controller.state.strip?.waiting == "hello")
