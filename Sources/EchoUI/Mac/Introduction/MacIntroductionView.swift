@@ -6,6 +6,7 @@ struct MacIntroductionView: View {
   let state: MacIntroductionState
   let send: (MainEvent) -> Void
   @Environment(\.splashLandings) private var landings
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     IntroductionPage(
@@ -24,6 +25,8 @@ struct MacIntroductionView: View {
         }
       }
     }
+    // What is under something that grows or shrinks in the middle goes with it.
+    .animation(Motion.introductionMove(still: reduceMotion), value: state)
     .onChange(of: News(step: state.frame.step, lines: state.news)) { old, new in
       announce(new, after: old)
     }
@@ -90,7 +93,7 @@ struct MacIntroductionView: View {
     MacIntroductionSample(room: PreviewStates.introductionRooms[1])
   }
 
-  #Preview("Every page, 860 × 608") {
+  #Preview("Every page, 1120 × 728") {
     MacIntroductionSample(room: PreviewStates.introductionRooms[2])
   }
 #endif

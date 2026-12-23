@@ -3,7 +3,7 @@ import SwiftUI
 /// Where every part of an introduction page stands in its room, worked out from how tall each part is
 /// (``IntroductionRoom/places(for:)``).
 struct IntroductionPlaces: Equatable, Sendable {
-  /// The mark's square; nil where the page has none, or no room for it.
+  /// The mark's square, whether or not it shows there now; nil where there is no room for it.
   var mark: CGRect?
   var title: CGRect
   var line: CGRect

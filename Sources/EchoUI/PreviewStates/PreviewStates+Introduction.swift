@@ -40,9 +40,8 @@
       $0.main = IntroductionButton(title: "Not Now", event: .introduction(.next))
     }
 
-    /// Looking for a Mac, with the rings, over one card.
+    /// Looking for a Mac, with nothing to press but the two ways round it.
     static let introductionLooking = variant(introductionNoted) {
-      $0.mark = .looking
       $0.title = "Looking for your Mac"
       $0.line = "On this network."
       $0.note = nil
@@ -71,7 +70,7 @@
       let cancel = IntroductionButton(title: "Cancel", event: .viewer(.leave))
       return IntroductionFrameState(
         step: .add,
-        mark: waits ? .waiting : .hidden,
+        mark: waits ? .small : .hidden,
         title: message.title,
         line: message.body,
         main: message.action.map {
@@ -83,21 +82,15 @@
       )
     }
 
-    /// The room a message has on a phone.
-    static func introductionMiddle(for message: ViewerMessage) -> IntroductionMiddle {
-      introductionRooms[3].middle(
-        inHalves: false,
-        showsPicture: true,
-        isUnderMark: introductionFrame(for: message).mark == .waiting
-      ).room
-    }
+    /// The room a page's middle has on a phone.
+    static let introductionPhone = introductionRooms[3].middle(inHalves: false, showsPicture: true).room
 
-    /// The rooms the introduction is looked at in: the Mac's least window, a small one and the box; an iPhone, upright
-    /// and on its side; an iPad; and iPhone Duo's cover and inside.
+    /// The rooms the introduction is looked at in: the Mac's least window, a small one and the first; an iPhone,
+    /// upright and on its side; an iPad; and iPhone Duo's cover and inside.
     static let introductionRooms = [
       IntroductionRoom(size: CGSize(width: 480, height: 360), rules: .mac),
       IntroductionRoom(size: CGSize(width: 700, height: 570), rules: .mac),
-      IntroductionRoom(size: CGSize(width: 860, height: 608), rules: .mac),
+      IntroductionRoom(size: CGSize(width: 1120, height: 728), rules: .mac),
       IntroductionRoom(size: CGSize(width: 402, height: 874), rules: .mobile),
       IntroductionRoom(size: CGSize(width: 874, height: 402), rules: .mobile),
       IntroductionRoom(size: CGSize(width: 1180, height: 820), rules: .mobile),

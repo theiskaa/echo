@@ -2,21 +2,12 @@ import SwiftUI
 
 /// Where what stays put on every page stands, from the room's top to its foot.
 extension IntroductionRoom {
-  /// From the page's foot to the buttons'.
-  ///
-  /// - Parameter hasQuiet: Whether the main button has words under it.
-  /// - Returns: How far up they stand.
-  func footInset(hasQuiet: Bool) -> CGFloat {
+  /// From the room's foot to its buttons', on every page the same.
+  var footInset: CGFloat {
     switch rules {
-    case .mac: under + (keepsQuiet(hasQuiet) ? measures.foot : IntroductionLayout.macLowFoot)
+    case .mac: under + measures.foot
     case .mobile: max(measures.foot, insets.bottom)
     }
-  }
-
-  /// Whether the foot keeps the place of the words under its main button, so that button stays where it is from page
-  /// to page: always, but in a low window on the Mac without them.
-  func keepsQuiet(_ hasQuiet: Bool) -> Bool {
-    rules.pick(mac: hasQuiet || !isLow, mobile: true)
   }
 
   /// The lowest a page's first words may start as they give way to what is under them: under the window's buttons, or
@@ -32,18 +23,16 @@ extension IntroductionRoom {
   /// Where the title starts on a page that scrolls as a whole, where there is no mark: under Back.
   func scrolledTop(hasBack: Bool) -> CGFloat {
     let top = top(hasBack: hasBack)
-    return rules.pick(mac: min(measures.lifted, top), mobile: top)
+    return rules.pick(mac: min(measures.title, top), mobile: top)
   }
 
-  /// Where Back stands: at the leading corner on iOS, and on the Mac level with the main button.
-  ///
-  /// - Parameter hasQuiet: Whether the main button has words under it.
-  /// - Returns: Its leading and top edges.
-  func back(hasQuiet: Bool) -> CGPoint {
+  /// Where Back stands, its leading and top edges: at the leading corner on iOS, and on the Mac level with the main
+  /// button.
+  var back: CGPoint {
     switch rules {
     case .mac:
-      let words = keepsQuiet(hasQuiet) ? IntroductionLayout.quietHeight + IntroductionLayout.quietGap : 0
-      let main = size.height - footInset(hasQuiet: hasQuiet) - words - ControlLayout.introductionButton / 2
+      let words = IntroductionLayout.quietGap + IntroductionLayout.quietHeight
+      let main = size.height - footInset - words - ControlLayout.introductionButton / 2
       return CGPoint(x: span.lowerBound, y: main - IntroductionLayout.back / 2)
     case .mobile:
       return CGPoint(x: span.lowerBound, y: backTop)

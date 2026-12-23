@@ -30,7 +30,7 @@ struct FindingPage: View {
         EmptyView()
       }
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: shown)
+    .animation(Motion.introductionMove(still: reduceMotion), value: shown)
     .onChange(of: shown.found, initial: true) { _, macs in
       found = macs
     }

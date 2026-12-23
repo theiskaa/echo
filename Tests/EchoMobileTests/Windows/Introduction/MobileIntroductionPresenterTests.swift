@@ -77,7 +77,7 @@ struct MobileIntroductionPresenterTests {
   func asking() throws {
     var facts = finding(last: nil)
     facts.looking = true
-    #expect(try page(facts).frame.mark == .looking)
+    #expect(try page(facts).frame.mark == .small)
     facts.isActive = false
     #expect(try page(facts).frame.title == "Find your Mac")
     #expect(try page(facts).frame.mark == .hidden)
@@ -91,14 +91,14 @@ struct MobileIntroductionPresenterTests {
     #expect(try page(again).frame.title == "Looking for your Mac")
   }
 
-  @Test("once a look found none, a later one keeps the page, its steps and its rings")
+  @Test("once a look found none, a later one keeps the page, its steps and its mark")
   func laterLook() throws {
     var facts = finding(last: heard)
     let none = try page(facts)
     facts.looking = true
     #expect(try page(facts) == none)
     #expect(none.body == .noneYet(steps: MobileIntroductionWords.steps))
-    #expect(none.frame.mark == .looking)
+    #expect(none.frame.mark == .small)
   }
 
   @Test("while finding a Mac each state has a way on, Not Now, and Back")
@@ -126,7 +126,7 @@ struct MobileIntroductionPresenterTests {
         == IntroductionButton(title: "Open Settings", event: .introduction(.openSystemSettings), isProminent: true)
     )
     #expect(frame.quiet?.event == .introduction(.next))
-    #expect(frame.mark == .still)
+    #expect(frame.mark == .small)
   }
 
   @Test("where the device can't scan no word speaks of scanning, and the button opens the other ways")
@@ -157,7 +157,7 @@ struct MobileIntroductionPresenterTests {
     #expect(pair == "Pair")
     #expect(takesReturn)
     #expect(look == LookAgainState(title: "Look Again", isLooking: false))
-    #expect(shown.frame.mark == .still)
+    #expect(shown.frame.mark == .small)
   }
 
   @Test("of several Macs found none answers Return, and one already paired isn't listed")

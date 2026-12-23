@@ -7,12 +7,6 @@ public struct IntroductionFrameState: Equatable, Sendable {
     case welcome
     /// Small, over a page's title.
     case small
-    /// In the page's middle, where ``looking`` has it, without the rings.
-    case still
-    /// In the page's middle, with rings going out from it, while Echo looks for Macs.
-    case looking
-    /// In the page's middle, with rings, while a Mac is asked.
-    case waiting
     /// Not on the page.
     case hidden
   }

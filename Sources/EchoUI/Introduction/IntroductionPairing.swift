@@ -1,10 +1,9 @@
 import SwiftUI
 
 /// The middle of an introduction page while a Mac is paired, the same on every device; the page has the message's
-/// title, words and buttons. A code stands alone in the room. While the mark waits over the middle (it is the page's
-/// to draw), what is done so far or what helps stands under it, clear of the rings. Else it is how it ended: the Mac
-/// with what happened on its corner, then the help, then what to do on that Mac, in steps. As one gives way to
-/// another, what comes rises into its place and what goes only fades.
+/// title, words and buttons. A code stands alone in the room. While a Mac is asked it is what is done so far, or what
+/// helps. Else it is how it ended: the Mac with what happened on its corner, then the help, then what to do on that
+/// Mac, in steps. As one gives way to another, what comes rises into its place and what goes only fades.
 struct IntroductionPairing: View {
   let message: ViewerMessage
   /// The room the page has for it.
@@ -18,21 +17,9 @@ struct IntroductionPairing: View {
         tail
           .frame(maxHeight: .infinity, alignment: IntroductionLayout.codePlace)
           .transition(rise)
-      } else if middle.isUnderMark {
-        VStack(spacing: IntroductionLayout.tailGap) {
-          if hasTail {
-            tail
-              .padding(IntroductionLayout.tailInset)
-              // The rings pass behind the words.
-              .background(Colors.page, in: RoundedRectangle(cornerRadius: Radius.group))
-              .padding(.top, -IntroductionLayout.tailInset.top)
-          }
-          steps
-        }
-        .transition(rise)
       } else {
         VStack(spacing: IntroductionLayout.tailGap) {
-          if middle.showsPicture, message.device != nil {
+          if middle.showsPicture, hasEnded, message.device != nil {
             NoteFigure(note: message, badge: message.badge, figure: IntroductionLayout.figure, ground: Colors.page)
           }
           if hasTail {
@@ -40,10 +27,12 @@ struct IntroductionPairing: View {
           }
           steps
         }
+        // Beside the page's words, which stand in the middle of the height, so does this.
+        .frame(maxHeight: middle.isBeside ? .infinity : nil)
         .transition(rise)
       }
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: message)
+    .animation(Motion.introductionMove(still: reduceMotion), value: message)
   }
 
   // What stands under the message's words, without the space it leaves over its first piece, which is the page's here.
@@ -66,6 +55,11 @@ struct IntroductionPairing: View {
     message.done != nil || message.waiting != nil || message.help != nil
   }
 
+  // A Mac being asked says neither what happened nor what to press.
+  private var hasEnded: Bool {
+    !message.isBusy && (message.badge != nil || message.action != nil)
+  }
+
   private var rise: some Transition {
     Motion.introductionRise(still: reduceMotion)
   }
@@ -76,7 +70,7 @@ struct IntroductionPairing: View {
     LightAndDark {
       HStack(alignment: .top, spacing: 0) {
         ForEach(PreviewStates.introductionMessages, id: \.title) { message in
-          IntroductionPairing(message: message, middle: PreviewStates.introductionMiddle(for: message)) { _ in }
+          IntroductionPairing(message: message, middle: PreviewStates.introductionPhone) { _ in }
             .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth)
         }
       }

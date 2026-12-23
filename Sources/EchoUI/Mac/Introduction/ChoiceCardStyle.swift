@@ -5,7 +5,6 @@ import SwiftUI
 struct ChoiceCardStyle: ButtonStyle {
   let isChosen: Bool
   @Environment(\.isEnabled) private var isEnabled
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
@@ -23,9 +22,8 @@ struct ChoiceCardStyle: ButtonStyle {
         .contentShape(.focusEffect, card)
       #endif
       .opacity(isEnabled ? 1 : ControlLayout.disabled)
-      .scaleEffect(configuration.isPressed && !reduceMotion ? IntroductionLayout.choicePressed : 1)
-      .animation(Motion.pressRelease, value: configuration.isPressed)
-      .animation(Motion.strong(Motion.crossFade), value: isEnabled)
+      .animation(Motion.introductionFade, value: isEnabled)
+      .modifier(HeldScale(isHeld: configuration.isPressed))
   }
 
   private var card: RoundedRectangle {

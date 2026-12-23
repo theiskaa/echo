@@ -64,7 +64,7 @@ enum MobileIntroductionPresenter {
     case .underWay, .failed:
       MobileIntroductionState(
         frame: finding(
-          .looking,
+          .small,
           title: MobileIntroductionWords.noneTitle,
           line: MobileIntroductionWords.noneLine(scans: facts.canScan),
           scans: facts.canScan
@@ -88,7 +88,7 @@ enum MobileIntroductionPresenter {
       )
     }
     return finding(
-      .looking,
+      .small,
       title: MobileIntroductionWords.lookingTitle,
       line: MobileIntroductionWords.lookingLine,
       scans: facts.canScan
@@ -114,7 +114,7 @@ enum MobileIntroductionPresenter {
     let isOne = rows.count == 1
     return MobileIntroductionState(
       frame: finding(
-        .still,
+        .small,
         title: isOne ? MobileIntroductionWords.foundOne : MobileIntroductionWords.foundSome,
         line: MobileIntroductionWords.foundLine,
         scans: facts.canScan
@@ -137,7 +137,7 @@ enum MobileIntroductionPresenter {
     MobileIntroductionState(
       frame: IntroductionPresenter.page(
         .find,
-        mark: .still,
+        mark: .small,
         title: IntroductionWords.cantLook,
         line: MobileWords.localNetworkOff,
         main: IntroductionButton(

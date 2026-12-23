@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The round button that goes back a page, or leaves a code: level with the main button on the Mac, and at the
 /// leading corner on iOS, clear of an iPad window's own buttons and of an open Duo's status bar. It is glass on iOS,
-/// or plain with Reduce Transparency on. It is there on the pages that have a way back, and fades in and out.
+/// or plain with Reduce Transparency on. It is there on the pages that have a way back, in the same place, and never
+/// slides.
 struct IntroductionBack: View {
   let back: IntroductionButton?
   /// Its leading and top edges.
@@ -26,7 +27,7 @@ struct IntroductionBack: View {
         .buttonStyle(Face(isGlass: IntroductionLayout.backOnGlass && !reduceTransparency))
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityShowsLargeContentViewer()
-        .transition(.opacity)
+        .transition(Motion.introductionBack(still: reduceMotion))
       }
     }
     #if os(iOS)
@@ -34,24 +35,28 @@ struct IntroductionBack: View {
     #endif
     .padding(.leading, place.x)
     .padding(.top, place.y)
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionFade, value: back)
+    .animation(Motion.introductionFade, value: back)
   }
 
   private struct Face: ButtonStyle {
     let isGlass: Bool
 
     func makeBody(configuration: Configuration) -> some View {
+      face(configuration)
+        .modifier(HeldScale(isHeld: configuration.isPressed))
+    }
+
+    @ViewBuilder private func face(_ configuration: Configuration) -> some View {
       if isGlass {
         configuration.label
-          .glassEffect(.regular.interactive(), in: .circle)
+          .glassEffect(.regular, in: .circle)
       } else {
         configuration.label
           .background(Colors.introductionBack, in: .circle)
           .overlay {
-            if configuration.isPressed {
-              Circle()
-                .fill(Colors.fillPressed)
-            }
+            Circle()
+              .fill(Colors.fillPressed)
+              .opacity(configuration.isPressed ? 1 : 0)
           }
       }
     }

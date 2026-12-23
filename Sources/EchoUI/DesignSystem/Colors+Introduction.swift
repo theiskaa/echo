@@ -1,14 +1,14 @@
 import SwiftUI
 
 extension Colors {
-  /// A card in the middle of an introduction page: a group of the Mac's card, and on iOS white, or a clear step above
-  /// the page's dark, with no edge.
+  /// A card in the middle of an introduction page, with no edge: a step off the Mac's page, and on iOS white, or a
+  /// clear step above the page's dark.
   static let introductionCard = Platform.pick(
-    mac: group,
+    mac: fillSoft,
     mobile: adaptive(light: .white, dark: PlatformColor(hex: 0x2C2C2E))
   )
-  /// The words under the main button: quiet on the Mac, and on iOS, where they are as large as the button's, in ink.
-  static let introductionQuiet = Platform.pick(mac: secondaryLabel, mobile: label)
+  /// The words under the main button: in ink, as they are quiet by having no face.
+  static let introductionQuiet = label
   /// Back's face where it isn't glass: on the Mac, and on iOS with Reduce Transparency on.
   static let introductionBack = Platform.pick(mac: fill, mobile: introductionCard)
 }

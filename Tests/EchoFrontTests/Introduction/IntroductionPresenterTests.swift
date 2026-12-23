@@ -66,14 +66,14 @@ struct IntroductionPresenterTests {
     #expect(frame.escape != nil)
   }
 
-  @Test("connecting and waiting for Allow have the visit's Cancel, the mark waiting with its rings, and no Back")
+  @Test("connecting and waiting for Allow have the visit's Cancel, the mark over their words, and no Back")
   func waits() throws {
     for phase in [VisitPhase.connecting, .waiting(SampleCode.code, matched: true), .waiting(nil, matched: true)] {
       let (frame, _) = try Self.pairing(phase)
       #expect(frame.main == nil)
       #expect(frame.quiet?.event == .viewer(.leave))
       #expect(frame.quiet?.title == ViewerWords.cancel)
-      #expect(frame.mark == .waiting)
+      #expect(frame.mark == .small)
       #expect(frame.back == nil)
     }
   }

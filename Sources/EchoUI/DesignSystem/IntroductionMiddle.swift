@@ -15,8 +15,8 @@ struct IntroductionMiddle: Equatable, Sendable {
   /// Whether there is room for its picture: without it, it draws its words and controls alone. The Mac's choices
   /// draw theirs only while they also stand beside each other (``isSplit``).
   let showsPicture: Bool
-  /// Whether the mark with its rings, or where it was, stands over the middle.
-  let isUnderMark: Bool
+  /// Whether it stands beside the page's words, as on a phone on its side; else under them.
+  let isBeside: Bool
 
   /// Places the two halves: `middle.halves { first; second }`.
   var halves: AnyLayout {

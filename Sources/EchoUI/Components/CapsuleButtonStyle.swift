@@ -70,7 +70,8 @@ struct CapsuleButtonStyle: ButtonStyle {
       switch self {
       case .small: strong ? Typography.calloutTitle : Typography.callout
       case .large: strong ? Typography.headline : Typography.name
-      case .page, .introduction: Typography.pageButton
+      case .page: Typography.pageButton
+      case .introduction: Typography.introductionMain
       }
     }
   }
@@ -124,6 +125,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .opacity(isEnabled || drawn == .off ? 1 : ControlLayout.disabled)
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
+      .modifier(HeldScale(isHeld: configuration.isPressed))
       .contentShape(touchShape)
       // The keyboard's focus ring follows the capsule, not the frame around it.
       #if os(macOS)

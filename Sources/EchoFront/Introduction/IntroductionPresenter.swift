@@ -99,7 +99,7 @@ package enum IntroductionPresenter {
     let waits = message.isBusy || (visit.pairing && !comparing)
     let frame = IntroductionFrameState(
       step: step,
-      mark: waits ? .waiting : .hidden,
+      mark: waits ? .small : .hidden,
       title: message.title,
       line: message.body,
       main: main,

@@ -72,10 +72,11 @@ struct IntroductionRoom: Equatable, Sendable {
     let box = IntroductionLayout.box
     var measures = IntroductionLayout.mac
       .lowered(by: max(0, (size.height - box.height) / 2))
-    let side = size.width < IntroductionLayout.wideFrom ? IntroductionLayout.macNarrowSide : measures.side
-    measures.side = side + max(0, (size.width - box.width) / 2)
+    measures.side += max(0, (size.width - box.width) / 2)
     if size.height < box.height {
-      measures.title = measures.lifted
+      measures.title = IntroductionLayout.macLowTitle
+      measures.middle = IntroductionLayout.macLowMiddle
+      measures.foot = IntroductionLayout.macLowFoot
     }
     return measures
   }

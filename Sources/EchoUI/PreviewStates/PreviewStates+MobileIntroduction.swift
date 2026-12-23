@@ -121,14 +121,14 @@
 
     private static var introductionFirstLook: MobileIntroductionState {
       MobileIntroductionState(
-        frame: introductionFinding(.looking, title: "Looking for your Mac", line: "On this network.")
+        frame: introductionFinding(.small, title: "Looking for your Mac", line: "On this network.")
       )
     }
 
     private static var introductionNone: MobileIntroductionState {
       MobileIntroductionState(
         frame: introductionFinding(
-          .looking,
+          .small,
           title: "No Mac yet",
           line: "Echo keeps looking. On another network? Scan your Mac's code, with Tailscale on both."
         ),
@@ -140,7 +140,7 @@
       MobileIntroductionState(
         frame: variant(
           introductionFinding(
-            .still,
+            .small,
             title: "Echo can't look around",
             line: "Local Network is off for Echo, so it can't find Macs on this network."
           )
@@ -157,7 +157,7 @@
     private static func introductionFound(_ macs: [NearbyMacState]) -> MobileIntroductionState {
       MobileIntroductionState(
         frame: introductionFinding(
-          .still,
+          .small,
           title: macs.count == 1 ? "Found a Mac" : "Found some Macs",
           line: "Pair with yours once. After that it's remembered."
         ),
@@ -193,7 +193,7 @@
     }
 
     private static func introductionMiddle(in room: Int, showsPicture: Bool = true) -> IntroductionMiddle {
-      introductionRooms[room].middle(inHalves: true, showsPicture: showsPicture, isUnderMark: false).room
+      introductionRooms[room].middle(inHalves: true, showsPicture: showsPicture).room
     }
   }
 #endif

@@ -7,6 +7,7 @@ struct MobileIntroductionView: View {
   let state: MobileIntroductionState
   let send: (MainEvent) -> Void
   @Environment(\.splashLandings) private var landings
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     IntroductionPage(
@@ -27,6 +28,8 @@ struct MobileIntroductionView: View {
         FindingPage(shown: state.body, send: press)
       }
     }
+    // What is under something that grows or shrinks in the middle goes with it.
+    .animation(Motion.introductionMove(still: reduceMotion), value: state)
     // A sheet's keyboard, as in the one that scans a code, moves nothing under the sheet.
     .ignoresSafeArea(.keyboard)
   }

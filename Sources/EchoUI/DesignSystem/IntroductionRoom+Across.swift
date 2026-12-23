@@ -23,7 +23,7 @@ extension IntroductionRoom {
     isBeside ? sides.leading : clearOfFold
   }
 
-  /// Where the foot stands, and the middle where it is one column: a card's width in a wide room on iOS, and else all
+  /// Where the middle stands where it is one column, over the foot: a card's width in a wide room on iOS, and else all
   /// there is.
   var column: ClosedRange<CGFloat> {
     let room = isBeside ? sides.trailing : clearOfFold
@@ -34,6 +34,12 @@ extension IntroductionRoom {
       let most = isWide && !isBeside ? IntroductionLayout.column : IntroductionLayout.narrowColumn
       return room.centred(min(room.length, most))
     }
+  }
+
+  /// Where the foot's buttons stand: as wide as the column, but in a wide room on iOS, where they are narrower.
+  var buttons: ClosedRange<CGFloat> {
+    let isNarrower = rules.pick(mac: false, mobile: isWide && !isBeside)
+    return isNarrower ? column.centred(min(column.length, IntroductionLayout.footColumn)) : column
   }
 
   /// The half with more room, where a fold runs down the page; else all of it.
@@ -50,7 +56,6 @@ extension IntroductionRoom {
   /// - Parameter hasBack: Whether the page has Back.
   /// - Returns: The width.
   func titleWidth(hasBack: Bool) -> CGFloat {
-    let back = back(hasQuiet: false)
     let beside = hasBack && !isBeside && measures.title < back.y + IntroductionLayout.back
     guard rules.pick(mac: false, mobile: beside) else {
       return words.length
@@ -74,13 +79,8 @@ extension IntroductionRoom {
   /// - Parameters:
   ///   - inHalves: Whether the page has two cards, which stand beside each other where the room is wide.
   ///   - showsPicture: Whether there is room for its picture.
-  ///   - isUnderMark: Whether the mark stands over it.
   /// - Returns: The room, and its middle across.
-  func middle(
-    inHalves: Bool,
-    showsPicture: Bool,
-    isUnderMark: Bool = false
-  ) -> (room: IntroductionMiddle, centre: CGFloat) {
+  func middle(inHalves: Bool, showsPicture: Bool) -> (room: IntroductionMiddle, centre: CGFloat) {
     let isSplit = isWide && !isBeside && rules.pick(mac: true, mobile: inHalves)
     guard isSplit else {
       let width = column.length
@@ -91,7 +91,7 @@ extension IntroductionRoom {
         gap: rules.pick(mac: IntroductionLayout.halvesGap, mobile: IntroductionLayout.stackedGap),
         halfHeight: 0,
         showsPicture: showsPicture,
-        isUnderMark: isUnderMark
+        isBeside: isBeside
       )
       return (room, column.middle)
     }
@@ -105,7 +105,7 @@ extension IntroductionRoom {
       gap: gap,
       halfHeight: rules.pick(mac: showsPicture ? IntroductionLayout.macHalfHeight : 0, mobile: 0),
       showsPicture: showsPicture,
-      isUnderMark: isUnderMark
+      isBeside: false
     )
     return (room, (sides.leading.upperBound + sides.trailing.lowerBound) / 2)
   }
@@ -122,7 +122,7 @@ extension IntroductionRoom {
       gap: IntroductionLayout.stackedGap,
       halfHeight: 0,
       showsPicture: false,
-      isUnderMark: false
+      isBeside: false
     )
   }
 

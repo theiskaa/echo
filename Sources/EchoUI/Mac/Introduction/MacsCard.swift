@@ -71,7 +71,7 @@ struct MacsCard: View {
         .scrollBounceBehavior(.basedOnSize)
       }
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: devices.macs.map(\.id))
+    .animation(Motion.introductionMove(still: reduceMotion), value: devices.macs.map(\.id))
   }
 
   private func row(_ device: MacDeviceState) -> some View {

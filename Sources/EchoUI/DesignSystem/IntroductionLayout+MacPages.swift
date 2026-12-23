@@ -3,7 +3,7 @@ import SwiftUI
 /// What stands in the middle of the Mac's introduction pages.
 extension IntroductionLayout {
   /// A half in the box, which the previews draw the cards at.
-  static let boxHalf: CGFloat = 322
+  static let boxHalf: CGFloat = 272
   /// A card's symbol: over the words of a card with a whole half, and before a row's; its icon and its corner are
   /// shares of it.
   static let cardTile: CGFloat = 52

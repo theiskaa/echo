@@ -54,9 +54,9 @@ enum ControlLayout {
   static let pageButton: CGFloat = Platform.pick(mac: 38, mobile: 50)
   static let pageButtonPadding: CGFloat = Platform.pick(mac: 24, mobile: 32)
   static let pageButtonMinWidth: CGFloat = Platform.pick(mac: 180, mobile: 280)
-  /// The main button at the foot of an introduction page: a page's, a little taller on iOS, where it stands alone
-  /// under the thumb.
-  static let introductionButton: CGFloat = Platform.pick(mac: pageButton, mobile: 52)
+  /// The main button at the foot of an introduction page: taller than a page's, as it is the one thing to press in a
+  /// whole window.
+  static let introductionButton: CGFloat = Platform.pick(mac: 46, mobile: 52)
   static let buttonShadow = 0.06
   static let buttonShadowRadius: CGFloat = 0.75
   /// How far a control's shadow falls.

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One ring leaving Echo's mark at a moment: how wide it has grown and how far it has faded. The rings leave the mark
-/// in turn, each widening as it fades, and start again. Pure.
+/// One ring of the connecting mark at a moment: how wide it has grown and how far it has faded. The rings leave the
+/// mark in turn, each widening as it fades, and start again. Pure.
 struct RingPulse: Equatable {
   /// The ring's size, of the mark's.
   let scale: Double
@@ -13,25 +13,17 @@ struct RingPulse: Equatable {
   /// - Parameters:
   ///   - elapsed: The seconds since the rings began.
   ///   - ring: Which ring, from zero: each starts a stagger after the one before.
-  ///   - run: How the rings run: as the connecting mark's do, unless another is given.
   /// - Returns: The ring; before its first start it is at the mark and unseen.
-  static func at(_ elapsed: TimeInterval, ring: Int, of run: RingRun = .connecting) -> RingPulse {
-    let since = elapsed - run.stagger * Double(ring)
+  static func at(_ elapsed: TimeInterval, ring: Int) -> RingPulse {
+    let since = elapsed - Motion.ringStagger * Double(ring)
     guard since >= 0 else {
-      return RingPulse(scale: run.from, opacity: 0)
+      return RingPulse(scale: MainLayout.ringFrom, opacity: 0)
     }
-    let through = since.truncatingRemainder(dividingBy: run.lasts) / run.lasts
+    let through = since.truncatingRemainder(dividingBy: Motion.ringPulse) / Motion.ringPulse
+    let phase = Motion.ringCurve.value(at: through)
     return RingPulse(
-      scale: run.from + (run.to - run.from) * run.curve.value(at: through),
-      opacity: run.opacity * strength(at: through, of: run)
+      scale: MainLayout.ringFrom + (MainLayout.ringTo - MainLayout.ringFrom) * phase,
+      opacity: MainLayout.ringOpacity * (1 - phase)
     )
-  }
-
-  // How strong a ring is this far through its time: up to its strongest, then down to nothing, each on the curve.
-  private static func strength(at through: Double, of run: RingRun) -> Double {
-    guard through >= run.rise else {
-      return run.curve.value(at: through / run.rise)
-    }
-    return 1 - run.curve.value(at: (through - run.rise) / (1 - run.rise))
   }
 }

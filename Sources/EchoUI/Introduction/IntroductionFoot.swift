@@ -1,43 +1,49 @@
 import SwiftUI
 
-/// What stands at the foot of every introduction page: the main button, which stays where it is as its words and its
-/// look change, and the words under it that are a button too. Neither is ever dimmed or lit to say where to press.
+/// What stands at the foot of every introduction page: the main button and the words under it that are a button too.
+/// Each stays where it is from page to page, the main button at one width whatever it says; their words and its colour
+/// fade to the next page's, and the place of the words under it is kept while there are none. Neither is ever dimmed or
+/// lit to say where to press.
 struct IntroductionFoot: View {
   let main: IntroductionButton?
   let quiet: IntroductionButton?
-  /// Whether the place of the words under the main button is kept while there are none.
-  var keepsQuiet = true
   let pressMain: () -> Void
   let pressQuiet: () -> Void
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: IntroductionLayout.quietGap) {
       ZStack {
         if let main {
-          Button(main.title, action: pressMain)
-            .buttonStyle(.capsule(look(of: main), .introduction, fills: ControlLayout.growsWithText))
-            .multilineTextAlignment(.center)
-            .keyboardShortcut(main.takesReturn ? .defaultAction : nil)
-            .transition(.opacity)
+          Button(action: pressMain) {
+            FadingWords(main.title)
+          }
+          .buttonStyle(
+            .capsule(
+              look(of: main),
+              .introduction,
+              fills: ControlLayout.growsWithText,
+              width: IntroductionLayout.mainWidth
+            )
+          )
+          .multilineTextAlignment(.center)
+          .keyboardShortcut(main.takesReturn ? .defaultAction : nil)
+          .transition(Motion.introductionSwap)
         }
       }
       .frame(minHeight: ControlLayout.introductionButton)
-      .padding(.horizontal, IntroductionLayout.mainInset)
-      if keepsQuiet {
-        ZStack {
-          if let quiet {
-            Button(quiet.title, action: pressQuiet)
-              .buttonStyle(QuietWords())
-              .transition(.opacity)
-          }
+      ZStack {
+        if let quiet {
+          Button(quiet.title, action: pressQuiet)
+            .buttonStyle(QuietWords())
+            .id(quiet.title)
+            .transition(Motion.introductionSwap)
         }
-        .frame(minHeight: IntroductionLayout.quietHeight)
       }
+      .frame(minHeight: IntroductionLayout.quietHeight)
     }
     .frame(maxWidth: .infinity)
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionFade, value: main)
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionFade, value: quiet)
+    .animation(Motion.introductionFade, value: main)
+    .animation(Motion.introductionFade, value: quiet)
   }
 
   private func look(of button: IntroductionButton) -> CapsuleButtonStyle.Kind {
@@ -53,7 +59,10 @@ struct IntroductionFoot: View {
         .multilineTextAlignment(.center)
         .frame(minWidth: IntroductionLayout.quietWidth, minHeight: IntroductionLayout.quietHeight)
         .contentShape(.capsule)
-        .opacity(configuration.isPressed ? IntroductionLayout.quietPressed : 1)
+        .animation(Motion.introductionPress) { words in
+          words.opacity(configuration.isPressed ? IntroductionLayout.quietPressed : 1)
+        }
+        .modifier(HeldScale(isHeld: configuration.isPressed))
     }
   }
 }

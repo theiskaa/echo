@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// One page of the introduction, whatever is in its middle, on every device: Echo's mark, the title and the line
-/// under it, the middle it is given, a note or a problem, the buttons at the foot and Back. The mark, the main button
-/// and Back stay from page to page; the rest slides, and any change within a page only fades. What doesn't fit gives
-/// way in turn: the pictures go, the middle scrolls, and in the largest text the whole page does, over a foot that
-/// stays unless it would take more than half of the room. Every press, its middle's too, counts only as
-/// ``IntroductionPresses`` says. It measures its window's safe area itself, so nothing round it may ignore that.
+/// under it, the middle it is given, a note or a problem, the buttons at the foot, and Back. Every part
+/// stands at one height on every page. The mark, the buttons and Back stay from page to page, and only
+/// what they say fades; the title, the line and the middle slide (``IntroductionSlide``). Within a page words fade in
+/// their place, and what is under something that grows makes room with it. What doesn't fit scrolls in the middle, and
+/// in the largest text the words with it, over a foot that stays unless it would take more than half of the room.
+/// Every press, its middle's too, counts only as ``IntroductionPresses`` says. It measures its window's safe area
+/// itself, so nothing round it may ignore that.
 struct IntroductionPage<Middle: View, Problem: View>: View {
   let frame: IntroductionFrameState
   let steps: [IntroductionStep]
@@ -19,6 +21,8 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.introductionRules) private var rules
+  // iOS's welcome in a wide room, at the size the system's text has grown it to.
+  @ScaledMetric(relativeTo: .largeTitle) private var wideTitle = Typography.introductionWideSize
   @AccessibilityFocusState private var heard: Heard?
   @State private var way: IntroductionWay?
   // What the page's buttons do now. A key goes on pressing the action its button had when the button last drew
@@ -73,11 +77,11 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         press(\.escape)
       }
     }
-    .environment(\.introductionForward, way?.isForward(to: stop, in: steps) ?? true)
+    .environment(\.introductionWay, way?.gone(to: stop))
+    .environment(\.heldScale, reduceMotion ? 1 : Motion.introductionHeld)
     .accessibilityElement(children: .contain)
     .onChange(of: stop, initial: true) {
-      way?.go(to: stop)
-      way = way ?? IntroductionWay(at: stop)
+      way = way?.gone(to: stop) ?? IntroductionWay(at: stop, in: steps)
     }
     .onChange(of: frame, initial: true) { _, new in
       current = new
@@ -93,105 +97,129 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     }
   }
 
-  // The page as drawn; or, where even its least doesn't fit, scrolling as a whole over the foot, or with it.
+  // The foot is one view over which the rest changes, so it stays whatever does; only where it would take more than
+  // half of the room does it scroll with the rest.
   private func page(in room: IntroductionRoom) -> some View {
     ViewThatFits(in: .vertical) {
-      arranged(in: room)
-      scrolling(in: room, footStays: true)
-      scrolling(in: room, footStays: false)
+      VStack(spacing: 0) {
+        ViewThatFits(in: .vertical) {
+          arranged(in: room)
+          scrolling(in: room, hasFoot: false)
+        }
+        .frame(minHeight: room.size.height / 2, idealHeight: room.size.height / 2, maxHeight: .infinity)
+        foot(across: room.buttons, in: room)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      scrolling(in: room, hasFoot: true)
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: stop)
     .frame(width: room.size.width, height: room.size.height)
     .overlay(alignment: .topLeading) {
-      IntroductionBack(back: frame.back, place: room.back(hasQuiet: frame.quiet != nil)) {
+      IntroductionBack(back: frame.back, place: room.back) {
         press(\.back?.event)
       }
       .accessibilitySortPriority(Order.back.rawValue)
     }
+    .animation(move, value: frame)
   }
 
   private func arranged(in room: IntroductionRoom) -> some View {
-    IntroductionArrangement(room: room, frame: frame, isPairing: isPairing, inHalves: inHalves) {
-      IntroductionMark(mark: frame.mark, largest: room.measures.largestMark, ring: room.measures.ring)
+    IntroductionArrangement(
+      room: room,
+      isWelcome: isWelcome,
+      hasBack: frame.back != nil,
+      inHalves: inHalves
+    ) {
+      IntroductionMark(mark: frame.mark, largest: room.measures.welcome.side)
         // One mark that moves; with Reduce Motion one that fades from place to place.
         .id(reduceMotion ? stop : nil)
-        .transition(.opacity)
+        .transition(Motion.introductionSwap)
         .introductionPart(.mark)
-      title
+      title(in: room)
         .introductionPart(.title)
       line
         .introductionPart(.line)
+      middle(in: room)
+        .id(stop)
+        .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+        .introductionPart(.middle)
+    }
+  }
+
+  // A middle scrolls where it stands, and is the same view whether or not it needs to, so one that outgrows its room
+  // goes on as it was. A message's figure goes first.
+  @ViewBuilder private func middle(in room: IntroductionRoom) -> some View {
+    if isPairing {
       ViewThatFits(in: .vertical) {
         told(in: middle(of: room, showsPicture: true))
         told(in: middle(of: room, showsPicture: false))
-        ScrollView {
-          told(in: middle(of: room, showsPicture: false))
-            .padding(.vertical, IntroductionLayout.scrollFade)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .fadingEdges(top: IntroductionLayout.scrollFade, foot: IntroductionLayout.scrollFade)
+        scrolled(told(in: middle(of: room, showsPicture: false)))
       }
-      .id(stop)
-      .transition(IntroductionSlide(delay: Motion.introductionRest))
-      .introductionPart(.middle)
-      foot(in: room)
-        .introductionPart(.foot)
+    } else {
+      scrolled(told(in: middle(of: room, showsPicture: true)))
     }
   }
 
-  private func scrolling(in room: IntroductionRoom, footStays: Bool) -> some View {
-    VStack(spacing: 0) {
-      ScrollView {
-        VStack(spacing: 0) {
-          title
-          line
-            .padding(.top, room.measures.line)
-          told(in: room.scrolled)
-            .id(stop)
-            .transition(IntroductionSlide(delay: Motion.introductionRest))
-            .padding(.vertical, room.measures.middle)
-          if !footStays {
-            foot(in: room)
-              .padding(.bottom, room.footInset(hasQuiet: frame.quiet != nil))
-          }
+  // It fades over the room round it, so what it starts with stands where it would without scrolling.
+  private func scrolled(_ told: some View) -> some View {
+    ScrollView {
+      told
+        .padding(.vertical, IntroductionLayout.scrollFade)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .fadingEdges(top: IntroductionLayout.scrollFade, foot: IntroductionLayout.scrollFade)
+    .padding(.vertical, -IntroductionLayout.scrollFade)
+  }
+
+  private func scrolling(in room: IntroductionRoom, hasFoot: Bool) -> some View {
+    ScrollView {
+      VStack(spacing: 0) {
+        title(in: room)
+        line
+          .padding(.top, room.measures.line)
+        told(in: room.scrolled)
+          .id(stop)
+          .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+          .padding(.vertical, IntroductionLayout.clear)
+        if hasFoot {
+          foot(across: 0...room.scrolled.width, in: room)
         }
-        .frame(width: room.scrolled.width)
-        .frame(maxWidth: .infinity)
-        .padding(.top, room.scrolledTop(hasBack: frame.back != nil))
       }
-      .frame(minHeight: room.size.height / 2, idealHeight: room.size.height / 2, maxHeight: .infinity)
-      if footStays {
-        foot(in: room)
-          .frame(width: room.scrolled.width)
-          .padding(.bottom, room.footInset(hasQuiet: frame.quiet != nil))
-      }
+      .frame(width: room.scrolled.width)
+      .frame(maxWidth: .infinity)
+      .padding(.top, room.scrolledTop(hasBack: frame.back != nil))
     }
   }
 
-  private var title: some View {
-    Text(frame.title)
-      .font(isWelcome ? Typography.introductionWelcome : Typography.introductionTitle)
+  private func title(in room: IntroductionRoom) -> some View {
+    FadingWords(frame.title, isEven: true)
+      .font(titleFont(in: room))
       .tracking(isWelcome ? Typography.introductionWelcomeTracking : Typography.introductionTitleTracking)
       .foregroundStyle(Colors.label)
       .multilineTextAlignment(.center)
-      .fixedSize(horizontal: false, vertical: true)
       .accessibilityAddTraits(.isHeader)
       .accessibilityFocused($heard, equals: heading)
       .accessibilitySortPriority(Order.title.rawValue)
       .id(stop)
-      .transition(IntroductionSlide())
+      .transition(IntroductionSlide(stop: stop))
+  }
+
+  private func titleFont(in room: IntroductionRoom) -> Font {
+    guard isWelcome else {
+      return Typography.introductionTitle
+    }
+    let isWide = rules.pick(mac: false, mobile: room.isWide && !room.isBeside)
+    return isWide ? Typography.introductionWide(wideTitle) : Typography.introductionWelcome
   }
 
   private var line: some View {
-    Text(frame.line)
-      .font(isWelcome ? Typography.introductionWelcomeLine : Typography.body)
+    FadingWords(frame.line, isEven: true)
+      .font(isWelcome ? Typography.introductionWelcomeLine : Typography.introductionLine)
       .lineSpacing(isWelcome ? Typography.introductionWelcomeLeading : 0)
       .foregroundStyle(.secondary)
       .multilineTextAlignment(.center)
-      .fixedSize(horizontal: false, vertical: true)
       .accessibilitySortPriority(Order.line.rawValue)
       .id(stop)
-      .transition(IntroductionSlide(delay: Motion.introductionLine))
+      .transition(IntroductionSlide(stop: stop, delay: Motion.introductionLine))
   }
 
   // The middle, then the note or the problem under it.
@@ -200,37 +228,42 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
       middle(room, press)
       Group {
         if let note = frame.note {
-          Text(note)
-            .font(Typography.small)
+          FadingWords(note)
+            .font(Typography.introductionNote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
         }
         problem(press)
       }
       .padding(.top, IntroductionLayout.noteGap)
       .transition(Motion.introductionRise(still: reduceMotion))
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: frame.note)
     .frame(width: room.width)
+    .frame(maxWidth: .infinity)
     .accessibilityElement(children: .contain)
     .accessibilitySortPriority(Order.middle.rawValue)
   }
 
-  private func foot(in room: IntroductionRoom) -> some View {
+  private func foot(across lane: ClosedRange<CGFloat>, in room: IntroductionRoom) -> some View {
     IntroductionFoot(
       main: frame.main,
       quiet: frame.quiet,
-      keepsQuiet: room.keepsQuiet(frame.quiet != nil),
       pressMain: { press(\.main?.event) },
       pressQuiet: { press(\.quiet?.event) }
     )
+    .frame(width: lane.length)
+    .padding(.leading, lane.lowerBound)
+    .padding(.bottom, room.footInset)
     .accessibilityElement(children: .contain)
     .accessibilitySortPriority(Order.foot.rawValue)
   }
 
   private func middle(of room: IntroductionRoom, showsPicture: Bool) -> IntroductionMiddle {
-    room.middle(inHalves: inHalves, showsPicture: showsPicture, isUnderMark: isUnderMark).room
+    room.middle(inHalves: inHalves, showsPicture: showsPicture).room
+  }
+
+  private var move: Animation {
+    Motion.introductionMove(still: reduceMotion)
   }
 
   private var stop: IntroductionWay.Stop {
@@ -243,13 +276,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
 
   private var isWelcome: Bool {
     frame.step == .welcome && !isPairing
-  }
-
-  private var isUnderMark: Bool {
-    switch frame.mark {
-    case .still, .looking, .waiting: true
-    case .welcome, .small, .hidden: false
-    }
   }
 
   // What VoiceOver goes to: a page's title as the page comes, and each message's as pairing goes on.
@@ -340,7 +366,7 @@ extension IntroductionPage where Problem == EmptyView {
     IntroductionSample(room: PreviewStates.introductionRooms[1])
   }
 
-  #Preview("Mac, 860 × 608") {
+  #Preview("Mac, 1120 × 728") {
     IntroductionSample(room: PreviewStates.introductionRooms[2])
   }
 

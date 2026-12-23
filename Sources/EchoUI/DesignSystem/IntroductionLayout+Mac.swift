@@ -2,29 +2,28 @@ import SwiftUI
 
 extension IntroductionLayout {
   /// The box the Mac's pages stand in, in the middle of their window: a larger window only grows the ground round it.
-  static let box = CGSize(width: 860, height: 608)
-  /// Its measures.
+  /// It is as low as leaves the words under the main button clear of the step marks at the window's foot.
+  static let box = CGSize(width: 624, height: 656)
+  /// Its measures. In a window of the first size, 1120 by 728, the box is 36 down.
   static let mac = IntroductionMeasures(
-    welcome: IntroductionMeasures.Mark(middle: 190, scale: 1.16),
-    small: IntroductionMeasures.Mark(middle: 50, scale: 0.4),
-    looking: IntroductionMeasures.Mark(middle: 262, scale: 0.96),
-    waiting: IntroductionMeasures.Mark(middle: 262, scale: 0.96),
-    ring: 36,
-    welcomeTitle: 280,
-    welcomeLine: 11,
-    title: 82,
-    line: 7,
-    lifted: 40,
-    middle: 28,
-    finding: 394,
-    side: 100,
-    foot: 10,
+    welcome: IntroductionMeasures.Mark(middle: 200, scale: 112 / EchoLayout.box.width),
+    small: IntroductionMeasures.Mark(middle: 59.5, scale: 40 / EchoLayout.box.width),
+    welcomeTitle: 282,
+    welcomeLine: 7,
+    title: 102,
+    line: 8,
+    middle: 214,
+    side: 32,
+    foot: 38,
     back: 0
   )
-  /// From the sides of a window under ``wideFrom``.
-  static let macNarrowSide: CGFloat = 32
-  /// From the foot of a window lower than the box to a main button with none under it.
-  static let macLowFoot: CGFloat = 20
+  /// In a window lower than the box, which has no room for the small mark: a page's title, its middle, and from the
+  /// window's foot to the buttons.
+  static let macLowTitle: CGFloat = 40
+  static let macLowMiddle: CGFloat = 132
+  static let macLowFoot = Spacing.m
+  /// The main button's width, whatever its words.
+  static let macMain: CGFloat = 240
   /// The two halves of a page's middle beside each other: as tall as this, and more where their words need it.
   static let macHalfHeight: CGFloat = 280
   /// The welcome's line at its widest.

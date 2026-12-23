@@ -36,10 +36,7 @@
     }
 
     private var hasCards: Bool {
-      switch frame.mark {
-      case .small, .still: true
-      case .welcome, .looking, .waiting, .hidden: false
-      }
+      message == nil && [PreviewStates.introductionPage, PreviewStates.introductionNoted].contains(frame)
     }
 
     // Its picture goes first where there is no room for both.

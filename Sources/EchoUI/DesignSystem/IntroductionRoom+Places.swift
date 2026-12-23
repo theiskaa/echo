@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Where a page's parts stand, given how tall each is. Longer words push down what is under them, and what doesn't
-/// fit gives way in turn: the mark goes up, then it goes, and then the middle scrolls.
+/// Where a page's parts stand, given how tall each is. Each stands at one height on every page of a room. Only words
+/// too tall for their place push down what is under them, and what doesn't fit scrolls in the middle.
 extension IntroductionRoom {
   /// Places a page's parts.
   ///
@@ -32,12 +32,7 @@ extension IntroductionRoom {
         title: across(words, top: measures.welcomeTitle, height: parts.title),
         line: across(words, top: line, height: parts.line)
       )
-      : group(
-        parts,
-        in: top...max(top, end),
-        mark: EchoLayout.square * scale,
-        gap: IntroductionLayout.groupLine
-      )
+      : group(parts, in: top...max(top, end), mark: EchoLayout.square * scale, gap: IntroductionLayout.groupLine)
     return IntroductionPlaces(
       mark: group.mark,
       title: group.title,
@@ -48,123 +43,80 @@ extension IntroductionRoom {
     )
   }
 
-  // A page: its words, the middle under them, and the foot.
+  // A page: the mark and its words, the middle under them, and the foot. The Mac's low window has no small mark.
   private func page(_ parts: IntroductionParts) -> IntroductionPlaces {
     let foot = foot(parts)
     let end = foot.minY - IntroductionLayout.clear
-    let words = parts.title + measures.line + parts.line
-    var title = measures.title
-    var mark: CGRect?
-    var middle: CGFloat?
-    switch parts.mark {
-    case .welcome, .small:
-      // On iOS the title can't take the small mark's room, so the mark has nothing to give way for.
-      let fits = !isLow && title + words + measures.middle + parts.middle <= end
-      if rules.pick(mac: fits, mobile: true) {
-        mark = self.mark(measures.small.middle, side: measures.small.side)
-      } else {
-        title = measures.lifted
-      }
-    case .still, .looking:
-      let below = measures.finding - measures.looking.middle
-      mark = under(title + words, mark: measures.looking, below: below, parts: parts, end: end)
-      middle = mark.map { $0.midY + below }
-    case .waiting:
-      let below = IntroductionLayout.underWaiting
-      mark = under(title + words, mark: measures.waiting, below: below, parts: parts, end: end)
-      middle = mark.map { $0.midY + below }
-    case .hidden:
-      break
-    }
-    let start = middle ?? title + words + measures.middle
-    let lane = self.middle(inHalves: parts.inHalves, showsPicture: true)
+    let line = measures.title + parts.title + measures.line
+    let start = max(measures.middle, line + parts.line + IntroductionLayout.clear)
+    let lane = middle(inHalves: parts.inHalves, showsPicture: true)
+    let hasMark = rules.pick(mac: !isLow, mobile: true)
     return IntroductionPlaces(
-      mark: mark,
-      title: across(self.words.middle, titleWidth(hasBack: parts.hasBack), down: title...title + parts.title),
-      line: across(self.words, top: title + parts.title + measures.line, height: parts.line),
+      mark: hasMark ? mark(measures.small.middle, side: measures.small.side) : nil,
+      title: across(
+        words.middle,
+        titleWidth(hasBack: parts.hasBack),
+        down: measures.title...measures.title + parts.title
+      ),
+      line: across(words, top: line, height: parts.line),
       middle: across(lane.centre, lane.room.width, down: clearOfFold(start...max(start, end), needs: parts.middle)),
       foot: foot,
-      least: measures.lifted + words + measures.middle + min(parts.middle, IntroductionLayout.leastMiddle)
-        + size.height - end
+      least: start + min(parts.middle, IntroductionLayout.leastMiddle) + size.height - end
     )
   }
 
-  // A low room on iOS: the mark and the words in the middle of its leading half, and in the other the foot, where every
-  // page has it, under the middle, in the middle of what the foot leaves.
+  // A low room on iOS: the mark and the words in its leading half, the welcome's in the middle of the height and a
+  // page's from one height, and in the other half the middle, over the foot.
   private func beside(_ parts: IntroductionParts) -> IntroductionPlaces {
     let top = max(insets.top, measures.side)
     let foot = foot(parts)
-    let down = top...max(top, foot.maxY)
+    let last = max(top, foot.maxY)
+    let first = min(self.top(hasBack: parts.hasBack), last)
+    let side = parts.isWelcome ? IntroductionLayout.groupMark : IntroductionLayout.groupSmall
     let group = group(
       parts,
-      in: min(self.top(hasBack: parts.hasBack), down.upperBound)...down.upperBound,
-      mark: besideMark(parts.mark),
+      in: first...last,
+      mark: EchoLayout.square * side,
       gap: measures.line,
-      centre: down.middle
+      title: parts.isWelcome ? nil : (top + last) / 2 - IntroductionLayout.besideTitle
     )
-    let over = top...max(top, foot.minY - IntroductionLayout.clear)
-    let middle = min(parts.middle, over.length)
     let words = parts.title + measures.line + parts.line + self.top(hasBack: parts.hasBack)
     let gap = parts.middle > 0 ? IntroductionLayout.clear : 0
     let others = top + min(parts.middle, IntroductionLayout.leastMiddle) + gap + parts.foot
+    let end = max(top, foot.minY - IntroductionLayout.clear)
     return IntroductionPlaces(
       mark: group.mark,
       title: group.title,
       line: group.line,
-      middle: across(column, top: over.middle - middle / 2, height: middle),
+      middle: across(column, top: top, height: end - top),
       foot: foot,
-      least: max(words, others) + size.height - down.upperBound
+      least: max(words, others) + size.height - last
     )
   }
 
-  // The mark over the words, all in the middle of a stretch down the room, or the words alone where it doesn't fit.
+  // The mark over the words in a stretch down the room, or the words alone where the two don't fit: in its middle, or
+  // with the title at a height of its own where the words leave it that.
   private func group(
     _ parts: IntroductionParts,
     in down: ClosedRange<CGFloat>,
-    mark side: CGFloat?,
+    mark side: CGFloat,
     gap: CGFloat,
-    centre: CGFloat? = nil
+    title: CGFloat? = nil
   ) -> Group {
     let words = parts.title + gap + parts.line
-    let over = side.map { $0 + IntroductionLayout.groupTitle } ?? 0
+    let over = side + IntroductionLayout.groupTitle
     let shown = over + words <= down.length ? over : 0
-    let middle = centre ?? down.middle
-    let top = max(down.lowerBound, min(down.upperBound - shown - words, middle - (shown + words) / 2))
+    let wanted = title ?? down.middle + (shown - words) / 2
+    let start = max(down.lowerBound + shown, min(down.upperBound - words, wanted))
     return Group(
-      mark: shown > 0 ? side.map { mark(top + $0 / 2, side: $0) } : nil,
-      title: across(self.words, top: top + shown, height: parts.title),
-      line: across(self.words, top: top + shown + parts.title + gap, height: parts.line)
+      mark: shown > 0 ? mark(start - over + side / 2, side: side) : nil,
+      title: across(self.words, top: start, height: parts.title),
+      line: across(self.words, top: start + parts.title + gap, height: parts.line)
     )
   }
 
-  // The mark between the words and what stands `below` its middle: where its measures have it, or as much higher as
-  // that needs; nil where there is no room for it at all.
-  private func under(
-    _ words: CGFloat,
-    mark place: IntroductionMeasures.Mark,
-    below: CGFloat,
-    parts: IntroductionParts,
-    end: CGFloat
-  ) -> CGRect? {
-    let highest = words + IntroductionLayout.clear + place.side / 2
-    let needs = parts.middle > 0 ? below + parts.middle : place.side / 2
-    let middle = max(highest, min(place.middle, end - needs))
-    return middle + needs <= end ? mark(middle, side: place.side) : nil
-  }
-
-  // The mark's side beside a page's middle.
-  private func besideMark(_ mark: IntroductionFrameState.Mark) -> CGFloat? {
-    switch mark {
-    case .welcome: EchoLayout.square * IntroductionLayout.groupMark
-    case .small: EchoLayout.square * IntroductionLayout.groupSmall
-    case .still, .looking, .waiting: EchoLayout.square * IntroductionLayout.groupLooking
-    case .hidden: nil
-    }
-  }
-
   private func foot(_ parts: IntroductionParts) -> CGRect {
-    let bottom = size.height - footInset(hasQuiet: parts.hasQuiet)
-    return across(column, top: bottom - parts.foot, height: parts.foot)
+    across(buttons, top: size.height - footInset - parts.foot, height: parts.foot)
   }
 
   private func mark(_ middle: CGFloat, side: CGFloat) -> CGRect {

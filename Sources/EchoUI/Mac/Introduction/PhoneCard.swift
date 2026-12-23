@@ -39,7 +39,7 @@ struct PhoneCard: View {
         .disabled(!phone.isEnabled)
         .padding(.top, IntroductionLayout.phoneButtonGap)
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: joined)
+    .animation(Motion.introductionMove(still: reduceMotion), value: joined)
     .multilineTextAlignment(.center)
     .fixedSize(horizontal: false, vertical: true)
     .padding(IntroductionLayout.cardInset)
