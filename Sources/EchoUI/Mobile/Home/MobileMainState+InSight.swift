@@ -24,8 +24,12 @@ extension MobileMainState {
   }
 
   /// Whether the page has the home to go back to: every page but the one that says why Echo can't start, which no visit
-  /// put there and behind which the home has nothing to say.
+  /// put there and behind which the home has nothing to say. None has while the introduction is over it: UIKit's own ⌘[
+  /// goes back wherever a page has a back button, though nobody sees it, and would leave a Mac that is pairing.
   var hasHomeBehind: Bool {
+    guard introduction == nil else {
+      return false
+    }
     if case .message = stage {
       return bar != nil
     }
