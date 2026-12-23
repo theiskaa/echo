@@ -57,7 +57,7 @@
 
       func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         let point = touch.location(in: nil)
-        guard feed.takes(point) else {
+        guard feed.lands(at: point) else {
           return false
         }
         landing = point

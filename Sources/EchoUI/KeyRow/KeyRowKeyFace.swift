@@ -44,7 +44,13 @@ struct KeyRowKeyFace: View {
 
   var body: some View {
     pressable
-      .onDisappear { send(.cancel(cap.key)) }
+      // Nothing with no finger here: as a phone turns, the key's old place goes a second after its new one shows, where
+      // a finger may hold it by then.
+      .onDisappear {
+        if touched {
+          send(.cancel(cap.key))
+        }
+      }
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
         touched ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
       }
