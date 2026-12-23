@@ -80,6 +80,15 @@ struct KeyRowCommandsTests {
     #expect(row.modifiers == [.command, .shift])
   }
 
+  @Test("⌘ held as More brings the other keys opens no panel, so one of them goes with it")
+  func chordAcrossPages() {
+    var row = KeyRowPresses()
+    _ = row.press(.command, at: .zero, held: [])
+    row.toggleShortcuts()
+    #expect(row.panelDue == nil)
+    #expect(row.modifiers == .command)
+  }
+
   @Test("⌘ waiting in a scrolling middle while a finger lands on the stage opens no panel once its press comes")
   func waitingThenStage() {
     var row = KeyRowPresses()
