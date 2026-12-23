@@ -54,8 +54,8 @@ struct Sidebar: View {
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
     .forgetQuestion($forgetting) { sendMain(.forget($0)) }
-    // With the question still up another choice can come from the menu bar's panel or ⌘N: it then goes rather than stand
-    // over that page.
+    // Another choice can come with the question still up, from the menu bar's panel or ⌘N: the question then goes,
+    // rather than stand over that page.
     .onChange(of: state.chosenRow) { forgetting = nil }
   }
 

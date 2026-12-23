@@ -806,7 +806,7 @@ struct MobileControllerTests {
     let controller = try await controller(
       paired: [work, pairedStudio],
       ask: { address, _, _ in address == "Studio.local" ? .sharing(KeyHash.sample("Studio")) : .noAnswer },
-      dial: { _, _, _, _, _ in throw why }
+      dial: { _, _, _, _, _ throws(LinkError) in throw why }
     )
     controller.enter(.active)
     await untilObserved { controller.state.home.everyMac.contains { $0.summary.status == HomeWords.ready } }
@@ -874,7 +874,7 @@ struct MobileControllerTests {
     let controller = try await controller(
       paired: [pairedStudio],
       ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) },
-      dial: { _, _, _, _, _ in throw .tailscaleOff("Studio") }
+      dial: { _, _, _, _, _ throws(LinkError) in throw .tailscaleOff("Studio") }
     )
     controller.enter(.active)
     await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
