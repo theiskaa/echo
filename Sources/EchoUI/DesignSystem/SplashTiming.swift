@@ -39,6 +39,8 @@ enum SplashTiming {
   static let endRiding = 1.60
   /// A press takes it straight to here.
   static let hurried = 0.96
+  /// How long the page shows before it takes a press.
+  static let settles = 0.4
   /// Reduce Motion: the mark stands, then the ground fades.
   static let calmHold = 0.7
   static let calmFade = 0.3
@@ -48,9 +50,10 @@ enum SplashTiming {
     calm ? calmHold : open
   }
 
-  /// From when a press goes to the page.
+  /// From when a press goes to the page: once it has shown for as long as a foot takes to settle
+  /// (``ViewerLayout/footSettles``, 0.4 s), so a press meant to hurry the splash never lands on what it hasn't shown.
   static func letsThrough(calm: Bool) -> Double {
-    calm ? calmHold : ready
+    opens(calm: calm) + settles
   }
 
   /// Where a press takes it.

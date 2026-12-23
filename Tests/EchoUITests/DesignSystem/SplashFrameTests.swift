@@ -129,6 +129,19 @@ struct SplashFrameTests {
     }
   }
 
+  @Test("a press goes to the page only once it has shown for 0.4 s, hurried or not")
+  func pressesWaitForThePage() {
+    for calm in [false, true] {
+      let through = SplashTiming.letsThrough(calm: calm)
+      #expect(through == SplashTiming.opens(calm: calm) + 0.4)
+      #expect(SplashTiming.hurries(calm: calm) < through)
+    }
+    for opening in Self.openings {
+      let covered = Self.refreshes.filter { opening.frame(at: $0).hole == nil }
+      #expect(covered.allSatisfy { $0 < SplashTiming.letsThrough(calm: false) })
+    }
+  }
+
   @Test("the disc is exactly on its landing as the page's own shows under it, and to the end")
   func endsOnItsLanding() {
     for opening in Self.openings {
