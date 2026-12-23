@@ -14,7 +14,7 @@ struct KeyRowEditorPresenterTests {
     let editor = state()
     #expect(editor.yourKeys == "Your keys")
     #expect(editor.parts.map(\.part) == [.left, .middle, .more])
-    #expect(editor.parts[0].rows.isEmpty)
+    #expect(editor.parts[0].rows.map(\.key) == [.palette])
     #expect(editor.parts[1].rows.map(\.key) == KeyRowCatalog.standard.middle)
     #expect(editor.parts.map(\.title) == ["Left", "Middle", "Favorites"])
     #expect(editor.parts.map(\.footnote) == ["Always there", "Scrolls", "Behind More"])
@@ -22,22 +22,16 @@ struct KeyRowEditorPresenterTests {
     #expect(editor.dragHint == "Drag a key to move it. Drag it out to remove it.")
   }
 
-  @Test("Actions leads the left card, to move but never to take off or add, until the person places it elsewhere")
-  func actionsLead() throws {
-    let editor = state()
-    let lead = try #require(editor.parts[0].lead)
-    #expect(lead.key == .palette)
-    #expect(lead.spoken == "Actions, Left")
-    #expect(!lead.removable)
-    #expect(lead.places.map(\.title) == ["Move to Middle", "Move to Favorites"])
-    let others = editor.parts.dropFirst()
-    #expect(others.allSatisfy { $0.lead == nil })
-    let moved = state(KeyRowEditing.apply(.place(.palette, .middle), to: KeyRowChoice()))
-    #expect(moved.parts[0].lead == nil)
+  @Test("Actions moves from the left card as any key but is never taken off it, and in another part it can be")
+  func actions() throws {
+    let left = try #require(state().parts[0].rows.first)
+    #expect(left.spoken == "Actions, Left")
+    #expect(!left.removable)
+    #expect(left.places.map(\.title) == ["Move to Middle", "Move to Favorites"])
+    let moved = state(KeyRowEditing.apply(.move(.palette, to: .middle, before: nil), to: KeyRowChoice()))
+    #expect(moved.parts[0].rows.isEmpty)
     #expect(moved.parts[1].rows.last?.key == .palette)
     #expect(moved.parts[1].rows.last?.removable == true)
-    let added = moved.groups.flatMap(\.rows)
-    #expect(!added.contains { $0.key == .palette })
   }
 
   @Test("a key reads its name and its part, and can be removed")
@@ -49,13 +43,15 @@ struct KeyRowEditorPresenterTests {
     #expect(shift.removable)
   }
 
-  @Test("while the left card holds two keys Move to Left is off and the card shows no empty place")
+  @Test("while the left card holds two keys Move to Left is off, but for Actions, and it shows no empty place")
   func leftFull() throws {
-    let row = KeyRowArrangement(left: [.escape, .command], middle: [.shift], more: [], arrows: true)
+    let row = KeyRowArrangement(left: [.escape, .command], middle: [.shift, .palette], more: [], arrows: true)
     let full = state(KeyRowChoice(arrangement: row))
     let shift = try #require(full.parts[1].rows.first { $0.key == .shift })
     #expect(shift.places.map(\.title) == ["Move to Left", "Move to Favorites"])
     #expect(shift.places.map(\.isEnabled) == [false, true])
+    let actions = try #require(full.parts[1].rows.first { $0.key == .palette })
+    #expect(actions.places.map(\.isEnabled) == [true, true])
     #expect(full.parts.map(\.takesMore) == [false, true, true])
     let standard = state()
     #expect(standard.parts.map(\.takesMore) == [true, true, true])
@@ -120,29 +116,32 @@ struct KeyRowEditorPresenterTests {
 
   @Test("a key dragged onto another takes its place, from its own part, another part or the keys to add")
   func droppedKeyLands() throws {
-    let row = KeyRowArrangement(left: [.tab], middle: [.escape, .control, .command], more: [.home], arrows: true)
+    let row = KeyRowArrangement(
+      left: [.palette, .tab],
+      middle: [.escape, .control, .command],
+      more: [.home],
+      arrows: true
+    )
     var choice = KeyRowChoice(arrangement: row)
-    let drop = { (key: KeyRowKey, part: KeyRowPart, before: KeyRowKey?) in
+    let drop = { (key: KeyRowKey, part: KeyRowPart, over: KeyRowKey?) in
       let editor = state(choice)
       let rows = editor.parts.flatMap(\.rows) + editor.groups.flatMap(\.rows)
       let dragged = try #require(rows.first { $0.key == key })
-      for change in editor.dropped(dragged.dragged, on: part, before: before) {
-        choice = KeyRowEditing.apply(change, to: choice)
-      }
+      let change = try #require(editor.dropped(dragged.dragged, on: part, over: over))
+      choice = KeyRowEditing.apply(change, to: choice)
     }
     try drop(.command, .middle, .escape)
     #expect(choice.row.middle == [.command, .escape, .control])
     try drop(.command, .middle, .control)
     #expect(choice.row.middle == [.escape, .control, .command])
     try drop(.command, .middle, .escape)
-    #expect(choice.row.middle == [.command, .escape, .control])
     try drop(.home, .middle, .escape)
     #expect(choice.row.middle == [.command, .home, .escape, .control])
     #expect(choice.row.more.isEmpty)
-    try drop(.space, .left, .tab)
-    #expect(choice.row.left == [.space, .tab])
+    try drop(.space, .left, .palette)
+    #expect(choice.row.left == [.space, .palette, .tab])
     try drop(.control, .left, nil)
-    #expect(choice.row.left == [.space, .tab])
+    #expect(choice.row.left == [.space, .palette, .tab])
     #expect(choice.row.middle == [.command, .home, .escape, .control])
   }
 }

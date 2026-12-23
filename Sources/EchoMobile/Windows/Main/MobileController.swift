@@ -629,7 +629,8 @@ final class MobileController {
       preferences.saveEnergy = on
     case .keys(.favorite(let key, let isOn)):
       // Held in the list of every key: on or off the favorites, as Customize Keys places it.
-      preferences.keyRow = KeyRowEditing.apply(isOn ? .place(key, .more) : .remove(key), to: preferences.keyRow)
+      let change = isOn ? KeyRowEditorEvent.move(key, to: .more, before: nil) : .remove(key)
+      preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
     case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
       keepLook(settings.open())
       openPages(MobileSettingsSession.customizeKeys)

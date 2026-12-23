@@ -15,7 +15,6 @@ struct KeyTile: View {
         shape
           .strokeBorder(isTarget ? Color.accentColor : .clear, lineWidth: KeyRowLayout.editorRing)
       }
-      .contentShape(.dragPreview, shape)
       .dynamicTypeSize(...KeyRowLayout.largestText)
       .accessibilityHidden(true)
   }

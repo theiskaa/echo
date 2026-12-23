@@ -101,6 +101,7 @@
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words;
     ///     nil for the sample's own.
     ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
+    ///   - editor: Customize Keys as the keys stand now; nil for the sample's own.
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
@@ -109,9 +110,13 @@
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)? = nil,
-      lift: CGFloat? = nil
+      lift: CGFloat? = nil,
+      editor: KeyRowEditorState? = nil
     ) -> MobileMainState {
       var scaled = state
+      if let editor {
+        scaled.settings?.keyboard.editor = editor
+      }
       if let lift {
         scaled.picture?.lift = lift
       }

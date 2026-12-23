@@ -11,6 +11,9 @@ struct KeyRowEditorPage: View {
   let state: KeyRowEditorState
   let send: (KeyRowEditorEvent) -> Void
   @State private var asksReset = false
+  // The key being dragged, and where the row's keys stand on the page, for the system's reordering.
+  @State private var drag: KeyRowEditorState.Drag?
+  @State private var rowFrame = CGRect.zero
 
   var body: some View {
     // Anywhere on the page but the keys' own group is out of the row.
@@ -18,14 +21,20 @@ struct KeyRowEditorPage: View {
       SheetPage(title: state.title) {
         // A key let go on its own group but on no part stays where it was: the group takes it, so it never reaches
         // the page under it, which would take it off the row.
-        KeyDrop(drop: state.holds) { _ in
+        KeyDrop(drop: { state.droppedOut($0) != nil }) { _ in
           placedKeys
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .named(KeyReorder.page))
+            } action: {
+              rowFrame = $0
+            }
         }
         KeyRowEditorAdd(
           title: state.addTitle,
           groups: state.groups,
           newShortcut: state.newShortcut,
-          add: { send(.place($0.key, .middle)) },
+          canMove: { state.makesRoom($0, for: drag) },
+          add: { send(.move($0.key, to: .middle, before: nil)) },
           new: { send(.newShortcut) },
           places: menuItems
         )
@@ -35,6 +44,7 @@ struct KeyRowEditorPage: View {
         }
       }
     }
+    .modifier(KeyReorder(state: state, drag: $drag, row: $rowFrame, send: send))
     .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
       Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
       Button(state.resetQuestion.cancel, role: .cancel) {}
@@ -49,27 +59,24 @@ struct KeyRowEditorPage: View {
   private var placedKeys: some View {
     FormGroup(title: state.yourKeys, footnote: state.dragHint, look: .sheet, rowsLead: .nothing) {
       ForEach(state.parts, id: \.part) { part in
-        KeyDrop(drop: { drop($0, on: part.part, before: nil) }) { _ in
-          KeyRowEditorPart(title: part.title, footnote: part.footnote) {
-            if let lead = part.lead {
-              tile(lead, in: part.part, before: part.rows.first?.key)
-            }
-            ForEach(part.rows) { row in
-              placed(row, in: part.part)
-            }
-            if part.takesMore {
-              KeyDrop(drop: { drop($0, on: part.part, before: nil) }) { over in
+        KeyDrop(drop: { drop($0, on: part.part, over: nil) }) { over in
+          KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
+            ForEach(part.slots) { slot in
+              switch slot {
+              case .key(let row): tile(row, in: part)
+              case .empty:
                 KeyPlace(isTarget: over)
-                  .padding(KeyRowLayout.editorReach)
+                  // Touched only while a key is dragged, so it takes the key and is never lifted itself.
+                  .allowsHitTesting(drag != nil)
               }
             }
+            .movable(on: state.shelf(part.part, during: drag), isOn: state.makesRoom(part, for: drag))
           }
         }
       }
-      KeyRowEditorPart(title: state.rightTitle, footnote: state.rightFootnote) {
+      KeyRowEditorPart(title: state.rightTitle, footnote: state.rightFootnote, own: state.right.count) {
         ForEach(state.right) { row in
           KeyTile(cap: row.cap)
-            .padding(KeyRowLayout.editorReach)
             .accessibilityElement()
             .accessibilityLabel(row.spoken)
         }
@@ -78,21 +85,14 @@ struct KeyRowEditorPage: View {
     }
   }
 
-  // A key in a part, which VoiceOver moves up and down it too.
-  private func placed(_ row: KeyRowEditorState.Row, in part: KeyRowPart) -> some View {
-    tile(row, in: part, before: row.key)
-      .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
-      .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
-  }
-
-  // A key's tile, which takes a key let go on it in its own place, or after it where it leads its part, is dragged, and
-  // held shows its menu.
-  private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowPart, before: KeyRowKey?) -> some View {
-    KeyDrop(drop: { drop($0, on: part, before: before) }) { over in
+  // A key's tile, which is dragged, held shows its menu, shakes while a key is dragged that its part makes room for,
+  // and which VoiceOver moves up and down its part.
+  private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
+    KeyDrop(reach: KeyRowLayout.editorReach, drop: { drop($0, on: part.part, over: row.key) }) { over in
       KeyTile(cap: row.cap, isTarget: over)
-        .padding(KeyRowLayout.editorReach)
+        .modifier(Jiggle(isOn: drag != nil && state.makesRoom(part, for: drag)))
     }
-    .draggable(row.dragged)
+    .keyLift(row)
     .contextMenu {
       menuItems(row)
       if row.removable {
@@ -107,6 +107,8 @@ struct KeyRowEditorPage: View {
         Button(state.words.remove) { send(.remove(row.key)) }
       }
     }
+    .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
+    .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
   }
 
   // The Mac's commands, each with its keys and its switch that puts it on the panel shown while ⌘ is held.
@@ -133,7 +135,7 @@ struct KeyRowEditorPage: View {
   // A key's menu, and VoiceOver's actions: the parts that take it now, and Edit Shortcut… on the person's own.
   @ViewBuilder private func menuItems(_ row: KeyRowEditorState.Row) -> some View {
     ForEach(row.places.filter(\.isEnabled), id: \.part) { place in
-      Button(place.title) { send(.place(row.key, place.part)) }
+      Button(place.title) { send(.move(row.key, to: place.part, before: nil)) }
     }
     if let edit = row.edit {
       Button(edit) { send(.editShortcut(row.key)) }
@@ -142,16 +144,20 @@ struct KeyRowEditorPage: View {
 
   // A key of this page is taken wherever in the group it is let go, also where that changes nothing, as on itself or
   // on a part with no room.
-  private func drop(_ dragged: String, on part: KeyRowPart, before: KeyRowKey?) -> Bool {
-    state.dropped(dragged, on: part, before: before)
-      .forEach(send)
-    return state.holds(dragged)
+  private func drop(_ dragged: String, on part: KeyRowPart, over: KeyRowKey?) -> Bool {
+    take(state.dropped(dragged, on: part, over: over))
   }
 
   private func dropOut(_ dragged: String) -> Bool {
-    let changes = state.droppedOut(dragged)
-    changes.forEach(send)
-    return !changes.isEmpty
+    take(state.droppedOut(dragged))
+  }
+
+  private func take(_ change: KeyRowEditorEvent?) -> Bool {
+    guard let change else {
+      return false
+    }
+    send(change)
+    return true
   }
 }
 

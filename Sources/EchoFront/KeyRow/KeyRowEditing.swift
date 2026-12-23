@@ -1,5 +1,4 @@
 import EchoModel
-import Foundation
 
 /// What each change in Customize Keys does to the person's row. Pure.
 package enum KeyRowEditing {
@@ -12,14 +11,15 @@ package enum KeyRowEditing {
   package static func apply(_ event: KeyRowEditorEvent, to choice: KeyRowChoice) -> KeyRowChoice {
     var row = choice.row
     switch event {
-    case .place(let key, let part):
-      guard KeyRowCatalog.isPlaceable(key), row.part(of: key) != part, canTake(part, in: row) else {
+    case .move(let key, let part, let before):
+      guard KeyRowCatalog.isPlaceable(key), key != before,
+        row.part(of: key) == part || canTake(part, key, in: row)
+      else {
         return choice
       }
       remove(key, from: &row)
-      row[part].append(key)
-    case .reorder(let part, let from, let to):
-      row[part] = moved(row[part], from: from, to: to)
+      let place = before.flatMap { row[part].firstIndex(of: $0) }
+      row[part].insert(key, at: place ?? row[part].endIndex)
     case .step(let key, let by):
       guard let part = row.part(of: key), let index = row[part].firstIndex(of: key) else {
         return choice
@@ -30,6 +30,9 @@ package enum KeyRowEditing {
       }
       row[part].swapAt(index, place)
     case .remove(let key):
+      guard canRemove(key, in: row) else {
+        return choice
+      }
       remove(key, from: &row)
     case .arrows(let isOn):
       row.arrows = isOn
@@ -52,11 +55,24 @@ package enum KeyRowEditing {
     return arranged(row, in: choice)
   }
 
-  /// Whether a part takes one more key: the left card takes two at most.
+  /// Whether a part takes a key from elsewhere: the left card always takes Actions, and two more at most.
   ///
+  /// - Parameters:
+  ///   - part: The part.
+  ///   - key: The key; nil for any but Actions.
+  ///   - row: The row now.
   /// - Returns: Whether it does.
-  package static func canTake(_ part: KeyRowPart, in row: KeyRowArrangement) -> Bool {
-    part != .left || row.left.count < KeyRowCatalog.leftMost
+  package static func canTake(_ part: KeyRowPart, _ key: KeyRowKey? = nil, in row: KeyRowArrangement) -> Bool {
+    part != .left || key == .palette || row.left.count { $0 != .palette } < KeyRowCatalog.leftMost
+  }
+
+  /// Whether a key can be taken off its part: any but Actions on the left, which is always on the row; taken off
+  /// another part, it goes back there.
+  ///
+  /// - Returns: Whether it can; false for a key in no part.
+  package static func canRemove(_ key: KeyRowKey, in row: KeyRowArrangement) -> Bool {
+    row.part(of: key)
+      .map { key != .palette || $0 != .left } ?? false
   }
 
   /// The choice with a shortcut kept: a new one goes to the middle's end, an edited one stays where it stands.
@@ -103,16 +119,5 @@ package enum KeyRowEditing {
     for part in KeyRowPart.allCases {
       row[part].removeAll { $0 == key }
     }
-  }
-
-  // The keys at `offsets` moved to stand before `offset`, counted in the keys as they were, as a list's drag moves
-  // them: the order SwiftUI's `move(fromOffsets:toOffset:)` gives, which this module can't import.
-  private static func moved(_ keys: [KeyRowKey], from offsets: IndexSet, to offset: Int) -> [KeyRowKey] {
-    let moving = offsets.map { keys[$0] }
-    var rest = keys.indices
-      .filter { !offsets.contains($0) }
-      .map { keys[$0] }
-    rest.insert(contentsOf: moving, at: offset - offsets.count(in: 0..<offset))
-    return rest
   }
 }

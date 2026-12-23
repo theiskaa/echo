@@ -1185,8 +1185,8 @@ struct MobilePresenterTests {
 
   @Test("the watching bar stands where the row will, with the person's keys and no Keyboard key with a keyboard")
   func watchingBarCards() throws {
-    var choice = KeyRowChoice()
-    choice.arrangement = KeyRowArrangement(left: [], middle: [.tab, .escape], more: [], arrows: false)
+    let placed = KeyRowArrangement(left: [.palette], middle: [.tab, .escape], more: [], arrows: false)
+    let choice = KeyRowChoice(arrangement: placed)
     let typed = KeyRowCapPresenter.cards(choice, hardwareKeyboard: true)
     #expect(typed == KeyRowCards(left: [.palette], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
     let row = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, hardwareKeyboard: true)

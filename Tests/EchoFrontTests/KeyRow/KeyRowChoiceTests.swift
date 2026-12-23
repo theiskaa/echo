@@ -48,7 +48,7 @@ struct KeyRowChoiceTests {
   func pointingDropped() throws {
     let kept = try data(["left": ["tab"], "middle": ["pointing", "shift", "f15"], "more": ["home", "pointing"]])
     let row = KeyRowChoice(data: kept).row
-    #expect(row.left == [.tab])
+    #expect(row.left == [.palette, .tab])
     #expect(row.middle == [.shift, .function(15)])
     #expect(row.more == [.home])
   }
@@ -60,14 +60,14 @@ struct KeyRowChoiceTests {
     #expect(Set(object.keys) == ["version"])
   }
 
-  @Test("a row the person arranged before the standard row changed is kept as they left it")
+  @Test("a row the person arranged before the standard row changed is kept as they left it, Actions first on the left")
   func savedRowKept() throws {
     let kept = try data([
       "version": 1, "left": ["escape", "command"], "middle": ["shift", "option", "control", "tab", "paste"],
       "more": ["f1"], "arrows": true,
     ])
     let row = KeyRowChoice(data: kept).row
-    #expect(row.left == [.escape, .command])
+    #expect(row.left == [.palette, .escape, .command])
     #expect(row.middle == [.shift, .option, .control, .tab, .paste])
     #expect(row != KeyRowCatalog.standard)
   }
@@ -76,7 +76,7 @@ struct KeyRowChoiceTests {
   func fieldsReadAlone() throws {
     let kept = try data(["version": 1, "left": ["tab"], "middle": 7, "more": ["f1"], "arrows": false])
     let row = KeyRowChoice(data: kept).row
-    #expect(row.left == [.tab])
+    #expect(row.left == [.palette, .tab])
     #expect(row.middle == KeyRowCatalog.standard.middle.filter { $0 != .tab })
     #expect(row.more == [.function(1)])
     #expect(!row.arrows)
@@ -101,17 +101,26 @@ struct KeyRowChoiceTests {
   func mended() throws {
     let kept = try data(["left": ["tab", "hyper"], "middle": ["tab", "shift"], "more": ["more", "f2"]])
     let row = KeyRowChoice(data: kept).row
-    #expect(row.left == [.tab])
+    #expect(row.left == [.palette, .tab])
     #expect(row.middle == [.shift])
     #expect(row.more == [.function(2)])
   }
 
-  @Test("a third key on the left leads the middle")
+  @Test("a third key on the left beside Actions leads the middle")
   func thirdLeft() throws {
-    let kept = try data(["left": ["escape", "command", "tab"], "middle": ["pointing"]])
+    let kept = try data(["left": ["escape", "command", "tab", "palette"], "middle": ["shift"]])
     let row = KeyRowChoice(data: kept).row
-    #expect(row.left == [.escape, .command])
-    #expect(row.middle == [.tab])
+    #expect(row.left == [.escape, .command, .palette])
+    #expect(row.middle == [.tab, .shift])
+  }
+
+  @Test("Actions stays in the part it was placed in, and leads the left card where a row holds it nowhere")
+  func actionsAlwaysThere() {
+    let left = { (more: [KeyRowKey]) in
+      KeyRowChoice(arrangement: KeyRowArrangement(left: [.escape], middle: [], more: more, arrows: true)).row.left
+    }
+    #expect(left([]) == [.palette, .escape])
+    #expect(left([.palette]) == [.escape])
   }
 
   @Test("a shortcut's key whose shortcut is gone leaves the row")
@@ -146,14 +155,14 @@ struct KeyRowChoiceTests {
     let trash = RowShortcut(id: "a", name: "Trash", modifiers: [.command, .option, .shift], key: .delete)
     let slash = RowShortcut(id: "b", name: "", modifiers: .control, key: .character("/"))
     let row = KeyRowArrangement(
-      left: [.tab],
+      left: [.palette, .tab],
       middle: [.shortcut("a"), .function(15), .macCommand(.undo)],
       more: [.home, .shortcut("b")],
       arrows: false
     )
     let choice = KeyRowChoice(arrangement: row, shortcuts: [trash, slash], commands: [.undo, .quitApp])
     let kept =
-      #"{"arrows":false,"commands":["undo","quitApp"],"left":["tab"],"#
+      #"{"arrows":false,"commands":["undo","quitApp"],"left":["palette","tab"],"#
       + #""middle":["shortcut.a","f15","command.undo"],"more":["home","shortcut.b"],"#
       + #""shortcuts":[{"id":"a","key":{"named":"delete"},"modifiers":["option","shift","command"],"name":"Trash"},"#
       + #"{"id":"b","key":{"named":"character.\/"},"modifiers":["control"],"name":""}],"version":1}"#

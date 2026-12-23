@@ -81,6 +81,12 @@ public enum Motion {
   /// A tick landing once a permission is on: a spring with a little give, the one mark that overshoots, as it answers
   /// something the person did.
   static let tickIn = Animation.spring(duration: 0.3, bounce: 0.2)
+  /// How far a key swings to either side while another is dragged in Customize Keys, as the Home Screen's apps do.
+  static let jiggle = Angle.degrees(2)
+
+  /// How long a jiggling key takes from one side to the other, in seconds, each its own.
+  static let jiggleSwing = 0.12...0.15
+
   /// A number changing in place, as the prompt's countdown: its digits roll to the new one.
   static let numberChange = strong(0.25)
 

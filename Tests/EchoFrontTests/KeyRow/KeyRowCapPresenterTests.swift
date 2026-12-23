@@ -233,12 +233,11 @@ struct KeyRowCapPresenterTests {
 
   @Test("in Line the person's keys on the left and in the middle go quiet; Actions, More, the arrows and Keyboard stay")
   func quietKeysInLine() throws {
-    var choice = KeyRowChoice()
-    choice.arrangement = KeyRowArrangement(left: [.escape], middle: [.tab, .command], more: [], arrows: true)
+    let row = KeyRowArrangement(left: [.palette, .escape], middle: [.tab, .command], more: [], arrows: true)
+    let choice = KeyRowChoice(arrangement: row)
     let live = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, typing: true)
     #expect(live.caps.allSatisfy { !$0.quiet })
     let line = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, typing: true, line: true)
-    #expect(line.left == [.palette, .escape])
     for key in [.escape] + line.middle {
       #expect(try cap(key, in: line).quiet)
     }
@@ -287,23 +286,13 @@ struct KeyRowCapPresenterTests {
     #expect(hardware.right == [.more, .arrows])
   }
 
-  @Test("Actions stands before the keys the person pinned on the left")
-  func actionsBeforePinned() {
-    let pinned = KeyRowArrangement(left: [.escape], middle: [.tab], more: [], arrows: false)
-    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: pinned), hardwareKeyboard: false)
-    #expect(cards.left == [.palette, .escape])
-    #expect(cards.right == [.more, .keyboard])
-  }
-
-  @Test("the row adds no second Actions where the person placed one among their keys or favorites")
-  func actionsNeverTwice() {
-    for row in [
-      KeyRowArrangement(left: [], middle: [.tab, .palette], more: [], arrows: true),
-      KeyRowArrangement(left: [], middle: [.tab], more: [.palette], arrows: true),
-    ] {
+  @Test("the left card shows its keys as the person placed them, a key before Actions, or none")
+  func leftAsPlaced() {
+    for left in [[KeyRowKey.escape, .palette], []] {
+      let row = KeyRowArrangement(left: left, middle: [.tab], more: left.isEmpty ? [.palette] : [], arrows: false)
       let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false)
-      #expect(cards.left.isEmpty)
-      #expect(cards.right == [.more, .arrows, .keyboard])
+      #expect(cards.left == left)
+      #expect(cards.right == [.more, .keyboard])
     }
   }
 }

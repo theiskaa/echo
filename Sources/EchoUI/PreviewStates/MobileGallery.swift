@@ -14,7 +14,8 @@
   /// put it away, and its close button takes it away. More on the keys row opens or closes its tray, and the paste
   /// tip's button takes the tip away. Hide Keys and Show Keys, in the bar's menu, take the
   /// sample's keys row away and bring it back. The saving mark opens its card, whose switch turns, as Settings' Save
-  /// Energy does, and a tap away closes it. Everything else goes nowhere. Drawn narrower than the window, or one column
+  /// Energy does, and a tap away closes it. Customize Keys arranges the keys where a front end gives a row to arrange.
+  /// Everything else goes nowhere. Drawn narrower than the window, or one column
   /// wide, it stands for a narrower window, approximately: it is narrowed inside the window it is in. Given a live
   /// stage, it stands that in the stand-in's place, so what fingers do on the picture can be looked at too, tells it
   /// the picture's room as the window does, and takes its scale, the picture having all the room above the keys row at
@@ -40,6 +41,10 @@
     private let keyboard: () -> Void
     // Told what the keys row does, so a sample's keys can be watched.
     private let keys: (KeyRowEvent) -> Void
+    // Customize Keys for a row that can be arranged, as a front end gives one; nil for the sample's own.
+    private let editor: KeyRowEditorState?
+    // Arranges that row, as Customize Keys asks.
+    private let edit: (KeyRowEditorEvent) -> Void
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -108,6 +113,8 @@
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - keyboard: Brings the live stage's keyboard or puts it away, as the keys row's Keyboard key asks.
     ///   - keys: Told what the keys row does, so a sample's keys can be watched.
+    ///   - editor: Customize Keys for a row that can be arranged; nil for the sample's own, which can't.
+    ///   - edit: Arranges that row, as Customize Keys asks.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
@@ -132,6 +139,8 @@
       ask: @escaping (ViewerScale) -> Void = { _ in },
       keyboard: @escaping () -> Void = {},
       keys: @escaping (KeyRowEvent) -> Void = { _ in },
+      editor: KeyRowEditorState? = nil,
+      edit: @escaping (KeyRowEditorEvent) -> Void = { _ in },
       mode: @escaping (ViewerMode) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
@@ -151,6 +160,8 @@
       self.mode = mode
       self.keyboard = keyboard
       self.keys = keys
+      self.editor = editor
+      self.edit = edit
       self.room = room
       self.width = width
       self.compact = compact
@@ -193,7 +204,8 @@
             zoomedPad: zoomedPad,
             zoomMoves: zoomMoves,
             pad: pad,
-            lift: lift
+            lift: lift,
+            editor: editor
           ),
           send: answer
         ) {
@@ -252,6 +264,8 @@
         }
       case .skipLesson:
         skip()
+      case .keyEditor(let change):
+        edit(change)
       case .keys(let key):
         keys(key)
         if key == .press(.keyboard) || key == .activate(.keyboard) {

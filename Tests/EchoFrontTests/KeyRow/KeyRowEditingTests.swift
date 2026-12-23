@@ -8,33 +8,48 @@ import Testing
 struct KeyRowEditingTests {
   private let standard = KeyRowChoice()
 
-  @Test("a key moved to another part goes to its end, and one added from no part does too")
-  func place() {
-    let moved = KeyRowEditing.apply(.place(.tab, .more), to: standard)
+  @Test("a key moved to another part, or added from none, goes before the key given there, or to its end")
+  func moveAcross() {
+    let moved = KeyRowEditing.apply(.move(.tab, to: .more, before: nil), to: standard)
     #expect(moved.row.more.last == .tab)
     #expect(!moved.row.middle.contains(.tab))
-    let added = KeyRowEditing.apply(.place(.space, .middle), to: standard)
-    #expect(added.row.middle.last == .space)
+    let added = KeyRowEditing.apply(.move(.space, to: .middle, before: .tab), to: standard)
+    #expect(added.row.middle.prefix(3) == [.escape, .space, .tab])
   }
 
-  @Test("the left card takes two keys at most")
+  @Test("a key moved within its part goes before the key given, or to its end, and before itself stays")
+  func moveWithin() {
+    let later = KeyRowEditing.apply(.move(.escape, to: .middle, before: .option), to: standard)
+    #expect(later.row.middle == [.tab, .control, .escape, .option, .command, .shift, .paste])
+    let last = KeyRowEditing.apply(.move(.escape, to: .middle, before: nil), to: standard)
+    #expect(last.row.middle == [.tab, .control, .option, .command, .shift, .paste, .escape])
+    #expect(KeyRowEditing.apply(.move(.escape, to: .middle, before: .escape), to: standard) == standard)
+  }
+
+  @Test("the left card takes two keys at most beside Actions, and its own still move there")
   func leftFull() {
-    let escape = KeyRowEditing.apply(.place(.escape, .left), to: standard)
-    let two = KeyRowEditing.apply(.place(.command, .left), to: escape)
-    #expect(two.row.left == [.escape, .command])
-    #expect(KeyRowEditing.apply(.place(.tab, .left), to: two) == two)
-    let one = KeyRowEditing.apply(.place(.command, .middle), to: two)
-    #expect(KeyRowEditing.apply(.place(.tab, .left), to: one).row.left == [.escape, .tab])
+    let escape = KeyRowEditing.apply(.move(.escape, to: .left, before: .palette), to: standard)
+    let two = KeyRowEditing.apply(.move(.command, to: .left, before: nil), to: escape)
+    #expect(two.row.left == [.escape, .palette, .command])
+    #expect(KeyRowEditing.apply(.move(.tab, to: .left, before: nil), to: two) == two)
+    let turned = KeyRowEditing.apply(.move(.command, to: .left, before: .escape), to: two)
+    #expect(turned.row.left == [.command, .escape, .palette])
+    let one = KeyRowEditing.apply(.move(.command, to: .middle, before: nil), to: two)
+    #expect(KeyRowEditing.apply(.move(.tab, to: .left, before: nil), to: one).row.left == [.escape, .palette, .tab])
   }
 
-  @Test("keys dragged move within their part")
-  func reorder() {
-    let moved = KeyRowEditing.apply(.reorder(.middle, IndexSet(integer: 0), 3), to: standard)
-    #expect(moved.row.middle == [.tab, .control, .escape, .option, .command, .shift, .paste])
-    let first = KeyRowEditing.apply(.reorder(.middle, IndexSet([1, 3]), 0), to: standard)
-    #expect(first.row.middle == [.tab, .option, .escape, .control, .command, .shift, .paste])
-    let last = KeyRowEditing.apply(.reorder(.middle, IndexSet([0, 2]), 7), to: standard)
-    #expect(last.row.middle == [.tab, .option, .command, .shift, .paste, .escape, .control])
+  @Test("Actions moves as any key, back to a full left card too, and taken off another part it goes back there")
+  func actionsStays() {
+    #expect(KeyRowEditing.apply(.remove(.palette), to: standard) == standard)
+    var choice = KeyRowEditing.apply(.move(.palette, to: .middle, before: .escape), to: standard)
+    #expect(choice.row.left.isEmpty)
+    #expect(choice.row.middle.first == .palette)
+    #expect(KeyRowEditing.apply(.remove(.palette), to: choice) == standard)
+    for key in [KeyRowKey.escape, .tab] {
+      choice = KeyRowEditing.apply(.move(key, to: .left, before: nil), to: choice)
+    }
+    let back = KeyRowEditing.apply(.move(.palette, to: .left, before: nil), to: choice)
+    #expect(back.row.left == [.escape, .tab, .palette])
   }
 
   @Test("a key steps up or down its part, and not past either end")
@@ -71,7 +86,7 @@ struct KeyRowEditingTests {
     let shortcut = RowShortcut(id: "a", name: "", modifiers: .command, key: .left)
     let saved = KeyRowEditing.save(shortcut, in: standard)
     #expect(saved.row.middle.last == .shortcut("a"))
-    let moved = KeyRowEditing.apply(.place(.shortcut("a"), .more), to: saved)
+    let moved = KeyRowEditing.apply(.move(.shortcut("a"), to: .more, before: nil), to: saved)
     var renamed = shortcut
     renamed.name = "Start"
     let again = KeyRowEditing.save(renamed, in: moved)

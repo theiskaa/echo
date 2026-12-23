@@ -5,11 +5,9 @@ import EchoModel
 /// Actions on the left; More, the arrows and the Keyboard key on the right side, and the shortcut keys
 /// More swaps into the middle. Pure.
 package enum KeyRowCapPresenter {
-  /// The row's keys card by card: Actions first on the left, alone there unless the person pinned keys beside it, and
-  /// not at all where they placed it among their own keys, so the way to the palette is under the thumb on every
-  /// device; the person's left and middle keys where they placed them, the shortcut keys More swaps into the middle,
-  /// and on the right side More, which stands at the keys' end, and the tools' card's keys: the arrows unless hidden,
-  /// and the Keyboard key unless a hardware keyboard is attached.
+  /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More swaps
+  /// into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys: the arrows
+  /// unless hidden, and the Keyboard key unless a hardware keyboard is attached.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
@@ -17,10 +15,9 @@ package enum KeyRowCapPresenter {
   /// - Returns: The cards.
   package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
     let row = choice.row
-    let left: [KeyRowKey] = (row.leadsWithActions ? [.palette] : []) + row.left
     let tools: [KeyRowKey] = (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let right: [KeyRowKey] = [.more] + tools
-    return KeyRowCards(left: left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
+    return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
   }
 
   /// The row's state.
@@ -52,7 +49,8 @@ package enum KeyRowCapPresenter {
     line: Bool = false
   ) -> KeyRowState {
     let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
-    let actsOnTheMac = choice.row.left + choice.row.middle
+    let actsOnTheMac = (choice.row.left + choice.row.middle)
+      .filter { $0 != .palette }
     // Whether ⌘ offers the commands follows the person's choice as it is now, which Settings may have changed since
     // the row's last press.
     var shown = shown

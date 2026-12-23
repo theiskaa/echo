@@ -8,6 +8,8 @@ struct KeyRowEditorAdd<Places: View>: View {
   let groups: [KeyRowEditorState.Group]
   /// "New Shortcut…".
   let newShortcut: String
+  /// Whether a group's keys can be lifted now, and make room for one dragged over them.
+  var canMove: (KeyRowEditorState.Group) -> Bool = { _ in true }
   /// Adds a key to the middle's end.
   let add: (KeyRowEditorState.Row) -> Void
   /// Opens the form for a new shortcut.
@@ -27,6 +29,7 @@ struct KeyRowEditorAdd<Places: View>: View {
             ForEach(group.rows) { row in
               key(row)
             }
+            .movable(on: .group(group.title), isOn: canMove(group))
           }
         }
         .padding(FormLook.sheet.rowInset)
@@ -54,7 +57,7 @@ struct KeyRowEditorAdd<Places: View>: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .draggable(row.dragged)
+    .keyLift(row)
     .contextMenu {
       places(row)
     }

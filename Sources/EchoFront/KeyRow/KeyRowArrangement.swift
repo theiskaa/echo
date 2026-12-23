@@ -1,10 +1,10 @@
 import EchoModel
 
-/// Where the person's keys stand on the keys row: up to two in the left card, which stays; the middle's, which scroll
-/// where they don't fit; the favorites, which More swaps into the middle; and whether the arrows show in the right
-/// card. Pure.
+/// Where the person's keys stand on the keys row: Actions and up to two more in the left card, which stays; the
+/// middle's, which scroll where they don't fit; the favorites, which More swaps into the middle; and whether the arrows
+/// show in the right card. Pure.
 package struct KeyRowArrangement: Equatable, Sendable {
-  /// The left card's keys.
+  /// The left card's keys, in order.
   package var left: [KeyRowKey]
   /// The middle's keys, in order.
   package var middle: [KeyRowKey]
@@ -43,12 +43,6 @@ package struct KeyRowArrangement: Equatable, Sendable {
       case .more: more = newValue
       }
     }
-  }
-
-  /// Whether Actions leads the row, first on the left: until the person places it among their own keys, so the way to
-  /// the command palette is always on the row.
-  package var leadsWithActions: Bool {
-    !placed.contains(.palette)
   }
 
   /// Every key placed, in the parts' order.

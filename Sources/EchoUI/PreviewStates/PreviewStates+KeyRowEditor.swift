@@ -39,8 +39,7 @@
             part: .left,
             title: "Left",
             footnote: "Always there",
-            lead: place(.palette, .left, false),
-            rows: []
+            rows: [place(.palette, .left, false)]
           ),
           KeyRowEditorState.Part(
             part: .middle,

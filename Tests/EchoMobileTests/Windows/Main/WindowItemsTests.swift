@@ -105,8 +105,8 @@ struct WindowItemsTests {
 
   @Test("Actions placed among the person's keys is in the menu while More has the shortcut keys in their place")
   func swappedAway() {
-    var choice = KeyRowChoice()
-    choice.arrangement = KeyRowArrangement(left: [], middle: [.escape, .palette], more: [], arrows: true)
+    let row = KeyRowArrangement(left: [], middle: [.escape, .palette], more: [], arrows: true)
+    let choice = KeyRowChoice(arrangement: row)
     for swapped in [false, true] {
       var shown = KeyRowDisplay()
       shown.swapped = swapped

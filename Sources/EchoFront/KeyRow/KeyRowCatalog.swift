@@ -37,13 +37,12 @@ package enum KeyRowCatalog {
     ),
   ]
 
-  /// The row until the person changes it: on the left Actions alone (``KeyRowArrangement/leadsWithActions``), with
-  /// room for the keys the person pins, then esc and tab, the
-  /// modifiers with ⌘, the one used most, before ⇧, so an upright phone shows all four and the narrowest leaves out ⇧,
-  /// and Paste, the same upright and sideways; and the favorites More swaps in, the commands people reach for
-  /// most.
+  /// The row until the person changes it: on the left Actions alone, with room for the keys the person pins, then esc
+  /// and tab, the modifiers with ⌘, the one used most, before ⇧, so an upright phone shows all four and the narrowest
+  /// leaves out ⇧, and Paste, the same upright and sideways; and the favorites More swaps in, the commands people reach
+  /// for most.
   package static let standard = KeyRowArrangement(
-    left: [],
+    left: [.palette],
     middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
     more: [
       .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
@@ -60,7 +59,7 @@ package enum KeyRowCatalog {
   package static let commands = KeyRowCommands.catalog
     .map(KeyRowKey.macCommand)
 
-  /// The most keys the left card holds.
+  /// The most keys the left card holds beside Actions.
   package static let leftMost = 2
 
   // Each catalog key but the person's shortcuts by the name it is kept by.

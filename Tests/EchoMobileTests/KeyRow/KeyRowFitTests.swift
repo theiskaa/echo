@@ -97,47 +97,30 @@ struct KeyRowFitTests {
     "a scrolling row's page with fewer keys than its room spreads them over it, and one that scrolls keeps the cell"
   )
   func noGapWhereItScrolls() {
-    var choice = KeyRowChoice()
-    choice.arrangement = KeyRowArrangement(
-      left: [],
-      middle: [.escape, .tab, .command, .paste, .control],
-      more: KeyRowCatalog.standard.more,
-      arrows: true
-    )
-    let mine = KeyRowFit.layout(
-      width: 374,
-      key: KeyRowLayout.key,
-      cards: KeyRowCapPresenter.cards(choice, hardwareKeyboard: false)
-    )
+    let layout = { (middle: [KeyRowKey], more: [KeyRowKey]) in
+      let row = KeyRowArrangement(left: [.palette], middle: middle, more: more, arrows: true)
+      let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false)
+      return KeyRowFit.layout(width: 374, key: KeyRowLayout.key, cards: cards)
+    }
+    let mine = layout([.escape, .tab, .command, .paste, .control], KeyRowCatalog.standard.more)
     #expect(mine.scrolls && mine.whole == 6)
     #expect(mine.pageCell(swapped: false) * 5 == mine.cell * 6)
     #expect(mine.pageCell(swapped: true) == mine.cell)
     #expect(!mine.showsShortcuts)
-    choice.arrangement = KeyRowArrangement(
-      left: [],
-      middle: KeyRowCatalog.standard.middle,
-      more: [.home, .end, .pageUp, .pageDown],
-      arrows: true
-    )
-    let favorites = KeyRowFit.layout(
-      width: 374,
-      key: KeyRowLayout.key,
-      cards: KeyRowCapPresenter.cards(choice, hardwareKeyboard: false)
-    )
+    let favorites = layout(KeyRowCatalog.standard.middle, [.home, .end, .pageUp, .pageDown])
     #expect(favorites.scrolls && favorites.whole == 6 && favorites.showsShortcuts)
     #expect(favorites.pageCell(swapped: true) * 5 == favorites.cell * 6)
   }
 
   @Test("a middle of few keys spreads them no further than half again a cell, so they stay one group")
   func fewKeysStayTogether() {
-    var choice = KeyRowChoice()
-    choice.arrangement = KeyRowArrangement(
-      left: [],
+    let few = KeyRowArrangement(
+      left: [.palette],
       middle: [.escape, .tab],
       more: [.home, .end, .pageUp],
       arrows: true
     )
-    let cards = KeyRowCapPresenter.cards(choice, hardwareKeyboard: false)
+    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: few), hardwareKeyboard: false)
     let row = KeyRowFit.layout(width: 820, key: KeyRowLayout.key, cards: cards)
     #expect(row.slots == 4)
     #expect(row.pageCell(swapped: false) == row.cell * KeyRowLayout.spreadMost)

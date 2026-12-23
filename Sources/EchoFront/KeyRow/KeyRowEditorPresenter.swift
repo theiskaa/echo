@@ -1,9 +1,9 @@
 import EchoModel
 
-/// Customize Keys as it shows: the left card's keys, led by Actions until the person places it elsewhere, the middle's
-/// and the favorites, each with the parts it can move to, the left card's only while it has room; the right card's
-/// keys, which stay, and the arrows' switch; the keys in no part, in the catalog's groups, the person's shortcuts last,
-/// and New Shortcut; and the Mac's commands, each on the panel shown while ⌘ is held or not. Pure.
+/// Customize Keys as it shows: the left card's keys, the middle's and the favorites, each with the parts it can move to,
+/// the left card's only while it has room; the right card's keys, which stay, and the arrows' switch; the keys in no
+/// part, in the catalog's groups, the person's shortcuts last, and New Shortcut; and the Mac's commands, each on the
+/// panel shown while ⌘ is held or not. Pure.
 package enum KeyRowEditorPresenter {
   /// Customize Keys' state.
   ///
@@ -21,7 +21,6 @@ package enum KeyRowEditorPresenter {
           part: part,
           title: title(part),
           footnote: footnote(part),
-          lead: part == .left && row.leadsWithActions ? rowOf(.palette) : nil,
           rows: row[part].map(rowOf),
           takesMore: KeyRowEditing.canTake(part, in: row)
         )
@@ -69,23 +68,22 @@ package enum KeyRowEditorPresenter {
     )
   }
 
-  // A key as its row shows it: in its part, with the parts it moves to, Actions on the left though it is in none; in
-  // none, with the parts it is added to.
+  // A key as its row shows it: in its part, with the parts it moves to; in none, with the parts it is added to.
   private static func row(_ key: KeyRowKey, in choice: KeyRowChoice) -> KeyRowEditorState.Row {
     let row = choice.row
     let cap = KeyRowCapPresenter.cap(key, shortcuts: choice.shortcuts)
-    let part = row.part(of: key) ?? (key == .palette ? .left : nil)
+    let part = row.part(of: key)
     let words = part == nil ? KeyRowEditorWords.addTo : KeyRowEditorWords.moveTo
     let edit: String? = if case .shortcut = key { KeyRowEditorWords.editShortcut } else { nil }
     return KeyRowEditorState.Row(
       key: key,
       cap: cap,
       spoken: part.map { KeyRowEditorWords.spoken(cap.name, in: title($0)) } ?? cap.name,
-      removable: row.part(of: key) != nil,
+      removable: KeyRowEditing.canRemove(key, in: row),
       places: KeyRowPart.allCases
         .filter { $0 != part }
         .map {
-          KeyRowEditorState.Place(title: words(title($0)), part: $0, isEnabled: KeyRowEditing.canTake($0, in: row))
+          KeyRowEditorState.Place(title: words(title($0)), part: $0, isEnabled: KeyRowEditing.canTake($0, key, in: row))
         },
       edit: edit
     )
@@ -93,7 +91,7 @@ package enum KeyRowEditorPresenter {
 
   // The catalog's keys in no part, by group, then the person's shortcuts in none; a group with none is left out.
   private static func groups(_ choice: KeyRowChoice) -> [KeyRowEditorState.Group] {
-    let placed = Set(choice.row.placed + [.palette])
+    let placed = Set(choice.row.placed)
     let free = { (keys: [KeyRowKey]) in
       keys.filter { !placed.contains($0) }
         .map { row($0, in: choice) }

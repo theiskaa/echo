@@ -27,11 +27,11 @@ struct KeyRowCatalogTests {
     #expect(Set(keys).count == keys.count)
   }
 
-  @Test("the standard row places each key once, the left end free, and no Pointing key")
+  @Test("the standard row places each key once, Actions alone on the left, and no Pointing key")
   func standard() {
     let row = KeyRowCatalog.standard
     #expect(Set(row.placed).count == row.placed.count)
-    #expect(row.left.isEmpty)
+    #expect(row.left == [.palette])
     #expect(KeyRowCatalog.key(named: "pointing") == nil)
     #expect(row.placed.allSatisfy(KeyRowCatalog.isPlaceable))
     #expect(row.arrows)

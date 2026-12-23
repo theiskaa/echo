@@ -14,11 +14,10 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var title: String
     /// Under its title, what the part is: "Always there".
     public var footnote: String
-    /// The key that leads it until the person places it elsewhere, never off the row: Actions, on the left.
-    public var lead: Row?
     /// Its keys, in order.
     public var rows: [Row]
-    /// Whether it takes another key now, so an empty place shows at its end: the left card takes two at most.
+    /// Whether it takes another key now, so an empty place shows at its end: the left card takes two at most beside
+    /// Actions.
     public var takesMore: Bool
 
     /// Creates a part.
@@ -26,14 +25,12 @@ public struct KeyRowEditorState: Equatable, Sendable {
       part: KeyRowPart,
       title: String,
       footnote: String,
-      lead: Row? = nil,
       rows: [Row],
       takesMore: Bool = true
     ) {
       self.part = part
       self.title = title
       self.footnote = footnote
-      self.lead = lead
       self.rows = rows
       self.takesMore = takesMore
     }
@@ -47,7 +44,7 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var cap: KeyRowCap
     /// What VoiceOver reads: its name and its part, "Shift, Middle".
     public var spoken: String
-    /// Whether it can be taken off the row.
+    /// Whether it can be taken off its part.
     public var removable: Bool
     /// Where it can be moved or added to, each enabled while that part takes it.
     public var places: [Place]
@@ -55,8 +52,8 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var edit: String?
 
     /// The row's identity: its key.
-    public var id: KeyRowKey {
-      key
+    public var id: Slot.ID {
+      .key(key)
     }
 
     /// What a drag of the key carries, which names it to the place it is let go on.
@@ -91,7 +88,7 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var title: String
     /// The part.
     public var part: KeyRowPart
-    /// Whether it takes the key now: the left card takes two at most.
+    /// Whether it takes the key now: the left card takes two at most beside Actions.
     public var isEnabled: Bool
 
     /// Creates a place.

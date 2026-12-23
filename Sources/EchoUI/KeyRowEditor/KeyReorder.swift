@@ -1,0 +1,62 @@
+import EchoModel
+import SwiftUI
+
+/// Dragging the keys of Customize Keys as the Home Screen's apps are dragged, by the system's own reordering, which
+/// comes with iOS 27: a key's tile alone lifts and leaves its place, the others make room under the finger, and let go
+/// it settles there. Off the row's keys the row closes up, and a key let go there leaves it. Before iOS 27 it changes
+/// nothing, and the page's ``KeyDrop``s take the keys.
+struct KeyReorder: ViewModifier {
+  /// The name of the page's own coordinates, in which the system says where the finger is.
+  nonisolated static let page = "KeyReorder"
+
+  let state: KeyRowEditorState
+  /// The key being dragged, until it has settled.
+  @Binding var drag: KeyRowEditorState.Drag?
+  /// Where the row's keys stand, in the page's coordinates.
+  @Binding var row: CGRect
+  let send: (KeyRowEditorEvent) -> Void
+
+  func body(content: Content) -> some View {
+    if #available(iOS 27.0, macOS 27.0, *) {
+      content
+        .coordinateSpace(.named(Self.page))
+        .reorderContainer(for: KeyRowEditorState.Slot.self, in: KeyRowEditorState.Shelf.self) { change in
+          let next: KeyRowEditorState.Slot.ID? =
+            if case .before(let slot) = change.destination.position { slot } else { nil }
+          for case .key(let key) in change.sources {
+            if let event = drag?.letGo(key, on: change.destination.collectionID, before: next) {
+              send(event)
+            }
+          }
+        }
+        .onDropSessionUpdated { session in
+          let dragged = session.localSession?.draggedItemIDs(for: KeyRowEditorState.Slot.ID.self)
+          guard case .key(let key) = dragged?.first else {
+            return
+          }
+          switch session.phase {
+          case .entering, .active:
+            follow(key, isOut: !row.contains(session.location))
+          case .exiting, .ended:
+            // The last key settles for 0.8 s, and the next may be on its way by then.
+            if drag?.key == key {
+              drag = nil
+            }
+          default:
+            break
+          }
+        }
+    } else {
+      content
+    }
+  }
+
+  private func follow(_ key: KeyRowKey, isOut: Bool) {
+    guard drag?.key != key || drag?.isOut != isOut else {
+      return
+    }
+    withAnimation(drag == nil ? nil : Motion.strong(Motion.crossFade)) {
+      drag = state.lifted(key, isOut: isOut)
+    }
+  }
+}

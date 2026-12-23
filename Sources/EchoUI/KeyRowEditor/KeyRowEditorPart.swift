@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// One part of the keys row in Customize Keys, a row of its group: its name and what it is at the leading edge, and its
-/// keys beside them, in as many lines as they take, each given with half the gap round it
-/// (``KeyRowLayout/editorReach``), so a key let go between two lands on one of them. The name stands level with the
-/// first line of keys. At the accessibility text sizes, where the name would break inside a word beside them, the keys
-/// go under it.
+/// keys beside them, in as many lines as they take. The name stands level with the first line of keys. At the
+/// accessibility text sizes, where the name would break inside a word beside them, the keys go under it.
 struct KeyRowEditorPart<Keys: View>: View {
   let title: String
   let footnote: String
+  /// How many keys are the part's own, so one from elsewhere over it is known (``KeyTilesLayout``).
+  let own: Int
   @ViewBuilder let keys: Keys
   @Environment(\.formLook) private var look
   @Environment(\.dynamicTypeSize) private var textSize
@@ -27,11 +27,9 @@ struct KeyRowEditorPart<Keys: View>: View {
       .frame(minHeight: keysUnder ? nil : KeyRowLayout.editorTile)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
-      FlowLayout(spacing: 0) {
+      KeyTilesLayout(own: own) {
         keys
       }
-      .padding(-KeyRowLayout.editorReach)
-      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(look.rowInset)
     .contentShape(Rectangle())
@@ -53,14 +51,12 @@ struct KeyRowEditorPart<Keys: View>: View {
     LightAndDark(alignment: .top) {
       FormGroup(look: .sheet, rowsLead: .nothing) {
         ForEach(PreviewStates.keyRowEditor.parts, id: \.part) { part in
-          KeyRowEditorPart(title: part.title, footnote: part.footnote) {
+          KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
             ForEach(part.rows) { row in
               KeyTile(cap: row.cap)
-                .padding(KeyRowLayout.editorReach)
             }
             if part.takesMore {
               KeyPlace()
-                .padding(KeyRowLayout.editorReach)
             }
           }
         }

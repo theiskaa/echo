@@ -1,15 +1,11 @@
-import CoreGraphics
-import Foundation
-
 /// What the person does in Customize Keys.
 public enum KeyRowEditorEvent: Equatable, Sendable {
-  /// Moves a placed key to the end of another part, or adds a key in no part there.
-  case place(KeyRowKey, KeyRowPart)
-  /// Drags keys of a part to a new place in it.
-  case reorder(KeyRowPart, IndexSet, Int)
+  /// Moves a key into a part, before the key of it given, or to its end: within its own part, from another, or from the
+  /// keys to add. A part with no room for it leaves it where it stands.
+  case move(KeyRowKey, to: KeyRowPart, before: KeyRowKey?)
   /// Moves a key one place up or down its part, as VoiceOver's actions do.
   case step(KeyRowKey, Int)
-  /// Takes a key off the row, back to Add.
+  /// Takes a key off the row, back to Add; Actions goes back to the left card, where it stays.
   case remove(KeyRowKey)
   /// Shows or hides the arrows.
   case arrows(Bool)
