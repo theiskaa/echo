@@ -4,7 +4,7 @@ public enum IntroductionEvent: Equatable, Sendable {
   case next
   /// The round button at the page's leading corner.
   case back
-  /// Skip for now.
+  /// Not Now on the welcome, which leaves the introduction for Echo itself.
   case skip
   /// Finish setting up, from the sidebar's row.
   case resume

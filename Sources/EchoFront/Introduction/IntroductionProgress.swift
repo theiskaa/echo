@@ -8,7 +8,7 @@ package struct IntroductionProgress: Equatable, Sendable {
     case reading
     /// On a page.
     case at(IntroductionStep)
-    /// They chose Skip for now. It never opens by itself again.
+    /// They chose to leave it for Echo itself. It never opens by itself again.
     case skipped
     /// It is over for good.
     case done
@@ -18,10 +18,12 @@ package struct IntroductionProgress: Equatable, Sendable {
 
   /// The Mac's pages, and iOS's, in order. The first is the welcome, the last the one that ends it.
   package static let mac: [IntroductionStep] = [.welcome, .use, .allow, .add]
-  package static let mobile: [IntroductionStep] = [.welcome, .onMac, .find]
+  package static let mobile: [IntroductionStep] = [.welcome, .find]
 
   private static let skippedWord = "skipped"
   private static let doneWord = "done"
+  // Pages earlier builds had, by the word they kept, each with the page that says now what it said.
+  private static let gone = ["onMac": IntroductionStep.find]
 
   private let steps: [IntroductionStep]
   /// Where they stand now.
@@ -30,7 +32,8 @@ package struct IntroductionProgress: Equatable, Sendable {
   /// Reads where the person was.
   ///
   /// - Parameters:
-  ///   - kept: The word kept, if any. One no longer known starts it over.
+  ///   - kept: The word kept, if any. One of a page that has gone opens the page with what it said, and one not
+  ///     known starts it over.
   ///   - steps: The front end's pages.
   ///   - used: Whether Echo was set up here before there was an introduction: they never see it.
   package init(kept: String?, steps: [IntroductionStep], used: Bool) {
@@ -41,7 +44,7 @@ package struct IntroductionProgress: Equatable, Sendable {
     case Self.skippedWord:
       standing = .skipped
     case let word?:
-      let step = IntroductionStep(rawValue: word)
+      let step = IntroductionStep(rawValue: word) ?? Self.gone[word]
       standing = .at(step.flatMap { steps.contains($0) ? $0 : nil } ?? steps.first ?? .welcome)
     case nil:
       standing = used ? .done : .reading
@@ -122,7 +125,7 @@ package struct IntroductionProgress: Equatable, Sendable {
     standing = .at(steps[steps.index(before: place)])
   }
 
-  /// Skip for now, from a page.
+  /// Not Now on the welcome: leaves it from a page for Echo itself.
   package mutating func skip() {
     if step != nil {
       standing = .skipped

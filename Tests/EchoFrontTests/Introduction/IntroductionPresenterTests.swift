@@ -23,12 +23,12 @@ struct IntroductionPresenterTests {
     return try #require(IntroductionPresenter.pairing(visit, on: .add))
   }
 
-  @Test("the welcome has Get Started on Return, Skip for now, and neither Back nor Esc")
+  @Test("the welcome has Get Started on Return, Not Now, which leaves for Echo itself, and neither Back nor Esc")
   func welcome() {
     let frame = IntroductionPresenter.welcome(line: "See your Mac here.")
     #expect(frame.main?.title == IntroductionWords.getStarted)
     #expect(frame.main?.takesReturn == true)
-    #expect(frame.quiet?.event == .introduction(.skip))
+    #expect(frame.quiet == IntroductionButton(title: "Not Now", event: .introduction(.skip)))
     #expect(frame.back == nil)
     #expect(frame.escape == nil)
   }
@@ -56,7 +56,6 @@ struct IntroductionPresenterTests {
     #expect(frame.main?.takesReturn == false)
     #expect(frame.quiet?.event == .viewer(.codesDiffer))
     #expect(frame.back?.event == .viewer(.leave))
-    #expect(frame.mark == .hidden)
   }
 
   @Test("Esc leaves from the code, as from any message with no Esc of its own")
@@ -66,15 +65,25 @@ struct IntroductionPresenterTests {
     #expect(frame.escape != nil)
   }
 
-  @Test("connecting and waiting for Allow have the visit's Cancel, the mark over their words, and no Back")
+  @Test("connecting and waiting for Allow have the visit's Cancel, and no Back")
   func waits() throws {
     for phase in [VisitPhase.connecting, .waiting(SampleCode.code, matched: true), .waiting(nil, matched: true)] {
       let (frame, _) = try Self.pairing(phase)
       #expect(frame.main == nil)
       #expect(frame.quiet?.event == .viewer(.leave))
       #expect(frame.quiet?.title == ViewerWords.cancel)
-      #expect(frame.mark == .small)
       #expect(frame.back == nil)
+    }
+  }
+
+  @Test("the mark stays small over every message of pairing, a code and how it ended too, as on the page it began on")
+  func mark() throws {
+    let phases = [
+      VisitPhase.connecting, .waiting(SampleCode.code, matched: false), .waiting(SampleCode.code, matched: true),
+      .ended(.notApproved),
+    ]
+    for phase in phases {
+      #expect(try Self.pairing(phase).frame.mark == .small)
     }
   }
 

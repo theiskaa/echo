@@ -3,16 +3,12 @@ import Foundation
 /// The introduction's words that the Mac and iOS say alike.
 package enum IntroductionWords {
   package static let welcome = String(
-    localized: "Get Started with Echo",
+    localized: "Welcome to Echo",
     comment: "The introduction: the first page's title"
   )
   package static let getStarted = String(
     localized: "Get Started",
     comment: "The introduction: the first page's button"
-  )
-  package static let skip = String(
-    localized: "Skip for now",
-    comment: "The introduction: under Get Started, leaves it for Echo itself"
   )
   package static let next = String(
     localized: "Continue",
@@ -20,7 +16,7 @@ package enum IntroductionWords {
   )
   package static let notNow = String(
     localized: "Not Now",
-    comment: "The introduction: a page's button, goes on without doing what the page asks"
+    comment: "The introduction: a page's button, goes on without doing what the page asks, or leaves for Echo itself"
   )
   package static let done = String(localized: "Done", comment: "The introduction: the last page's button")
   package static let back = String(

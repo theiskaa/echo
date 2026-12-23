@@ -89,6 +89,8 @@ struct IntroductionRow<End: View>: View {
       StateLine(detail: detail, dot: dot)
         .fixedSize(horizontal: false, vertical: true)
         .id(detail)
+        // The same words with a dot before them start further in: they fade there too, and never move.
+        .id(dot == nil)
         .transition(Motion.introductionSwap)
     }
     .font(Typography.introductionDetail)

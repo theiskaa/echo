@@ -30,8 +30,8 @@ enum MacIntroductionPresenter {
 
   private static func page(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
     switch facts.step {
-    // The last two are iOS's, never among the Mac's pages.
-    case .welcome, .onMac, .find:
+    // The last is iOS's, never among the Mac's pages.
+    case .welcome, .find:
       MacIntroductionState(frame: IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine))
     case .use:
       use(facts, in: window)

@@ -6,7 +6,7 @@ package enum IntroductionPresenter {
   /// The first page.
   ///
   /// - Parameter line: What Echo does on this device, under the title.
-  /// - Returns: The frame: Get Started, Skip for now under it, no way back.
+  /// - Returns: The frame: Get Started, Not Now under it, no way back.
   package static func welcome(line: String) -> IntroductionFrameState {
     IntroductionFrameState(
       step: .welcome,
@@ -19,15 +19,14 @@ package enum IntroductionPresenter {
         isProminent: true,
         takesReturn: true
       ),
-      quiet: IntroductionButton(title: IntroductionWords.skip, event: .introduction(.skip))
+      quiet: IntroductionButton(title: IntroductionWords.notNow, event: .introduction(.skip))
     )
   }
 
-  /// A page after the first: Back at its corner, which Esc presses too.
+  /// A page after the first: the mark small over its title, and Back at its corner, which Esc presses too.
   ///
   /// - Parameters:
   ///   - step: Which page.
-  ///   - mark: Where Echo's mark stands; small over the title unless given.
   ///   - title: The page's title.
   ///   - line: The line under it.
   ///   - note: The small line under the page's middle, if any.
@@ -36,7 +35,6 @@ package enum IntroductionPresenter {
   /// - Returns: The frame.
   package static func page(
     _ step: IntroductionStep,
-    mark: IntroductionFrameState.Mark = .small,
     title: String,
     line: String,
     note: String? = nil,
@@ -45,7 +43,7 @@ package enum IntroductionPresenter {
   ) -> IntroductionFrameState {
     IntroductionFrameState(
       step: step,
-      mark: mark,
+      mark: .small,
       title: title,
       line: line,
       note: note,
@@ -69,10 +67,10 @@ package enum IntroductionPresenter {
   /// The frame while a Mac is paired from a page, and the message its middle draws; nil until the visit has a message,
   /// and for its picture.
   ///
-  /// The title, the line and the buttons are the message's own. One with no button gets the visit's way out, Cancel or
-  /// Disconnect, which the app has in the header the page covers. An answer to a code is never pressed by Return, and
-  /// only a code has Back: without it, someone who pressed Pair on a stranger's Mac could only leave by saying the
-  /// codes differ.
+  /// The title, the line and the buttons are the message's own, under the mark, which stays where a page has it. One
+  /// with no button gets the visit's way out, Cancel or Disconnect, which the app has in the header the page covers. An
+  /// answer to a code is never pressed by Return, and only a code has Back: without it, someone who pressed Pair on a
+  /// stranger's Mac could only leave by saying the codes differ.
   ///
   /// - Parameters:
   ///   - visit: The visit as shown.
@@ -96,10 +94,9 @@ package enum IntroductionPresenter {
     }
     let leave = visit.chrome.trailing.map { IntroductionButton(title: $0, event: .viewer(.leave)) }
     let quiet = message.secondary.map { IntroductionButton(title: $0.title, event: .viewer($0.event)) }
-    let waits = message.isBusy || (visit.pairing && !comparing)
     let frame = IntroductionFrameState(
       step: step,
-      mark: waits ? .small : .hidden,
+      mark: .small,
       title: message.title,
       line: message.body,
       main: main,

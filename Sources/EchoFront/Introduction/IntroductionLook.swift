@@ -4,7 +4,7 @@ import EchoLink
 /// again until a Mac is found, and never while there is a reason to hold. Pure.
 package struct IntroductionLook: Equatable, Sendable {
   /// 450 ms: the page is there to read before the system's Local Network question comes over it, as the page's own
-  /// move takes 420 ms.
+  /// move, a spring of 500 ms, has all but settled by then.
   package static let first = Duration.milliseconds(450)
   /// 3 s between looks: a look itself listens for about 1.5 s, so a Mac whose sharing was just turned on shows within
   /// 5 s. The one exception to "no polling while nothing is connected", only on this page and only in front.

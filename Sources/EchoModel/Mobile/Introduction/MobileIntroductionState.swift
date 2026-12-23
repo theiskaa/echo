@@ -1,18 +1,15 @@
-import Foundation
-
 /// What the introduction draws on iOS, over the whole window: the page's frame, and its middle.
 public struct MobileIntroductionState: Equatable, Sendable {
   /// What stands in a page's middle, under its title and line, which it never repeats.
   public enum Body: Equatable, Sendable {
-    /// Nothing but the mark, if the frame has it: the welcome, and finding a Mac until one is found or a look ends.
+    /// Nothing: the welcome, and Local Network off for Echo.
     case nothing
-    /// What to do on the Mac first, a step each, under a drawing of Echo's menu there, and where to get Echo for it.
-    case onMac(steps: [AttributedString], menu: DrawnMenuState, get: String)
+    /// No Mac yet: a row that says Echo looks, where the first one will be, and once a look ended with none, what to
+    /// do on the Mac.
+    case looking(IntroductionLine, help: FindingHelpState?)
     /// The Macs found, each with its button, titled `pair`: the first and only one's answers Return where
-    /// `takesReturn`. Under them, what to do where the person's own isn't there, and Look Again.
+    /// `takesReturn`. Under them, a question to someone whose own isn't there, and Look Again.
     case found([NearbyMacState], pair: String, takesReturn: Bool, notHere: String, look: LookAgainState)
-    /// No Mac yet: what to do on the Mac, a step each, while Echo keeps looking.
-    case noneYet(steps: [AttributedString])
     /// A Mac being paired: its code, the wait for Allow there, or how it ended.
     case pairing(ViewerMessage)
   }

@@ -8,8 +8,6 @@ public enum IntroductionStep: String, Equatable, Sendable {
   case allow
   /// On a Mac: the person's other devices.
   case add
-  /// On iOS: what to do on the Mac first.
-  case onMac
-  /// On iOS: finding that Mac.
+  /// On iOS: finding the person's Mac.
   case find
 }

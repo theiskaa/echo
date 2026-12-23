@@ -24,8 +24,9 @@
 
     @Test("under the introduction nothing offers the splash a place to land, as none of it can be seen")
     func offersNothing() throws {
-      let asking = try #require(PreviewStates.mobileIntroductions.first { $0.name == "intro-asking" })
-      #expect(landing(under: asking.state) == nil)
+      let looking = try #require(PreviewStates.mobileIntroductions.first { $0.name == "intro-looking" })
+      let bare = PreviewStates.variant(looking.state) { $0.frame.mark = .hidden }
+      #expect(landing(under: bare) == nil)
       #expect(landing(under: nil)?.kind == .live)
     }
   }
