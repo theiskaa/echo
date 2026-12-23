@@ -11,6 +11,8 @@ final class FakeHands: Sendable {
   typealias Hold = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
   let posted = Mutex<[InputMessage]>([])
+  /// The modifiers held with no key of theirs posted, each time in turn.
+  let holding = Mutex<[Modifiers]>([])
   let shown = Mutex<[UInt32]>([])
   /// The place of each display shown, in turn.
   let places = Mutex<[UInt32]>([])
@@ -212,6 +214,7 @@ final class FakeHands: Sendable {
         }?()
         return lock
       },
+      hold: { modifiers in self.holding.withLock { $0.append(modifiers) } },
       show: { display, place in
         self.shown.withLock { $0.append(display) }
         self.places.withLock { $0.append(place) }

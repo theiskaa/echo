@@ -105,6 +105,26 @@ struct HostSessionInputTests {
     }
   }
 
+  @Test("a ⌘ that waited out a stall isn't posted but held there, for the click after it that came in time")
+  func stalledModifier() async throws {
+    let hands = FakeHands()
+    try await SessionFixture.visit(hands: hands) { viewer in
+      let now = HostTime.now()
+      let fresh = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+        .stamped(now)
+      let late = InputMessage.key(try #require(Key(code: 55, down: true, modifiers: .command)))
+        .stamped(now &- 5_000_000_000)
+      let click = InputMessage.click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2)))
+        .stamped(now)
+      for message in [fresh, late, click] {
+        try await viewer.input.send(message)
+      }
+      await eventually { hands.posted.withLock { $0.count } == 2 }
+      #expect(hands.posted.withLock { $0 } == [fresh, click])
+      #expect(hands.holding.withLock { $0 } == [.command])
+    }
+  }
+
   @Test("a paste that waited out a stall leaves its text on the clipboard there, but its ⌘V isn't posted")
   func stalledPaste() async throws {
     let hands = FakeHands()

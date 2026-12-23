@@ -46,7 +46,7 @@ package final class VisitInput {
   private let sendRepeat: (Key) -> Void
   private let endMoves: () -> Void
   private let aim: (InputMessage) -> InputMessage?
-  /// Whether the other Mac posts typing that waited out a stall, where its focus hasn't moved since.
+  /// Whether the other Mac posts typing that waited out a stall, where only this visit's input moved its focus since.
   package let typesLate: () -> Bool
   private var queue: [Held] = []
   // The number of the ⌘V whose copy is being read or taken now.

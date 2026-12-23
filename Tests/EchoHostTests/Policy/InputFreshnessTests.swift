@@ -83,15 +83,36 @@ struct InputFreshnessTests {
       (Self.letter, sent: 0, arrived: 20, placed: 0),
       (Self.letter, sent: 100, arrived: 5_000, placed: 0),
       (Self.tab, sent: 200, arrived: 5_000, placed: 0),
-      (Self.returnKey, sent: 300, arrived: 5_000, placed: 0),
-      (Self.letter, sent: 400, arrived: 5_100, placed: 5_050),
+      (Self.letter, sent: 300, arrived: 5_100, placed: 5_050),
+      // The Return, and what comes before its own move, goes where the letter before it went.
+      (Self.returnKey, sent: 400, arrived: 5_100, placed: 5_050),
       (Self.letter, sent: 500, arrived: 5_100, placed: 5_050),
       (Self.letter, sent: 600, arrived: 5_200, placed: 5_150),
     ])
     #expect(posted == Array(repeating: true, count: 7))
   }
 
-  @Test("typing that waited out a stall stops once focus moves more often than its own Tabs and Returns could move it")
+  @Test("typing that waited out a stall goes where the Tab before it, which came in time, moved focus")
+  func stalledTypingAfterATab() throws {
+    let posted = try Self.admitted([
+      (Self.tab, sent: 1_000, arrived: 1_020, placed: 0),
+      (Self.letter, sent: 1_100, arrived: 4_000, placed: 1_140),
+      (Self.letter, sent: 1_200, arrived: 4_000, placed: 1_140),
+    ])
+    #expect(posted == [true, true, true])
+    // ⌘ pressed in time too, which may move focus as well but doesn't, changes none of that.
+    let tab = InputMessage.key(try #require(Key(code: Self.tab, down: true, modifiers: [])))
+    let command = InputMessage.key(try #require(Key(code: 55, down: true, modifiers: .command)))
+    let arrivals = [
+      (try Self.key(sent: 0), arrived: 20 * Self.millisecond),
+      (tab.stamped(1_000 * Self.millisecond), arrived: 1_320 * Self.millisecond),
+      (command.stamped(1_150 * Self.millisecond), arrived: 1_470 * Self.millisecond),
+      (try Self.key(sent: 1_300 * Self.millisecond), arrived: 4_000 * Self.millisecond),
+    ]
+    #expect(Self.admitted(arrivals, placed: 1_430 * Self.millisecond) == [true, true, true, true])
+  }
+
+  @Test("typing that waited out a stall stops once focus moves, unless a Tab or Return of its own was just posted")
   func stalledTypingStops() throws {
     let without = try Self.admitted([
       (Self.letter, sent: 0, arrived: 20, placed: 0),
@@ -99,25 +120,29 @@ struct InputFreshnessTests {
       (Self.letter, sent: 200, arrived: 5_100, placed: 5_050),
     ])
     #expect(without == [true, true, false])
-    let beyond = try Self.admitted([
+    let longAfter = try Self.admitted([
       (Self.letter, sent: 0, arrived: 20, placed: 0),
-      (Self.tab, sent: 100, arrived: 5_000, placed: 0),
-      (Self.letter, sent: 200, arrived: 5_100, placed: 5_050),
-      (Self.letter, sent: 300, arrived: 5_200, placed: 5_150),
+      (Self.letter, sent: 100, arrived: 5_000, placed: 0),
+      (Self.returnKey, sent: 200, arrived: 5_000, placed: 0),
+      (Self.letter, sent: 300, arrived: 5_400, placed: 5_300),
     ])
-    #expect(beyond == [true, true, true, false])
-    // Neither a Tab an earlier stall held back nor one that wasn't posted could.
-    let others = try Self.admitted([
+    #expect(longAfter == [true, true, true, false])
+    let before = try Self.admitted([
       (Self.letter, sent: 0, arrived: 20, placed: 0),
-      (Self.tab, sent: 100, arrived: 5_000, placed: 0),
+      (Self.tab, sent: 1_000, arrived: 1_320, placed: 1_300),
+      (Self.letter, sent: 1_100, arrived: 4_000, placed: 1_300),
+    ])
+    #expect(before == [true, true, false])
+    let notPosted = try Self.admitted([
+      (Self.letter, sent: 0, arrived: 20, placed: 0),
       (Self.letter, sent: 4_000, arrived: 7_000, placed: 6_000),
       (Self.tab, sent: 6_900, arrived: 9_000, placed: 6_000),
       (Self.letter, sent: 7_100, arrived: 9_100, placed: 9_050),
     ])
-    #expect(others == [true, true, false, false, false])
+    #expect(notPosted == [true, false, false, false])
   }
 
-  @Test("a modifier's own key going down is posted however late, so the next key goes with it")
+  @Test("a modifier's own key that came late isn't posted, unless it is Caps Lock, and the key after it still goes")
   func stalledModifier() throws {
     let after = 1_200 * Self.millisecond
     let letter = InputMessage.text(try #require(TypedText("c")))
@@ -129,8 +154,21 @@ struct InputFreshnessTests {
         (modifier.stamped(100 * Self.millisecond), arrived: after),
         (letter.stamped(900 * Self.millisecond), arrived: after),
       ]
-      #expect(Self.admitted(arrivals) == [true, true, true])
+      #expect(Self.admitted(arrivals) == [true, code == 57, true])
     }
+  }
+
+  @Test("a modifier pressed before a click that came too late did isn't posted, and one pressed after it is")
+  func modifierAfterALoss() throws {
+    let after = 1_200 * Self.millisecond
+    let command = InputMessage.key(try #require(Key(code: 55, down: true, modifiers: .command)))
+    let arrivals = [
+      (try Self.key(sent: 0), arrived: 20 * Self.millisecond),
+      (try Self.click(sent: 100 * Self.millisecond), arrived: after),
+      (command.stamped(800 * Self.millisecond), arrived: after),
+      (command.stamped(after), arrived: after + 20 * Self.millisecond),
+    ]
+    #expect(Self.admitted(arrivals) == [true, false, false, true])
   }
 
   @Test("once a click or typing came too late, nothing typed before it came is posted, however little it waited")
@@ -194,7 +232,7 @@ struct InputFreshnessTests {
       (command.stamped(50 * Self.millisecond), arrived: after),
       (letter.stamped(100 * Self.millisecond), arrived: after),
     ]
-    #expect(Self.admitted(heldLate, placed: 0) == [true, true, false])
+    #expect(Self.admitted(heldLate, placed: 0) == [true, false, false])
     let up = [
       (command.stamped(0), arrived: 20 * Self.millisecond),
       (commandUp.stamped(50 * Self.millisecond), arrived: 70 * Self.millisecond),

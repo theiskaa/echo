@@ -33,8 +33,8 @@ public struct Watching: Equatable, Sendable {
   public var lidClosed = false
   /// Whether it lets this viewer control it.
   public var control = ControlLeave.allowed
-  /// Whether it posts typing that waited out a stall where its focus hasn't moved since, as it said; one from before
-  /// drops all of it.
+  /// Whether it posts typing that waited out a stall where only this viewer's own input moved its focus since, as it
+  /// said; one from before drops all of it.
   public var typesLate = false
   /// Why it can't show its picture, until a picture starts: Screen Recording off, or a failure.
   public var pictureProblem: Notice?
