@@ -18,7 +18,7 @@ extension PicturePane {
     leftOut: HiddenWindows = HiddenWindows(),
     events: PaneEvents = .none
   ) -> PicturePane {
-    PicturePane(preferences: preferences, leftOut: leftOut, events: events, window: .none, heldFlags: { [] })
+    PicturePane(preferences: preferences, leftOut: leftOut, events: events, window: .none, heldFlags: { _ in [] })
   }
 
   // Draws a picture of `generation` in the pane.

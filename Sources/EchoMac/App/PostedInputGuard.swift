@@ -5,8 +5,9 @@ import EchoLink
 
 /// Drops every event Echo posted for a viewer that reaches this copy's own windows, so a viewer can never click or type
 /// into them, such as to allow another Mac or to choose what new Macs may do. On for as long as the copy runs, whether
-/// or not it shares this Mac, as the viewer can be another copy's; the person's own events pass through as they are.
-/// Each click it drops is told, so Echo can say why nothing happened.
+/// or not it shares this Mac, as the viewer can be another copy's; the person's own events pass through as they are,
+/// and are told, so what only the person may do waits for them (``PersonWatch``). Each click it drops is told too, so
+/// Echo can say why nothing happened.
 ///
 /// One opening, ``DropOpening``: while a drop Echo began itself runs, its own one press into its drop panel's window,
 /// and the drags and release that carry the drag the panel starts, pass for at most a second.
@@ -35,15 +36,21 @@ final class PostedInputGuard {
   ///
   /// - Parameters:
   ///   - opening: The one way posted events reach Echo: its own drop, while it runs.
+  ///   - own: Told each event AppKit gives Echo that Echo didn't post, before a window has it.
   ///   - clicked: Told where each click it drops was, as Quartz gives it.
-  init(opening: DropOpening, clicked: @escaping (CGPoint) -> Void) {
+  init(opening: DropOpening, own: @escaping (NSEvent) -> Void, clicked: @escaping (CGPoint) -> Void) {
     self.opening = opening
     self.clicked = clicked
     monitor = NSEvent.addLocalMonitorForEvents(matching: .any) { [weak self, opening] event in
+      guard let quartz = event.cgEvent else {
+        return event
+      }
+      guard Self.isPosted(quartz) else {
+        own(event)
+        return event
+      }
       // AppKit names the window each event goes to, so here the drop's press must reach its panel's.
-      guard let quartz = event.cgEvent,
-        Self.decide(quartz.type, quartz, window: event.windowNumber, opening: opening) == .drop
-      else {
+      guard Self.decide(quartz.type, quartz, window: event.windowNumber, opening: opening) == .drop else {
         return event
       }
       self?.dropped(quartz.type, at: quartz.location)
@@ -107,9 +114,13 @@ final class PostedInputGuard {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
       .resume
     default:
-      event.getIntegerValueField(.eventSourceUserData) != InputTag.value
-        || opening.admits(type, at: event.location, window: window) ? .pass : .drop
+      !isPosted(event) || opening.admits(type, at: event.location, window: window) ? .pass : .drop
     }
+  }
+
+  // Whether Echo posted an event for a viewer: any other program's, as a remapper's, is the person's own.
+  nonisolated private static func isPosted(_ event: CGEvent) -> Bool {
+    event.getIntegerValueField(.eventSourceUserData) == InputTag.value
   }
 
   /// The window a mouse event reaching the tap goes to, as the window server tells it; nil when it doesn't.

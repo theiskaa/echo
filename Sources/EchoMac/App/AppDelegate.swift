@@ -234,13 +234,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     banner = BannerController(handler: handler)
     let note = GuardNoteController { [echo = container.echo] in echo.name }
     self.note = note
-    let posted = PostedInputGuard(opening: container.echo.opening) { note.show(at: $0) }
+    let person = container.pane.input.person
+    let posted = PostedInputGuard(opening: container.echo.opening, own: person.came) { note.show(at: $0) }
     self.posted = posted
-    // Armed again as each session starts, which makes a tap missing before.
+    // Armed again as each session starts, which makes a tap missing before. A viewer allowed to control this Mac counts
+    // as controlling it even while Accessibility is off for Echo here: its input goes again before that is told here.
     follow { [echo = container.echo] in
-      echo.host.viewer != nil
-    } apply: { _ in
+      echo.host.viewerMayControl ? echo.host.viewerKey : nil
+    } apply: { key in
       posted.arm()
+      person.viewed(by: key)
     }
   }
 

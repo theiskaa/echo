@@ -26,6 +26,7 @@ extension MainWindow {
   // Full screen takes the frame: where the window comes to rest is kept and the picture's size held before a slide on
   // its way lets go.
   func windowWillEnterFullScreen(_ notification: Notification) {
+    pane.input.person.isOnItsWay = true
     pane.holdReports(.fullScreen)
     let resting = frames.resting(frame)
     slider.release()
@@ -109,6 +110,7 @@ extension MainWindow {
     if let target = frames.exitFrame {
       return target
     }
+    pane.input.person.isOnItsWay = true
     pane.holdReports(.fullScreen)
     let target = chooseExitFrame()
     controller.leaveFullScreen(from: contentLayoutSize, to: contentRect(forFrameRect: target).size)
@@ -123,6 +125,7 @@ extension MainWindow {
     controller.endScreenChange(isFullScreen: styleMask.contains(.fullScreen), band: .zero)
     frames.abandonExit()
     pane.releaseReports(.fullScreen)
+    pane.input.person.isOnItsWay = false
   }
 
   /// The band a title bar that stays in full screen covers: the layout rect falls that much short of the content.
@@ -144,6 +147,7 @@ extension MainWindow {
     settle()
     afterLanding()
     pane.releaseReports(.fullScreen)
+    pane.input.person.isOnItsWay = false
     settleEdges()
   }
 

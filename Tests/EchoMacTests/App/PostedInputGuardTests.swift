@@ -27,7 +27,7 @@ struct PostedInputGuardTests {
   }
 
   @MainActor
-  @Test("Echo's windows drop posted input whether or not this copy shares")
+  @Test("Echo's windows drop posted input whether or not this copy shares, and only the person's own is told as theirs")
   func dropsUnshared() throws {
     let window = Reached(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
@@ -36,12 +36,15 @@ struct PostedInputGuardTests {
     tagged.setIntegerValueField(.eventSourceUserData, value: InputTag.value)
     let posted = try #require(NSEvent(cgEvent: tagged))
     // Made as a copy launches, with nothing said of sharing.
-    let guarding = PostedInputGuard(opening: DropOpening()) { _ in }
+    var own: [NSEvent.EventType] = []
+    let guarding = PostedInputGuard(opening: DropOpening(), own: { own.append($0.type) }, clicked: { _ in })
     withExtendedLifetime(guarding) {
       NSApplication.shared.sendEvent(posted)
       #expect(window.events.isEmpty)
+      #expect(own.isEmpty)
       NSApplication.shared.sendEvent(press)
       #expect(window.events == [.leftMouseDown])
+      #expect(own == [.leftMouseDown])
     }
   }
 

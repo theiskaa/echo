@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import EchoFront
 import EchoFrontTestSupport
 import EchoLink
@@ -34,6 +34,29 @@ struct MainWindowTests {
     let cancel = CGPoint(x: width - MainLayout.headerRoom - ViewerLayout.control / 2, y: WindowChrome.centreLine)
     try window.click(at: cancel)
     #expect(visit.visiting == nil)
+  }
+
+  @Test("the window is on its way from setting off into full screen or out of it until it lands, fails to, or closes")
+  func onItsWay() {
+    let main = MainController.bare(preferences)
+    let window = window(over: main)
+    let told = Notification(name: NSWindow.willEnterFullScreenNotification, object: window)
+    let setsOff = [window.windowWillEnterFullScreen, window.windowWillExitFullScreen]
+    let ends = [
+      window.windowDidEnterFullScreen,
+      window.windowDidExitFullScreen,
+      { _ in window.windowDidFailToEnterFullScreen(window) },
+      { _ in window.windowDidFailToExitFullScreen(window) },
+      { _ in window.endAnyScreenChange() },
+    ]
+    for setOff in setsOff {
+      for end in ends {
+        setOff(told)
+        #expect(main.pane.input.person.isOnItsWay)
+        end(told)
+        #expect(!main.pane.input.person.isOnItsWay)
+      }
+    }
   }
 
   // The window over `main`, with no update to look for and Reduce Motion off.

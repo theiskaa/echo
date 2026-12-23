@@ -59,7 +59,7 @@ final class PicturePaneTypingTests {
       clock: clock,
       reduceMotion: { reduceMotion },
       catchesKeys: { false },
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     made = pane
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)

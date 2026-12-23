@@ -166,8 +166,8 @@ final class PicturePane: NSView {
   ///   - reduceMotion: Whether the person asked for less motion; the system's setting unless a test says otherwise.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on,
   ///     unless a test says otherwise.
-  ///   - heldFlags: The modifier flags held on this Mac now: ``PaneInput/heldHere()`` in the app, a test's own in a
-  ///     test.
+  ///   - heldFlags: The modifier flags held on this Mac now, by its own keyboard or by anything that posts keys here
+  ///     too: ``PaneInput/heldHere(by:)`` in the app, a test's own in a test.
   init(
     preferences: Preferences,
     leftOut: HiddenWindows,
@@ -177,7 +177,7 @@ final class PicturePane: NSView {
     clock: any Clock<Duration> = ContinuousClock(),
     reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
     catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() },
-    heldFlags: @escaping () -> NSEvent.ModifierFlags
+    heldFlags: @escaping (CGEventSourceStateID) -> NSEvent.ModifierFlags
   ) {
     self.leftOut = LeftOutWindow(leftOut)
     self.events = events

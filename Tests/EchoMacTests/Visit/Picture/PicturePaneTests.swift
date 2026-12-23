@@ -114,7 +114,7 @@ struct PicturePaneTests {
       leftOut: hidden,
       events: .none,
       window: shown,
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     pane.begin(input())
     await eventually { hidden.waiting == 1 }

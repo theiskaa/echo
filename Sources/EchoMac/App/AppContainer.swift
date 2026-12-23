@@ -46,7 +46,7 @@ final class AppContainer {
       leftOut: hidden,
       events: .telling(visit),
       window: window,
-      heldFlags: PaneInput.heldHere
+      heldFlags: PaneInput.heldHere(by:)
     )
     self.pane = pane
     echo = EchoController(

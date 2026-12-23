@@ -51,7 +51,7 @@ final class PicturePlacingTests {
       clock: clock,
       reduceMotion: { true },
       catchesKeys: { false },
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
