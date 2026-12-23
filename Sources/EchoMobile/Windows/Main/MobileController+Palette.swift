@@ -145,6 +145,7 @@ extension MobileController {
       here: kind.here,
       visit: visit,
       items: visit == nil ? nil : windowItems(covered: covered),
+      looking: stage == nil ? nil : search.isLooking,
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
       recents: preferences.paletteRecents,
@@ -230,6 +231,10 @@ extension MobileController {
       send(.showGestures)
     case .settings:
       send(.openSettings)
+    case .addMac:
+      send(.main(.select(.add)))
+    case .lookAgain:
+      send(.main(.lookAgain))
     case .openAnotherMac:
       send(.goBack)
       keepColumns(.both)

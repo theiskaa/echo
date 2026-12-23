@@ -71,7 +71,11 @@ package enum MacWords {
   package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
   package static let addMac = String(
     localized: "Add a Mac…",
-    comment: "Menu bar on iOS: File, ⌘N, opens the sheet for adding a Mac"
+    comment: "Menu bar on iOS: File, ⌘N, and Actions there: opens the sheet for adding a Mac"
+  )
+  package static let pair = String(
+    localized: "Pair…",
+    comment: "On the Mac: the sidebar's row after Your Macs, File's item, ⌘N, and Actions: opens the pair page"
   )
   package static let addFirstMac = String(
     localized: "Add your first Mac",

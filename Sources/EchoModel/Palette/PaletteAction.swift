@@ -31,6 +31,10 @@ public enum PaletteAction: Hashable, Sendable {
   case gestures
   /// Opens Settings.
   case settings
+  /// Opens the page for adding a Mac, a sheet on iOS.
+  case addMac
+  /// Looks for the Macs again.
+  case lookAgain
   /// Shows the list of Macs, to open another.
   case openAnotherMac
   /// Leaves the visit.

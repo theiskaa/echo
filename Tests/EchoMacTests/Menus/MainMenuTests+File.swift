@@ -59,7 +59,7 @@ extension MainMenuTests {
     var sheetIsKey = false
     let menu = MainMenu.make(bound(main, mainIsKey: { isKey }, sheetIsKey: { sheetIsKey }))
     let pair = try #require(menu.items[1].submenu?.items.first)
-    #expect(pair.title == MainWords.pair)
+    #expect(pair.title == MacWords.pair)
     #expect(applies(pair))
     main.send(.select(.add))
     #expect(!applies(pair))

@@ -11,6 +11,8 @@ package struct PaletteFacts: Equatable {
   /// What the window adds to the View menu: Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to
   /// point; nil with no visit.
   package var items: WindowItemsState?
+  /// Whether a look for the Macs is under way; nil where none can begin, as this device's key couldn't be read.
+  package var looking: Bool?
   /// The control shortcut, Take Control's key.
   package var shortcut: ControlShortcut
   /// Whether Echo's own items show their keys: not while the keys go to the Mac.
@@ -31,6 +33,7 @@ package struct PaletteFacts: Equatable {
     here: Here,
     visit: PaletteVisit?,
     items: WindowItemsState?,
+    looking: Bool? = false,
     shortcut: ControlShortcut,
     showsKeys: Bool,
     recents: [PaletteAction] = [],
@@ -42,6 +45,7 @@ package struct PaletteFacts: Equatable {
     self.here = here
     self.visit = visit
     self.items = items
+    self.looking = looking
     self.shortcut = shortcut
     self.showsKeys = showsKeys
     self.recents = recents

@@ -62,10 +62,6 @@ enum MainWords {
     localized: "Turns on sharing, then shows a code.",
     comment: "Main window, pair page: under Pair iPhone or iPad while this Mac isn't shared, what Show Code does"
   )
-  static let pair = String(
-    localized: "Pair…",
-    comment: "Main window: the sidebar's row after Your Macs, and File's item, ⌘N, which open the pair page"
-  )
   static let nearbyNotPaired = String(
     localized: "Nearby, not paired",
     comment: "Main window: the sidebar's heading over the Macs found that this one isn't paired with"

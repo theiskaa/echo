@@ -7,7 +7,7 @@ extension MainMenu {
   static func fillFile(_ file: NSMenu, _ actions: MainMenuActions, isRepeat: @escaping () -> Bool) {
     file.addItem(
       MenuAction.item(
-        MainWords.pair,
+        MacWords.pair,
         chord: MenuKeys.addMac,
         isRepeat: isRepeat,
         look: { MenuAction.Look(enabled: actions.addMacApplies()) },

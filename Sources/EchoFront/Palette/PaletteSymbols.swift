@@ -17,6 +17,15 @@ package enum PaletteSymbols {
   static let mute = "speaker.slash"
   static let gestures = "hand.draw"
   static let settings = "gear"
+  static let lookAgain = "arrow.clockwise"
   static let openAnother = "laptopcomputer"
   static let disconnect = "xmark"
+
+  /// The way to add a Mac, as its own control wears: the sidebar's row on a Mac, the home's button elsewhere.
+  static func addMac(_ here: Here) -> String {
+    switch here {
+    case .mac: "link"
+    case .iPad, .iPhone: "qrcode.viewfinder"
+    }
+  }
 }

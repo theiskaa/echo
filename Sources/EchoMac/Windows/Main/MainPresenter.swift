@@ -37,7 +37,7 @@ enum MainPresenter {
         selected: card.selected,
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,
-        pair: MainWords.pair,
+        pair: MacWords.pair,
         pairMac: MainWords.pairMac,
         settings: MainWords.settings,
         editor: editor,

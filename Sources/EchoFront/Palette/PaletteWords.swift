@@ -62,6 +62,14 @@ package enum PaletteWords {
     ),
   ]
 
+  /// The way to add a Mac, by the name its menu item has there.
+  package static func addMac(_ here: Here) -> String {
+    switch here {
+    case .mac: MacWords.pair
+    case .iPad, .iPhone: MacWords.addMac
+    }
+  }
+
   package static func bring(_ name: String) -> String {
     String(
       localized: "Bring What \(name) Copied",
