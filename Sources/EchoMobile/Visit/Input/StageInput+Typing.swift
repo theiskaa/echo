@@ -81,6 +81,7 @@ extension StageInput {
   /// brought back to edit in Live, but for a Tab, which still takes the Mac's focus on to where that line is to go.
   ///
   /// - Parameter tab: Whether the key is Tab.
+  /// - Returns: Whether it stays here.
   func writesHere(tab: Bool) -> Bool {
     let edits = !line && !secret && !commands && !buffer.waiting.isEmpty
     return edits ? !tab : controlReturns || typesRest
