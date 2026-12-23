@@ -64,7 +64,7 @@ struct MobileCommands: Commands {
       Button(KeyRowEditorWords.menuItem) {
         menu?.send(.customizeKeys)
       }
-      .disabled(menu?.state.settingsOn != true)
+      .disabled(menu?.state.customizesKeys != true)
       if let keyboard = menu?.state.keyboardTitle {
         Button(keyboard) {
           menu?.send(.toggleKeyboard)

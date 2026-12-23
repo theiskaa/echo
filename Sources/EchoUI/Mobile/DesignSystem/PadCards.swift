@@ -15,6 +15,9 @@ struct PadCards: Equatable, Sendable {
   var files = false
   /// Whether the pad says why a paused picture is, rather than the chip on it.
   var search = false
+  /// Whether a files card shows there where a note would stand over it, so it keeps the room of one the person puts
+  /// away (``KeptRoom``): not while the pad says a Mac is looked for, when no note shows.
+  var keepsNote = false
 
   /// Which cards the pad holds: none without a trackpad under the picture. The notes stand there only where the stats
   /// there now, and the files card whether or not one shows, leave a finger its room under them, so no tip moves as a
@@ -31,21 +34,29 @@ struct PadCards: Equatable, Sendable {
     }
     let lesson = state.lesson != nil
     let brief = state.chrome.chosen == .controlling
-    let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson)
+    let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson, at: size)
     let showsStats = stats && state.chrome.padStats != nil
     let locked = state.marksPad && state.padNote != nil
-    let statsAway = showsStats && locked && pad.height < PadStatsLayout.leastOverNote(zoomed: state.zoomedPad != nil)
+    let least = PadStatsLayout.leastOverNote(zoomed: state.zoomedPad != nil, at: size)
+    let statsAway = showsStats && locked && pad.height < least
     let files = CornerCardLayout.onPad(
       pad,
-      taken: showsStats ? PadStatsLayout.room(brief: true) : .zero,
+      taken: showsStats ? PadStatsLayout.room(brief: true, at: size) : .zero,
       lesson: lesson,
       at: size
     )
-    let numbers = showsStats ? PadStatsLayout.room(brief: brief) : .zero
+    let numbers = showsStats ? PadStatsLayout.room(brief: brief, at: size) : .zero
     let card = files ? CornerCardLayout.padRoom : .zero
     let notes = NoteCardLayout.onPad(pad, taken: numbers + card, lesson: lesson)
     let shown = state.chrome.transfer == nil ? .zero : card
     let search = !lesson && pad.height - numbers - shown >= PadSearchLayout.leastPad
-    return PadCards(stats: stats, statsAway: statsAway, notes: notes, files: files, search: search)
+    return PadCards(
+      stats: stats,
+      statsAway: statsAway,
+      notes: notes,
+      files: files,
+      search: search,
+      keepsNote: notes && shown > .zero && !(search && state.search != nil)
+    )
   }
 }

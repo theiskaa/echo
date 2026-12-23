@@ -14,13 +14,20 @@ struct StageStandTests {
   // An iPad Air in landscape.
   private static let tablet = CGSize(width: 1180, height: 820)
   private static let tabletInsets = EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0)
+  // A folded iPhone Duo on its side.
+  private static let folded = CGSize(width: 678, height: 466)
   private let key = KeyRowLayout.key
   private let row = KeyRowFit.height(key: KeyRowLayout.key)
   // A MacBook's display.
   private let display = CGSize(width: 3024, height: 1964)
 
-  private func stand(_ page: CGSize, _ insets: EdgeInsets, leftHanded: Bool = false) -> StageStand? {
-    StageStand.rail(page: page, insets: insets, key: key, row: row, leftHanded: leftHanded)
+  private func stand(
+    _ page: CGSize,
+    _ insets: EdgeInsets,
+    reserved: [CGRect] = [],
+    leftHanded: Bool = false
+  ) -> StageStand? {
+    StageStand.rail(page: page, insets: insets, reserved: reserved, key: key, row: row, leftHanded: leftHanded)
   }
 
   @Test("a phone held sideways stands the picture between two rails, each in the safe area, the keys' on the left")
@@ -52,6 +59,33 @@ struct StageStandTests {
     for rail in [stand.rail, stand.tools] {
       #expect(rail.minY == RailLayout.inset)
       #expect(rail.maxY == Self.sideways.height - RailLayout.inset)
+    }
+  }
+
+  @Test("both rails end over a camera low at one side, as far from it as they begin under one at the page's top")
+  func cameraLow() throws {
+    // The hole and the corner reserved round it, as iOS 27.2 has them either way the phone is turned.
+    let low = [CGRect(x: 612, y: 400, width: 37, height: 37), CGRect(x: 594, y: 384, width: 84, height: 82)]
+    let high = [CGRect(x: 29, y: 29, width: 37, height: 37), CGRect(x: 0, y: 0, width: 84, height: 82)]
+    let highInsets = EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)
+    let over = try #require(stand(Self.folded, EdgeInsets(top: 0, leading: 0, bottom: 82, trailing: 0), reserved: low))
+    let under = try #require(stand(Self.folded, highInsets, reserved: high))
+    for rail in [over.rail, over.tools] {
+      #expect(rail.minY == RailLayout.inset)
+      #expect(rail.maxY == 384)
+    }
+    #expect(over.rails.height == under.rails.height)
+    #expect(over.picture == under.picture)
+    // At the top the safe area holds it.
+    #expect(under == stand(Self.folded, highInsets))
+  }
+
+  @Test("a place reserved low between the rails, or beside one where the safe area holds it, moves neither")
+  func reservedElsewhere() {
+    let still = stand(Self.sideways, Self.sidewaysInsets)
+    for x in [14, 420] as [CGFloat] {
+      let place = CGRect(x: x, y: 220, width: 37, height: 126)
+      #expect(stand(Self.sideways, Self.sidewaysInsets, reserved: [place]) == still)
     }
   }
 

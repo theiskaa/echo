@@ -23,7 +23,8 @@ struct PadCardsTests {
       $0.chrome.transfer = PreviewStates.sendingOne
     }
     #expect(
-      PadCards.on(pad(390), state: full, at: .large) == PadCards(stats: true, notes: true, files: true, search: true)
+      PadCards.on(pad(390), state: full, at: .large)
+        == PadCards(stats: true, notes: true, files: true, search: true, keepsNote: true)
     )
   }
 
@@ -68,6 +69,15 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(149), state: locked, at: .large).statsAway)
   }
 
+  @Test("in larger text the stats' numbers need a taller pad, and make way for the lock's words on a taller one")
+  func largerText() {
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    #expect(!PadCards.on(pad(107), state: stats, at: .xxLarge).stats)
+    var locked = stats
+    locked.padNote = "Dragging · Tap to drop"
+    #expect(PadCards.on(pad(123), state: locked, at: .xxxLarge) == PadCards(stats: true, statsAway: true))
+  }
+
   @Test("no card stands on a pad that isn't there, isn't the trackpad's or holds the lesson")
   func holdsNone() {
     #expect(PadCards.on(nil, state: picture(), at: .large) == PadCards())
@@ -82,7 +92,7 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(least), state: picture(), at: .large).search)
     #expect(!PadCards.on(pad(least - 1), state: picture(), at: .large).search)
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
-    let room = PadStatsLayout.room(brief: true)
+    let room = PadStatsLayout.room(brief: true, at: .large)
     #expect(PadCards.on(pad(least + room), state: stats, at: .large).search)
     #expect(!PadCards.on(pad(least + room - 1), state: stats, at: .large).search)
     // A pause leaves the stats as they stood: control comes back with the picture.
@@ -108,13 +118,23 @@ struct PadCardsTests {
     }
   }
 
+  @Test("a note put away leaves its room only over a files card that shows, and none while the Mac is looked for")
+  func keepsNote() {
+    let sending = picture { $0.chrome.transfer = PreviewStates.sendingOne }
+    #expect(PadCards.on(pad(390), state: sending, at: .large).keepsNote)
+    #expect(!PadCards.on(pad(390), state: picture(), at: .large).keepsNote)
+    var searching = sending
+    searching.search = PreviewStates.padSearch(lasts: false)
+    #expect(!PadCards.on(pad(390), state: searching, at: .large).keepsNote)
+  }
+
   @Test("the notes leave the pad where the stats and a files card there leave a finger no room under them")
   func notesGiveWay() {
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
     let least = NoteCardLayout.leastPad + CornerCardLayout.padRoom
     #expect(PadCards.on(pad(least), state: picture(), at: .large).notes)
     #expect(!PadCards.on(pad(least), state: stats, at: .large).notes)
-    let room = PadStatsLayout.room(brief: true)
+    let room = PadStatsLayout.room(brief: true, at: .large)
     #expect(PadCards.on(pad(least + room), state: stats, at: .large).notes)
     // Whole, while the person watches, the stats take more.
     let watching = picture {

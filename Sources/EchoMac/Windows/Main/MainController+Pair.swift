@@ -1,9 +1,9 @@
 /// Pair…, from its row in the sidebar and from File.
 extension MainController {
-  /// Whether the card shows the pair page, or asks before leaving the Mac open for it, so Pair… with the window in
-  /// front would change nothing.
+  /// Whether the card shows the pair page as asked for, or asks before leaving the Mac open for it, so Pair… with the
+  /// window in front would change nothing. Where ↑ or ↓ only came to the page, Pair… takes VoiceOver to its title.
   var pairingShows: Bool {
-    if case .pair = state.stage { true } else { prompting && session.switching?.picked == .add }
+    if case .pair(let page) = state.stage { page.isAsked } else { prompting && session.switching?.picked == .add }
   }
 
   /// Leaves the Mac open for the pair page, once the person said Leave to its question: as Disconnect leaves it, full

@@ -126,6 +126,14 @@ struct MobileMenuPresenterTests {
     }
   }
 
+  @Test("Customize Keys waits while a shortcut is recorded or made, so what was made isn't dropped")
+  func customizeKeys() {
+    #expect(menu(viewer: nil, visit: nil).customizesKeys)
+    for keys in [MobileKeysChoice(recording: true), MobileKeysChoice(shortcut: ShortcutDraft(new: "a"))] {
+      #expect(!menu(viewer: nil, visit: nil, keys: keys).customizesKeys)
+    }
+  }
+
   @Test("Show Keys applies while a visit is under way, controlling too, and says Hide Keys once asked for")
   func showKeys() {
     var controlling = viewer

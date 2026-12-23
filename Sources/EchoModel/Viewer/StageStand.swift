@@ -7,7 +7,8 @@ import Foundation
 /// rail, which holds the bar's controls and the keys' tools. The rails stand only where they give a Mac of the usual
 /// shape at least ``RailLayout/gain`` times the area the bar and the row leave it, as on a phone held sideways. Each
 /// keeps to the page's safe area at its side, or clear of the page's side where it has none, as wide as the other, so
-/// the picture stands in the page's middle. It asks the room, never the device. Pure.
+/// the picture stands in the page's middle, and as tall: both end over a camera low at either side. It asks the room,
+/// never the device. Pure.
 public struct StageStand: Equatable, Sendable {
   /// Which side of the page the keys' rail stands on.
   public enum Side: Equatable, Sendable {

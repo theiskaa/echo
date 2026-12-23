@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The cards on the page's ground round a picture under the bar (``GroundCardPlace``): the tip about the keys, right
-/// under the keys row and as wide where the ground has the room, and the files card under it, which keeps the place it
-/// came at until it goes (``KeptNote``).
+/// under the keys row and as wide where the ground has the room, and the files card right under it, which stays where
+/// the tip left it once the person puts that away (``KeptRoom``).
 struct GroundCards: View {
   let place: GroundCardPlace
   /// The tip while the ground holds it; nil while there is none, or another place does.
@@ -17,26 +17,22 @@ struct GroundCards: View {
   let act: () -> Void
   /// Cancels the files, or puts away what the card says of them.
   let cancel: () -> Void
-  // The tip the files card stands under, whose room it keeps.
-  @State private var kept: NoteCardState?
+  // The tip's height as it last showed.
+  @State private var tipHeight: CGFloat = .zero
+  // The room the files card keeps of a tip the person put away from over it.
+  @State private var kept = KeptRoom()
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     GroundCardLayout(place: place) {
       VStack(alignment: .trailing, spacing: CornerCardLayout.noteGap) {
-        if place.holdsTip(at: typeSize), let card = tip?.note ?? (files == nil ? nil : kept) {
-          NoteCard(
-            note: card,
-            width: place.frame.width,
-            canAct: tipActs,
-            act: { tip.map { answerTip($0.action) } },
-            close: { answerTip(.closeTip) }
-          )
-          .id(card)
-          .opacity(tip == nil ? 0 : 1)
-          .allowsHitTesting(tip != nil)
-          .accessibilityHidden(tip == nil)
-          .transition(.opacity)
+        if let note = tip?.note {
+          card(note)
+            .id(note)
+            .transition(.opacity)
+        } else if let over {
+          Color.clear
+            .frame(height: over)
         }
         CornerCardCorner(
           state: files,
@@ -48,8 +44,45 @@ struct GroundCards: View {
         )
       }
       .animation(Motion.strong(Motion.crossFade), value: tip)
+      .animation(Motion.strong(Motion.crossFade), value: over)
     }
-    .modifier(KeptNote(note: tip?.note, files: files != nil, kept: $kept))
+    .onChange(of: tip) { _, tip in
+      kept.follow(note: tip?.note, files: keeps)
+    }
+    .onChange(of: keeps) { _, keeps in
+      kept.follow(note: tip?.note, files: keeps)
+    }
+  }
+
+  private func card(_ note: NoteCardState) -> some View {
+    NoteCard(
+      note: note,
+      width: place.frame.width,
+      canAct: tipActs,
+      act: {
+        kept.putAway(tipHeight)
+        tip.map { answerTip($0.action) }
+      },
+      close: {
+        kept.putAway(tipHeight)
+        answerTip(.closeTip)
+      }
+    )
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.height
+    } action: { height in
+      tipHeight = height
+    }
+  }
+
+  // Whether a files card shows where a tip would stand over it.
+  private var keeps: Bool {
+    files != nil && place.holdsTip(at: typeSize)
+  }
+
+  // The room a tip put away leaves the files card.
+  private var over: CGFloat? {
+    kept.over(note: tip?.note, files: keeps)
   }
 }
 

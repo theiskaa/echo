@@ -18,8 +18,6 @@ struct TypingStrip: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // A line of the field's words' height at the person's text size, as measured.
   @State private var text: CGFloat = 0
-  // The lines above the row's height, as they last laid out.
-  @State private var linesHeight: CGFloat = 0
 
   var body: some View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
@@ -98,7 +96,8 @@ struct TypingStrip: View {
   }
 
   // The lines kept apart, then what was typed over a paused picture, its end in sight as it grows, no taller than the
-  // room over a phone's keyboard, where they scroll.
+  // room over a phone's keyboard, where they scroll. They have their height as they come, not once measured, so the
+  // room they take opens in one move.
   private var lines: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .zero) {
@@ -124,15 +123,11 @@ struct TypingStrip: View {
           }
         }
       }
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.size.height
-      } action: { height in
-        linesHeight = height
-      }
     }
     .scrollBounceBehavior(.basedOnSize)
     .defaultScrollAnchor(state.ahead == nil ? .top : .bottom)
-    .frame(height: min(linesHeight, TypingRowLayout.mostKept))
+    .frame(maxHeight: TypingRowLayout.mostKept)
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   // A line's text, whole, and the ↩ it was sent with.

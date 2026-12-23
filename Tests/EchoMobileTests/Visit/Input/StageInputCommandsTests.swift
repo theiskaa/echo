@@ -59,6 +59,22 @@ struct StageInputCommandsTests {
     #expect(input.keys.rowModifiers == .command)
   }
 
+  @Test(
+    "⌘ held as another finger taps All Keys or the Keyboard key opens no panel, and stays down for the next key",
+    arguments: [KeyRowKey.allKeys, .keyboard]
+  )
+  func besideAnotherKey(_ other: KeyRowKey) async throws {
+    let (input, sent) = StageInput.controlling(clock: clock)
+    input.row(.press(.command), at: .zero)
+    await eventually { clock.sleeping > 0 }
+    input.row(.press(other), at: .milliseconds(200))
+    clock.advance(by: .seconds(1))
+    await eventually { clock.sleeping == 0 }
+    #expect(input.row.commands == nil)
+    #expect(try commandUps(sent) == 0)
+    #expect(input.keys.rowModifiers == .command)
+  }
+
   @Test("a command tapped on the panel goes as ⌘ with its letter typed, which the Mac's layout makes its key")
   func tapped() throws {
     let (input, sent) = StageInput.controlling()
