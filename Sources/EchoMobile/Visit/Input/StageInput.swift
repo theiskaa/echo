@@ -385,7 +385,8 @@ final class StageInput {
       insertAndReturn()
       return false
     }
-    if writesHere, let written = WrittenPress(press, shortcut: choice().shortcut) {
+    let written = WrittenPress(press, shortcut: choice().shortcut)
+    if writesHere, let written {
       return writeHere(written, by: press.usage)
     }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
@@ -394,6 +395,9 @@ final class StageInput {
     forgetTail(elsewhere: isKey)
     if isKey {
       typedMayMove()
+    }
+    if controlling, !secret, !commands, let written {
+      hold.typed(written.sent, at: elapsed())
     }
     let outcome = keys.began(press)
     // Over a paused picture no key goes to the Mac, so what it would have done isn't known.

@@ -498,6 +498,7 @@ nonisolated struct HeldText {
   }
 
   // What was typed in Live as lines to keep apart, each as its own, its Return asked for after it as the strip's is.
+  // A blank one says nothing, as the Space that plays a film.
   private static func lines(_ whole: Attempt?) -> [Attempt] {
     guard let whole else {
       return []
@@ -507,6 +508,6 @@ nonisolated struct HeldText {
     var lines = zip(texts, shown)
       .map { Attempt(text: String($0), returned: true, shown: String($1)) }
     lines[lines.count - 1].returned = false
-    return lines.filter { !$0.text.isEmpty }
+    return lines.filter { !$0.text.allSatisfy(\.isWhitespace) }
   }
 }

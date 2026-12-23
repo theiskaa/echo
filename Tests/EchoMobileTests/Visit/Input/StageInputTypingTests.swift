@@ -598,6 +598,24 @@ struct StageInputTypingTests {
     )
   }
 
+  @Test("what a hardware keyboard typed just before a pause is kept apart with the rest of it, but a shortcut's letter")
+  func hardwareKeysBeforePause() {
+    let (input, _) = settled()
+    input.tapRow(.command)
+    let before: [KeyPress] = [
+      .test(0x04, 0, "a"), .test(0x0F, 0, "l"), .test(0x04, 0, "a"), .test(0x2A), .test(0x16, 0, "s"),
+    ]
+    for press in before {
+      _ = input.began(press)
+      _ = input.ended(press)
+    }
+    input.draw(paused)
+    _ = input.began(.test(0x28))
+    beginAgain(input)
+    #expect(input.typed.attempts.map(\.text) == ["ls"])
+    #expect(input.typed.attempts.first?.returned == true)
+  }
+
   @Test("over a pause a hardware key the on-screen keyboard's text input writes is typed once, and comes up there")
   func textInputWritesHardwareKeys() throws {
     let (input, sent) = settled()

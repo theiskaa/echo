@@ -110,7 +110,7 @@ struct HeldTextTests {
   func linesKeptApart() {
     var hold = HeldText()
     hold.pause(at: .seconds(10))
-    hold.typed([.text("ls"), .typed("\n"), .typed("\n"), .text("pwd\u{2028}df")], at: .seconds(11))
+    hold.typed([.text("ls"), .typed("\n"), .typed(" "), .typed("\n"), .text("pwd\u{2028}df")], at: .seconds(11))
     hold.aheadMoves()
     _ = hold.resume(at: .seconds(12))
     #expect(hold.attempts.map(\.text) == ["ls", "pwd", "df"])

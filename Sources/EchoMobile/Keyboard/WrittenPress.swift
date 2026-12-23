@@ -1,13 +1,21 @@
 import EchoFront
 
-/// What a hardware key writes, for what is typed over a paused picture to wait as the on-screen keyboard's does. Any
-/// other key writes nothing and is only the Mac's: one with ⌘ or ⌃, the control shortcut, an arrow, Esc, the keypad's
-/// Enter, and Return, Tab or Delete with ⇧ or ⌥, which an app takes as another key. Pure.
+/// What a hardware key writes, for what is typed over a paused picture, or just before it, to be kept as the on-screen
+/// keyboard's is. Any other key writes nothing and is only the Mac's: one with ⌘ or ⌃, the control shortcut, an arrow,
+/// Esc, the keypad's Enter, and Return, Tab or Delete with ⇧ or ⌥, which an app takes as another key. Pure.
 nonisolated enum WrittenPress: Equatable {
   /// Its own characters, a Return pressed alone as a line break and a Tab as a tab.
   case text(String)
   /// Delete pressed alone, which takes back what is before it.
   case delete
+
+  /// What the on-screen keyboard would send for it.
+  var sent: [TypingBuffer.Sent] {
+    switch self {
+    case .text(let text): text.map { .typed($0) }
+    case .delete: [.delete]
+    }
+  }
 
   /// What a key press writes; nil for nothing.
   ///
