@@ -1057,7 +1057,9 @@ final class StageInput {
     if message.mayMoveFocus(holding: macModifiers) {
       hold.mayMove(at: elapsed())
     } else if case .key(let key) = message, key.down {
-      hold.pressed(key.code, at: elapsed())
+      hold.pressed(key.code, secret: secret, at: elapsed())
+    } else if case .text = message {
+      hold.went(secret: secret, at: elapsed())
     }
     if cut, !hold.passwordCut {
       showTyped()

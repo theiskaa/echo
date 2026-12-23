@@ -726,6 +726,26 @@ struct StageInputTypingTests {
     #expect(try Array(sent.all.dropFirst(before)) == deleted + [text("c")])
   }
 
+  @Test("a password's letters that a pause may have lost are said and kept nowhere, from either keyboard")
+  func passwordBeforePause() {
+    let types: [(StageInput) -> Void] = [
+      { $0.type("h") },
+      { _ = $0.began(.test(0x0B, 0, "h")) },
+    ]
+    for type in types {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      type(input)
+      input.draw(paused)
+      beginAgain(input)
+      #expect(input.typed.passwordCut)
+      #expect(input.typed.attempts.isEmpty)
+      let before = sent.all.count
+      input.type("\n")
+      #expect(sent.all.count == before)
+    }
+  }
+
   @Test("a letter a password field dropped over a pause is said, until Return goes or the field is none")
   func passwordCutShows() {
     let clock = ManualClock()

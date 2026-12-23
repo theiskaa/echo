@@ -56,6 +56,7 @@ struct HeldTextTests {
     for (time, went, kept) in before {
       var hold = named
       hold.typed([.typed("l")], at: time)
+      hold.went(secret: false, at: time)
       hold.pause(at: .seconds(10))
       hold.typed([.typed("s")], at: .seconds(11))
       hold.lateIsLost()
@@ -363,13 +364,13 @@ struct HeldTextTests {
     #expect(told == [true, false])
   }
 
-  @Test("a click, a key, an Insert or the line let go ends the rest of it, and a modifier or an older line doesn't")
+  @Test("a click, text, a key or the line let go ends the rest of it, and a modifier or an older line let go doesn't")
   func endsRest() {
     let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
       ({ $0.mayMove(at: .seconds(12)) }, false),
       ({ $0.pressed(KeyCode.left, at: .seconds(12)) }, false),
       ({ $0.pressed(KeyCode.leftShift, at: .seconds(12)) }, true),
-      ({ $0.sent("make", returned: false, at: .seconds(12)) }, false),
+      ({ $0.went(secret: false, at: .seconds(12)) }, false),
       ({ $0.dropAttempt(1) }, false),
       ({ $0.dropAttempt(0) }, true),
     ]
@@ -539,6 +540,27 @@ struct HeldTextTests {
       #expect(hold.passwordCut)
       act(&hold)
       #expect(hold.passwordCut == still)
+    }
+  }
+
+  @Test("what went into a password field just before a pause that may have lost it cuts the password short")
+  func passwordBeforePause() {
+    let before: [(at: Duration, secret: Bool, lost: Bool, cut: Bool)] = [
+      (.milliseconds(9500), true, true, true),
+      (.milliseconds(9500), true, false, false),
+      (.milliseconds(9500), false, true, false),
+      (.seconds(8), true, true, false),
+    ]
+    for (time, secret, lost, cut) in before {
+      var hold = named
+      hold.went(secret: secret, at: time)
+      hold.pause(at: .seconds(10))
+      if lost {
+        hold.aheadMoves()
+      }
+      _ = hold.resume(at: .seconds(12))
+      #expect(hold.passwordCut == cut)
+      #expect(hold.keepsRest(at: .seconds(12)) == cut)
     }
   }
 

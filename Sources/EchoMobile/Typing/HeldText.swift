@@ -116,8 +116,9 @@ nonisolated struct HeldText {
   private var restAt: Duration?
   // When something last went that may move the Mac's focus.
   private var lastMove: Duration?
-  // When a key other than a modifier last went, as long as a pause could still find it on its way.
-  private var lastKey: Duration?
+  // When text or a key other than a modifier last went, and whether into a password field, as long as a pause could
+  // still find it on its way.
+  private var went: (at: Duration, secret: Bool)?
   // When each Tab, Return and Esc went that no focus newly placed has answered, as long as a pause could still find it
   // on its way.
   private var unanswered: [Duration] = []
@@ -128,8 +129,8 @@ nonisolated struct HeldText {
   private var left: (at: Duration, alone: Bool)?
   /// Whether what is typed over the pause, or was just before it, may go elsewhere now.
   private(set) var aheadMoved = false
-  /// Whether some of a password typed over a pause went nowhere, so the Mac's field holds only part of it: until Return
-  /// or Tab goes, the person clicks or the focus there moves.
+  /// Whether some of a password typed over a pause went nowhere, or what went of it just before may be lost, so the
+  /// Mac's field may hold only part of it: until Return or Tab goes, the person clicks or the focus there moves.
   private(set) var passwordCut = false
 
   /// What was typed in Live over the paused picture, which goes as it is back or is kept apart then; nil for nothing to
@@ -180,7 +181,6 @@ nonisolated struct HeldText {
 
   /// The strip sent `text`, at `time`, with Return after it or not.
   mutating func sent(_ text: String, returned: Bool, at time: Duration) {
-    restAt = nil
     passes(to: time)
     sent.append((Attempt(text: text, returned: returned), time))
   }
@@ -199,11 +199,25 @@ nonisolated struct HeldText {
     }
   }
 
+  /// Text went to the Mac at `time`, with no ⌘ or ⌃ held.
+  ///
+  /// - Parameters:
+  ///   - secret: Whether into a password field.
+  ///   - time: When.
+  mutating func went(secret: Bool, at time: Duration) {
+    went = (time, secret)
+    restAt = nil
+  }
+
   /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held.
-  mutating func pressed(_ code: UInt16, at time: Duration) {
+  ///
+  /// - Parameters:
+  ///   - code: The key.
+  ///   - secret: Whether in a password field; not unless said.
+  ///   - time: When.
+  mutating func pressed(_ code: UInt16, secret: Bool = false, at time: Duration) {
     if !KeyCode.isModifier(code) {
-      lastKey = time
-      restAt = nil
+      went(secret: secret, at: time)
     }
     if Self.leavesField.contains(code) {
       unanswered.append(time)
@@ -245,7 +259,9 @@ nonisolated struct HeldText {
   /// The Mac posts nothing that came late, as one from before (``VisitInput/typesLate``): what went just before the
   /// pause is lost there, and what was typed after it never goes without it.
   mutating func lateIsLost() {
-    aheadMoved = aheadMoved || lastKey != nil || !sent.isEmpty || typed.contains { !$0.waits }
+    if went != nil {
+      aheadMoves()
+    }
   }
 
   /// The visit was seen to pause at `time`: what went within ``late`` before is on its way or lost, and what is typed
@@ -263,14 +279,15 @@ nonisolated struct HeldText {
     if leaving {
       sent = []
       typed = []
-      lastKey = nil
+      went = nil
     }
     aheadMoved = !leaving && (keepsRest || lastMove.map { time - $0 <= Self.late } ?? false)
   }
 
   /// The picture is back at `time`: what was typed over it goes, after what went just before, which a link that only
   /// fell silent still brings; or, where any of it may go elsewhere now, all of it is kept apart, each send and each
-  /// line typed as its own, and so is the rest of it, typed from there on.
+  /// line typed as its own, and so is the rest of it, typed from there on. What went of a password is only said to be
+  /// cut short.
   ///
   /// - Returns: What goes to the Mac now, in order.
   mutating func resume(at time: Duration) -> [TypingBuffer.Sent] {
@@ -281,6 +298,7 @@ nonisolated struct HeldText {
       sent = []
     }
     guard !aheadMoved else {
+      passwordCut = passwordCut || went?.secret == true
       restAt = passwordCut || wordMoved || !sent.isEmpty || !typed.isEmpty ? time : nil
       apart += sent.map(\.attempt)
       for index in typed.indices {
@@ -468,7 +486,7 @@ nonisolated struct HeldText {
     }
     sent.removeAll { time - $0.at > Self.late }
     typed.removeAll { !$0.waits && time - $0.at > Self.late }
-    lastKey = lastKey.flatMap { time - $0 > Self.late ? nil : $0 }
+    went = went.flatMap { time - $0.at > Self.late ? nil : $0 }
     unanswered.removeAll { time - $0 > Self.late }
     guard let left, time - left.at > Self.late else {
       return
