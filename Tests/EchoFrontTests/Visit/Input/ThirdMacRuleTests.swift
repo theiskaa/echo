@@ -124,4 +124,17 @@ struct ThirdMacRuleTests {
     rule.acted(atWindow: true, at: .zero)
     #expect(rule.mayControl)
   }
+
+  @Test("a drag is judged as it first comes, whoever controls the device by its drop; with no viewer any is taken")
+  func dragJudgedOnce() {
+    for (viewed, held, taken) in [(false, false, true), (true, true, true), (true, false, false)] {
+      var rule = ThirdMacRule()
+      rule.viewer(controls: viewed) { false }
+      #expect(rule.mayTake(drag: 1) { held } == taken)
+      // The button is up, and a viewer came or went meanwhile.
+      rule.viewer(controls: !viewed) { false }
+      #expect(rule.mayTake(drag: 1) { false } == taken)
+      #expect(rule.mayTake(drag: 2) { false } == viewed)
+    }
+  }
 }

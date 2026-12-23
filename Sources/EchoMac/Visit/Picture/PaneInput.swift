@@ -126,6 +126,9 @@ final class PaneInput {
     picture.onLift = { [weak self] in
       self?.repeater.lifted($0)
     }
+    picture.mayTake = { [person] in
+      person.mayTake(drag: $0)
+    }
     person.isAway = { [weak self] in
       self?.away.isAway == true
     }

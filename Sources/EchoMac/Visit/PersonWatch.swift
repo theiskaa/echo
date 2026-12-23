@@ -96,6 +96,14 @@ final class PersonWatch: NSObject {
     tell { $0.acted(atWindow: atWindow, at: time) }
   }
 
+  /// Whether what a drag over the picture carries may be dropped there (``ThirdMacRule/mayTake(drag:heldHere:)``).
+  ///
+  /// - Parameter number: The drag's own number.
+  /// - Returns: Whether it may.
+  func mayTake(drag number: Int) -> Bool {
+    rule.mayTake(drag: number, heldHere: holdsButton)
+  }
+
   @objc private func noticed(_ notification: Notification) {
     keysMoved()
   }

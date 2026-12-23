@@ -16,6 +16,12 @@ package struct ThirdMacRule: Equatable, Sendable {
     case person
   }
 
+  // A drag that came over the picture.
+  private struct Drag: Equatable {
+    let number: Int
+    let isTaken: Bool
+  }
+
   // How long what the person did elsewhere in Echo counts as what gave the window the keys. Mostly it does so at once;
   // a press that also brings Echo forward gives them only once the system has made Echo active.
   private static let fresh: Duration = .seconds(1)
@@ -28,6 +34,8 @@ package struct ThirdMacRule: Equatable, Sendable {
   private var holder = Holder.nobody
   // When the person last did something in Echo that wasn't at the window with the keys.
   private var actedElsewhere: Duration?
+  // The last drag that came over the picture, as it was judged.
+  private var drag: Drag?
 
   /// Creates the rule, with no viewer and the window without the keys.
   package init() {}
@@ -105,5 +113,22 @@ package struct ThirdMacRule: Equatable, Sendable {
       holder = .nobody
     }
     isLeaving = false
+  }
+
+  /// Whether what a drag carries may be dropped on the picture, and so go to the Mac shown: while a viewer controls
+  /// this device, only a drag this device's own mouse holds. It is judged once, as the drag first comes over the
+  /// picture: by the time it drops the button is up, and the viewer that held it may be gone.
+  ///
+  /// - Parameters:
+  ///   - number: The drag's own number, the same from its start to its end.
+  ///   - heldHere: Whether this device's own mouse holds the button down.
+  /// - Returns: Whether it may.
+  package mutating func mayTake(drag number: Int, heldHere: () -> Bool) -> Bool {
+    if let drag, drag.number == number {
+      return drag.isTaken
+    }
+    let isTaken = !isViewed || heldHere()
+    drag = Drag(number: number, isTaken: isTaken)
+    return isTaken
   }
 }
