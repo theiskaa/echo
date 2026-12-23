@@ -6,7 +6,8 @@ import SwiftUI
 /// (``KeyRail``) for the shortcut keys, and All Keys takes Actions' place while they show, which opens the list of
 /// every key from itself (``AllKeysAnchor``). None of them scrolls: where the rail's room is less than a key's height
 /// each, they share it (``KeyRowFit/tools(height:key:lines:)``). While a finger holds the joystick the others dim;
-/// while input doesn't go to the Mac they are dimmed and take no touch.
+/// while input doesn't go to the Mac they are dimmed and take no touch, a finger on the card only told
+/// (``KeyRowDimmedTouch``).
 struct RailTools: View {
   let state: KeyRowState
   /// Whether a finger holds the arrows' joystick.
@@ -42,6 +43,7 @@ struct RailTools: View {
     }
     .padding(KeyRowLayout.padding)
     .glassCard(radius: KeyRowFit.height(key: scaled) / 2)
+    .modifier(KeyRowDimmedTouch(send: send))
   }
 
   private var cells: [RailCell] {

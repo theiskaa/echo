@@ -106,6 +106,8 @@ extension StageInput {
         row.landed(key, at: time)
         return []
       }
+    case .touchedDimmed:
+      hold.acts(at: elapsed())
     case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged:
       // The window's own: nothing goes to the Mac.
       break

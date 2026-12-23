@@ -14,10 +14,11 @@ import SwiftUI
 /// `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's commands opens there
 /// too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own room. Its keys are
 /// pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other keys dim. While input
-/// doesn't go to the Mac its keys and tip are dimmed and take no touch, fading as input stops going and comes back; the
-/// strip stays as it is. Where a fold runs down through the row, as on a Duo half open like a book, the cards part at
-/// it, so no key sits on the crease where the row has the room (``KeyRowParting``). In Line the keys that act on the
-/// Mac and not on the line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
+/// doesn't go to the Mac its keys and tip are dimmed and take no touch, a finger on the cards only told
+/// (``KeyRowDimmedTouch``), fading as input stops going and comes back; the strip stays as it is. Where a fold runs
+/// down through the row, as on a Duo half open like a book, the cards part at it, so no key sits on the crease where
+/// the row has the room (``KeyRowParting``). In Line the keys that act on the Mac and not on the line are drawn quiet
+/// (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -79,6 +80,7 @@ struct KeyRow<Strip: View>: View {
     fold: ClosedRange<CGFloat>?
   ) -> some View {
     cards(layout, fold: fold)
+      .modifier(KeyRowDimmedTouch(send: send))
       // Each key fades by its ink: in the row's container of glass the cards' own opacity doesn't show.
       .disabled(!state.isEnabled)
       .overlay(alignment: .top) {

@@ -427,6 +427,8 @@ struct StageInputTypingTests {
     case clickedBefore
     case clickedThePause
     case touchedThePad
+    case touchedThePicture
+    case touchedDimmedKeys
     case commandWasLocked
     case lateIsDropped
     case onlyWatches
@@ -456,7 +458,8 @@ struct StageInputTypingTests {
     case .focusMoved: input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
     case .beganAgain: input.focusStartsOver()
     case .clickedThePause: _ = input.clickBegins(at: .zero, in: CGSize(width: 100, height: 100), by: .touch)
-    case .touchedThePad: input.fingerLanded(at: .zero)
+    case .touchedThePad, .touchedThePicture: input.fingerLanded(at: .zero)
+    case .touchedDimmedKeys: input.row(.touchedDimmed, at: .zero)
     case .onlyWatches: input.draw(.studio(.watching))
     case .clickedBefore, .commandWasLocked, .lateIsDropped: break
     }

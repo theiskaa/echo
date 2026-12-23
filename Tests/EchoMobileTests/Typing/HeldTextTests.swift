@@ -64,6 +64,24 @@ struct HeldTextTests {
     }
   }
 
+  @Test("with a Mac that drops what came late, a key just before a pause keeps typing over it apart, but a modifier")
+  func lateKeyIsLost() {
+    let before: [(code: UInt16, at: Duration, leaving: Bool, goes: Bool)] = [
+      (KeyCode.left, .milliseconds(9500), false, false),
+      (KeyCode.left, .milliseconds(9500), true, true),
+      (KeyCode.left, .seconds(8), false, true),
+      (KeyCode.leftShift, .milliseconds(9500), false, true),
+    ]
+    for (code, time, leaving, goes) in before {
+      var hold = named
+      hold.pressed(code, at: time)
+      hold.pause(at: .seconds(10), leaving: leaving)
+      hold.typed([.typed("s")], at: .seconds(11))
+      hold.lateIsLost()
+      #expect(hold.resume(at: .seconds(12)).isEmpty != goes)
+    }
+  }
+
   @Test("as the person leaves Echo all that went is first seen to the Mac: none is kept apart, nor what is typed next")
   func leaving() {
     var hold = HeldText()

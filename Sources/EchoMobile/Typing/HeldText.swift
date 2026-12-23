@@ -110,6 +110,8 @@ nonisolated struct HeldText {
   private var justKept = 0
   // When something last went that may move the Mac's focus.
   private var lastMove: Duration?
+  // When a key other than a modifier last went, as long as a pause could still find it on its way.
+  private var lastKey: Duration?
   // Whether the field the Mac last named is an ordinary text one.
   private var named = false
   // When something last went, or was done over the pause, that may have left that field, and whether it alone did, so
@@ -154,6 +156,9 @@ nonisolated struct HeldText {
 
   /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held.
   mutating func pressed(_ code: UInt16, at time: Duration) {
+    if !KeyCode.isModifier(code) {
+      lastKey = time
+    }
     if Self.leavesField.contains(code) {
       mayLeave(at: time)
     }
@@ -166,8 +171,8 @@ nonisolated struct HeldText {
     mayLeave(at: time)
   }
 
-  /// The person acted on the Mac at `time` where the picture is paused, as by a tap on it, which goes nowhere: what is
-  /// typed next may be meant for where it would have gone.
+  /// The person acted on the Mac at `time` where the picture is paused, as by a touch on it or on the dimmed keys,
+  /// which goes nowhere: what is typed next may be meant for where it would have gone.
   mutating func acts(at time: Duration) {
     guard paused else {
       return
@@ -185,7 +190,7 @@ nonisolated struct HeldText {
   /// The Mac posts nothing that came late, as one from before (``VisitInput/typesLate``): what went just before the
   /// pause is lost there, and what was typed after it never goes without it.
   mutating func lateIsLost() {
-    aheadMoved = aheadMoved || !sent.isEmpty || typed.contains { !$0.waits }
+    aheadMoved = aheadMoved || lastKey != nil || !sent.isEmpty || typed.contains { !$0.waits }
   }
 
   /// The visit was seen to pause at `time`: what went within ``late`` before is on its way or lost, and what is typed
@@ -200,6 +205,7 @@ nonisolated struct HeldText {
     if leaving {
       sent = []
       typed = []
+      lastKey = nil
     }
     aheadMoved = !leaving && lastMove.map { time - $0 <= Self.late } ?? false
   }
@@ -373,6 +379,7 @@ nonisolated struct HeldText {
     }
     sent.removeAll { time - $0.at > Self.late }
     typed.removeAll { time - $0.at > Self.late }
+    lastKey = lastKey.flatMap { time - $0 > Self.late ? nil : $0 }
     guard let left, time - left.at > Self.late else {
       return
     }

@@ -430,7 +430,7 @@ final class StageController {
       // favorites.
       break
     case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
-      .closeCommands, .closeAllKeys:
+      .closeCommands, .closeAllKeys, .touchedDimmed:
       // The panel's Paste pastes what was copied here, as the row's Paste does.
       if pane.input.row(event, at: elapsed()) {
         pasteFromRow()

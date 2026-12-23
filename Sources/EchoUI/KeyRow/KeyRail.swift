@@ -10,7 +10,7 @@ import SwiftUI
 /// from beside the card over the picture's near side, its foot on the card's; the panel of the Mac's commands opens
 /// there instead while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the rail's own room. While
 /// a finger holds the joystick the keys dim; while input doesn't go to the Mac they and the tip are dimmed and take no
-/// touch.
+/// touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture.
@@ -74,6 +74,7 @@ struct KeyRail: View {
     }
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
+    .modifier(KeyRowDimmedTouch(send: send))
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.frame(in: KeyRowLayout.room).maxY
     } action: { foot in
