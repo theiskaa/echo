@@ -177,7 +177,8 @@ enum MobilePresenter {
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
-        visit: visit,
+        // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
+        visit: directory.heardAgain ? nil : visit,
         visitRow: visitRow,
         facts: facts,
         hasPaired: hasPaired,

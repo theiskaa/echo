@@ -176,6 +176,9 @@ final class MobileController {
         let owner = owner
         // Taken now: a visit that ends during the read is gone from the stage after it.
         let visit = owner?.visit
+        if let shown = visit?.shown {
+          owner?.search.ended(shown)
+        }
         // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
         // choice follows the visit to its Mac's row.
         Task {
@@ -343,6 +346,7 @@ final class MobileController {
         looks: looks,
         looking: search.isLooking,
         localNetworkOff: search.lastLook?.browse == .refused,
+        heardAgain: visit?.shown.map { search.isHeardAgain($0, in: listed) } ?? false,
         hasKey: stage != nil,
         pairedRead: pairedRead
       ),

@@ -67,6 +67,23 @@ struct MacDirectoryTests {
     #expect(elsewhere.key(at: "studio.local") == Self.other)
   }
 
+  @Test("a Mac a visit found nobody at is heard again only once one answers there, with its key or with another")
+  func heardAgain() {
+    var directory = Self.directory(paired: [Self.opened("Studio", at: "studio.local")])
+    #expect(!directory.isHeard(at: "studio.local"))
+    directory.answered("studio.local", with: Self.key)
+    #expect(directory.isHeard(at: "studio.local"))
+    directory.fellSilent("studio.local")
+    #expect(!directory.isHeard(at: "studio.local"))
+    directory.answered("studio.local", with: nil)
+    #expect(!directory.isHeard(at: "studio.local"))
+    directory.answered("studio.local", with: Self.key)
+    #expect(directory.isHeard(at: "studio.local"))
+    directory.fellSilent("studio.local")
+    directory.answeredWithOtherKey("studio.local")
+    #expect(directory.isHeard(at: "studio.local"))
+  }
+
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
   func toAsk() {
     let found = [

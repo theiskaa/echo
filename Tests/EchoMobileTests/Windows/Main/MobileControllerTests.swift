@@ -753,6 +753,25 @@ struct MobileControllerTests {
     }
   }
 
+  @Test("a Mac that didn't answer is ready on the home again once a look hears it, not before")
+  func heardAgain() async throws {
+    let answer = Mutex(ProbeAnswer.sharing(KeyHash.sample("Studio")))
+    let controller = try await controller(paired: [pairedStudio], ask: { _, _, _ in answer.withLock { $0 } })
+    controller.enter(.active)
+    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
+    controller.send(.main(.open(id: "Studio.local")))
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
+    controller.send(.goBack)
+    #expect(controller.state.home.last?.summary.status == HomeWords.didntAnswer)
+    answer.withLock { $0 = .noAnswer }
+    await controller.pulled()
+    #expect(controller.state.home.last?.summary.status == HomeWords.didntAnswer)
+    answer.withLock { $0 = .sharing(KeyHash.sample("Studio")) }
+    await controller.pulled()
+    #expect(controller.state.home.last?.summary.status == HomeWords.ready)
+    #expect(controller.state.home.last?.trouble == nil)
+  }
+
   @Test("the list of Macs stays as the system's sidebar button left it")
   func sidebarButtonIsKept() async throws {
     let controller = try await twoPaired()

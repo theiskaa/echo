@@ -17,6 +17,8 @@ nonisolated struct DirectoryFacts {
   var looking = false
   /// Whether the last look found Local Network off for Echo.
   var localNetworkOff = false
+  /// Whether a look has heard the visited Mac since the visit ended with nothing answering.
+  var heardAgain = false
   /// Whether this device's key was read; without it nothing can be found or opened.
   var hasKey = true
   /// Whether the paired Macs have been read since the window opened; until they have, nothing is chosen and nothing
