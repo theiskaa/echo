@@ -114,8 +114,9 @@ struct FileQuietTests {
     _ = try await host.next()
     try await host.send(.accept)
     var read = 0
+    // A stream that ends before it gave them all fails the test at once.
     while read < FileCredit.window - FileData.longest {
-      guard case .data(let data) = try await host.next() else {
+      guard case .data(let data) = try #require(await host.next()) else {
         continue
       }
       read += SideCredit.cost(of: .data(data))
