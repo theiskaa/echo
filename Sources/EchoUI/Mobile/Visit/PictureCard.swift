@@ -141,28 +141,49 @@ struct PictureCard<Picture: View>: View {
         }
       }
       .overlay(alignment: .topLeading) {
-        if let note = padNote, let pad = deck ?? (padOnPicture ? lifted(frame) : nil) {
-          PadNote(words: note)
-            .padding(.top, CornerCardLayout.padNoteTop(cards: padCards))
-            .frame(width: pad.width, height: pad.height, alignment: .top)
-            .offset(x: pad.minX, y: pad.minY)
-            .transition(.opacity)
+        mark(shows: padNote != nil) {
+          if let note = padNote, let pad = deck ?? (padOnPicture ? lifted(frame) : nil) {
+            atTop(PadNote(words: note), of: pad, under: padCards)
+              .transition(.opacity)
+          }
         }
       }
       .overlay(alignment: .topLeading) {
-        if padOnPicture, let places = padPlaces {
-          let whole = CGRect(origin: .zero, size: self.room.card(room.size).screen)
-          let pad = state?.restsZoomed == true ? whole : lifted(frame)
-          PadPlacesView(state: places)
-            .frame(width: pad.width, height: pad.height)
-            .offset(x: pad.minX, y: pad.minY)
-            .transition(.opacity)
+        mark(shows: padPlaces != nil) {
+          if padOnPicture, let places = padPlaces {
+            let whole = CGRect(origin: .zero, size: self.room.card(room.size).screen)
+            let pad = state?.restsZoomed == true ? whole : lifted(frame)
+            PadPlacesView(state: places)
+              .frame(width: pad.width, height: pad.height)
+              .offset(x: pad.minX, y: pad.minY)
+              .transition(.opacity)
+          }
         }
       }
     }
     // Watching and controlling switch as one move: the trackpad that comes or goes under the picture, the bar's words
     // and the control ring all on one spring, which takes over from wherever the last switch stood.
     .modifier(ModeSwitchMotion(value: state?.chrome.chosen))
+  }
+
+  // A mark on the pad, which fades as it comes and goes: with the switch between watching and controlling, or on its
+  // own as the link drops and returns or the lock takes and drops a drag.
+  private func mark(shows: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+    ZStack(alignment: .topLeading, content: content)
+      .transaction(value: shows) { change in
+        change.animation = change.animation ?? Motion.strong(Motion.crossFade)
+      }
+  }
+
+  // The pad's own note at its top, under the cards there, making way as one comes or goes.
+  private func atTop(_ note: PadNote, of pad: CGRect, under cards: CGFloat?) -> some View {
+    let top = CornerCardLayout.padNoteTop(cards: cards)
+    return
+      note
+      .padding(.top, top)
+      .animation(Motion.strong(Motion.crossFade), value: top)
+      .frame(width: pad.width, height: pad.height, alignment: .top)
+      .offset(x: pad.minX, y: pad.minY)
   }
 
   // What the pad says in its middle: which Mac is looked for, or that touches stay here while the person watches. It
