@@ -697,9 +697,15 @@ struct MainPresenterTests {
         mayConnectHere: true,
         mayControl: controls
       )
-      let detail = try #require(MainPresenter.forget(mac, facts(macs: [mac], openedHere: [mac.id: paired]))).detail
       let ends = "until you choose Don't Let It Open This Mac in Settings › Macs here."
-      #expect(detail == "Office can still \(may) this Mac \(ends) \(SettingsWords.stopOpeningDetail("Office"))")
+      for (sharing, lets) in [
+        (true, "Office can still \(may) this Mac"),
+        (false, "Whenever this Mac is shared, Office can \(may) it"),
+      ] {
+        let known = facts(macs: [mac], openedHere: [mac.id: paired], sharing: sharing)
+        let detail = try #require(MainPresenter.forget(mac, known)).detail
+        #expect(detail == "\(lets) \(ends) \(SettingsWords.stopOpeningDetail("Office"))")
+      }
     }
   }
 

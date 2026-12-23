@@ -111,9 +111,10 @@ enum MainWords {
     )
   }
 
-  static func stillOpens(_ name: String, controls: Bool, then detail: String) -> String {
-    controls
-      ? String(
+  static func stillOpens(_ name: String, controls: Bool, shared: Bool, then detail: String) -> String {
+    switch (shared, controls) {
+    case (true, true):
+      String(
         localized: """
           \(name) can still open and control this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
           here. \(detail)
@@ -123,7 +124,8 @@ enum MainWords {
           Let It Open This Mac, then what else forgetting leaves
           """
       )
-      : String(
+    case (true, false):
+      String(
         localized: """
           \(name) can still open and watch this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
           here. \(detail)
@@ -133,5 +135,28 @@ enum MainWords {
           Don't Let It Open This Mac, then what else forgetting leaves
           """
       )
+    case (false, true):
+      String(
+        localized: """
+          Whenever this Mac is shared, \(name) can open and control it until you choose \(MacWords.dontLetOpen) in \
+          Settings › Macs here. \(detail)
+          """,
+        comment: """
+          Main window: as the question for a Mac this one also lets in to control it, while this Mac isn't shared, so \
+          no Mac can open it now
+          """
+      )
+    case (false, false):
+      String(
+        localized: """
+          Whenever this Mac is shared, \(name) can open and watch it until you choose \(MacWords.dontLetOpen) in \
+          Settings › Macs here. \(detail)
+          """,
+        comment: """
+          Main window: as the question for a Mac this one also lets in, only to watch, while this Mac isn't shared, so \
+          no Mac can open it now
+          """
+      )
+    }
   }
 }

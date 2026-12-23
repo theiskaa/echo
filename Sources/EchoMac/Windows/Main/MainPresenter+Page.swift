@@ -62,7 +62,12 @@ extension MainPresenter {
       .shownName(own: paired.name)
     var detail = SettingsWords.stopOpeningDetail(name)
     if paired.mayConnectHere {
-      detail = MainWords.stillOpens(name, controls: paired.mayControl, then: detail)
+      detail = MainWords.stillOpens(
+        name,
+        controls: paired.mayControl,
+        shared: facts.panel.isSharing,
+        then: detail
+      )
     }
     let leaves = ForgetRule.endsVisit(mac, visit: facts.visit)
     return MacForgetState(
