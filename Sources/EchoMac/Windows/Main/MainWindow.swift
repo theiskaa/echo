@@ -157,8 +157,12 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     measureButtons()
   }
 
-  // The keys the window answers itself (``MainKeys``), before the content sees them; a field typing keeps its keys.
+  // The keys the window answers itself (``MainKeys``), before the content sees them; a field typing keeps its keys. And
+  // the second click on a Mac whose sidebar went with the first.
   override func sendEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown, controller.clicked(count: event.clickCount) {
+      return
+    }
     guard event.type == .keyDown, (firstResponder as? NSText)?.isEditable != true else {
       super.sendEvent(event)
       return

@@ -81,6 +81,28 @@ extension MainControllerTests {
     main.echo.viewer?.visit.disconnect()
   }
 
+  @Test("the second click on a Mac in the sidebar over the card opens it, as the first put its row away")
+  func doubleClickOverCard() async throws {
+    let (main, _) = try await asking()
+    main.echo.viewer?.visit.shown = nil
+    main.send(.select(.mac("Studio.local")))
+    #expect(!main.clicked(count: 2))
+    main.resized(to: CGSize(width: 600, height: 600))
+    let choose = {
+      main.toggleSidebar()
+      main.send(.select(.mac("Studio.local")))
+    }
+    choose()
+    #expect(!main.overlayShown)
+    // A click elsewhere comes between, so the next double-click is what it lands on's.
+    #expect(!main.clicked(count: 1) && !main.clicked(count: 2))
+    #expect(main.echo.viewer?.visit.visiting == nil)
+    choose()
+    #expect(main.clicked(count: 2))
+    #expect(main.echo.viewer?.visit.visiting == "Studio.local")
+    main.echo.viewer?.visit.disconnect()
+  }
+
   @Test(
     "a Mac first let in here keeps the card until its picture comes, whether its visit knew its key or its address",
     arguments: ["Studio.local", ListedMac.choiceID(key: .sample("Studio"))]
