@@ -770,13 +770,19 @@ struct MobileControllerTests {
     #expect(controller.state.stage == ending)
   }
 
-  @Test("a Mac that didn't answer keeps saying so on the home after going back, and choosing it shows its own page")
-  func backKeepsUnanswered() async throws {
-    let controller = try await twoPaired()
+  @Test(
+    "a Mac that didn't answer keeps saying so on the home after going back, and choosing it shows its own page",
+    arguments: [LinkError.closed, .tailscaleOff("Studio")]
+  )
+  func backKeepsUnanswered(why: LinkError) async throws {
+    let controller = try await controller(paired: [work, pairedStudio], dial: { _, _, _, _, _ in throw why })
+    controller.enter(.active)
+    await untilObserved { controller.state.home.everyMac.count == 2 }
     controller.send(.main(.open(id: "Studio.local")))
-    await eventually { controller.stage?.visit.shown?.ended == true }
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
     controller.send(.goBack)
-    #expect(controller.stage?.visit.shown?.unanswered == true)
+    let studio = controller.state.home.everyMac.first { $0.summary.name == "Studio" }
+    #expect(studio?.summary.status == HomeWords.didntAnswer)
     #expect(controller.state.front == .list)
     controller.send(.main(.select(.mac("Studio.local"))))
     #expect(controller.stage?.visit.shown == nil)
@@ -804,6 +810,23 @@ struct MobileControllerTests {
     await controller.pulled()
     #expect(controller.state.home.last?.summary.status == HomeWords.ready)
     #expect(controller.state.home.last?.trouble == nil)
+  }
+
+  @Test("Tailscale turned on after a visit found it off gives the page back to the Mac once a look hears it")
+  func tailscaleTurnedOn() async throws {
+    let controller = try await controller(
+      paired: [pairedStudio],
+      ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) },
+      dial: { _, _, _, _, _ in throw .tailscaleOff("Studio") }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
+    controller.send(.main(.open(id: "Studio.local")))
+    await untilObserved { controller.state.stage.note?.title == "Can't reach Studio" }
+    controller.enter(.background)
+    controller.enter(.active)
+    await untilObserved { controller.state.stage.note == nil }
+    #expect(controller.state.bar == nil)
   }
 
   @Test("the list of Macs stays as the system's sidebar button left it")
