@@ -45,7 +45,7 @@ struct MainMenuActions {
   var paletteChord: @MainActor () -> MenuChord = { PaletteShortcut.menu }
   /// Brings the main window forward on the pair page.
   var addMac: () -> Void = {}
-  /// Whether Pair… applies now: not with the pair page in front, nor while a Mac that let this one in is open.
+  /// Whether Pair… applies now: not with the pair page, or the question before it, in front.
   var addMacApplies: () -> Bool = { false }
   /// Opens the Mac chosen in the main window.
   var open: () -> Void = {}

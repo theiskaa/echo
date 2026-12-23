@@ -86,7 +86,6 @@ struct Sidebar: View {
       PairRow(title: state.pair, isSelected: state.selected == .add) {
         sendMain(.select(.add))
       }
-      .disabled(!state.canPair)
       .id(SidebarItem.add)
       if !state.nearby.isEmpty {
         heading(state.nearbyHeading)

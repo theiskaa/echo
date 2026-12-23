@@ -49,7 +49,7 @@ extension MainMenuActions {
         main.send(.select(.add))
         showWindow()
       },
-      addMacApplies: { main.state.sidebar.canPair && !(mainIsKey() && main.pairingShows) },
+      addMacApplies: { !(mainIsKey() && main.pairingShows) },
       open: {
         if let open = main.state.open {
           main.send(open)

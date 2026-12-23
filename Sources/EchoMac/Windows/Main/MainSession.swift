@@ -19,14 +19,14 @@ struct MainSession: Equatable {
   var isResizing = false
   /// Where the window buttons end, as the window measured them.
   var windowButtons = MainLayout.windowButtons
-  /// The Mac picked while the window asks whether to leave the Mac open for it.
+  /// The row picked while the window asks whether to leave the Mac open for it.
   var switching: SwitchAsk?
   /// A Mac's name and icon while the person changes them here.
   var editing: MacEdit?
 
   /// Whether something is over the picture or the window is moving under it, when nothing goes to the other Mac: the
-  /// sidebar shown over the card, a Mac picked waiting on the question before switching, whether or not the question
-  /// shows, or the window on its way into full screen or out of it.
+  /// sidebar shown over the card, a row picked waiting on the question before leaving the Mac open, whether or not the
+  /// question shows, or the window on its way into full screen or out of it.
   ///
   /// - Parameter onStage: Whether a visit's picture has the card.
   /// - Returns: Whether the picture is covered.

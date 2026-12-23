@@ -13,7 +13,8 @@ extension MainMenuTests {
   @Test("File stands between Echo and Edit, and Close is its last item and in no other menu")
   func fileStands() async throws {
     let menu = MainMenu.make(bound(try await home()))
-    #expect(menu.items.prefix(3).map(\.title) == [MenuWords.title, MainMenuWords.file, MainMenuWords.edit])
+    let first = menu.items.prefix(3)
+    #expect(first.map(\.title) == [MenuWords.title, MainMenuWords.file, MainMenuWords.edit])
     #expect(menu.items[1].submenu?.items.last?.title == MainMenuWords.close)
     let closes = menu.items.filter { item in
       item.submenu?.items.contains { $0.title == MainMenuWords.close } == true
@@ -31,7 +32,7 @@ extension MainMenuTests {
     #expect(cameOnPage == [true])
   }
 
-  @Test("Pair… in File is greyed while its page is in front or a Mac let this one in, and lit with the window behind")
+  @Test("Pair… in File is greyed while its page or its question is in front, and lit once the window is behind")
   func pairApplies() async throws {
     let main = try await home()
     var isKey = true
@@ -43,10 +44,30 @@ extension MainMenuTests {
     #expect(!applies(pair))
     isKey = false
     #expect(applies(pair))
-    main.echo.viewer?.visit.shown = .office(letIn: false)
-    #expect(applies(pair))
+    isKey = true
     main.echo.viewer?.visit.shown = .office()
+    #expect(applies(pair))
+    main.send(.select(.add))
     #expect(!applies(pair))
+  }
+
+  @Test("⌘N over a Mac's picture asks first: Stay keeps it, and Leave ends it, full screen too, and shows the page")
+  func pairAsks() async throws {
+    let toggles = Toggles()
+    let (main, _, close) = try await onStage(at: .fullScreen, toggles: toggles)
+    defer { close() }
+    let menu = MainMenu.make(bound(main))
+    let key = try NSEvent.command("n", shift: false, code: KeyCode.n)
+    #expect(menu.performKeyEquivalent(with: key))
+    #expect(main.state.prompt?.title == MainWords.leaveToPair("Studio"))
+    main.send(.stay)
+    #expect(main.state.prompt == nil)
+    #expect(main.onStage)
+    #expect(menu.performKeyEquivalent(with: key))
+    main.send(.confirmSwitch)
+    #expect(main.visit == nil)
+    #expect(main.pairingShows)
+    #expect(toggles.count == 1)
   }
 
   @Test("⌘O opens the Mac chosen while the window is in front, and Open in File is greyed behind another window")

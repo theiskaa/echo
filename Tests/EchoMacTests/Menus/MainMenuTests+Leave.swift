@@ -112,7 +112,7 @@ extension MainMenuTests {
 
   // The main window's controller over a visit to Studio, let in and its picture on the card, the window at `place`,
   // full screen counted in `toggles`; with Studio's end of the link, and what ends the link.
-  private func onStage(at place: Place, toggles: Toggles) async throws -> (MainController, Link, () -> Void) {
+  func onStage(at place: Place, toggles: Toggles) async throws -> (MainController, Link, () -> Void) {
     let homeKey = KeyHash.sample("Home")
     let studioKey = KeyHash.sample("Studio")
     let (link, host, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
