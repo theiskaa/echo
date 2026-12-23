@@ -695,6 +695,23 @@ struct MainPresenterTests {
     #expect(shown.sidebar.forgets == [mac.id: forget])
   }
 
+  @Test("forgetting a Mac let in here too says first that it still is, to control or to watch, and where to end that")
+  func forgetLetInToo() throws {
+    let (mac, _) = openedOffice
+    for (controls, may) in [(true, "open and control"), (false, "open and watch")] {
+      let paired = PairedMac(
+        name: "Office",
+        address: "office.local",
+        key: .sample("Office"),
+        mayConnectHere: true,
+        mayControl: controls
+      )
+      let detail = try #require(MainPresenter.forget(mac, facts(macs: [mac], openedHere: [mac.id: paired]))).detail
+      let ends = "until you choose Don't Let It Open This Mac in Settings › Macs here."
+      #expect(detail == "Office can still \(may) this Mac \(ends) \(SettingsWords.stopOpeningDetail("Office"))")
+    }
+  }
+
   @Test("a Mac found but never opened from here offers no Forget…, on its page or in its row's menu")
   func forgetNotOffered() {
     let shown = state(macs: [listed("Office")], unpaired: ["Office"])

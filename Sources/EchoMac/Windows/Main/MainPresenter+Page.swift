@@ -47,7 +47,8 @@ extension MainPresenter {
   }
 
   /// Forget… for a Mac opened from here, on its page and in its row's menu, saying what follows in the words of its
-  /// card in Settings; for the Mac open here, also that it is left first. None for any other Mac.
+  /// card in Settings; for a Mac let in here too, also that it still is, and where to end that; for the Mac open here,
+  /// also that it is left first. None for any other Mac.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as listed.
@@ -59,7 +60,10 @@ extension MainPresenter {
     }
     let name = facts.looks.look(of: paired)
       .shownName(own: paired.name)
-    let detail = SettingsWords.stopOpeningDetail(name)
+    var detail = SettingsWords.stopOpeningDetail(name)
+    if paired.mayConnectHere {
+      detail = MainWords.stillOpens(name, controls: paired.mayControl, then: detail)
+    }
     let leaves = ForgetRule.endsVisit(mac, visit: facts.visit)
     return MacForgetState(
       title: MacWords.forgetAsking,

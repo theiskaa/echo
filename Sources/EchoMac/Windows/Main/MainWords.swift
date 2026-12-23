@@ -108,4 +108,28 @@ enum MainWords {
       comment: "Main window: under Forget's question for the Mac open here; its name, then what forgetting does"
     )
   }
+
+  static func stillOpens(_ name: String, controls: Bool, then detail: String) -> String {
+    controls
+      ? String(
+        localized: """
+          \(name) can still open and control this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
+          here. \(detail)
+          """,
+        comment: """
+          Main window: under Forget's question for a Mac this one also lets in to control it; its name, the item Don't \
+          Let It Open This Mac, then what else forgetting leaves
+          """
+      )
+      : String(
+        localized: """
+          \(name) can still open and watch this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
+          here. \(detail)
+          """,
+        comment: """
+          Main window: under Forget's question for a Mac this one also lets in, only to watch; its name, the item \
+          Don't Let It Open This Mac, then what else forgetting leaves
+          """
+      )
+  }
 }
