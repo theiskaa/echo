@@ -30,7 +30,7 @@ enum MobileSettingsPresenter {
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
   ///   - here: The device, which Settings' words name, and whose system a refused shortcut names.
-  ///   - menuBar: Whether the device has a menu bar; with none, Never says the keyboard comes from View in the bar.
+  ///   - menuBar: Whether the device has a menu bar; with none, Never says the keyboard comes from the visit's ⋯ menu.
   /// - Returns: What Settings draws.
   static func state(
     ownName: String,

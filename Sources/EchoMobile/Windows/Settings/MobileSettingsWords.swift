@@ -55,8 +55,11 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: under the keys row's choices, how a modifier on the keys row is held"
   )
   static let keyboardFromView = String(
-    localized: "Bring the keyboard up or put it away from View in the bar.",
-    comment: "Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar"
+    localized: "While you control a Mac, show or hide the keyboard from Keys in the ⋯ menu.",
+    comment: """
+      Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar; ⋯ is the menu \
+      by the Mac's picture, and Keys a menu in it
+      """
   )
   static let typing = String(
     localized: "Typing",

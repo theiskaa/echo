@@ -49,8 +49,8 @@ Tap the picture directly or move the pointer with the trackpad below it. You can
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with
 the next key or twice to hold it down. The other modifier keys work the same way.
 
-On iPhone, turn on **Settings → Keyboard → Zoom to Type** to zoom in on the text and follow it
-as you type.
+When you type with the onscreen keyboard, Echo zooms in on small text and follows it. This is on
+by default. You can turn it off in **Settings → Keyboard → Zoom to Type**.
 
 ### Send files to your Mac
 

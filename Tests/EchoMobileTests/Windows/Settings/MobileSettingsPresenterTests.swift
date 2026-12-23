@@ -268,7 +268,7 @@ struct MobileSettingsPresenterTests {
     #expect(settings().keyboard.keysFootnote == held)
     #expect(settings(MobileKeysChoice(showKeys: .always), menuBar: false).keyboard.keysFootnote == held)
     let phone = settings(never, menuBar: false).keyboard
-    #expect(phone.keysFootnote == "Bring the keyboard up or put it away from View in the bar.")
+    #expect(phone.keysFootnote == "While you control a Mac, show or hide the keyboard from Keys in the ⋯ menu.")
     #expect(settings(never, menuBar: true).keyboard.keysFootnote == nil)
   }
 
