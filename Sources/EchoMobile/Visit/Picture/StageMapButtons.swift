@@ -66,7 +66,8 @@
       after wait: Double
     ) {
       // From the pad to the picture, or across the pad as the stats come, they fade in afresh rather than jump.
-      if onPad != drawnOnPad || (onPad && frame.minX != self.frame.minX) {
+      let afresh = onPad != drawnOnPad || (onPad && frame.minX != self.frame.minX)
+      if afresh {
         for button in shown {
           button.alpha = .zero
         }
@@ -79,8 +80,8 @@
       map.frame = mapLeads ? leading : trailing
       back.frame = mapLeads ? trailing : leading
       color(onPad: onPad)
-      fade(map, shows: showsMap, after: wait)
-      fade(back, shows: showsBack, after: wait)
+      fade(map, shows: showsMap, after: wait, afresh: afresh)
+      fade(back, shows: showsBack, after: wait, afresh: afresh)
     }
 
     /// Both go, where they stand.
@@ -89,8 +90,9 @@
       fade(back, shows: false)
     }
 
-    // Fades a button in `wait` seconds from now, or out at once.
-    private func fade(_ button: UIButton, shows: Bool, after wait: Double = .zero) {
+    // Fades a button in `wait` seconds from now, or out at once: from what shows of it, or in a new place (`afresh`)
+    // from nothing, as the screen still has it as it stood in the old one.
+    private func fade(_ button: UIButton, shows: Bool, after wait: Double = .zero, afresh: Bool = false) {
       guard shows != shown.contains(button) else {
         return
       }
@@ -99,11 +101,11 @@
       } else {
         shown.remove(button)
       }
-      UIView.animate(
-        withDuration: Motion.crossFade,
-        delay: shows ? wait : .zero,
-        options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
-      ) {
+      var options: UIView.AnimationOptions = [.curveEaseOut, .allowUserInteraction]
+      if !afresh {
+        options.insert(.beginFromCurrentState)
+      }
+      UIView.animate(withDuration: Motion.crossFade, delay: shows ? wait : .zero, options: options) {
         button.alpha = shows ? 1 : .zero
       }
     }
