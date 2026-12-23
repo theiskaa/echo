@@ -41,24 +41,20 @@
       "macbook-air.example.ts.net", "macbook-air-in-the-back-room-upstairs.local",
     ].map { MacPageFactsState(lastOpened: "Last opened", opened: "Today at 20:47", address: "Address", reachedAt: $0) }
 
-    /// Forget… for MacBook Air, asking with Settings' words.
-    static let macForget = forgetting("MacBook Air", id: "macbook-air", at: "macbook-air.example.ts.net")
+    /// Forget… for MacBook Air.
+    static let macForget = forgetting("MacBook Air", id: "macbook-air")
 
-    /// Forget… for a Mac opened from here, asking with Settings' words.
-    static func forgetting(_ name: String, id: String, at address: String) -> MacForgetState {
+    /// Forget… for a Mac opened from here.
+    static func forgetting(_ name: String, id: String) -> MacForgetState {
       MacForgetState(
         title: "Forget…",
+        question: "Forget \(name)?",
+        detail: """
+          \(name) may still let this Mac open it. To end that too, go to Settings › Macs on \(name) and choose Don't \
+          Let It Open This Mac.
+          """,
         confirm: "Forget",
-        mac: RememberedMac(
-          id: id,
-          name: name,
-          detail: address,
-          symbol: "laptopcomputer",
-          forgetQuestion: "Forget \(name)?",
-          forgetDetail: "If Echo was installed again there, opening it pairs again with a code. "
-            + "Otherwise forget this Mac there too.",
-          forgetEvent: .forgetOpened(id)
-        )
+        event: .forgetOpened(id)
       )
     }
 
@@ -84,7 +80,7 @@
         address: "Address",
         reachedAt: "old-macbook-air.local"
       ),
-      forget: forgetting("Old MacBook Air", id: "air", at: "old-macbook-air.local")
+      forget: forgetting("Old MacBook Air", id: "air")
     )
 
     static let cantReachPage = variant(sharingPage) { page in

@@ -122,7 +122,7 @@ struct FormGroup<Content: View>: View {
 #if DEBUG
   #Preview("In the Mac's Settings, with a title and a footnote") {
     let sharing = PreviewStates.settingsSharing
-    FormGroup(title: sharing.sharingTitle, footnote: PreviewStates.settingsMacs.allowed.footnote, look: .card) {
+    FormGroup(title: sharing.sharingTitle, footnote: PreviewStates.settingsMacs.footnote, look: .card) {
       FormRow(symbol: sharing.share.symbol, title: sharing.share.title, detail: sharing.share.detail) {}
       FormRow(symbol: sharing.openAtLogin.symbol, title: sharing.openAtLogin.title, detail: sharing.openAtLogin.detail)
       {
@@ -136,17 +136,18 @@ struct FormGroup<Content: View>: View {
   #Preview("On a page's ground, holding each kind of row, light and dark") {
     @Previewable @State var typed = ""
     let add = PreviewStates.addMacLocalNetworkOff
+    let mac = PreviewStates.settingsMacs.macs[0]
     let links = PreviewStates.macLinks
     let look = FormLook.page
     LightAndDark(alignment: .top) {
       FormGroup(
-        title: links.mac.name,
-        footnote: links.mac.forgetDetail,
+        title: mac.name,
+        footnote: links.forget.detail,
         look: look,
         action: FormAction(title: links.rename) {}
       ) {
-        FormRow(symbol: links.mac.symbol, title: links.mac.name, detail: links.mac.detail) {
-          Button(links.forget) {}
+        FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
+          Button(links.forget.confirm) {}
             .buttonStyle(.capsule(.quiet, .small))
         }
         ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in

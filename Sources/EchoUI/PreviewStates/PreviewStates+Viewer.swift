@@ -131,8 +131,8 @@
     static let lostPairing = retryMessage(
       symbol: "link.badge.plus",
       title: "Studio needs to pair again",
-      body: "This Mac lost its pairing. On Studio, forget \("MacBook Pro".inSentence), then try again.",
-      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › Forget"
+      body: "This Mac lost its pairing, and Studio still has the old one. Remove it there, then try again.",
+      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › \("Don't Let It Open This Mac".unbroken)"
     )
 
     static let otherKey = ViewerMessage(

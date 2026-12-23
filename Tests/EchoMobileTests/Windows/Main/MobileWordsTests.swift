@@ -37,7 +37,7 @@ struct MobileWordsTests {
       "Studio will see this iPad as",
       "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
       "The camera is off on this iPad.",
-      "To open it again, pair again while you're near it. On Studio, forget this iPad too.",
+      "To open it again, pair again while you're near it. On Studio, remove this iPad too.",
     ]
     #expect(sentences.map { $0(.iPad) } == iPad)
     #expect(sentences.map { $0(.mac) } == iPad)

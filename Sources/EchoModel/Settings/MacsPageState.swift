@@ -1,19 +1,16 @@
-/// Macs: the Macs allowed to open this one, the ones this Mac opens, and the others found.
+/// Macs: every paired Mac, each on one card.
 public struct MacsPageState: Equatable, Sendable {
-  /// The Macs allowed to open this one without asking.
-  public var allowed: MacListState
-  /// The Macs this one opens as paired.
-  public var opened: MacListState
-  /// The Macs found that neither open this one nor are opened from it.
-  public var others: MacListState
-  /// "Forget", on a row and in the question it asks first.
-  public var forget: String
+  /// The paired Macs.
+  public var macs: [MacCardState]
+  /// What it says while no Mac is paired.
+  public var empty: String
+  /// What the cards' switches give a Mac, under them; nil where no card has one.
+  public var footnote: String?
 
   /// Creates the page.
-  public init(allowed: MacListState, opened: MacListState, others: MacListState, forget: String) {
-    self.allowed = allowed
-    self.opened = opened
-    self.others = others
-    self.forget = forget
+  public init(macs: [MacCardState], empty: String, footnote: String?) {
+    self.macs = macs
+    self.empty = empty
+    self.footnote = footnote
   }
 }

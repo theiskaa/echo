@@ -50,8 +50,8 @@ enum MenuWords {
   )
   static let listLost = String(
     localized: """
-      This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, forget \
-      this Mac in Settings, then pair again.
+      This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, remove \
+      this Mac with the ⋯ menu on its card in Settings › Macs, then pair again.
       """,
     comment: "Setup and Settings: the saved list of paired Macs was gone or couldn't be trusted at launch"
   )
@@ -59,7 +59,10 @@ enum MenuWords {
     localized: "Echo couldn't read its settings at launch. Check them in Settings.",
     comment: "Panel and Settings: macOS didn't give back the saved choices, so some may read as new"
   )
-  static let showMacs = String(localized: "Show Macs", comment: "Panel: opens Settings at the Macs")
+  static let showMacs = String(
+    localized: "Show Macs",
+    comment: "Panel: opens Echo's window, which lists the Macs nearby to pair with"
+  )
   static let done = String(localized: "Done", comment: "Panel: puts away that the Macs must pair again")
   static let couldntReopen = String(
     localized: "Echo couldn't reopen",

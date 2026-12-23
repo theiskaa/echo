@@ -93,6 +93,13 @@ package enum MacWords {
   package static func forgetQuestion(_ name: String) -> String {
     String(localized: "Forget \(name)?", comment: "Asked before forgetting a Mac; the name is the Mac's")
   }
+  package static let dontLetOpen = String(
+    localized: "Don't Let It Open This Mac",
+    comment: """
+      The item that removes a device's pairing, in the menu on its card in the Mac's Settings › Macs, as messages on \
+      that device name it: without its …
+      """
+  )
 
   package static func turnOnSharing(_ name: String) -> String {
     String(

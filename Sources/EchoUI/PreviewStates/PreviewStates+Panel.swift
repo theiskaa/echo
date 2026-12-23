@@ -137,7 +137,7 @@
       state.callout = PanelCallout(
         title: "Pair your Macs again",
         detail: "Echo keeps this Mac's key safer now, so earlier pairings ended.",
-        actions: [.init(title: "Show Macs", event: .showMacs), .init(title: "Done", event: .pairAgainSeen)]
+        actions: [.init(title: "Show Macs", event: .openEcho), .init(title: "Done", event: .pairAgainSeen)]
       )
     }
 

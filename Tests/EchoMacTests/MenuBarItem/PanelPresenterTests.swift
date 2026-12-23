@@ -303,7 +303,7 @@ struct PanelPresenterTests {
       #expect(state.callout?.detail == why)
       #expect(
         state.callout?.actions == [
-          .init(title: MenuWords.showMacs, event: .showMacs), .init(title: MenuWords.done, event: .pairAgainSeen),
+          .init(title: MenuWords.showMacs, event: .openEcho), .init(title: MenuWords.done, event: .pairAgainSeen),
         ]
       )
     }

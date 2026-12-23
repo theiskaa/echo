@@ -183,11 +183,7 @@
           menu: MacRowMenuState(
             rename: "Rename…",
             details: "Details",
-            forget: "Forget",
-            macs: [
-              "Office": pairedMac("Office", "office.local", "laptopcomputer"),
-              "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
-            ]
+            forgets: ["Office": mobileForget("Office"), "studio": mobileForget("Studio")]
           ),
           editor: nil
         ),

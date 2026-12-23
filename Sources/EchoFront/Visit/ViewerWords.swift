@@ -309,10 +309,10 @@ package enum ViewerWords {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }
 
-  static func lostPairingBody(_ name: String, _ thisMac: String) -> String {
+  static func lostPairingBody(_ name: String) -> String {
     String(
-      localized: "This Mac lost its pairing. On \(name), forget \(thisMac), then try again.",
-      comment: "Viewer: under the lost-pairing title; the last name is this Mac's own"
+      localized: "This Mac lost its pairing, and \(name) still has the old one. Remove it there, then try again.",
+      comment: "Viewer: under the lost-pairing title, over the path to where it is removed on the other Mac"
     )
   }
 
@@ -335,10 +335,11 @@ package enum ViewerWords {
       )
       .naming(name),
       AttributedString(
-        localized: "Click **···** beside **\(AttributedString.namePlace)**, then **Forget**.",
+        localized: "Click **···** beside **\(AttributedString.namePlace)**, then **\(MacWords.dontLetOpen)**.",
         comment: """
           Viewer on an iPad or iPhone, pairing again: the second step on the Mac; ··· is the menu on this device's \
-          card there, the name this device's own, and the words in ** are bold
+          card there, the names this device's own and that of the item Don't Let It Open This Mac, and the words in \
+          ** are bold
           """
       )
       .naming(thisDevice),
@@ -355,8 +356,11 @@ package enum ViewerWords {
 
   static func forgetPath(_ thisMac: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisMac) › Forget",
-      comment: "Viewer: help line's path to forget this Mac on the other Mac"
+      localized: "Echo Settings › Macs › \(thisMac) › \(MacWords.dontLetOpen.unbroken)",
+      comment: """
+        Viewer: help line's path to remove this Mac's pairing on the other Mac; its last step is the item Don't Let \
+        It Open This Mac
+        """
     )
   }
 

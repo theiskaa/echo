@@ -94,7 +94,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
   ///
   /// - Parameter section: The section to turn to; nil keeps the one the person left it on.
   func show(section: SettingsSection? = nil) {
-    handler.echo.lookForMacs()
     if let section {
       apply(session.turn(to: section))
     }
@@ -325,7 +324,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
       sharing: echo.sharing,
       name: echo.ownName,
       macs: echo.macs,
-      others: echo.otherMacs,
       looks: session.editing?.shown(over: echo.looks) ?? echo.looks,
       preferences: handler.preferences.values,
       recording: handler.shortcut.isRecording,

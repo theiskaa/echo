@@ -204,12 +204,12 @@ struct MobilePresenterTests {
     let menu = state([paired, found], paired: [known]).home.menu
     #expect(menu.rename == "Rename…")
     #expect(menu.details == "Details")
-    #expect(menu.forget == "Forget")
-    #expect(Array(menu.macs.keys) == ["Studio.local"])
-    let asked = try #require(menu.macs["Studio.local"])
-    #expect(asked == MobilePresenter.remembered(known, looks: MacLooks(), here: .iPad))
-    #expect(asked.forgetQuestion == "Forget Studio?")
-    #expect(asked.forgetEvent == .forgetOpened(ListedMac.choiceID(key: studioKey)))
+    #expect(Array(menu.forgets.keys) == ["Studio.local"])
+    let forget = try #require(menu.forgets["Studio.local"])
+    #expect(forget == MobilePresenter.forget(known, looks: MacLooks(), here: .iPad))
+    #expect(forget.title == "Forget")
+    #expect(forget.question == "Forget Studio?")
+    #expect(forget.event == .forgetOpened(ListedMac.choiceID(key: studioKey)))
   }
 
   @Test("a Mac changed from its row has the editor at that row, and every place shows the draft")
@@ -280,22 +280,18 @@ struct MobilePresenterTests {
     #expect(try #require(page(state([paired], paired: [known], chosen: chosen))).links?.failure == nil)
   }
 
-  @Test("a paired Mac is asked about by its key, with the name chosen for it, and one with no address says none")
-  func rememberedIdentity() {
+  @Test("Forget asks about a paired Mac by the name chosen for it, and sends its key")
+  func forgetIdentity() {
     let key = KeyHash(bytes: Data(repeating: 3, count: 32))
     let id = "key " + key.bytes.base64EncodedString()
     var looks = MacLooks()
     looks.keep(MacLook(name: "Desk Mac", icon: .iMac), for: id)
     let mac = PairedMac(name: "Studio", address: nil, key: key, mayConnectHere: true)
-    let asked = MobilePresenter.remembered(mac, looks: looks, here: .iPhone)
-    #expect(asked.id == id)
-    #expect(asked.name == "Desk Mac")
-    #expect(asked.detail.isEmpty)
-    #expect(asked.symbol == MacIcon.iMac.symbol)
-    #expect(asked.forgetQuestion == MacWords.forgetQuestion("Desk Mac".inSentence))
-    #expect(asked.forgetDetail == MobileWords.forgetDetail("Desk Mac".inSentence, here: .iPhone))
-    #expect(asked.forgetDetail.hasSuffix("forget this iPhone too."))
-    #expect(asked.forgetEvent == .forgetOpened(id))
+    let forget = MobilePresenter.forget(mac, looks: looks, here: .iPhone)
+    #expect(forget.question == MacWords.forgetQuestion("Desk Mac".inSentence))
+    #expect(forget.detail == MobileWords.forgetDetail("Desk Mac".inSentence, here: .iPhone))
+    #expect(forget.detail.hasSuffix("remove this iPhone too."))
+    #expect(forget.event == .forgetOpened(id))
   }
 
   @Test("a Mac's page on iOS has no pencil, and Rename at its foot, which opens the editor on the page")
@@ -308,9 +304,9 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([paired], paired: [known], chosen: chosen, looks: looks, editing: edit)))
     #expect(shown.page.edit == nil)
     #expect(shown.links?.rename == "Rename")
-    #expect(shown.links?.forgetMac == "Forget This Mac")
-    #expect(shown.links?.forget == "Forget")
-    #expect(shown.links?.mac.forgetEvent == .forgetOpened(paired.choiceID))
+    #expect(shown.links?.forget.title == "Forget This Mac")
+    #expect(shown.links?.forget.confirm == "Forget")
+    #expect(shown.links?.forget.event == .forgetOpened(paired.choiceID))
     #expect(shown.page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
     #expect(shown.page.name == "Garage")
   }

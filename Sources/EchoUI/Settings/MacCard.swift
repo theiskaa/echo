@@ -1,61 +1,63 @@
 import SwiftUI
 
-/// One Mac's card in Settings: its icon, its name and what it may do or where it is, and a pill for each thing it is
-/// let do. It grows to its neighbour's height, its pills at its foot. Forget, which asks first, is in the card's menu
-/// beside pills, and a button on a card without any.
+/// A paired Mac's card in Settings: its icon, its name and what it may do on this Mac; under a line, whether this Mac
+/// opens it, and where; and a pill for each thing it is let do. The menu in its corner ends either way the two are
+/// paired, after asking. It grows to its neighbour's height, its pills at its foot.
 struct MacCard: View {
-  let mac: RememberedMac
-  /// "Forget".
-  let forget: String
-  /// Receives the Mac as Forget is chosen, which asks before it is forgotten.
-  let ask: (RememberedMac) -> Void
-  /// Receives the Mac's row and whether it may hear this Mac, as Sound is pressed.
-  var hear: (String, Bool) -> Void = { _, _ in }
-  /// Receives the Mac's row and whether it may unlock this Mac, as Unlock is pressed.
-  var unlock: (String, Bool) -> Void = { _, _ in }
+  let mac: MacCardState
+  let send: (SettingsEvent) -> Void
+  /// Receives what was chosen in the menu, which asks before it does it.
+  let ask: (MacForgetState) -> Void
 
   var body: some View {
-    VStack(spacing: SettingsLayout.cardPillsGap) {
-      HStack(spacing: SettingsLayout.rowGap) {
-        Tile(symbol: mac.symbol, side: SettingsLayout.cardTile, iconSize: SettingsLayout.cardSymbol)
-        VStack(alignment: .leading, spacing: Typography.lineGap) {
-          Text(mac.name)
-            .font(Typography.headline)
-            .lineLimit(SettingsLayout.cardNameLines)
-          Text(mac.detail)
+    VStack(alignment: .leading, spacing: SettingsLayout.cardPartGap) {
+      header
+        .frame(maxHeight: hasPills ? .infinity : nil, alignment: .top)
+      if let opened = mac.opened {
+        VStack(alignment: .leading, spacing: SettingsLayout.cardLineGap) {
+          Divider()
+          Text(opened)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .truncationMode(.middle)
-            .help(mac.detail)
-        }
-        Spacer(minLength: 0)
-        if mac.forgetEvent != nil {
-          forgetting
+            .help(opened)
         }
       }
-      .frame(maxHeight: .infinity)
       if hasPills {
         HStack(spacing: Spacing.s) {
           if let sound = mac.sound {
-            pill(sound, hear)
+            pill(sound, SettingsEvent.letHear)
           }
-          if let unlocking = mac.unlock {
-            pill(unlocking, unlock)
+          if let unlock = mac.unlock {
+            pill(unlock, SettingsEvent.letUnlock)
           }
         }
       }
     }
     .padding(SettingsLayout.cardInset)
+    .frame(maxHeight: .infinity, alignment: .top)
     .panelGround()
     .accessibilityElement(children: .contain)
     .accessibilityLabel(mac.name)
   }
 
-  @ViewBuilder private var forgetting: some View {
-    if hasPills {
+  private var header: some View {
+    HStack(spacing: SettingsLayout.rowGap) {
+      Tile(symbol: mac.symbol, side: SettingsLayout.cardTile, iconSize: SettingsLayout.cardSymbol)
+      VStack(alignment: .leading, spacing: Typography.lineGap) {
+        Text(mac.name)
+          .font(Typography.headline)
+          .lineLimit(SettingsLayout.cardNameLines)
+        Text(mac.detail)
+          .font(Typography.caption)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 0)
       Menu {
-        Button(forget, role: .destructive) { ask(mac) }
+        ForEach(mac.forgets, id: \.title) { forget in
+          Button(forget.title, role: .destructive) { ask(forget) }
+        }
       } label: {
         Image(systemName: "ellipsis")
       }
@@ -64,14 +66,11 @@ struct MacCard: View {
       .buttonStyle(GlyphButtonStyle())
       .fixedSize()
       .accessibilityLabel(mac.menuLabel)
-    } else {
-      Button(forget) { ask(mac) }
-        .buttonStyle(.capsule(.quiet, .small))
     }
   }
 
-  private func pill(_ state: RememberedMac.Switch, _ change: @escaping (String, Bool) -> Void) -> some View {
-    Toggle(isOn: Binding(get: { state.isOn }, set: { change(state.row, $0) })) {
+  private func pill(_ state: MacCardState.Switch, _ change: @escaping (String, Bool) -> SettingsEvent) -> some View {
+    Toggle(isOn: Binding(get: { state.isOn }, set: { send(change(mac.id, $0)) })) {
       Label(state.shown, systemImage: state.symbol)
     }
     .toggleStyle(PillToggleStyle())
@@ -85,11 +84,13 @@ struct MacCard: View {
 }
 
 #if DEBUG
-  #Preview("Let do two things, one, and none, light and dark") {
+  #Preview("Paired both ways, let in to watch, an iPad, and only opened from here, light and dark") {
     LightAndDark(alignment: .top) {
       VStack(spacing: SettingsLayout.cardGap) {
-        ForEach(PreviewStates.settingsMacs.allowed.macs + PreviewStates.settingsMacs.opened.macs) { mac in
-          MacCard(mac: mac, forget: PreviewStates.settingsMacs.forget) { _ in }
+        ForEach(PreviewStates.settingsMacs.macs) { mac in
+          MacCard(mac: mac) { _ in
+          } ask: { _ in
+          }
         }
       }
       .sampleColumn()

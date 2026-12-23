@@ -169,10 +169,13 @@ enum MainPresenter {
     return visit.page
   }
 
-  // This Mac: shared or not, and what it needs while it is; the person using it and any problem, as the panel has them.
+  // This Mac: shared or not, and what it needs while it is; the person using it and any problem, as the panel has them
+  // but for a button that brings this window up.
   private static func thisMac(_ facts: MainFacts) -> ThisMacState {
     let panel = facts.panel
     let needs = panel.isSharing ? needs(facts) : nil
+    var problem = panel.callout
+    problem?.actions.removeAll { $0.event == .openEcho }
     return ThisMacState(
       heading: MainWords.thisMac,
       name: facts.name,
@@ -182,7 +185,7 @@ enum MainPresenter {
       canShare: panel.canShare,
       shareLabel: panel.shareTitle,
       person: panel.person,
-      callouts: [needs, panel.callout].compactMap(\.self),
+      callouts: [needs, problem].compactMap(\.self),
       problemLine: panel.problemLine
     )
   }

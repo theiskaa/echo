@@ -165,7 +165,7 @@ enum PanelPresenter {
       title: MenuWords.pairAgainTitle,
       detail: detail,
       actions: [
-        .init(title: MenuWords.showMacs, event: .showMacs),
+        .init(title: MenuWords.showMacs, event: .openEcho),
         .init(title: MenuWords.done, event: .pairAgainSeen),
       ]
     )

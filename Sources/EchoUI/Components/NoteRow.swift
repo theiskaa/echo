@@ -31,7 +31,7 @@ struct NoteRow: View {
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
         FormGroup(look: .card) {
-          NoteRow(text: PreviewStates.settingsNoMacs.allowed.empty)
+          NoteRow(text: PreviewStates.settingsNoMacs.empty)
         }
         if let sentence = add.localNetwork {
           FormGroup(look: .page) {

@@ -61,7 +61,7 @@ struct HomePresenterTests {
       hasPaired: hasPaired,
       looking: looking,
       read: read,
-      menu: MacRowMenuState(rename: "Rename…", details: "Details", forget: "Forget", macs: [:]),
+      menu: MacRowMenuState(rename: "Rename…", details: "Details", forgets: [:]),
       editor: nil,
       camera: camera
     )

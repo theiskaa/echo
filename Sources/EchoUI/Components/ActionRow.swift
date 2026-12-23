@@ -28,7 +28,7 @@ struct ActionRow: View {
           ActionRow(title: links.rename) {}
         }
         FormGroup(look: .sheet) {
-          ActionRow(title: links.forgetMac, isDestructive: true) {}
+          ActionRow(title: links.forget.title, isDestructive: true) {}
         }
       }
       .sampleColumn(on: Colors.page)

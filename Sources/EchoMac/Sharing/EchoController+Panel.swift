@@ -28,11 +28,6 @@ extension EchoController {
     directory.paired
   }
 
-  /// The Macs found that this one neither opens nor lets in as paired, for Settings.
-  var otherMacs: [ListedMac] {
-    directory.unpaired
-  }
-
   /// What the menu bar panel draws.
   var panel: PanelState {
     panel(looks: preferences.looks, macs: directory.listed, most: PanelPresenter.most)

@@ -14,8 +14,6 @@ public enum PanelEvent: Equatable, Sendable {
   case pairCode
   /// Opens Settings.
   case settings
-  /// Opens Settings at the Macs.
-  case showMacs
   /// Opens Setup.
   case openSetup
   /// Opens the guide that turns on a permission this Mac needs, by its id.

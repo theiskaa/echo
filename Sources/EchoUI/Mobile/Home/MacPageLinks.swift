@@ -10,8 +10,8 @@ struct MacPageLinks: View {
   /// The editor of a Mac's name and icon, while this Mac is changed from its page.
   let editor: MacEditorState?
   let send: (MobileEvent) -> Void
-  // The Mac whose Forget was tapped, while its question is up.
-  @State private var forgetting: RememberedMac?
+  // Forget This Mac once tapped, while its question is up.
+  @State private var forgetting: MacForgetState?
 
   var body: some View {
     FormGroup(footnote: links.failure, look: .sheet, rowsLead: .nothing) {
@@ -25,9 +25,9 @@ struct MacPageLinks: View {
       }
       .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
       .macEditor(editor, for: .mac(id), at: .onPage, arrowEdge: .bottom) { send(.main(.editor($0))) }
-      ActionRow(title: links.forgetMac, isDestructive: true) { forgetting = links.mac }
+      ActionRow(title: links.forget.title, isDestructive: true) { forgetting = links.forget }
     }
-    .forgetQuestion($forgetting, forget: links.forget) { send(.settings($0)) }
+    .forgetQuestion($forgetting) { send(.settings($0)) }
   }
 }
 

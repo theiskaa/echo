@@ -63,7 +63,7 @@ enum MobilePresenter {
     let visitPage = visit?.page
     let (opening, visiting) = visit?.letIn == true && visitPage != nil ? (nil, live) : (live, nil)
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
-    let remembered = remembered(macs, paired: paired, looks: looks, here: facts.here)
+    let forgets = forgets(macs, paired: paired, looks: looks, here: facts.here)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
     // it to another page; with no Mac paired or chosen, nothing is, and the page says how to add the first one.
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
@@ -143,23 +143,22 @@ enum MobilePresenter {
         )
       }
       // A paired Mac's facts are the page's, drawn in iOS's own group with Pointing.
-      if let known = remembered[mac.id] {
+      if var forget = forgets[mac.id] {
         shown.facts = shown.page.facts.map { shared in
           MacFactsState(
-            id: known.id,
+            id: mac.choiceID,
             lastOpened: shared.lastOpened,
             opened: shared.opened,
             address: shared.address,
             reachedAt: shared.reachedAt,
-            pointing: MobileSettingsPresenter.pointingMenu(picked: preferences.picks[known.id])
+            pointing: MobileSettingsPresenter.pointingMenu(picked: preferences.picks[mac.choiceID])
           )
         }
+        forget.title = MobileWords.forgetMac
         shown.links = MacLinksState(
           rename: MobileWords.renameMac,
-          forgetMac: MobileWords.forgetMac,
-          forget: MacWords.forget,
-          mac: known,
-          failure: selection.forgetFailed.flatMap { $0.id == known.id ? $0.why : nil }
+          forget: forget,
+          failure: selection.forgetFailed.flatMap { $0.id == mac.choiceID ? $0.why : nil }
         )
       }
       shown.page.facts = nil
@@ -184,12 +183,7 @@ enum MobilePresenter {
         hasPaired: hasPaired,
         looking: directory.looking,
         read: hasKey && directory.pairedRead,
-        menu: MacRowMenuState(
-          rename: MobileWords.rename,
-          details: HomeWords.details,
-          forget: MacWords.forget,
-          macs: remembered
-        ),
+        menu: MacRowMenuState(rename: MobileWords.rename, details: HomeWords.details, forgets: forgets),
         editor: editor,
         camera: selection.scan.camera
       ),
@@ -275,40 +269,40 @@ enum MobilePresenter {
     )
   }
 
-  // The paired Macs listed, as Forget asks about them, by their rows' ids.
-  private static func remembered(
+  // Forget for each paired Mac listed, by its row's id.
+  private static func forgets(
     _ macs: [ListedMac],
     paired: [PairedMac],
     looks: MacLooks,
     here: Here
-  ) -> [String: RememberedMac] {
-    var rows: [String: RememberedMac] = [:]
+  ) -> [String: MacForgetState] {
+    var forgets: [String: MacForgetState] = [:]
     for mac in macs {
       if let known = paired.first(where: { $0.key == mac.pairedKey }) {
-        rows[mac.id] = remembered(known, looks: looks, here: here)
+        forgets[mac.id] = forget(known, looks: looks, here: here)
       }
     }
-    return rows
+    return forgets
   }
 
-  /// A paired Mac as Forget asks about it, from its page and from its row's menu: by the name and icon shown, with
-  /// its address.
+  /// Forget for a paired Mac, as its row's menu says it and its page asks it, by the name shown.
   ///
   /// - Parameters:
   ///   - mac: The Mac.
   ///   - looks: The names and icons shown.
-  ///   - here: The device, which Forget's question asks to be forgotten on the Mac too.
-  /// - Returns: The Mac, with Forget's question and what Forget sends.
-  static func remembered(_ mac: PairedMac, looks: MacLooks, here: Here) -> RememberedMac {
-    RememberedMacPresenter.opened(
-      mac,
-      id: mac.choiceID,
-      forgets: mac.choiceID,
-      detail: mac.address ?? "",
-      looks: looks
-    ) { shown in
-      (MacWords.forgetQuestion(shown.inSentence), MobileWords.forgetDetail(shown.inSentence, here: here))
-    }
+  ///   - here: The device, which the question asks to be removed on the Mac too.
+  /// - Returns: Forget, with what it asks and sends.
+  static func forget(_ mac: PairedMac, looks: MacLooks, here: Here) -> MacForgetState {
+    let name = looks.look(of: mac)
+      .shownName(own: mac.name)
+      .inSentence
+    return MacForgetState(
+      title: MacWords.forget,
+      question: MacWords.forgetQuestion(name),
+      detail: MobileWords.forgetDetail(name, here: here),
+      confirm: MacWords.forget,
+      event: .forgetOpened(mac.choiceID)
+    )
   }
 
   // A Mac's page as iOS draws it: no badge on its corner and no pencil by its name, as the line under the name says its

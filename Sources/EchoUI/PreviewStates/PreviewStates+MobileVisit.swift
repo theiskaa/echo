@@ -43,7 +43,9 @@
       message.body = "Studio still has the old pairing. Remove it there, then come back."
       message.steps = [
         AttributedString(localized: "On Studio, open **Echo Settings**, then **Macs**."),
-        AttributedString(localized: "Click **···** beside **\(SampleDevice.current.name)**, then **Forget**."),
+        AttributedString(
+          localized: "Click **···** beside **\(SampleDevice.current.name)**, then **Don't Let It Open This Mac**."
+        ),
         AttributedString(localized: "Come back here and pair."),
       ]
       message.action?.title = "Pair Again"

@@ -11,8 +11,6 @@ struct SettingsFacts {
   var name: String
   /// The paired Macs.
   var macs: [PairedMac]
-  /// The Macs found that are neither paired nor allowed here.
-  var others: [ListedMac] = []
   /// The names and icons shown, with this Mac's as the editor shows them while it is open.
   var looks = MacLooks()
   /// The person's choices.

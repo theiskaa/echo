@@ -1184,7 +1184,7 @@ struct MobileControllerTests {
     let (controller, close) = try await visiting(with: [work])
     defer { close() }
     controller.send(.main(.select(.mac("Work.local"))))
-    let forget = try #require(controller.state.home.menu.macs["Work.local"]?.forgetEvent)
+    let forget = try #require(controller.state.home.menu.forgets["Work.local"]?.event)
     controller.send(.settings(forget))
     await eventually { controller.state.home.everyMac.isEmpty }
     #expect(controller.state.front == .page)
@@ -1611,17 +1611,17 @@ struct MobileControllerTests {
   func macPointing() async throws {
     let controller = try await twoPaired()
     controller.send(.main(.select(.mac("Studio.local"))))
-    let studio = try #require(links(controller)?.mac.id)
+    let studio = try #require(pageFacts(controller)?.id)
     controller.send(.macPointing(studio, 2))
-    #expect(pagePointing(controller) == 2)
+    #expect(pageFacts(controller)?.pointing.chosen == 2)
     let picked = MobilePreferences(choices, kind: .iPad)
     #expect(picked.pointing == [studio: .touch])
     #expect(picked.pointingDefault == .trackpad)
     controller.send(.main(.select(.mac("Work.local"))))
-    #expect(pagePointing(controller) == 0)
+    #expect(pageFacts(controller)?.pointing.chosen == 0)
     controller.send(.macPointing(studio, 0))
     controller.send(.main(.select(.mac("Studio.local"))))
-    #expect(pagePointing(controller) == 0)
+    #expect(pageFacts(controller)?.pointing.chosen == 0)
     let kept = MobilePreferences(choices, kind: .iPad)
     #expect(kept.pointing.isEmpty)
   }
@@ -1680,14 +1680,14 @@ struct MobileControllerTests {
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 3 }
     let menu = controller.state.home.menu
-    let forgetDen = try #require(menu.macs["Den.local"]?.forgetEvent)
+    let forgetDen = try #require(menu.forgets["Den.local"]?.event)
     controller.send(.settings(forgetDen))
     await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Work", "Studio"] }
     #expect(controller.state.settings == nil)
     controller.send(.main(.select(.mac("Work.local"))))
     controller.send(.goBack)
     refuse()
-    let studio = try #require(menu.macs["Studio.local"]?.forgetEvent)
+    let studio = try #require(menu.forgets["Studio.local"]?.event)
     controller.send(.settings(studio))
     await eventually { links(controller)?.failure != nil }
     #expect(links(controller)?.failure == LinkError.pairedMacsUnsaved.description)
@@ -1725,7 +1725,7 @@ struct MobileControllerTests {
     let (keeping, refuse, _) = Self.refusingKeeping()
     let controller = try await twoPaired(keeping: keeping)
     controller.send(.main(.select(.mac("Studio.local"))))
-    let studio = try #require(links(controller)?.mac.forgetEvent)
+    let studio = try #require(links(controller)?.forget.event)
     refuse()
     controller.send(.settings(studio))
     await eventually { links(controller)?.failure != nil }
@@ -1744,7 +1744,7 @@ struct MobileControllerTests {
     let (keeping, refuse, refused) = Self.refusingKeeping()
     let controller = try await twoPaired(keeping: keeping)
     controller.send(.main(.select(.mac("Studio.local"))))
-    let studio = try #require(links(controller)?.mac.forgetEvent)
+    let studio = try #require(links(controller)?.forget.event)
     refuse()
     controller.send(.settings(studio))
     await eventually { links(controller)?.failure != nil }
@@ -1783,9 +1783,11 @@ struct MobileControllerTests {
       Issue.record("Studio's links didn't show")
       return
     }
-    #expect(links.mac == controller.state.home.menu.macs["Studio.local"])
+    let onRow = try #require(controller.state.home.menu.forgets["Studio.local"])
+    #expect(links.forget.question == onRow.question)
+    #expect(links.forget.event == onRow.event)
     #expect(controller.state.front == .page)
-    controller.send(.settings(try #require(links.mac.forgetEvent)))
+    controller.send(.settings(links.forget.event))
     await eventually { controller.state.home.everyMac.map(\.summary.name) == ["Work"] }
     #expect(controller.state.front == .list)
   }
@@ -1863,7 +1865,7 @@ struct MobileControllerTests {
     // The pairing's own waits pass on the test's clock.
     await eventually {
       clock.advance(by: .milliseconds(100))
-      return Array(controller.state.home.menu.macs.keys) == ["Studio.local"]
+      return Array(controller.state.home.menu.forgets.keys) == ["Studio.local"]
     }
     #expect(controller.stage?.visit.shown != nil)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Studio")))))
@@ -2143,12 +2145,12 @@ struct MobileControllerTests {
     return shown.links
   }
 
-  // Which of Pointing's choices is chosen on the page that shows.
-  private func pagePointing(_ controller: MobileController) -> Int? {
+  // The facts on the page of the Mac that shows, with which of Pointing's choices is chosen.
+  private func pageFacts(_ controller: MobileController) -> MacFactsState? {
     guard case .mac(let shown) = controller.state.stage else {
       return nil
     }
-    return shown.facts?.pointing.chosen
+    return shown.facts
   }
 
   // The editor on the page shown beside the Macs, if any.
@@ -2209,7 +2211,7 @@ struct MobileControllerTests {
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     try await host.welcomeAgain()
     host.answer()
-    await eventually { controller.state.home.menu.macs["Studio.local"] != nil }
+    await eventually { controller.state.home.menu.forgets["Studio.local"] != nil }
     return (controller, host, close)
   }
 

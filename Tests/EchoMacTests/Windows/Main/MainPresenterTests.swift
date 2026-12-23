@@ -395,6 +395,12 @@ struct MainPresenterTests {
     #expect(callouts.map(\.title) == [MainWords.accessibilityOff, MenuWords.pairAgainTitle])
   }
 
+  @Test("a problem beside the window's own Macs has no button that only brings this window up")
+  func problemWithoutShowMacs() {
+    let callout = state(problem: .pairAgain).sidebar.thisMac.callouts.first
+    #expect(callout?.actions.map(\.event) == [.pairAgainSeen])
+  }
+
   @Test("this Mac's switches and Show Code rest while an update hands sharing over, as the panel's switch does")
   func sharingRests() {
     var facts = facts()
@@ -676,16 +682,16 @@ struct MainPresenterTests {
     return (mac, [mac.id: paired])
   }
 
-  @Test("a Mac opened from here offers Forget… last on its page and in its row's menu, asking with Settings' words")
+  @Test("a Mac opened from here offers Forget… last on its page and in its row's menu, saying what follows")
   func forgetOffered() throws {
     let (mac, paired) = openedOffice
     let shown = state(macs: [mac, listed("Studio")], openedHere: paired)
     let forget = try #require(page(shown)?.forget)
     #expect(forget.title == MacWords.forgetAsking)
     #expect(forget.confirm == MacWords.forget)
-    #expect(forget.mac.forgetQuestion == MacWords.forgetQuestion("Office"))
-    #expect(forget.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
-    #expect(forget.mac.forgetEvent == .forgetOpened(try #require(paired[mac.id]).rowID))
+    #expect(forget.question == MacWords.forgetQuestion("Office"))
+    #expect(forget.detail == SettingsWords.stopOpeningDetail("Office"))
+    #expect(forget.event == .forgetOpened(try #require(paired[mac.id]).rowID))
     #expect(shown.sidebar.forgets == [mac.id: forget])
   }
 
@@ -700,9 +706,9 @@ struct MainPresenterTests {
   func forgetOpenMac() throws {
     let (mac, paired) = openedOffice
     let open = facts(macs: [mac], openedHere: paired, visit: shown(onStage: true))
-    let detail = try #require(MainPresenter.forget(mac, open)).mac.forgetDetail
-    #expect(detail == MainWords.leavesFirst("Office", then: SettingsWords.forgetOpenedDetail))
+    let detail = try #require(MainPresenter.forget(mac, open)).detail
+    #expect(detail == MainWords.leavesFirst("Office", then: SettingsWords.stopOpeningDetail("Office")))
     let ended = facts(macs: [mac], openedHere: paired, visit: shown(.ended(.stopped), onStage: false))
-    #expect(MainPresenter.forget(mac, ended)?.mac.forgetDetail == SettingsWords.forgetOpenedDetail)
+    #expect(MainPresenter.forget(mac, ended)?.detail == SettingsWords.stopOpeningDetail("Office"))
   }
 }

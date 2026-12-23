@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One of the other Macs in the sidebar, as the panel lists it, on a pill row; selected while its page shows. A
 /// double-click presses the button on that page. In its menu, Open comes first; Rename renames it in place; Edit Name
-/// and Icon… opens the editor beside it; Forget…, last for a Mac opened from this device, asks first, as Settings does.
+/// and Icon… opens the editor beside it; Forget…, last for a Mac opened from this device, asks first.
 /// A Mac that isn't paired has Pair at the row's end, which does what a double-click does.
 struct SidebarMacRow: View {
   let mac: PanelMac
@@ -20,8 +20,8 @@ struct SidebarMacRow: View {
   /// Presses the button that opens it, on its page.
   let press: () -> Void
   let send: (MainEvent) -> Void
-  // The Mac Forget… was chosen for, while its question is up.
-  @State private var forgetting: RememberedMac?
+  // Forget… once chosen, while its question is up.
+  @State private var forgetting: MacForgetState?
 
   var body: some View {
     row
@@ -33,10 +33,10 @@ struct SidebarMacRow: View {
       } items: {
         if let forget {
           Divider()
-          Button(forget.title, role: .destructive) { forgetting = forget.mac }
+          Button(forget.title, role: .destructive) { forgetting = forget }
         }
       }
-      .forgetQuestion($forgetting, forget: forget?.confirm ?? "") { send(.forget($0)) }
+      .forgetQuestion($forgetting) { send(.forget($0)) }
   }
 
   @ViewBuilder private var row: some View {

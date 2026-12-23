@@ -46,8 +46,8 @@ extension MainPresenter {
     }
   }
 
-  /// Forget… for a Mac opened from here, on its page and in its row's menu, asking with Settings' question and words;
-  /// for the Mac open here, also that it is left first. None for any other Mac.
+  /// Forget… for a Mac opened from here, on its page and in its row's menu, saying what follows in the words of its
+  /// card in Settings; for the Mac open here, also that it is left first. None for any other Mac.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as listed.
@@ -57,17 +57,16 @@ extension MainPresenter {
     guard let paired = facts.pages.openedHere[mac.id] else {
       return nil
     }
+    let name = facts.looks.look(of: paired)
+      .shownName(own: paired.name)
+    let detail = SettingsWords.stopOpeningDetail(name)
     let leaves = ForgetRule.endsVisit(mac, visit: facts.visit)
-    let remembered = RememberedMacPresenter.opened(
-      paired,
-      id: paired.openedRowID,
-      forgets: paired.rowID,
-      detail: paired.address ?? "",
-      looks: facts.looks
-    ) { shown in
-      let detail = SettingsWords.forgetOpenedDetail
-      return (MacWords.forgetQuestion(shown), leaves ? MainWords.leavesFirst(shown, then: detail) : detail)
-    }
-    return MacForgetState(title: MacWords.forgetAsking, confirm: MacWords.forget, mac: remembered)
+    return MacForgetState(
+      title: MacWords.forgetAsking,
+      question: MacWords.forgetQuestion(name),
+      detail: leaves ? MainWords.leavesFirst(name, then: detail) : detail,
+      confirm: MacWords.forget,
+      event: .forgetOpened(paired.rowID)
+    )
   }
 }

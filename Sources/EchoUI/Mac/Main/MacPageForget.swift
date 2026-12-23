@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// Forget… in red, last on a Mac's page on the Mac, which asks first with Settings' question and words.
+/// Forget… in red, last on a Mac's page on the Mac, which asks first.
 struct MacPageForget: View {
   let forget: MacForgetState
   let send: (MainEvent) -> Void
-  // The Mac Forget… was clicked for, while its question is up.
-  @State private var forgetting: RememberedMac?
+  // Forget… once clicked, while its question is up.
+  @State private var forgetting: MacForgetState?
 
   var body: some View {
     Button(forget.title) {
-      forgetting = forget.mac
+      forgetting = forget
     }
     .buttonStyle(.plain)
     .font(Typography.body)
     .foregroundStyle(Colors.destructive)
-    .forgetQuestion($forgetting, forget: forget.confirm) { send(.forget($0)) }
+    .forgetQuestion($forgetting) { send(.forget($0)) }
   }
 }
 

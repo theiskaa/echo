@@ -181,12 +181,15 @@ struct ViewerPresenterEndingsTests {
     #expect(state.message?.secondary?.event == .close)
   }
 
-  @Test("a lost pairing names this Mac to forget there, with the path as a help line")
+  @Test("a lost pairing asks for this Mac to be removed there, with the path to it as a help line")
   func lostPairing() {
     let message = ChromeFacts.chrome(.ended(.lostPairing)).message
-    #expect(message?.body == "This Mac lost its pairing. On work, forget home iMac, then try again.")
+    #expect(
+      message?.body == "This Mac lost its pairing, and work still has the old one. Remove it there, then try again."
+    )
     #expect(message?.help == ViewerWords.onMac("work"))
-    #expect(message?.helpPath == ViewerWords.forgetPath("home iMac"))
+    let item = "Don't Let It Open This Mac".unbroken
+    #expect(message?.helpPath == "Echo Settings › Macs › home iMac › \(item)")
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 
@@ -196,8 +199,8 @@ struct ViewerPresenterEndingsTests {
     #expect(message?.title == "Pair with work again")
     #expect(
       message?.steps.map { String($0.characters) } == [
-        "On work, open Echo Settings, then Macs.", "Click ··· beside home iMac, then Forget.",
-        "Come back here and pair.",
+        "On work, open Echo Settings, then Macs.",
+        "Click ··· beside home iMac, then Don't Let It Open This Mac.", "Come back here and pair.",
       ]
     )
     #expect(message?.action == ViewerAction(title: "Pair Again", event: .again, isDefault: true))

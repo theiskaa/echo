@@ -20,7 +20,7 @@ struct PillToggleStyle: ToggleStyle {
   #Preview("On and off, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.s) {
-        ForEach(PreviewStates.settingsMacs.allowed.macs) { mac in
+        ForEach(PreviewStates.settingsMacs.macs) { mac in
           if let sound = mac.sound {
             Toggle(isOn: .constant(sound.isOn)) {
               Label(sound.shown, systemImage: sound.symbol)

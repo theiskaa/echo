@@ -33,7 +33,7 @@ struct MacFacts: View {
 #if DEBUG
   #Preview("A Mac's facts, light and dark") {
     LightAndDark {
-      MacFacts(facts: PreviewStates.macFacts(PreviewStates.macLinks.mac)) { _ in }
+      MacFacts(facts: PreviewStates.macFacts("Office", at: "office.example.ts.net")) { _ in }
         .frame(width: MainLayout.pageWidth)
         .padding()
         .background(Colors.listGround)

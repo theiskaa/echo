@@ -3,21 +3,15 @@
 public struct MacLinksState: Equatable, Sendable {
   /// "Rename".
   public var rename: String
-  /// "Forget This Mac".
-  public var forgetMac: String
-  /// "Forget", the question's answer.
-  public var forget: String
-  /// The Mac as Forget asks about it.
-  public var mac: RememberedMac
+  /// Forget This Mac, with what it asks.
+  public var forget: MacForgetState
   /// Why the last Forget of this Mac failed, as a sentence; nil where none did.
   public var failure: String?
 
   /// Creates the rows.
-  public init(rename: String, forgetMac: String, forget: String, mac: RememberedMac, failure: String? = nil) {
+  public init(rename: String, forget: MacForgetState, failure: String? = nil) {
     self.rename = rename
-    self.forgetMac = forgetMac
     self.forget = forget
-    self.mac = mac
     self.failure = failure
   }
 }

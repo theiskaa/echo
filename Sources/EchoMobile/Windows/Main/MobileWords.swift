@@ -157,7 +157,7 @@ enum MobileWords {
 
   static func forgetDetail(_ name: String, here: Here) -> String {
     String(
-      localized: "To open it again, pair again while you're near it. On \(name), forget \(here.inHand.named) too.",
+      localized: "To open it again, pair again while you're near it. On \(name), remove \(here.inHand.named) too.",
       comment: """
         A paired Mac's page and its row's menu on iOS: under the question before forgetting it; the name is the \
         Mac's, and the device is named as "this iPad"

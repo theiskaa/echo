@@ -36,8 +36,8 @@ struct HomeList<Live: View>: View {
   // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
   @ScaledMetric(relativeTo: .body) private var waitsWidth = HomeLayout.waitsWidth
-  // The Mac whose Forget was tapped in its menu, while its question is up.
-  @State private var forgetting: RememberedMac?
+  // Forget once tapped in a Mac's menu, while its question is up.
+  @State private var forgetting: MacForgetState?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
   // How tall what stands at the list's foot is, its room round it included.
@@ -159,7 +159,7 @@ struct HomeList<Live: View>: View {
       ground
         .ignoresSafeArea()
     }
-    .forgetQuestion($forgetting, forget: home.menu.forget) { send(.settings($0)) }
+    .forgetQuestion($forgetting) { send(.settings($0)) }
     .onChange(of: inSight && home.openNow != nil && cardScrolledIn, initial: true) { _, cardInSight in
       send(.cardInSight(cardInSight))
     }
@@ -413,12 +413,12 @@ struct HomeList<Live: View>: View {
 
   // A paired Mac's menu, each item beside its symbol; a Mac not paired has none.
   @ViewBuilder private func menu(for id: String, details: Bool) -> some View {
-    if let paired = home.menu.macs[id] {
+    if let forget = home.menu.forgets[id] {
       Button(home.menu.rename, systemImage: Self.renameSymbol) { send(.main(.edit(.mac(id), .onRow))) }
       if details {
         Button(home.menu.details, systemImage: Self.detailsSymbol) { send(.main(.select(.mac(id)))) }
       }
-      Button(home.menu.forget, systemImage: Self.forgetSymbol, role: .destructive) { forgetting = paired }
+      Button(forget.title, systemImage: Self.forgetSymbol, role: .destructive) { forgetting = forget }
     }
   }
 

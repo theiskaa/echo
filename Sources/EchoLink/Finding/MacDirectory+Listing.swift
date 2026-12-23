@@ -8,16 +8,12 @@ extension MacDirectory {
     return opened + others(besides: opened)
   }
 
-  /// The Macs found and sharing that are neither opened as paired nor allowed to open this one: Settings lists the
-  /// paired ones on their own. Every Mac here answered as sharing, so its key says whether it is allowed.
-  public var unpaired: [ListedMac] {
-    unpaired(in: listed)
-  }
-
-  /// ``unpaired``, from the Macs already listed (``listed``), so a draw that lists them once lists them no more.
+  /// The Macs found and sharing that are neither opened as paired nor allowed to open this one. Every Mac here answered
+  /// as sharing, so its key says whether it is allowed.
   ///
-  /// - Parameter listed: The Macs this directory lists.
-  /// - Returns: Those not paired, and not allowed to open this one, in the order listed.
+  /// - Parameter listed: The Macs this directory lists (``listed``), as the draw already read them, so they are listed
+  ///   once.
+  /// - Returns: Those not paired, in the order listed.
   public func unpaired(in listed: [ListedMac]) -> [ListedMac] {
     let allowedHere = paired.filter(\.mayConnectHere)
     let allowed = Set(allowedHere.map(\.key))

@@ -41,33 +41,32 @@
       (page.badge, page.edit, page.line, page.dot, page.note) = (nil, nil, line, dot, note)
       (page.facts, page.forget, page.look) = (nil, nil, nil)
       page.open = "Open \(page.name)"
-      let known = pairedMac(page.name, "\(page.id).example.ts.net", page.symbol)
       return MobileMacPageState(
         page: page,
-        facts: paired ? macFacts(known) : nil,
-        links: paired ? links(for: known) : nil
+        facts: paired ? macFacts(page.name, at: "\(page.id).example.ts.net") : nil,
+        links: paired ? links(for: page.name) : nil
       )
     }
 
     /// A paired Mac's facts: opened today, its Tailscale name, and fingers pointing as Settings says.
-    static func macFacts(_ mac: RememberedMac) -> MacFactsState {
+    static func macFacts(_ name: String, at address: String) -> MacFactsState {
       MacFactsState(
-        id: mac.id,
+        id: name,
         lastOpened: "Last opened",
         opened: "Today at 15:39",
         address: "Address",
-        reachedAt: mac.detail,
+        reachedAt: address,
         pointing: MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 0)
       )
     }
 
     /// Rename and Forget This Mac for Office.
     static var macLinks: MacLinksState {
-      links(for: pairedMac("Office", "office.example.ts.net", "laptopcomputer"))
+      links(for: "Office")
     }
 
-    private static func links(for mac: RememberedMac) -> MacLinksState {
-      MacLinksState(rename: "Rename", forgetMac: "Forget This Mac", forget: "Forget", mac: mac)
+    private static func links(for name: String) -> MacLinksState {
+      MacLinksState(rename: "Rename", forget: mobileForget(name, title: "Forget This Mac"))
     }
 
     /// Office's page: sharing, reached over Tailscale.

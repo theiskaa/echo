@@ -40,8 +40,6 @@ struct PanelRouter {
       openPairCode()
     case .settings:
       openSettings(nil)
-    case .showMacs:
-      openSettings(.macs)
     case .openSetup:
       openSetup()
     case .allow(let id):
@@ -63,7 +61,7 @@ struct PanelRouter {
   /// - Returns: Whether the panel closes.
   static func closesPanel(_ event: PanelEvent) -> Bool {
     switch event {
-    case .open, .openEcho, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .allow, .reopen, .close:
+    case .open, .openEcho, .checkUpdates, .pairCode, .settings, .openSetup, .allow, .reopen, .close:
       true
     case .share, .stop, .stopSound, .pairAgainSeen, .quit:
       false

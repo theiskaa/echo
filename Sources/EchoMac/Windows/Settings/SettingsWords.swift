@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// Settings' and Setup's words.
@@ -19,13 +20,12 @@ enum SettingsWords {
     comment: "Settings: turns to the section below the one shown in the sidebar"
   )
   static let sharing = String(localized: "Sharing", comment: "Settings › Sharing: the group of its switches")
-  static let otherSharing = String(localized: "Sharing", comment: "Settings: another Mac found that is shared")
   static let sharingLead = String(
     localized: "Who can see and use this Mac, and what Echo needs from macOS.",
     comment: "Settings: under Sharing's title"
   )
   static let macsLead = String(
-    localized: "The Macs that open this one, and the ones it opens.",
+    localized: "The Macs you have paired, and what each may do here.",
     comment: "Settings: under Macs' title"
   )
   static let pictureLead = String(
@@ -98,40 +98,106 @@ enum SettingsWords {
     localized: "Keeps Echo ready in the menu bar.",
     comment: "Settings: under Open at login"
   )
-  static let noRemembered = String(
-    localized: "None yet. A Mac you allow from the prompt is listed here.",
-    comment: "Settings: no remembered Macs"
+  static let noMacs = String(
+    localized: "No Macs yet. Pair one in Echo's window, or allow one when it asks to open this Mac.",
+    comment: "Settings › Macs: no Mac is paired"
   )
-  static let rememberedTitle = String(
-    localized: "Allowed to open this Mac",
-    comment: "Settings: the Macs that may open this one"
+  static let canControl = String(
+    localized: "Can control this Mac",
+    comment: "Settings › Macs: under a device's name, what it may do here"
   )
-  static let othersTitle = String(localized: "Other Macs", comment: "Settings: the other Macs found")
-  static let openedTitle = String(localized: "Opened from this Mac", comment: "Settings: the Macs this one opens")
-  static let noOpened = String(
-    localized: "None yet. A Mac you open from the menu bar is listed here once paired.",
-    comment: "Settings: no Mac opened from this one"
+  static let canWatch = String(
+    localized: "Can watch this Mac",
+    comment: "Settings › Macs: under a device's name, what it may do here"
   )
-  static let openedFootnote = String(
-    localized: "This Mac opens these as paired. Forget one whose Echo was installed again, then open it to pair again.",
-    comment: "Settings: under the Macs this one opens"
+  static let hasToAsk = String(
+    localized: "Has to ask to open this Mac",
+    comment: "Settings › Macs: under the name of a Mac this one opens, which isn't allowed to open this one"
   )
-  static let forgetOpenedDetail = String(
-    localized:
-      "If Echo was installed again there, opening it pairs again with a code. Otherwise forget this Mac there too.",
-    comment: "Settings: what forgetting a Mac this one opens does"
+
+  static func opensToo(_ address: String) -> String {
+    String(
+      localized: "This Mac opens it too, at \(address)",
+      comment:
+        "Settings › Macs: on the card of a Mac allowed to open this one, which this one opens as well; its address"
+    )
+  }
+
+  static func opens(_ address: String) -> String {
+    String(
+      localized: "This Mac opens it, at \(address)",
+      comment: "Settings › Macs: on the card of a Mac this one opens, which isn't allowed to open this one; its address"
+    )
+  }
+
+  static let notOpened = String(
+    localized: "Not opened from this Mac",
+    comment: "Settings › Macs: on the card of a Mac allowed to open this one, which this one doesn't open"
   )
-  static let noOthers = String(
-    localized: "None found. Echo looks on Tailscale and your local network.",
-    comment: "Settings: no other Mac found"
+
+  static func switchesNote(unlock: Bool) -> String {
+    unlock
+      ? String(
+        localized: """
+          With Sound on, a Mac hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, a \
+          device can type this Mac's password at its lock screen; Echo never keeps the password.
+          """,
+        comment: "Settings › Macs: under the cards, what their two switches, Sound and Unlock, give a device"
+      )
+      : String(
+        localized: "With Sound on, a Mac hears everything this Mac plays: other apps, alerts and calls too.",
+        comment: "Settings › Macs: under the cards, what their one switch, Sound, gives a device"
+      )
+  }
+
+  static let dontLetOpen = String(
+    localized: "Don't Let It Open This Mac…",
+    comment: "Settings › Macs: in the menu on a device's card, which asks first; messages on that device name it too"
   )
-  static let rememberedFootnote = String(
-    localized: """
-      These Macs open this one without asking. Forget one and it has to ask again. With Sound on, a Mac hears \
-      everything this Mac plays: other apps, alerts and calls too. With Unlock on, a device can type this Mac's \
-      password at its lock screen; Echo never keeps the password.
-      """,
-    comment: "Settings: under the remembered Macs; Sound is the switch on each that lets it hear this Mac"
+
+  static func dontLetOpenQuestion(_ name: String) -> String {
+    String(
+      localized: "Don't let \(name) open this Mac?",
+      comment: "Settings › Macs: asked after Don't Let It Open This Mac…"
+    )
+  }
+
+  static let dontLetOpenDetail = String(
+    localized: "It has to ask again, and be allowed here, before it opens this Mac.",
+    comment: "Settings › Macs: under Don't let it open this Mac?, what follows"
+  )
+  static let dontLetIt = String(
+    localized: "Don't Let It",
+    comment: "Settings › Macs: the answer to Don't let it open this Mac?"
+  )
+  static let stopOpening = String(
+    localized: "Stop Opening It from Here…",
+    comment: "Settings › Macs: in the menu on the card of a Mac this one opens, which asks first"
+  )
+
+  static func stopOpeningQuestion(_ name: String) -> String {
+    String(
+      localized: "Stop opening \(name) from here?",
+      comment: "Settings › Macs: asked after Stop Opening It from Here…"
+    )
+  }
+
+  static func stopOpeningDetail(_ name: String) -> String {
+    String(
+      localized: """
+        \(name) may still let this Mac open it. To end that too, go to Settings › Macs on \(name) and choose \
+        \(MacWords.dontLetOpen).
+        """,
+      comment: """
+        Settings › Macs, a Mac's page and its row's menu: before this Mac stops opening the Mac named, what doesn't \
+        end with it; the last name is that of the item Don't Let It Open This Mac there
+        """
+    )
+  }
+
+  static let stopOpeningIt = String(
+    localized: "Stop Opening It",
+    comment: "Settings › Macs: the answer to Stop opening it from here?"
   )
   static let sound = String(
     localized: "Sound",
@@ -165,8 +231,6 @@ enum SettingsWords {
       comment: "Settings: what VoiceOver calls the Sound switch on a remembered Mac"
     )
   }
-  static let canControl = String(localized: "Can control", comment: "Settings: a remembered Mac")
-  static let canWatch = String(localized: "Can watch", comment: "Settings: a remembered Mac")
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")
   static let needsApplications = String(
     localized: "Echo needs to be in Applications for this.",
@@ -186,15 +250,11 @@ enum SettingsWords {
     comment: "Setup and Settings, under the share switch, and the pairing sheet, in one line; Try Again is beside it"
   )
   static let tryAgain = String(localized: "Try Again", comment: "Setup, Settings, pairing sheet: starts it again")
-  static let forgetDetail = String(
-    localized: "It has to ask again, and be allowed here, before it opens this Mac.",
-    comment: "Settings: what forgetting a Mac does"
-  )
 
   static func more(_ name: String) -> String {
     String(
       localized: "More for \(name)",
-      comment: "Settings: what VoiceOver calls the menu on a remembered device's card, which holds Forget"
+      comment: "Settings › Macs: what VoiceOver calls the menu on a device's card, which ends its pairing"
     )
   }
 

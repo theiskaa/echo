@@ -79,93 +79,104 @@
     /// This Mac's name and icon being changed in the editor.
     static let settingsEditingThisMac = variant(settingsSharing) { $0.editor = editorOwnName }
 
+    /// A card of each kind: a Mac paired both ways, one let in only to watch, an iPad, and a Mac only opened from here.
     static let settingsMacs = MacsPageState(
-      allowed: MacListState(
-        title: "Allowed to open this Mac",
-        macs: [
-          RememberedMac(
-            id: "allowed office",
-            name: "Office",
-            detail: "Can control",
-            symbol: "laptopcomputer",
-            menuLabel: "More for Office",
-            forgetQuestion: "Forget Office?",
-            forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("Office"),
-            sound: RememberedMac.Switch(
-              title: "Sound",
-              shown: "Sound on",
-              symbol: SettingsRowSymbols.sound,
-              label: "Let Office hear this Mac",
-              isOn: true,
-              row: "Office"
-            ),
-            unlock: RememberedMac.Switch(
-              title: "Unlock",
-              shown: "Unlock off",
-              symbol: SettingsRowSymbols.unlock,
-              label: "Let Office unlock this Mac",
-              isOn: false,
-              row: "Office"
-            )
-          ),
-          RememberedMac(
-            id: "allowed studio",
-            name: "Studio",
-            detail: "Can watch",
-            symbol: "macstudio",
-            menuLabel: "More for Studio",
-            forgetQuestion: "Forget Studio?",
-            forgetDetail: "It has to ask again, and be allowed here, before it opens this Mac.",
-            forgetEvent: .forget("studio"),
-            sound: RememberedMac.Switch(
-              title: "Sound",
-              shown: "Sound off",
-              symbol: SettingsRowSymbols.sound,
-              label: "Let Studio hear this Mac",
-              isOn: false,
-              row: "studio"
-            )
-          ),
-        ],
-        empty: "None yet. A Mac you allow from the prompt is listed here.",
-        footnote: """
-          These Macs open this one without asking. Forget one and it has to ask again. With Sound on, a Mac hears \
-          everything this Mac plays: other apps, alerts and calls too.
-          """
-      ),
-      opened: MacListState(
-        title: "Opened from this Mac",
-        macs: [
-          RememberedMac(
-            id: "opened office",
-            name: "Office",
-            detail: "office.tail1234.ts.net",
-            symbol: "laptopcomputer",
-            forgetQuestion: "Forget Office?",
-            forgetDetail:
-              "If Echo was installed again there, opening it pairs again with a code. Otherwise forget this Mac there too.",
-            forgetEvent: .forgetOpened("Office")
-          )
-        ],
-        empty: "None yet. A Mac you open from the menu bar is listed here once paired.",
-        footnote:
-          "This Mac opens these as paired. Forget one whose Echo was installed again, then open it to pair again."
-      ),
-      others: MacListState(
-        title: "Other Macs",
-        macs: [RememberedMac(id: "work", name: "Work MacBook", detail: "Sharing", symbol: "laptopcomputer")],
-        empty: "None found. Echo looks on Tailscale and your local network.",
-        footnote: nil
-      ),
-      forget: "Forget"
+      macs: [
+        MacCardState(
+          id: "office",
+          name: "Office",
+          symbol: "laptopcomputer",
+          detail: "Can control this Mac",
+          opened: "This Mac opens it too, at office.tail1234.ts.net",
+          menuLabel: "More for Office",
+          forgets: [endingLetIn("Office", id: "office"), endingOpening("Office", id: "office")],
+          sound: soundSwitch("Office", isOn: true),
+          unlock: unlockSwitch("Office", isOn: false)
+        ),
+        MacCardState(
+          id: "studio",
+          name: "Studio",
+          symbol: "macstudio",
+          detail: "Can watch this Mac",
+          opened: "Not opened from this Mac",
+          menuLabel: "More for Studio",
+          forgets: [endingLetIn("Studio", id: "studio")],
+          sound: soundSwitch("Studio", isOn: false)
+        ),
+        MacCardState(
+          id: "ipad",
+          name: "Maya's iPad",
+          symbol: "ipad.landscape",
+          detail: "Can control this Mac",
+          menuLabel: "More for Maya's iPad",
+          forgets: [endingLetIn("Maya's iPad", id: "ipad")],
+          sound: soundSwitch("Maya's iPad", isOn: false),
+          unlock: unlockSwitch("Maya's iPad", isOn: true)
+        ),
+        MacCardState(
+          id: "air",
+          name: "MacBook Air",
+          symbol: "laptopcomputer",
+          detail: "Has to ask to open this Mac",
+          opened: "This Mac opens it, at macbook-air.local",
+          menuLabel: "More for MacBook Air",
+          forgets: [endingOpening("MacBook Air", id: "air")]
+        ),
+      ],
+      empty: "No Macs yet. Pair one in Echo's window, or allow one when it asks to open this Mac.",
+      footnote: """
+        With Sound on, a Mac hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, a \
+        device can type this Mac's password at its lock screen; Echo never keeps the password.
+        """
     )
 
-    /// No Mac in any list.
+    /// No Mac paired yet.
     static let settingsNoMacs = variant(settingsMacs) { page in
-      page.allowed.macs = []
-      page.opened.macs = []
-      page.others.macs = []
+      page.macs = []
+      page.footnote = nil
+    }
+
+    private static func endingLetIn(_ name: String, id: String) -> MacForgetState {
+      MacForgetState(
+        title: "Don't Let It Open This Mac…",
+        question: "Don't let \(name) open this Mac?",
+        detail: "It has to ask again, and be allowed here, before it opens this Mac.",
+        confirm: "Don't Let It",
+        event: .forget(id)
+      )
+    }
+
+    private static func endingOpening(_ name: String, id: String) -> MacForgetState {
+      MacForgetState(
+        title: "Stop Opening It from Here…",
+        question: "Stop opening \(name) from here?",
+        detail: """
+          \(name) may still let this Mac open it. To end that too, go to Settings › Macs on \(name) and choose Don't \
+          Let It Open This Mac.
+          """,
+        confirm: "Stop Opening It",
+        event: .forgetOpened(id)
+      )
+    }
+
+    private static func soundSwitch(_ name: String, isOn: Bool) -> MacCardState.Switch {
+      MacCardState.Switch(
+        title: "Sound",
+        shown: isOn ? "Sound on" : "Sound off",
+        symbol: SettingsRowSymbols.sound,
+        label: "Let \(name) hear this Mac",
+        isOn: isOn
+      )
+    }
+
+    private static func unlockSwitch(_ name: String, isOn: Bool) -> MacCardState.Switch {
+      MacCardState.Switch(
+        title: "Unlock",
+        shown: isOn ? "Unlock on" : "Unlock off",
+        symbol: SettingsRowSymbols.unlock,
+        label: "Let \(name) unlock this Mac",
+        isOn: isOn
+      )
     }
 
     static let settingsPicture = PicturePageState(
@@ -261,7 +272,7 @@
         ),
         SettingsPage(
           section: .macs,
-          lead: "The Macs that open this one, and the ones it opens.",
+          lead: "The Macs you have paired, and what each may do here.",
           content: .macs(macs)
         ),
         SettingsPage(

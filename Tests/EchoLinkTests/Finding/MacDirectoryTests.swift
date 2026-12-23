@@ -241,7 +241,7 @@ struct MacDirectoryTests {
     #expect(listed.allSatisfy { !$0.otherKey })
   }
 
-  @Test("Settings' other Macs leave out a Mac allowed here, by the key it answered with")
+  @Test("the Macs not paired leave out one allowed here, by the key it answered with")
   func unpaired() {
     let visitor = PairedMac(name: "Home", address: nil, key: Self.key, mayConnectHere: true)
     let found = [
@@ -255,7 +255,8 @@ struct MacDirectoryTests {
       "studio.local": KeyHash(bytes: Data(repeating: 9, count: 32)),
     ]
     let directory = Self.directory(paired: [visitor], tailnet: found, answers: answers)
-    #expect(directory.unpaired.map(\.id) == ["home.local", "studio.local"])
+    let unpaired = directory.unpaired(in: directory.listed)
+    #expect(unpaired.map(\.id) == ["home.local", "studio.local"])
   }
 
   @Test("the Macs not paired, read from the list a draw already has, leave out those it opens and those allowed here")
@@ -277,7 +278,6 @@ struct MacDirectoryTests {
     #expect(listed.map(\.id) == ["work.local", "home.ts.net", "studio.local"])
     let unpaired = directory.unpaired(in: listed)
     #expect(unpaired.map(\.id) == ["studio.local"])
-    #expect(directory.unpaired.map(\.id) == ["studio.local"])
   }
 
   @Test("a paired Mac off the tailnet but sharing on the local network is listed there, where it can be opened")

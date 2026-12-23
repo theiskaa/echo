@@ -4,7 +4,7 @@ All notable changes to **Echo** are documented here. The format follows [Keep a 
 
 ## Mac [Unreleased]
 
-- **A redesigned Settings window**: Settings now looks like Echo's main window, with its sections in the same sidebar and each page on the same card. **Settings › Macs** shows your Macs as cards, with **Sound** and **Unlock** as buttons that say whether they're on. **Forget** is in the menu on the card of a Mac allowed to open this one.
+- **A redesigned Settings window**: Settings now looks like Echo's main window, with its sections in the same sidebar and each page on the same card. **Settings › Macs** has one card for each device you've paired, with **Sound** and **Unlock** as buttons that say whether they're on. The **⋯** menu on a card has **Don't Let It Open This Mac…**, **Stop Opening It from Here…**, or both.
 
 ## Mac [0.3.0] - 2026-12-21
 

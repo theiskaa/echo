@@ -170,8 +170,9 @@ extension HostService {
       stopped[guest.link.peer] = nil
     }
     let control = guest.known?.mayControl ?? guest.choice?.control ?? false
-    // A Mac renamed in Echo there is listed here by its new name, so what names it here, as "on …, forget …" there,
-    // finds its row, drawn as the device it said it is. One that can't be saved leaves the old; the Mac still gets in.
+    // A Mac renamed in Echo there is listed here by its new name, so a message there that sends the person to its card
+    // here names it as the card does, unless another name was chosen for it here; and drawn as the device it said it
+    // is. One that can't be saved leaves the old; the Mac still gets in.
     if let known = guest.known, known.name != guest.viewer.name || known.device != guest.viewer.device {
       try? await store.heard(known.key, guest.viewer)
     }

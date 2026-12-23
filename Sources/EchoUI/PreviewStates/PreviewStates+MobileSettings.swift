@@ -111,19 +111,17 @@
       )
     }
 
-    /// A paired Mac as Forget asks about it on iOS, by its name, with its address and Forget's question.
-    static func pairedMac(_ name: String, _ address: String, _ symbol: String) -> RememberedMac {
-      RememberedMac(
-        id: name,
-        name: name,
-        detail: address,
-        symbol: symbol,
-        forgetQuestion: "Forget \(name)?",
-        forgetDetail: """
-          To open it again, pair again while you're near it. On \(name), forget this \(SampleDevice.current.name) \
+    /// Forget on iOS for a Mac paired there: in its row's menu, or at the foot of its page by the title given.
+    static func mobileForget(_ name: String, title: String = "Forget") -> MacForgetState {
+      MacForgetState(
+        title: title,
+        question: "Forget \(name)?",
+        detail: """
+          To open it again, pair again while you're near it. On \(name), remove this \(SampleDevice.current.name) \
           too.
           """,
-        forgetEvent: .forgetOpened(name)
+        confirm: "Forget",
+        event: .forgetOpened(name)
       )
     }
 

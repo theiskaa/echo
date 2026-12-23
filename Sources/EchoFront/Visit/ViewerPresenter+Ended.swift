@@ -109,7 +109,7 @@ extension ViewerPresenter {
       device: facts.otherFigure,
       badge: grey(ViewerFigure.unpaired),
       title: ViewerWords.lostPairing(facts.name),
-      body: ViewerWords.lostPairingBody(facts.name, thisDevice),
+      body: ViewerWords.lostPairingBody(facts.name),
       secondary: close,
       action: next(ViewerWords.tryAgain, .again),
       help: ViewerWords.onMac(facts.name),

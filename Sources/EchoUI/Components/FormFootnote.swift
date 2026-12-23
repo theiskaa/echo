@@ -15,7 +15,7 @@ struct FormFootnote: View {
 
 #if DEBUG
   #Preview("Under a list") {
-    FormFootnote(text: PreviewStates.settingsMacs.allowed.empty)
+    FormFootnote(text: PreviewStates.settingsMacs.footnote ?? "")
       .padding()
   }
 #endif

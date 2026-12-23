@@ -139,7 +139,7 @@ struct MainControllerTests {
     let listed = try #require(main.echo.directory.listed.first)
     main.send(.select(.mac(listed.id)))
     let forget = try #require(main.state.sidebar.forgets[listed.id])
-    main.send(.forget(try #require(forget.mac.forgetEvent)))
+    main.send(.forget(forget.event))
     await eventually { main.echo.macs.isEmpty }
     #expect(main.state.sidebar.forgets.isEmpty)
   }

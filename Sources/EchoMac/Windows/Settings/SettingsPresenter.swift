@@ -55,7 +55,7 @@ enum SettingsPresenter {
     case .sharing:
       .sharing(sharingPage(facts, editing: editing))
     case .macs:
-      .macs(macsPage(macs: facts.macs, others: facts.others, looks: facts.looks))
+      .macs(macsPage(macs: facts.macs, looks: facts.looks))
     case .picture:
       .picture(picturePage(facts.preferences))
     case .keyboard:
@@ -153,84 +153,6 @@ enum SettingsPresenter {
     case .keyboard: SettingsWords.keyboardLead
     case .about, .touch: nil
     }
-  }
-
-  /// Macs: the Macs allowed to open this one, those this one opens, and the others found, each in the names and
-  /// icons chosen. A Mac paired both ways is in both lists, under an identity of its own in each.
-  static func macsPage(macs: [PairedMac], others: [ListedMac], looks: MacLooks) -> MacsPageState {
-    let allowed = macs.filter(\.mayConnectHere)
-      .map { mac in
-        let look = looks.look(of: mac)
-        let shown = look.shownName(own: mac.name)
-        return RememberedMac(
-          id: mac.allowedRowID,
-          name: shown,
-          detail: mac.mayControl ? SettingsWords.canControl : SettingsWords.canWatch,
-          symbol: look.shownIcon(own: mac.name, device: mac.device)
-            .symbol,
-          menuLabel: SettingsWords.more(shown),
-          forgetQuestion: MacWords.forgetQuestion(shown),
-          forgetDetail: SettingsWords.forgetDetail,
-          forgetEvent: .forget(mac.rowID),
-          sound: RememberedMac.Switch(
-            title: SettingsWords.sound,
-            shown: mac.mayHear == true ? SettingsWords.soundOn : SettingsWords.soundOff,
-            symbol: SettingsRowSymbols.sound,
-            label: SettingsWords.letHear(shown),
-            isOn: mac.mayHear == true,
-            row: mac.rowID
-          ),
-          unlock: mac.mayControl
-            ? RememberedMac.Switch(
-              title: SettingsWords.unlock,
-              shown: mac.mayUnlock ? SettingsWords.unlockOn : SettingsWords.unlockOff,
-              symbol: SettingsRowSymbols.unlock,
-              label: SettingsWords.letUnlock(shown),
-              isOn: mac.mayUnlock,
-              row: mac.rowID
-            )
-            : nil
-        )
-      }
-    let opened = macs.compactMap { mac in
-      mac.address.map { address in
-        RememberedMacPresenter.opened(
-          mac,
-          id: mac.openedRowID,
-          forgets: mac.rowID,
-          detail: address,
-          looks: looks
-        ) { shown in
-          (MacWords.forgetQuestion(shown), SettingsWords.forgetOpenedDetail)
-        }
-      }
-    }
-    let found = others.map { mac in
-      let look = looks.look(of: mac)
-      return RememberedMac(
-        id: mac.id,
-        name: look.shownName(own: mac.name),
-        detail: SettingsWords.otherSharing,
-        symbol: look.shownIcon(own: mac.name)
-          .symbol
-      )
-    }
-    return MacsPageState(
-      allowed: MacListState(
-        title: SettingsWords.rememberedTitle,
-        macs: allowed,
-        empty: SettingsWords.noRemembered,
-        footnote: SettingsWords.rememberedFootnote
-      ),
-      opened: MacListState(
-        title: SettingsWords.openedTitle,
-        macs: opened,
-        empty: SettingsWords.noOpened,
-        footnote: SettingsWords.openedFootnote
-      ),
-      others: MacListState(title: SettingsWords.othersTitle, macs: found, empty: SettingsWords.noOthers, footnote: nil),
-      forget: MacWords.forget
-    )
   }
 
   private static func picturePage(_ preferences: PreferenceValues) -> PicturePageState {

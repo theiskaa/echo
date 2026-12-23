@@ -3,7 +3,7 @@
 public enum SettingsSection: String, Sendable, Identifiable {
   /// Sharing this Mac, its name and icon, Open at Login and the permissions.
   case sharing
-  /// The Macs allowed to open this one, those it opens, and the others found.
+  /// The paired Macs, and what each may do here.
   case macs
   /// How the other Mac's picture shows.
   case picture
