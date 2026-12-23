@@ -10,6 +10,12 @@ extension IntroductionRoom {
     }
   }
 
+  /// Where the step marks start, near the window's foot; nil where there is no room for them, as in a window lower
+  /// than the Mac's box, and on iOS, whose pages have none.
+  var steps: CGFloat? {
+    rules.pick(mac: isLow ? nil : size.height - IntroductionLayout.stepsFoot, mobile: nil)
+  }
+
   /// The lowest a page's first words may start as they give way to what is under them: under the window's buttons, or
   /// under Back.
   func top(hasBack: Bool) -> CGFloat {

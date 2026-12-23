@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One page of the introduction, whatever is in its middle, on every device: Echo's mark, the title and the line
-/// under it, the middle it is given, a note or a problem, the buttons at the foot, and Back. Every part
-/// stands at one height on every page. The mark, the buttons and Back stay from page to page, and only
+/// under it, the middle it is given, a note or a problem, the buttons at the foot, Back, and the step marks. Every part
+/// stands at one height on every page. The mark, the buttons, Back and the step marks stay from page to page, and only
 /// what they say fades; the title, the line and the middle slide (``IntroductionSlide``). Within a page words fade in
 /// their place, and what is under something that grows makes room with it. What doesn't fit scrolls in the middle, and
 /// in the largest text the words with it, over a foot that stays unless it would take more than half of the room.
@@ -118,6 +118,10 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         press(\.back?.event)
       }
       .accessibilitySortPriority(Order.back.rawValue)
+    }
+    .overlay(alignment: .top) {
+      marks(in: room)
+        .accessibilitySortPriority(Order.steps.rawValue)
     }
     .animation(move, value: frame)
   }
@@ -258,6 +262,14 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     .accessibilitySortPriority(Order.foot.rawValue)
   }
 
+  @ViewBuilder private func marks(in room: IntroductionRoom) -> some View {
+    if let steps = frame.steps, let top = room.steps {
+      IntroductionStepMarks(steps: steps)
+        .padding(.top, top)
+        .transition(Motion.introductionSwap)
+    }
+  }
+
   private func middle(of room: IntroductionRoom, showsPicture: Bool) -> IntroductionMiddle {
     room.middle(inHalves: inHalves, showsPicture: showsPicture).room
   }
@@ -313,6 +325,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
 
   // In what order VoiceOver reads the page, the last first.
   private enum Order: Double {
+    case steps
     case back
     case foot
     case middle

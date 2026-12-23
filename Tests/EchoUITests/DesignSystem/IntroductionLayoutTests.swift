@@ -196,14 +196,15 @@ struct IntroductionLayoutTests {
         #expect(places.middle.minX == x + 280 && places.middle.width == 560)
         #expect(Self.isClose(places.foot.minY, y + 572))
         #expect(Self.isClose(Self.back(in: room), x + 280, y + 575, 40, 40))
+        #expect(room.steps == size.height - 34)
       }
     }
 
-    @Test("a window lower than the Mac's box has no small mark, its title higher, and its welcome as one group")
+    @Test("a window lower than the Mac's box has no small mark and no step marks, and its welcome as one group")
     func macLow() throws {
       let room = IntroductionRoom(size: CGSize(width: 860, height: 608), rules: .mac)
       let page = room.places(for: Self.parts(in: room, middle: 200))
-      #expect(page.mark == nil)
+      #expect(page.mark == nil && room.steps == nil)
       #expect(Self.isClose(page.title.minY, 40))
       #expect(Self.isClose(page.middle.minY, 132))
       #expect(Self.isClose(page.foot.maxY, 596))
@@ -241,6 +242,7 @@ struct IntroductionLayoutTests {
     #expect(Self.isClose(page.middle.width, row[7]))
     #expect(Self.isClose(page.foot.width, row[8]))
     #expect(Self.isClose(page.foot.maxY, row[1] - row[9]))
+    #expect(room.steps == nil)
   }
 
   @Test("a room taller than those drawn has everything but Back and the foot lower by 0.4 of what it has more")

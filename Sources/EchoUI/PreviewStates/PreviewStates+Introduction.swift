@@ -28,7 +28,8 @@
       line: "You can change this later in Settings.",
       main: IntroductionButton(title: "Continue", event: .introduction(.next), isProminent: true, takesReturn: true),
       back: introductionBack,
-      escape: .introduction(.back)
+      escape: .introduction(.back),
+      steps: introductionSteps(at: 1)
     )
 
     /// The same with a note under its cards, and a main button that isn't the thing to do.
@@ -38,6 +39,7 @@
       $0.line = "The system asks you to turn these on yourself. Echo waits here."
       $0.note = "While it is locked, only devices you let unlock it can use it. While it's asleep, none can."
       $0.main = IntroductionButton(title: "Not Now", event: .introduction(.next))
+      $0.steps = introductionSteps(at: 2)
     }
 
     /// Looking for a Mac, with nothing to press but the two ways round it.
@@ -80,6 +82,11 @@
         back: message.code == nil ? nil : introductionBack,
         escape: .viewer(message.escape ?? .leave)
       )
+    }
+
+    /// The marks at the foot of a page, of three.
+    static func introductionSteps(at present: Int) -> IntroductionSteps {
+      IntroductionSteps(present: present, count: 3, spoken: "Step \(present) of 3")
     }
 
     /// The room a page's middle has on a phone.

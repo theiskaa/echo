@@ -1,5 +1,5 @@
 /// What every page of the introduction has, whatever is in its middle: Echo's mark, the title and the line under it,
-/// a small note, the buttons at its foot, and the way back.
+/// a small note, the buttons at its foot, the way back, and which step it is.
 public struct IntroductionFrameState: Equatable, Sendable {
   /// Where Echo's mark stands. It moves there from where it was.
   public enum Mark: Equatable, Sendable {
@@ -29,6 +29,8 @@ public struct IntroductionFrameState: Equatable, Sendable {
   public var back: IntroductionButton?
   /// What Esc sends; nil when Esc does nothing.
   public var escape: MainEvent?
+  /// Which step it is, of how many; nil for a page that is none.
+  public var steps: IntroductionSteps?
 
   /// Creates the frame.
   public init(
@@ -40,7 +42,8 @@ public struct IntroductionFrameState: Equatable, Sendable {
     main: IntroductionButton? = nil,
     quiet: IntroductionButton? = nil,
     back: IntroductionButton? = nil,
-    escape: MainEvent? = nil
+    escape: MainEvent? = nil,
+    steps: IntroductionSteps? = nil
   ) {
     self.step = step
     self.mark = mark
@@ -51,5 +54,6 @@ public struct IntroductionFrameState: Equatable, Sendable {
     self.quiet = quiet
     self.back = back
     self.escape = escape
+    self.steps = steps
   }
 }

@@ -13,4 +13,6 @@ extension Colors {
   static let introductionBack = Platform.pick(mac: fill, mobile: introductionCard)
   /// Under the tick on the tile of what is done.
   static let introductionDone = live.opacity(0.16)
+  /// A step's mark at the page's foot, but for the present one's.
+  static let introductionStep = tertiaryLabel
 }
