@@ -53,7 +53,15 @@ struct KeyRowDimmedTouchTests {
   ) -> some View {
     switch place {
     case .underPicture: KeyRow(state: state, send: send)
-    case .rail: KeyRail(state: state, side: .leading, panelWidth: Self.size.width, arrowsHeld: false, send: send)
+    case .rail:
+      KeyRail(
+        state: state,
+        side: .leading,
+        panelWidth: Self.size.width,
+        filesTop: Self.size.height,
+        arrowsHeld: false,
+        send: send
+      )
     case .tools: RailTools(state: state, arrowsHeld: false, send: send)
     }
   }

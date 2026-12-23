@@ -287,6 +287,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             side: stand.side,
             width: stand.rail.width,
             panelWidth: stand.picture.width * RailLayout.panelShare,
+            filesTop: stand.filesTop(display: state.picture?.shape, rests: restsAtFit, key: scaledKey),
             send: send
           )
           .coordinateSpace(KeyRowLayout.room)

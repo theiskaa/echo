@@ -6,10 +6,11 @@ import SwiftUI
 /// key's height across, and presses as on the row (``KeyRowKeyFace``), except in lines that scroll, where a key's
 /// press waits for the lift or the hold (``KeyRowTouch``), so a finger that scrolls them presses nothing. More, on the
 /// tools' rail (``RailTools``), swaps the middle's keys for the shortcut keys in their cells, and back; lines that
-/// scroll keep each page's place, and only lines with a key of the page showing are scrolled to. The row's tip grows
-/// from beside the card over the picture's near side, its foot on the card's; the panel of the Mac's commands opens
-/// there instead while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the rail's own room. While
-/// a finger holds the joystick the keys dim; while input doesn't go to the Mac they and the tip are dimmed and take no
+/// scroll keep each page's place, and only lines with a key of the page showing are scrolled to. The row's tip stands
+/// beside the card over the picture's near side, clear of the files card's place at the picture's foot
+/// (``RailLayout/tipRaise(card:files:)``); the panel of the Mac's commands opens there instead while ⌘ is held
+/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room. While a
+/// finger holds the joystick the keys dim; while input doesn't go to the Mac they and the tip are dimmed and take no
 /// touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
@@ -17,6 +18,8 @@ struct KeyRail: View {
   let side: StageStand.Side
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
+  /// How far down the rails' room the files card's place at the picture's foot begins, which the tip ends over.
+  let filesTop: CGFloat
   /// Whether a finger holds the arrows' joystick, on the tools' rail.
   let arrowsHeld: Bool
   let send: (KeyRowEvent) -> Void
@@ -34,7 +37,7 @@ struct KeyRail: View {
   var body: some View {
     // The room the rail offers its keys, which their lines share.
     GeometryReader { room in
-      card(fit(height: room.size.height))
+      card(fit(height: room.size.height), top: room.frame(in: KeyRowLayout.room).minY)
     }
     .coordinateSpace(KeyRowLayout.rowSpace)
     .disabled(!state.isEnabled)
@@ -46,8 +49,8 @@ struct KeyRail: View {
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
   }
 
-  // The card, its lines as `fit` stands them.
-  private func card(_ fit: RailLines) -> some View {
+  // The card, its lines as `fit` stands them, from `top` down the rails' room.
+  private func card(_ fit: RailLines, top: CGFloat) -> some View {
     VStack(spacing: .zero) {
       if let shown = fit.shown {
         ScrollView(.vertical) {
@@ -81,7 +84,7 @@ struct KeyRail: View {
       cardFoot = foot
     }
     .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) {
-      beside
+      beside(foot: top + height(fit))
         .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -110,8 +113,9 @@ struct KeyRail: View {
   }
 
   // The panel of the Mac's commands while it is open, else the row's tip while there is one: beside the card, toward
-  // the picture, its foot on the card's.
-  @ViewBuilder private var beside: some View {
+  // the picture, the panel's foot on the card's, which is `foot` down the rails' room, and the tip's over the files
+  // card's place.
+  private func beside(foot: CGFloat) -> some View {
     Group {
       if let panel = state.panel {
         CommandPanelView(
@@ -124,9 +128,15 @@ struct KeyRail: View {
         .fixedSize()
         .transition(panelMotion)
       } else if let tip = state.tip {
-        NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
-          .frame(width: panelWidth / 2)
-          .transition(AnyTransition(OpacityTransition()))
+        VStack(spacing: .zero) {
+          NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
+            .layoutPriority(1)
+          // Gives way where the tip would rise past the rails' top.
+          Spacer(minLength: .zero)
+            .frame(maxHeight: RailLayout.tipRaise(card: foot, files: filesTop))
+        }
+        .frame(width: panelWidth / 2, height: foot, alignment: .bottom)
+        .transition(AnyTransition(OpacityTransition()))
       }
     }
     .alignmentGuide(side == .leading ? .trailing : .leading) { place in
@@ -169,6 +179,11 @@ struct KeyRail: View {
     KeyRowFit.rail(height: height, key: scaled, lines: cells.keys.count)
   }
 
+  // How tall the card stands with its lines so.
+  private func height(_ fit: RailLines) -> CGFloat {
+    fit.line * CGFloat(fit.shown ?? cells.keys.count) + KeyRowLayout.padding * 2
+  }
+
   // A key's cell across at the person's text size.
   private var square: CGFloat {
     KeyRowFit.key(scaled)
@@ -193,8 +208,15 @@ struct KeyRail: View {
     LightAndDark {
       HStack(alignment: .top, spacing: Spacing.l) {
         ForEach(PreviewStates.railRows.indices, id: \.self) { index in
-          KeyRail(state: PreviewStates.railRows[index], side: side, panelWidth: 600, arrowsHeld: false) { _ in }
-            .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 360)
+          KeyRail(
+            state: PreviewStates.railRows[index],
+            side: side,
+            panelWidth: 600,
+            filesTop: 300,
+            arrowsHeld: false
+          ) { _ in }
+          .coordinateSpace(KeyRowLayout.room)
+          .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 360)
         }
       }
       .sampleOver(PreviewStates.wallpaper)

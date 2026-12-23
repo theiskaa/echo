@@ -110,6 +110,16 @@ struct StageStandTests {
     }
   }
 
+  @Test("the files card's place, which the keys' tip keeps clear of, is at the foot of the picture as it shows")
+  func filesTop() throws {
+    let stand = try #require(stand(Self.sideways, Self.sidewaysInsets))
+    let wide = CGSize(width: 3440, height: 1440)
+    let foot = PictureFit.frame(display: wide, in: stand.picture.size, top: true).maxY
+    let place = CornerCardLayout.inset + CornerCardLayout.padRoom + RailLayout.inset
+    #expect(stand.filesTop(display: wide, rests: true, key: key) == foot - place)
+    #expect(stand.filesTop(display: wide, rests: false, key: key) == Self.sideways.height - place)
+  }
+
   @Test("a page as yet unmeasured keeps the bar and the row")
   func unmeasured() {
     #expect(stand(.zero, EdgeInsets()) == nil)

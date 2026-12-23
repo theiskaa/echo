@@ -25,6 +25,18 @@ enum RailLayout {
   /// each large instead.
   static let largestText = DynamicTypeSize.xxxLarge
 
+  /// How far over the foot of the keys' card the tip about them ends, beside the card over the picture's near side:
+  /// clear of the files card's place at the picture's foot, whether or not one shows, so a tip about pasting a file
+  /// never covers how far it is, nor moves for it; none where the card itself ends over that place.
+  ///
+  /// - Parameters:
+  ///   - card: How far down the rails' room the keys' card ends.
+  ///   - files: How far down it the files card's place begins (``StageStand/filesTop(display:rests:key:)``).
+  /// - Returns: The distance.
+  static func tipRaise(card: CGFloat, files: CGFloat) -> CGFloat {
+    max(.zero, card - files)
+  }
+
   /// A rail's width at the person's text size: a key's cell and its card's padding. Two of them and their gaps take
   /// 112 pt of a page at the default text size, 4 pt more than the one rail of two columns they took the place of, so
   /// on a phone 874 pt wide a MacBook's picture, which the page's height bounds there, stands as large between them as

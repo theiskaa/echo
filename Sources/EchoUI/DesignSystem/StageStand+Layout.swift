@@ -42,6 +42,19 @@ extension StageStand {
       : StageStand(side: .leading, rail: leading, tools: trailing, picture: picture)
   }
 
+  /// How far down the rails' room the files card's place at the picture's foot begins, the gap over it included.
+  ///
+  /// - Parameters:
+  ///   - display: The display's size, in any unit: only its shape counts; nil before it is known.
+  ///   - rests: Whether the picture rests at Fit, at its room's top, rather than over the whole of it.
+  ///   - key: A key's height at the text's size, which the card's height goes by.
+  /// - Returns: The distance.
+  func filesTop(display: CGSize?, rests: Bool, key: CGFloat) -> CGFloat {
+    let shown = PictureFit.frame(display: rests ? display ?? .zero : .zero, in: picture.size, top: true)
+    let card = CornerCardLayout.padRoom * key / KeyRowLayout.key
+    return shown.maxY - CornerCardLayout.inset - card - rails.minY
+  }
+
   // The area a Mac of the usual shape has at Fit in a room.
   private static func area(in room: CGSize) -> CGFloat {
     let fitted = PictureFit.frame(display: RailLayout.usualDisplay, in: room)

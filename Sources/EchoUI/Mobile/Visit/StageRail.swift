@@ -26,6 +26,8 @@ struct StageRail: View {
   let width: CGFloat
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
+  /// How far down the rails the files card's place at the picture's foot begins, which the keys' tip ends over.
+  let filesTop: CGFloat
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // Whether a finger holds the arrows' joystick, as it says.
@@ -62,8 +64,10 @@ struct StageRail: View {
         watchingFoot(watching)
       } else if let keys {
         // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
-        KeyRail(state: keys, side: side, panelWidth: panelWidth, arrowsHeld: arrowsHeld) { send(.keys($0)) }
-          .transition(entrance)
+        KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop, arrowsHeld: arrowsHeld) {
+          send(.keys($0))
+        }
+        .transition(entrance)
       }
     }
     .frame(width: width)
@@ -202,7 +206,8 @@ struct StageRail: View {
               watching: watches ? PreviewStates.watchingBar : nil,
               side: side,
               width: RailLayout.width(key: KeyRowLayout.key),
-              panelWidth: 600
+              panelWidth: 600,
+              filesTop: 310
             ) { _ in }
             .coordinateSpace(KeyRowLayout.room)
             .frame(width: 750, height: 390)
