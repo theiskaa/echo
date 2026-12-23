@@ -50,7 +50,8 @@ struct KeyRowFitTests {
     let keys = KeyRowLayout.key + CGFloat(11) * KeyRowLayout.cellLeast
     let least = keys + KeyRowLayout.padding * 6 + KeyRowLayout.cardGap * 2
     #expect(least == 431)
-    #expect(layout(least, hardware: false).span(in: least) == least)
+    let row = layout(least, hardware: false)
+    #expect(row.span(in: least) == least)
   }
 
   @Test("the middle takes room for its longer page, the eight shortcut keys, and More stands fixed at its end")

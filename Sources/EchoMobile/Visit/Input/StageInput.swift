@@ -418,7 +418,8 @@ final class StageInput {
       return false
     }
     // Over a paused picture a key with ⌘ goes nowhere: passed on, ⌘[ would leave the Mac's page.
-    return controlling || !keysAreTheirs || !ModifierKeys.modifiers(press.flags).contains(.command)
+    let modifiers = ModifierKeys.modifiers(press.flags)
+    return controlling || !keysAreTheirs || !modifiers.contains(.command)
   }
 
   /// A key came up on a view taking the keys, or its press was cancelled.
