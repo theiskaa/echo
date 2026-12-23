@@ -130,28 +130,21 @@ extension MainMenuTests {
     #expect(!applies(look))
   }
 
-  @Test("⌘N, ⌘O and ⌘R held down run once, each repeat answered even while greyed, and ⌘- held goes on zooming out")
+  @Test("⌘N, ⌘O and ⌘R held down run once, and ⌘- held goes on zooming out")
   func heldKeys() async throws {
     var ran = 0
-    var applies = false
     var actions = bound(try await home())
     (actions.addMac, actions.open, actions.lookAgain) = ({ ran += 1 }, { ran += 1 }, { ran += 1 })
-    actions.addMacApplies = { applies }
-    actions.openApplies = { applies }
-    actions.lookAgainApplies = { applies }
+    actions.addMacApplies = { true }
+    actions.openApplies = { true }
+    actions.lookAgainApplies = { true }
     actions.zoom = { _ in ran += 1 }
     var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
     viewer.scales = true
     viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
     actions.viewer = { viewer }
     let menu = MainMenu.make(actions)
-    let keys = [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)]
-    // Greyed first: a menu asks its items whether they apply once, then not again before the next event.
-    for (key, code) in keys {
-      #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
-    }
-    applies = true
-    for (key, code) in keys {
+    for (key, code) in [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)] {
       ran = 0
       #expect(menu.performKeyEquivalent(with: try NSEvent.command(key, shift: false, code: code)))
       #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
@@ -160,6 +153,21 @@ extension MainMenuTests {
     ran = 0
     #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(27, "-", flags: .command, isARepeat: true)))
     #expect(ran == 1)
+  }
+
+  @Test("a greyed item still answers the repeats of a key that runs it once, as one no item answers beeps")
+  func heldWhileGreyed() {
+    // Asked outright: for a key made up in a test AppKit says the greyed item answered, and beeps.
+    for isRepeat in [false, true] {
+      let item = MenuAction.item(
+        "",
+        chord: nil,
+        isRepeat: { isRepeat },
+        look: { MenuAction.Look(enabled: false) },
+        action: {}
+      )
+      #expect(applies(item) == isRepeat)
+    }
   }
 
   private static let studio = PairedMac(
