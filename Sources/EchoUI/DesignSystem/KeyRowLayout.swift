@@ -153,6 +153,10 @@ public enum KeyRowLayout {
   /// How far a key's place in a part reaches past its tile in Customize Keys, all round: half the gap, so the places
   /// of two keys side by side meet and a key let go between them lands on one.
   static let editorReach = editorGap / 2
+  /// How far off the screen's pixels a key stands in Customize Keys, far too little to see. iOS 27 begins to fade the
+  /// shadow of a key let go half way to its place, which it rounds to whole pixels: let go right where it was lifted
+  /// from, with no way to go, a key kept its shadow to the end and lost it in one frame.
+  static let editorNudge: CGFloat = 0.001
   /// The ring round a tile or an empty place in Customize Keys while a dragged key is over it.
   static let editorRing: CGFloat = 2
   /// How tall a key stands in a shortcut's form, at the standard text size: a finger's room, as the modifiers are
