@@ -72,6 +72,43 @@ struct StageInputTouchTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("while the lesson is practised a mouse's pointer moves, clicks and drags on the Mac, and passes no step")
+  func mouseReachesTheMac() throws {
+    let (input, sent) = lesson()
+    clock.advance(by: TrackpadLesson.seen)
+    let dragged = CGPoint(x: 800, y: 400)
+    input.move(to: landed, in: picture)
+    input.press(Click.primary, at: landed, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    input.move(to: dragged, in: picture)
+    input.release(Click.primary, at: dragged, in: picture)
+    let from = StagePointer.position(landed, in: picture)
+    let to = StagePointer.position(dragged, in: picture)
+    #expect(
+      sent.all == [
+        try move(from.x, from.y), try move(from.x, from.y), try click(down: true, count: 1, from.x, from.y),
+        .pointer(try #require(Pointer(x: to.x, y: to.y, buttons: .left))), try click(down: false, count: 1, to.x, to.y),
+      ]
+    )
+    #expect(input.lastClick == CGPoint(x: 0.1, y: 0.2))
+    #expect(input.lesson?.step == .move)
+  }
+
+  @Test("while the lesson is practised a trackpad's scroll, a wheel and a swipe with the key held reach the Mac")
+  func trackpadReachesTheMac() throws {
+    let (input, sent) = lesson()
+    scroll(input)
+    #expect(sent.all.isEmpty)
+    input.scroll(CGPoint(x: 0, y: -40), phase: .began, at: landed, in: picture)
+    input.scroll(.zero, phase: .ended, at: landed, in: picture)
+    input.wheel(CGPoint(x: 0, y: -12), at: landed, begins: false, in: picture)
+    input.scroll(CGPoint(x: 0, y: -90), phase: .began, at: landed, in: picture, holding: .control)
+    input.scroll(.zero, phase: .ended, at: landed, in: picture)
+    let (x, y) = StagePointer.position(landed, in: picture)
+    let scrolls = [(-40, ScrollPhase.began), (0, .ended), (-12, .none)]
+      .map { InputMessage.scroll(Scroll(dx: 0, dy: Scroll.units($0.0), lines: false, phase: $0.1, momentum: .none)) }
+    #expect(sent.all == [try move(x, y)] + scrolls + [action(.missionControl)])
+  }
+
   @Test("a finger on its way to passing the lesson's step tells no view, and the step passing tells one")
   func lessonTravelTellsNoView() {
     let (input, _) = lesson()
@@ -160,7 +197,7 @@ struct StageInputTouchTests {
     let (input, sent) = lesson()
     input.press(Click.primary, at: landed, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
     let tip = CGPoint(x: 800, y: 400)
-    input.move(to: tip, in: picture)
+    input.move(to: tip, in: picture, by: .touch)
     let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
     input.release(Click.primary, at: tip, in: picture)
     #expect(sent.all.isEmpty)
@@ -174,7 +211,7 @@ struct StageInputTouchTests {
   func practisedPressHeldPastTheEnd() {
     let (input, sent) = lesson()
     input.press(Click.primary, at: landed, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
-    input.move(to: CGPoint(x: 800, y: 400), in: picture)
+    input.move(to: CGPoint(x: 800, y: 400), in: picture, by: .touch)
     input.skipLesson()
     #expect(sent.all.isEmpty)
     input.release(Click.primary, at: landed, in: picture)
@@ -662,7 +699,7 @@ struct StageInputTouchTests {
     input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
   }
 
-  // A tap, then a hold that lets go, then two fingers scrolling, a trackpad's scroll and a wheel's step.
+  // A tap, then a hold that lets go, then two fingers scrolling.
   private func practise(_ input: StageInput) {
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     input.holdPressed(Click.primary, at: landed, in: picture, time: .seconds(1))
@@ -671,9 +708,6 @@ struct StageInputTouchTests {
     input.touchScroll(travel, at: landed, picture: picture, display: picture, phase: .began)
     input.touchScroll(travel, at: landed, picture: picture, display: picture, phase: .changed)
     input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
-    input.scroll(travel, phase: .began, at: landed, in: picture)
-    input.scroll(.zero, phase: .ended, at: landed, in: picture)
-    input.wheel(travel, at: landed, begins: true, in: picture)
   }
 
   // The lesson's step under way is passed as the person would pass it, short of the drag.

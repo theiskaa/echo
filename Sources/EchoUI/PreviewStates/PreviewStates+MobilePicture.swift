@@ -75,7 +75,7 @@
         gesture: gesture,
         line: words.0,
         short: words.1,
-        note: "Just practice: only typing reaches Studio.",
+        note: "Just practice: typing still reaches Studio.",
         skip: "Skip",
         progress: "Step \(gesture.rawValue + 1) of \(PadGesture.allCases.count)"
       )

@@ -256,8 +256,8 @@ final class StageController {
         preferences?.gestureTipShown = true
       }
     }
-    // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
-    // asks for it; it is kept as done only once it ran to its end or was skipped.
+    // The trackpad's lesson begins the first time the trackpad takes fingers on this device, unless the person last used
+    // a key or a click, and again once they ask for it; it is kept as done only once it ran to its end or was skipped.
     let lesson = follow { [weak self] in
       self?.lessonWanted ?? false
     } apply: { [weak self] _ in
@@ -695,9 +695,10 @@ final class StageController {
     pane.input.padIsLive && !preferences.trackpadLessonDone
   }
 
-  // The trackpad's lesson begins, or goes on, where it is wanted, under the note that says it is only practice.
+  // The trackpad's lesson begins, or goes on, where it is wanted, under the note that says it is only practice. It is
+  // for fingers, so by itself none begins while the person last used a keyboard, a trackpad or a mouse.
   private func startLesson() {
-    guard lessonWanted else {
+    guard lessonWanted, pane.input.lessonStep != nil || pane.input.lastInput != .keyOrClick else {
       return
     }
     pane.input.startLesson()

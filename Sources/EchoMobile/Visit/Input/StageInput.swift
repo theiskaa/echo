@@ -833,20 +833,16 @@ final class StageInput {
 
   /// The trackpad's lesson begins at its first step, unless it runs already.
   func startLesson() {
-    guard lesson == nil else {
-      return
+    if lesson == nil {
+      lessonAgain()
     }
-    lesson = TrackpadLesson(at: elapsed())
-    lessonEnded = false
   }
 
-  /// The trackpad's lesson again, from Play the Trackpad Lesson: one under way starts over at its first step; one that
-  /// ended starts as the room is next a trackpad.
+  /// The trackpad's lesson from its first step, from Play the Trackpad Lesson: one under way starts over, and with none
+  /// one begins, whatever the person last used, which shows as the trackpad next takes fingers.
   func lessonAgain() {
-    guard lesson != nil else {
-      return
-    }
     lesson = TrackpadLesson(at: elapsed())
+    lessonEnded = false
   }
 
   /// The rest of the trackpad's lesson is skipped.
@@ -863,8 +859,17 @@ final class StageInput {
     lessonStep != nil && padIsLive
   }
 
-  // A scroll gesture began, or a wheel stepped: whether it is practice, which leaves the keys row as it is to its end,
-  // as the rest of it and its coast are.
+  /// Whether what `input` does now is the lesson's practice, which stays here: a finger's or the Pencil's, never a
+  /// trackpad's or a mouse's, whose pointer always reaches the Mac.
+  ///
+  /// - Parameter input: What does it.
+  /// - Returns: Whether it is practice.
+  func practises(_ input: LastInput) -> Bool {
+    practising && input == .touch
+  }
+
+  // Fingers' scroll began: whether it is practice, which leaves the keys row as it is to its end, as the rest of it
+  // and its coast are.
   func practisesScroll() -> Bool {
     practice.scrollBegan(practising: practising)
     return practising
@@ -928,14 +933,16 @@ final class StageInput {
   /// gesture acts there. A scroll's beginning counts as gone nowhere until it passes all of that, so one held back on
   /// the way never coasts.
   ///
-  /// - Parameter message: The message; nil sends nothing.
+  /// - Parameters:
+  ///   - message: The message; nil sends nothing.
+  ///   - input: What moved, clicked or scrolled; a finger unless said.
   /// - Returns: Whether it landed on the Mac.
   @discardableResult
-  func send(_ message: InputMessage?) -> Bool {
+  func send(_ message: InputMessage?, by input: LastInput = .touch) -> Bool {
     if let message, Self.beginsScroll(message) {
       scrollRefused = true
     }
-    guard controlling, let message, practice.passes(message, practising: practising),
+    guard controlling, let message, practice.passes(message, practising: practises(input)),
       let message = fence.admit(message)
     else {
       return false

@@ -94,7 +94,7 @@ struct MobilePictureStateTests {
       gesture: .move,
       line: "Slide one finger to move the pointer",
       short: "Slide to move",
-      note: "Just practice: only typing reaches Studio.",
+      note: "Just practice: typing still reaches Studio.",
       skip: "Skip",
       progress: "Step 1 of 7"
     )

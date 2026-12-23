@@ -630,6 +630,28 @@ struct StageControllerTests {
     #expect(input.lesson == nil)
   }
 
+  @Test(
+    "the trackpad's lesson begins by itself only for fingers, not after a click, and once asked for after one too",
+    .timeLimit(.minutes(1))
+  )
+  func lessonIsForFingers() async throws {
+    let (stage, _) = try await makeStage()
+    let input = stage.pane.input
+    _ = controlling(stage)
+    let picture = CGSize(width: 100, height: 100)
+    input.press(Click.primary, at: .zero, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    input.release(Click.primary, at: .zero, in: picture)
+    input.touchMode = .trackpad
+    await MainActor.turn()
+    #expect(input.lesson == nil)
+    #expect(!stage.pane.lines.noteShown)
+    input.cover(true)
+    input.lessonAgain()
+    input.cover(false)
+    await untilObserved { stage.pane.lines.noteShown }
+    #expect(input.practising)
+  }
+
   @Test("the picture's facts carry the lesson's step only while the pad practises it, and the room as laid out")
   func pictureFactsLesson() async throws {
     let (stage, _) = try await makeStage()
