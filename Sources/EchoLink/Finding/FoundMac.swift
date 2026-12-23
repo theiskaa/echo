@@ -4,8 +4,9 @@ public struct FoundMac: Equatable, Sendable {
   public var name: String
   /// The address to dial.
   public var address: String
-  /// Whether it is online: as the tailnet says, or always for one found on the local network; nil when nothing says,
-  /// as for one only kept from a list another Mac handed over, which may be long gone.
+  /// Whether it is online: as the tailnet says, or always for one found on the local network, until a visit finds
+  /// nobody there; nil when nothing says, as from then on, and for one only kept from a list another Mac handed over,
+  /// which may be long gone.
   public var online: Bool?
 
   /// Creates a found Mac.
