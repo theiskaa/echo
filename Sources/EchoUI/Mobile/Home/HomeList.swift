@@ -33,6 +33,7 @@ struct HomeList<Live: View>: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.verticalSizeClass) private var verticalSizeClass
+  @Environment(\.splashLandings) private var landings
   // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
   @ScaledMetric(relativeTo: .body) private var waitsWidth = HomeLayout.waitsWidth
@@ -285,7 +286,7 @@ struct HomeList<Live: View>: View {
 
   // Echo's mark and name in the bar, standing in as far as the list's column does, so the two line up in any room.
   private var lockup: some View {
-    HomeLockup(name: home.title)
+    HomeLockup(name: home.title, isInSight: inSight, landings: landings)
       .dynamicTypeSize(...HomeLayout.lockupLargest)
       .padding(.leading, HomeLayout.lockupInset(column: columnLeading, place: lockupLeading))
       // As wide as the bar's free room, so the inset moves the lockup and never the place the bar gives it.
