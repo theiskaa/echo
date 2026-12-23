@@ -2,10 +2,13 @@ import EchoWire
 
 /// Tells input that waited out a stall from input sent now. The two Macs' clocks differ, so an arrival's delay (its
 /// arrival here minus its send time there) means something only against the quickest delay seen: input that arrives
-/// more than a second behind that waited somewhere, and the person has moved on, so posting it now would type into
-/// whatever is in front by then. Letting go of a key or a button, or ending a scroll, is always posted, so nothing
-/// stays down. Frame acknowledgements set the quickest delay too: they ride the same lane from the same clock, and a
-/// picture always comes before control, so the first input is already judged.
+/// more than a second behind that waited somewhere, and the person has moved on, so a click or a shortcut posted now
+/// would act on whatever is in front by then. Typing is still posted then, but only where focus here hasn't moved since
+/// it was typed, so it lands where it was meant to. Once any of them was dropped, so is all that was typed or pressed
+/// before it came, late or not, as it was meant to come after, until a click in time says again where it goes. Letting
+/// go of a key or a button, or ending a scroll, is always posted, so nothing stays down. Frame acknowledgements set the
+/// quickest delay too: they ride the same lane from the same clock, and a picture always comes before control, so the
+/// first input is already judged.
 struct InputFreshness {
   // A queue on a bad Wi-Fi link adds a few hundred milliseconds; a stall adds seconds.
   static let late: UInt64 = 1_000_000_000
@@ -19,6 +22,11 @@ struct InputFreshness {
   // run that goes on for longer than `late` is no backlog: the viewer's clock jumped, as it does when its Mac sleeps
   // and wakes, and the run's quickest delay becomes the usual one.
   private var lateRun: (since: UInt64, last: UInt64, quickest: UInt64)?
+  // When a click, a shortcut or typing last came too late to be posted, since the last click in time: what was typed or
+  // pressed before then was meant to come after it.
+  private var lost: UInt64?
+  // The modifiers held here, by the last key posted, with which a character typed may be a shortcut.
+  private var held: Modifiers = []
 
   /// Notes a frame acknowledgement, which says how long the lane takes without being posted.
   ///
@@ -29,20 +37,55 @@ struct InputFreshness {
     _ = isLate(delay: arrived &- ack.received, at: arrived)
   }
 
+  /// The viewer let go, so no modifier is held here any more, whether or not its let go is posted.
+  mutating func letGo() {
+    held = []
+  }
+
   /// Whether to post a message that arrived now.
   ///
   /// - Parameters:
   ///   - message: The message.
   ///   - arrived: When it arrived, in nanoseconds of this Mac's host time.
-  /// - Returns: False only for late input that doesn't let go of anything.
-  mutating func admits(_ message: InputMessage, arrived: UInt64) -> Bool {
-    guard let sent = message.sent else {
-      return true
+  ///   - placed: When focus here was last newly placed, in the same time; nil while it isn't followed.
+  /// - Returns: False only for late input that doesn't let go of anything, but for typing where focus hasn't moved
+  ///   since, and for what was typed or pressed before input dropped so came.
+  mutating func admits(_ message: InputMessage, arrived: UInt64, placed: UInt64?) -> Bool {
+    let goes = message.sent.map { goes(message, sent: $0, arrived: arrived, placed: placed) } ?? true
+    if goes, case .key(let key) = message {
+      held = key.modifiers
     }
-    return !isLate(delay: arrived &- sent, at: arrived) || message.releases
+    return goes
   }
 
-  // Delays are compared by their signed difference, which stays right when one wraps around zero.
+  private mutating func goes(_ message: InputMessage, sent: UInt64, arrived: UInt64, placed: UInt64?) -> Bool {
+    let late = isLate(delay: arrived &- sent, at: arrived)
+    guard !message.releases else {
+      return true
+    }
+    switch message {
+    case .click:
+      lost = late ? arrived : nil
+      return !late
+    case .text, .key, .paste, .systemAction:
+      // When it would have come but for the stall.
+      let due = sent &+ (quickest?.delay ?? .zero)
+      let staysPut = !message.mayMoveFocus(holding: held) && placed.map { !Self.isBefore(due, $0) } ?? false
+      guard !late || staysPut else {
+        lost = arrived
+        return false
+      }
+      return lost.map { !Self.isBefore(due, $0) } ?? true
+    default:
+      return !late
+    }
+  }
+
+  // Times and delays are compared by their signed difference, which stays right when one wraps around zero.
+  private static func isBefore(_ time: UInt64, _ other: UInt64) -> Bool {
+    Int64(bitPattern: time &- other) < .zero
+  }
+
   private mutating func isLate(delay: UInt64, at: UInt64) -> Bool {
     guard let quickest else {
       self.quickest = (delay, at)

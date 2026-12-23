@@ -118,6 +118,7 @@ struct FixtureBytesTests {
     "v5/control-stream-started.bin": "eb8c790cd9b970df05f19c0b9fe703870bfe5228e2cbc15b3a58e225a90aa9f7",
     "v5/control-tailnet-macs.bin": "2fef8bb5e31458541ed7b881819d4bb5d03c18f3da10b6bb6c8bb69d5a479674",
     "v5/control-tailnet-wanted.bin": "eb4e8a6314d42941310a2e553f175d421c517e1f5c277b93a815857a4f1a04d8",
+    "v5/control-types-late.bin": "49a0dc068c3f117aefdc842d3d358153f677f04c6dabc9c91b09d452fef27b66",
     "v5/control-viewport.bin": "8091190cecddc6534035eb518ff89de52d1e2fb8e83ce4ef7d1dd3aa87257fde",
     "v5/control-welcome.bin": "e1c419ef61f5d1643f023748b12c63acf38ef353aaa8c4f2d3f88bdeefb51335",
     "v5/datagram-sound-packet.bin": "c911a849eb0ddcf33bba863704200747af5c2726da730bfc38e8dc29411c9dfc",

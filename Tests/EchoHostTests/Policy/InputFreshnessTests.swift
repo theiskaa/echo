@@ -11,10 +11,15 @@ struct InputFreshnessTests {
       .stamped(sent)
   }
 
-  // Which of these arrivals are posted, in order.
-  private static func admitted(_ arrivals: [(InputMessage, arrived: UInt64)]) -> [Bool] {
+  private static func click(sent: UInt64) throws -> InputMessage {
+    InputMessage.click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2)))
+      .stamped(sent)
+  }
+
+  // Which of these arrivals are posted, in order, where focus here was last placed at `placed`.
+  private static func admitted(_ arrivals: [(InputMessage, arrived: UInt64)], placed: UInt64? = nil) -> [Bool] {
     var freshness = InputFreshness()
-    return arrivals.map { freshness.admits($0.0, arrived: $0.arrived) }
+    return arrivals.map { freshness.admits($0.0, arrived: $0.arrived, placed: placed) }
   }
 
   @Test("input arriving with the link's usual delay is posted, whatever the two clocks read")
@@ -39,6 +44,85 @@ struct InputFreshnessTests {
       (try Self.key(sent: after), arrived: after + 20 * Self.millisecond),
     ]
     #expect(Self.admitted(arrivals) == [true, false, true, true])
+  }
+
+  @Test("typing that waited out a stall is posted where focus hasn't moved since it was typed, and nowhere else")
+  func stalledTyping() throws {
+    let after = 5_000 * Self.millisecond
+    let text = InputMessage.text(try #require(TypedText("a")))
+    let arrivals = [
+      (try Self.key(sent: 0), arrived: 20 * Self.millisecond),
+      (text.stamped(100 * Self.millisecond), arrived: after),
+      (try Self.key(sent: 200 * Self.millisecond), arrived: after),
+    ]
+    // The text would have come at 120 ms but for the stall.
+    #expect(Self.admitted(arrivals, placed: 120 * Self.millisecond) == [true, true, true])
+    #expect(Self.admitted(arrivals, placed: 121 * Self.millisecond) == [true, false, false])
+    #expect(Self.admitted(arrivals, placed: nil) == [true, false, false])
+  }
+
+  @Test("once a click or typing came too late, nothing typed before it came is posted, however little it waited")
+  func typingAfterALoss() throws {
+    let after = 1_200 * Self.millisecond
+    let losses = [
+      (try Self.click(sent: 100 * Self.millisecond), placed: UInt64?.some(0)),
+      (try Self.key(sent: 100 * Self.millisecond), placed: nil),
+    ]
+    for (lost, placed) in losses {
+      let arrivals = [
+        (try Self.key(sent: 0), arrived: 20 * Self.millisecond),
+        (lost, arrived: after),
+        (try Self.key(sent: 150 * Self.millisecond), arrived: after),
+        (try Self.key(sent: 900 * Self.millisecond), arrived: after),
+        (try Self.key(sent: after), arrived: after + 20 * Self.millisecond),
+      ]
+      #expect(Self.admitted(arrivals, placed: placed) == [true, false, false, false, true])
+    }
+  }
+
+  @Test("a shortcut made before a click that came too late did isn't posted in its place, nor the typing after it")
+  func shortcutAfterALoss() throws {
+    let after = 1_200 * Self.millisecond
+    let shortcut = InputMessage.key(try #require(Key(code: 9, down: true, modifiers: .command)))
+    let arrivals = [
+      (try Self.key(sent: 0), arrived: 20 * Self.millisecond),
+      (try Self.click(sent: 100 * Self.millisecond), arrived: after),
+      (shortcut.stamped(800 * Self.millisecond), arrived: after),
+      (try Self.key(sent: 900 * Self.millisecond), arrived: after),
+      (shortcut.stamped(after), arrived: after + 20 * Self.millisecond),
+    ]
+    #expect(Self.admitted(arrivals, placed: 0) == [true, false, false, false, true])
+  }
+
+  @Test("a click that came in time after one that didn't says again where typing goes")
+  func clickAfterALoss() throws {
+    let after = 1_200 * Self.millisecond
+    let arrivals = [
+      (try Self.key(sent: 0), arrived: 20 * Self.millisecond),
+      (try Self.click(sent: 100 * Self.millisecond), arrived: after),
+      (try Self.click(sent: 800 * Self.millisecond), arrived: after),
+      (try Self.key(sent: 900 * Self.millisecond), arrived: after),
+    ]
+    #expect(Self.admitted(arrivals, placed: 0) == [true, false, true, true])
+  }
+
+  @Test("a letter typed while ⌘ is held is a shortcut, which is never posted late, until ⌘ comes up")
+  func stalledShortcut() throws {
+    let after = 5_000 * Self.millisecond
+    let command = InputMessage.key(try #require(Key(code: 55, down: true, modifiers: .command)))
+    let commandUp = InputMessage.key(try #require(Key(code: 55, down: false, modifiers: [])))
+    let letter = InputMessage.text(try #require(TypedText("w")))
+    let held = [
+      (command.stamped(0), arrived: 20 * Self.millisecond),
+      (letter.stamped(100 * Self.millisecond), arrived: after),
+    ]
+    #expect(Self.admitted(held, placed: 0) == [true, false])
+    let up = [
+      (command.stamped(0), arrived: 20 * Self.millisecond),
+      (commandUp.stamped(50 * Self.millisecond), arrived: 70 * Self.millisecond),
+      (letter.stamped(100 * Self.millisecond), arrived: after),
+    ]
+    #expect(Self.admitted(up, placed: 0) == [true, true, true])
   }
 
   @Test("a clock that wraps around zero between the two Macs is still judged by the delay")
@@ -81,8 +165,16 @@ struct InputFreshnessTests {
   func firstInputJudged() throws {
     var freshness = InputFreshness()
     freshness.heard(FrameAck(id: 1, received: 0), arrived: 20 * Self.millisecond)
-    let late = freshness.admits(try Self.key(sent: 500 * Self.millisecond), arrived: 10_000 * Self.millisecond)
-    let fresh = freshness.admits(try Self.key(sent: 10_000 * Self.millisecond), arrived: 10_020 * Self.millisecond)
+    let late = freshness.admits(
+      try Self.key(sent: 500 * Self.millisecond),
+      arrived: 10_000 * Self.millisecond,
+      placed: nil
+    )
+    let fresh = freshness.admits(
+      try Self.key(sent: 10_000 * Self.millisecond),
+      arrived: 10_020 * Self.millisecond,
+      placed: nil
+    )
     #expect([late, fresh] == [false, true])
   }
 

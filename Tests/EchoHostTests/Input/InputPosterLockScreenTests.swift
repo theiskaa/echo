@@ -140,14 +140,20 @@ final class InputPosterLockScreenTests {
   }
 
   @Test(
-    "a password cut off as its session ends takes back what it typed while the lock screen stays, and sends no Return"
+    "a password cut off as its session ends or its viewer lets go takes back what it typed while the lock screen stays, and sends no Return",
+    arguments: [false, true]
   )
-  func cutPasswordTakenBack() async throws {
+  func cutPasswordTakenBack(letsGo: Bool) async throws {
     let events = events
     let held = Recorder<InputPoster>()
     let poster = try poster {
       events.record(Self.described($0))
-      if events.all.count == 2 {
+      guard events.all.count == 2 else {
+        return
+      }
+      if letsGo {
+        held.last?.post(.letGo(LetGo()))
+      } else {
         held.last?.cut()
       }
     }

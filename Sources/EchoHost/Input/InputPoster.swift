@@ -29,6 +29,15 @@ actor InputPoster {
     case paste(@Sendable () -> ClipboardFiles?, @Sendable () -> Bool, CheckedContinuation<FileFailure?, Never>)
     case point(UInt16, UInt16, CheckedContinuation<CGPoint?, Never>)
     case settle(CheckedContinuation<Void, Never>)
+
+    // Whether it holds up what is behind it: it may take a while, and it goes only while no let go waits, so what was
+    // typed after it goes no more than it does.
+    var holdsUp: Bool {
+      switch self {
+      case .post(.paste, _), .post(.systemAction, _), .drop, .paste: true
+      default: false
+      }
+    }
   }
 
   private let source: CGEventSource
@@ -133,6 +142,9 @@ actor InputPoster {
   func work() async {
     for await order in queue {
       await run(order)
+      if order.holdsUp {
+        waiting.withLock { $0.heldUp() }
+      }
     }
   }
 
@@ -340,7 +352,7 @@ actor InputPoster {
         // Read just before the press goes, and again before its first drag move, after everything before each, so a
         // drag that came and went meanwhile is never taken for one begun under it; asked again after the read.
         let count = await dragCount()
-        if let ticket, !goes(ticket) {
+        if let ticket, waiting.withLock({ $0.isStale(ticket) }) {
           return
         }
         deliver(message, counted: count, ticket: ticket)
@@ -444,7 +456,7 @@ actor InputPoster {
           return
         }
       }
-      if let ticket, locked || waiting.withLock({ $0.isStale(ticket) }) {
+      if let ticket, locked || waiting.withLock({ $0.isOver(ticket) }) {
         return
       }
       if SystemActions.followsPointer(action) {
@@ -456,11 +468,10 @@ actor InputPoster {
     }
   }
 
-  // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
-  // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
-  // Whether something queued with this ticket still goes: nothing cut it since, and the screen isn't locked.
+  // Whether something queued with this ticket still goes: no let go or cut was queued since, and the screen isn't
+  // locked.
   private nonisolated func goes(_ ticket: WaitingRepeats.Ticket) -> Bool {
-    waiting.withLock { !$0.locked && !$0.isStale(ticket) }
+    waiting.withLock { !$0.locked && !$0.isOver(ticket) }
   }
 
   // Whether what was queued with `ticket` still goes, asked as it is written; always for what has none.
@@ -490,6 +501,8 @@ actor InputPoster {
     send(down)
   }
 
+  // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
+  // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
   private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {
     guard case .key(let key) = message.postedAs else {
       return !waiting.withLock { $0.isStale(ticket) }
@@ -517,7 +530,7 @@ actor InputPoster {
   private func typeAtLockScreen(_ password: String, ticket: WaitingRepeats.Ticket, opening: Int) {
     let mayGo = { [self] in
       let open = door.withLock { $0.open && $0.openings == opening }
-      let stale = waiting.withLock { $0.isStale(ticket) }
+      let stale = waiting.withLock { $0.isOver(ticket) }
       return open && !stale && atLockScreen()
     }
     var typed = 0

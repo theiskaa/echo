@@ -60,6 +60,8 @@ final class FakeHands: Sendable {
   let shape = Mutex((now: PointerShape.arrow, reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
   let following = Mutex<[UInt32?]>([])
+  /// When the focus followed was last newly placed, as the poster's watch would know it at once; nil for none followed.
+  let focusPlaced = Mutex<UInt64?>(nil)
   /// Each look at the focus followed.
   let focusLooks = Mutex<[FocusLook]>([])
   /// Runs as a look at the focus reaches the main actor, before it asks whether it still goes.
@@ -287,6 +289,7 @@ final class FakeHands: Sendable {
       },
       settled: { await Self.waitIfHeld(self.queueHeld) },
       focuses: focuses,
+      focusPlaced: { self.focusPlaced.withLock { $0 } },
       refusals: refusals,
       pressed: { self.press.withLock { $0.held } },
       exits: exits,

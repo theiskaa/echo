@@ -68,6 +68,20 @@ final class InputPosterPlaceTests {
   }
 
   @Test(
+    "a press that came bunched up with the let go after it, as after a stall, goes before it is let go",
+    .enabled(if: hasDisplay)
+  )
+  func bunchedUpWithALetGo() async throws {
+    let poster = try makePoster()
+    // All queued before the first has its turn.
+    poster.show(Self.display, place: 1)
+    poster.post(try Self.press(down: true, at: 1))
+    poster.post(.letGo(LetGo()))
+    try await InputPoster.exercise(poster) { await settle($0) }
+    #expect(events.all == ["down", "up"])
+  }
+
+  @Test(
     "a new size or part of the display shown keeps its place, so input aimed at it still goes",
     .enabled(if: hasDisplay)
   )

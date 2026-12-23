@@ -50,6 +50,32 @@ struct InputMessageTests {
     #expect(PastedText(text, key: try #require(Key(code: 9, down: true, modifiers: .control))) == nil)
   }
 
+  @Test("a press, a shortcut, a paste or a system action may move the focus; typing, a release or a move never")
+  func mayMoveFocus() throws {
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    let text = try #require(ClipboardText("a"))
+    let moving: [InputMessage] = [
+      .click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2))),
+      .key(paste),
+      .key(try #require(Key(code: 9, down: true, modifiers: [.control, .shift]))),
+      .paste(try #require(PastedText(text, key: paste))),
+      .systemAction(SystemActionRequest(.missionControl)),
+    ]
+    #expect(moving.allSatisfy { $0.mayMoveFocus(holding: []) })
+    let typed = InputMessage.text(try #require(TypedText("a")))
+    #expect(typed.mayMoveFocus(holding: .command))
+    let still: [InputMessage] = [
+      .click(try #require(Click(button: 0, down: false, count: 1, x: 1, y: 2))),
+      .key(try #require(Key(code: 9, down: false, modifiers: .command))),
+      .key(try #require(Key(code: 9, down: true, modifiers: [.shift, .option]))),
+      typed,
+      .pointer(try #require(Pointer(x: 1, y: 2, buttons: .left))),
+      .scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none)),
+      .letGo(LetGo()),
+    ]
+    #expect(!still.contains { $0.mayMoveFocus(holding: .shift) })
+  }
+
   @Test("modifiers, buttons or click counts this version doesn't define can't be sent")
   func undefinedOut() {
     #expect(Key(code: 0, down: true, modifiers: Modifiers(rawValue: 64)) == nil)

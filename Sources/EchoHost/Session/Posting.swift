@@ -61,6 +61,9 @@ struct Posting: Sendable {
   var settled: @Sendable () async -> Void = {}
   /// The focus while followed, the newest only, so one that waits is replaced.
   let focuses: AsyncStream<Focus>
+  /// When the focus followed was last newly placed, or began to be followed, in nanoseconds of this Mac's host time,
+  /// read at once, ahead of ``focuses``; nil while none is followed.
+  var focusPlaced: @Sendable () -> UInt64? = { nil }
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
   let refusals: AsyncStream<SystemAction>
