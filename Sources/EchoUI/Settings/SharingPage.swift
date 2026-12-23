@@ -6,6 +6,7 @@ import SwiftUI
 struct SharingPage: View {
   let state: SharingPageState
   let send: (SettingsEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
@@ -37,14 +38,20 @@ struct SharingPage: View {
             .transition(.opacity)
         }
       }
-      .animation(Motion.strong(Motion.crossFade), value: state.shareProblem)
-      .animation(Motion.strong(Motion.crossFade), value: state.openAtLoginProblem)
       FormGroup(title: state.permissionsTitle, look: .card) {
         ForEach(state.permissions) { permission in
           PermissionRow(row: permission, send: send)
         }
       }
     }
+    // On the whole page, so what a problem pushes, the group under its own too, moves with it.
+    .animation(problemMove, value: state.shareProblem)
+    .animation(problemMove, value: state.openAtLoginProblem)
+    .animation(problemMove, value: state.permissions)
+  }
+
+  private var problemMove: Animation {
+    reduceMotion ? Motion.reduced : Motion.strong(Motion.crossFade)
   }
 }
 
