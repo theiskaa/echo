@@ -56,6 +56,8 @@ final class FakeHands: Sendable {
   let atNextLook = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
+  /// How many times what the drag pasteboard names was looked at.
+  let dragLooks = Mutex(0)
   /// The pointer's shape there now, and how many times it was read.
   let shape = Mutex((now: PointerShape.arrow, reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
@@ -268,6 +270,7 @@ final class FakeHands: Sendable {
             return look
           }
           look?()
+          self.dragLooks.withLock { $0 += 1 }
           return self.drag.withLock { $0 }
         }
       ),

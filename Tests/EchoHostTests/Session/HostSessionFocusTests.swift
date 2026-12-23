@@ -261,7 +261,10 @@ struct HostSessionFocusTests {
       try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
       _ = try await SessionFixture.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
       try await viewer.input.send(up.stamped(HostTime.now()))
-      await eventually { hands.posted.withLock { $0.count } == 1 }
+      // The move is posted only once all the click brings is done with, so the click is over before focus is wanted.
+      let move = InputMessage.pointer(try #require(Pointer(x: 0, y: 0, buttons: [])))
+      try await viewer.input.send(move.stamped(HostTime.now()))
+      await eventually { hands.posted.withLock { $0.count } == 2 }
       try await viewer.control.send(.focusWanted(FocusWanted(true)))
       await eventually { hands.following.withLock { $0 } == [1] }
       // The probes and the Accessibility check wait on the clock; the look after the click joins them.

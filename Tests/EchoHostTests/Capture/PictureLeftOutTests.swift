@@ -711,6 +711,7 @@ struct PictureLeftOutTests {
     streams.letThrough(.list)
     deadline?.open()
     #expect(await settled)
+    #expect(streams.filters.last == [8])
     listing?.open()
     await picture.finish()
   }

@@ -145,6 +145,8 @@ extension OffersTests {
       hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
       try await viewer.input.send(.draggedOut(DraggedOut()))
       #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
+      // Of the two exits, only the next one's is looked at.
+      #expect(hands.dragLooks.withLock { $0 } == 1)
     }
   }
 
@@ -176,7 +178,7 @@ extension OffersTests {
       hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
       hands.atNextLook.withLock { $0 = { hands.letGoOfPress() } }
       try await viewer.input.send(.draggedOut(DraggedOut()))
-      await eventually { hands.atNextLook.withLock { $0 == nil } }
+      await eventually { hands.dragLooks.withLock { $0 } == 1 }
       #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
     }
   }
