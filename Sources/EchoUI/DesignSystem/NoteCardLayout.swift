@@ -21,7 +21,9 @@ enum NoteCardLayout {
   static func leastUnder(at size: DynamicTypeSize) -> CGFloat {
     switch size {
     case ...DynamicTypeSize.large: 136
-    case ...DynamicTypeSize.xxxLarge: 183
+    case .xLarge: 143
+    case .xxLarge: 174
+    case .xxxLarge: 183
     default: 222
     }
   }

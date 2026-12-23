@@ -58,6 +58,24 @@ struct GroundCardPlaceTests {
     #expect(place(sideways, keys: keys(in: sideways.width))?.holdsTip(files: false, at: .large) == false)
   }
 
+  @Test("on the smaller iPhones the tip over the files card goes on into the home indicator's room, clear of the edge")
+  func intoTheMargin() throws {
+    // An iPhone 16's room and a 13 mini's, a MacBook Pro's screen in them.
+    for whole in [CGSize(width: 377, height: 705), CGSize(width: 359, height: 674)] {
+      let place = GroundCardPlace.place(
+        in: PictureRoom(whole: whole, row: row),
+        display: CGSize(width: 3024, height: 1964),
+        rests: true,
+        keys: 0...whole.width,
+        at: .large,
+        margin: 34
+      )
+      let under = try #require(place)
+      #expect(under.holdsTip(files: true, at: .large))
+      #expect(under.frame.maxY == whole.height + 34 - GroundCardPlace.edge)
+    }
+  }
+
   @Test("a card taller than the keys' line grows up from its foot, and one under the keys grows down")
   func grows() throws {
     let beside = try #require(place(sideways, keys: keys(in: sideways.width)))

@@ -7,9 +7,14 @@ import SwiftUI
 /// keys never move for it, and no fold runs through it. Under the keys the tip about them stands there too, over the
 /// card, where the ground has the height. Pure.
 struct GroundCardPlace: Equatable {
+  /// The least the cards under the keys keep of the screen's foot, as iOS's own bars there do.
+  static let edge: CGFloat = 20
+
   /// Whether it stands in the keys row's line, as tall as the row, rather than under it.
   var inLine: Bool
-  /// The room it has, in the picture's whole room: in the row's line, as wide as it spreads and as tall as the row.
+  /// The room it has, in the picture's whole room: in the row's line, as wide as it spreads and as tall as the row;
+  /// under it, down to ``edge`` from the screen's foot, a little into the home indicator's room, so the tip and the
+  /// files card both stand there on the smaller iPhones too.
   var frame: CGRect
   /// How far before the frame's trailing edge the picture ends, where the card ends too while its words fit so.
   var short: CGFloat = .zero
@@ -57,6 +62,7 @@ struct GroundCardPlace: Equatable {
   ///   - size: The text's size.
   ///   - key: A key's height at the text's size, which the least room the card takes beside the keys, and its height
   ///     in a row's place of two lines, go by.
+  ///   - margin: How far the room's foot is from the screen's.
   /// - Returns: The place; nil where the ground has no room for the card, or no row's place stands.
   static func place(
     in room: PictureRoom,
@@ -65,7 +71,8 @@ struct GroundCardPlace: Equatable {
     keys: ClosedRange<CGFloat>?,
     fold: ClosedRange<CGFloat>? = nil,
     at size: DynamicTypeSize,
-    key: CGFloat = KeyRowLayout.key
+    key: CGFloat = KeyRowLayout.key,
+    margin: CGFloat = .zero
   ) -> GroundCardPlace? {
     guard let row = room.row else {
       return nil
@@ -90,7 +97,8 @@ struct GroundCardPlace: Equatable {
     }
     let across = keys.map { $0.upperBound - $0.lowerBound } ?? .zero
     let span = centred(min(max(across, CornerCardLayout.width), CornerCardLayout.widthUnder), in: width, fold: fold)
-    let frame = CGRect(x: span.lowerBound, y: under, width: span.upperBound - span.lowerBound, height: left)
+    let down = left + max(.zero, margin - edge)
+    let frame = CGRect(x: span.lowerBound, y: under, width: span.upperBound - span.lowerBound, height: down)
     return GroundCardPlace(inLine: false, frame: frame)
   }
 

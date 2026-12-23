@@ -460,7 +460,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       keys: rowSpan,
       fold: foldDown,
       at: typeSize,
-      key: scaledKey
+      key: scaledKey,
+      margin: cardInsets.bottom
     )
   }
 
