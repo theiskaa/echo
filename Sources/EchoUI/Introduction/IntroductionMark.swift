@@ -3,7 +3,7 @@ import SwiftUI
 /// Echo's one mark for the whole introduction, which goes from page to page and is never swapped for another: it
 /// fills the square it is given (``IntroductionArrangement``), drawn once at its largest and scaled down, as a canvas
 /// drawn anew at every size on its way blurs. While Echo looks for a Mac, or a Mac is asked, three rings go out from
-/// it, one after the other. With Reduce Motion on, the rings stand.
+/// it, one after the other. With Reduce Motion on, the rings stand. The splash's disc may land on its own.
 struct IntroductionMark: View {
   let mark: IntroductionFrameState.Mark
   /// The side of the largest square it is given in this room.
@@ -11,6 +11,7 @@ struct IntroductionMark: View {
   /// How far a ring is from the mark's middle, at the ring's own size.
   let ring: CGFloat
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.splashLandings) private var landings
 
   var body: some View {
     GeometryReader { square in
@@ -19,9 +20,12 @@ struct IntroductionMark: View {
           Rings(radius: ring)
             .transition(.opacity)
         }
-        EchoMark(active: false)
-          .frame(width: largest, height: largest)
-          .scaleEffect(square.size.width / largest)
+        // The offer is inside the scale, so the disc's place is measured as it is drawn.
+        SplashOffer(kind: mark == .hidden ? nil : .label, landings: landings, disc: EchoLayout.disc) { showsDisc in
+          EchoMark(active: false, showsDisc: showsDisc)
+            .frame(width: largest, height: largest)
+        }
+        .scaleEffect(square.size.width / largest)
       }
       .foregroundStyle(Colors.label)
       .position(x: square.size.width / 2, y: square.size.height / 2)
