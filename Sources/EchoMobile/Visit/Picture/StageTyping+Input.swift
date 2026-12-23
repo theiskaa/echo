@@ -63,6 +63,10 @@
       TypingRange(buffer.selection)
     }
 
+    func frame(forDictationResultPlaceholder placeholder: Any) -> CGRect {
+      caretRect(for: endOfDocument)
+    }
+
     func removeDictationResultPlaceholder(_ placeholder: Any, willInsertResult: Bool) {}
 
     var beginningOfDocument: UITextPosition {
