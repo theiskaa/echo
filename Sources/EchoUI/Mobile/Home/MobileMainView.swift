@@ -42,6 +42,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var filesAtTop = false
   // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
   @State private var pageWhole = CGSize.zero
+  // The places the display reserves on that whole page, in its space, as a camera's, which the rails end over.
+  @State private var reserved: [CGRect] = []
   // A key's height at the person's text size, which the rail's width follows.
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaledKey = KeyRowLayout.key
 
@@ -176,6 +178,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .background {
       // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.
       ground
+        .onGeometryChange(for: [CGRect].self) { proxy in
+          proxy.reserved()
+        } action: { places in
+          reserved = places
+        }
         .ignoresSafeArea()
     }
     // The page's whole size: its own and its safe area's, which the bar's room is part of while it shows.
@@ -322,6 +329,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     return StageStand.rail(
       page: pageWhole,
       insets: windowInsets,
+      reserved: reserved,
       key: scaledKey,
       row: KeyRowFit.height(key: scaledKey),
       leftHanded: state.picture?.padPlaces.leftHanded ?? false
