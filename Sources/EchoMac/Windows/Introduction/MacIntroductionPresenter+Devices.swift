@@ -41,6 +41,7 @@ extension MacIntroductionPresenter {
       heading: MainWords.nearbyMacs,
       macs: macs,
       pair: IntroductionWords.pair,
+      paired: MacIntroductionWords.paired,
       notHere: macs.isEmpty ? nil : looks.under,
       look: macs.isEmpty || !looks.goOn ? nil : MainPresenter.lookAgain(window),
       empty: macs.isEmpty ? looks.empty : nil,

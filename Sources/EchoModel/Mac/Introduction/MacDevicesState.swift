@@ -11,6 +11,8 @@ public struct MacDevicesState: Equatable, Sendable {
   public var macs: [MacDeviceState]
   /// "Pair", at the end of a row to pair with.
   public var pair: String
+  /// "Paired", which VoiceOver says after ``joined``.
+  public var paired: String
   /// What to do when the Mac wanted isn't listed, under the rows; nil while there are none.
   public var notHere: String?
   /// Look Again, beside ``notHere``; nil while there are no rows, and where another look can't help.
@@ -31,6 +33,7 @@ public struct MacDevicesState: Equatable, Sendable {
     heading: String,
     macs: [MacDeviceState],
     pair: String,
+    paired: String,
     notHere: String? = nil,
     look: LookAgainState? = nil,
     empty: IntroductionLine? = nil,
@@ -43,6 +46,7 @@ public struct MacDevicesState: Equatable, Sendable {
     self.heading = heading
     self.macs = macs
     self.pair = pair
+    self.paired = paired
     self.notHere = notHere
     self.look = look
     self.empty = empty
