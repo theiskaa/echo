@@ -73,7 +73,7 @@
       "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
       """
       On a keyboard, ⌘/ takes control and gives it back. While you control the Mac, every other key goes to it. The \
-      menu named for the Mac sends the keys this device keeps, like ⌘Q and ⌘H.
+      menu named for the Mac, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q and ⌘H.
       """,
       "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
       "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
