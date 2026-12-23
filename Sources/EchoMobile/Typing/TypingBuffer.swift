@@ -113,9 +113,11 @@ nonisolated struct TypingBuffer: Equatable {
 
   /// Committed text from the keyboard, in place of the selection here, or of the marked text.
   ///
-  /// - Parameter string: The text.
+  /// - Parameters:
+  ///   - string: The text.
+  ///   - pressed: Whether it is a key pressed by hand, which goes as that key even while the person dictates.
   /// - Returns: What goes to the Mac.
-  mutating func insert(_ string: String) -> [Sent] {
+  mutating func insert(_ string: String, pressed: Bool = false) -> [Sent] {
     changedItself = false
     if let marked {
       return commit(replacing: marked, with: string)
@@ -124,7 +126,7 @@ nonisolated struct TypingBuffer: Equatable {
       return typeSecret(string)
     }
     guard keepsHere || waits(string) else {
-      return send(string)
+      return send(string, pressed: pressed)
     }
     put(string, replacing: selectionInHeld)
     return []
@@ -408,11 +410,11 @@ nonisolated struct TypingBuffer: Equatable {
 
   // Committed text goes, and joins the tail: what follows a line break or tab alone, as the Mac's line or field is a
   // new one, and the last characters only. While the person dictates iOS still looks for all of it.
-  private mutating func send(_ string: String) -> [Sent] {
+  private mutating func send(_ string: String, pressed: Bool = false) -> [Sent] {
     guard !string.isEmpty else {
       return []
     }
-    if !secret, dictatesOn {
+    if !secret, !pressed, dictatesOn {
       let before = tail
       return dictate(before + string) { $0.type(string, after: before) }
     }

@@ -177,6 +177,15 @@ struct StageInputDictationTests {
     #expect(try sent.all == [text("Hello word"), .key(KeyCode.delete, true), .key(KeyCode.delete, false), text("ld.")])
   }
 
+  @Test("a letter typed while the person dictates goes with the row's modifier, which it uses up")
+  func letterWithModifier() throws {
+    let (input, sent) = dictating("Hello")
+    input.tapRow(.command)
+    let before = sent.all.count
+    input.type("c")
+    #expect(try sent.all.dropFirst(before) == [text("c"), .key(KeyCode.leftCommand, false)])
+  }
+
   @Test("Line begun in the middle of a sentence takes nothing of it, and all of the next dictation")
   func lineInSentence() throws {
     let (input, sent) = dictating("Hello")

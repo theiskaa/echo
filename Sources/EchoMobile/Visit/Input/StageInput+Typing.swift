@@ -45,7 +45,9 @@ extension StageInput {
       }
       return
     }
-    go { $0.insert(text) }
+    // A character typed with a modifier of the row on is that modifier's key, never a word.
+    let pressed = text.count == 1 && !keys.rowModifiers.isEmpty
+    go { $0.insert(text, pressed: pressed) }
   }
 
   /// Text written into Line's line as it is, line breaks and all, as a paste writes it.

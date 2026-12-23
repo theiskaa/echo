@@ -187,10 +187,11 @@ extension TypingBufferTests {
     return buffer
   }
 
-  @Test("one dictated letter goes as a fix does, so a modifier held for the next key never makes it a shortcut")
-  func dictatedLetter() {
+  @Test("one letter said goes as a fix does, which no key held on the Mac makes a shortcut, and one pressed as typed")
+  func oneLetter() {
     var buffer = dictated("I")
     #expect(buffer.insert("q") == [.fix(deletes: 0, text: "q")])
+    #expect(buffer.insert("q", pressed: true) == [.typed("q")])
   }
 
   @Test("a Return or a Delete by hand goes after the change dictation still owes")
