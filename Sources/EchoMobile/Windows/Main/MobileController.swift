@@ -244,8 +244,13 @@ final class MobileController {
     let wasLetIn = follow { [weak self] in
       self?.visit?.shown?.letIn == true
     } apply: { [weak self] letIn in
-      if letIn {
-        self?.letIn = true
+      guard let self, letIn else {
+        return
+      }
+      self.letIn = true
+      // The Mac typed is added, so the field is empty for the next one.
+      if TypedAddress.address(typed) == visit?.shown?.address {
+        typed = ""
       }
     }
     // The scan sheet, while it waits on the Mac just scanned, follows that Mac's visit, and comes down as the visit

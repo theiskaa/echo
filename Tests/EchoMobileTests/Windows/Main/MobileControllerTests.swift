@@ -532,6 +532,19 @@ struct MobileControllerTests {
     await eventually { controller.state.selected == .mac("Studio.local") }
   }
 
+  @Test("a name typed stays while its Mac is asked, and goes once that Mac lets this iPad in")
+  func typedGoesOnceLetIn() async throws {
+    let (viewer, host, close) = studioPair()
+    defer { close() }
+    let controller = try await studioController(over: viewer)
+    controller.send(.typed("Studio.local"))
+    controller.send(.pairTyped)
+    controller.send(.scan(.otherWays))
+    await untilObserved { controller.state.scan?.page.typed == "Studio.local" }
+    try await host.welcome()
+    await untilObserved { controller.state.scan?.page.typed == "" }
+  }
+
   @Test("a found Mac paired from its row stays chosen as it lets this iPad in")
   func pairedFromRowStaysChosen() async throws {
     let (controller, _, close) = try await pairFound()

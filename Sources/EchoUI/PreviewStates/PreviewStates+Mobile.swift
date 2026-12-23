@@ -45,6 +45,7 @@
         PreviewSample(name: "add-none", state: mobileAdd(addMacNone)),
         PreviewSample(name: "add-local-network-off", state: mobileAdd(addMacLocalNetworkOff)),
         PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
+        PreviewSample(name: "add-typed-wrong", state: mobileAdd(addMacTypedWrong)),
         PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
         PreviewSample(name: "add-scan", state: mobileAdd(addMacScan)),
         PreviewSample(name: "add-scan-denied", state: mobileAdd(addMacScanDenied)),

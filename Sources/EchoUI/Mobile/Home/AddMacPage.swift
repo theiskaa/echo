@@ -1,15 +1,15 @@
 import SwiftUI
 
 /// The page for adding a Mac on iOS: one column down the ground of a page of lists, everything from one leading edge.
-/// Its title, large, then three groups. The Macs found, each on the tile the home draws a Mac on, with Pair, the
-/// page's one blue button, a group for each place they were found that shows only with one. "Somewhere else": the
-/// field for a Mac's Tailscale name, with Pair at its end once what is typed is a name or an address, and under it the
-/// row that opens the camera to scan a Mac's code, or in its place why Echo can't use the camera, with Open Settings
-/// where the person can change that. "Before you pair": what Macs will see this device as, until it first pairs, a row
-/// that opens Settings where its name is typed, and where to get Echo for the Mac, a row that shares the link. Over
-/// them all, that Local Network is off for Echo, with Open Settings, when a look found it so. The page is iOS's own
-/// because pairing starts on it: the Mac's empty page only leads to Setup, and the Macs it finds are rows of its
-/// sidebar.
+/// Its title, large, then three groups. The Macs found, each on the tile the home draws a Mac on, with Pair, the page's
+/// one blue button, a group for each place they were found that shows only with one. "Somewhere else": the field for a
+/// Mac's Tailscale name, with Pair at its end once what is typed is a name or an address, and under it the row that
+/// opens the camera to scan a Mac's code, or in its place why Echo can't use the camera, with Open Settings where the
+/// person can change that; under both, what to type, once what is typed can't be a name or an address. "Before you
+/// pair": what Macs will see this device as, until it first pairs, a row that opens Settings where its name is typed,
+/// and where to get Echo for the Mac, a row that shares the link. Over them all, that Local Network is off for Echo,
+/// with Open Settings, when a look found it so. The page is iOS's own because pairing starts on it: the Mac's empty
+/// page only leads to Setup, and the Macs it finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
   /// Whether it stands in the sheet for adding a Mac: there the sheet's bar has the title and the camera is the way
@@ -50,9 +50,10 @@ struct AddMacPage: View {
     .padding(.bottom, nameOnly ? .zero : Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
     // What the page finds and what keeps it from finding changes in place: the Macs found, Local Network turned off,
-    // the camera's note giving way to the row that scans.
+    // what to type, the camera's note giving way to the row that scans.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.groups)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.localNetwork)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.needsTypeHelp)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.scan)
   }
 
@@ -74,7 +75,7 @@ struct AddMacPage: View {
   // A Mac that wasn't found: by its name or address, typed, with Pair once there is something to pair with, and by
   // its code, scanned. The field alone has no heading: the sheet it stands in says what it is for.
   private var elsewhere: some View {
-    FormGroup(title: nameOnly ? nil : page.elsewhere, look: .sheet, rowsLead: .nothing) {
+    FormGroup(title: nameOnly ? nil : page.elsewhere, footnote: typeHelp, look: .sheet, rowsLead: .nothing) {
       FormRow {
         TextField(page.tailscale, text: Binding(get: { page.typed }, set: { send(.typed($0)) }))
           .rowField()
@@ -97,6 +98,12 @@ struct AddMacPage: View {
         nameFocused = true
       }
     }
+  }
+
+  // What to type, once what is typed can't be a name or an address; under the field alone from the start, as the sheet
+  // it stands in would jump to make room for it, its height changing at once while the keyboard is up.
+  private var typeHelp: String? {
+    nameOnly || page.needsTypeHelp ? page.typeHelp : nil
   }
 
   // Why Echo can't use the camera, with Open Settings where the person can turn it on; or, on the page, the row that

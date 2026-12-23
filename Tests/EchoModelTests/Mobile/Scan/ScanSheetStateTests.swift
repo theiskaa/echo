@@ -15,6 +15,7 @@ struct ScanSheetStateTests {
       tailscale: "",
       typed: "",
       canPairTyped: false,
+      typeHelp: "",
       before: "",
       getEcho: "",
       site: "",

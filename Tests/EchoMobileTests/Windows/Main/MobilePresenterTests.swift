@@ -49,6 +49,7 @@ struct MobilePresenterTests {
     last: LastInput? = nil,
     savingOpen: Bool = false,
     between: Bool = false,
+    typed: String = "",
     scan: ScanFacts = ScanFacts(),
     here: Here = .iPad,
     facts: PageFacts? = nil,
@@ -77,6 +78,7 @@ struct MobilePresenterTests {
         aside: aside,
         editing: editing,
         forgetFailed: forgetFailed,
+        typed: typed,
         scan: scan,
         columns: columns
       ),
@@ -579,6 +581,14 @@ struct MobilePresenterTests {
     #expect(found.map(\.id) == ["Studio.local"])
     #expect(page.groups.first?.macs.first?.canOpen == true)
     #expect(page.pair == MobileWords.pair)
+  }
+
+  @Test("the page for adding a Mac says what to type only once what is typed can't be a name or an address")
+  func typeHelp() throws {
+    let needs = try ["", "studio-", "studio_1"].map { typed in
+      try #require(addPage(state([], chosen: .add, typed: typed).stage)).needsTypeHelp
+    }
+    #expect(needs == [false, false, true])
   }
 
   @Test("a refused Local Network says so with Open Settings")

@@ -33,6 +33,7 @@
         tailscale: "Its Tailscale name",
         typed: "",
         canPairTyped: false,
+        typeHelp: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
         before: "Before you pair",
         getEcho: "Get Echo for your Mac",
         site: "echotail.net",
@@ -75,6 +76,14 @@
       var page = addMacNone
       page.typed = "office.example.ts.net"
       page.canPairTyped = true
+      return page
+    }
+
+    /// The page once what is typed can't be a name or an address, which says what to type.
+    static var addMacTypedWrong: AddMacPageState {
+      var page = addMacScan
+      page.typed = "studio_1"
+      page.needsTypeHelp = true
       return page
     }
 
@@ -131,6 +140,7 @@
         PreviewSample(name: "None on this network", state: addMacNone),
         PreviewSample(name: "Local Network off", state: addMacLocalNetworkOff),
         PreviewSample(name: "A name typed", state: addMacTyped),
+        PreviewSample(name: "No name typed", state: addMacTypedWrong),
         PreviewSample(name: "Only paired Macs found", state: addMacOnlyPaired),
       ]
     }

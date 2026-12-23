@@ -27,6 +27,10 @@ public struct AddMacPageState: Equatable, Sendable {
   public var typed: String
   /// Whether what is typed is a name or an address, so Pair shows at the field's end.
   public var canPairTyped: Bool
+  /// "Type a name like my-macbook-pro or an address like 100.64.0.7.", under the field where it is needed.
+  public var typeHelp: String
+  /// Whether what is typed can't be a name or an address, nor go on to be one, so the page says what to type.
+  public var needsTypeHelp: Bool
   /// "Before you pair", over this device's name and where to get Echo.
   public var before: String
   /// "Get Echo for your Mac", the row that shares ``link``.
@@ -50,6 +54,8 @@ public struct AddMacPageState: Equatable, Sendable {
     tailscale: String,
     typed: String,
     canPairTyped: Bool,
+    typeHelp: String,
+    needsTypeHelp: Bool = false,
     before: String,
     getEcho: String,
     site: String,
@@ -66,6 +72,8 @@ public struct AddMacPageState: Equatable, Sendable {
     self.tailscale = tailscale
     self.typed = typed
     self.canPairTyped = canPairTyped
+    self.typeHelp = typeHelp
+    self.needsTypeHelp = needsTypeHelp
     self.before = before
     self.getEcho = getEcho
     self.site = site

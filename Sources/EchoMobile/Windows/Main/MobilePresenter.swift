@@ -409,8 +409,9 @@ enum MobilePresenter {
 
   // The page for adding a Mac: that Local Network is off for Echo, when a look found it so; the Macs found that this
   // device isn't paired with, under where they were found, a title only while one is; the field for a Mac's Tailscale
-  // name, with Pair once what is typed is a name or an address, and the way to scan where the device can; what Macs
-  // will see this device as, until it first pairs; and where to get Echo for the Mac.
+  // name, with Pair once what is typed is a name or an address, or what to type once it can't be one, and the way to
+  // scan where the device can; what Macs will see this device as, until it first pairs; and where to get Echo for the
+  // Mac.
   private static func addPage(
     _ found: [PanelMac],
     routes: [String: MacRoute],
@@ -431,6 +432,8 @@ enum MobilePresenter {
       tailscale: MobileWords.tailscaleName,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
+      typeHelp: MobileWords.typeHelp,
+      needsTypeHelp: !TypedAddress.isBegun(by: typed),
       before: MobileWords.beforeYouPair,
       getEcho: MobileWords.getEcho,
       site: download?.host() ?? "",
