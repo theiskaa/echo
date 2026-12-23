@@ -88,14 +88,14 @@ final class StageController {
     let clock = seams.clock
     let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
     let clipboard = MobileClipboard(seams.pasteboard, copies: seams.copies, pause: pause)
-    let playsHaptics = seams.playsHaptics
+    let playsHaptics = { [plays = seams.playsHaptics] in plays && preferences.haptics }
     let pane = StagePane(
       clipboard: clipboard,
       choice: { preferences.keyboard },
       clock: clock,
       hardwareKeyboard: seams.hardwareKeyboard(),
       hapticPlayer: seams.haptics,
-      playsHaptics: { playsHaptics && preferences.haptics }
+      playsHaptics: playsHaptics
     )
     self.pane = pane
     self.preferences = preferences
@@ -104,7 +104,7 @@ final class StageController {
     uptime = seams.uptime
     now = seams.now
     elapsed = clock.elapsed()
-    haptics = Haptics(now: elapsed, player: seams.haptics) { playsHaptics }
+    haptics = Haptics(now: elapsed, player: seams.haptics, allowed: playsHaptics)
     self.kind = kind
     // Made before the visit, whose facts read it.
     let saving = VisitSaving(

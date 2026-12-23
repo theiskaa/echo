@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Keyboard in Settings on iOS, one page for every device, in three groups of plain rows, what is used by hand first.
-/// Keys: the way to Customize Keys, when the keys row shows and whether its keys play haptics. Typing: Zoom to Type and
+/// Keys: the way to Customize Keys, when the keys row shows and whether Echo plays haptics. Typing: Zoom to Type and
 /// Line Typing. With a keyboard attached: the control shortcut, which opens its page, the switches for ⌥Tab and ⌥Space
 /// and for ⌘. as Esc, and the key that makes a trackpad's swipe the Mac's. Each switch says what it does in one line.
 struct MobileKeyboardPage: View {

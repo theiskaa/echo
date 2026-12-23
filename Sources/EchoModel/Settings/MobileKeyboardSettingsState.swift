@@ -1,5 +1,5 @@
-/// Keyboard in Settings on iOS: the keys row first, the way to Customize Keys, when the row shows and whether its keys
-/// play haptics; typing, Zoom to Type and Line Typing; and what an attached keyboard does, the control shortcut, which
+/// Keyboard in Settings on iOS: the keys row first, the way to Customize Keys, when the row shows and whether Echo
+/// plays haptics; typing, Zoom to Type and Line Typing; and what an attached keyboard does, the control shortcut, which
 /// has a page of its own, its switches and Trackpad Swipes; with Customize Keys' page itself, and the form for a
 /// shortcut of the person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
@@ -13,7 +13,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var shortcutForm: ShortcutEditorState?
   /// Show Keys: "Always", "When I touch" or "Never".
   public var showKeys: MenuRowState
-  /// The switch for the keys' haptics; nil where the device plays none.
+  /// The switch for Echo's haptics; nil where the device plays none.
   public var haptics: SwitchRowState?
   /// Under the keys row's choices; nil where there is nothing to say.
   public var keysFootnote: String?

@@ -505,18 +505,20 @@ struct StageControllerTests {
     #expect(heard.played == [.light])
   }
 
-  @Test("a Mac that never answers the open is felt once as failed")
-  func unansweredFails() async throws {
+  @Test("a Mac that never answers the open is felt once as failed, and not with Haptics off", arguments: [true, false])
+  func unansweredFails(haptics: Bool) async throws {
     let heard = HapticsHeard()
-    let (stage, _) = try await makeStage(
+    let (stage, preferences) = try await makeStage(
       heard: heard,
       dial: { _, _, _, _, _ throws(LinkError) in
         throw .unreachable("Studio")
       }
     )
+    preferences.haptics = haptics
     connect(stage)
     await eventually { stage.visit.shown?.ended == true }
-    await eventually { heard.played == [.error] }
+    await MainActor.turn()
+    #expect(heard.played == (haptics ? [.error] : []))
   }
 
   @Test(

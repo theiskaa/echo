@@ -143,7 +143,7 @@ final class MobileController {
     clock = seams.clock
     now = seams.now
     haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics] in
-      playsHaptics
+      playsHaptics && preferences.haptics
     }
     scan = ScanController(seams: seams, haptics: haptics)
     recorder = MobileShortcutRecorder(preferences: preferences)

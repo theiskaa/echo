@@ -32,11 +32,11 @@ enum MobileSettingsWords {
   )
   static let haptics = String(
     localized: "Haptics",
-    comment: "Settings › Keyboard: the switch for the keys row's haptics"
+    comment: "Settings › Keyboard: the switch for every haptic Echo plays"
   )
   static let hapticsDetail = String(
-    localized: "A light tap as you press a key",
-    comment: "Settings › Keyboard: under the switch for the keys row's haptics"
+    localized: "A light tap for keys, clicks and gestures",
+    comment: "Settings › Keyboard: under the switch for every haptic Echo plays, what they are for"
   )
   static let zoomToTypeDetail = String(
     localized: "The picture follows where you type",

@@ -12,7 +12,7 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case remaps(Bool)
   /// When the keys row shows: the choice of Show Keys' menu, by its place.
   case showKeys(Int)
-  /// Whether the keys row's keys play haptics.
+  /// Whether Echo plays haptics.
   case haptics(Bool)
   /// Whether the picture zooms in on where the person types as Echo's keyboard comes up: Zoom to Type's switch.
   case zoomToType(Bool)

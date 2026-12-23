@@ -417,6 +417,15 @@ struct MobileControllerScanTests {
     #expect(controller.state.settings != nil || controller.state.gestures != nil)
   }
 
+  @Test("with Haptics off a Mac's code is read unfelt")
+  func readUnfelt() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.haptics(false))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.stage?.visit.shown != nil)
+    #expect(heard.played.isEmpty)
+  }
+
   @Test("a new Mac's code is dialled with its key pinned, pairs by the code, and waits for Allow where it was scanned")
   func pairsByCode() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)

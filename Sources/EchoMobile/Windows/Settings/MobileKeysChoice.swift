@@ -2,8 +2,8 @@ import CoreGraphics
 import EchoFront
 
 /// The keyboard's part of Settings as it stands: the control shortcut, whether it is being recorded and what the last
-/// key typed meanwhile did, whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space, when the keys row shows, whether its keys
-/// play haptics and whether the device plays any, whether the picture zooms to type, whether Live and Line show over
+/// key typed meanwhile did, whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space, when the keys row shows, whether Echo
+/// plays haptics and whether the device plays any, whether the picture zooms to type, whether Live and Line show over
 /// the keyboard, and whether ⌘. goes as Esc; the
 /// keys row as the person arranged it, the width it last laid out at, and a shortcut of theirs while its form is open.
 nonisolated struct MobileKeysChoice: Equatable {
@@ -17,7 +17,7 @@ nonisolated struct MobileKeysChoice: Equatable {
   var showKeys = ShowKeys.automatically
   /// Whether the keys row helps now, so When I touch shows it.
   var rowHelps = false
-  /// Whether the keys row's keys play haptics, where the device plays them.
+  /// Whether Echo plays haptics, where the device plays them.
   var haptics = true
   /// Whether the device plays haptics.
   var playsHaptics = false

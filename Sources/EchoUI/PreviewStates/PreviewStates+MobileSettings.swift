@@ -50,7 +50,7 @@
           editor: keyRowEditor,
           shortcutForm: shortcutEditor,
           showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "When I touch", "Never"], chosen: 1),
-          haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
+          haptics: SwitchRowState(title: "Haptics", detail: "A light tap for keys, clicks and gestures", isOn: true),
           keysFootnote: "Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.",
           typing: "Typing",
           zoomToType: SwitchRowState(title: "Zoom to Type", detail: "The picture follows where you type", isOn: true),
