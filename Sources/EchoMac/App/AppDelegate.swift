@@ -27,11 +27,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let updating = container.updates.prepareToQuit()
     let echo = container.echo
-    // Quitting waits for both sides to end properly, never longer than the limit; then for an update to eject its disk
-    // image, or to give up installing and put the previous Echo back, which is quick, never longer than an install
-    // may wait for the new version to open.
+    // Quitting waits for both sides to end properly, and for macOS to take a change just made to Open at Login, never
+    // longer than the limit; then for an update to eject its disk image, or to give up installing and put the previous
+    // Echo back, which is quick, never longer than an install may wait for the new version to open.
     firstOf(
-      { await echo.prepareToQuit() },
+      { [asking = handler?.loginItem.asking] in
+        await echo.prepareToQuit()
+        await asking?.value
+      },
       orAfter: Self.quitLimit,
       then: {
         firstOf(
@@ -327,8 +330,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     switch launch {
     case .guide:
       if let mark {
-        show(mark.origin)
-        guide?.now.resume(mark)
+        // Unstructured: Settings says whether Echo opens at login, so the guide and its window wait for macOS's first
+        // answer to that, asked a moment ago; runs to its end on its own.
+        Task {
+          await handler?.loginItem.asking?.value
+          show(mark.origin)
+          guide?.now.resume(mark)
+        }
       }
     case .setup:
       setup?.now.show()

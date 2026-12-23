@@ -39,7 +39,7 @@ extension SettingsHandler {
       echo: echo,
       preferences: preferences,
       permissions: permissions,
-      loginItem: LoginItemState(LoginItem(isOn: { false }, set: { _ in false }, waits: { false }, openApproval: {})),
+      loginItem: LoginItemState(LoginItem(status: { (false, false) }, set: { _ in false }, openApproval: {})),
       configuration: configuration,
       guide: Later {
         GuideController(
