@@ -160,6 +160,14 @@ extension ViewerSession {
 
   // A clock reply: the link answers, the clocks are aligned by it, and it sets the transfers' pace.
   private func replied(_ reply: ClockReply) {
+    // A silence long enough to pause the picture may end before a check finds it. It is told as a pause over at once:
+    // the Mac may take what went meanwhile for too late and post none of it, which only a pause tells the person.
+    if let watching, !watching.silent, liveness.pauses(at: elapsed()) {
+      var paused = watching
+      paused.silent = true
+      calls.report(.connected(paused))
+      calls.report(.connected(watching))
+    }
     if let line = liveness.replied(at: elapsed(), arrived: framesArrived.load(ordering: .relaxed)) {
       Log.viewing.notice("\(line, privacy: .public)")
       healthAsks.say(true)

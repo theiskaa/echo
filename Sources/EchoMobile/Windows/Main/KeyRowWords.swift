@@ -154,8 +154,8 @@ nonisolated enum KeyRowWords {
 
   static func passwordCut(_ name: String) -> String {
     String(
-      localized: "Not all you typed reached \(name). Clear the password there and type it again.",
-      comment: "Typing strip: the note when a pause kept some of a password from going; the name is the Mac's"
+      localized: "Some of what you typed may not have reached \(name). Clear the password there and type it again.",
+      comment: "Typing strip: the note when a pause may have kept some of a password from going; the name is the Mac's"
     )
   }
 

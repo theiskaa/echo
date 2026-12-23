@@ -70,6 +70,8 @@ final class StageInput {
       }
       hold.line = newValue
       typingChanged()
+      // iOS would give the line all of a sentence whose beginning went already.
+      dropsDictation = dropsDictation || newValue && buffer.dictated != nil
     }
   }
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
@@ -89,11 +91,11 @@ final class StageInput {
   @ObservationIgnored private var wasInFront = false
   /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
-  // The hardware keys that went down into the line, or into what is typed over a pause, rather than to the Mac, so each
-  // comes up there too.
+  // The hardware keys that went down into the line, or into what else they write here (``writesHere(tab:)``), rather
+  // than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
-  // The hardware keys taken here, as the line's ⌘Return and what is typed over a pause, which neither the system nor
-  // the Mac saw go down.
+  // The hardware keys taken here, as the line's ⌘Return and what is written here with no text input up, which neither
+  // the system nor the Mac saw go down.
   @ObservationIgnored var lineTaken: Set<Int> = []
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
@@ -200,11 +202,14 @@ final class StageInput {
   @ObservationIgnored var focusWanted = false
   /// The turn of the Mac's focus last heard in this session; nil before the first.
   @ObservationIgnored var focusTurn: UInt8?
-  /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
-  /// until that dictation ends.
+  /// Whether words the keyboard's dictation still gives are dropped, as control stopped or Line began while the person
+  /// dictated: until that dictation ends.
   @ObservationIgnored var dropsDictation = false
-  /// Waits for the rest of a change iOS makes to dictated words, or for the dictation's last; nil with none to come.
+  /// Waits for iOS to go on with dictated words that are not final (``DictatedText/wait``); nil with none.
   @ObservationIgnored var dictationSettles: Task<Void, Never>?
+  /// Waits for a dictation's last words once the keyboard is the person's again; nil while iOS listens, and with none
+  /// to come.
+  @ObservationIgnored var dictationEnds: Task<Void, Never>?
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
@@ -336,6 +341,7 @@ final class StageInput {
 
   isolated deinit {
     dictationSettles?.cancel()
+    dictationEnds?.cancel()
   }
 
   /// Follows the input for `owner`, in place of what was following it for that object before.
@@ -379,15 +385,19 @@ final class StageInput {
       insertAndReturn()
       return false
     }
-    if controlReturns, let written = WrittenPress(press, shortcut: choice().shortcut) {
-      return typeOverPause(written, by: press.usage)
+    let written = WrittenPress(press, shortcut: choice().shortcut)
+    if let written, writesHere(tab: written == .text("\t")) {
+      return writeHere(written, by: press.usage)
     }
-    forgetTail()
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
     let code = HIDKeyCodes.code(press.usage)
     let isKey = code.map { !KeyCode.isModifier($0) } ?? false
+    forgetTail(elsewhere: isKey)
     if isKey {
       typedMayMove()
+    }
+    if controlling, !secret, !commands, let written {
+      hold.typed(written.sent, at: elapsed())
     }
     let outcome = keys.began(press)
     // Over a paused picture no key goes to the Mac, so what it would have done isn't known.
@@ -589,7 +599,7 @@ final class StageInput {
     if !controlReturns {
       typingEnds()
     }
-    forgetTail()
+    forgetTail(elsewhere: !controlReturns)
     pointer.letGo()
     forgetPad()
     practice.letGo()
@@ -1047,7 +1057,9 @@ final class StageInput {
     if message.mayMoveFocus(holding: macModifiers) {
       hold.mayMove(at: elapsed())
     } else if case .key(let key) = message, key.down {
-      hold.pressed(key.code, at: elapsed())
+      hold.pressed(key.code, secret: secret, at: elapsed())
+    } else if case .text = message {
+      hold.went(secret: secret, at: elapsed())
     }
     if cut, !hold.passwordCut {
       showTyped()

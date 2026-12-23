@@ -49,8 +49,16 @@ struct TypedAheadTests {
     #expect(ahead.text == "a••")
   }
 
+  @Test("a Delete takes back one mark of a Thai letter, as it does on the Mac, and one dot")
+  func deletesMark() {
+    #expect(typed([.text("ที่")], [.delete]).text == "ที")
+    var ahead = TypedAhead()
+    ahead.add([.text("ที่"), .delete], hidden: true)
+    #expect(ahead.text == "••")
+  }
+
   @Test("what is typed and deleted again leaves nothing to go")
   func nothingLeft() {
-    #expect(typed([.typed("a")], [.delete]).isEmpty)
+    #expect(typed([.typed("a")], [.delete]).sent.isEmpty)
   }
 }

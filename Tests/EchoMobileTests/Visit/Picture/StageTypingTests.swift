@@ -63,6 +63,16 @@
       #expect(typer.responds(to: #selector(UITextInput.removeDictationResultPlaceholder(_:willInsertResult:))))
     }
 
+    @Test("an empty line starts and ends at its caret, so dictation types no space on either side of its words")
+    func emptyLineEndsAtCaret() throws {
+      let typer = typing(.controlling)
+      pane.input.line = true
+      let caret = try #require(typer.selectedTextRange).start
+      for direction in [UITextStorageDirection.backward, .forward] {
+        #expect(typer.tokenizer.isPosition(caret, atBoundary: .paragraph, inDirection: .storage(direction)))
+      }
+    }
+
     @Test("in Line, the keyboard's text is only the line, so a held Delete stops as the line empties")
     func lineHasOnlyTheLine() throws {
       let typer = typing(.controlling)
