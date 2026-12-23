@@ -7,15 +7,13 @@ extension IntroductionLayout {
   /// A card's symbol: over the words of a card with a whole half, and before a row's.
   static let cardTile: CGFloat = 52
   static let rowTile: CGFloat = 32
-  /// Round a choice's symbol and words; between its title and its detail; and the room its tick takes beside its words.
-  static let choiceInset = EdgeInsets(top: 14, leading: 18, bottom: Spacing.l, trailing: 18)
-  static let choiceDetailGap: CGFloat = 3
-  /// The edge of the one chosen, and its tick: filled, or an empty circle.
+  /// Between the two choices.
+  static let choiceGap: CGFloat = 10
+  /// The edge of the one chosen, and the tick at a choice's end: filled, or an empty circle.
   static let choiceEdge: CGFloat = 2
-  static let choiceTick: CGFloat = 18
-  static let choiceTickMark: CGFloat = 9
-  static let choiceTickRing: CGFloat = 1
-  static let choiceTickRoom: CGFloat = choiceTick + Spacing.m
+  static let choiceTick: CGFloat = 22
+  static let choiceTickMark: CGFloat = 11
+  static let choiceTickRing: CGFloat = 1.5
 
   /// A permission's card: its least height, its inset, what a card with a whole half has more over and under its
   /// parts, and what is between them.

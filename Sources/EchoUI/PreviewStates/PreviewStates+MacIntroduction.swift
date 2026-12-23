@@ -114,19 +114,24 @@
     ]
 
     static let macWelcome = MacIntroductionState(
-      frame: variant(introductionWelcome) {
-        $0.line = "See and use your other Macs from this one, and this one from your iPhone, iPad and other Macs."
+      frame: variant(introductionWelcome) { frame in
+        frame.title = "Welcome to Echo"
+        frame.line = "See and use your Macs from wherever you are."
+        frame.quiet?.title = "Not Now"
       }
     )
 
     static let macUse = MacIntroductionState(
-      frame: variant(introductionPage) { $0.title = "How will you use this Mac?" },
+      frame: variant(introductionPage) { frame in
+        frame.title = "How will you use this Mac?"
+        frame.line = "You can change this any time in Settings."
+      },
       body: .uses(
         shares: true,
         isEnabled: true,
         share: IntroductionLine(
           title: "Share this Mac",
-          detail: "Your other devices can see and use it, and it can open your other Macs."
+          detail: "See and use it from your other devices, and open your other Macs from here."
         ),
         see: IntroductionLine(
           title: "Only see other Macs",

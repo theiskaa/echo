@@ -3,26 +3,37 @@ import Foundation
 
 /// The introduction's words that only the Mac says.
 enum MacIntroductionWords {
-  static let welcomeLine = String(
-    localized: "See and use your other Macs from this one, and this one from your iPhone, iPad and other Macs.",
-    comment: "The introduction on the Mac: under Get Started with Echo"
+  static let welcome = String(
+    localized: "Welcome to Echo",
+    comment: "The introduction on the Mac: the first page's title"
   )
+  static let welcomeLine = String(
+    localized: "See and use your Macs from wherever you are.",
+    comment: "The introduction on the Mac: under Welcome to Echo"
+  )
+
+  static func step(_ present: Int, of count: Int) -> String {
+    String(
+      localized: "Step \(present) of \(count)",
+      comment: "The introduction on the Mac: the marks at the window's foot, as VoiceOver reads them"
+    )
+  }
 
   static let useTitle = String(
     localized: "How will you use this Mac?",
     comment: "The introduction on the Mac: the title over two choices, Share this Mac and Only see other Macs"
   )
   static let useLine = String(
-    localized: "You can change this later in Settings.",
+    localized: "You can change this any time in Settings.",
     comment: "The introduction on the Mac: under How will you use this Mac?"
   )
   static let shareDetail = String(
-    localized: "Your other devices can see and use it, and it can open your other Macs.",
+    localized: "See and use it from your other devices, and open your other Macs from here.",
     comment: "The introduction on the Mac: under the choice Share this Mac"
   )
   static let see = String(
     localized: "Only see other Macs",
-    comment: "The introduction on the Mac: the other choice beside Share this Mac"
+    comment: "The introduction on the Mac: the other choice, under Share this Mac"
   )
   static let seeDetail = String(
     localized: "Open them from here. Nothing on this Mac is shared.",
@@ -151,7 +162,7 @@ enum MacIntroductionWords {
 
   static let finish = String(
     localized: "Finish setting up",
-    comment: "The main window's sidebar, after Skip for now: opens the introduction again"
+    comment: "The main window's sidebar, after Not Now on the welcome: opens the introduction again"
   )
   static let notShared = String(
     localized: "This Mac isn't shared yet",

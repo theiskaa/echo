@@ -28,18 +28,43 @@ enum MacIntroductionPresenter {
     return state
   }
 
+  /// Where a page stands among those of a Mac used so, which the marks at the window's foot show.
+  ///
+  /// - Parameters:
+  ///   - step: The page.
+  ///   - shares: Whether this Mac is shared: only then are its permissions a step.
+  /// - Returns: Which step it is; nil for a page that is none, as the welcome.
+  static func steps(at step: IntroductionStep, shares: Bool) -> IntroductionSteps? {
+    let steps: [IntroductionStep] = shares ? [.use, .allow, .add] : [.use, .add]
+    return steps.firstIndex(of: step)
+      .map { place in
+        IntroductionSteps(
+          present: place + 1,
+          count: steps.count,
+          spoken: MacIntroductionWords.step(place + 1, of: steps.count)
+        )
+      }
+  }
+
   private static func page(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
-    switch facts.step {
-    // The last two are iOS's, never among the Mac's pages.
-    case .welcome, .onMac, .find:
-      MacIntroductionState(frame: IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine))
-    case .use:
-      use(facts, in: window)
-    case .allow:
-      allow(facts, in: window)
-    case .add:
-      add(facts, in: window)
-    }
+    var state =
+      switch facts.step {
+      // The last two are iOS's, never among the Mac's pages.
+      case .welcome, .onMac, .find: welcome
+      case .use: use(facts, in: window)
+      case .allow: allow(facts, in: window)
+      case .add: add(facts, in: window)
+      }
+    // The page that asks what this Mac is for goes by what is picked there now.
+    state.frame.steps = steps(at: facts.step, shares: facts.step == .use ? facts.use : facts.shares)
+    return state
+  }
+
+  private static var welcome: MacIntroductionState {
+    var frame = IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine)
+    frame.title = MacIntroductionWords.welcome
+    frame.quiet?.title = IntroductionWords.notNow
+    return MacIntroductionState(frame: frame)
   }
 
   // While an update hands sharing over a choice would be dropped, so neither can be made, and Continue waits.

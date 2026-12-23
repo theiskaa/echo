@@ -45,8 +45,7 @@ struct MacIntroductionView: View {
         isEnabled: isEnabled,
         share: share,
         see: see,
-        question: state.frame.title,
-        middle: middle
+        question: state.frame.title
       ) {
         press(.introduction(.share($0)))
       }
