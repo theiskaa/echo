@@ -13,12 +13,14 @@
 /// What the shared Mac keeps of the connections other Macs make is weighed, by what each part costs about, and past
 /// ``most`` it stops taking new ones and says so: a crowd of connections then ends in a stop the person sees, which
 /// opening Echo again clears, not in the Mac running out of memory. What a viewer keeps of its own links is not
-/// weighed, as only its person makes it: some 65 KB a visit (macOS 26.2, 962 visits over loopback).
+/// weighed, but for ``draining`` while a read it gave up on ends, as only its person makes it: some 65 KB a visit and
+/// 18 KB a look (macOS 26.2, 962 visits and 1,650 looks over loopback).
 package enum EndedConnections {
   // Measured on loopback (27, with keeping forced on, both sides in one process, after the dialing side let go and
   // Network's own caches lapsed): a kept connection with nothing on it costs 15 KB; a stream read to its end costs
   // 85 KB once it carried a few MB, 10 KB when it carried a byte, and 6 KB when the read was cut at its second, as
-  // that ends receiving on it. A panel's probe left 73 KB for a connection and three lanes that carried little.
+  // that ends receiving on it. A look, while it opened three lanes, left 73 KB for a connection and lanes that carried
+  // little.
 
   /// What a kept connection costs: 15 KB measured.
   package static let connection = 16_000
@@ -32,8 +34,9 @@ package enum EndedConnections {
   /// as a stream never read holds, a full receive window, 1.31 MB measured, as a read in flight holds what came for it.
   package static let draining = 1_400_000
   /// How much the shared Mac keeps before it stops taking connections. A visit keeps a connection and three lanes,
-  /// weighed at 286 KB, so two Macs' panels asking a hundred times a day weigh 57 MB a day: this lasts a week of that
-  /// between launches, while a flood stops it after at most some 32,000 connections.
+  /// weighed at 286 KB, and so does each look by an Echo up to 0.3.0: two such Macs' panels asking a hundred times a
+  /// day weigh 57 MB a day, and this lasts a week of that between launches, while a flood stops it after at most some
+  /// 32,000 connections. A look since leaves a connection alone, 16 KB.
   package static let most = 512_000_000
 
   /// Whether what the shared Mac takes, and every stream a viewer opens, is kept for good: below macOS 27 it is, for

@@ -72,7 +72,7 @@ struct SideHoldTests {
     do {
       let stream = Stream()
       gone = stream
-      let hold = SideHold(stream) { _ in settled.add(1, ordering: .relaxed) }
+      let hold = SideHold(stream) { settled.add(1, ordering: .relaxed) }
       released = hold.released
     }
     await released.wait()
@@ -85,7 +85,7 @@ struct SideHoldTests {
     let settled = Atomic(0)
     let (lent, lend) = AsyncStream<Void>.makeStream()
     let (going, go) = AsyncStream<Void>.makeStream()
-    let hold = SideHold(Stream()) { _ in settled.add(1, ordering: .relaxed) }
+    let hold = SideHold(Stream()) { settled.add(1, ordering: .relaxed) }
     let sending = Task {
       await hold.lending { _ in
         lend.yield()

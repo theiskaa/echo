@@ -25,16 +25,16 @@ final class SideHold<Stream: Sendable>: Sendable {
   }
 
   private let state: Mutex<State>
-  private let settle: @Sendable (Stream) -> Void
+  private let settle: @Sendable () -> Void
   /// Fires once the stream has been settled.
   let released = Ending()
 
-  /// Holds a stream, to be settled by `settle` once.
+  /// Holds a stream, settled once.
   ///
   /// - Parameters:
   ///   - stream: The stream, past its lane byte.
-  ///   - settle: What becomes of the stream once nothing runs on it: kept, or let go as it returns.
-  init(_ stream: Stream, settle: @escaping @Sendable (Stream) -> Void) {
+  ///   - settle: Told once it is settled: nothing runs on it any more, and this holds it no longer.
+  init(_ stream: Stream, settle: @escaping @Sendable () -> Void) {
     state = Mutex(State(stream: stream))
     self.settle = settle
   }
@@ -53,7 +53,7 @@ final class SideHold<Stream: Sendable>: Sendable {
   /// - Returns: The hold.
   static func accepted(_ stream: Stream, keptBy kept: KeptParts, grant: @escaping @Sendable () -> Void) -> SideHold {
     kept.keep(stream, weighing: EndedConnections.unread)
-    return SideHold(stream) { _ in grant() }
+    return SideHold(stream, settle: grant)
   }
 
   /// Holds a stream this Mac opened, on the viewer: kept for good from now where `kept` keeps, weighing nothing, as
@@ -65,7 +65,7 @@ final class SideHold<Stream: Sendable>: Sendable {
   /// - Returns: The hold.
   static func opened(_ stream: Stream, keptBy kept: KeptParts) -> SideHold {
     kept.keep(stream)
-    return SideHold(stream) { _ in }
+    return SideHold(stream) {}
   }
 
   /// Whether this Mac ended its direction.
@@ -138,10 +138,10 @@ final class SideHold<Stream: Sendable>: Sendable {
   }
 
   private func settled(_ stream: Stream?) {
-    guard let stream else {
+    guard stream != nil else {
       return
     }
-    settle(stream)
+    settle()
     released.finish()
   }
 }

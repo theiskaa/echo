@@ -426,7 +426,7 @@ struct VisitTests {
     }
   }
 
-  @Test("They Don't Match cancels the dial before it answers no")
+  @Test("They Don't Match ends the link at once, with no word sent on it")
   func codesDifferCancels() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }

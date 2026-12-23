@@ -95,7 +95,7 @@ extension LinkListener {
         await arrivals.untilFinished()
         return
       }
-      // A stream whose lane byte never came within the stream's second, as a probe that hangs up at once leaves, is
+      // A stream whose lane byte never came within the stream's second, as a viewer that hangs up at once leaves, is
       // kept, as are those of a lane this version doesn't know, which end that stream only, so a later viewer's extra
       // lanes don't end the link. Read as bytes: a stream that ends empty hands back none, which Network's typed
       // receive traps on.
@@ -227,8 +227,8 @@ extension LinkListener {
     }
 
     /// How long the handler of a stream no session reads waits for it to end before it goes on: a second. One that
-    /// ends, as an unknown lane's or a probe's does, ends a round trip after its last byte, which on a network Echo
-    /// crosses takes well under that; one still sending after it is read on to its end by the read the handler left.
+    /// ends, as an unknown lane's does, ends a round trip after its last byte, which on a network Echo crosses takes
+    /// well under that; one still sending after it is read on to its end by the read the handler left.
     static let unreadLimit = Duration.seconds(1)
 
     /// What `work` gives back, or nil once `limit` is up or it fails.

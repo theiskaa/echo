@@ -14,7 +14,7 @@
   @Suite(.enabled(if: Loopback.isAsked))
   struct LinkListenerLoopbackTests {
     @Test(
-      "a stream that ends before its lane byte, as a probe that hangs up at once leaves, can't stop its Mac's lanes",
+      "a stream that ends before its lane byte, as a viewer that hangs up at once leaves, can't stop its Mac's lanes",
       .timeLimit(.minutes(1))
     )
     func emptyStream() async throws {
@@ -43,7 +43,7 @@
       try await Self.withProbes(keeping: kept) { makeProbe, _ in
         let before = kept.count
         // Probes that connect and open a stream they never write to, so the shared Mac is given no stream it could
-        // keep, then hang up: their lanes never come, as a probe let go just as it connected leaves it.
+        // keep, then hang up, as a look does.
         for _ in 0..<3 {
           let probe = makeProbe()
           _ = try await probe.openStream()
@@ -129,11 +129,12 @@
     }
 
     @Test(
-      "a Mac that was let in goes on opening a stream for each transfer, past those a connection starts with, whether this Mac keeps them or lets them go",
+      "a Mac that was let in goes on opening a stream for each transfer, past those a connection starts with, whether either Mac keeps them or lets them go",
       .timeLimit(.minutes(1)),
-      arguments: Self.rules
+      arguments: Self.rules,
+      Self.rules
     )
-    func letIn(forGood: Bool) async throws {
+    func letIn(forGood: Bool, viewerKeeps: Bool) async throws {
       let port = UInt16.random(in: 40_000...60_000)
       let listening = Task {
         try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(forGood))
@@ -144,7 +145,12 @@
           }
       }
       defer { listening.cancel() }
-      let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
+      let viewer = try await Self.dial(
+        "127.0.0.1",
+        port: port,
+        as: Identity.sample("viewer"),
+        keeping: Self.kept(viewerKeeps)
+      )
       var opened = 0
       while opened < LinkParameters.streams * 2, let stream = try? await viewer.openFileStream() {
         opened += 1
@@ -405,7 +411,7 @@
       for _ in 0..<3 {
         let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
         await viewer.untilClosed()
-        // Let go as a viewer does: one the shared Mac ended is kept where links are, never dropped here.
+        // Ended as a viewer does, whichever Mac ended the session.
         viewer.discard()
       }
     }

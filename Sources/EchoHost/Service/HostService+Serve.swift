@@ -147,8 +147,8 @@ extension HostService {
     )
   }
 
-  /// The log's line for a device that wasn't let in: one that left first, as a look's probe does, told apart from one
-  /// turned away, and either by the way it came, judged from its address's range, never the address.
+  /// The log's line for a device that wasn't let in: one that left first, as a look by Echo 0.3.0 does, told apart from
+  /// one turned away, and either by the way it came, judged from its address's range, never the address.
   ///
   /// - Parameters:
   ///   - error: Why it wasn't let in.

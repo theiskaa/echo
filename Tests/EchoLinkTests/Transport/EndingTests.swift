@@ -11,14 +11,6 @@ struct EndingTests {
   private let viewerKey = KeyHash.sample("viewer")
   private let hostKey = KeyHash.sample("host")
 
-  @Test("a link this Mac is done with ends for the other Mac at once, though its lanes are still held")
-  func discarded() {
-    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    #expect(!host.hasEnded)
-    viewer.discard()
-    #expect(host.hasEnded)
-  }
-
   // A stream in memory that says when it goes.
   private final class Piece: Sendable {
     private let gone: Told<Int>

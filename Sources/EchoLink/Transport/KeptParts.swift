@@ -38,9 +38,7 @@ package final class KeptParts: Sendable {
   /// Keeps `parts` for good, weighing nothing, as what a viewer keeps of its own links.
   ///
   /// - Parameter parts: What to keep.
-  /// - Returns: Whether it was kept.
-  @discardableResult
-  func keep(_ parts: any Sendable) -> Bool {
+  func keep(_ parts: any Sendable) {
     keep(parts, weighing: 0)
   }
 
@@ -49,14 +47,11 @@ package final class KeptParts: Sendable {
   /// - Parameters:
   ///   - parts: What to keep.
   ///   - bytes: What it weighs.
-  /// - Returns: Whether it was kept.
-  @discardableResult
-  func keep(_ parts: any Sendable, weighing bytes: Int) -> Bool {
+  func keep(_ parts: any Sendable, weighing bytes: Int) {
     guard forGood else {
-      return false
+      return
     }
     add(bytes) { $0.append(parts) }
-    return true
   }
 
   /// Adds `bytes` to the weight until the release it returns runs, as a stream being read to its end does for as long
