@@ -90,27 +90,37 @@ struct KeyRowPresenterTests {
     #expect(paused?.canSend == false)
   }
 
-  @Test("lines kept apart are said once: sends that may not have reached the Mac, then the lines that wait their turn")
+  @Test("lines kept apart are said once: sends that may not have arrived, text that can't go, lines that wait")
   func attempts() {
     var typed = shown("C")
     typed.attempts = [
-      .init(text: "D", returned: false, waits: true),
+      .init(text: "D", returned: false, reason: .waits),
+      .init(text: "a\nb", returned: false, reason: .refused),
       .init(text: "rm -rf build", returned: true),
       .init(text: "B", returned: false),
-      .init(text: "E", returned: false, waits: true),
+      .init(text: "E", returned: false, reason: .waits),
+      .init(text: "c\nd", returned: false, reason: .refused),
+      .init(text: "e\tf", returned: false, reason: .refused),
     ]
     let strip = KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)
     #expect(strip?.waiting == "C")
     #expect(
       strip?.attempts == [
         TypingStripAttempt(
-          id: 1,
+          id: 2,
           text: "rm -rf build",
           heading: "May not have reached Studio",
           returned: "Return was asked for too."
         ),
-        TypingStripAttempt(id: 2, text: "B"),
-        TypingStripAttempt(id: 3, text: "E", heading: "Comes back next"),
+        TypingStripAttempt(id: 3, text: "B"),
+        TypingStripAttempt(
+          id: 1,
+          text: "a↵b",
+          heading: "Remove the line break ↵ to send. It would press Return partway."
+        ),
+        TypingStripAttempt(id: 5, text: "c↵d"),
+        TypingStripAttempt(id: 6, text: "e⇥f", heading: "Remove the tab ⇥ to send. It would press Tab partway."),
+        TypingStripAttempt(id: 4, text: "E", heading: "Comes back next"),
         TypingStripAttempt(id: 0, text: "D"),
       ]
     )

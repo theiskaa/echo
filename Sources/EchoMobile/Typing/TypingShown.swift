@@ -15,7 +15,7 @@ nonisolated struct TypingShown: Equatable {
   var ahead = ""
   /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
   var secret = false
-  /// The sends that may not have reached the Mac and the lines that wait their turn, each as it came.
+  /// The lines kept apart.
   var attempts: [HeldText.Attempt] = []
   /// Whether the person writes a line here, in Line.
   var line = false
@@ -73,8 +73,7 @@ nonisolated struct TypingShown: Equatable {
     holds || keyboardUp
   }
 
-  /// Whether the strip holds something typed: what waits, a send that may not have reached the Mac, or what was typed
-  /// over a paused picture.
+  /// Whether the strip holds something typed: what waits, a line kept apart, or what was typed over a paused picture.
   var holds: Bool {
     drafts || !attempts.isEmpty || !ahead.isEmpty
   }

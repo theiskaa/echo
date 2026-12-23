@@ -98,6 +98,7 @@
         PreviewSample(name: "keys-strip-moved", state: mobileKeysStrip(stripMoved)),
         PreviewSample(name: "keys-strip-hidden", state: mobileKeysStrip(stripHidden)),
         PreviewSample(name: "keys-strip-attempts", state: mobileKeysStrip(stripAttempts)),
+        PreviewSample(name: "keys-strip-refused", state: mobileKeysStrip(stripRefused)),
         PreviewSample(name: "keys-strip-attempt-edited", state: mobileKeysStrip(stripAttemptEdited)),
         PreviewSample(name: "keys-strip-attempts-swapped", state: mobileKeysStrip(stripAttempts, row: keyRowSwapped)),
         PreviewSample(name: "keys-strip-live", state: mobileKeysStrip(stripLive)),

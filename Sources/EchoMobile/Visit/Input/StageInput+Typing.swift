@@ -40,14 +40,14 @@ extension StageInput {
       }
       return
     }
-    go(buffer.insert(text))
+    go { $0.insert(text) }
   }
 
   /// Text written into Line's line as it is, line breaks and all, as a paste writes it.
   ///
   /// - Parameter text: The text.
   func writeLine(_ text: String) {
-    go(buffer.insert(text))
+    go { $0.insert(text) }
   }
 
   /// Where the keyboard's text starts, in units of the text here. While its Delete goes to the Mac, one unit before,
@@ -65,7 +65,7 @@ extension StageInput {
       return
     }
     let waited = !buffer.unsent.isEmpty
-    go(buffer.deleteBackward())
+    go { $0.deleteBackward() }
     emptiedWaiting = waited && buffer.unsent.isEmpty
   }
 
@@ -78,7 +78,8 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
-    go(buffer.replace(range, with: text, deleting: keys.deleteRun.isRunning))
+    let deleting = keys.deleteRun.isRunning
+    go { $0.replace(range, with: text, deleting: deleting) }
   }
 
   /// An input method composes `text`, with its own selection inside it.
@@ -94,7 +95,7 @@ extension StageInput {
 
   /// The composition is committed as it stands.
   func commitComposing() {
-    go(buffer.unmark())
+    go { $0.unmark() }
   }
 
   /// The keyboard moved its selection.
@@ -240,7 +241,7 @@ extension StageInput {
     tellTyped()
   }
 
-  /// An uncertain send, or a line that waits its turn, is let go, sent nowhere.
+  /// A line kept apart is let go, sent nowhere.
   ///
   /// - Parameter index: Which, oldest first.
   func discardAttempt(_ index: Int) {
@@ -248,10 +249,9 @@ extension StageInput {
     tellTyped()
   }
 
-  /// An uncertain send's text comes back to edit, without its Return, unless the Mac's field is a password field: where
-  /// it goes is checked again before it is sent. What is being written makes way for it and waits its turn, back as
-  /// this one is sent or discarded, but not as it is deleted, when a held Delete would go on into it; a line that
-  /// waits comes back the same way.
+  /// The text of a line kept apart comes back to edit, without its Return, unless the Mac's field is a password field:
+  /// where it goes is checked again before it is sent. What is being written makes way for it and waits its turn, back
+  /// as this one is sent or discarded, but not as it is deleted, when a held Delete would go on into it.
   ///
   /// - Parameter index: Which, oldest first.
   func editAttempt(_ index: Int) {
@@ -283,22 +283,30 @@ extension StageInput {
     tellTyped()
   }
 
-  // What the keyboard's call sends goes to the Mac. A character typed by itself goes through the shared Mac's own
-  // layout, checked first against the chords that would cut the person off; Return and Tab pressed by themselves go as
-  // keys with the row's latches, each using up a once; Delete goes as one held Delete for a run of calls, or alone with
-  // a once. Longer text and a fix of what was sent go with nothing held there, so no piece of them becomes a shortcut,
-  // and leave the latches as they were. Over a paused picture all of it waits for it to be back, but for a password. A
-  // word chosen where the Mac's focus may have moved from goes nowhere, kept apart.
-  private func go(_ sent: [TypingBuffer.Sent]) {
+  // The keyboard's call changes the text here, and what it sends goes to the Mac. A character typed by itself goes
+  // through the shared Mac's own layout, checked first against the chords that would cut the person off; Return and Tab
+  // pressed by themselves go as keys with the row's latches, each using up a once; Delete goes as one held Delete for a
+  // run of calls, or alone with a once. Longer text and a fix of what was sent go with nothing held there, so no piece
+  // of them becomes a shortcut, and leave the latches as they were. Over a paused picture all of it waits for it to be
+  // back, but for a password. A word chosen where the Mac's focus may have moved from goes nowhere, kept apart, and so
+  // does text that can't go as it is: in Live it never waits in the field, where all that is typed next would join it.
+  private func go(_ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
+    let waited = !buffer.waiting.isEmpty
+    let sent = change(&buffer)
     guard !hold.wordMoved || buffer.marked != nil else {
       wordChosen(sent)
       return
+    }
+    let refused = !hold.holds && !waited && buffer.marked == nil && TextSending.problem(buffer.waiting) != nil
+    if refused {
+      hold.refuse(buffer.waiting)
+      buffer.clear()
     }
     forgetMoveOnceEmpty()
     if !secret, hold.paused || controlling && !commands {
       hold.typed(sent, at: elapsed())
     }
-    if buffer.changedItself {
+    if refused || buffer.changedItself {
       tellTyped()
     } else {
       showTyped()

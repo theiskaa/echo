@@ -1,12 +1,12 @@
 #if DEBUG
   extension PreviewStates {
     /// The typing row: dictation waiting, an input method composing inside it, a line kept through a pause and Live's
-    /// typing over one, text with a line break that can't go until it is removed, Live, and Line empty, with a line and
-    /// with a long one.
+    /// typing over one, text with a line break that can't go until it is removed, in the field and as it comes in Live,
+    /// Live, and Line empty, with a line and with a long one.
     static var typingStrips: [TypingStripState] {
       [
-        stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripMoved, stripHidden, stripAttempts,
-        stripAttemptEdited, stripLive, stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
+        stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripRefused, stripMoved, stripHidden,
+        stripAttempts, stripAttemptEdited, stripLive, stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
       ]
     }
 
@@ -93,6 +93,19 @@
         note: "Remove the line break ↵ to send. It would press Return partway.",
         canSend: false
       )
+    }
+
+    /// Text with a line break inside that came in Live, kept apart with no field, as what is typed next goes.
+    static var stripRefused: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.attempts = [
+        TypingStripAttempt(
+          id: 0,
+          text: "rm -rf build↵make test",
+          heading: "Remove the line break ↵ to send. It would press Return partway."
+        )
+      ]
+      return strip
     }
 
     /// Text whose place on the Mac may have changed since it was typed: it goes only by Insert Here.

@@ -58,7 +58,8 @@ nonisolated enum KeyRowPresenter {
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
   /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
-  /// reach, apart, to edit again or discard, as does what was typed over a paused picture, to discard. Its two circles
+  /// reach, apart, to edit again or discard, as do text typed in Live that can't go as it is, with what to remove, and
+  /// what was typed over a paused picture, to discard. Its two circles
   /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
   /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed.
@@ -124,21 +125,35 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
-  // The lines kept apart: the sends that may not have reached the Mac, then those that wait their turn, what each part
-  // is said once over it, the one that comes back next first.
+  // The lines kept apart: the sends that may not have reached the Mac, then the text that can't go as it is, then those
+  // that wait their turn, the one that comes back next first, with what they are said once over each part.
   private static func kept(_ attempts: [HeldText.Attempt], mac: String) -> [TypingStripAttempt] {
-    [false, true].flatMap { waits in
-      let kept = attempts.indices.filter { attempts[$0].waits == waits }
-      let part = waits ? kept.reversed() : kept
-      let heading = waits ? KeyRowWords.comesBackNext : KeyRowWords.mayNotHaveReached(mac)
-      return part.map { index in
-        TypingStripAttempt(
+    var above: String?
+    return HeldText.Attempt.Reason.allCases
+      .flatMap { reason in
+        let part = attempts.indices.filter { attempts[$0].reason == reason }
+        return reason == .waits ? part.reversed() : part
+      }
+      .map { index in
+        let heading = heading(attempts[index], mac: mac)
+        defer {
+          above = heading
+        }
+        return TypingStripAttempt(
           id: index,
           text: shown(attempts[index].text),
-          heading: index == part.first ? heading : nil,
+          heading: heading == above ? nil : heading,
           returned: attempts[index].returned ? KeyRowWords.returnAskedFor : nil
         )
       }
+  }
+
+  // What a line kept apart is.
+  private static func heading(_ attempt: HeldText.Attempt, mac: String) -> String? {
+    switch attempt.reason {
+    case .uncertain: KeyRowWords.mayNotHaveReached(mac)
+    case .refused: TextSending.problem(attempt.text).map(KeyRowWords.draftProblem)
+    case .waits: KeyRowWords.comesBackNext
     }
   }
 

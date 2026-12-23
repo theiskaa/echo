@@ -17,7 +17,8 @@ public struct TypingStripState: Equatable, Sendable {
   public var sendAndReturn: String
   /// Whether Insert and Insert and Return send now: text waits and the picture isn't paused.
   public var canSend: Bool
-  /// The sends that may not have reached the Mac, then the lines that wait their turn, each to bring back or discard.
+  /// The sends that may not have reached the Mac, then the text that can't go as it is, then the lines that wait their
+  /// turn, each to bring back or discard.
   public var attempts: [TypingStripAttempt]
   /// What was typed in Live over a paused picture, under "Not sent yet", which goes by itself as the picture is back,
   /// to discard before then; nil for none.

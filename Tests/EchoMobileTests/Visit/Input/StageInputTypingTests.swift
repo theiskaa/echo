@@ -47,14 +47,49 @@ struct StageInputTypingTests {
     )
   }
 
-  @Test("text of several characters with a line break inside waits in the strip, pressing no key")
-  func lineBreakInsideWaits() {
+  @Test("in Live, text with a line break inside is kept apart, pressing no key, and what is typed next goes")
+  func lineBreakInsideKeptApart() throws {
     let (input, sent) = StageInput.controlling()
     input.type("rm -rf build\nls")
-    #expect(sent.all.isEmpty)
+    input.type("pwd")
+    #expect(try sent.all == [text("pwd")])
+    #expect(!input.typed.drafts)
+    #expect(input.typed.attempts == [.init(text: "rm -rf build\nls", returned: false, reason: .refused)])
+    input.editAttempt(0)
     #expect(input.typed.waiting == "rm -rf build\nls")
-    #expect(input.typed.problem == .lineBreak)
     #expect(!input.typed.sends)
+  }
+
+  @Test("a fix or a chosen word with a line break inside is kept apart in Live as well, in no field")
+  func lineBreakHoweverWritten() {
+    let ways: [(StageInput) -> Void] = [
+      { input in
+        input.type("ok")
+        input.typeReplacing(0..<2, with: "a\nb")
+      },
+      { input in
+        input.compose("a\nb", selected: 3..<3)
+        input.commitComposing()
+      },
+    ]
+    for write in ways {
+      let (input, _) = StageInput.controlling()
+      write(input)
+      #expect(!input.typed.drafts)
+      #expect(input.typed.attempts.map(\.text) == ["a\nb"])
+    }
+  }
+
+  @Test("words dictated in Live keep waiting for Insert with what is typed after them, a line break among it")
+  func dictatedWordsStay() {
+    let (input, sent) = StageInput.controlling()
+    input.dictating(true)
+    input.type("hello")
+    input.dictating(false)
+    input.type(" a\nb")
+    #expect(sent.all.isEmpty)
+    #expect(input.typed.waiting == "hello a\nb")
+    #expect(input.typed.attempts.isEmpty)
   }
 
   @Test("a modifier on for the next key goes with the next character typed, then up with nothing held")
@@ -482,7 +517,7 @@ struct StageInputTypingTests {
     beginAgain(input)
     input.editAttempt(0)
     #expect(input.typed.waiting == "A")
-    #expect(input.typed.attempts == [.init(text: "C", returned: false, waits: true)])
+    #expect(input.typed.attempts == [.init(text: "C", returned: false, reason: .waits)])
     #expect(input.typed.note == .moved)
     let before = sent.all.count
     input.sendTyped(returning: false)

@@ -97,6 +97,19 @@ struct HeldTextTests {
     #expect(hold.attempts == [.init(text: "older", returned: false)])
   }
 
+  @Test("a password field heard of next takes what may be the password, and never text kept apart as it can't go")
+  func refusedIsNoPassword() {
+    var hold = HeldText()
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hunter2")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.refuse("a\nb")
+    #expect(hold.attempts.count == 2)
+    hold.fieldHeard(secret: true)
+    #expect(hold.attempts == [.init(text: "a\nb", returned: false, reason: .refused)])
+  }
+
   @Test("where the Mac's focus moved over a pause, each send just before it and what was typed are kept apart")
   func movedKeepsApart() {
     var hold = HeldText()

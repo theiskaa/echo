@@ -3,7 +3,8 @@
 /// unless where it goes may have changed meanwhile: the Mac's focus moved, the visit began again on a new link, or a
 /// click or a shortcut went just before the pause, which may not have arrived. Then it is kept apart with what went
 /// just before the pause, to look at, edit again or discard; none of it ever goes again by itself, and what is typed
-/// next goes as typed. So is a word an input method composes in Live as that happens, once it is chosen. The line being
+/// next goes as typed. So is a word an input method composes in Live as that happens, once it is chosen, and text typed
+/// in Live that can't go as it is, as with a line break inside: in Live nothing typed waits in the field. The line being
 /// written as one comes back to edit waits among them for its turn, and is back once that one is sent or discarded. A
 /// pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of it is kept on disk.
 /// Pure.
@@ -16,15 +17,24 @@ nonisolated struct HeldText {
     case moved
   }
 
-  /// One send from the strip, or what was typed in Live, that may not have reached the Mac, or a line that waits its
-  /// turn behind one.
+  /// A line kept apart from the field.
   struct Attempt: Equatable {
+    /// Why it is kept apart, in the order the strip shows them.
+    enum Reason: CaseIterable {
+      /// Sent from the strip or typed in Live, it may not have reached the Mac.
+      case uncertain
+      /// Typed in Live and never sent, as it would press a key partway or lose a character (``TextSending/Problem``).
+      case refused
+      /// Written here and never sent, it made way for one that came back to edit, and comes back after it.
+      case waits
+    }
+
     /// Its text.
     var text: String
     /// Whether Return was asked for after it.
     var returned: Bool
-    /// Whether it was never sent: written here, it made way for one that came back to edit, and comes back after it.
-    var waits = false
+    /// Why it is kept apart.
+    var reason = Reason.uncertain
   }
 
   /// How long before a pause is seen what went may still have been lost there: a pause is seen a second to a second and
@@ -49,7 +59,7 @@ nonisolated struct HeldText {
   /// Whether the word composed in Live, where nothing else waits, was begun where the Mac's focus may have moved from:
   /// it is kept apart once chosen, and typing goes on live.
   var wordMoved = false
-  /// The sends that may not have reached the Mac and the lines that wait their turn, each as it came.
+  /// The lines kept apart.
   private(set) var attempts: [Attempt] = []
   /// What was typed in Live over the paused picture, which goes as it is back.
   private(set) var ahead = TypedAhead()
@@ -155,6 +165,12 @@ nonisolated struct HeldText {
     cleared()
   }
 
+  /// Text typed in Live can't go as it is, as with a line break inside: it is kept apart, and typing goes on live. It
+  /// is no password, so it goes before the lines a password field heard of next takes from the end.
+  mutating func refuse(_ text: String) {
+    attempts.insert(Attempt(text: text, returned: false, reason: .refused), at: attempts.count - justKept)
+  }
+
   /// The Mac's field was heard of. In a password field what was typed since the last one was heard of may be the
   /// password, so none of it is kept.
   mutating func fieldHeard(secret: Bool) {
@@ -194,7 +210,8 @@ nonisolated struct HeldText {
   /// What the field holds makes way for a line that is brought back: one written here waits its turn, and one that may
   /// not have reached the Mac is again among those, as it was edited, with its Return.
   mutating func putAside(_ text: String) {
-    attempts.append(Attempt(text: text, returned: editing?.returned ?? false, waits: editing == nil))
+    let reason = editing == nil ? Attempt.Reason.waits : .uncertain
+    attempts.append(Attempt(text: text, returned: editing?.returned ?? false, reason: reason))
     justKept = 0
   }
 
@@ -206,7 +223,7 @@ nonisolated struct HeldText {
     guard let attempt = dropAttempt(index) else {
       return nil
     }
-    editing = attempt.waits ? nil : attempt
+    editing = attempt.reason == .uncertain ? attempt : nil
     moved = true
     return attempt
   }
@@ -216,7 +233,7 @@ nonisolated struct HeldText {
   /// - Parameter time: Now.
   /// - Returns: It; nil where none waits.
   mutating func bringNext(at time: Duration) -> Attempt? {
-    guard let index = attempts.lastIndex(where: \.waits) else {
+    guard let index = attempts.lastIndex(where: { $0.reason == .waits }) else {
       return nil
     }
     cameBack = time
@@ -229,7 +246,7 @@ nonisolated struct HeldText {
     cameBack.map { time - $0 < Self.settling } ?? false
   }
 
-  /// An uncertain send, or a line that waits its turn, is let go, as the person discarded it or took its text to edit.
+  /// A line kept apart is let go, as the person discarded it or took its text to edit.
   ///
   /// - Parameter index: Which, oldest first.
   /// - Returns: It; nil for none there.

@@ -1,5 +1,5 @@
-/// A line kept apart from the field: a send that may not have reached the Mac, one that waits its turn, or what was
-/// typed over a paused picture.
+/// A line kept apart from the field: a send that may not have reached the Mac, text that can't go as it is, one that
+/// waits its turn, or what was typed over a paused picture.
 public struct TypingStripAttempt: Equatable, Sendable, Identifiable {
   /// Its place among those kept, by which it is brought back or discarded.
   public var id: Int
