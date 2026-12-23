@@ -72,7 +72,8 @@ enum SetupWords {
     switch count {
     case 0: String(localized: "Ready. Echo is in the menu bar.", comment: "Setup: under its title, all done")
     case 1: String(localized: "One thing left, then it's ready.", comment: "Setup: under its title")
-    default: String(localized: "Two things left, then it's ready.", comment: "Setup: under its title")
+    case 2: String(localized: "Two things left, then it's ready.", comment: "Setup: under its title")
+    default: String(localized: "Three things left, then it's ready.", comment: "Setup: under its title")
     }
   }
 

@@ -196,6 +196,22 @@ struct SetupPresenterTests {
     #expect(!cantListen.isReady)
   }
 
+  @Test(
+    "a problem that leaves something to do is one more thing left, shared or not",
+    arguments: [Problem.link(.cantListen), .reopenFailed, .choicesUnread]
+  )
+  func problemLeft(_ problem: Problem) {
+    for sharing in [false, true] {
+      let reported = state { facts in
+        facts.sharing = sharing
+        facts.problem = problem
+        facts.permissions = [.screenRecording: true, .accessibility: true]
+      }
+      #expect(reported.line == SetupWords.left(1))
+      #expect(!reported.isReady)
+    }
+  }
+
   @Test("Macs that must pair again are said on a Mac that isn't shared, and leave nothing to do, so Echo is ready")
   func pairAgain() {
     let again = state { facts in

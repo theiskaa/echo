@@ -17,10 +17,14 @@ enum SetupPresenter {
     }
     let steps = steps(needed.filter { !on.contains($0) }, facts)
     let shareProblem = SettingsPresenter.shareProblem(facts.problem, reopening: facts.reopening)
-    // Sharing that couldn't start is one more thing left, never "Ready" over its row; another problem's row, such as
-    // that Macs must pair again, leaves nothing to do here.
-    let cantShare = if case .link = facts.problem { !facts.sharing } else { false }
-    let left = steps.count + (cantShare ? 1 : 0)
+    // A problem is one more thing left, never "Ready" over its row; only Macs that must pair again leave nothing to do
+    // here.
+    let problems =
+      switch facts.problem {
+      case .link, .reopenFailed, .choicesUnread: 1
+      case .pairAgain, .listLost, nil: 0
+      }
+    let left = steps.count + problems
     return SetupState(
       title: SetupWords.title,
       line: SetupWords.left(left),
