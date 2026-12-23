@@ -13,22 +13,23 @@ struct EchoControllerMacsTests {
   private let choices = PreferenceStore.inMemory()
   private let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: true)
 
-  // Echo with a key and these Macs paired, its preferences the test's, not sharing.
+  // Echo with a key and these Macs paired, read, its preferences the test's, not sharing.
   private func keyed(_ paired: [PairedMac], _ preferences: Preferences) async throws -> EchoController {
     let identity = Identity.sample("home")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     for mac in paired {
       try await store.remember(mac)
     }
-    return EchoController.keyed(store, preferences: preferences, identity: identity)
+    let echo = EchoController.keyed(store, preferences: preferences, identity: identity)
+    await eventually { echo.macs.count == paired.count }
+    return echo
   }
 
   @Test("a read of the paired list gives a Mac the name chosen at its address before it paired, by its key")
   func readAdoptsNames() async throws {
     let preferences = Preferences(choices)
     preferences.looks.keep(MacLook(name: "Desk"), for: "work.local")
-    let echo = try await keyed([work], preferences)
-    await eventually { echo.macs.count == 1 }
+    _ = try await keyed([work], preferences)
     #expect(preferences.looks.look(of: work) == MacLook(name: "Desk"))
     #expect(preferences.looks.look("work.local") == MacLook())
   }
@@ -39,7 +40,6 @@ struct EchoControllerMacsTests {
     preferences.looks.keep(MacLook(name: "Desk", icon: .iMac), for: work.choiceID)
     preferences.looks.keep(MacLook(name: "Old"), for: "work.local")
     let echo = try await keyed([work], preferences)
-    await eventually { echo.macs.count == 1 }
     echo.send(.forget(id: work.rowID))
     await eventually { echo.macs.first?.mayConnectHere == false }
     #expect(preferences.looks.look(of: work) == MacLook(name: "Desk", icon: .iMac))
@@ -56,7 +56,6 @@ struct EchoControllerMacsTests {
     preferences.looks.keep(MacLook(name: "Desk"), for: opened.choiceID)
     preferences.looks.keep(MacLook(name: "Old"), for: "work.local")
     let echo = try await keyed([opened], preferences)
-    await eventually { echo.macs.count == 1 }
     echo.send(.forgetOpened(id: opened.rowID))
     await eventually { echo.macs.isEmpty }
     #expect(preferences.looks == MacLooks())
@@ -69,9 +68,22 @@ struct EchoControllerMacsTests {
     let kept = KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75))
     preferences.zooms = [opened.choiceID: ["1": kept], "work.local": ["2": kept], "studio.local": ["1": kept]]
     let echo = try await keyed([opened], preferences)
-    await eventually { echo.macs.count == 1 }
     echo.send(.forgetOpened(id: opened.rowID))
     await eventually { echo.macs.isEmpty }
     #expect(preferences.zooms == ["studio.local": ["1": kept]])
+  }
+
+  @Test("the menu bar panel lists five Macs at most and counts the rest, and the main window lists them all")
+  func panelMost() async throws {
+    let numbers = 1...7
+    let paired = numbers.map {
+      PairedMac(name: "Mac \($0)", address: "mac\($0).local", key: .sample("Mac \($0)"), mayConnectHere: false)
+    }
+    let echo = try await keyed(paired, Preferences(choices))
+    #expect(echo.panel.macs.count == 5)
+    #expect(echo.panel.more == MenuWords.more(2))
+    let window = echo.panel(looks: echo.looks, macs: echo.directory.listed)
+    #expect(window.macs.count == 7)
+    #expect(window.more == nil)
   }
 }

@@ -90,8 +90,8 @@ enum MainPresenter {
     let selected = isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: choices)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
     let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
-    // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
-    let row = { (address: String?) in address.map { $0 == visit?.address ? visitRow ?? $0 : $0 } }
+    // The Macs being opened and open here, by their rows.
+    let row = { (address: String?) in address.map { visit?.row(opened: $0, in: facts.macs) ?? $0 } }
     var listed = facts
     listed.visiting = row(facts.visiting)
     listed.panel.macs = rows(facts.panel.macs, visiting: listed.visiting, visit: visit)

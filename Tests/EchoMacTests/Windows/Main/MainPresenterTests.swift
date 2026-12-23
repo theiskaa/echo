@@ -105,6 +105,7 @@ struct MainPresenterTests {
         problem: problem,
         looking: looking,
         visiting: visiting,
+        visit: visit,
         looks: looks,
         now: .now
       )

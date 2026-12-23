@@ -7,12 +7,17 @@ import SwiftUI
 
 /// The panel's state and the glyph's, from the app's.
 enum PanelPresenter {
+  /// How many Macs the menu bar panel lists at most: it is a glance, and the main window lists them all.
+  static let most = 5
+
   /// The panel.
   ///
   /// - Parameter facts: What it draws from.
   /// - Returns: What the panel draws.
   static func state(_ facts: PanelFacts) -> PanelState {
     let (sharing, macs, looks, problem) = (facts.sharing, facts.macs, facts.looks, facts.problem)
+    let rows = rows(facts)
+    let left = macs.count - rows.count
     return PanelState(
       shareTitle: SettingLabelWords.shareThisMac,
       shareDetail: facts.handingOver ? UpdateWords.reopening : sharing ? MenuWords.sharingOn : MenuWords.sharingOff,
@@ -21,19 +26,13 @@ enum PanelPresenter {
       problemLine: problem.flatMap(line),
       person: person(facts.host, since: facts.since ?? facts.now, looks: looks),
       section: MacWords.yourMacs,
-      macs: macs.map {
-        MacRowPresenter.row(
-          $0,
-          look: looks.look(of: $0),
-          opening: facts.connection.opening,
-          visiting: facts.visiting
-        )
-      },
+      macs: rows,
       isLooking: facts.looking && macs.isEmpty,
       lookingTitle: MacWords.lookingForMacs,
       emptyTitle: MenuWords.noMacsTitle,
       emptyDetail: MenuWords.noMacsDetail,
       openSetup: MenuWords.openSetup,
+      openEcho: MenuWords.openEcho,
       settings: MenuBarWords.settings,
       settingsKeys: MenuKeys.settings.shown,
       settingsKey: MenuKeys.settings.key,
@@ -41,6 +40,7 @@ enum PanelPresenter {
       quit: MenuWords.quit,
       quitKeys: MenuKeys.quit.shown,
       quitKey: MenuKeys.quit.key,
+      more: left > 0 ? MenuWords.more(left) : nil,
       // Only a shared Mac can be paired with, so only then is there a code to show.
       pairCode: sharing ? PairCodeWords.menu : nil,
       // An update hands sharing over as it stands: the switch holds until Echo quits or opens again.
@@ -78,6 +78,37 @@ enum PanelPresenter {
       return .notShared
     }
     return sharing ? .sharing : .idle
+  }
+
+  // Which Macs are listed first where not all are: the one open here; of the person's own, those that share, those
+  // that may still open, then those that can't; and last the Macs only found nearby.
+  private enum Turn: Comparable {
+    case here, sharing, maybe, closed, nearby
+  }
+
+  // The Macs' rows, always in the order listed: past the most, their turns say which stay, so no row changes places
+  // under the pointer as the Macs answer.
+  private static func rows(_ facts: PanelFacts) -> [PanelMac] {
+    let row = { (address: String?) in address.map { facts.visit?.row(opened: $0, in: facts.macs) ?? $0 } }
+    let (opening, visiting) = (row(facts.connection.opening), row(facts.visiting))
+    let turn = { turn($0, opening: opening == $0.id, visiting: visiting == $0.id) }
+    let first = facts.macs.sorted { turn($0) < turn($1) }
+      .prefix(facts.most)
+    let kept = Set(first.map(\.id))
+    let listed = facts.macs.filter { kept.contains($0.id) }
+    return MacRowPresenter.rows(listed, looks: facts.looks, opening: opening, visiting: visiting)
+      .map(\.row)
+  }
+
+  private static func turn(_ mac: ListedMac, opening: Bool, visiting: Bool) -> Turn {
+    switch MacAvailability.of(mac, opening: opening, visiting: visiting) {
+    case .opening, .visiting: .here
+    case _ where mac.pairedKey == nil: .nearby
+    // One not asked yet counts as sharing, so as few rows as may be come and go while the answers come in.
+    case .sharing, .unknown: .sharing
+    case .otherKey, .outOfReach: .maybe
+    case .notSharing, .offline: .closed
+    }
   }
 
   private static func person(_ host: HostState, since: Date, looks: MacLooks) -> PanelPerson? {

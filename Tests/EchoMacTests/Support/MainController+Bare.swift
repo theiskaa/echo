@@ -73,6 +73,7 @@ extension MainController {
         open: { echo.open($0) },
         openSettings: { _ in },
         openSetup: openSetup,
+        openEcho: {},
         openPairCode: openPairCode,
         settings: settings
       ),

@@ -225,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       open: open,
       openSettings: { settings.show(section: $0) },
       openSetup: { setup.show() },
+      openEcho: { [weak self] in self?.openEcho() },
       openPairCode: { settings.showPairCode() },
       settings: { handler.handle($0, from: .main) }
     )
@@ -251,15 +252,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // Opening Echo again while it runs, from Spotlight, Finder or the Dock, brings the main window forward, or Setup
   // while it isn't done. Echo answers it itself: the panel put away is always on screen, unseen.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    openEcho()
+    return false
+  }
+
+  // Open Echo in the panel does what opening Echo again does.
+  private func openEcho() {
     guard let container else {
-      return false
+      return
     }
     if container.preferences.setupDone {
       presentMain()
     } else {
       setup?.show()
     }
-    return false
   }
 
   // Right-clicking the Dock icon while controlling gives control back from there.

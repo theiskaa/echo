@@ -12,6 +12,8 @@ struct PanelRouter {
   let openSettings: (SettingsSection?) -> Void
   /// Opens Setup.
   let openSetup: () -> Void
+  /// Brings Echo's window forward, or Setup while it isn't done.
+  let openEcho: () -> Void
   /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
   let openPairCode: () -> Void
   /// Does what a button in Settings does: a permission's Allow… and Reopen.
@@ -30,6 +32,8 @@ struct PanelRouter {
       echo.send(.stopSound)
     case .open(let id):
       open(id)
+    case .openEcho:
+      openEcho()
     case .checkUpdates:
       checkUpdates()
     case .pairCode:
@@ -59,7 +63,7 @@ struct PanelRouter {
   /// - Returns: Whether the panel closes.
   static func closesPanel(_ event: PanelEvent) -> Bool {
     switch event {
-    case .open, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .allow, .reopen, .close:
+    case .open, .openEcho, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .allow, .reopen, .close:
       true
     case .share, .stop, .stopSound, .pairAgainSeen, .quit:
       false

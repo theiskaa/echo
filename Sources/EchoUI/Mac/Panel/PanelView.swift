@@ -107,7 +107,7 @@ public struct PanelView: View {
     }
   }
 
-  // The Macs nearby under their heading: looking, none, or a row each.
+  // The other Macs under their heading: looking, none, or a row each, and how many more there are.
   @ViewBuilder private var macs: some View {
     Text(state.section)
       .font(Typography.section)
@@ -135,6 +135,15 @@ public struct PanelView: View {
         send(.open(id: mac.id))
       }
       .transition(entrance)
+    }
+    if let more = state.more {
+      Text(more)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .padding(
+          EdgeInsets(top: Spacing.xs, leading: PanelLayout.rowPadding, bottom: Spacing.s, trailing: 0)
+        )
+        .transition(.opacity)
     }
   }
 
@@ -222,6 +231,15 @@ public struct PanelView: View {
 
   #Preview("A shared Mac, with the row that pairs an iPhone or iPad") {
     samplePanel(PreviewStates.panelPairs)
+  }
+
+  #Preview("More Macs than it lists") {
+    samplePanel(PreviewStates.panelMany)
+  }
+
+  #Preview("More Macs than it lists, dark") {
+    samplePanel(PreviewStates.panelMany)
+      .preferredColorScheme(.dark)
   }
 
   #Preview("Opening a Mac") {

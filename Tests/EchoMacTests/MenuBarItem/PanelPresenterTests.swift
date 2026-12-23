@@ -14,11 +14,13 @@ struct PanelPresenterTests {
 
   private func panel(
     macs: [ListedMac] = [],
+    most: Int = .max,
     host: HostState = HostState(),
     connection: Connection = .idle,
     problem: Problem? = nil,
     looking: Bool = false,
     visiting: String? = nil,
+    visit: VisitShown? = nil,
     sharing: Bool = true,
     since: Date? = nil,
     looks: MacLooks = MacLooks(),
@@ -29,10 +31,12 @@ struct PanelPresenterTests {
       host: host,
       since: since,
       macs: macs,
+      most: most,
       connection: connection,
       problem: problem,
       looking: looking,
       visiting: visiting,
+      visit: visit,
       looks: looks,
       now: .now
     )
@@ -61,9 +65,60 @@ struct PanelPresenterTests {
     at address: String,
     online: Bool? = true,
     sharing: Bool? = true,
-    otherKey: Bool = false
+    otherKey: Bool = false,
+    key: KeyHash? = nil
   ) -> ListedMac {
-    ListedMac(id: address, name: name, address: address, online: online, sharing: sharing, otherKey: otherKey)
+    ListedMac(
+      id: address,
+      name: name,
+      address: address,
+      online: online,
+      sharing: sharing,
+      otherKey: otherKey,
+      pairedKey: key
+    )
+  }
+
+  @Test(
+    "past the most it lists, the panel keeps the Mac open here, then the person's own, those that open first",
+    arguments: [
+      (1, ["Desk"], "6 more are in Echo"),
+      (3, ["Desk", "Garage", "Studio"], "4 more are in Echo"),
+      (5, ["Desk", "Attic", "Archive", "Garage", "Studio"], "2 more are in Echo"),
+      (6, ["Shed", "Desk", "Attic", "Archive", "Garage", "Studio"], "1 more is in Echo"),
+      (7, ["Shed", "Desk", "Attic", "Archive", "Garage", "Studio", "Kiosk"], nil),
+    ]
+  )
+  func most(_ most: Int, names: [String], more: String?) {
+    let macs = [
+      listed("Shed", at: "shed", online: false, key: .sample("Shed")),
+      listed("Desk", at: "desk", sharing: false, key: .sample("Desk")),
+      listed("Attic", at: "attic", online: nil, sharing: false, key: .sample("Attic")),
+      listed("Archive", at: "archive", otherKey: true, key: .sample("Archive")),
+      listed("Garage", at: "garage", sharing: nil, key: .sample("Garage")),
+      listed("Studio", at: "studio", key: .sample("Studio")),
+      listed("Kiosk", at: "kiosk"),
+    ]
+    for state in [
+      panel(macs: macs, most: most, visiting: "desk"), panel(macs: macs, most: most, connection: .opening("desk")),
+    ] {
+      #expect(state.macs.map(\.name) == names)
+      #expect(state.more == more)
+    }
+  }
+
+  @Test("the Mac open here keeps its row, and the others say Switch, when a look lists it at another address")
+  func visitMoved() {
+    let moved = listed("Office", at: "office.local", key: .sample("Office"))
+    let visit = VisitShown.office(address: "office.ts.net", choiceID: moved.choiceID)
+    let macs = [listed("Studio", at: "studio.local"), moved]
+    let open = panel(macs: macs, visiting: "office.ts.net", visit: visit).macs
+    #expect(open.map(\.detail) == [MacWords.sharing, MacWords.openHere])
+    #expect(open.map(\.open) == [MacWords.switchTo, MacWords.show])
+    let opening = panel(macs: macs, connection: .opening("office.ts.net"), visit: visit).macs
+    #expect(opening.map(\.detail) == [MacWords.sharing, MacWords.connecting])
+    let only = panel(macs: macs, most: 1, visiting: "office.ts.net", visit: visit).macs
+    #expect(only.map(\.name) == ["Office"])
   }
 
   @Test("an empty list says Looking while a look is under way, and what to do once it ends")

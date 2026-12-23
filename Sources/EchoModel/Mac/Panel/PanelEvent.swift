@@ -8,6 +8,8 @@ public enum PanelEvent: Equatable, Sendable {
   case stopSound
   /// Opens a Mac on the main window's card, brings the window forward, or switches to it from the Mac open now.
   case open(id: String)
+  /// Brings Echo's window forward, or Setup while it isn't done.
+  case openEcho
   /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
   case pairCode
   /// Opens Settings.

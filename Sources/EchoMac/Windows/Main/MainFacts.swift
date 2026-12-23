@@ -4,7 +4,7 @@ import EchoUI
 
 /// What the main window draws from, beside its own state, read as it draws.
 struct MainFacts {
-  /// What the menu bar panel draws, whose rows the sidebar lists.
+  /// What the menu bar panel draws, with a row for every Mac, which the sidebar lists.
   var panel: PanelState
   /// The Macs the panel lists, as found, in the same order.
   var macs: [ListedMac]

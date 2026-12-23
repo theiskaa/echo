@@ -13,6 +13,8 @@ struct PanelFacts {
   var since: Date?
   /// The Macs to list, from ``MacDirectory/listed``.
   var macs: [ListedMac]
+  /// How many of them to list at most: every one unless given, as in the main window's sidebar.
+  var most = Int.max
   /// Where opening a Mac has got to.
   var connection: Connection
   /// What went wrong, if anything.
@@ -21,6 +23,8 @@ struct PanelFacts {
   var looking = false
   /// The address of the Mac open here, until its visit ends.
   var visiting: String?
+  /// The visit as it shows, which finds its Mac's row wherever a look lists it now.
+  var visit: VisitShown?
   /// The names and icons the person chose, which the rows show over the Macs' own.
   var looks = MacLooks()
   /// The time now, for when the Mac using this one came in if not known.

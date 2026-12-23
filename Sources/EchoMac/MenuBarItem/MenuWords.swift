@@ -22,6 +22,7 @@ enum MenuWords {
     comment: "Panel: what to do when the Mac list is empty"
   )
   static let openSetup = String(localized: "Open Setup", comment: "Panel: opens Setup, from the empty Mac list")
+  static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")
   static let reopenFailed = String(
     localized: "Echo couldn't open again. Quit it, then open it yourself.",
     comment: "Setup and Settings: Reopen failed"
@@ -79,6 +80,15 @@ enum MenuWords {
     localized: "Hears this Mac's sound",
     comment: "Panel: under the Mac using this one, while it hears what this Mac plays"
   )
+
+  static func more(_ count: Int) -> String {
+    count == 1
+      ? String(localized: "1 more is in Echo", comment: "Panel: under the Macs listed, the one only the window lists")
+      : String(
+        localized: "\(count) more are in Echo",
+        comment: "Panel: under the Macs listed, how many only the window lists"
+      )
+  }
 
   static func hearing(_ name: String) -> String {
     String(

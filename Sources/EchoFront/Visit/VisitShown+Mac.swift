@@ -44,4 +44,15 @@ extension VisitShown {
   package func row(of mac: ListedMac?) -> String {
     mac?.id ?? address
   }
+
+  /// The row of the Mac opened at an address: the visited Mac's (``row(in:)``) while that is where the visit goes, as
+  /// a look may list it at another, and else the one at that address.
+  ///
+  /// - Parameters:
+  ///   - opened: The address the Mac was opened at.
+  ///   - macs: The Macs listed.
+  /// - Returns: The row's id.
+  package func row(opened: String, in macs: [ListedMac]) -> String {
+    opened == address ? row(in: macs) : opened
+  }
 }

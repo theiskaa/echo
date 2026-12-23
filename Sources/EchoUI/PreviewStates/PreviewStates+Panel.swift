@@ -63,6 +63,7 @@
       emptyTitle: "No other Macs yet",
       emptyDetail: "On your other Mac, open Echo and turn on Share this Mac.",
       openSetup: "Open Setup",
+      openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",
       settingsKey: ",",
@@ -88,6 +89,19 @@
     static let panelHearing = variant(panelInUse) { state in
       state.person?.hearing = "Hears this Mac's sound"
       state.person?.stopSound = "Stop Sound"
+    }
+
+    /// Twelve Macs: five that can be opened, and the rest counted.
+    static let panelMany = variant(panelPairs) { state in
+      state.person = nil
+      state.macs = [
+        panelMac("pro", "Maya's MacBook Pro", symbol: "laptopcomputer"),
+        panelMac("living", "Living room iMac", symbol: "display"),
+        studioRow,
+        panelMac("office", "Office", symbol: "laptopcomputer"),
+        panelMac("garage", "Garage", symbol: "macmini"),
+      ]
+      state.more = "7 more are in Echo"
     }
 
     static let panelOpening = variant(panelInUse) { state in
