@@ -67,7 +67,7 @@ struct FindingCard: View {
   #Preview("A Mac found, one that connects and one with a long name, light and dark") {
     LightAndDark {
       VStack(spacing: IntroductionLayout.stackedGap) {
-        ForEach(PreviewStates.introductionMacs + [PreviewStates.introductionOpening]) { mac in
+        ForEach(PreviewStates.introductionNearby + [PreviewStates.introductionOpening]) { mac in
           FindingCard(mac: mac, pair: PreviewStates.introductionPair, takesReturn: false) {}
         }
       }

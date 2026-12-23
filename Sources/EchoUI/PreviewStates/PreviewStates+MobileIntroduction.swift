@@ -25,7 +25,7 @@
     ]
 
     /// Two Macs found, and one that connects after its Pair was pressed.
-    static let introductionMacs = [
+    static let introductionNearby = [
       NearbyMacState(
         id: "studio",
         name: "Studio",
@@ -57,8 +57,8 @@
 
     /// Finding a Mac, as it has something in its middle.
     static let introductionFindings = [
-      PreviewSample(name: "one", state: introductionFound([introductionMacs[0]])),
-      PreviewSample(name: "some", state: introductionFound(introductionMacs)),
+      PreviewSample(name: "one", state: introductionFound([introductionNearby[0]])),
+      PreviewSample(name: "some", state: introductionFound(introductionNearby)),
       PreviewSample(name: "opening", state: introductionFound([introductionOpening])),
       PreviewSample(name: "none", state: introductionNone),
     ]
@@ -70,8 +70,8 @@
         PreviewSample(name: "intro-on-mac", state: introductionOnMac),
         PreviewSample(name: "intro-asking", state: introductionAsking),
         PreviewSample(name: "intro-looking", state: introductionFirstLook),
-        PreviewSample(name: "intro-found", state: introductionFound([introductionMacs[0]])),
-        PreviewSample(name: "intro-found-some", state: introductionFound(introductionMacs)),
+        PreviewSample(name: "intro-found", state: introductionFound([introductionNearby[0]])),
+        PreviewSample(name: "intro-found-some", state: introductionFound(introductionNearby)),
         PreviewSample(name: "intro-opening", state: introductionFound([introductionOpening])),
         PreviewSample(name: "intro-none", state: introductionNone),
         PreviewSample(name: "intro-refused", state: introductionRefused),
