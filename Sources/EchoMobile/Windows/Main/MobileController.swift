@@ -961,8 +961,8 @@ final class MobileController {
 
   // A visit is asked for from `place`. Where it was opened is kept for when it is left, its Mac not yet having let
   // this device in, only if a new visit began: asked for the Mac already visited, that visit shows and keeps both.
-  // Opened from its Mac's own page, that page stays for the moment a quick connect takes; from anywhere else its page
-  // comes connecting from the first, never as the Mac's page before that shows.
+  // Opened from its Mac's own page, or its row on the introduction's, that page stays for the moment a quick connect
+  // takes; from anywhere else its page comes connecting from the first, never as the Mac's page before that shows.
   @discardableResult
   private func begins(at place: LeaveLanding, onItsPage: Bool = false, _ connect: () -> Void) -> Bool {
     let serial = visit?.shown?.serial
@@ -1027,7 +1027,7 @@ final class MobileController {
       return
     }
     let row = Chosen.mac(choiceID: mac.choiceID)
-    let onItsPage = chosen == row && (front == .page || !oneColumn)
+    let onItsPage = introducing || (chosen == row && (front == .page || !oneColumn))
     chosen = row
     front = .page
     aside = nil

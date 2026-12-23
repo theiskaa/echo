@@ -58,6 +58,30 @@ struct MobileControllerPageTests {
     #expect(isMacPage(controller.state.stage))
   }
 
+  @Test("a Mac paired on the introduction's last page leaves that page there for the moment a quick connect takes")
+  func pairsOnTheIntroduction() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    choices.set(IntroductionProgress.mobile.last?.rawValue, forKey: "introduction")
+    let identity = Identity.sample("iPhone")
+    let (key, found) = (studio.key, FoundMac(name: "Studio", address: "Studio.local", online: nil))
+    let controller = MobileController(
+      device: .success(
+        ThisDevice(identity: identity, store: PairedMacsStore(keeping: .unsaved(), seal: identity.seal))
+      ),
+      kind: .iPhone,
+      search: MacSearch(nearby: Nearby { [found] }, tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in .sharing(key) }),
+      preferences: MobilePreferences(choices, kind: .iPhone),
+      seams: .test(clock: ManualClock(), dial: { _, _, _, _, _ in link })
+    )
+    controller.enter(.active)
+    controller.send(.main(.lookAgain))
+    await untilObserved { !controller.search.directory.listed.isEmpty && !controller.search.isLooking }
+    controller.send(.main(.open(id: "Studio.local")))
+    #expect(controller.stage?.visit.shown != nil)
+    #expect(controller.stage?.visit.shown?.page == nil)
+  }
+
   @Test("a picture left slides away as it was, over the home as it is now, until the page is out of sight")
   func leavesAsItWas() async throws {
     let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
