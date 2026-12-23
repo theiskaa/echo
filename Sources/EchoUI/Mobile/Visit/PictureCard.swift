@@ -24,11 +24,11 @@ import SwiftUI
 /// top too (``PadStatsView``), so they cover none of the picture they measure, whole while the person watches and their
 /// numbers alone while they control; where no pad has room for them, on the picture. What the visit says has one place
 /// too, a card under them (``NoteCard``): the tips about the keys, why Echo took control and the visit's other notes;
-/// where the pad has no room for it (``PadCards``), the tips stand over the keys row and the rest on the picture, as on
-/// a Mac. While the link is tried again the picture fades into the page and the pad says which Mac is looked for
-/// (``PadSearch``), in the place of what else its middle says; where it has no room for that, the picture darkens under
-/// Reconnecting's chip, as on a Mac. The files card stands at the pad's top, under the stats while they show, solid and
-/// as wide as the pad, so it covers none of the picture; where no pad has room for it
+/// where the pad has no room for it (``PadCards``), the tips stand under the keys row (``GroundCards``) or over it and
+/// the rest on the picture, as on a Mac. While the link is tried again the picture fades into the page and the pad says
+/// which Mac is looked for (``PadSearch``), in the place of what else its middle says; where it has no room for that,
+/// the picture darkens under Reconnecting's chip, as on a Mac. The files card stands at the pad's top, under the stats
+/// while they show, solid and as wide as the pad, so it covers none of the picture; where no pad has room for it
 /// (``CornerCardLayout/onPad(_:taken:lesson:at:)``), the page draws it beside or under the keys row
 /// (``GroundCardPlace``); and where neither has, at the picture's foot, as on a Mac (``CornerCardCorner``) but solid,
 /// in the corner the pad's leaves free and in the room the stats and the pad's corner leave it

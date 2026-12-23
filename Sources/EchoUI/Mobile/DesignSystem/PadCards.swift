@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Which of a visit's cards stand at the top of the pad under an iOS picture: the stats, the visit's notes and the
 /// files card; and whether its middle says a paused picture's Mac is looked for. The one answer the picture's card and
-/// the page take, so a tip the pad doesn't hold stands over the keys row, and never in both places or neither. Pure.
+/// the page take, so a tip the pad doesn't hold stands by the keys row, on the ground under it (``GroundCardPlace``) or
+/// over it, and never in two places or none. Pure.
 struct PadCards: Equatable, Sendable {
   /// Whether the stats stand there while they show, rather than on the picture.
   var stats = false

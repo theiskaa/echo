@@ -395,15 +395,22 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
-  // as the palette and its keyboard come, on their curve. Its tip goes to the pad where that holds the visit's notes.
+  // as the palette and its keyboard come, on their curve. Its tip goes to the pad where that holds the visit's notes,
+  // and to the ground under the row where that has the room.
   private var keys: KeyRowState? {
     guard !paletteRisen, var keys = state.keys else {
       return nil
     }
-    if padCards.notes {
+    if padCards.notes || groundTip != nil {
       keys.tip = nil
     }
     return keys
+  }
+
+  // The tip about the keys while the page's ground holds it under the row; nil elsewhere.
+  private var groundTip: KeyRowTip? {
+    let holds = slot.row && filesPlace?.holdsTip(files: state.picture?.chrome.transfer != nil, at: typeSize) == true
+    return holds ? state.keys?.tip : nil
   }
 
   // Which of the visit's cards the pad under the picture holds (``PadCards``), by the pad as the picture's card draws
@@ -418,21 +425,20 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     return PadCards.on(pad, state: picture, at: typeSize)
   }
 
-  // The files card on the page's ground, where that has room for it. It moves with the keys, the fold and the pad on
-  // the change's own curve where it comes with one, else on the slide.
+  // The files card on the page's ground, where that has room for it, and the tip about the keys over it. It moves with
+  // the keys, the fold and the pad on the change's own curve where it comes with one, else on the slide.
   private var groundFiles: some View {
     ZStack {
       if let place = filesPlace {
-        GroundCardLayout(place: place) {
-          CornerCardCorner(
-            state: state.picture?.chrome.transfer,
-            atTop: !place.inLine,
-            fit: place.inLine ? nil : CornerCardLayout.fit(width: place.frame.width, at: typeSize),
-            face: place.inLine ? .line(height: place.frame.height) : .solid,
-            primary: actOnFiles,
-            cancel: { send(.main(.viewer(.cancelTransfer))) }
-          )
-        }
+        GroundCards(
+          place: place,
+          tip: groundTip,
+          tipActs: state.keys?.isEnabled ?? false,
+          files: state.picture?.chrome.transfer,
+          answerTip: { send(.keys($0)) },
+          act: actOnFiles,
+          cancel: { send(.main(.viewer(.cancelTransfer))) }
+        )
         .transition(.opacity)
       }
     }

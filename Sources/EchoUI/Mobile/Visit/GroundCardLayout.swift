@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The files card on the page's ground, laid out in the picture's whole room where ``GroundCardPlace`` stands it, so it
-/// slides from one place to another as its look there cross-fades.
+/// The cards on the page's ground (``GroundCards``), laid out in the picture's whole room where ``GroundCardPlace``
+/// stands them, so the files card slides from one place to another as its look there cross-fades.
 struct GroundCardLayout: Layout {
   let place: GroundCardPlace
 

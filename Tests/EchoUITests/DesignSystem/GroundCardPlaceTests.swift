@@ -44,6 +44,20 @@ struct GroundCardPlaceTests {
     #expect(place.frame.height == row)
   }
 
+  @Test("under an upright iPhone's keys the ground holds the tip over the files card, and a lower ground the tip alone")
+  func holdsTip() throws {
+    let phone = CGSize(width: 386, height: 724)
+    let under = try #require(place(phone, keys: 0...386))
+    #expect(under.holdsTip(files: true, at: .large))
+    var low = under
+    low.frame.size.height -= CornerCardLayout.padRoom
+    #expect(low.holdsTip(files: false, at: .large))
+    #expect(!low.holdsTip(files: true, at: .large))
+    // With Echo's keyboard up nothing is free under the keys, and in their line the ground is as tall as they are.
+    #expect(place(phone, keyboard: 300, keys: 0...386)?.holdsTip(files: false, at: .large) != true)
+    #expect(place(sideways, keys: keys(in: sideways.width))?.holdsTip(files: false, at: .large) == false)
+  }
+
   @Test("a card taller than the keys' line grows up from its foot, and one under the keys grows down")
   func grows() throws {
     let beside = try #require(place(sideways, keys: keys(in: sideways.width)))

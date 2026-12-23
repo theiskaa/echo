@@ -4,7 +4,8 @@ import SwiftUI
 /// picture and takes no colour from it: in the keys row's line, beside the keys, from them to where the picture ends;
 /// where the keys leave too little beside them, as on an upright iPad, under them and as wide as they are, where the
 /// picture leaves that room empty and no trackpad stands there; and in their own place while nothing stands there. The
-/// keys never move for it, and no fold runs through it. Pure.
+/// keys never move for it, and no fold runs through it. Under the keys the tip about them stands there too, over the
+/// card, where the ground has the height. Pure.
 struct GroundCardPlace: Equatable {
   /// Whether it stands in the keys row's line, as tall as the row, rather than under it.
   var inLine: Bool
@@ -31,6 +32,18 @@ struct GroundCardPlace: Equatable {
   func width(natural: CGFloat) -> CGFloat {
     let toPicture = frame.width - short
     return natural <= toPicture ? toPicture : frame.width
+  }
+
+  /// Whether the tip about the keys stands on the ground too, rather than over the keys and the picture's foot: under
+  /// them, where the ground is as tall as the tip, and as the files card under it while that shows.
+  ///
+  /// - Parameters:
+  ///   - files: Whether the files card shows.
+  ///   - size: The text's size.
+  /// - Returns: Whether it does.
+  func holdsTip(files: Bool, at size: DynamicTypeSize) -> Bool {
+    let under = files ? CornerCardLayout.leastUnder(at: size) : .zero
+    return !inLine && frame.height - under >= NoteCardLayout.leastUnder(at: size)
   }
 
   /// Where the card stands.
