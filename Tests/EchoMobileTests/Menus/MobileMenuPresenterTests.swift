@@ -30,8 +30,14 @@ struct MobileMenuPresenterTests {
     return controlling
   }
 
-  private func visit(_ phase: VisitPhase, ended: Bool = false) -> VisitShown {
-    var chrome = ViewerChromeState.studioChrome(phase, device: MobileWords.iPad, scale: .actual, stats: true)
+  private func visit(_ phase: VisitPhase, mode: ViewerMode = .watching, ended: Bool = false) -> VisitShown {
+    var chrome = ViewerChromeState.studioChrome(
+      phase,
+      device: MobileWords.iPad,
+      mode: mode,
+      scale: .actual,
+      stats: true
+    )
     chrome.displays = ["Built-in Retina Display", "Studio Display"]
     chrome.shownDisplay = 1
     return VisitShown(
@@ -87,7 +93,7 @@ struct MobileMenuPresenterTests {
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
-    let state = menu(viewer: controlling, visit: nil)
+    let state = menu(viewer: controlling, visit: visit(.connected(.studio), mode: .controlling))
     #expect(state.settingsOn)
     #expect(state.statsOn)
     #expect(state.scaleOn)

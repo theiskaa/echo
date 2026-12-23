@@ -228,6 +228,10 @@ final class StageInput {
   var controlReturns: Bool {
     chrome?.controlReturns == true
   }
+  /// Whether every key is the Mac's, over a paused picture too (``InputRoute/keysAreTheirs(_:covered:)``).
+  var keysAreTheirs: Bool {
+    InputRoute.keysAreTheirs(chrome, covered: covered)
+  }
   /// The visit's chrome as it last settled the picture's room (``SettledChrome``), kept through a reconnect and
   /// dropped as the visit ends.
   private(set) var settled: ViewerChromeState?

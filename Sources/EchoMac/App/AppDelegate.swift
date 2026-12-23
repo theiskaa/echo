@@ -196,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       preferences: container.preferences,
       actions: actions,
       showDisplay: { controller.send(.viewer(.showDisplay($0))) },
+      covered: { controller.overlayShown || controller.prompting },
       host: { [weak self] in self?.main },
       holdInput: { [pane = container.pane] in pane.input.held = $0 }
     )

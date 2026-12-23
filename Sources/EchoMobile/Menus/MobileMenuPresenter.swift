@@ -28,8 +28,7 @@ nonisolated enum MobileMenuPresenter {
     covered: Bool = false,
     keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
-    // The keys go to the Mac only while it is controlled with nothing over its picture.
-    let quiet = (viewer?.controlling == true && !covered) || keys.recording
+    let quiet = InputRoute.keysAreTheirs(visit?.chrome, covered: covered) || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
     let pictureOn = viewer?.connected == true && !keys.recording
     var state = MobileMenuState(

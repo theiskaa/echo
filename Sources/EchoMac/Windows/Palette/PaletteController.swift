@@ -14,6 +14,7 @@ final class PaletteController {
   private let preferences: Preferences
   private let actions: MainMenuActions
   private let showDisplay: (UInt32) -> Void
+  private let covered: () -> Bool
   private let host: () -> NSWindow?
   private let holdInput: (Bool) -> Void
   private let hosting: NSHostingView<PaletteOverlay>
@@ -30,6 +31,7 @@ final class PaletteController {
   ///   - preferences: The control shortcut, and the actions run lately, which it keeps.
   ///   - actions: The main menu's own items, which its rows run.
   ///   - showDisplay: Shows another of the Mac's displays, as the window's picker does.
+  ///   - covered: Whether something of Echo's is over the picture: the sidebar or the switch prompt.
   ///   - host: The main window, once it is made.
   ///   - holdInput: Holds the picture's input, or lets it go, so the main window keyed again as the palette leaves
   ///     resumes control only once the row run has changed what the visit shows.
@@ -38,6 +40,7 @@ final class PaletteController {
     preferences: Preferences,
     actions: MainMenuActions,
     showDisplay: @escaping (UInt32) -> Void,
+    covered: @escaping () -> Bool,
     host: @escaping () -> NSWindow?,
     holdInput: @escaping (Bool) -> Void
   ) {
@@ -45,6 +48,7 @@ final class PaletteController {
     self.preferences = preferences
     self.actions = actions
     self.showDisplay = showDisplay
+    self.covered = covered
     self.host = host
     self.holdInput = holdInput
     hosting = NSHostingView(rootView: PaletteOverlay(state: nil) { _ in })
@@ -135,13 +139,10 @@ final class PaletteController {
     )
   }
 
-  // Echo's own items show their keys but while the keys go to the other Mac. Read from what the window shows, so a
+  // Echo's own items show their keys but while the keys are the other Mac's. Read from what the window shows, so a
   // menu following it hears each change.
   private var showsKeys: Bool {
-    guard let shown = echo.viewer?.visit.shown, !shown.ended else {
-      return true
-    }
-    return !InputRoute.reaches(shown.chrome)
+    !InputRoute.keysAreTheirs(echo.viewer?.visit.shown?.chrome, covered: covered())
   }
 
   // The visit under the palette, while one is under way.
