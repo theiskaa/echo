@@ -169,6 +169,14 @@ struct StageInputDictationTests {
     #expect(try sent.all == [text("Hello word"), text(" it"), text(" is late")])
   }
 
+  @Test("one Delete by hand as iOS takes its guess back for the final words never sends the sentence twice")
+  func deleteBeforeFinalWords() throws {
+    let (input, sent) = dictating("Hello word")
+    input.typeDelete()
+    change("Hello word", to: "Hello world.", in: input)
+    #expect(try sent.all == [text("Hello word"), .key(KeyCode.delete, true), .key(KeyCode.delete, false), text("ld.")])
+  }
+
   @Test("Line begun in the middle of a sentence takes nothing of it, and all of the next dictation")
   func lineInSentence() throws {
     let (input, sent) = dictating("Hello")

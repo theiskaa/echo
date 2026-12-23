@@ -103,7 +103,8 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
-    let deleting = keys.deleteRun.isRunning
+    // iOS may take its guess back for the final words just after one Delete, which isn't that Delete held.
+    let deleting = keys.deleteRun.isRunning && (!hold.dictating || keys.deleteRun.calls > 1)
     go { $0.replace(range, with: text, deleting: deleting) }
   }
 
