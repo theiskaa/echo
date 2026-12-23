@@ -10,8 +10,8 @@ enum RailLayout {
   static let inset = Spacing.s
   /// Between a rail's parts, top to bottom.
   static let spacing = Spacing.s
-  /// About how far down the system's bar reaches over a visit's page, which the picture's room starts under where the
-  /// bar shows: what the rule weighs the rails against.
+  /// About how far down the system's bar reaches over a visit's page, the status bar over it included, which the
+  /// picture's room starts under where the bar shows: what the rule weighs the rails against.
   static let barReach: CGFloat = 78
   /// How much more of the picture the rails must give for them to stand: at least this many times the area.
   static let gain: CGFloat = 1.15

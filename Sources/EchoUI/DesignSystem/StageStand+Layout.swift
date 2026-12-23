@@ -22,7 +22,7 @@ extension StageStand {
     let edge = WindowChrome.cardInset
     let under = CGSize(
       width: page.width - max(edge, insets.leading) - max(edge, insets.trailing),
-      height: page.height - insets.top - RailLayout.barReach - row - PictureRoom.gap - max(edge, insets.bottom)
+      height: page.height - max(insets.top, RailLayout.barReach) - row - PictureRoom.gap - max(edge, insets.bottom)
     )
     // Clear of the page's sides where it has no safe area there, as of its top and foot.
     let start = max(insets.leading, RailLayout.inset)

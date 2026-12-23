@@ -97,6 +97,19 @@ struct StageStandTests {
     #expect(stand(CGSize(width: 860, height: 820), Self.tabletInsets) == nil)
   }
 
+  @Test("an iPad mini on its side keeps them too: the bar's reach holds the status bar, which counts once")
+  func iPadMini() {
+    #expect(stand(CGSize(width: 1133, height: 744), Self.tabletInsets) == nil)
+  }
+
+  @Test("an iPhone Duo open on its side has the bar from a visit's start, before the status bar hides and after")
+  func openDuo() {
+    for top in [82, 0] as [CGFloat] {
+      let insets = EdgeInsets(top: top, leading: 0, bottom: 21, trailing: 0)
+      #expect(stand(CGSize(width: 951, height: 669), insets) == nil)
+    }
+  }
+
   @Test("a page as yet unmeasured keeps the bar and the row")
   func unmeasured() {
     #expect(stand(.zero, EdgeInsets()) == nil)
