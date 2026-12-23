@@ -74,6 +74,8 @@ final class StagePane {
   /// How long Echo's keyboard last took to come or go, in seconds, as it told; nil before it has. The zoom to type
   /// moves on the spring it rises on (``Motion/typingSettle(keyboard:)``).
   @ObservationIgnored var keyboardTime: Double?
+  /// When Echo's keyboard comes to rest from its last move, on the pane's clock.
+  @ObservationIgnored var keyboardRests = Duration.zero
   /// Whether the person asked for the map back while Echo's keyboard is up; it goes again with the keyboard, the
   /// display or the visit.
   @ObservationIgnored var mapAsked = false

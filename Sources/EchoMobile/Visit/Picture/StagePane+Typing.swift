@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoFront
+import EchoUI
 import EchoWire
 
 extension StagePane {
@@ -125,7 +126,17 @@ extension StagePane {
   func keyboard(moves duration: Double) {
     if duration > 0 {
       keyboardTime = duration
+      keyboardRests = elapsed() + .seconds(duration)
     }
+  }
+
+  /// How much longer Echo's keyboard, and the pad that rides it, take to come to rest, in seconds; a whole rise while
+  /// the keyboard is still to tell its room.
+  var keyboardSettles: Double {
+    guard !keyboardRoomComing else {
+      return TypingZoom.roomWait + (keyboardTime ?? Motion.zoomSettle)
+    }
+    return max(.zero, (keyboardRests - elapsed()) / .seconds(1))
   }
 
   /// Echo's keyboard floats over the window there, or no longer does: a caret followed is looked at again, so a

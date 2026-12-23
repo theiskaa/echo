@@ -6,15 +6,21 @@
   /// The two round buttons that show while Echo's keyboard is up and the view is zoomed (``ZoomMap``): Show Map, which
   /// brings the map back until the keyboard goes, and Back to Last Click, which moves only the view to where the person
   /// last clicked, never the Mac's pointer. They stand on the pad under the picture, a quiet grey, so nothing covers
-  /// the words the zoom is for; with no pad, in the map's place on the overlay chips' ground, as the map is. Each is
-  /// reachable across ``ZoomHintLook/reach``.
+  /// the words the zoom is for; with no pad, in the map's place on the overlay chips' ground, as the map is. Each has
+  /// its own place whether the other shows or not, so neither comes under the finger that tapped the other. They fade in
+  /// once the keyboard and the pad on it rest, and out where they stand. Each is reachable across
+  /// ``ZoomHintLook/reach``.
   final class StageMapButtons: UIView {
+    /// How large the two are side by side, as they stand on the pad.
+    static let pair = CGSize(width: ZoomHintLook.button * 2 + ZoomHintLook.mapInset, height: ZoomHintLook.button)
     /// The person tapped Show Map.
     var showMap: () -> Void = {}
     /// The person tapped Back to Last Click.
     var backToClick: () -> Void = {}
     private let map = UIButton(type: .system)
     private let back = UIButton(type: .system)
+    // The ones that show, or are about to.
+    private var shown: Set<UIButton> = []
     // Whether they are coloured for the pad; nil before they first show.
     private var drawnOnPad: Bool?
 
@@ -30,7 +36,7 @@
         button.layer.cornerRadius = ZoomHintLook.button / 2
         button.layer.cornerCurve = .continuous
         button.accessibilityLabel = name
-        button.isHidden = true
+        button.alpha = .zero
         addSubview(button)
       }
       map.addAction(UIAction { [weak self] _ in self?.showMap() }, for: .primaryActionTriggered)
@@ -42,31 +48,64 @@
       nil
     }
 
-    /// How large the buttons are side by side.
-    ///
-    /// - Parameter count: How many show.
-    /// - Returns: Their size.
-    static func size(_ count: Int) -> CGSize {
-      let shown = CGFloat(count)
-      let width = shown * ZoomHintLook.button + max(.zero, shown - 1) * ZoomHintLook.mapInset
-      return CGSize(width: width, height: ZoomHintLook.button)
-    }
-
-    /// Shows the buttons asked for, Show Map last and Back to Last Click before it.
+    /// Shows the buttons asked for, each in its own place, and has the other go.
     ///
     /// - Parameters:
     ///   - showsMap: Whether Show Map shows.
     ///   - showsBack: Whether Back to Last Click shows.
-    ///   - frame: Where they stand, on the stage.
+    ///   - frame: Where the two stand on the stage, one at each end, whichever shows.
+    ///   - mapLeads: Whether Show Map's end is the leading one.
     ///   - onPad: Whether they stand on the pad, rather than on the picture.
-    func show(map showsMap: Bool, back showsBack: Bool, in frame: CGRect, onPad: Bool) {
+    ///   - wait: How long before one that wasn't there fades in, in seconds.
+    func show(
+      map showsMap: Bool,
+      back showsBack: Bool,
+      in frame: CGRect,
+      mapLeads: Bool,
+      onPad: Bool,
+      after wait: Double
+    ) {
+      // From the pad to the picture, or across the pad as the stats come, they fade in afresh rather than jump.
+      if onPad != drawnOnPad || (onPad && frame.minX != self.frame.minX) {
+        for button in shown {
+          button.alpha = .zero
+        }
+        shown = []
+      }
       self.frame = frame
-      let side = ZoomHintLook.button
-      map.isHidden = !showsMap
-      back.isHidden = !showsBack
-      back.frame = CGRect(x: .zero, y: .zero, width: side, height: side)
-      map.frame = CGRect(x: frame.width - side, y: .zero, width: side, height: side)
+      let side = CGSize(width: ZoomHintLook.button, height: ZoomHintLook.button)
+      let leading = CGRect(origin: .zero, size: side)
+      let trailing = CGRect(origin: CGPoint(x: frame.width - side.width, y: .zero), size: side)
+      map.frame = mapLeads ? leading : trailing
+      back.frame = mapLeads ? trailing : leading
       color(onPad: onPad)
+      fade(map, shows: showsMap, after: wait)
+      fade(back, shows: showsBack, after: wait)
+    }
+
+    /// Both go, where they stand.
+    func hide() {
+      fade(map, shows: false)
+      fade(back, shows: false)
+    }
+
+    // Fades a button in `wait` seconds from now, or out at once.
+    private func fade(_ button: UIButton, shows: Bool, after wait: Double = .zero) {
+      guard shows != shown.contains(button) else {
+        return
+      }
+      if shows {
+        shown.insert(button)
+      } else {
+        shown.remove(button)
+      }
+      UIView.animate(
+        withDuration: Motion.crossFade,
+        delay: shows ? wait : .zero,
+        options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
+      ) {
+        button.alpha = shows ? 1 : .zero
+      }
     }
 
     // Colours the buttons for the pad or the picture, only as they go from one to the other, not at every step of a
@@ -82,13 +121,7 @@
       }
     }
 
-    /// Hides both.
-    func hide() {
-      map.isHidden = true
-      back.isHidden = true
-    }
-
-    /// Whether a finger at `point` of the stage lands on a button that shows, in its reach (``OverlayReach``).
+    /// Whether a finger at `point` of the stage lands on a button in sight, in its reach (``OverlayReach``).
     ///
     /// - Parameter point: The point, on the stage.
     /// - Returns: Whether it does.
@@ -96,12 +129,14 @@
       button(at: point) != nil
     }
 
-    // The button that shows whose reach holds `point` of the stage, the one nearest it where two reaches meet.
+    // The button in sight whose reach holds `point` of the stage, the one nearest it where two reaches meet. One that
+    // fades out takes its tap till it is gone, so a second tap doesn't fall through it onto the pad.
     private func button(at point: CGPoint) -> UIButton? {
       [map, back]
         .filter { button in
+          let drawn = button.layer.presentation() ?? button.layer
           let reach = OverlayReach.frame(convert(button.frame, to: superview), in: superview?.bounds)
-          return !button.isHidden && reach.contains(point)
+          return drawn.opacity > .zero && reach.contains(point)
         }
         .min { across($0, from: point) < across($1, from: point) }
     }
