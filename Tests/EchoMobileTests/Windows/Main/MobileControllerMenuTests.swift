@@ -83,4 +83,22 @@ struct MobileControllerMenuTests {
     await untilObserved { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     #expect(controller.state.scan?.wait != nil)
   }
+
+  @Test("Open in File opens the Mac whose page shows, and is greyed with the list in front, a sheet up or one open")
+  func opensThePage() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    let open = try #require(controller.menu.open)
+    controller.send(.openSettings)
+    #expect(controller.menu.open == nil)
+    controller.send(.closeSettings)
+    controller.send(.goBack)
+    #expect(controller.menu.open == nil)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(open))
+    #expect(controller.stage?.visit.shown?.address == "Studio.local")
+    #expect(controller.menu.open == nil)
+  }
 }

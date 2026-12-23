@@ -2,8 +2,8 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Add a Mac in File; Actions,
-/// which opens the command palette with ⌘K, or ⌃⌘K while the keys go to the Mac, then Take Control, Show Keys or
+/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Add a Mac and Open in File;
+/// Actions, which opens the command palette with ⌘K, or ⌃⌘K while keys go to the Mac, then Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
 /// Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu
 /// named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out under the
@@ -26,6 +26,15 @@ struct MobileCommands: Commands {
       Button(MacWords.addMac) { menu?.send(.main(.select(.add))) }
         .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.addMac) : nil)
         .disabled(menu?.state.addsMac != true)
+      Button(MacWords.open) {
+        if let open = menu?.state.open {
+          menu?.send(.main(open))
+        }
+      }
+      .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.open) : nil)
+      // Held down, its key would open a Mac again as soon as the message that it can't be reached came up.
+      .buttonRepeatBehavior(.disabled)
+      .disabled(menu?.state.open == nil)
     }
     CommandGroup(replacing: .saveItem) {}
     CommandGroup(replacing: .importExport) {}

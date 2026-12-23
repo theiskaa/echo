@@ -20,6 +20,9 @@ nonisolated struct MobileMenuState: Equatable {
   /// Whether Add a Mac applies: not while its sheet is up already, a picker is, or the person records a shortcut or
   /// makes one of their own.
   var addsMac = false
+  /// What Open does: opens the Mac whose page is in front, or opens it again where its visit ended; nil, for greyed,
+  /// with no such page, one whose Mac can't be opened, something over it, or a Mac open.
+  var open: MainEvent?
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
   /// Whether Fit and Actual Size apply: as the stats item.

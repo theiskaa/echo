@@ -419,7 +419,25 @@ final class MobileController {
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
   var menu: MobileMenuState {
-    menu(covered: pictureCovered)
+    var menu = menu(covered: pictureCovered)
+    menu.open = open
+    return menu
+  }
+
+  // What Open in File does on the page in front: nothing while a visit is under way or something is over the window.
+  // The page is the window's own as it draws, so ``menu(covered:)``, which that draw reads, never asks for it.
+  private var open: MainEvent? {
+    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered else {
+      return nil
+    }
+    return current.stage.open
+  }
+
+  // Whether something of Echo's is over the window's page and its list: Settings, Gestures, the sheet for adding a Mac,
+  // Actions, a picker, the card of what the device saves, or a Mac's name being changed.
+  private var windowCovered: Bool {
+    settings.isOpen || gesturesOpen || scan.isUp || palette.isOpen || picking != nil || savingOpen
+      || settings.editing != nil
   }
 
   // What the menu bar shows, with the picture covered or not.
