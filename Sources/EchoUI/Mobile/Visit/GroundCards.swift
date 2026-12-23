@@ -24,7 +24,7 @@ struct GroundCards: View {
   var body: some View {
     GroundCardLayout(place: place) {
       VStack(alignment: .trailing, spacing: CornerCardLayout.noteGap) {
-        if place.holdsTip(files: files != nil, at: typeSize), let card = tip ?? (files == nil ? nil : stood) {
+        if place.holdsTip(at: typeSize), let card = tip ?? (files == nil ? nil : stood) {
           NoteCard(
             note: card.note,
             width: place.frame.width,

@@ -65,6 +65,8 @@ struct PictureCard<Picture: View>: View {
   /// Cancels the files going or coming, or puts away what waits for Bring or to be sent again, as the files card's ✕
   /// asks.
   var cancelTransfer: () -> Void = {}
+  /// Told whether the files card's place on the picture is at its top rather than its foot, whether or not one shows.
+  var filesAtTop: (Bool) -> Void = { _ in }
   @ViewBuilder let picture: Picture
   // The files card's height as it last showed, which the notes over it rise above and the pad's stand under.
   @State private var cardHeight: CGFloat = .zero
@@ -100,6 +102,9 @@ struct PictureCard<Picture: View>: View {
         padOnPicture: padOnPicture,
         held: held
       )
+      .onChange(of: placement(frame, padOnPicture: padOnPicture).atTop, initial: true) { _, atTop in
+        filesAtTop(atTop)
+      }
       .background(alignment: .topLeading) {
         if let pad {
           onPad(pad, in: room.size) {

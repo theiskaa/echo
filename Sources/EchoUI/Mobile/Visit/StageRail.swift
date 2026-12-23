@@ -26,8 +26,9 @@ struct StageRail: View {
   let width: CGFloat
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
-  /// How far down the rails the files card's place at the picture's foot begins, which the keys' tip ends over.
-  let filesTop: CGFloat
+  /// How far down the rails the files card's place at the picture's foot begins, which the keys' tip ends over; nil
+  /// while that place is at the picture's top.
+  let filesTop: CGFloat?
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // Whether a finger holds the arrows' joystick, as it says.

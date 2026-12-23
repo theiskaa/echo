@@ -85,10 +85,21 @@ struct PadCardsTests {
     )
   }
 
-  @Test("the notes leave the pad where the stats and the files card there leave a finger no room under them")
+  @Test("no note moves off the pad or back as a files card comes or goes")
+  func notesStay() {
+    let sending = picture { $0.chrome.transfer = PreviewStates.sendingOne }
+    for height in stride(from: NoteCardLayout.leastPad, to: 390, by: 1) {
+      #expect(
+        PadCards.on(pad(height), state: picture(), at: .large).notes
+          == PadCards.on(pad(height), state: sending, at: .large).notes
+      )
+    }
+  }
+
+  @Test("the notes leave the pad where the stats and a files card there leave a finger no room under them")
   func notesGiveWay() {
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
-    let least = NoteCardLayout.leastPad
+    let least = NoteCardLayout.leastPad + CornerCardLayout.padRoom
     #expect(PadCards.on(pad(least), state: picture(), at: .large).notes)
     #expect(!PadCards.on(pad(least), state: stats, at: .large).notes)
     let room = PadStatsLayout.room(brief: true)

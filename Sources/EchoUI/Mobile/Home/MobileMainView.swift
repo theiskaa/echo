@@ -36,6 +36,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var paletteRisen = false
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
+  // Whether the files card's place on the picture is at its top, as the stats leave it too little room at the foot.
+  @State private var filesAtTop = false
   // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
   @State private var pageWhole = CGSize.zero
   // A key's height at the person's text size, which the rail's width follows.
@@ -230,7 +232,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         tip: state.keys?.tip,
         tipActs: state.keys?.isEnabled ?? false,
         answerTip: { send(.keys($0)) },
-        cancelTransfer: { send(.main(.viewer(.cancelTransfer))) }
+        cancelTransfer: { send(.main(.viewer(.cancelTransfer))) },
+        filesAtTop: { filesAtTop = $0 }
       ) {
         picture
       }
@@ -287,7 +290,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             side: stand.side,
             width: stand.rail.width,
             panelWidth: stand.picture.width * RailLayout.panelShare,
-            filesTop: stand.filesTop(display: state.picture?.shape, rests: restsAtFit, key: scaledKey),
+            filesTop: filesTop(stand),
             send: send
           )
           .coordinateSpace(KeyRowLayout.room)
@@ -315,6 +318,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       row: KeyRowFit.height(key: scaledKey),
       leftHanded: state.picture?.padPlaces.leftHanded ?? false
     )
+  }
+
+  // How far down the rails the files card's place at the picture's foot begins; nil while it is at the picture's top.
+  private func filesTop(_ stand: StageStand) -> CGFloat? {
+    filesAtTop ? nil : stand.filesTop(display: state.picture?.shape, rests: restsAtFit, key: scaledKey)
   }
 
   // The columns in sight, as the state has them; the person's change of them is sent.
@@ -409,7 +417,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // The tip about the keys while the page's ground holds it under the row; nil elsewhere.
   private var groundTip: KeyRowTip? {
-    let holds = slot.row && filesPlace?.holdsTip(files: state.picture?.chrome.transfer != nil, at: typeSize) == true
+    let holds = slot.row && filesPlace?.holdsTip(at: typeSize) == true
     return holds ? state.keys?.tip : nil
   }
 

@@ -25,16 +25,29 @@ enum RailLayout {
   /// each large instead.
   static let largestText = DynamicTypeSize.xxxLarge
 
+  /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands, and wider as its words
+  /// grow, so on a small iPhone it stands under a files card at the picture's top, its ✕ in reach at any text size.
+  ///
+  /// - Parameters:
+  ///   - panel: How wide the panel is.
+  ///   - key: A key's height, as scaled.
+  /// - Returns: The width.
+  static func tipWidth(panel: CGFloat, key: CGFloat) -> CGFloat {
+    panel / 2 * key / KeyRowLayout.key
+  }
+
   /// How far over the foot of the keys' card the tip about them ends, beside the card over the picture's near side:
   /// clear of the files card's place at the picture's foot, whether or not one shows, so a tip about pasting a file
-  /// never covers how far it is, nor moves for it; none where the card itself ends over that place.
+  /// never covers how far it is, nor moves for it; none where the card itself ends over that place, or the files card's
+  /// place is at the picture's top.
   ///
   /// - Parameters:
   ///   - card: How far down the rails' room the keys' card ends.
-  ///   - files: How far down it the files card's place begins (``StageStand/filesTop(display:rests:key:)``).
+  ///   - files: How far down it the files card's place at the picture's foot begins
+  ///     (``StageStand/filesTop(display:rests:key:)``); nil while that place is at the picture's top.
   /// - Returns: The distance.
-  static func tipRaise(card: CGFloat, files: CGFloat) -> CGFloat {
-    max(.zero, card - files)
+  static func tipRaise(card: CGFloat, files: CGFloat?) -> CGFloat {
+    files.map { max(.zero, card - $0) } ?? .zero
   }
 
   /// A rail's width at the person's text size: a key's cell and its card's padding. Two of them and their gaps take

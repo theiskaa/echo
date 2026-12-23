@@ -44,19 +44,18 @@ struct GroundCardPlaceTests {
     #expect(place.frame.height == row)
   }
 
-  @Test("under an upright iPhone's keys the ground holds the tip over the files card, and a lower ground the tip alone")
+  @Test("under an upright iPhone's keys the ground holds the tip where it has the room for the files card under it too")
   func holdsTip() throws {
     let phone = CGSize(width: 386, height: 724)
     let under = try #require(place(phone, keys: 0...386))
-    #expect(under.holdsTip(files: true, at: .large))
+    #expect(under.holdsTip(at: .large))
     var low = under
-    low.frame.size.height -= CornerCardLayout.padRoom
-    #expect(low.holdsTip(files: false, at: .large))
-    #expect(!low.holdsTip(files: true, at: .large))
+    low.frame.size.height = NoteCardLayout.leastUnder(at: .large)
+    #expect(!low.holdsTip(at: .large))
     // With Echo's keyboard up nothing is free under the keys, and in their line the ground is as tall as they are.
     #expect(place(phone, keyboard: 300, keys: 0...386) == nil)
     let beside = try #require(place(sideways, keys: keys(in: sideways.width)))
-    #expect(!beside.holdsTip(files: false, at: .large))
+    #expect(!beside.holdsTip(at: .large))
   }
 
   @Test("on the smaller iPhones the tip over the files card goes on into the home indicator's room, clear of the edge")
@@ -72,7 +71,7 @@ struct GroundCardPlaceTests {
         margin: 34
       )
       let under = try #require(place)
-      #expect(under.holdsTip(files: true, at: .large))
+      #expect(under.holdsTip(at: .large))
       #expect(under.frame.maxY == whole.height + 34 - GroundCardPlace.edge)
     }
   }

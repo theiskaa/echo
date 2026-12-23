@@ -5,7 +5,7 @@ import SwiftUI
 /// where the keys leave too little beside them, as on an upright iPad, under them and as wide as they are, where the
 /// picture leaves that room empty and no trackpad stands there; and in their own place while nothing stands there. The
 /// keys never move for it, and no fold runs through it. Under the keys the tip about them stands there too, over the
-/// card, where the ground has the height. Pure.
+/// card, where the ground has the height for both. Pure.
 struct GroundCardPlace: Equatable {
   /// The least the cards under the keys keep of the screen's foot, as iOS's own bars there do.
   static let edge: CGFloat = 20
@@ -40,15 +40,13 @@ struct GroundCardPlace: Equatable {
   }
 
   /// Whether the tip about the keys stands on the ground too, rather than over the keys and the picture's foot: under
-  /// them, where the ground is as tall as the tip, and as the files card under it while that shows.
+  /// them, where the ground is as tall as the tip and the files card under it, whether or not one shows, so the tip
+  /// never moves as one comes or goes.
   ///
-  /// - Parameters:
-  ///   - files: Whether the files card shows.
-  ///   - size: The text's size.
+  /// - Parameter size: The text's size.
   /// - Returns: Whether it does.
-  func holdsTip(files: Bool, at size: DynamicTypeSize) -> Bool {
-    let under = files ? CornerCardLayout.leastUnder(at: size) : .zero
-    return !inLine && frame.height - under >= NoteCardLayout.leastUnder(at: size)
+  func holdsTip(at size: DynamicTypeSize) -> Bool {
+    !inLine && frame.height - CornerCardLayout.leastUnder(at: size) >= NoteCardLayout.leastUnder(at: size)
   }
 
   /// Where the card stands.
