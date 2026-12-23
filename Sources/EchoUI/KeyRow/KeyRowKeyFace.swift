@@ -31,6 +31,8 @@ struct KeyRowKeyFace: View {
   @State private var pressed = false
   // Whether a finger is on it, as its button says, in a middle that scrolls.
   @State private var waitPressed = false
+  // How many buttons it has had there.
+  @State private var buttons = 0
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.isEnabled) private var isEnabled
@@ -77,11 +79,16 @@ struct KeyRowKeyFace: View {
   @ViewBuilder private var pressable: some View {
     if let waiting {
       Button {
-        waiting.lift(cap.key)
+        if waiting.lift(cap.key) {
+          buttons += 1
+        }
       } label: {
         filled
       }
       .buttonStyle(KeyRowWaitStyle(pressed: $waitPressed))
+      // A new button once a finger lifts while another stays, as one that holds ⇧ does: on iOS 26.5 a button in a
+      // scroll view takes no second tap while another finger is on the view.
+      .id(buttons)
       .allowsHitTesting(!settles)
       .onChange(of: waitPressed) { _, pressed in
         if pressed {

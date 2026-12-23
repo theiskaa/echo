@@ -74,6 +74,7 @@ struct KeyRowMiddlePage: View {
       lift: { key in
         touch.lift(key, moving: phase != .idle)
           .forEach(send)
+        return !touch.phases.isEmpty
       },
       end: { key in
         touch.end(key, panel: state.panel != nil)
