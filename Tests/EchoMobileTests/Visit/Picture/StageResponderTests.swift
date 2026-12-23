@@ -13,7 +13,7 @@
   struct StageResponderTests {
     // What is behind the stage, which closes the window as its scene does.
     private final class Closing: UIView {
-      @objc func performClose(_ sender: Any?) {}
+      override func performClose(_ sender: Any?) {}
     }
 
     @Test("over a paused picture ⌘W closes no window and ⌘+ zooms nothing while Control is chosen, not while watching")
