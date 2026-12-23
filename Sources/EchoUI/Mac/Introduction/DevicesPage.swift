@@ -28,6 +28,7 @@ struct DevicesPage: View {
           }
         }
       }
+      .modifier(IntroductionPlace())
       if let phone = devices.phone {
         DevicesGroup(heading: phone.heading) {
           EmptyView()
@@ -43,9 +44,11 @@ struct DevicesPage: View {
               .disabled(!phone.isEnabled)
           }
         }
+        .modifier(IntroductionPlace())
         .padding(.top, IntroductionLayout.groupGap)
       }
       OtherWays(devices: devices) { send(.introduction(.settings($0))) }
+        .modifier(IntroductionPlace())
         .padding(.top, IntroductionLayout.waysGap)
     }
   }

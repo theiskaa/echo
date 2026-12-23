@@ -12,6 +12,7 @@ struct IntroductionScroll<Content: View>: View {
     ScrollView {
       content
         .padding([.top, .horizontal], IntroductionLayout.scrollSlack)
+        .coordinateSpace(.named(IntroductionPlace.space))
     }
     .scrollBounceBehavior(.basedOnSize)
     .onScrollGeometryChange(for: Fades.self) { scroll in

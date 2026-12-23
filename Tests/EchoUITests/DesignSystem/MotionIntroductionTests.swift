@@ -21,8 +21,8 @@ struct MotionIntroductionTests {
     #expect(Motion.introductionLine < Motion.introductionMiddle)
   }
 
-  @Test("with Reduce Motion every move is the fade, at once")
+  @Test("with Reduce Motion nothing moves to its new place, and is there at once")
   func reduceMotion() {
-    #expect(Motion.introductionMove(still: true, after: Motion.introductionMiddle) == Motion.introductionFade)
+    #expect(Motion.introductionMove(still: true, after: Motion.introductionMiddle) == nil)
   }
 }

@@ -29,6 +29,8 @@ struct IntroductionPairing: View {
         }
         // Beside the page's words, which stand in the middle of the height, so does this.
         .frame(maxHeight: middle.isBeside ? .infinity : nil)
+        // One that changes; with Reduce Motion one message's fades across the last one's.
+        .id(reduceMotion ? message.title : nil)
         .transition(rise)
       }
     }

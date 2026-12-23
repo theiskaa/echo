@@ -20,9 +20,13 @@ struct IntroductionList<Rows: View>: View {
             }
             row
           }
+          // Words and a tile that change while the row moves go with it, rather than each at its own pace.
+          .geometryGroup()
+          .modifier(IntroductionPlace())
           .transition(Motion.introductionRise(still: reduceMotion))
         }
       }
+      .coordinateSpace(.named(IntroductionPlace.space))
       .frame(maxWidth: .infinity)
       .background(Colors.introductionCard)
       .clipShape(RoundedRectangle(cornerRadius: IntroductionLayout.cardCorner, style: .continuous))

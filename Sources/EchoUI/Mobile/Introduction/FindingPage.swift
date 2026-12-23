@@ -19,10 +19,12 @@ struct FindingPage: View {
       switch shown {
       case .looking(_, let help?):
         FindingHelp(help: help)
+          .modifier(IntroductionPlace())
           .transition(rise)
       case .found(_, _, _, let question, let look):
         FindingAgain(question: question, look: look) { send(.lookAgain) }
           .geometryGroup()
+          .modifier(IntroductionPlace())
           .transition(rise)
       case .nothing, .looking, .pairing:
         EmptyView()
@@ -38,6 +40,7 @@ struct FindingPage: View {
     FindingCard(face: face, press: press)
       // Words that change while the card still moves go with it, rather than wait where it ends.
       .geometryGroup()
+      .modifier(IntroductionPlace())
       .transition(rise)
   }
 

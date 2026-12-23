@@ -136,8 +136,10 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
       middle(in: room)
         .id(stop)
         .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+        .modifier(IntroductionPlace(room: room.size))
         .introductionPart(.middle)
     }
+    .coordinateSpace(.named(IntroductionPlace.space))
   }
 
   // A middle scrolls where it stands, and is the same view whether or not it needs to, so one that outgrows its room
@@ -226,6 +228,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         problem(press)
       }
       .padding(.top, IntroductionLayout.noteGap)
+      .modifier(IntroductionPlace())
       .transition(Motion.introductionRise(still: reduceMotion))
     }
     .frame(width: room.width)
@@ -256,7 +259,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     }
   }
 
-  private var move: Animation {
+  private var move: Animation? {
     Motion.introductionMove(still: reduceMotion)
   }
 

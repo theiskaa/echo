@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// The introduction's motion, where nothing ever jumps: one spring moves everything and one fade changes everything,
-/// each from where things are now. With Reduce Motion every move is the fade, and nothing slides, rises or grows. No
-/// animation of the introduction's is written anywhere else.
+/// each from where things are now. With Reduce Motion nothing slides, rises or grows: what comes, goes or stands
+/// somewhere else than before only fades (``IntroductionPlace``). No animation of the introduction's is written
+/// anywhere else.
 extension Motion {
   /// The spring behind every move, from page to page and inside one: no bounce.
   static let introductionSpring = Spring(duration: 0.5, bounce: 0)
   /// How long the one fade takes, in seconds.
   static let introductionFades = 0.2
   /// The one fade: a page's parts as they go and come, words and colours that change in place, and with Reduce Motion
-  /// every move.
+  /// what would have moved.
   static let introductionFade = eased(introductionFades)
   /// How far a page's parts slide as one gives way to another.
   static let introductionSlide: CGFloat = Platform.pick(mac: 24, mobile: 36)
@@ -24,15 +25,15 @@ extension Motion {
   /// How large Back is as it comes, and as it goes.
   static let introductionBackFrom: CGFloat = 0.9
 
-  /// Every move: the spring, or with Reduce Motion the fade.
+  /// Every move: the spring, or with Reduce Motion none, as whatever comes, goes or changes fades by itself.
   ///
   /// - Parameters:
   ///   - still: Whether Reduce Motion is on.
-  ///   - wait: How long it waits first, in seconds: with Reduce Motion not at all.
-  /// - Returns: The animation.
-  static func introductionMove(still: Bool, after wait: Double = 0) -> Animation {
+  ///   - wait: How long it waits first, in seconds.
+  /// - Returns: The animation; nil for a new place at once.
+  static func introductionMove(still: Bool, after wait: Double = 0) -> Animation? {
     guard !still else {
-      return introductionFade
+      return nil
     }
     return .spring(introductionSpring)
       .delay(wait)

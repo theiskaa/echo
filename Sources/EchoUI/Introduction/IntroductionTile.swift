@@ -28,10 +28,12 @@ struct IntroductionTile: View {
           .controlSize(.small)
           .transition(Motion.introductionSwap)
       } else {
-        Image(systemName: look == .done ? "checkmark" : symbol)
+        Image(systemName: drawn)
           .font(.system(size: side * IntroductionLayout.tileSymbol, weight: look == .done ? .semibold : .regular))
-          .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
+          .contentTransition(.symbolEffect(.replace))
           .foregroundStyle(ink)
+          // One symbol that turns into the next; with Reduce Motion one that fades across it.
+          .id(reduceMotion ? drawn : nil)
           .transition(Motion.introductionSwap)
       }
     }
@@ -41,6 +43,10 @@ struct IntroductionTile: View {
     .animation(Motion.introductionFade, value: symbol)
     .animation(Motion.introductionFade, value: isDimmed)
     .accessibilityHidden(true)
+  }
+
+  private var drawn: String {
+    look == .done ? "checkmark" : symbol
   }
 
   private var ground: Color {
