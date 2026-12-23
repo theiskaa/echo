@@ -15,30 +15,28 @@ import SwiftUI
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Mac or another Mac's page chosen while
 /// a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from the
 /// home's card, which holds a small still of its picture, made only while ``HomeLive`` wants one; only another Mac's
-/// Open lets it go, disconnecting it as that Mac opens. One column wide, leaving a visit lands where ``LeaveLanding``
-/// says, and with no Mac paired the page for adding one is in front once the paired list is read. The list of Macs, a
-/// page chosen over a visit's picture, or Settings over it covers it, so nothing goes to the Mac meanwhile, and the
-/// keys row hides (``KeyRowShown``); so does Help › Gestures. A tap on the picture under the list puts the list away.
-/// The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by itself
-/// once the device saves nothing; while it is open nothing goes to the Mac either, no key among it, and the keys row
-/// stays in its place, dimmed. Adding a Mac opens the sheet for adding one (``ScanController``), and a code it takes
-/// opens its Mac carrying the code, where the person scanned. Nothing of a code is logged.
+/// Open lets it go, disconnecting it as that Mac opens. Where the window stands through all of it, and where leaving a
+/// visit lands, is ``MobileNavigation``'s. The list of Macs, a page chosen over a visit's picture, or Settings over it
+/// covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does Help › Gestures.
+/// A tap on the picture under the list puts the list away. The card of the bar's saving mark opens over the picture,
+/// which goes on showing under it, and closes by itself once the device saves nothing; while it is open nothing goes to
+/// the Mac either, no key among it, and the keys row stays in its place, dimmed. Adding a Mac opens the sheet for
+/// adding one (``ScanController``), and a code it takes opens its Mac carrying the code, where the person scanned.
+/// Nothing of a code is logged.
 @Observable
 final class MobileController {
-  // Kept by what stays the same wherever a look finds the Mac, in the preferences.
-  private var chosen: Chosen? {
-    get { preferences.choice.chosen }
-    set { preferences.choice.chosen = newValue }
+  // Where the window stands. The choice is written to the preferences only as it changes.
+  private var navigation: MobileNavigation {
+    didSet {
+      if navigation.choice != oldValue.choice {
+        preferences.choice = navigation.choice
+      }
+    }
   }
-  // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
-  // and again once they go back. Kept with the row.
-  private var front: MobileFront {
-    get { preferences.choice.front }
-    set { preferences.choice.front = newValue }
+  // Whether the visit's Mac has let this device in since it was opened.
+  var letIn: Bool {
+    navigation.letIn
   }
-  // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
-  // the window has room for both.
-  private var columns = MobileColumnsChoice()
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
   // Whether the Mac a scene made again left is still to open, as the scene went away while the paired Macs were read:
@@ -62,9 +60,6 @@ final class MobileController {
   private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
-  // The opening of the visit the person last stepped aside from to another page (``VisitShown/opening``), which shows
-  // in its place while the choice is not its row.
-  private var aside: Int?
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
 
@@ -95,9 +90,6 @@ final class MobileController {
   private var isActive = false
   // Whether the scene is in the background, where the typing row hides what is typed before the system's snapshot.
   private var inBackground = false
-  // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
-  // visit's.
-  @ObservationIgnored private var visited: String?
   @ObservationIgnored let clock: any Clock<Duration>
   // The date and time now, which when a Mac was last opened and when a visit was left are read against.
   @ObservationIgnored private let now: @MainActor @Sendable () -> Date
@@ -106,9 +98,6 @@ final class MobileController {
     // time the paired Macs were read, where it came before they were.
     @ObservationIgnored var glanceKept: (ask: GlanceAsk, since: @Sendable () -> Duration, listRead: Duration?)?
   #endif
-  // Where the visit was opened, and whether its Mac has let this device in since: where leaving it lands.
-  @ObservationIgnored private var began = LeaveLanding.home
-  @ObservationIgnored private(set) var letIn = false
 
   /// Creates the controller; nothing is looked for until the scene becomes active.
   ///
@@ -131,6 +120,7 @@ final class MobileController {
     self.kind = kind
     self.search = search
     self.preferences = preferences
+    navigation = MobileNavigation(preferences.choice)
     playsHaptics = seams.playsHaptics
     openSettings = seams.openSettings
     version = seams.version
@@ -164,7 +154,7 @@ final class MobileController {
         Task {
           let paired = await store.macs
           owner?.read(paired: paired, visit: visit)
-          owner?.chooseVisited()
+          owner?.visitMoved()
         }
       },
       heardTailnet: { owner?.lookAgain() }
@@ -223,7 +213,7 @@ final class MobileController {
       self?.visit?.shown?.letIn == true
     } apply: { [weak self] letIn in
       if letIn {
-        self?.letIn = true
+        self?.navigation.wasLetIn()
       }
     }
     // The scan sheet, while it waits on the Mac just scanned, follows that Mac's visit, and comes down as the visit
@@ -313,14 +303,14 @@ final class MobileController {
         pairedRead: pairedRead
       ),
       selection: SelectionFacts(
-        chosen: chosen,
-        aside: aside,
+        chosen: navigation.choice.chosen,
+        aside: navigation.aside,
         editing: settings.editing,
         forgetFailed: forgetFailed,
         typed: typed,
         scan: scan.facts,
-        front: front,
-        columns: columns
+        front: navigation.choice.front,
+        columns: navigation.columns
       ),
       visit: visit?.shown,
       picture: stage?.pane.pictureFacts ?? PictureFacts(),
@@ -501,8 +491,7 @@ final class MobileController {
       scan.open()
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
-        columns.visitStartsAgain()
-        aside = nil
+        navigation.startsAgain()
       }
       if event == .control || event == .toggleControl {
         uncoverToControl()
@@ -512,8 +501,7 @@ final class MobileController {
       let wasShown = visit?.shown != nil
       visit?.send(event)
       if wasShown, visit?.shown == nil {
-        land()
-        lookForMacs(asked: false)
+        visitLeft()
       }
     case .main(.edit(.mac(let id), let place)) where place != .inPlace:
       editListed(id, at: place)
@@ -526,9 +514,7 @@ final class MobileController {
     case .cardInSight(let inSight):
       cardInSight = inSight
     case .goBack:
-      // Back is a page's way out, so it leaves a visit that ended, once its page said how. One nothing answered stays,
-      // as the home says what to check on its Mac.
-      if front == .page, let shown = visit?.shown, shown.ended, !shown.unanswered {
+      if navigation.backLeaves(visit?.shown) {
         send(.main(.viewer(.leave)))
       }
       backToList()
@@ -692,12 +678,9 @@ final class MobileController {
       return
     }
     let choiceID = ListedMac.choiceID(key: mac?.key, address: address)
-    let listed = search.directory.listed.first { $0.choiceID == choiceID || $0.id == address }
-    chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
-    front = .page
-    aside = nil
+    navigation.open(search.directory.listed.first { $0.choiceID == choiceID || $0.id == address })
     let dialled = invite.host ?? address
-    let began = begins(at: .home) {
+    let began = begins(from: .home) {
       visit?.connect(to: dialled, called: ScanController.name(invite, of: mac), expecting: mac?.key, invite: invite)
     }
     // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
@@ -789,23 +772,20 @@ final class MobileController {
     }
   }
 
-  // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with the visit whose
-  // picture has the window now. What the system only says back is not written again, so the window isn't drawn for
-  // it.
+  // Keeps what the system's sidebar button, or the system itself, made of the list and the page. What the system only
+  // says back is not written again, so the window isn't drawn for it.
   func keepColumns(_ made: MobileColumns) {
-    let choice = MobileColumnsChoice(made: made, onStage: onStage)
-    guard choice != columns else {
-      return
+    var kept = navigation
+    kept.keep(made, onStage: onStage)
+    if kept != navigation {
+      navigation = kept
     }
-    columns = choice
   }
 
   // A press on the picture while the list of Macs covers it puts the list away, as a click beside a sidebar over a
   // page does, and goes no further.
   private func uncover() {
-    if listCoversPicture {
-      keepColumns(.page)
-    }
+    navigation.uncover(onStage: onStage)
   }
 
   // Control asked for while watching, from the card, the bar or the menu, puts away the list of Macs over the picture
@@ -816,96 +796,51 @@ final class MobileController {
     }
   }
 
-  // A Mac chosen in the list (``MobileSelection``): its page, a visit to another Mac going on behind it, or the visit
-  // to it again with the list put away.
+  // A Mac chosen in the list. Its own page is asked for, not how a visit to it ended, so that visit is closed first;
+  // and why a Forget failed stays only with its own Mac's page.
   private func select(_ id: String) {
-    guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
-      forgetFailed = nil
-      chosen = nil
-      front = .page
-      stepAside()
-      return
-    }
-    // Its own page is asked for, not how a visit to it ended.
-    if let shown = visit?.shown, shown.ended, shown.visits(mac) {
+    let listed = search.directory.listed
+    let mac = listed.first { $0.id == id }
+    if let mac, let shown = visit?.shown, shown.ended, shown.visits(mac) {
       visit?.send(.close)
     }
-    let visiting = visit?.shown.flatMap { $0.ended ? nil : $0.choiceID }
-    if forgetFailed?.id != mac.choiceID {
+    if forgetFailed?.id != mac?.choiceID {
       forgetFailed = nil
     }
-    chosen = .mac(choiceID: mac.choiceID)
-    front = .page
-    switch MobileSelection.of(mac.choiceID, visiting: visiting) {
-    case .page:
-      stepAside()
-    case .picture:
-      aside = nil
-      keepColumns(.page)
-    }
+    sound(navigation.select(mac, over: visit?.shown, in: listed))
   }
 
-  // The visit under way shows again where it was left, the list put away: on its Mac's row, or, for a Mac no look
-  // lists, where such a visit shows.
   private func showVisit() {
-    guard let shown = visit?.shown, !shown.ended else {
-      return
-    }
-    let mac = search.directory.listed.first(where: shown.visits)
-    chosen = .mac(choiceID: mac?.choiceID ?? shown.choiceID)
-    front = .page
-    aside = nil
-    keepColumns(.page)
+    navigation.showVisit(visit?.shown, in: search.directory.listed)
   }
 
-  // The list comes in front, which leaves the visit's picture: its sound is muted then and there, and only a press on
-  // its speaker brings it back.
   private func backToList() {
-    front = .list
-    visit?.muteSound()
+    sound(navigation.backToList())
   }
 
-  // The visit just left gives the window, one column wide, to where ``LeaveLanding`` says. With room for both the
-  // page beside the list stays the Mac's; a Mac added in the sheet that no look lists leaves nothing chosen.
-  private func land() {
-    if chosen == .add {
-      chosen = nil
-    }
-    switch LeaveLanding.of(letIn: letIn, began: began) {
-    case .home:
-      backToList()
-    case .page:
-      front = .page
+  // The visit was left: the window lands, and the Macs are looked for, as no look started by itself during it.
+  private func visitLeft() {
+    navigation.left()
+    lookForMacs(asked: false)
+  }
+
+  // Does what a step says becomes of the visit's sound.
+  private func sound(_ sound: MobileNavigation.Sound) {
+    if sound == .muted {
+      visit?.muteSound()
     }
   }
 
-  // A visit is asked for from `place`. Where it was opened is kept for when it is left, its Mac not yet having let
-  // this device in, only if a new visit began: asked for the Mac already visited, that visit shows and keeps both.
+  // A visit is asked for from `place`. Why a Forget failed goes only if a new one began.
   @discardableResult
-  private func begins(at place: LeaveLanding, _ connect: () -> Void) -> Bool {
+  private func begins(from place: LeaveLanding, _ connect: () -> Void) -> Bool {
     let serial = visit?.shown?.serial
     connect()
-    visited = visit?.shown?.choiceID
-    guard visit?.shown?.serial != serial else {
+    guard navigation.begin(visit?.shown, after: serial, from: place) else {
       return false
     }
-    began = place
-    letIn = false
     forgetFailed = nil
     return true
-  }
-
-  // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
-  // has a row to come back by steps aside, as one shown where it was asked for has no other place.
-  private func stepAside() {
-    guard let shown = visit?.shown, !shown.ended, search.directory.listed.contains(where: shown.visits) else {
-      aside = nil
-      return
-    }
-    aside = shown.opening
-    // Another page takes the picture's place: its sound is muted at once, as at Back to the list. A sheet or the list
-    // beside the picture covers it for a moment, and mutes nothing.
-    visit?.muteSound()
   }
 
   // Opens the Mac of that row, which stays chosen.
@@ -913,9 +848,8 @@ final class MobileController {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
       return
     }
-    // A Mac paired in the sheet for adding one comes back to the home, which the sheet stood over; the sheet gives way
-    // to the visit, whose page shows the code to compare.
-    let place: LeaveLanding = front == .list || scan.isUp ? .home : .page
+    // The sheet for adding a Mac gives way to the visit, whose page shows the code to compare.
+    let place = navigation.opensFrom(sheetIsUp: scan.isUp)
     scan.close()
     open(mac, from: place)
   }
@@ -931,18 +865,15 @@ final class MobileController {
     guard let address = mac.address else {
       return
     }
-    chosen = .mac(choiceID: mac.choiceID)
-    front = .page
-    aside = nil
+    navigation.open(mac)
     let dial = search.directory.opening(address)
-    begins(at: place) {
+    begins(from: place) {
       stage?.open(address, called: dial.name, expecting: dial.expecting, at: scale, counting: first)
     }
   }
 
   // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
-  // address. Its row is chosen if a look lists it; until one does, or the Mac lets this device in and so says which it
-  // is, the visit shows where a Mac is added.
+  // address.
   private func pairTyped() {
     guard let address = TypedAddress.address(typed) else {
       return
@@ -950,34 +881,15 @@ final class MobileController {
     let directory = search.directory
     let dial = directory.opening(address)
     let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
-    let listed = directory.listed.first { $0.choiceID == choiceID || $0.id == address }
-    chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
-    front = .page
+    navigation.open(directory.listed.first { $0.choiceID == choiceID || $0.id == address })
     scan.close()
-    aside = nil
-    begins(at: .home) {
+    begins(from: .home) {
       visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     }
   }
 
-  // The choice, while it is still the visit's, goes on with the visit (``Chosen/following(_:to:)``). While it is the
-  // page for adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this device in and is
-  // listed: by then the visit says which Mac it is, as a look couldn't when it was typed; so does a visit a scan began.
-  // A choice the person made over the visit stays theirs.
-  private func chooseVisited() {
-    let known = visited
-    visited = visit?.shown?.choiceID
-    guard let shown = visit?.shown else {
-      return
-    }
-    let followed = chosen?.following(known, to: shown.choiceID)
-    if followed != chosen {
-      chosen = followed
-    } else if chosen == .add, aside != shown.opening, shown.typed || shown.scanned, shown.letIn,
-      let mac = search.directory.listed.first(where: shown.visits)
-    {
-      chosen = .mac(choiceID: mac.choiceID)
-    }
+  private func visitMoved() {
+    navigation.visitMoved(to: visit?.shown, in: search.directory.listed)
   }
 
   // Forgets the Mac's key, its routes with it, and what was kept for it, then reads the paired list again.
@@ -1019,8 +931,7 @@ final class MobileController {
     // Forget leaves at once, without waiting for a card that asks to bring what the Mac copied.
     if visit?.shown?.choiceID == id {
       visit?.disconnect()
-      land()
-      lookForMacs(asked: false)
+      visitLeft()
     }
     settings.forgot(id)
     let rule = ForgetRule(extras: [.pointing, .zooms, .lines])
@@ -1035,15 +946,7 @@ final class MobileController {
         preferences.lines.remove(cleared.key)
       }
     }
-    // Forgotten from its own page, the page gives way to the visit under way, or with none to the home, where the
-    // Mac no longer is.
-    if chosen == .mac(choiceID: id) {
-      if let shown = visit?.shown, !shown.ended {
-        showVisit()
-      } else {
-        backToList()
-      }
-    }
+    sound(navigation.forgot(id, over: visit?.shown, in: search.directory.listed))
   }
 
   // The paired Macs as kept now, then the look, only if the scene is still active once the list is read. One under way
@@ -1059,12 +962,8 @@ final class MobileController {
       let paired = await device.store.macs
       read(paired: paired, visit: visit)
       if !pairedRead {
-        letGoUnpaired(paired)
         pairedRead = true
-        if paired.isEmpty {
-          // With no Mac to list, the first thing in front is the home, which says how to add one.
-          backToList()
-        }
+        sound(navigation.pairedRead(paired, over: visit?.shown, in: search.directory.listed))
         #if DEBUG
           leftWaits = !settleGlanceOnList()
         #else
@@ -1121,22 +1020,6 @@ final class MobileController {
     search.keepOnTailnet(preferences.tailnets.macs(at: today))
   }
 
-  // A kept choice of a Mac that isn't paired is let go for the first Mac as the paired list is first read: kept, it
-  // would move the choice to that Mac once a look lists it, after the window showed the first Mac. With none paired
-  // any choice is, so the window opens on the welcome, unless a visit already shows by it.
-  private func letGoUnpaired(_ paired: [PairedMac]) {
-    guard !paired.isEmpty else {
-      chosen = visit?.shown == nil ? nil : chosen
-      return
-    }
-    guard case .mac(let choiceID) = chosen,
-      paired.mac(choiceID: choiceID) == nil
-    else {
-      return
-    }
-    chosen = search.directory.listed.first.map { .mac(choiceID: $0.choiceID) }
-  }
-
   // A scene made again soon after iOS ended Echo in the background opens the Mac it left at once, as Open would, at the
   // scale it left at; later, that Mac's page shows, with Open.
   private func openLeft() {
@@ -1148,42 +1031,9 @@ final class MobileController {
     open(mac, from: .home, at: left.scale)
   }
 
-  // Whether the list of Macs shows over the picture of a visit that has the window.
-  private var listCoversPicture: Bool {
-    listCoversPicture(steppedAside: steppedAside(in: search.directory.listed))
-  }
-
-  // Whether the list of Macs shows over the picture of a visit that has the window, the person having stepped aside
-  // from it or not.
-  private func listCoversPicture(steppedAside: Bool) -> Bool {
-    let onStage = onStage(steppedAside: steppedAside)
-    return onStage != nil && columns.columns(onStage: onStage) == .both
-  }
-
-  // The serial of the visit whose picture has the window now; nil while none has it, or the person stepped aside from
-  // it to another page.
+  // The visit whose picture has the window now, by its serial, if one does.
   private var onStage: Int? {
-    onStage(steppedAside: steppedAside(in: search.directory.listed))
-  }
-
-  private func onStage(steppedAside: Bool) -> Int? {
-    MobileColumnsChoice.onStage(visit?.shown, steppedAside: steppedAside)
-  }
-
-  // Whether the person stepped aside from the visit under way to another page, which shows in its place.
-  //
-  // - Parameter listed: The Macs listed, as the draw read them.
-  private func steppedAside(in listed: [ListedMac]) -> Bool {
-    guard let shown = visit?.shown else {
-      return false
-    }
-    return shown.isSteppedAside(
-      aside,
-      chosen: chosen,
-      visited: shown.listed(in: listed),
-      in: listed,
-      hasPaired: !search.directory.paired.isEmpty
-    )
+    navigation.onStage(visit?.shown, in: search.directory.listed, hasPaired: !search.directory.paired.isEmpty)
   }
 
   // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show
@@ -1325,17 +1175,15 @@ final class MobileController {
   }
 
   // Whether the list of Macs, a page chosen in its place, Settings, Help › Gestures or the sheet for adding a Mac is
-  // over a visit's picture, so nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is
-  // the one in front in a window one column wide: whatever brings a visit's picture into sight puts its page in front.
+  // over a visit's picture, so nothing goes to the Mac meanwhile and the keys row goes.
   private var pictureCovered: Bool {
     pictureCovered(in: search.directory.listed)
   }
 
   // ``pictureCovered``, from the Macs listed as the draw read them, with the command palette or as if it weren't up.
   func pictureCovered(in listed: [ListedMac], palette counts: Bool = true) -> Bool {
-    let aside = steppedAside(in: listed)
-    return listCoversPicture(steppedAside: aside) || front == .list || aside || settings.isOpen || gesturesOpen
-      || scan.isUp || (counts && palette.holds)
+    navigation.covers(visit?.shown, in: listed, hasPaired: !search.directory.paired.isEmpty)
+      || settings.isOpen || gesturesOpen || scan.isUp || (counts && palette.holds)
   }
 
   // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
