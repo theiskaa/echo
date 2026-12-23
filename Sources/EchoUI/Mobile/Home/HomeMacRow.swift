@@ -26,14 +26,13 @@ struct HomeMacRow: View {
   @ScaledMetric(relativeTo: .title2) private var infoSide = HomeLayout.info
 
   var body: some View {
-    Button(action: tap) {
+    HomeRowButton(isChosen: isChosen, outline: RoundedRectangle(cornerRadius: corner), tap: tap) {
       row
         .padding(.leading, HomeLayout.cardInset)
         .padding(.trailing, mac.action.endsInSlot ? HomeLayout.infoInset : HomeLayout.cardInset)
         .padding(.vertical, Spacing.s)
         .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
-    .buttonStyle(PillRowStyle(isSelected: isChosen, outline: RoundedRectangle(cornerRadius: corner)))
     .overlay(alignment: wordsUnder ? .topTrailing : .trailing) {
       if mac.action.hasInfo {
         Button(action: info) {

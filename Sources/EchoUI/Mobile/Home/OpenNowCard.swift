@@ -17,7 +17,7 @@ struct OpenNowCard<Live: View>: View {
   @State private var width: CGFloat = 0
 
   var body: some View {
-    Button(action: show) {
+    HomeRowButton(outline: outline, tap: show) {
       layout {
         picture
         VStack(alignment: .leading, spacing: Typography.lineGap) {
@@ -43,7 +43,6 @@ struct OpenNowCard<Live: View>: View {
       .padding(.vertical, HomeLayout.cardRise)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .buttonStyle(PillRowStyle(outline: outline))
     .background(Colors.listCard, in: outline)
     // Where the visit stands changes in place, as watching giving way to reconnecting.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)

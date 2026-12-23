@@ -19,6 +19,9 @@ enum HomeLayout {
   static let gap = Spacing.m
   /// The least a row takes down.
   static let row: CGFloat = 68
+  /// How far a touch may move on a row and still tap it: past the 10 points from which iOS scrolls, so a scroll takes
+  /// its touch first, and past what a finger wanders in a tap.
+  static let tapReach: CGFloat = 24
   /// A row's tile, its corner and its symbol.
   static let tile: CGFloat = 44
   static let tileCorner: CGFloat = 12
