@@ -47,7 +47,11 @@
         title: "Scan the Code",
         close: "Close",
         camera: true,
-        aim: AttributedString(localized: "On your Mac, open **Echo's menu** and choose **Pair iPhone or iPad**."),
+        aim: AttributedString(
+          localized: """
+            On your Mac, open **Echo's menu**, turn on **Share this Mac** and choose **Pair iPhone or iPad**.
+            """
+        ),
         typeName: "Type Its Name Instead",
         page: addMacScan
       )

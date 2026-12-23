@@ -43,11 +43,12 @@ struct MobileWordsTests {
     #expect(sentences.map { $0(.mac) } == iPad)
   }
 
-  @Test("the scan sheet says where the Mac shows its code, what to choose there in bold")
+  @Test("the scan sheet says to share the Mac and where it then shows its code, what to choose there in bold")
   func scanAim() throws {
     let aim = MobileWords.scanAim
-    #expect(String(aim.characters) == "On your Mac, open Echo's menu and choose Pair iPhone or iPad.")
-    for name in ["Echo's menu", "Pair iPhone or iPad"] {
+    let said = "On your Mac, open Echo's menu, turn on Share this Mac and choose Pair iPhone or iPad."
+    #expect(String(aim.characters) == said)
+    for name in ["Echo's menu", "Share this Mac", "Pair iPhone or iPad"] {
       let place = try #require(aim.range(of: name))
       #expect(aim[place].inlinePresentationIntent == .stronglyEmphasized)
     }

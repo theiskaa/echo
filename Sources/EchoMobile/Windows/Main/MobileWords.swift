@@ -107,8 +107,14 @@ enum MobileWords {
     comment: "The scan sheet: its title while scanning is all it is for"
   )
   static let scanAim = AttributedString(
-    localized: "On your Mac, open **Echo's menu** and choose **\(SettingLabelWords.pairIPhoneOrIPad)**.",
-    comment: "The scan sheet: over the camera, where the Mac shows its code; the words in ** are bold"
+    localized: """
+      On your Mac, open **Echo's menu**, turn on **\(SettingLabelWords.shareThisMac)** and choose \
+      **\(SettingLabelWords.pairIPhoneOrIPad)**.
+      """,
+    comment: """
+      The scan sheet: over the camera, where the Mac shows its code, which it does only while it is shared; the words \
+      in ** are bold
+      """
   )
 
   static let notEchoCode = String(

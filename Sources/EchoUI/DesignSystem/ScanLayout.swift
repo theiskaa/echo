@@ -21,7 +21,7 @@ enum ScanLayout {
   static let dot: CGFloat = 5
   /// The camera in the sheet for adding a Mac.
   static let camera: CGFloat = 300
-  /// The widest how to scan spreads, so its two lines come out near even.
+  /// The widest how to scan spreads, so its lines come out near even.
   static let stepWidth: CGFloat = 290
   /// The largest text how to scan is drawn at.
   static let stepText = DynamicTypeSize.accessibility2
