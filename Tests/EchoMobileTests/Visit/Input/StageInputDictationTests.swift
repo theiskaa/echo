@@ -154,6 +154,20 @@ struct StageInputDictationTests {
     #expect(!input.hold.dictating)
   }
 
+  @Test("Line begun in the middle of a sentence takes nothing of it, and all of the next dictation")
+  func lineInSentence() throws {
+    let (input, sent) = dictating("Hello")
+    input.line = true
+    input.typeReplacing(0..<5, with: "Hello world")
+    change("Hello", to: "Hello, world.", in: input)
+    #expect(!input.typed.drafts)
+    input.dictating(false)
+    input.dictating(true)
+    input.type("Bye")
+    #expect(input.typed.waiting == "Bye")
+    #expect(try sent.all == [text("Hello")])
+  }
+
   @Test("words dictated on over a paused picture go once it is back as iOS last gave them, leaving what went before")
   func throughPause() throws {
     let (input, sent) = dictating("Hello")

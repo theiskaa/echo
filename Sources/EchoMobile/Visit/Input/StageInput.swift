@@ -70,6 +70,8 @@ final class StageInput {
       }
       hold.line = newValue
       typingChanged()
+      // iOS would give the line all of a sentence whose beginning went already.
+      dropsDictation = dropsDictation || newValue && buffer.dictated != nil
     }
   }
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
@@ -200,8 +202,8 @@ final class StageInput {
   @ObservationIgnored var focusWanted = false
   /// The turn of the Mac's focus last heard in this session; nil before the first.
   @ObservationIgnored var focusTurn: UInt8?
-  /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
-  /// until that dictation ends.
+  /// Whether words the keyboard's dictation still gives are dropped, as control stopped or Line began while the person
+  /// dictated: until that dictation ends.
   @ObservationIgnored var dropsDictation = false
   /// Waits for iOS to go on with dictated words that are not final (``DictatedText/settling``); nil with none.
   @ObservationIgnored var dictationSettles: Task<Void, Never>?
