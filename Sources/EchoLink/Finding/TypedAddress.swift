@@ -8,8 +8,9 @@ public enum TypedAddress {
   private static let longestLabel = 63
 
   /// The text as an address to dial, without the spaces around it, a name's last dot or an address's brackets, and
-  /// lowercased; the name a Mac shows for itself as its name on the local network. Nil when it is none, such as a name
-  /// with an empty label, a label that starts or ends with `-`, or numbers no IPv4 address reads.
+  /// lowercased; the name a Mac shows for itself as the one label Tailscale and the Mac both make of it, which goes out
+  /// as ``MacDirectory/address(typed:)`` says. Nil when it is none, such as a name with an empty label, a label that
+  /// starts or ends with `-`, or numbers no IPv4 address reads.
   ///
   /// - Parameter text: What was typed.
   /// - Returns: The address, or nil.
@@ -20,7 +21,7 @@ public enum TypedAddress {
       return IPv6Address(bare) == nil ? nil : bare.lowercased()
     }
     let name = trimmed.hasSuffix(".") ? String(trimmed.dropLast()) : trimmed
-    guard let host = FoundMac.host(name) ?? localName(name) else {
+    guard let host = FoundMac.host(name) ?? label(name) else {
       return nil
     }
     let labels = host.split(separator: ".", omittingEmptySubsequences: false)
@@ -43,16 +44,27 @@ public enum TypedAddress {
     return endings.contains { address(text + $0) != nil }
   }
 
-  // The name on the local network of a Mac that shows this one, as macOS makes it (mDNSResponder's
-  // ConvertUTF8PstringToRFC1034HostLabel): its apostrophes dropped, its words joined by a hyphen, as the number in the
-  // brackets of a second "Ada's MacBook Pro (2)" is. Nil with anything else in it, such as an accent or a dot, which
-  // isn't surely that Mac's.
-  private static func localName(_ shown: String) -> String? {
+  /// Whether the text is what a person typed for the Mac dialled at `dialled`: that address, or the name it has on the
+  /// local network.
+  ///
+  /// - Parameters:
+  ///   - text: What was typed.
+  ///   - dialled: The address dialled.
+  /// - Returns: Whether it is.
+  public static func names(_ text: String, dialled: String) -> Bool {
+    address(text).map { [$0, $0 + MacRoute.localSuffix].contains(dialled.lowercased()) } ?? false
+  }
+
+  // The label of a Mac that shows this name, as macOS makes it for the local network (mDNSResponder's
+  // ConvertUTF8PstringToRFC1034HostLabel) and Tailscale for a tailnet: its apostrophes dropped, its words joined by a
+  // hyphen, as the number in the brackets of a second "Ada's MacBook Pro (2)" is. Nil with anything else in it, such as
+  // an accent or a dot, which isn't surely that Mac's.
+  private static func label(_ shown: String) -> String? {
     let words = shown.lowercased()
       .filter { !"'\u{2019}".contains($0) }
       .split { $0.isWhitespace || "()".contains($0) }
     let isPlain = words.allSatisfy { $0.wholeMatch(of: /[a-z0-9]([a-z0-9-]*[a-z0-9])?/) != nil }
-    let name = words.joined(separator: "-")
-    return isPlain && name.contains(/[a-z]/) ? name + MacRoute.localSuffix : nil
+    let label = words.joined(separator: "-")
+    return isPlain && label.contains(/[a-z]/) ? label : nil
   }
 }

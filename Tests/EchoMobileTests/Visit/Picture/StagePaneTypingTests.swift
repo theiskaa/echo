@@ -90,15 +90,17 @@ struct StagePaneTypingTests {
     #expect(pane.zoom == .zoomed(1))
   }
 
-  @Test("leaving with the keyboard up keeps the zoom from before it came, so the next visit opens at Fit")
+  @Test("leaving with the keyboard up keeps the zoom from before it came, though the picture slides away as it stood")
   func leavingKeepsTheZoomBeforeTyping() {
     let (pane, _) = pane()
     let keeps = Recorder<KeptZoom?>()
     pane.keepZoom = { _, zoom in keeps.record(zoom) }
     pane.input.typing = true
     #expect(pane.zoom == .zoomed(1))
+    pane.slidesAway = true
     pane.end()
     #expect(keeps.all == [nil])
+    #expect(pane.zoom == .zoomed(1))
   }
 
   @Test("another display showing ends the zoom to type, so the one left keeps its own zoom and the new one stays put")

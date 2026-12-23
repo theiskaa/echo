@@ -30,7 +30,8 @@ struct KeyRowEditorStateDropTests {
   func staysWhereNothingChanges() {
     #expect(editor.dropped(dragged(.control), on: .middle, over: .control) == nil)
     #expect(editor.dropped(dragged(.command), on: .middle, over: nil) == nil)
-    #expect(KeyRowEditorState.sample(leftTakes: false).dropped(dragged(.home), on: .left, over: .tab) == nil)
+    let full = KeyRowEditorState.sample(leftTakes: false)
+    #expect(full.dropped(dragged(.home), on: .left, over: .tab) == nil)
     #expect(editor.droppedOut(dragged(.space)) == nil)
   }
 

@@ -78,8 +78,8 @@ struct MobileCommands: Commands {
       Divider()
       scaleItem(MenuBarWords.fit, .fit, key: MenuKeys.fit)
       scaleItem(MenuBarWords.actualSize, .actual, key: MenuKeys.actualSize)
-      zoomItem(MobileWords.zoomIn, in: true, key: MobileMenuKeys.zoomInEqual)
-      zoomItem(MobileWords.zoomOut, in: false, key: MobileMenuKeys.zoomOut)
+      zoomItem(MobileWords.zoomIn, in: true, key: MenuKeys.zoomIn)
+      zoomItem(MobileWords.zoomOut, in: false, key: MenuKeys.zoomOut)
       Divider()
     }
     if let mac = menu?.state.mac {

@@ -34,6 +34,7 @@ struct MobilePresenterTests {
     chosen: Chosen? = nil,
     looking: Bool = false,
     localNetworkOff: Bool = false,
+    heardAgain: Bool = false,
     name: String? = nil,
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
@@ -72,6 +73,7 @@ struct MobilePresenterTests {
         looks: looks,
         looking: looking,
         localNetworkOff: localNetworkOff,
+        heardAgain: heardAgain,
         pairedRead: pairedRead
       ),
       selection: SelectionFacts(
@@ -618,7 +620,7 @@ struct MobilePresenterTests {
     #expect(open.localNetwork == nil)
   }
 
-  @Test("the page of a Mac out of reach says Local Network is off for Echo in place of how to reach it away from home")
+  @Test("the page of a Mac only this network reaches says Local Network is off for Echo, over how to reach it away")
   func localNetworkOffOnPage() throws {
     let (near, known) = pairedStudio
     var away = near
@@ -626,9 +628,14 @@ struct MobilePresenterTests {
     let chosen = Chosen.mac(choiceID: near.choiceID)
     let hidden = try #require(page(state([away], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(hidden.localNetwork?.text == MobileWords.localNetworkOff)
-    #expect(hidden.away == nil)
+    #expect(hidden.away?.addByName == "Add by Name")
     let reached = try #require(page(state([near], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(reached.localNetwork == nil)
+    var routed = known
+    routed.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let offline = try #require(page(state([away], paired: [routed], chosen: chosen, localNetworkOff: true)))
+    #expect(offline.localNetwork == nil)
+    #expect(offline.away == nil)
   }
 
   @Test("a visit nothing answered blames Local Network while it is off, over Open Settings, but not at a tailnet name")
@@ -648,6 +655,21 @@ struct MobilePresenterTests {
     let unhidden = try #require(ending("studio.local", false))
     #expect(unhidden.action?.event == .again)
     #expect(ending("studio.example.ts.net", true) == unhidden)
+  }
+
+  @Test("a Mac heard again after a visit nothing answered shows its own page, no longer how that visit ended")
+  func heardAgainOnPage() {
+    let (mac, known) = pairedStudio
+    let visit = VisitShown.studio(.ended(.cantReach(afterDrop: false)), choiceID: mac.choiceID, address: "studio.local")
+    let page = { (heard: Bool) in
+      state([mac], paired: [known], chosen: .mac(choiceID: mac.choiceID), heardAgain: heard, visit: visit)
+    }
+    #expect(page(false).stage.note?.title == "Can't reach Studio")
+    guard case .mac = page(true).stage else {
+      Issue.record("Studio's own page didn't show")
+      return
+    }
+    #expect(page(true).bar == nil)
   }
 
   @Test("nothing found on this network shows no section: no heading, no looking, no note")

@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// The sidebar's content, straight on the window's ground under the window buttons: This Mac; the person's other Macs
-/// under a title with the plus that pairs a device; the Macs nearby that aren't paired, each with Pair; and at its foot
-/// Finish setting up, where the introduction was skipped, and the gear. What is over the list stays where it is as the
-/// list scrolls, also to the row chosen where the arrows leave its sight; in a window too low for that all of it
-/// scrolls. Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
+/// The sidebar's content, straight on the window's ground under the window buttons: This Mac; the person's other Macs,
+/// then "Pair…"; the Macs nearby that aren't paired, each with Pair; and at its foot Finish setting up, where the
+/// introduction was skipped, and the gear. What is over the list stays where it is as the list scrolls, also to the row
+/// chosen where the arrows leave its sight; in a window too low for that all of it scrolls. Always laid out at its
+/// whole width, so hiding it cuts it off rather than laying it out again.
 struct Sidebar: View {
   let state: SidebarState
   let send: (MainWindowEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -52,6 +53,12 @@ struct Sidebar: View {
     .frame(maxHeight: .infinity, alignment: .top)
   }
 
+  // What comes, goes or grows takes what stands under it along on this, as in the panel; a choice shows at once, and
+  // with Reduce Motion so does everything.
+  private var rowsMove: Animation? {
+    reduceMotion ? nil : Motion.strong(Motion.panelChange)
+  }
+
   private var head: some View {
     VStack(alignment: .leading, spacing: MainLayout.rowGap) {
       heading(state.thisMac.heading)
@@ -62,27 +69,12 @@ struct Sidebar: View {
         editLook: state.editLook,
         send: send
       )
+      .animation(rowsMove, value: state.thisMac)
+      .modifier(PushingHeight(animation: rowsMove))
       heading(state.macsHeading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) { plus }
         .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
     }
     .padding(.horizontal, MainLayout.sidebarInset)
-  }
-
-  private var plus: some View {
-    Button {
-      sendMain(.select(.add))
-    } label: {
-      Image(systemName: "plus")
-    }
-    .buttonStyle(.circle(state.selected == .add ? .plain : .quiet, .small))
-    .disabled(!state.canPair)
-    .help(state.pair)
-    .accessibilityLabel(state.pair)
-    .accessibilityAddTraits(state.selected == .add ? .isSelected : [])
-    // In the middle of the title's line, whose insets differ.
-    .padding(.bottom, MainLayout.headingInset.bottom - MainLayout.headingInset.top)
   }
 
   private var list: some View {
@@ -90,14 +82,12 @@ struct Sidebar: View {
       if state.isLooking {
         LookingRow(title: state.lookingTitle)
       }
-      if let none = state.noneYet {
-        Text(none)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, MainLayout.rowInset)
-          .padding(.top, MainLayout.headingInset.top)
-      }
       ForEach(state.macs) { row($0) }
+      PairRow(title: state.pair, isSelected: state.selected == .add) {
+        sendMain(.select(.add))
+      }
+      .disabled(!state.canPair)
+      .id(SidebarItem.add)
       if !state.nearby.isEmpty {
         heading(state.nearbyHeading)
           .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
@@ -106,6 +96,9 @@ struct Sidebar: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, MainLayout.sidebarInset)
+    .animation(rowsMove, value: state.isLooking)
+    .animation(rowsMove, value: state.macs)
+    .animation(rowsMove, value: state.nearby)
   }
 
   private func row(_ mac: PanelMac, pair: String? = nil) -> some View {

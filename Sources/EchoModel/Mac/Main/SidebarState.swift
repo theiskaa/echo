@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// What the sidebar draws and how it stands: this Mac, the person's other Macs under a title with a plus, the Macs
-/// nearby that aren't paired, Finish setting up where the introduction was skipped, and the gear.
+/// What the sidebar draws and how it stands: this Mac, the person's other Macs, "Pair…", the Macs nearby that aren't
+/// paired, Finish setting up where the introduction was skipped, and the gear.
 public struct SidebarState: Equatable, Sendable {
   /// Beside the card or hidden.
   public var mode: SidebarMode
@@ -27,11 +27,9 @@ public struct SidebarState: Equatable, Sendable {
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
-  /// "None yet", while no Mac is listed and no look is under way; nil otherwise.
-  public var noneYet: String?
-  /// "Pair a Device", what the plus beside the title is for.
+  /// "Pair…".
   public var pair: String
-  /// Whether the plus can be pressed: not while a Mac that let this one in has the card.
+  /// Whether "Pair…" can be pressed: not while a Mac that let this one in has the card.
   public var canPair: Bool
   /// "Pair", on each nearby Mac's row.
   public var pairMac: String
@@ -65,7 +63,6 @@ public struct SidebarState: Equatable, Sendable {
     selected: SidebarItem?,
     isLooking: Bool,
     lookingTitle: String,
-    noneYet: String? = nil,
     pair: String,
     canPair: Bool = true,
     pairMac: String,
@@ -89,7 +86,6 @@ public struct SidebarState: Equatable, Sendable {
     self.selected = selected
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
-    self.noneYet = noneYet
     self.pair = pair
     self.canPair = canPair
     self.pairMac = pairMac
@@ -103,10 +99,9 @@ public struct SidebarState: Equatable, Sendable {
     self.toggle = toggle
   }
 
-  /// Its Macs' rows, which the arrows go through, from the top.
+  /// Its rows, which the arrows go through, from the top.
   package var rows: [SidebarItem] {
-    let listed = macs + nearby
-    return listed.map { .mac($0.id) }
+    macs.map { .mac($0.id) } + [.add] + nearby.map { .mac($0.id) }
   }
 
   /// Whether it shows, beside the card or over it.

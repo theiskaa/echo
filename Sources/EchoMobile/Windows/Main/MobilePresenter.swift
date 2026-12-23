@@ -7,10 +7,10 @@ import Foundation
 /// and a Mac's page starts from the one every front end draws (``MacPagePresenter``), in the name and icon chosen for
 /// it. This device renames and forgets a paired Mac from the foot of its page or from its row's menu, and its page says
 /// when it was last opened, its address and how fingers point on it; a Mac not paired has none of these. A paired Mac
-/// out of reach has, in place of its page's note, a note of its own: that Local Network is off for Echo, or, with no
-/// route kept, how to reach it away from its network, over the button that adds it by its Tailscale name. While Local
-/// Network is off for Echo the page for adding a Mac says so too, with Open Settings, and so does the end of a visit to
-/// a Mac it hid. A look that found no Mac on this network, or only Macs already paired, shows no section for them. A
+/// out of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from its
+/// network, over the button that adds it by its Tailscale name, and first, while it is, that Local Network is off for
+/// Echo. The page for adding a Mac says so too then, with Open Settings, and so does the end of a visit to a Mac it
+/// hid. A look that found no Mac on this network, or only Macs already paired, shows no section for them. A
 /// visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows on the page for adding a
 /// Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says, holds that page's ways under the camera where the
 /// device can scan, or why Echo can't use the camera in its place, says over the camera how to scan or what was wrong
@@ -50,6 +50,8 @@ enum MobilePresenter {
     introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
     let introduction = introduction.flatMap(MobileIntroductionPresenter.state)
+    // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
+    let visit = directory.heardAgain ? nil : visit
     let macs = directory.macs
     let paired = directory.paired
     let facts = directory.pages
@@ -145,9 +147,8 @@ enum MobilePresenter {
         otherKey: mac.otherKey && visiting != mac.id ? otherKeyNote : nil,
         naming: field
       )
-      if mac.isOutOfReach, let localNetwork {
+      if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
         shown.localNetwork = localNetwork
-      } else if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
           title: MobileWords.awayFromHome,
           detail: MobileWords.needsTailscale,
@@ -189,8 +190,7 @@ enum MobilePresenter {
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
-        // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
-        visit: directory.heardAgain ? nil : visit,
+        visit: visit,
         visitRow: visitRow,
         directory: directory,
         menu: MacRowMenuState(rename: MobileWords.rename, details: HomeWords.details, forgets: forgets),

@@ -294,7 +294,7 @@ struct HomePresenterTests {
     #expect(home([studio, work], localNetworkOff: true).localNetwork == nil)
   }
 
-  @Test("a Mac Local Network hid from its visit has nothing to check on it, unless a way over Tailscale is kept")
+  @Test("a Mac Local Network hid has nothing to check on it, and one with a way over Tailscale kept wasn't hid by it")
   func hiddenMacIsNotBlamed() throws {
     let unanswered = visit(.ended(.cantReach(afterDrop: false)))
     let hidden = home([studio], visit: unanswered, localNetworkOff: true)
@@ -303,7 +303,7 @@ struct HomePresenterTests {
     #expect(hidden.last?.button == "Try Again")
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     let routed = home([studio], visit: unanswered, kept: [route], localNetworkOff: true)
-    #expect(routed.localNetwork != nil)
+    #expect(routed.localNetwork == nil)
     #expect(routed.last?.trouble != nil)
   }
 

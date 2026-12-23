@@ -309,6 +309,28 @@
       }
     }
 
+    @Test(
+      "as the map comes back for Show Map, Back to Last Click stays in its place, never where the finger was",
+      arguments: [TouchMode.trackpad, .touch]
+    )
+    func backStaysPut(pointing: TouchMode) throws {
+      try zoomed(pointing: pointing) { stage, pane in
+        pane.input.lastClick = CGPoint(x: 0.5, y: 0.5)
+        pane.keyboardUp = true
+        stage.refreshMap()
+        let buttons = stage.mapButtons
+        let inset = ZoomHintLook.button / 2
+        let first = CGPoint(x: inset, y: inset)
+        let last = CGPoint(x: buttons.bounds.maxX - inset, y: inset)
+        let back = try #require(buttons.hitTest(first, with: nil))
+        #expect(buttons.hitTest(last, with: nil) !== back)
+        let stood = back.convert(back.bounds, to: stage)
+        buttons.showMap()
+        #expect(back.convert(back.bounds, to: stage) == stood)
+        #expect(buttons.hitTest(last, with: nil) !== back)
+      }
+    }
+
     @Test("VoiceOver names the zoom at the display's own size Actual size, as the zoom hint does")
     func actualSizeName() throws {
       try zoomed(pointing: .touch) { stage, _ in

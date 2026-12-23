@@ -8,11 +8,12 @@ import EchoUI
 /// listed, so the order changes only as a Mac is opened, never as one's state does; Macs found nearby and never paired
 /// go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach, Offline, Not the Mac
 /// you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or away, when it was last opened
-/// here. Away Macs are drawn faded, and while Local Network is off for Echo the home says so under the card, in the
-/// place of what to check on a Mac it hid. Until the paired Macs are read the home says nothing: neither that it is
-/// looking nor that there are no Macs. With no paired Mac it says what to do on the Mac, over the Macs found nearby, or
-/// while a look finds none yet over that it is looking, and the button at its foot says Scan Code where the device can
-/// scan. A Mac found nearby is then the one thing to do, its Pair in blue, and that button goes quiet.
+/// here. Away Macs are drawn faded, and while Local Network is off for Echo the home says so under the card, for an
+/// away Mac with no way to it over Tailscale kept, in the place of what to check on a Mac it hid. Until the paired Macs
+/// are read the home says nothing: neither that it is looking nor that there are no Macs. With no paired Mac it says
+/// what to do on the Mac, over the Macs found nearby, or while a look finds none yet over that it is looking, and the
+/// button at its foot says Scan Code where the device can scan. A Mac found nearby is then the one thing to do, its
+/// Pair in blue, and that button goes quiet.
 enum HomePresenter {
   /// The home.
   ///
@@ -57,7 +58,10 @@ enum HomePresenter {
     let none = read && card == nil && paired.isEmpty
     let found = none && !nearby.isEmpty
     let note = MobilePresenter.localNetworkNote(directory)
-    let isAway = paired.contains { HomeStanding.of($0.mac, row: $0.row, visit: $0.visit).away }
+    // One with a way to it over Tailscale kept isn't away for want of this network.
+    let isAway = paired.contains { mac in
+      HomeStanding.of(mac.mac, row: mac.row, visit: mac.visit).away && !directory.hasRoute(to: mac.mac.choiceID)
+    }
     // What to do on the Mac shows from the start of a look, so it stands in one place as the look finds Macs or none.
     let empty = none ? empty(here: facts.here, localNetwork: note, camera: camera, found: found) : nil
     return HomeState(

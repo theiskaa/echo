@@ -25,7 +25,10 @@ struct TypingStrip: View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
       if state.showsNotes {
         notes
-          .transition(AnyTransition(.opacity).animation(Motion.strong(Motion.crossFade)))
+          .transition(
+            AnyTransition(.opacity)
+              .animation(Motion.strong(Motion.crossFade))
+          )
       }
       if state.showsRow {
         row

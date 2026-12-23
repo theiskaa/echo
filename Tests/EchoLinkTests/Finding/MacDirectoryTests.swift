@@ -84,6 +84,26 @@ struct MacDirectoryTests {
     #expect(directory.isHeard(at: "studio.local"))
   }
 
+  @Test("a visit nobody answered leaves no old answer heard, wherever its Mac's row moves as each address falls silent")
+  func silentEverywhere() throws {
+    let route = "100.101.102.103"
+    var directory = Self.directory(
+      paired: [try Self.routed("Studio", at: "studio")],
+      network: [FoundMac(name: "Studio", address: "Studio.local", online: true)],
+      answers: ["Studio.local": Self.key, "studio": Self.key, route: Self.key]
+    )
+    #expect(directory.listed.first?.address == "Studio.local")
+    directory.fellSilent("Studio.local")
+    directory.answered("Studio.local", with: nil)
+    #expect(directory.listed.first?.address == "studio")
+    #expect(!directory.isHeard(at: "studio"))
+    directory.answered("studio", with: nil)
+    #expect(directory.listed.first?.address == route)
+    #expect(!directory.isHeard(at: route))
+    directory.answered(route, with: Self.key)
+    #expect(directory.isHeard(at: route))
+  }
+
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
   func toAsk() {
     let found = [

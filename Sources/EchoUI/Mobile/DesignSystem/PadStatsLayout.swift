@@ -24,8 +24,6 @@ enum PadStatsLayout {
   static let wordsRoom: CGFloat = 56
   /// The same where Take Control stands over those words.
   static let takeRoom: CGFloat = 108
-  /// The least height of a pad the card stands on: a finger's room under its numbers.
-  static let leastPad: CGFloat = 180
 
   /// What the card takes of the pad at the text's usual size, the gap to the next card included.
   ///
@@ -35,18 +33,29 @@ enum PadStatsLayout {
     brief ? 74 : 194
   }
 
+  /// The least height of a pad the card stands on: with only its numbers, those over the mark in the pad's corner, so
+  /// Echo's keyboard, which leaves an upright iPhone's pad from about 100 pt, doesn't send them onto the picture;
+  /// whole, its numbers over the pad's words.
+  ///
+  /// - Parameter brief: Whether only its numbers show, as while the person controls the Mac.
+  /// - Returns: The height, in points.
+  static func leastPad(brief: Bool) -> CGFloat {
+    brief ? 100 : 180
+  }
+
   /// Whether the stats stand on the pad rather than on the picture: where one shows, tall enough, and the trackpad's
   /// lesson isn't on it.
   ///
   /// - Parameters:
   ///   - pad: The pad as it is drawn; nil while none is.
+  ///   - brief: Whether only their numbers show, as while the person controls the Mac.
   ///   - lesson: Whether the trackpad's lesson runs.
   /// - Returns: Whether they do.
-  static func onPad(_ pad: CGRect?, lesson: Bool) -> Bool {
+  static func onPad(_ pad: CGRect?, brief: Bool, lesson: Bool) -> Bool {
     guard let pad, !lesson else {
       return false
     }
-    return pad.height >= leastPad
+    return pad.height >= leastPad(brief: brief)
   }
 
   /// The room the pad keeps under the card for what else it holds while the person watches; none while they control,

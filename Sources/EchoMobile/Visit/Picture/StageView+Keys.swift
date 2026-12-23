@@ -1,4 +1,5 @@
 #if os(iOS)
+  import EchoFront
   import UIKit
 
   extension StageView {
@@ -61,12 +62,13 @@
       }
     }
 
-    /// ⌘+ while watching zooms in a step, beside the menu's ⌘=; while controlling it is the Mac's.
+    /// ⌘= while watching zooms in a step, beside the menu's ⌘+; while controlling it is the Mac's.
     override var keyCommands: [UIKeyCommand]? {
       guard pane?.input.controlling == false else {
         return nil
       }
-      let zoomIn = UIKeyCommand(input: "+", modifierFlags: .command, action: #selector(zoomInPressed))
+      let key = MenuKeys.zoomInEqual.character
+      let zoomIn = UIKeyCommand(input: key, modifierFlags: .command, action: #selector(zoomInPressed))
       zoomIn.wantsPriorityOverSystemBehavior = true
       return [zoomIn]
     }

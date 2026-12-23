@@ -85,8 +85,13 @@ final class MobileController {
   // Whether the page is in sight, and whether the window is one column wide, as the view last said.
   private var pageInSight = false
   private var oneColumn = true
-  // The window as it was before what its page showed was left, which the page goes on showing until it slid away.
-  private var leaving: MobileMainState?
+  // The window as it was before what its page showed was left, which the page goes on showing until it slid away, the
+  // picture on it too.
+  private var leaving: MobileMainState? {
+    didSet {
+      stage?.pane.slidesAway = leaving != nil
+    }
+  }
 
   /// The stage's visits, while this device's key could be read.
   let stage: StageController?
@@ -257,7 +262,7 @@ final class MobileController {
       }
       self.letIn = true
       // The Mac typed is added, so the field is empty for the next one.
-      if TypedAddress.address(typed) == visit?.shown?.address {
+      if let dialled = visit?.shown?.address, TypedAddress.names(typed, dialled: dialled) {
         typed = ""
       }
     }
@@ -983,11 +988,14 @@ final class MobileController {
   // Does what may bring the home in front of a page one column wide: what the page showed is gone from then on, and it
   // slides away as it was.
   private func slidingAway(_ step: () -> Void) {
-    let before = oneColumn && pageInSight && front == .page ? current : nil
-    step()
-    if front == .list, visit?.shown == nil, let before {
-      leaving = before
+    guard oneColumn, pageInSight, front == .page else {
+      step()
+      return
     }
+    let before = current
+    stage?.pane.slidesAway = true
+    step()
+    leaving = front == .list && visit?.shown == nil ? before : nil
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
@@ -1041,10 +1049,10 @@ final class MobileController {
   // address. Its row is chosen if a look lists it; until one does, or the Mac lets this device in and so says which it
   // is, the visit shows where a Mac is added.
   private func pairTyped() {
-    guard let address = TypedAddress.address(typed) else {
+    let directory = search.directory
+    guard let address = directory.address(typed: typed) else {
       return
     }
-    let directory = search.directory
     let dial = directory.opening(address)
     let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
     let listed = directory.listed.first { $0.choiceID == choiceID || $0.id == address }

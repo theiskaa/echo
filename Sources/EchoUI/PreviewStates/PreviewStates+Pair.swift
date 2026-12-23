@@ -55,7 +55,7 @@
     /// The same while a look is under way.
     static let pairPageLooking = variant(pairPageFirst) { $0.look = lookingAgain }
 
-    /// The page for the plus, with two Macs nearby.
+    /// The page for "Pair…", with two Macs nearby.
     static let pairPage = variant(pairPageFirst) { page in
       page.title = "Add a Mac"
       page.look = lookAgain

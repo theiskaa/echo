@@ -62,12 +62,13 @@ public struct MacDirectory: Equatable, Sendable {
     silent.remove(address)
   }
 
-  /// Notes that a visit found nobody at an address: what a look heard there before says nothing of the Mac now
-  /// (``isHeard(at:)``).
+  /// Notes that a visit found nobody at an address, nor where else a dial tries the paired Mac listed there: what a
+  /// look heard at any of them before says nothing of the Mac now (``isHeard(at:)``), though its row may move to one.
   ///
   /// - Parameter address: The address the Mac is listed at.
   public mutating func fellSilent(_ address: String) {
-    silent.insert(address)
+    let mac = pairedMac(at: address)
+    silent.formUnion(ReachOrder.addresses(asked: address, kept: mac?.address, routes: mac?.routes ?? []))
   }
 
   /// Whether a Mac answered at `address`, with whichever key, since any visit that found nobody there.

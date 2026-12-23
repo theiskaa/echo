@@ -133,6 +133,8 @@
     private var padFoot: CGFloat?
     // Where the pad starts under a fold as the pane was last read; nil with none.
     private var padDesk: CGFloat?
+    // Whether the stats showed then, whose numbers the map's buttons on the pad keep clear of.
+    private var padStats = false
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
@@ -316,11 +318,13 @@
         }
       }
       // The pad's foot moves with a keyboard or the strip though the picture lays out the same, as its top does under a
-      // fold as the keys row comes or goes, and the map's buttons on the pad with it.
+      // fold as the keys row comes or goes, and the map's buttons on the pad with it; so too as the stats come or go.
       let desk = pane.room?.halves?.desk
-      if pane.room?.cover != padFoot || desk != padDesk {
+      let stats = pane.chrome?.padStats != nil
+      if pane.room?.cover != padFoot || desk != padDesk || stats != padStats {
         padFoot = pane.room?.cover
         padDesk = desk
+        padStats = stats
         refreshMap()
       }
       apply(pane.input.touchMode)

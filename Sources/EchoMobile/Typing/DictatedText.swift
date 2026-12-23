@@ -39,6 +39,11 @@ nonisolated struct DictatedText: Equatable {
     !onMac.isEmpty && !text.hasPrefix(kept + onMac)
   }
 
+  /// Whether iOS took back or changed some of what is kept, so what it types next may be that again.
+  func changes(_ text: String) -> Bool {
+    !text.hasPrefix(kept)
+  }
+
   /// The Mac gets what differs from the keyboard's text: one Delete for each character from the first that does, then
   /// the text from there on.
   ///
@@ -52,7 +57,9 @@ nonisolated struct DictatedText: Equatable {
     if !rest.isEmpty {
       kept = String(text.prefix(start))
     }
-    let same = zip(onMac, rest).prefix { $0 == $1 }.count
+    let same = zip(onMac, rest)
+      .prefix { $0 == $1 }
+      .count
     let deletes = onMac.count - same
     let added = rest.dropFirst(same)
       .prefix { TextSending.problem(String($0)) == nil }
@@ -91,7 +98,9 @@ nonisolated struct DictatedText: Equatable {
     guard !text.hasPrefix(kept) else {
       return kept.count
     }
-    let same = zip(kept, text).prefix { $0 == $1 }.count
+    let same = zip(kept, text)
+      .prefix { $0 == $1 }
+      .count
     let now = Array(text.dropFirst(same))
     // How many characters each start of `now` differs in from as much of what is kept as was gone through.
     var differs = Array(0...now.count)
@@ -105,7 +114,8 @@ nonisolated struct DictatedText: Equatable {
       }
     }
     let ends = now.indices.filter { Self.beginsWord(now[$0]) } + [now.count]
-    let least = ends.map { differs[$0] }.min()
+    let least = ends.map { differs[$0] }
+      .min()
     return same + (ends.last { differs[$0] == least } ?? now.count)
   }
 

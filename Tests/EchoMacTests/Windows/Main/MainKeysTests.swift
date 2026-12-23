@@ -39,12 +39,13 @@ struct MainKeysTests {
     #expect(MainKeys.escape(prompting: false, overlayShown: false, connecting: true, isRepeat: true) == nil)
   }
 
-  @Test("↑ and ↓ choose the row above or below, also into the Macs nearby, staying at either end")
+  @Test("↑ and ↓ choose the row above or below, through Pair… into the Macs nearby, staying at either end")
   func arrows() {
     var state = PreviewStates.mainHome
     state.sidebar = PreviewStates.sidebarNearby
-    let macs = state.sidebar.macs + state.sidebar.nearby
-    let rows = macs.map { SidebarItem.mac($0.id) }
+    let own = state.sidebar.macs.map { SidebarItem.mac($0.id) }
+    let nearby = state.sidebar.nearby.map { SidebarItem.mac($0.id) }
+    let rows = own + [.add] + nearby
     let key = { (code: UInt16) in MainKeys.event(keyCode: code, on: state) }
     state.sidebar.selected = rows[0]
     #expect(key(KeyCode.up) == .step(to: rows[0]))
@@ -56,17 +57,12 @@ struct MainKeysTests {
     }
     state.sidebar.selected = rows.last
     #expect(key(KeyCode.down) == .step(to: rows[rows.count - 1]))
-    state.sidebar.selected = .add
-    #expect(key(KeyCode.down) == .step(to: rows[0]))
-    #expect(key(KeyCode.up) == .step(to: rows[0]))
   }
 
-  @Test("↑ and ↓ do nothing while the list is away or empty")
+  @Test("↑ and ↓ do nothing while the list is away")
   func arrowsWithoutRows() {
     var state = PreviewStates.mainHome
     state.sidebar.mode = .hidden
-    #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
-    state.sidebar = PreviewStates.sidebarNoMacs
     #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
   }
 

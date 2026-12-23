@@ -54,8 +54,9 @@ struct GroundCardPlaceTests {
     #expect(low.holdsTip(files: false, at: .large))
     #expect(!low.holdsTip(files: true, at: .large))
     // With Echo's keyboard up nothing is free under the keys, and in their line the ground is as tall as they are.
-    #expect(place(phone, keyboard: 300, keys: 0...386)?.holdsTip(files: false, at: .large) != true)
-    #expect(place(sideways, keys: keys(in: sideways.width))?.holdsTip(files: false, at: .large) == false)
+    #expect(place(phone, keyboard: 300, keys: 0...386) == nil)
+    let beside = try #require(place(sideways, keys: keys(in: sideways.width)))
+    #expect(!beside.holdsTip(files: false, at: .large))
   }
 
   @Test("on the smaller iPhones the tip over the files card goes on into the home indicator's room, clear of the edge")

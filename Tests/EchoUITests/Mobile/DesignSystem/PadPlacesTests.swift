@@ -60,7 +60,7 @@ struct PadPlacesTests {
     let size = CGSize(width: ZoomHintLook.button, height: ZoomHintLook.button)
     for leftHanded in [false, true] {
       let places = PadPlaces(pad: pad, leftHanded: leftHanded)
-      let buttons = try #require(places.buttons(size, on: pad))
+      let buttons = try #require(places.buttons(size, on: pad, stats: false))
       #expect(buttons.maxY == places.corner.minY - ZoomHintLook.mapInset)
       #expect(
         leftHanded ? buttons.minX == pad.minX + ZoomHintLook.mapInset : buttons.maxX == pad.maxX - ZoomHintLook.mapInset
@@ -70,13 +70,29 @@ struct PadPlacesTests {
     let short = CGRect(x: 0, y: 0, width: 360, height: least - 1)
     for leftHanded in [false, true] {
       let places = PadPlaces(pad: short, leftHanded: leftHanded)
-      let buttons = try #require(places.buttons(size, on: short))
+      let buttons = try #require(places.buttons(size, on: short, stats: false))
       #expect(short.contains(buttons))
       #expect(!buttons.intersects(places.corner))
     }
     let sliver = CGRect(x: 0, y: 0, width: 360, height: size.height)
     let places = PadPlaces(pad: sliver, leftHanded: false)
-    #expect(places.buttons(size, on: sliver) == nil)
+    #expect(places.buttons(size, on: sliver, stats: false) == nil)
+  }
+
+  @Test("while the stats' numbers stand at the pad's top the zoom's buttons keep under them, or go to the picture")
+  func buttonsUnderTheNumbers() throws {
+    let size = CGSize(width: ZoomHintLook.button * 2, height: ZoomHintLook.button)
+    // An iPhone's pad over Echo's keyboard, and one a little too low for both.
+    let short = CGRect(x: 8, y: 366, width: 386, height: 116)
+    let places = PadPlaces(pad: short, leftHanded: false)
+    let clear = try #require(places.buttons(size, on: short, stats: false))
+    #expect(clear.maxY <= places.corner.minY)
+    let under = try #require(places.buttons(size, on: short, stats: true))
+    #expect(under.minY >= short.minY + PadStatsLayout.room(brief: true))
+    #expect(under.maxX <= places.corner.minX)
+    let lower = CGRect(x: 8, y: 366, width: 386, height: 104)
+    let low = PadPlaces(pad: lower, leftHanded: false)
+    #expect(low.buttons(size, on: lower, stats: true) == nil)
   }
 
   @Test("on a pad smaller than its corner, the corner is no larger than the pad")

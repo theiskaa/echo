@@ -59,13 +59,9 @@ enum MainWords {
     localized: "Turns on sharing, then shows a code.",
     comment: "Main window, pair page: under Pair iPhone or iPad while this Mac isn't shared, what Show Code does"
   )
-  static let noneYet = String(
-    localized: "None yet",
-    comment: "Main window: under Your Macs in the sidebar, while no Mac is listed"
-  )
   static let pair = String(
-    localized: "Pair a Device",
-    comment: "Main window: the plus beside Your Macs in the sidebar, which opens the pair page"
+    localized: "Pair…",
+    comment: "Main window: the sidebar's row after Your Macs, which opens the pair page"
   )
   static let nearbyNotPaired = String(
     localized: "Nearby, not paired",
@@ -112,9 +108,10 @@ enum MainWords {
     )
   }
 
-  static func stillOpens(_ name: String, controls: Bool, then detail: String) -> String {
-    controls
-      ? String(
+  static func stillOpens(_ name: String, controls: Bool, shared: Bool, then detail: String) -> String {
+    switch (shared, controls) {
+    case (true, true):
+      String(
         localized: """
           \(name) can still open and control this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
           here. \(detail)
@@ -124,7 +121,8 @@ enum MainWords {
           Let It Open This Mac, then what else forgetting leaves
           """
       )
-      : String(
+    case (true, false):
+      String(
         localized: """
           \(name) can still open and watch this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
           here. \(detail)
@@ -134,5 +132,28 @@ enum MainWords {
           Don't Let It Open This Mac, then what else forgetting leaves
           """
       )
+    case (false, true):
+      String(
+        localized: """
+          Whenever this Mac is shared, \(name) can open and control it until you choose \(MacWords.dontLetOpen) in \
+          Settings › Macs here. \(detail)
+          """,
+        comment: """
+          Main window: as the question for a Mac this one also lets in to control it, while this Mac isn't shared, so \
+          no Mac can open it now
+          """
+      )
+    case (false, false):
+      String(
+        localized: """
+          Whenever this Mac is shared, \(name) can open and watch it until you choose \(MacWords.dontLetOpen) in \
+          Settings › Macs here. \(detail)
+          """,
+        comment: """
+          Main window: as the question for a Mac this one also lets in, only to watch, while this Mac isn't shared, so \
+          no Mac can open it now
+          """
+      )
+    }
   }
 }

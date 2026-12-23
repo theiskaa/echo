@@ -58,7 +58,7 @@ package enum PaletteWords {
         localized: "While controlling",
         comment: "Command palette: the foot, beside the key that opens it while the keys go to the other Mac"
       ),
-      keys: "⌃⌘K"
+      keys: PaletteShortcut.menuControlling.shown
     ),
   ]
 

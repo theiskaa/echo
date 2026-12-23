@@ -43,6 +43,8 @@ final class MainController {
   /// What macOS proposed for the screen's edges as the window went into full screen (``ScreenEdges``), kept out of
   /// the window's state, as nothing draws from it.
   @ObservationIgnored var proposedScreenOptions: NSApplication.PresentationOptions = []
+  /// The Mac a click chose in the sidebar over the card, by its row, until the next click (``clicked(count:)``).
+  @ObservationIgnored var clickedOverCard: String?
   @ObservationIgnored private var visitFollowing: Following?
   @ObservationIgnored private var destinationFollowing: Following?
   /// The sheet that pairs an iPhone or iPad from the introduction, made with the window it shows over.
@@ -205,6 +207,9 @@ final class MainController {
     }
     switch event {
     case .select(let item):
+      if overlayShown, case .mac(let row) = item {
+        clickedOverCard = row
+      }
       choose(item)
     case .toggleSidebar:
       toggleSidebar()

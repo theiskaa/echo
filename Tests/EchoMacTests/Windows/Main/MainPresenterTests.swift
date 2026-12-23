@@ -280,14 +280,6 @@ struct MainPresenterTests {
     #expect(looking.look == LookAgainState(title: MacWords.lookingAgain, isLooking: true))
   }
 
-  @Test("the sidebar says none is the person's yet once no look is under way, also beside Macs only found nearby")
-  func noneYet() {
-    #expect(state().sidebar.noneYet == MainWords.noneYet)
-    #expect(state(looking: true).sidebar.noneYet == nil)
-    #expect(state(macs: [listed("Office")]).sidebar.noneYet == nil)
-    #expect(state(macs: [listed("Office")], unpaired: ["Office"]).sidebar.noneYet == MainWords.noneYet)
-  }
-
   @Test("as Echo opens the card waits for the paired Macs, and while they can't be read nothing says there are none")
   func macsUnknown() throws {
     var facts = facts()
@@ -297,7 +289,6 @@ struct MainPresenterTests {
     facts.macsKnown = false
     let shown = MainPresenter.state(facts, session: session)
     #expect(try #require(pairPage(shown)).title == MacWords.addMacTitle)
-    #expect(shown.sidebar.noneYet == nil)
   }
 
   @Test(
@@ -340,7 +331,7 @@ struct MainPresenterTests {
   }
 
   @Test(
-    "the plus chosen, the pair page lists only the Macs found that this one isn't paired with, each with Pair"
+    "Pair… chosen, the pair page lists only the Macs found that this one isn't paired with, each with Pair"
   )
   func nearbyMacs() throws {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
@@ -598,8 +589,8 @@ struct MainPresenterTests {
     #expect(press(.otherVersion(newer: true)) == .open(id: "Office"))
   }
 
-  @Test("the plus rests while a Mac that let this one in is open, as its page never takes that Mac's place")
-  func plusRests() {
+  @Test("Pair… rests while a Mac that let this one in is open, as its page never takes that Mac's place")
+  func pairRests() {
     let macs = [listed("Office"), listed("Studio")]
     #expect(state(macs: macs).sidebar.canPair)
     #expect(!state(macs: macs, visiting: "Office", visit: shown(onStage: true)).sidebar.canPair)
@@ -746,9 +737,15 @@ struct MainPresenterTests {
         mayConnectHere: true,
         mayControl: controls
       )
-      let detail = try #require(MainPresenter.forget(mac, facts(macs: [mac], openedHere: [mac.id: paired]))).detail
       let ends = "until you choose Don't Let It Open This Mac in Settings › Macs here."
-      #expect(detail == "Office can still \(may) this Mac \(ends) \(SettingsWords.stopOpeningDetail("Office"))")
+      for (sharing, lets) in [
+        (true, "Office can still \(may) this Mac"),
+        (false, "Whenever this Mac is shared, Office can \(may) it"),
+      ] {
+        let known = facts(macs: [mac], openedHere: [mac.id: paired], sharing: sharing)
+        let detail = try #require(MainPresenter.forget(mac, known)).detail
+        #expect(detail == "\(lets) \(ends) \(SettingsWords.stopOpeningDetail("Office"))")
+      }
     }
   }
 

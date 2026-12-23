@@ -27,7 +27,8 @@ struct PadCards: Equatable, Sendable {
       return PadCards()
     }
     let lesson = state.lesson != nil
-    let stats = PadStatsLayout.onPad(pad, lesson: lesson)
+    let brief = state.chrome.chosen == .controlling
+    let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson)
     let showsStats = stats && state.chrome.padStats != nil
     let files = CornerCardLayout.onPad(
       pad,
@@ -36,7 +37,7 @@ struct PadCards: Equatable, Sendable {
       at: size
     )
     let taken = [
-      showsStats ? PadStatsLayout.room(brief: state.chrome.chosen == .controlling) : .zero,
+      showsStats ? PadStatsLayout.room(brief: brief) : .zero,
       files && state.chrome.transfer != nil ? CornerCardLayout.padRoom : .zero,
     ]
     let notes = NoteCardLayout.onPad(pad, taken: taken.reduce(.zero, +), lesson: lesson)

@@ -4,7 +4,7 @@ public enum StageState: Equatable, Sendable {
   case reading
   /// The page of the Mac chosen in the sidebar.
   case mac(MacPageState)
-  /// The pair page, for the plus beside the list of Macs, or for no Macs yet.
+  /// The pair page, for "Pair…", or for no Macs yet.
   case pair(PairPageState)
   /// Connecting, with its words.
   case connecting(ViewerMessage)

@@ -80,4 +80,6 @@ extension Colors {
   static let scrim = Color.black.opacity(0.3)
   /// A device drawn large on a Mac's page.
   static let device = Color(hex: 0x8E8E93)
+  /// The dashed ring round "Pair…"'s glyph.
+  static let pairRing = Color(platform: .tertiaryLabelColor)
 }
