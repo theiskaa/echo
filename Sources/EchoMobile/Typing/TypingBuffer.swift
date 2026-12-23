@@ -336,8 +336,8 @@ nonisolated struct TypingBuffer: Equatable {
 
   // Whether committed text of several characters waits here to be looked at, wherever it would otherwise go: a line
   // break or tab inside it would press Return or Tab partway, and a character that can't go would be lost. One
-  // character alone, as the keyboard's own Return, goes as typed. Of what is dictated only the text up to there goes,
-  // and the rest waits for the dictation to be over, as iOS may still change it.
+  // character alone, as the keyboard's own Return, goes as typed. What is dictated never waits here: a line break said
+  // there is meant (``DictatedText/type(_:)``).
   private func waits(_ string: String) -> Bool {
     !dictatesOn && string.count > 1 && TextSending.problem(string) != nil
   }
@@ -371,16 +371,11 @@ nonisolated struct TypingBuffer: Equatable {
     dropsSecret ? [] : send(string)
   }
 
-  // Dictation made the tail `text`: what it adds goes at once, and a change waits for the rest of it. A line break or
-  // tab typed by itself, `key`, is the keyboard's own.
-  private mutating func dictate(_ text: String, pressing key: Character? = nil) -> [Sent] {
+  // Dictation made the tail `text`: what it adds goes at once, and a change waits for the rest of it, but for a line
+  // break or tab iOS typed, which `presses` says: it comes with all of the final words, or by itself.
+  private mutating func dictate(_ text: String, presses: Bool = false) -> [Sent] {
     var said = dictated ?? DictatedText(after: tail)
-    let sent: [Sent]
-    if let key {
-      sent = said.press(key, after: tail)
-    } else {
-      sent = said.owes(text) ? [] : said.settle(text)
-    }
+    let sent = presses ? said.type(text) : said.owes(text) ? [] : said.settle(text)
     dictated = said
     shift(by: text.utf16.count - tailLength)
     tail = text
@@ -393,7 +388,7 @@ nonisolated struct TypingBuffer: Equatable {
     guard var said = dictated else {
       return []
     }
-    let owed = said.settle(tail)
+    let owed = said.type(tail)
     dictated = nil
     changedItself = tail != said.tail
     shift(by: said.tail.utf16.count - tailLength)
@@ -410,9 +405,8 @@ nonisolated struct TypingBuffer: Equatable {
     guard !string.isEmpty else {
       return []
     }
-    let key = string.count == 1 ? string.first { CommittedText.key($0) != nil } : nil
-    if !secret, dictates || dictatesOn && key == nil {
-      return dictate(tail + string, pressing: key)
+    if !secret, dictatesOn {
+      return dictate(tail + string, presses: string.contains { CommittedText.key($0) != nil })
     }
     let owed = endDictated()
     if secret {

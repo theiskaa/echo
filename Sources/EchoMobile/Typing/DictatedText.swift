@@ -1,3 +1,5 @@
+import EchoFront
+
 /// What the Mac has of the text dictated in Live. iOS types its guess at a sentence, puts a longer one in its place
 /// again and again, and at the end takes that back and types the final words. The Mac gets only what differs: what is
 /// added goes at once, and a change waits for the rest of it, then goes as one fix. What was typed before the dictation
@@ -13,11 +15,13 @@ nonisolated struct DictatedText: Equatable {
   private var kept: String
   // What the Mac has after it.
   private var onMac: String
-  /// The rest of the keyboard's text, from the first character on that can't go as text, as a line break: none of it
-  /// went.
+  /// The rest of the keyboard's text, from the first character on that can't go as text, as a line break in a guess:
+  /// none of it went.
   private(set) var refused = ""
   // Whether what is kept is no longer known to be there before the Mac's caret.
   private var moved = false
+  // Whether text that hadn't gone waited as the Mac's caret may have moved: it presses no key where that is now.
+  private var stays = false
 
   /// A dictation begins, or once it is over, the text it left.
   ///
@@ -68,21 +72,21 @@ nonisolated struct DictatedText: Equatable {
     return deletes == 0 && added.isEmpty ? [] : [.fix(deletes: deletes, text: String(added))]
   }
 
-  /// Return or Tab typed by itself after the keyboard's `text` goes as the key it is, after what is owed, and nothing
-  /// before it changes any more, as the Mac's line or field is a new one. Where iOS took it back and types it again it
-  /// is the same press, and after text that can't go it waits with that.
+  /// iOS typed the end of the keyboard's `text`, as it types final words and never a changed guess, or the dictation is
+  /// over: a line break or tab said there is pressed, in its place among the words, and nothing before it changes any
+  /// more, as the Mac's line or field is a new one. Where iOS took it back and types it again it is the same press.
   ///
+  /// - Parameter text: The keyboard's text.
   /// - Returns: What goes to the Mac.
-  mutating func press(_ key: Character, after text: String) -> [TypingBuffer.Sent] {
-    let owed = settle(text)
-    let typed = text + String(key)
-    guard refused.isEmpty, typed != kept else {
-      return owed + settle(typed)
+  mutating func type(_ text: String) -> [TypingBuffer.Sent] {
+    var sent = settle(text)
+    while !stays, let key = refused.first, CommittedText.key(key) != nil {
+      kept += onMac + String(key)
+      onMac = ""
+      moved = true
+      sent += [.typed(key)] + settle(text)
     }
-    kept = typed
-    onMac = ""
-    moved = true
-    return owed + [.typed(key)]
+    return sent
   }
 
   /// The Mac's caret may have moved: nothing that went changes any more.
@@ -90,6 +94,7 @@ nonisolated struct DictatedText: Equatable {
     kept += onMac
     onMac = ""
     moved = true
+    stays = stays || !refused.isEmpty
   }
 
   // How much of `text` says what is kept, however iOS changed it since: of its starts up to where a word begins, the
@@ -102,13 +107,15 @@ nonisolated struct DictatedText: Equatable {
       .prefix { $0 == $1 }
       .count
     let now = Array(text.dropFirst(same))
+    // What another character changed into each costs: a line break is never one changed, but one more.
+    let changed = now.map { CommittedText.key($0) == nil ? 1 : 2 }
     // How many characters each start of `now` differs in from as much of what is kept as was gone through.
     var differs = Array(0...now.count)
     for character in kept.dropFirst(same) {
       var corner = differs[0]
       differs[0] += 1
       for (index, other) in now.enumerated() {
-        let replaced = corner + (character == other ? 0 : 1)
+        let replaced = corner + (character == other ? 0 : changed[index])
         corner = differs[index + 1]
         differs[index + 1] = min(replaced, differs[index] + 1, corner + 1)
       }

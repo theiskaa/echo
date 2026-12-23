@@ -12,6 +12,7 @@ struct DictatedTextTests {
       ("我们去", "我们取公园玩", "公园玩"),
       ("hello world", "Hello, wor", ""),
       ("hello world", "", ""),
+      ("Dear Anna how are", "Dear Anna,\nhow are you?", " you?"),
     ]
   )
   func movedAway(went: String, now: String, goes: String) {
@@ -33,7 +34,7 @@ struct DictatedTextTests {
     #expect(dictated.settle(" Hello, world now") == [.fix(deletes: 0, text: " now")])
   }
 
-  @Test("dictated words go up to a line break or a character that can't go, and on once iOS takes it back")
+  @Test("a guess goes up to a line break in it, which may be no line break in the end, and on once iOS takes it back")
   func refuses() {
     var dictated = DictatedText(after: "")
     #expect(dictated.settle("Dear Anna,\nhow are") == [.fix(deletes: 0, text: "Dear Anna,")])
@@ -42,13 +43,12 @@ struct DictatedTextTests {
     #expect(dictated.refused.isEmpty)
   }
 
-  @Test("a Return after text that can't go waits with that text rather than going before it")
-  func returnAfterRefused() {
+  @Test("a Return by hand is pressed where the final words are fewer than went before the Mac's caret may have moved")
+  func returnAfterFewer() {
     var dictated = DictatedText(after: "")
-    let text = "Dear Anna,\nhow are you"
-    _ = dictated.settle(text)
-    #expect(dictated.press("\n", after: text).isEmpty)
-    #expect(dictated.refused == "\nhow are you\n")
+    _ = dictated.settle("Hello world uh")
+    dictated.keep()
+    #expect(dictated.type("Hello world.\n") == [.typed("\n")])
   }
 
   @Test("a change waits twice as long as iOS was seen to take from one to the next, and no more")

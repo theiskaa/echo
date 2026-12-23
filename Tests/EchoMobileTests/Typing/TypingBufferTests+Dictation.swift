@@ -116,6 +116,15 @@ extension TypingBufferTests {
       deletes: 4
     ),
     Way(
+      testDescription: "line breaks inside a sentence, its guess taken back for the final words",
+      calls: [
+        .insert(" De"), .replace(0..<3, with: " Dear Ana\nhow are you"), .replace(0..<21, with: ""), .insert(" "),
+        .insert("Dear Anna,\n\nHow are you? "), .insert("i"), .replace(26..<27, with: ""), .insert("I am well."),
+      ],
+      words: " Dear Anna,\n\nHow are you? I am well.",
+      deletes: 2
+    ),
+    Way(
       testDescription: "the final words once the dictation is over",
       calls: [.insert(" Hello word"), .over, .replace(0..<11, with: ""), .insert(" Hello world.")],
       words: " Hello world.",
@@ -194,6 +203,26 @@ extension TypingBufferTests {
     _ = deleted.replace(0..<10, with: "Hello world")
     #expect(deleted.deleteBackward() == [owed, .delete])
     #expect(deleted.insert("d") == [.fix(deletes: 0, text: "d")])
+  }
+
+  @Test("a line break left in a guess is pressed once the dictation is over, and only the line after it is read back")
+  func lineBreakAtEnd() {
+    var buffer = dictated("Dear Anna")
+    #expect(buffer.replace(0..<9, with: "Dear Anna\nhow are you").isEmpty)
+    buffer.dictates = false
+    #expect(buffer.settleDictated() == [.typed("\n"), .fix(deletes: 0, text: "how are you")])
+    #expect(buffer.text == "how are you")
+  }
+
+  @Test("a line break said by itself is pressed once, though iOS takes it back and types it once the dictation is over")
+  func lineBreakTypedLate() {
+    var buffer = dictated("Dear Anna,")
+    #expect(buffer.insert("\n") == [.typed("\n")])
+    buffer.dictates = false
+    #expect(buffer.replace(10..<11, with: "").isEmpty)
+    #expect(buffer.insert("\n").isEmpty)
+    #expect(buffer.settleDictated().isEmpty)
+    #expect(buffer.insert("\n") == [.typed("\n")])
   }
 
   @Test("a held Delete that takes a dictated word at once deletes one character a call, and no more after it")

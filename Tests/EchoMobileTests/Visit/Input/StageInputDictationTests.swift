@@ -140,15 +140,30 @@ struct StageInputDictationTests {
     #expect(try sent.all == [text("It costs $2.")])
   }
 
-  @Test("a line break said among the words presses no key: from it on they are kept apart once the dictation is over")
-  func lineBreakSaid() async throws {
+  @Test("a line break said among the words is pressed as Return in its place once iOS types them, never for a guess")
+  func lineBreakSaid() throws {
+    let (input, sent) = dictating("Dear Ana")
+    input.typeReplacing(0..<8, with: "Dear Ana\nhow are you")
+    #expect(try sent.all == [text("Dear Ana")])
+    change("Dear Ana\nhow are you", to: "Dear Anna,\nHow are you?", in: input)
+    let pressed: [InputMessage] = try [.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)]
+    let fixed = try [text("Dear Ana")] + deletes(1) + [text("na,")]
+    #expect(try sent.all == fixed + pressed + [text("How are you?")])
+    #expect(input.typed.attempts.isEmpty)
+  }
+
+  @Test("a line break heard before the Mac's focus moved is never pressed after it, and all from it on is kept apart")
+  func lineBreakBeforeMove() async throws {
     let (input, sent) = dictating("Dear Anna,")
-    input.typeReplacing(0..<10, with: "Dear Anna,\nhow are you")
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.typeReplacing(0..<10, with: "Dear Anna,\nhow are")
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    change("Dear Anna,\nhow are", to: "Dear Anna,\nHow are you?", in: input)
     #expect(input.typed.attempts.isEmpty)
     input.dictating(false)
     try await rest(input)
     #expect(try sent.all == [text("Dear Anna,")])
-    #expect(input.typed.attempts == [.init(text: "\nhow are you", returned: false, reason: .refused)])
+    #expect(input.typed.attempts == [.init(text: "\nHow are you?", returned: false, reason: .refused)])
     #expect(!input.typed.drafts)
   }
 }
