@@ -364,6 +364,48 @@ struct HeldTextTests {
     #expect(hold.resume(at: .seconds(22)) == [.fix(deletes: 0, text: "b")])
   }
 
+  @Test("focus newly placed over a pause is where a Tab, Return or Esc sent just before took it, one for each")
+  func answersKeys() {
+    let keys: [(sent: [(code: UInt16, at: Duration)], before: Int, over: Int, goes: Bool)] = [
+      ([(KeyCode.tab, .milliseconds(9500))], 0, 1, true),
+      ([(KeyCode.tab, .milliseconds(9500))], 0, 2, false),
+      ([(KeyCode.tab, .milliseconds(9500)), (KeyCode.escape, .milliseconds(9500))], 0, 2, true),
+      ([(KeyCode.returnKey, .milliseconds(9500))], 1, 1, false),
+      ([(KeyCode.tab, .seconds(8))], 0, 1, false),
+      ([(KeyCode.left, .milliseconds(9500))], 0, 1, false),
+    ]
+    for (sent, before, over, goes) in keys {
+      var hold = named
+      for (code, time) in sent {
+        hold.pressed(code, at: time)
+      }
+      for _ in 0..<before {
+        hold.fieldHeard(.text, turned: true, at: .milliseconds(9600))
+      }
+      hold.pause(at: .seconds(10))
+      hold.typed([.typed("s")], at: .seconds(11))
+      for _ in 0..<over {
+        hold.fieldHeard(.text, turned: true, at: .seconds(11))
+      }
+      #expect(hold.resume(at: .seconds(12)).isEmpty != goes)
+    }
+  }
+
+  @Test("once a password field took what waited over a pause, nothing typed after it goes by itself, and else it does")
+  func dropsTheRest() {
+    for waited in ["", "h"] {
+      var hold = named
+      hold.pressed(KeyCode.tab, at: .milliseconds(9500))
+      hold.pressed(KeyCode.tab, at: .milliseconds(9500))
+      hold.pause(at: .seconds(10))
+      hold.typed(waited.map { .typed($0) }, at: .seconds(11))
+      hold.fieldHeard(.secret, turned: true, at: .seconds(11))
+      hold.fieldHeard(.text, turned: true, at: .seconds(11))
+      hold.typed([.typed("u"), .typed("\n")], at: .seconds(11))
+      #expect(hold.resume(at: .seconds(12)).isEmpty != waited.isEmpty)
+    }
+  }
+
   @Test("the focus moving while the picture isn't paused keeps nothing typed over a later pause apart")
   func movedBeforePause() {
     var hold = HeldText()

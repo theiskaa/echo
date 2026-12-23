@@ -9,18 +9,20 @@ extension StageInput {
 
   /// The Mac's focus as heard: focus newly placed, or on something that takes no typing or that its app won't name,
   /// means the text the keyboard could fix and the waiting text's place are no longer known, so the one is forgotten
-  /// and the other never goes by itself. The first report of a session only says where things stand. A password field
-  /// holds the input to its rules; a field the app won't name leaves that as it was.
+  /// and the other never goes by itself. A text field newly placed over a pause may be where a Tab sent just before
+  /// took the focus, so there the picture coming back says whether what waits may go elsewhere. The first report of a
+  /// session only says where things stand. A password field holds the input to its rules; a field the app won't name
+  /// leaves that as it was.
   ///
   /// - Parameter focus: The focus.
   func fieldHeard(_ focus: Focus) {
     defer { focusTurn = focus.turn }
     let turned = focusTurn.map { $0 != focus.turn } ?? false
-    if turned {
-      hold.aheadMoves()
-    }
-    if turned || focus.field == .unknown || focus.field == .notText {
+    let unnamed = focus.field == .unknown || focus.field == .notText
+    if turned || unnamed {
       forgetTail()
+    }
+    if turned && !(hold.paused && focus.field == .text) || unnamed {
       typedMayMove()
     }
     hold.fieldHeard(focus.field, turned: turned, at: elapsed())

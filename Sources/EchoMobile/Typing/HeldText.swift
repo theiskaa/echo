@@ -3,15 +3,16 @@ import EchoWire
 
 /// When typed text waits in the strip rather than going: while the person dictates or writes a line in Line, and once
 /// where it goes may have changed. What is typed in Live over a paused picture goes by itself as the picture is back,
-/// unless where it goes may have changed meanwhile: the Mac's focus moved, the visit began again on a new link, or a
-/// click or a shortcut went just before the pause, which may not have arrived. Then it is kept apart with what went
-/// just before the pause, to look at, edit again or discard; none of it ever goes again by itself, and what is typed
-/// next goes as typed. So is a word an input method composes in Live as that happens, once it is chosen, and text typed
-/// in Live that can't go as it is, as with a line break inside: in Live nothing typed waits in the field. The line
-/// being written as one comes back to edit waits among them for its turn, and is back once that one is sent or
-/// discarded. What is typed in Live may be a password until the Mac names the field it goes into as an ordinary text
-/// one, and again once anything may have left that field: it shows as dots then. A pause never empties the strip; only
-/// Clear, a discard and the end of the visit do, and nothing of it is kept on disk. Pure.
+/// unless where it goes may have changed meanwhile: the Mac's focus moved with no Tab, Return or Esc on its way that
+/// took it, the visit began again on a new link, or a click or a shortcut went just before the pause, which may not
+/// have arrived. Then it is kept apart with what went just before the pause, to look at, edit again or discard; none of
+/// it ever goes again by itself, and what is typed next goes as typed. So is a word an input method composes in Live as
+/// that happens, once it is chosen, and text typed in Live that can't go as it is, as with a line break inside: in Live
+/// nothing typed waits in the field. The line being written as one comes back to edit waits among them for its turn,
+/// and is back once that one is sent or discarded. What is typed in Live may be a password until the Mac names the
+/// field it goes into as an ordinary text one, and again once anything may have left that field: it shows as dots then.
+/// A pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of it is kept on
+/// disk. Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
   enum Note: Equatable {
@@ -112,6 +113,9 @@ nonisolated struct HeldText {
   private var lastMove: Duration?
   // When a key other than a modifier last went, as long as a pause could still find it on its way.
   private var lastKey: Duration?
+  // When each Tab, Return and Esc went that no focus newly placed has answered, as long as a pause could still find it
+  // on its way.
+  private var unanswered: [Duration] = []
   // Whether the field the Mac last named is an ordinary text one.
   private var named = false
   // When something last went, or was done over the pause, that may have left that field, and whether it alone did, so
@@ -160,6 +164,7 @@ nonisolated struct HeldText {
       lastKey = time
     }
     if Self.leavesField.contains(code) {
+      unanswered.append(time)
       mayLeave(at: time)
     }
   }
@@ -182,8 +187,8 @@ nonisolated struct HeldText {
     mayLeave(at: time)
   }
 
-  /// What a pause holds may go elsewhere now, as the Mac's focus moved, the visit began again or control didn't come
-  /// back.
+  /// What a pause holds may go elsewhere now, as the visit began again or control didn't come back, or something typed
+  /// for a password field over it went nowhere, without which nothing typed after it goes, a Return least of all.
   mutating func aheadMoves() {
     aheadMoved = aheadMoved || paused
   }
@@ -251,10 +256,11 @@ nonisolated struct HeldText {
     attempts.insert(Attempt(text: text, returned: false, reason: .refused), at: attempts.count - justKept)
   }
 
-  /// The Mac's field was heard of at `time`. An ordinary text field newly placed is where the one thing that may have
-  /// left the last one went, so what was typed after it shows; the same one again may have been told before that
-  /// arrived, and says nothing of it. In a password field what was typed since the last one was heard of may be the
-  /// password, and so may any line that shows dots, so none of it is kept.
+  /// The Mac's field was heard of at `time`. Focus newly placed over a pause is where a Tab, Return or Esc sent just
+  /// before took it, one for each, and otherwise may be anywhere. An ordinary text field newly placed is where the one
+  /// thing that may have left the last one went, so what was typed after it shows; the same one again may have been
+  /// told before that arrived, and says nothing of it. In a password field what was typed since the last one was heard
+  /// of may be the password, and so may any line that shows dots, so none of it is kept.
   ///
   /// - Parameters:
   ///   - field: What the focus is in.
@@ -262,13 +268,22 @@ nonisolated struct HeldText {
   ///   - time: When.
   mutating func fieldHeard(_ field: Focus.Field, turned: Bool, at time: Duration) {
     passes(to: time)
+    if turned, unanswered.isEmpty {
+      aheadMoves()
+    } else if turned {
+      unanswered.removeFirst()
+    }
     let answers = turned && left?.alone != false
     if answers {
       left = nil
     }
     named = field == .text
     if field == .secret {
+      let waited = typed.count(where: \.waits)
       typed.removeAll { $0.hidden || !$0.heard }
+      if typed.count(where: \.waits) < waited {
+        aheadMoves()
+      }
       attempts.removeLast(justKept)
       attempts.removeAll(where: \.hides)
     } else if named, left == nil {
@@ -381,6 +396,7 @@ nonisolated struct HeldText {
     sent.removeAll { time - $0.at > Self.late }
     typed.removeAll { time - $0.at > Self.late }
     lastKey = lastKey.flatMap { time - $0 > Self.late ? nil : $0 }
+    unanswered.removeAll { time - $0 > Self.late }
     guard let left, time - left.at > Self.late else {
       return
     }

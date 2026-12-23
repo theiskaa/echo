@@ -543,6 +543,60 @@ struct StageInputTypingTests {
     #expect(try sent.all.last == text("ls"))
   }
 
+  @Test("what is typed or composed over a pause goes by itself into the field a Tab sent just before it moved to")
+  func tabBeforePause() throws {
+    let ways: [(StageInput) -> Void] = [{ $0.type("ls") }, { $0.compose("ls", selected: 2..<2) }]
+    for write in ways {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.type("\t")
+      input.draw(paused)
+      write(input)
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+      input.commitComposing()
+      input.draw(.studio(.controlling))
+      #expect(try sent.all.last == text("ls"))
+    }
+  }
+
+  @Test("a word being composed as the focus moves over a pause is kept apart, once chosen or as a password field is it")
+  func composedOverPause() {
+    for field in [Focus.Field.text, .secret] {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.draw(paused)
+      let before = sent.all.count
+      input.compose("にほん", selected: 3..<3)
+      input.fieldHeard(Focus(window: nil, caret: nil, field: field, turn: 2))
+      input.draw(.studio(.controlling))
+      input.commitComposing()
+      #expect(sent.all.count == before)
+      #expect(input.typed.attempts.map(\.text) == ["にほん"])
+      #expect(!input.typed.drafts)
+    }
+  }
+
+  @Test("once a password field dropped a letter over a pause, what is typed after it in the next field is kept apart")
+  func droppedLetterKeepsTheRest() {
+    for letter in ["", "l"] {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.type("\t")
+      input.draw(paused)
+      input.commitComposing()
+      if !letter.isEmpty {
+        input.type(letter)
+      }
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+      input.type("s")
+      input.type("\n")
+      let before = sent.all.count
+      input.draw(.studio(.controlling))
+      #expect((sent.all.count == before) == !letter.isEmpty)
+      #expect(input.typed.attempts.map(\.text) == (letter.isEmpty ? [] : ["s"]))
+    }
+  }
+
   @Test("what was typed over a pause and discarded never goes")
   func discardAhead() {
     let (input, sent) = settled()

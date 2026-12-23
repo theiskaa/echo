@@ -114,8 +114,11 @@ extension StageInput {
     showTyped()
   }
 
-  /// The composition is committed as it stands.
+  /// The composition is committed as it stands. A keyboard asks for it with nothing composed too, which types nothing.
   func commitComposing() {
+    guard buffer.marked != nil else {
+      return
+    }
     go { $0.unmark() }
   }
 
@@ -324,7 +327,9 @@ extension StageInput {
       buffer.clear()
     }
     forgetMoveOnceEmpty()
-    if !secret, hold.paused || controlling && !commands {
+    if secret, hold.paused {
+      hold.aheadMoves()
+    } else if !secret, hold.paused || controlling && !commands {
       hold.typed(sent, at: elapsed())
     }
     if refused || buffer.changedItself {
