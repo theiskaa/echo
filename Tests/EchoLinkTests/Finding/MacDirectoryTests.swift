@@ -84,7 +84,7 @@ struct MacDirectoryTests {
     #expect(directory.isHeard(at: "studio.local"))
   }
 
-  @Test("a visit nobody answered leaves no old answer heard, wherever its Mac's row moves as each address falls silent")
+  @Test("a visit nobody answered leaves its Mac out of reach, not at an old answer from anywhere its dial tried")
   func silentEverywhere() throws {
     let route = "100.101.102.103"
     var directory = Self.directory(
@@ -94,13 +94,12 @@ struct MacDirectoryTests {
     )
     #expect(directory.listed.first?.address == "Studio.local")
     directory.fellSilent("Studio.local")
-    directory.answered("Studio.local", with: nil)
-    #expect(directory.listed.first?.address == "studio")
+    #expect(directory.listed.map(\.address) == ["studio"])
+    #expect(directory.listed.first?.sharing == false)
+    #expect(directory.listed.first?.online == nil)
     #expect(!directory.isHeard(at: "studio"))
-    directory.answered("studio", with: nil)
-    #expect(directory.listed.first?.address == route)
-    #expect(!directory.isHeard(at: route))
     directory.answered(route, with: Self.key)
+    #expect(directory.listed.first?.address == route)
     #expect(directory.isHeard(at: route))
   }
 

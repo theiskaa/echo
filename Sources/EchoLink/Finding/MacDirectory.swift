@@ -20,8 +20,6 @@ public struct MacDirectory: Equatable, Sendable {
   private var otherKeys: Set<String> = []
   // The addresses a visit got in at since the last look began, which no silence from that look can take back.
   private var reachedNow: Set<String> = []
-  // The addresses a visit found nobody at, each until a Mac is heard there again.
-  private var silent: Set<String> = []
 
   /// Creates a directory.
   ///
@@ -47,9 +45,6 @@ public struct MacDirectory: Equatable, Sendable {
     }
     answers[address] = .some(key)
     otherKeys.remove(address)
-    if key != nil {
-      silent.remove(address)
-    }
   }
 
   /// Notes that an address answered with another key than the paired Mac's whose route it is: it isn't sharing as
@@ -59,24 +54,28 @@ public struct MacDirectory: Equatable, Sendable {
   public mutating func answeredWithOtherKey(_ address: String) {
     answers[address] = .some(nil)
     otherKeys.insert(address)
-    silent.remove(address)
   }
 
-  /// Notes that a visit found nobody at an address, nor where else a dial tries the paired Mac listed there: what a
-  /// look heard at any of them before says nothing of the Mac now (``isHeard(at:)``), though its row may move to one.
+  /// Notes that a visit found nobody at an address, nor where else a dial tries the paired Mac listed there: each reads
+  /// as asked with no answer, and as gone from this network, whatever a look heard of it before.
   ///
   /// - Parameter address: The address the Mac is listed at.
   public mutating func fellSilent(_ address: String) {
     let mac = pairedMac(at: address)
-    silent.formUnion(ReachOrder.addresses(asked: address, kept: mac?.address, routes: mac?.routes ?? []))
+    let dialled = ReachOrder.addresses(asked: address, kept: mac?.address, routes: mac?.routes ?? [])
+    for address in dialled {
+      answers[address] = .some(nil)
+      otherKeys.remove(address)
+    }
+    onNetwork.removeAll { dialled.contains($0.address) }
   }
 
-  /// Whether a Mac answered at `address`, with whichever key, since any visit that found nobody there.
+  /// Whether a Mac answered at `address`, with whichever key, as last known.
   ///
   /// - Parameter address: The address the Mac is listed at.
   /// - Returns: Whether it is there, as far as is known.
   public func isHeard(at address: String) -> Bool {
-    !silent.contains(address) && (isSharing(address) == true || otherKeys.contains(address))
+    isSharing(address) == true || otherKeys.contains(address)
   }
 
   /// Notes that the paired Mac with `key` answered as sharing where its row shows it, as a visit got in there: what a

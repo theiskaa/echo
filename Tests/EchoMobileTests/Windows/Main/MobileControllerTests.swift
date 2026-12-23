@@ -775,9 +775,13 @@ struct MobileControllerTests {
     arguments: [LinkError.closed, .tailscaleOff("Studio")]
   )
   func backKeepsUnanswered(why: LinkError) async throws {
-    let controller = try await controller(paired: [work, pairedStudio], dial: { _, _, _, _, _ in throw why })
+    let controller = try await controller(
+      paired: [work, pairedStudio],
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(KeyHash.sample("Studio")) : .noAnswer },
+      dial: { _, _, _, _, _ in throw why }
+    )
     controller.enter(.active)
-    await untilObserved { controller.state.home.everyMac.count == 2 }
+    await untilObserved { controller.state.home.everyMac.contains { $0.summary.status == HomeWords.ready } }
     controller.send(.main(.open(id: "Studio.local")))
     await untilObserved { controller.stage?.visit.shown?.ended == true }
     controller.send(.goBack)
@@ -787,10 +791,12 @@ struct MobileControllerTests {
     controller.send(.main(.select(.mac("Studio.local"))))
     #expect(controller.stage?.visit.shown == nil)
     #expect(controller.state.front == .page)
-    guard case .mac = controller.state.stage else {
+    guard case .mac(let own) = controller.state.stage else {
       Issue.record("Studio's own page didn't show")
       return
     }
+    #expect(own.page.line == MobileWords.cantReachHere)
+    #expect(own.page.open == HomeWords.tryAgain)
   }
 
   @Test("a Mac that didn't answer is ready on the home again once a look hears it, not before")
