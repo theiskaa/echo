@@ -68,14 +68,18 @@ struct MobileControllerPageTests {
     try await host.showPicture()
     await untilObserved { controller.state.isOnStage && controller.state.home.openNow != nil }
     controller.send(.main(.viewer(.leave)))
+    // The system says so too as it takes the page away.
+    controller.send(.goBack)
     #expect(controller.state.front == .list)
     #expect(controller.state.home.openNow == nil)
     #expect(controller.state.stage == .picture)
     #expect(controller.state.bar?.name == "Studio")
     #expect(controller.state.picture?.shape != nil)
+    #expect(controller.stage?.pane.shape != nil)
     controller.send(.pageInSight(false))
     #expect(isMacPage(controller.state.stage))
     #expect(controller.state.bar == nil)
+    #expect(controller.stage?.pane.shape == nil)
   }
 
   @Test("with room for both the page stays in sight, so a visit left gives way at once")

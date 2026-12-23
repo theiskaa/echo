@@ -16,7 +16,8 @@ import QuartzCore
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
-  /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
+  /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends, or, where
+  /// its page slides away then, once that is gone.
   private(set) var shape: CGSize?
   /// How large the picture shows: Fit, or zoomed between Fit and the most. A new zoom starts the clicks' row over and
   /// disarms a tap's drag, as what is under a place on the glass changed.
@@ -35,6 +36,17 @@ final class StagePane {
   /// The middle of what shows while zoomed, as shares of the display, kept as the picture scrolls; nil for the
   /// picture's top left.
   @ObservationIgnored private(set) var middle: CGPoint?
+  /// Whether the page with the picture on it slides away as the visit is left: its last picture then stands as it did,
+  /// at its zoom, until the page is gone or the next visit begins, never pulled over its room on the way.
+  @ObservationIgnored var slidesAway = false {
+    didSet {
+      if !slidesAway, standsLeft {
+        forgetPlace()
+      }
+    }
+  }
+  // Whether the picture of a visit that ended still stands as it did.
+  @ObservationIgnored private var standsLeft = false
   /// The part of the display the pictures drawn now show, as the Mac said as their generation started; nil for all of
   /// it.
   @ObservationIgnored var region: Region?
@@ -315,20 +327,22 @@ final class StagePane {
   ///
   /// - Parameter input: The visit's input.
   func begin(_ input: VisitInput) {
+    slidesAway = false
     self.input.begin(input)
     newVisit()
     stills.carryOn()
   }
 
   /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
-  /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next.
+  /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next. While its page slides
+  /// away the picture stands as it did until the page is gone (``slidesAway``).
   func end() {
+    let stood = (zoom, middle)
     mapAsked = false
     endTypingZoom()
     caretFollow = CaretFollow()
     keep()
     zoomDisplay = nil
-    shape = nil
     chrome = nil
     input.end()
     hideNote()
@@ -342,19 +356,33 @@ final class StagePane {
     placings &+= 1
     swapTimer?.cancel()
     input.fence = DisplayFence()
+    forgetPictures()
+    ask.forget()
+    moving = MoveAsk()
+    tipWaits = false
+    hideGestureTip()
+    if slidesAway {
+      // As it stood, a zoom to type too, though the zoom from before that is the one kept.
+      (zoom, middle) = stood
+      restand()
+      standsLeft = true
+    } else {
+      forgetPlace()
+    }
+  }
+
+  // Where the picture of a visit that ended stood goes: the next one starts at Fit in its whole room.
+  private func forgetPlace() {
+    standsLeft = false
+    shape = nil
     zoom = .fit
     middle = nil
     region = nil
     pictures = nil
-    forgetPictures()
     stills.forget(over: metalLayer)
-    ask.forget()
-    moving = MoveAsk()
     place = nil
     points = nil
     pointing = TouchModeDefault()
-    tipWaits = false
-    hideGestureTip()
     restand()
   }
 

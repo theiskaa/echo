@@ -83,8 +83,13 @@ final class MobileController {
   // Whether the page is in sight, and whether the window is one column wide, as the view last said.
   private var pageInSight = false
   private var oneColumn = true
-  // The window as it was before what its page showed was left, which the page goes on showing until it slid away.
-  private var leaving: MobileMainState?
+  // The window as it was before what its page showed was left, which the page goes on showing until it slid away, the
+  // picture on it too.
+  private var leaving: MobileMainState? {
+    didSet {
+      stage?.pane.slidesAway = leaving != nil
+    }
+  }
 
   /// The stage's visits, while this device's key could be read.
   let stage: StageController?
@@ -950,11 +955,14 @@ final class MobileController {
   // Does what may bring the home in front of a page one column wide: what the page showed is gone from then on, and it
   // slides away as it was.
   private func slidingAway(_ step: () -> Void) {
-    let before = oneColumn && pageInSight && front == .page ? current : nil
-    step()
-    if front == .list, visit?.shown == nil, let before {
-      leaving = before
+    guard oneColumn, pageInSight, front == .page else {
+      step()
+      return
     }
+    let before = current
+    stage?.pane.slidesAway = true
+    step()
+    leaving = front == .list && visit?.shown == nil ? before : nil
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
