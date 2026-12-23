@@ -57,17 +57,22 @@ public struct MacDirectory: Equatable, Sendable {
   }
 
   /// Notes that a visit found nobody at an address, nor where else a dial tries the paired Mac listed there: each reads
-  /// as asked with no answer, and as gone from this network, whatever a look heard of it before.
+  /// as asked with no answer, whatever a look heard of it before. A Mac found on this network at one stays found, as a
+  /// name typed goes where it was heard (``address(typed:hasTunnel:)``), but is no longer known to be online.
   ///
   /// - Parameter address: The address the Mac is listed at.
   public mutating func fellSilent(_ address: String) {
     let mac = pairedMac(at: address)
     let dialled = ReachOrder.addresses(asked: address, kept: mac?.address, routes: mac?.routes ?? [])
-    for address in dialled {
+    for index in onNetwork.indices where Self.has(dialled, onNetwork[index].address) {
+      onNetwork[index].online = nil
+    }
+    // However each is written: a Mac paired by scanning is kept with its name's capitals, and found without them.
+    let written = dialled + [mac?.address].compactMap(\.self) + onNetwork.map(\.address)
+    for address in written where Self.has(dialled, address) {
       answers[address] = .some(nil)
       otherKeys.remove(address)
     }
-    onNetwork.removeAll { dialled.contains($0.address) }
   }
 
   /// Whether a Mac answered at `address`, with whichever key, as last known.

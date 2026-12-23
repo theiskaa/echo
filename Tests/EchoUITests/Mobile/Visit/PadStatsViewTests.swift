@@ -53,7 +53,7 @@
       #expect(Self.size(stats, in: CGSize(width: 343, height: grid - 1)).height == numbers)
     }
 
-    private static let sizes: [DynamicTypeSize] = [.large, .xLarge, .xxLarge, .xxxLarge, .accessibility5]
+    private nonisolated static let sizes: [DynamicTypeSize] = [.large, .xLarge, .xxLarge, .xxxLarge, .accessibility5]
 
     @Test("on the lowest pad that holds them the stats' numbers end clear of the mark in its corner", arguments: sizes)
     func clearOfTheMark(at size: DynamicTypeSize) {

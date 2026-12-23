@@ -20,6 +20,13 @@ struct MacDirectoryTypedTests {
     #expect(away.address(typed: "Ada's MacBook Pro", hasTunnel: true) == "adas-macbook-pro")
   }
 
+  @Test("a name typed goes on to the Mac heard on this network once a visit found nobody at it, never to a tailnet's")
+  func silentStaysHere() {
+    var heard = MacDirectory(onNetwork: [FoundMac(name: "Office", address: "office.local", online: true)])
+    heard.fellSilent("office.local")
+    #expect(heard.address(typed: "Office", hasTunnel: true) == "office.local")
+  }
+
   @Test("with no tunnel to a tailnet a name of one label goes to this network, and any other address as typed")
   func noTunnel() {
     let directory = MacDirectory(onNetwork: [FoundMac(name: "Studio", address: "Studio.local", online: true)])

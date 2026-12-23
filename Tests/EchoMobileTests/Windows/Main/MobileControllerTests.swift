@@ -849,6 +849,27 @@ struct MobileControllerTests {
     #expect(controller.state.home.last?.summary.status == MacWords.cantReach)
   }
 
+  @Test("a Mac let in before that nobody answers at once opened again keeps saying so, not as it stood while it was in")
+  func openedAgainUnanswered() async throws {
+    let (controller, host, close) = try await letInOnce()
+    try await host.control.send(.notice(.ended))
+    close()
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
+    controller.send(.main(.viewer(.again)))
+    await untilObserved { controller.stage?.visit.shown?.unanswered == true }
+    await controller.pulled()
+    #expect(controller.state.stage.note?.title == "Can't reach Studio")
+  }
+
+  @Test("a Mac whose link was lost for good can't be reached as soon as its page is left, not ready")
+  func lostIsOutOfReach() async throws {
+    let (controller, _, close) = try await letInOnce()
+    defer { close() }
+    controller.stage?.visit.end(.cantReach(afterDrop: true))
+    controller.send(.goBack)
+    #expect(controller.state.home.everyMac.map(\.summary.status) == [MacWords.cantReach])
+  }
+
   @Test("a name typed that nobody answered at gives the page to its Mac once a look hears it there")
   func typedHeardAgain() async throws {
     let answer = Mutex(ProbeAnswer.noAnswer)
@@ -2297,6 +2318,28 @@ struct MobileControllerTests {
     controller.send(.toggleControl)
     await eventually { input.controlling }
     return (controller, close)
+  }
+
+  // Studio is paired and let this iPad in, so its row counts it as there; dialled again, nobody answers.
+  private func letInOnce() async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
+    let (viewer, host, close) = studioPair()
+    let dials = Recorder<String>()
+    let controller = try await controller(
+      paired: [pairedStudio],
+      dial: { address, _, _, _, _ throws(LinkError) in
+        dials.record(address)
+        guard dials.all.count == 1 else {
+          throw .closed
+        }
+        return viewer
+      }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.state.home.everyMac.count == 1 && !controller.search.isLooking }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.welcome()
+    await untilObserved { controller.search.directory.isHeard(at: "Studio.local") }
+    return (controller, host, close)
   }
 
   // Studio is paired and visited, its picture drawn, in a key window; the person watches it and asked for the keys row,

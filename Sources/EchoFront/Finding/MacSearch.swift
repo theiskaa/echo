@@ -130,22 +130,23 @@ package final class MacSearch {
 
   /// The paired Mac a visit got into answers as sharing where its row shows it, whatever a look before said: one that
   /// gave no answer as it dozed reads "Can't reach" no more once the visit ends, though its session ended before the
-  /// paired Macs were read. Its row stays where it was.
+  /// paired Macs were read. Its row stays where it was. One the visit found gone since answers no more
+  /// (``ended(_:)``).
   ///
   /// - Parameter visit: The visit.
   package func reached(by visit: Visit) {
-    guard let key = visit.state.gotInto else {
+    guard let key = visit.state.gotInto, !visit.state.phase.foundNobody else {
       return
     }
     directory.reached(key)
   }
 
-  /// A visit ended. One nothing answered found its Mac gone, whatever a look before heard of it, until a look hears it
-  /// again (``heardAgain(_:)``).
+  /// A visit ended. One with nobody there found its Mac gone, whatever a look before heard of it, and though the Mac
+  /// let this device in before, until a look hears it again (``heardAgain(_:)``).
   ///
-  /// - Parameter visit: The visit as it ended.
-  package func ended(_ visit: VisitShown) {
-    guard visit.unanswered, let address = visit.listed(in: directory.listed)?.address else {
+  /// - Parameter visit: The visit; one that goes on changes nothing.
+  package func ended(_ visit: Visit) {
+    guard visit.state.phase.foundNobody, let address = visit.shown?.listed(in: directory.listed)?.address else {
       return
     }
     directory.fellSilent(address)

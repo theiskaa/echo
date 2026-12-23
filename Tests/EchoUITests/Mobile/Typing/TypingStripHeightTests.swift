@@ -16,6 +16,14 @@
         .height
     }
 
+    @Test("the field stands one line tall as it comes")
+    func oneLine() {
+      let line = NSHostingController(rootView: Text(verbatim: " ").font(Typography.body))
+        .sizeThatFits(in: CGSize(width: 377, height: 1000))
+        .height
+      #expect(Self.height(kept: 0) == TypingRowLayout.line(text: line))
+    }
+
     @Test("text kept apart stands at its whole height as it comes, up to where it scrolls")
     func atOnce() {
       let one = Self.height(kept: 1)
