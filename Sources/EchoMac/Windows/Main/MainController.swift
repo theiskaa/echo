@@ -183,7 +183,7 @@ final class MainController {
       changeLook(event)
     case .forget(.forgetOpened(let id)):
       forgetOpened(id)
-    case .forget:
+    case .forget, .introduction:
       break
     }
   }

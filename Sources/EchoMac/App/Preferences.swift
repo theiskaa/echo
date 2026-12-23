@@ -159,7 +159,8 @@ final class Preferences {
       Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
       choicesUnread = true
     }
-    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps))
+    let setupWasDone = defaults.bool(forKey: Key.setupDone)
+    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps, setupDone: setupWasDone))
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
