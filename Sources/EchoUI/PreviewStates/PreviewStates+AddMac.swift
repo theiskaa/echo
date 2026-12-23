@@ -29,7 +29,6 @@
         groups: [AddMacGroupState(title: "On this network", macs: [toPair(sidebarMacs[1])])],
         pair: "Pair",
         localNetwork: nil,
-        openSettings: "Open Settings",
         elsewhere: "Somewhere else",
         tailscale: "Its Tailscale name",
         typed: "",
@@ -62,11 +61,14 @@
       variant(addMacFound) { $0.groups = [] }
     }
 
+    static let localNetworkOff = LocalNetworkNoteState(
+      text: "Local Network is off for Echo, so it can't find Macs on this network.",
+      openSettings: "Open Settings"
+    )
+
     /// The page once a look found Local Network off for Echo.
     static var addMacLocalNetworkOff: AddMacPageState {
-      var page = addMacNone
-      page.localNetwork = "Local Network is off for Echo, so it can't find Macs on this network."
-      return page
+      variant(addMacNone) { $0.localNetwork = localNetworkOff }
     }
 
     static var addMacTyped: AddMacPageState {

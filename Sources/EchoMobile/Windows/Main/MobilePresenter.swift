@@ -7,9 +7,10 @@ import Foundation
 /// and a Mac's page starts from the one every front end draws (``MacPagePresenter``), in the name and icon chosen for
 /// it. This device renames and forgets a paired Mac from the foot of its page or from its row's menu, and its page says
 /// when it was last opened, its address and how fingers point on it; a Mac not paired has none of these. A paired Mac
-/// out of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from its
-/// network, over the button that adds it by its Tailscale name. A look that found Local Network off for Echo says so,
-/// with Open Settings; one that found no Mac on this network, or only Macs already paired, shows no section for them. A
+/// out of reach has, in place of its page's note, a note of its own: that Local Network is off for Echo, or, with no
+/// route kept, how to reach it away from its network, over the button that adds it by its Tailscale name. While Local
+/// Network is off for Echo the page for adding a Mac says so too, with Open Settings, and so does the end of a visit to
+/// a Mac it hid. A look that found no Mac on this network, or only Macs already paired, shows no section for them. A
 /// visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows on the page for adding a
 /// Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says, holds that page's ways under the camera where the
 /// device can scan, or why Echo can't use the camera in its place, says over the camera how to scan or what was wrong
@@ -91,6 +92,9 @@ enum MobilePresenter {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = picture.between
     }
+    if let visit, directory.localNetworkHid(visit), case .message(let ending) = visitStage {
+      visitStage = .message(blamingLocalNetwork(ending))
+    }
     // The first moments of a first pairing, by a name typed or a code scanned, say nothing yet: the welcome stays.
     let firstBegins = !hasPaired && visit != nil && visitPage == nil
     let unpaired = rows.filter { $0.mac.pairedKey == nil }
@@ -99,12 +103,13 @@ enum MobilePresenter {
       let name = MacName.chosen(typed, own: ownName) ?? ownName
       return SeenAsState(title: MobileWords.ownName(facts.here), name: name)
     }
+    let localNetwork = localNetworkNote(directory)
     let adding = addPage(
       unpaired,
       routes: facts.routes,
       seenAs: seenAs,
       camera: selection.scan.camera,
-      localNetwork: directory.localNetworkOff ? MobileWords.localNetworkOff : nil,
+      localNetwork: localNetwork,
       typed: selection.typed,
       here: facts.here
     )
@@ -135,7 +140,9 @@ enum MobilePresenter {
         otherKey: mac.otherKey && visiting != mac.id ? otherKeyNote : nil,
         naming: field
       )
-      if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
+      if mac.isOutOfReach, let localNetwork {
+        shown.localNetwork = localNetwork
+      } else if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
           title: MobileWords.awayFromHome,
           detail: MobileWords.needsTailscale,
@@ -180,10 +187,7 @@ enum MobilePresenter {
         // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
         visit: directory.heardAgain ? nil : visit,
         visitRow: visitRow,
-        facts: facts,
-        hasPaired: hasPaired,
-        looking: directory.looking,
-        read: hasKey && directory.pairedRead,
+        directory: directory,
         menu: MacRowMenuState(rename: MobileWords.rename, details: HomeWords.details, forgets: forgets),
         editor: editor,
         camera: selection.scan.camera
@@ -207,6 +211,17 @@ enum MobilePresenter {
       scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,
       palette: overlays.palette
     )
+  }
+
+  /// That Local Network is off for Echo, with the way to turn it on.
+  ///
+  /// - Parameter directory: What is known of the Macs.
+  /// - Returns: The note; nil while it isn't off.
+  static func localNetworkNote(_ directory: DirectoryFacts) -> LocalNetworkNoteState? {
+    guard directory.localNetworkOff else {
+      return nil
+    }
+    return LocalNetworkNoteState(text: MobileWords.localNetworkOff, openSettings: MobileWords.openSettings)
   }
 
   /// What the scan sheet says of a read that wasn't a code to act on.
@@ -382,6 +397,16 @@ enum MobilePresenter {
     }
   }
 
+  // How a visit to a Mac that Local Network hid ended: that it is off for Echo, in the place of what to check on the
+  // Mac, over Open Settings, then Try Again.
+  private static func blamingLocalNetwork(_ ending: ViewerMessage) -> ViewerMessage {
+    var message = ending
+    message.body = MobileWords.localNetworkOff
+    message.secondary = ending.action.map { ViewerAction(title: $0.title, event: $0.event) }
+    message.action = ViewerAction(title: MobileWords.openSettings, event: .openSystemSettings, isDefault: true)
+    return message
+  }
+
   // The page for adding a Mac: that Local Network is off for Echo, when a look found it so; the Macs found that this
   // device isn't paired with, under where they were found, a title only while one is; the field for a Mac's Tailscale
   // name, with Pair once what is typed is a name or an address, and the way to scan where the device can; what Macs
@@ -391,7 +416,7 @@ enum MobilePresenter {
     routes: [String: MacRoute],
     seenAs: SeenAsState?,
     camera: CameraAccess?,
-    localNetwork: String?,
+    localNetwork: LocalNetworkNoteState?,
     typed: String,
     here: Here
   ) -> AddMacPageState {
@@ -402,7 +427,6 @@ enum MobilePresenter {
       groups: foundGroups(found, routes: routes),
       pair: MobileWords.pair,
       localNetwork: localNetwork,
-      openSettings: MobileWords.openSettings,
       elsewhere: MobileWords.somewhereElse,
       tailscale: MobileWords.tailscaleName,
       typed: typed,

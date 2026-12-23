@@ -30,6 +30,7 @@
         PreviewSample(name: "mac-looking", state: mobileLooking),
         PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
         PreviewSample(name: "mac-away", state: mobileNoRouteAway),
+        PreviewSample(name: "mac-local-network-off", state: mobileLocalNetworkOff),
         PreviewSample(name: "mac-not-sharing", state: mobileMac(mobileNotSharingPage, in: withWork(homeNotSharing))),
         PreviewSample(name: "mac-other-key", state: mobileMac(mobileOtherKeyPage, in: withWork(homeOtherKey))),
         PreviewSample(

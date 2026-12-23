@@ -2,17 +2,17 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The home on iOS, from the Macs listed, the visit and what a look found. The Mac a visit is open to, once it let
-/// this device in, has the card at the top, also when no look lists it; with none open the card is the paired Mac
-/// opened last here. The other paired Macs follow, the one opened last first, those never opened after in the order
-/// they are listed, so the order changes only as a Mac is opened, never as one's state does; Macs found nearby and
-/// never paired go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach,
-/// Offline, Not the Mac you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or
-/// away, when it was last opened here. Away Macs are drawn faded. Until the paired Macs are read the home says nothing:
-/// neither that it is looking nor that there are no Macs. With no paired Mac it says what to do on the Mac, over the
-/// Macs found nearby, or while a look finds none yet over that it is looking, and the button at its foot says Scan
-/// Code where the device can scan. A Mac found nearby is then the one thing to do, its Pair in blue, and that button
-/// goes quiet.
+/// The home on iOS, from the Macs listed, the visit and what a look found. The Mac a visit is open to, once it let this
+/// device in, has the card at the top, also when no look lists it; with none open the card is the paired Mac opened
+/// last here. The other paired Macs follow, the one opened last first, those never opened after in the order they are
+/// listed, so the order changes only as a Mac is opened, never as one's state does; Macs found nearby and never paired
+/// go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach, Offline, Not the Mac
+/// you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or away, when it was last opened
+/// here. Away Macs are drawn faded, and while Local Network is off for Echo the home says so under the card, in the
+/// place of what to check on a Mac it hid. Until the paired Macs are read the home says nothing: neither that it is
+/// looking nor that there are no Macs. With no paired Mac it says what to do on the Mac, over the Macs found nearby, or
+/// while a look finds none yet over that it is looking, and the button at its foot says Scan Code where the device can
+/// scan. A Mac found nearby is then the one thing to do, its Pair in blue, and that button goes quiet.
 enum HomePresenter {
   /// The home.
   ///
@@ -21,10 +21,8 @@ enum HomePresenter {
   ///   - visit: The visit as it shows, until it is left.
   ///   - visitRow: The visited Mac's row, as the draw found it among `macs` (``VisitShown/row(in:)``); nil with no
   ///     visit.
-  ///   - facts: Where each Mac was found and when it was last opened.
-  ///   - hasPaired: Whether this device has paired with a Mac.
-  ///   - looking: Whether a look is under way.
-  ///   - read: Whether the Macs this device knows have been read.
+  ///   - directory: The paired Macs and whether they are read, where each Mac was found and when it was last opened,
+  ///     and how the look goes.
   ///   - menu: The menu of each paired Mac's row.
   ///   - editor: The editor of a Mac's name and icon, while one is changed.
   ///   - camera: Whether Echo may use the camera, as the system last said; nil where the device can't scan. The home
@@ -34,14 +32,13 @@ enum HomePresenter {
     macs: [ListedRow],
     visit: VisitShown?,
     visitRow: String?,
-    facts: PageFacts,
-    hasPaired: Bool,
-    looking: Bool,
-    read: Bool,
+    directory: DirectoryFacts,
     menu: MacRowMenuState,
     editor: MacEditorState?,
     camera: CameraAccess?
   ) -> HomeState {
+    let facts = directory.pages
+    let read = directory.hasKey && directory.pairedRead
     let open = visit.flatMap { $0.letIn && !$0.ended ? $0 : nil }
     let card = open.flatMap { visit in
       visitRow.map { openNow(visit, id: $0, route: facts.routes[$0]) }
@@ -55,24 +52,27 @@ enum HomePresenter {
     let others = last == nil ? paired : Array(paired.dropFirst())
     let nearby = shown.filter { $0.mac.pairedKey == nil }
     let row = { (shown: Shown) in
-      mac(shown, facts: facts, visiting: card != nil, hasPaired: hasPaired)
+      mac(shown, directory: directory, visiting: card != nil)
     }
     let none = read && card == nil && paired.isEmpty
     let found = none && !nearby.isEmpty
+    let note = MobilePresenter.localNetworkNote(directory)
+    let isAway = paired.contains { HomeStanding.of($0.mac, row: $0.row, visit: $0.visit).away }
     // What to do on the Mac shows from the start of a look, so it stands in one place as the look finds Macs or none.
-    let empty = none ? empty(here: facts.here, camera: camera, found: found) : nil
+    let empty = none ? empty(here: facts.here, localNetwork: note, camera: camera, found: found) : nil
     return HomeState(
       title: HomeWords.title,
       add: read ? add(camera: camera, labelled: empty != nil, isPrimary: !found) : nil,
       addLabelled: empty != nil,
       settings: MobileWords.settings,
       openNow: card,
-      last: last.map { lastMac($0, facts: facts, hasPaired: hasPaired) },
+      last: last.map { lastMac($0, directory: directory) },
+      localNetwork: isAway ? note : nil,
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
       nearbyHeading: nearby.isEmpty ? nil : HomeWords.nearby,
       nearby: nearby.map { primary(row($0), found) },
-      looking: none && looking && nearby.isEmpty ? MacWords.lookingForMacs : nil,
+      looking: none && directory.looking && nearby.isEmpty ? MacWords.lookingForMacs : nil,
       empty: empty,
       menu: menu,
       editor: editor
@@ -131,7 +131,12 @@ enum HomePresenter {
   // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
   // the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why the
   // camera can't where it has one, with Open Settings where the person said no and can say yes there.
-  private static func empty(here: Here, camera: CameraAccess?, found: Bool) -> HomeEmptyState {
+  private static func empty(
+    here: Here,
+    localNetwork: LocalNetworkNoteState?,
+    camera: CameraAccess?,
+    found: Bool
+  ) -> HomeEmptyState {
     let canScan = scans(camera)
     return HomeEmptyState(
       title: MacWords.addFirstMac,
@@ -139,6 +144,7 @@ enum HomePresenter {
       stepsHeading: found ? HomeWords.notHere : nil,
       steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
       other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .scan(.otherWays)) : nil,
+      localNetwork: localNetwork,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },
       openSettings: camera == .denied ? MobileWords.openSettings : nil,
       waits: HomeWords.macsShowHere
@@ -166,18 +172,27 @@ enum HomePresenter {
     )
   }
 
-  // The card of the Mac opened last: Watch, or, where it didn't answer or isn't sharing, what to do and Try Again.
-  private static func lastMac(_ shown: Shown, facts: PageFacts, hasPaired: Bool) -> LastMacState {
+  // The card of the Mac opened last: Watch, or, where it didn't answer or isn't sharing, what to do and Try Again. Of
+  // one Local Network hid there is nothing to check on it.
+  private static func lastMac(_ shown: Shown, directory: DirectoryFacts) -> LastMacState {
+    let facts = directory.pages
     let name = shown.row.name
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
-    let tap = HomeTap.of(shown.mac, opening: shown.row.reach == .opening, visiting: false, hasPaired: hasPaired)
-    let trouble = trouble(standing, name: name.inSentence)
+    let tap = HomeTap.of(
+      shown.mac,
+      opening: shown.row.reach == .opening,
+      visiting: false,
+      hasPaired: !directory.paired.isEmpty
+    )
+    let isHidden = shown.visit.map(directory.localNetworkHid) ?? false
+    let trouble = isHidden ? nil : trouble(standing, name: name.inSentence)
+    let watches = trouble == nil && !isHidden
     return LastMacState(
       heading: facts.opened(shown.mac) == nil ? nil : HomeWords.lastOpened,
       id: shown.mac.id,
       summary: summary(shown, standing: standing, facts: facts),
-      button: trouble == nil ? HomeWords.watch(name) : HomeWords.tryAgain,
-      buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
+      button: watches ? HomeWords.watch(name) : HomeWords.tryAgain,
+      buttonSymbol: watches ? "eye" : "arrow.clockwise",
       action: trouble == nil && tap == .busy ? .busy : .open,
       trouble: trouble,
       more: HomeWords.more
@@ -206,18 +221,18 @@ enum HomePresenter {
 
   // A Mac's row: where it stands, or that it is pairing, or the visit's own state while a visit to it is being opened
   // or has ended.
-  private static func mac(_ shown: Shown, facts: PageFacts, visiting: Bool, hasPaired: Bool) -> HomeMacState {
+  private static func mac(_ shown: Shown, directory: DirectoryFacts, visiting: Bool) -> HomeMacState {
     let name = shown.row.name
     let tap = HomeTap.of(
       shown.mac,
       opening: shown.row.reach == .opening,
       visiting: visiting,
-      hasPaired: hasPaired
+      hasPaired: !directory.paired.isEmpty
     )
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
     return HomeMacState(
       id: shown.mac.id,
-      summary: summary(shown, standing: standing, facts: facts),
+      summary: summary(shown, standing: standing, facts: directory.pages),
       action: tap.action,
       hint: HomeWords.hint(tap, name: name.inSentence),
       info: HomeWords.detailsOf(name)

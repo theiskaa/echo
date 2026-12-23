@@ -2,14 +2,15 @@ import SwiftUI
 
 /// A Mac's page as the home on iOS opens it: the Mac on a tile as on the home's rows, its name and where it stands
 /// after its row's dot, then what to do on a Mac that isn't sharing, or this device's name until it first pairs, the
-/// button that opens the Mac, as wide as the page, and what opening it asks. Under them, in groups, how to reach it
-/// away from home, a paired Mac's facts, and the rows that rename and forget it. Its top stands where the page puts it
-/// whatever the Mac's news is; what comes and goes, comes and goes below the button, but for how to turn sharing on,
-/// which goes before it. Where the Mac may not be the one paired a card says so in the button's place
-/// (``OtherKeyCard``), and nothing on the page is blue. In a low room, as on a phone held sideways, the Mac and its
-/// button stand at the leading side and everything else about it beside them, the steps first
-/// (``MobileMacPageState/standsBeside(lowRoom:width:largeText:)``), so its facts show with nothing to scroll; until
-/// this device first pairs, its name and the button that sends it stand there together, under the steps.
+/// button that opens the Mac, as wide as the page, and what opening it asks. Under them, in groups, that Local Network
+/// is off for Echo, or how to reach the Mac away from home, while either keeps it out of reach, a paired Mac's facts,
+/// and the rows that rename and forget it. Its top stands where the page puts it whatever the Mac's news is; what comes
+/// and goes, comes and goes below the button, but for how to turn sharing on, which goes before it. Where the Mac may
+/// not be the one paired a card says so in the button's place (``OtherKeyCard``), and nothing on the page is blue. In a
+/// low room, as on a phone held sideways, the Mac and its button stand at the leading side and everything else about it
+/// beside them, the steps first (``MobileMacPageState/standsBeside(lowRoom:width:largeText:)``), so its facts show with
+/// nothing to scroll; until this device first pairs, its name and the button that sends it stand there together, under
+/// the steps.
 struct HomeMacPage: View {
   let shown: MobileMacPageState
   /// The room's width; zero where it isn't measured, which stands the page in one column.
@@ -62,6 +63,7 @@ struct HomeMacPage: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.steps)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.otherKey)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.away)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: shown.localNetwork)
   }
 
   // The card that says the Mac may not be the one paired, or the button that opens it with what goes with it.
@@ -84,8 +86,13 @@ struct HomeMacPage: View {
     }
   }
 
-  // How to reach the Mac away from home, a paired Mac's facts, and the rows that rename and forget it.
+  // What keeps the Mac out of reach, Local Network off for Echo or no way to it away from home, a paired Mac's facts,
+  // and the rows that rename and forget it.
   @ViewBuilder private var about: some View {
+    if let note = shown.localNetwork {
+      LocalNetworkNote(note: note, send: send)
+        .transition(.opacity)
+    }
     if let away = shown.away {
       FormGroup(look: .sheet) {
         FormRow(title: away.title, detail: away.detail) {
@@ -168,11 +175,12 @@ struct HomeMacPage: View {
     }
   }
 
-  #Preview("A paired Mac's page and one offline, light and dark") {
+  #Preview("A paired Mac's page, one offline and one out of reach with Local Network off, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.xl) {
         HomeMacPage(shown: PreviewStates.mobilePage) { _ in }
         HomeMacPage(shown: PreviewStates.mobileOfflinePage) { _ in }
+        HomeMacPage(shown: PreviewStates.mobileLocalNetworkOffPage) { _ in }
       }
       .padding()
       .background(Colors.listGround)

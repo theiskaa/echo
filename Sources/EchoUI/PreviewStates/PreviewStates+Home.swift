@@ -316,6 +316,11 @@
       return empty
     }
 
+    /// The home with no Mac once the person said no to Local Network too.
+    static var homeEmptyBothOff: HomeEmptyState {
+      variant(homeEmptyCameraDenied) { $0.localNetwork = localNetworkOff }
+    }
+
     /// The home with Studio open and watched, and three Macs under "Other Macs".
     static var homeOpen: HomeState {
       home(home([homeWork, homeStudio, homeDesk, homeAir]), open: openNow("Watching · this network"))
@@ -383,6 +388,19 @@
       return state
     }
 
+    /// The home with no Mac and Local Network off for Echo: that it is, with Open Settings, under the steps.
+    static var mobileHomeNoneLocalNetworkOff: MobileMainState {
+      variant(mobileHomeNone(looking: false)) { $0.home.empty?.localNetwork = localNetworkOff }
+    }
+
+    /// The home once Studio, opened last, didn't answer with Local Network off for Echo: that it is, under its card.
+    static var mobileHomeLocalNetworkOff: MobileMainState {
+      var state = mobileHomeUnanswered
+      state.home.last?.trouble = nil
+      state.home.localNetwork = localNetworkOff
+      return state
+    }
+
     /// The home's samples: every state of the list, and of the card of the Mac open here.
     static var mobileHomes: [PreviewSample<MobileMainState>] {
       [
@@ -390,6 +408,7 @@
         PreviewSample(name: "home-looking", state: mobileHomeNone(looking: true)),
         PreviewSample(name: "home-empty", state: mobileHomeNone(looking: false)),
         PreviewSample(name: "home-empty-camera-denied", state: mobileHomeNoneCameraDenied),
+        PreviewSample(name: "home-empty-local-network-off", state: mobileHomeNoneLocalNetworkOff),
         PreviewSample(name: "home-one", state: atHome(mobileHome, macs: [homeWork])),
         PreviewSample(name: "home-few", state: atHome(mobileHome, macs: withWork(homeNotSharing))),
         PreviewSample(
@@ -415,6 +434,7 @@
         PreviewSample(name: "home-found", state: mobileHomeFound(paired: true)),
         PreviewSample(name: "home-long", state: atHome(mobileHome, macs: [homeStudio] + homeLong)),
         PreviewSample(name: "home-didnt-answer", state: mobileHomeUnanswered),
+        PreviewSample(name: "home-local-network-off", state: mobileHomeLocalNetworkOff),
       ]
     }
   }

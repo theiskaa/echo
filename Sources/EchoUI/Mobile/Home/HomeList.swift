@@ -2,21 +2,22 @@ import SwiftUI
 
 /// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title at its leading end, in
 /// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
-/// is open to under "Open now", or else of the Mac opened last, with Watch; the other paired Macs under "Other Macs";
-/// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
-/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
-/// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot, or on
-/// the page beside the list, which then only says what it will hold. In a low room one column wide, as on a phone held
-/// sideways, and in one the list outgrows, the scan button stands in the bar beside Settings instead, where it is over
-/// no Mac, and the two end where the cards do. In a wide list the card takes the leading half and the other Macs the
-/// trailing half. A tap on a row does what its end shows, at any width, and a paired Mac's info button shows its page.
-/// One column wide the rows share a card and the home stands on the ground of a page of lists; with room for the list
-/// and the page each row stands alone, drawn chosen while its page shows beside, on the system's glass, or over a visit
-/// on a plain ground of its own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or
-/// card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details
-/// shows its page, and Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the
-/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it
-/// goes: while the list is, and the card is scrolled into it.
+/// is open to under "Open now", or else of the Mac opened last, with Watch; under it that Local Network is off for
+/// Echo, where that may keep a Mac away; the other paired Macs under "Other Macs"; the Macs found nearby under
+/// "Nearby"; and the scan button floating at the foot of the list at its trailing side, clear of any fold or camera the
+/// display reserves there, the list scrolling under it and ending above it, or, where text is at an accessibility size,
+/// at the list's end; with no Mac what there is to do stands across that foot, or on the page beside the list, which
+/// then only says what it will hold. In a low room one column wide, as on a phone held sideways, and in one the list
+/// outgrows, the scan button stands in the bar beside Settings instead, where it is over no Mac, and the two end where
+/// the cards do. In a wide list the card takes the leading half and the other Macs the trailing half. A tap on a row
+/// does what its end shows, at any width, and a paired Mac's info button shows its page. One column wide the rows share
+/// a card and the home stands on the ground of a page of lists; with room for the list and the page each row stands
+/// alone, drawn chosen while its page shows beside, on the system's glass, or over a visit on a plain ground of its
+/// own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or card lifting into it in
+/// its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details shows its page, and Forget
+/// asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs
+/// again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and
+/// the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -60,8 +61,11 @@ struct HomeList<Live: View>: View {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           if beside(in: room.size) {
             HStack(alignment: .top, spacing: HomeLayout.besideGap(clear: room.reserved(divisionsOnly: true))) {
-              card
-                .frame(maxWidth: .infinity)
+              VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
+                card
+                localNetwork
+              }
+              .frame(maxWidth: .infinity)
               VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
                 others
                 nearby
@@ -70,6 +74,7 @@ struct HomeList<Live: View>: View {
             }
           } else {
             card
+            localNetwork
             others
           }
           if let waits = home.waits {
@@ -129,6 +134,10 @@ struct HomeList<Live: View>: View {
         // The card's buttons coming or going, with which it does so (``LastMacCard``), so the rows under it move with
         // it.
         .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last?.isQuiet)
+        .animation(
+          reduceMotion ? Motion.reduced : Motion.stateChange,
+          value: [home.localNetwork, home.empty?.localNetwork]
+        )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
       }
       .refreshable { await look() }
@@ -247,6 +256,14 @@ struct HomeList<Live: View>: View {
         }
       }
       .transition(entrance)
+    }
+  }
+
+  // That Local Network is off for Echo, under the card, whose Mac or others it may keep away.
+  @ViewBuilder private var localNetwork: some View {
+    if let note = home.localNetwork {
+      LocalNetworkNote(note: note, send: send)
+        .transition(.opacity)
     }
   }
 

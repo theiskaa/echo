@@ -17,10 +17,8 @@ public struct AddMacPageState: Equatable, Sendable {
   public var groups: [AddMacGroupState]
   /// "Pair", on each of them and at the end of the Tailscale field.
   public var pair: String
-  /// That Local Network is off for Echo, so it can't find Macs on this network; nil hides it with Open Settings.
-  public var localNetwork: String?
-  /// "Open Settings", under ``localNetwork``.
-  public var openSettings: String
+  /// That Local Network is off for Echo; nil while it isn't.
+  public var localNetwork: LocalNetworkNoteState?
   /// "Somewhere else", over the field and the way to scan.
   public var elsewhere: String
   /// "Its Tailscale name", what the field says while nothing is typed and what VoiceOver calls it.
@@ -47,8 +45,7 @@ public struct AddMacPageState: Equatable, Sendable {
     seenAs: SeenAsState?,
     groups: [AddMacGroupState],
     pair: String,
-    localNetwork: String?,
-    openSettings: String,
+    localNetwork: LocalNetworkNoteState?,
     elsewhere: String,
     tailscale: String,
     typed: String,
@@ -65,7 +62,6 @@ public struct AddMacPageState: Equatable, Sendable {
     self.groups = groups
     self.pair = pair
     self.localNetwork = localNetwork
-    self.openSettings = openSettings
     self.elsewhere = elsewhere
     self.tailscale = tailscale
     self.typed = typed

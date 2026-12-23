@@ -23,6 +23,7 @@ struct HomeWelcome: View {
     }
     // Macs found nearby come in and go in place, what is under them making them room.
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.empty?.localNetwork)
   }
 
   @ViewBuilder private func words(beside: Bool) -> some View {

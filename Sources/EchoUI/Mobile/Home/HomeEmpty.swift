@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The home on iOS while this device knows no Mac: the title and what pairing gives, then what to do on the Mac in two
-/// numbered steps, and at the foot why the camera can't scan, with Open Settings where the person can change that. The
-/// bar over it has Echo's mark, so it shows none of its own. Under the steps it says while a look is under way, in a
-/// place kept while no Mac is found, so a look starting or ending moves nothing.
+/// numbered steps, and at the foot that Local Network is off for Echo, while it is, and why the camera can't scan, each
+/// with Open Settings where the person can change that. The bar over it has Echo's mark, so it shows none of its own.
+/// Under the steps it says while a look is under way, in a place kept while no Mac is found, so a look starting or
+/// ending moves nothing.
 /// It takes the whole height it is given, its words standing above the middle, over ``HomeFirstActions`` at the
 /// window's foot; in a low, wide room, as on a phone held sideways, its words stand beside the steps instead, those
 /// buttons under them, so all is in sight at once. There the Macs found nearby lead the steps, which follow under
@@ -42,7 +43,7 @@ struct HomeEmpty<Found: View>: View {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           found
           steps
-          cameraNote
+          notes
           lookingSlot
         }
         .accessibilitySortPriority(1)
@@ -56,7 +57,7 @@ struct HomeEmpty<Found: View>: View {
         found
         steps
         page
-        cameraNote
+        notes
         lookingSlot
       }
     } else {
@@ -70,7 +71,7 @@ struct HomeEmpty<Found: View>: View {
         // Twice the room over the words, so they stand above the middle.
         Spacer(minLength: .zero)
         Spacer(minLength: .zero)
-        cameraNote
+        notes
           .padding(.top, Spacing.xl)
       }
     }
@@ -110,8 +111,13 @@ struct HomeEmpty<Found: View>: View {
     }
   }
 
-  // Why the camera can't scan, with Open Settings where the person can change that.
-  @ViewBuilder private var cameraNote: some View {
+  // That Local Network is off for Echo, and why the camera can't scan, each with Open Settings where the person can
+  // change that, a group of its own.
+  @ViewBuilder private var notes: some View {
+    if let localNetwork = empty.localNetwork {
+      LocalNetworkNote(note: localNetwork, send: send)
+        .transition(.opacity)
+    }
     if let note = empty.note {
       FormGroup(look: .page) {
         NoteRow(text: note, action: empty.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
@@ -166,9 +172,9 @@ struct HomeEmpty<Found: View>: View {
     .background(Colors.listGround)
   }
 
-  #Preview("The camera denied, light and dark") {
+  #Preview("The camera denied and Local Network off, light and dark") {
     LightAndDark {
-      HomeEmpty(empty: PreviewStates.homeEmptyCameraDenied) { _ in
+      HomeEmpty(empty: PreviewStates.homeEmptyBothOff) { _ in
       } found: {
       }
       .padding()

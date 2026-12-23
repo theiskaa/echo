@@ -3,6 +3,7 @@ import EchoLink
 import EchoTestSupport
 import EchoUI
 import EchoViewer
+import EchoWire
 import Foundation
 import Testing
 
@@ -38,14 +39,23 @@ struct HomePresenterTests {
   private var work: ListedMac { mac("Work") }
   private var desk: ListedMac { mac("Desk") }
 
+  // Studio as this device paired with it, with these ways to it over Tailscale kept.
+  private func pairedStudio(routes: [TailnetRoute] = []) -> PairedMac {
+    var mac = PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false)
+    mac.routes = routes
+    return mac
+  }
+
   // The home with `macs` listed, and a visit to Studio if there is one.
   private func home(
     _ macs: [ListedMac],
     visit: VisitShown? = nil,
     routes: [String: MacRoute] = [:],
+    kept: [TailnetRoute] = [],
     lastOpened: [String: Date] = [:],
     hasPaired: Bool = true,
     looking: Bool = false,
+    localNetworkOff: Bool = false,
     read: Bool = true,
     camera: CameraAccess? = .notAsked
   ) -> HomeState {
@@ -57,10 +67,15 @@ struct HomePresenterTests {
       macs: MacRowPresenter.rows(macs, looks: MacLooks(), opening: opening, visiting: visiting),
       visit: visit,
       visitRow: visit?.row(in: macs),
-      facts: facts,
-      hasPaired: hasPaired,
-      looking: looking,
-      read: read,
+      directory: DirectoryFacts(
+        macs: macs,
+        paired: hasPaired ? [pairedStudio(routes: kept)] : [],
+        pages: facts,
+        looks: MacLooks(),
+        looking: looking,
+        localNetworkOff: localNetworkOff,
+        pairedRead: read
+      ),
       menu: MacRowMenuState(rename: "Rename…", details: "Details", forgets: [:]),
       editor: nil,
       camera: camera
@@ -268,6 +283,30 @@ struct HomePresenterTests {
     #expect(shown.macs.map(\.id) == [work.id])
   }
 
+  @Test("with Local Network off for Echo the home says so under the card while a Mac is away, and no more")
+  func localNetworkOffUnderCard() {
+    var away = work
+    away.sharing = false
+    let said = home([studio, away], localNetworkOff: true).localNetwork
+    #expect(said?.text == "Local Network is off for Echo, so it can't find Macs on this network.")
+    #expect(said?.openSettings == "Open Settings")
+    #expect(home([studio, away]).localNetwork == nil)
+    #expect(home([studio, work], localNetworkOff: true).localNetwork == nil)
+  }
+
+  @Test("a Mac Local Network hid from its visit has nothing to check on it, unless a way over Tailscale is kept")
+  func hiddenMacIsNotBlamed() throws {
+    let unanswered = visit(.ended(.cantReach(afterDrop: false)))
+    let hidden = home([studio], visit: unanswered, localNetworkOff: true)
+    #expect(hidden.localNetwork != nil)
+    #expect(hidden.last?.trouble == nil)
+    #expect(hidden.last?.button == "Try Again")
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
+    let routed = home([studio], visit: unanswered, kept: [route], localNetworkOff: true)
+    #expect(routed.localNetwork != nil)
+    #expect(routed.last?.trouble != nil)
+  }
+
   @Test("the card of a Mac there but not sharing says to turn sharing on, with Try Again")
   func lastNotSharing() throws {
     var off = studio
@@ -386,6 +425,16 @@ struct HomePresenterTests {
       #expect(home([], hasPaired: false, camera: camera).add?.event == .scan(.open))
     }
     #expect(home([], hasPaired: false, camera: .allowed).empty?.note == nil)
+  }
+
+  @Test("with no Macs and Local Network off for Echo, the home says so with what to do, also while it looks")
+  func noMacsLocalNetworkOff() {
+    for looking in [false, true] {
+      let shown = home([], hasPaired: false, looking: looking, localNetworkOff: true)
+      #expect(shown.empty?.localNetwork?.text == MobileWords.localNetworkOff)
+      #expect(shown.localNetwork == nil)
+    }
+    #expect(home([], hasPaired: false).empty?.localNetwork == nil)
   }
 
   @Test("until the paired Macs are read the home shows neither Macs nor that there are none")

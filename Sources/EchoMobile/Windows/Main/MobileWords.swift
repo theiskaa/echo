@@ -34,7 +34,10 @@ enum MobileWords {
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
   static let localNetworkOff = String(
     localized: "Local Network is off for Echo, so it can't find Macs on this network.",
-    comment: "Add a Mac: over its groups, above Open Settings, once a look found Local Network off for Echo"
+    comment: """
+      Over Open Settings while Local Network is off for Echo: on the home, on the page of a Mac out of reach, under \
+      Can't reach Studio and when adding a Mac
+      """
   )
   static let openSettings = String(
     localized: "Open Settings",

@@ -36,7 +36,9 @@ struct AddMacPage: View {
             .padding(.horizontal, FormLook.sheet.titleInset)
             .accessibilityAddTraits(.isHeader)
         }
-        localNetwork
+        if let localNetwork = page.localNetwork {
+          LocalNetworkNote(note: localNetwork, send: send)
+        }
         nearby
         elsewhere
         before
@@ -52,15 +54,6 @@ struct AddMacPage: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.groups)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.localNetwork)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.scan)
-  }
-
-  // That Local Network is off for Echo, with the button to its page in Settings.
-  @ViewBuilder private var localNetwork: some View {
-    if let localNetwork = page.localNetwork {
-      FormGroup(look: .sheet) {
-        NoteRow(text: localNetwork, action: FormAction(title: page.openSettings) { send(.openSystemSettings) })
-      }
-    }
   }
 
   // The Macs found, to pair with, a row each, under where they were found.

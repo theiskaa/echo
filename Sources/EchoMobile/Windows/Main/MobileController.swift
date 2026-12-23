@@ -345,7 +345,7 @@ final class MobileController {
         pages: pages,
         looks: looks,
         looking: search.isLooking,
-        localNetworkOff: search.lastLook?.browse == .refused,
+        localNetworkOff: search.localNetworkOff,
         heardAgain: visit?.shown.map { search.isHeardAgain($0, in: listed) } ?? false,
         hasKey: stage != nil,
         pairedRead: pairedRead
@@ -533,6 +533,8 @@ final class MobileController {
     case .main(.viewer(.scanAgain)):
       send(.main(.viewer(.leave)))
       scan.open()
+    case .main(.viewer(.openSystemSettings)):
+      openSettings()
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
         columns.visitStartsAgain()

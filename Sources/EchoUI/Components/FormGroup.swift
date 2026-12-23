@@ -164,8 +164,8 @@ struct FormGroup<Content: View>: View {
             .buttonStyle(.capsule(.primary, .small))
             .disabled(typed.isEmpty)
         }
-        if let sentence = add.localNetwork {
-          NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
+        if let note = add.localNetwork {
+          NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
         }
         LookingRow(title: PreviewStates.panelLooking.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
           .frame(maxWidth: .infinity, alignment: .leading)

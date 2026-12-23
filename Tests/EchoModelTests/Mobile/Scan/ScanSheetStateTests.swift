@@ -11,7 +11,6 @@ struct ScanSheetStateTests {
       groups: [],
       pair: "",
       localNetwork: nil,
-      openSettings: "",
       elsewhere: "",
       tailscale: "",
       typed: "",

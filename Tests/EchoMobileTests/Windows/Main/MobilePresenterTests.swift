@@ -585,9 +585,41 @@ struct MobilePresenterTests {
   func localNetworkRefused() throws {
     let refused = try #require(addPage(state([], chosen: .add, localNetworkOff: true).stage))
     let open = try #require(addPage(state([], chosen: .add).stage))
-    #expect(refused.localNetwork == MobileWords.localNetworkOff)
-    #expect(refused.openSettings == MobileWords.openSettings)
+    #expect(refused.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(refused.localNetwork?.openSettings == MobileWords.openSettings)
     #expect(open.localNetwork == nil)
+  }
+
+  @Test("the page of a Mac out of reach says Local Network is off for Echo in place of how to reach it away from home")
+  func localNetworkOffOnPage() throws {
+    let (near, known) = pairedStudio
+    var away = near
+    (away.online, away.sharing) = (nil, false)
+    let chosen = Chosen.mac(choiceID: near.choiceID)
+    let hidden = try #require(page(state([away], paired: [known], chosen: chosen, localNetworkOff: true)))
+    #expect(hidden.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(hidden.away == nil)
+    let reached = try #require(page(state([near], paired: [known], chosen: chosen, localNetworkOff: true)))
+    #expect(reached.localNetwork == nil)
+  }
+
+  @Test("a visit nothing answered blames Local Network while it is off, over Open Settings, but not at a tailnet name")
+  func localNetworkOffEndsVisit() throws {
+    let (mac, known) = pairedStudio
+    let unanswered = VisitPhase.ended(.cantReach(afterDrop: false))
+    let ending = { (address: String, off: Bool) in
+      let visit = VisitShown.studio(unanswered, choiceID: mac.choiceID, address: address)
+      let chosen = Chosen.mac(choiceID: mac.choiceID)
+      return state([mac], paired: [known], chosen: chosen, localNetworkOff: off, visit: visit).stage.note
+    }
+    let hidden = try #require(ending("studio.local", true))
+    #expect(hidden.title == "Can't reach Studio")
+    #expect(hidden.body == MobileWords.localNetworkOff)
+    #expect(hidden.action == ViewerAction(title: "Open Settings", event: .openSystemSettings, isDefault: true))
+    #expect(hidden.secondary == ViewerAction(title: "Try Again", event: .again))
+    let unhidden = try #require(ending("studio.local", false))
+    #expect(unhidden.action?.event == .again)
+    #expect(ending("studio.example.ts.net", true) == unhidden)
   }
 
   @Test("nothing found on this network shows no section: no heading, no looking, no note")

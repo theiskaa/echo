@@ -27,16 +27,14 @@ struct NoteRow: View {
 
 #if DEBUG
   #Preview("Alone in the Mac's Settings, and over a button on a page, light and dark") {
-    let add = PreviewStates.addMacLocalNetworkOff
+    let note = PreviewStates.localNetworkOff
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
         FormGroup(look: .card) {
           NoteRow(text: PreviewStates.settingsNoMacs.empty)
         }
-        if let sentence = add.localNetwork {
-          FormGroup(look: .page) {
-            NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
-          }
+        FormGroup(look: .page) {
+          NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
         }
       }
       .padding(Spacing.xl)

@@ -134,6 +134,15 @@
       return choosing("Office", saying: "Can't reach", in: state)
     }
 
+    /// The page of a paired Mac out of reach with Local Network off for Echo.
+    static var mobileLocalNetworkOffPage: MobileMacPageState {
+      variant(mobileCantReachPage) { $0.localNetwork = localNetworkOff }
+    }
+
+    static var mobileLocalNetworkOff: MobileMainState {
+      choosing("Office", saying: "Can't reach", in: mobileMac(mobileLocalNetworkOffPage))
+    }
+
     /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does:
     /// a tap on it shows that page, or the visit being opened.
     static func choosing(

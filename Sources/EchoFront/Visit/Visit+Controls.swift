@@ -83,8 +83,8 @@ extension Visit {
       pairAgain()
     case .download:
       front.download()
-    case .scanAgain:
-      // The front end that scans leaves the visit and opens its scanner.
+    case .scanAgain, .openSystemSettings:
+      // The front end's own: one that scans leaves the visit and opens its scanner, one on iOS opens Settings.
       break
     case .cancelTransfer:
       files?.cancel()

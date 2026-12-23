@@ -27,6 +27,9 @@ package final class MacSearch {
   package private(set) var isLooking = false
   /// What the last look to end heard; nil before one has.
   package private(set) var lastLook: LookReport?
+  /// Whether Local Network is off for Echo, or its alert still waits for the person's answer, as last found: by a
+  /// look's browse of this network, or sooner by a Mac it asked there.
+  package private(set) var localNetworkOff = false
 
   @ObservationIgnored private let nearby: Nearby
   @ObservationIgnored private let tailnet: Tailnet
@@ -217,9 +220,14 @@ package final class MacSearch {
         case .network(let look):
           directory.onNetwork = look.macs
           heardNetwork = look
+          localNetworkOff = look.browse == .held || look.browse == .refused
           progress.heardNetwork()
         case .answer(let address, let answered):
           freeSlot()
+          // A launch's first look browses for 20 s while Local Network holds it; a Mac asked says so in 2 s.
+          if answered == .localNetworkRefused, !progress.networkHeard {
+            localNetworkOff = true
+          }
           if answered == .otherKey {
             directory.answeredWithOtherKey(address)
           } else {

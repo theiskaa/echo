@@ -118,15 +118,17 @@ struct MobileControllerTests {
     }
     #expect(emptyPage.localNetwork == nil)
     #expect(emptyPage.groups.isEmpty)
-    #expect(refusedPage.localNetwork == MobileWords.localNetworkOff)
+    #expect(refusedPage.localNetwork?.text == MobileWords.localNetworkOff)
   }
 
-  @Test("the paste tip's button opens Echo's page in the system's Settings")
+  @Test("Open Settings opens Echo's page in the system's Settings, in the paste tip and where a visit ended")
   func tipOpensSettings() async throws {
     let opened = Recorder<Int>()
     let controller = try await controller(openSettings: { opened.record(1) })
     controller.send(.keys(.openSystemSettings))
     #expect(opened.all.count == 1)
+    controller.send(.main(.viewer(.openSystemSettings)))
+    #expect(opened.all.count == 2)
   }
 
   @Test("a key held in the list of every key is added to the favorites, or taken off them, and kept")
