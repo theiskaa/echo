@@ -20,7 +20,8 @@ struct KeyRowDimmedTouchTests {
   )
   func told(place: Place) {
     #expect(touched(place, enabled: false) == [.touchedDimmed])
-    #expect(!touched(place, enabled: true).contains(.touchedDimmed))
+    let taken = touched(place, enabled: true)
+    #expect(!taken.contains(.touchedDimmed))
   }
 
   // What the row tells of a finger that lands on its cards.

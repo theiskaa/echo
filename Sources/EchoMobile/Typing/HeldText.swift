@@ -445,7 +445,8 @@ nonisolated struct HeldText {
     }
     let texts = whole.text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
     let shown = whole.shown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-    var lines = zip(texts, shown).map { Attempt(text: String($0), returned: true, shown: String($1)) }
+    var lines = zip(texts, shown)
+      .map { Attempt(text: String($0), returned: true, shown: String($1)) }
     lines[lines.count - 1].returned = false
     return lines.filter { !$0.text.isEmpty }
   }

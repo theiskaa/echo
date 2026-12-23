@@ -370,7 +370,8 @@ final class StageInput {
     }
     forgetTail()
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
-    let isKey = HIDKeyCodes.code(press.usage).map { !KeyCode.isModifier($0) } ?? false
+    let code = HIDKeyCodes.code(press.usage)
+    let isKey = code.map { !KeyCode.isModifier($0) } ?? false
     if isKey {
       typedMayMove()
     }
