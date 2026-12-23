@@ -36,6 +36,10 @@ extension StageInput {
       // A command went whole as it was pressed, and the favorites are the window's own.
       break
     case .press(.keyboard), .activate(.keyboard):
+      keys.row { row, _ in
+        row.keyboardPressed()
+        return []
+      }
       toggleKeyboard()
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)

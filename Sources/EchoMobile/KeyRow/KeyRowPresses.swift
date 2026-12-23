@@ -398,9 +398,15 @@ nonisolated struct KeyRowPresses {
     commandShared = true
   }
 
-  /// All Keys: the list of every key opens.
+  /// All Keys: the list of every key opens, and ⌘ held now no longer opens the panel of the Mac's commands.
   mutating func openAllKeys() {
     allKeys = true
+    commandShared = true
+  }
+
+  /// The Keyboard key, which sends nothing: ⌘ held now no longer opens the panel of the Mac's commands.
+  mutating func keyboardPressed() {
+    commandShared = true
   }
 
   /// The list of every key closes, by Close, a touch outside it, or Customize Keys opening.
