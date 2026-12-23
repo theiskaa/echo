@@ -205,6 +205,16 @@ struct MobileControllerTests {
     #expect(controller.state.gestures == nil)
   }
 
+  @Test("Dragging, chosen in Settings, is how Gestures says a drag drops, in Settings and from Help")
+  func gesturesDrag() async throws {
+    let controller = try await controller()
+    controller.send(.openSettings)
+    controller.send(.dragging(1))
+    #expect(controller.state.settings?.gestures.trackpad.notes.contains(GestureWords.lockedDrag) == true)
+    controller.send(.showGestures)
+    #expect(controller.state.gestures?.trackpad.notes.contains(GestureWords.lockedDrag) == true)
+  }
+
   @Test("with a Mac open Help › Gestures opens on that Mac's way of pointing")
   func gesturesOfTheOpenMac() async throws {
     let (controller, close) = try await visiting()

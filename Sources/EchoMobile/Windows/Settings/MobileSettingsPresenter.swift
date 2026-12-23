@@ -74,7 +74,12 @@ enum MobileSettingsPresenter {
       saveEnergyNote: MobileSettingsWords.saveEnergyNote,
       keyboard: keyboard(keys, shortcut: shortcut, menuBar: menuBar),
       touch: touch(pointing, tracking: tracking, leftHanded: leftHanded, dragLock: dragLock, here: here),
-      gestures: GestureListPresenter.state(keys.keyboard, inUse: pointing ?? .trackpad, here: here),
+      gestures: GestureListPresenter.state(
+        keys.keyboard,
+        inUse: pointing ?? .trackpad,
+        dragLock: dragLock,
+        here: here
+      ),
       aboutTitle: MobileSettingsWords.aboutTitle(version.number, version.build),
       aboutNote: MobileSettingsWords.aboutNote
     )

@@ -149,6 +149,10 @@ nonisolated enum GestureWords {
       after a lift lets the finger come back, and a tap or the grace running out drops
       """
   )
+  static let lockedDrag = String(
+    localized: "To drag farther, lift and touch again. What you drag is held until you tap.",
+    comment: "Help › Gestures, Trackpad, with Dragging set to drop on a tap: a drag stays held as the finger lifts"
+  )
   static let twoFingerRightClick = String(
     localized: "A tap with two fingers is a right click too.",
     comment: "Help › Gestures, Touch: the other way to a right click"

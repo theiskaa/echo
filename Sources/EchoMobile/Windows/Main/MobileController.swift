@@ -1318,6 +1318,7 @@ final class MobileController {
     return GestureListPresenter.state(
       preferences.keyboard,
       inUse: open ?? preferences.pointingDefault ?? .trackpad,
+      dragLock: preferences.dragLock,
       here: kind.here
     )
   }

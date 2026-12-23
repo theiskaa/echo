@@ -87,6 +87,13 @@ struct GestureListPresenterTests {
     #expect(GestureWords.tapDrag.contains("Lift and touch again within a moment"))
   }
 
+  @Test("with Dragging set to drop on a tap, Trackpad's gestures say a drag is held until a tap, not for a moment")
+  func lockedDrag() {
+    let notes = GestureListPresenter.state(KeyboardChoice(), dragLock: true, here: .iPhone).trackpad.notes
+    #expect(notes.contains("To drag farther, lift and touch again. What you drag is held until you tap."))
+    #expect(!notes.contains(GestureWords.tapDrag))
+  }
+
   @Test("Trackpad's gestures say the picture is the pad too on an iPhone, and on an iPad only held sideways")
   func pictureByDevice() {
     #expect(list().trackpad.notes.first == "The Mac's picture works like the pad too.")
