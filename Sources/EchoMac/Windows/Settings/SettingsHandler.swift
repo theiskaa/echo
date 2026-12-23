@@ -9,7 +9,7 @@ struct SettingsHandler {
   let permissions: PermissionWatch
   let loginItem: LoginItemState
   let configuration: Configuration
-  let guide: GuideController
+  let guide: Later<GuideController>
   /// Records the control shortcut, in Settings.
   let shortcut: ShortcutRecorder
 
@@ -31,7 +31,7 @@ struct SettingsHandler {
       // The guide, never macOS's own prompt: the prompt lists Echo switched off, where dragging it in again may not
       // turn it on.
       preferences.noteAsked(permission)
-      guide.open(permission, from: origin)
+      guide.now.open(permission, from: origin)
     case .reopen:
       reopen()
     case .openAtLogin(let on):
