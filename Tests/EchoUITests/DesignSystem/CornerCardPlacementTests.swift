@@ -21,10 +21,13 @@ struct CornerCardPlacementTests {
     #expect(placed.room.height == upright.height - CornerCardLayout.inset * 2)
   }
 
-  @Test("on a narrow picture the card is no wider than the picture less its insets")
+  @Test("on a narrow picture the card is no wider than the picture less its insets, its buttons under its words")
   func narrow() {
-    let placed = CornerCardPlacement.place(picture: CGSize(width: 300, height: 400))
-    #expect(placed.room.width == 300 - CornerCardLayout.inset * 2)
+    // An upright display's on a folded iPhone Duo.
+    let picture = CGSize(width: 284, height: 505)
+    let placed = CornerCardPlacement.place(picture: picture)
+    #expect(placed.room.width == picture.width - CornerCardLayout.inset * 2)
+    #expect(placed.fit(at: .large) == .stacked)
   }
 
   @Test("beside the rail it leaves the pad's corner free, in the other bottom corner, for either hand")

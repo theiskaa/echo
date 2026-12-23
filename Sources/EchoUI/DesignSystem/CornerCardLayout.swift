@@ -33,8 +33,11 @@ public enum CornerCardLayout {
   static let padInset = Spacing.s
   /// The gap between the card's top and a note that rises over it.
   static let noteGap = Spacing.s
-  /// The least width a card keeps its buttons beside its words in, under which they go under them.
-  static let besideWidth: CGFloat = 260
+  /// The least width a card keeps its buttons beside its words in, under which they go under them: Send Again and ✕
+  /// leave the words 84 pt of it, and less breaks even a short file name.
+  static let besideWidth: CGFloat = 300
+  /// The least width of a card in the keys row's line, where its words go smaller instead.
+  static let lineWidth: CGFloat = 260
   /// The least width a card beside the pad's corner keeps, under which it stands over the corner instead.
   static let leastWidth: CGFloat = 220
   /// The least room a card shortened to one line takes, under which it stands elsewhere.

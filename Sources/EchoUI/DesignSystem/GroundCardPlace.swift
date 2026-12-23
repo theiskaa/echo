@@ -60,7 +60,7 @@ struct GroundCardPlace: Equatable {
     let width = room.whole.width
     let top = room.rowStand(display: display, rests: rests)
     let ends = rests ? room.fitted(display: display).maxX : width
-    let least = CornerCardLayout.besideWidth * key / KeyRowLayout.key
+    let least = CornerCardLayout.lineWidth * key / KeyRowLayout.key
     if !size.isAccessibilitySize, let line = line(beside: keys, ends: ends, in: width, least: least, fold: fold) {
       let frame = CGRect(
         x: line.span.lowerBound,
