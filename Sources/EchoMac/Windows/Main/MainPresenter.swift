@@ -37,7 +37,6 @@ enum MainPresenter {
         selected: card.selected,
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,
-        noneYet: rows.own.isEmpty && facts.macsKnown == true && !facts.looking ? MainWords.noneYet : nil,
         pair: MainWords.pair,
         canPair: SwitchChoice.of(.add, isVisited: false, visit: facts.visit) != .stay,
         pairMac: MainWords.pairMac,

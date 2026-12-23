@@ -117,7 +117,7 @@
       selected: .mac("Office"),
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
-      pair: "Pair a Device",
+      pair: "Pair…",
       pairMac: "Pair",
       settings: "Settings",
       editor: nil,
@@ -166,10 +166,7 @@
       state.isLooking = true
     }
 
-    static let sidebarNoMacs = variant(sidebarLooking) { state in
-      state.isLooking = false
-      state.noneYet = "None yet"
-    }
+    static let sidebarNoMacs = variant(sidebarLooking) { $0.isLooking = false }
 
     static let sidebarInUse = variant(sidebarHome) { $0.thisMac = thisMacUsed }
 

@@ -86,10 +86,10 @@ enum MainKeys {
   }
 
   private static func row(_ step: Int, in sidebar: SidebarState) -> MainWindowEvent? {
-    let rows = sidebar.rows
-    guard sidebar.isShown, !rows.isEmpty else {
+    guard sidebar.isShown else {
       return nil
     }
+    let rows = sidebar.rows
     let chosen = rows.firstIndex { $0 == sidebar.selected }
     let next = chosen.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
     return .step(to: rows[next])

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The sidebar's content, straight on the window's ground under the window buttons: This Mac; the person's other Macs
-/// under a title with the plus that pairs a device; the Macs nearby that aren't paired, each with Pair; and the gear at
-/// its foot. What is over the list stays where it is as the list scrolls, also to the row chosen where the arrows leave
-/// its sight; in a window too low for that all of it scrolls. Always laid out at its whole width, so hiding it cuts it
-/// off rather than laying it out again.
+/// The sidebar's content, straight on the window's ground under the window buttons: This Mac; the person's other Macs,
+/// then "Pair…"; the Macs nearby that aren't paired, each with Pair; and the gear at its foot. What is over the list
+/// stays where it is as the list scrolls, also to the row chosen where the arrows leave its sight; in a window too low
+/// for that all of it scrolls. Always laid out at its whole width, so hiding it cuts it off rather than laying it out
+/// again.
 struct Sidebar: View {
   let state: SidebarState
   let send: (MainWindowEvent) -> Void
@@ -58,26 +58,9 @@ struct Sidebar: View {
         send: send
       )
       heading(state.macsHeading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) { plus }
         .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
     }
     .padding(.horizontal, MainLayout.sidebarInset)
-  }
-
-  private var plus: some View {
-    Button {
-      sendMain(.select(.add))
-    } label: {
-      Image(systemName: "plus")
-    }
-    .buttonStyle(.circle(state.selected == .add ? .plain : .quiet, .small))
-    .disabled(!state.canPair)
-    .help(state.pair)
-    .accessibilityLabel(state.pair)
-    .accessibilityAddTraits(state.selected == .add ? .isSelected : [])
-    // In the middle of the title's line, whose insets differ.
-    .padding(.bottom, MainLayout.headingInset.bottom - MainLayout.headingInset.top)
   }
 
   private var list: some View {
@@ -85,14 +68,12 @@ struct Sidebar: View {
       if state.isLooking {
         LookingRow(title: state.lookingTitle)
       }
-      if let none = state.noneYet {
-        Text(none)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, MainLayout.rowInset)
-          .padding(.top, MainLayout.headingInset.top)
-      }
       ForEach(state.macs) { row($0) }
+      PairRow(title: state.pair, isSelected: state.selected == .add) {
+        sendMain(.select(.add))
+      }
+      .disabled(!state.canPair)
+      .id(SidebarItem.add)
       if !state.nearby.isEmpty {
         heading(state.nearbyHeading)
           .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)

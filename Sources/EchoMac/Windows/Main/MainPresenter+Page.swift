@@ -3,7 +3,7 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The card for the row chosen: the Mac's page; or the pair page, for the plus and with no Mac listed. The page and
+  /// The card for the row chosen: the Mac's page; or the pair page, for "Pair…" and with no Mac listed. The page and
   /// its row say which Mac it is, so nothing stands in the title band over either (``noHeader``). A Mac opened from
   /// here offers Forget… last on its page.
   ///
