@@ -6,7 +6,6 @@
     /// The middle of a page in its box, with room for its picture.
     static let introductionBox = introductionRooms[2].middle(inHalves: true, showsPicture: true).room
     /// The screen a drawn window is looked at on.
-    static let drawnScreen = CGSize(width: 240, height: 156)
 
     static let finishing = IntroductionLine(title: "Finish setting up", detail: "This Mac isn't shared yet")
 
@@ -145,18 +144,14 @@
       },
       body: .permissions(
         [introductionPermissions[0], introductionPermissions[1]],
-        next: introductionPermissions[0].id,
-        showsPointer: false,
-        showsScreen: false
+        next: introductionPermissions[0].id
       )
     )
 
     private static let macAsked = variant(macAllow) {
       $0.body = .permissions(
         [introductionPermissions[2], introductionPermissions[3]],
-        next: introductionPermissions[2].id,
-        showsPointer: false,
-        showsScreen: false
+        next: introductionPermissions[2].id
       )
     }
 
@@ -169,9 +164,7 @@
       },
       body: .permissions(
         [variant(accessibility) { $0.detail = "So ⌘Space and ⌘Tab go to your other Macs." }],
-        next: accessibility.id,
-        showsPointer: false,
-        showsScreen: true
+        next: accessibility.id
       )
     )
 

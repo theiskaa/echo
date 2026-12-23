@@ -160,7 +160,7 @@ struct MacsCard: View {
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.introductionMacs, id: \.name) { sample in
-          MacsCard(devices: sample.state, width: IntroductionLayout.drawnHalf) { _ in }
+          MacsCard(devices: sample.state, width: IntroductionLayout.boxHalf) { _ in }
         }
       }
       .fixedSize(horizontal: false, vertical: true)

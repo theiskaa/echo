@@ -7,38 +7,32 @@ struct PermissionCard: View {
   let row: PermissionRowState
   /// Whether its Allow… is the one to press.
   let isNext: Bool
-  /// Whether it is the only card, its parts then in the middle of a whole half.
-  let isAlone: Bool
+  /// Whether it has a whole half, or the middle to itself: its parts then stand in its middle.
+  let isWhole: Bool
   let send: (SettingsEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     layout {
       layoutHead {
-        Tile(
-          symbol: row.symbol,
-          side: IntroductionLayout.permissionTile,
-          iconSize: IntroductionLayout.permissionTileIcon,
-          shape: .square,
-          corner: IntroductionLayout.permissionTileCorner
-        )
+        CardTile(symbol: row.symbol, isWhole: isWhole)
         words
       }
-      if !isAlone {
-        Spacer(minLength: IntroductionLayout.permissionAnswerGap)
-      }
+      // Its answer stands at its foot, so two cards beside each other have theirs on one line whatever their words.
+      Spacer(minLength: IntroductionLayout.permissionAnswerGap)
       answer
         .frame(minHeight: IntroductionLayout.permissionAnswer)
     }
     .padding(IntroductionLayout.cardInset)
-    .frame(maxWidth: .infinity, minHeight: IntroductionLayout.permission, maxHeight: .infinity, alignment: alignment)
+    .padding(.vertical, isWhole ? IntroductionLayout.permissionWholeInset : 0)
+    .frame(maxWidth: .infinity, minHeight: IntroductionLayout.permission, maxHeight: .infinity, alignment: .top)
     .introductionCard()
     .accessibilityElement(children: .contain)
     .accessibilityLabel(row.title)
   }
 
   private var words: some View {
-    VStack(alignment: isAlone ? .center : .leading, spacing: IntroductionLayout.permissionDetailGap) {
+    VStack(alignment: isWhole ? .center : .leading, spacing: IntroductionLayout.permissionDetailGap) {
       Text(row.title)
         .font(Typography.headline)
         .foregroundStyle(Colors.label)
@@ -51,7 +45,7 @@ struct PermissionCard: View {
           .foregroundStyle(.secondary)
       }
     }
-    .multilineTextAlignment(isAlone ? .center : .leading)
+    .multilineTextAlignment(isWhole ? .center : .leading)
     .fixedSize(horizontal: false, vertical: true)
   }
 
@@ -84,19 +78,13 @@ struct PermissionCard: View {
   }
 
   private var layout: AnyLayout {
-    isAlone
-      ? AnyLayout(VStackLayout(spacing: Spacing.l))
-      : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+    AnyLayout(VStackLayout(alignment: isWhole ? .center : .leading, spacing: 0))
   }
 
   private var layoutHead: AnyLayout {
-    isAlone
+    isWhole
       ? AnyLayout(VStackLayout(spacing: Spacing.m))
       : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.m))
-  }
-
-  private var alignment: Alignment {
-    isAlone ? .center : .topLeading
   }
 }
 
@@ -105,12 +93,12 @@ struct PermissionCard: View {
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
         ForEach(Array(PreviewStates.introductionPermissions.enumerated()), id: \.offset) { place, row in
-          PermissionCard(row: row, isNext: place == 0, isAlone: false) { _ in }
+          PermissionCard(row: row, isNext: place == 0, isWhole: false) { _ in }
         }
-        PermissionCard(row: PreviewStates.introductionPermissions[0], isNext: true, isAlone: true) { _ in }
+        PermissionCard(row: PreviewStates.introductionPermissions[0], isNext: true, isWhole: true) { _ in }
       }
       .fixedSize(horizontal: false, vertical: true)
-      .frame(width: IntroductionLayout.drawnHalf)
+      .frame(width: IntroductionLayout.boxHalf)
       .padding()
       .background(Colors.card)
     }

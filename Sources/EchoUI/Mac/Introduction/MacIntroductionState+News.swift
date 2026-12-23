@@ -21,7 +21,7 @@ extension MacIntroductionState {
     switch body {
     case .nothing, .uses, .pairing:
       []
-    case .permissions(let rows, _, _, _):
+    case .permissions(let rows, _):
       rows.compactMap { row in
         switch row.status {
         case .on(let on): "\(row.title), \(on)"

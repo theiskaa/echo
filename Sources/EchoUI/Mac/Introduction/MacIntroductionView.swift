@@ -47,12 +47,10 @@ struct MacIntroductionView: View {
       ) {
         press(.introduction(.share($0)))
       }
-    case .permissions(let rows, let next, let showsPointer, let showsScreen):
+    case .permissions(let rows, let next):
       PermissionsPage(
         rows: rows,
         next: next,
-        showsPointer: showsPointer,
-        showsScreen: showsScreen,
         middle: middle
       ) {
         press(.introduction(.settings($0)))

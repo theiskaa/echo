@@ -55,11 +55,11 @@ struct MacIntroductionPresenterTests {
 
   private func permissions(
     _ state: MacIntroductionState
-  ) throws -> (rows: [PermissionRowState], next: String?, pointer: Bool, screen: Bool) {
-    guard case .permissions(let rows, let next, let pointer, let screen) = state.body else {
+  ) throws -> (rows: [PermissionRowState], next: String?) {
+    guard case .permissions(let rows, let next) = state.body else {
       throw Unexpected.body
     }
-    return (rows, next, pointer, screen)
+    return (rows, next)
   }
 
   private func devices(_ state: MacIntroductionState) throws -> MacDevicesState {
@@ -170,18 +170,6 @@ struct MacIntroductionPresenterTests {
     #expect(try asked(true)?.detail == Permission.screenRecording.reason(sharing: true))
     #expect(try asked(true)?.hint == nil)
     #expect(try asked(true)?.isWarning == false)
-  }
-
-  @Test("the drawn Mac gets its pointer with Accessibility and its screen with Screen Recording, clear if none sees it")
-  func drawnMac() throws {
-    let drawn = { (on: [Permission: Bool], shares: Bool) in
-      let page = try permissions(state(.allow, shares: shares) { _, window in window.permissions = on })
-      return [page.pointer, page.screen]
-    }
-    #expect(try drawn([:], true) == [false, false])
-    #expect(try drawn([.accessibility: true], true) == [true, false])
-    #expect(try drawn([.screenRecording: true], true) == [false, true])
-    #expect(try drawn([:], false) == [false, true])
   }
 
   @Test("Not Now becomes Continue once every permission is on, and Done once a device on the page is paired")

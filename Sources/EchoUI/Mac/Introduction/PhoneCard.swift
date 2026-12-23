@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The card that shows a code to an iPhone or iPad on the introduction's last page: the two, drawn, where there is
+/// The card that shows a code to an iPhone or iPad on the introduction's last page: their symbol, where there is
 /// room, and Show Code, with the one paired last ticked over it. Show Code is never Return's.
 struct PhoneCard: View {
   let phone: PairCodeRowState
@@ -8,20 +8,17 @@ struct PhoneCard: View {
   let joined: String?
   /// What VoiceOver says after its name.
   let paired: String
-  /// How wide it stands, which its picture is drawn smaller for in a narrow one.
   let width: CGFloat
-  let showsPicture: Bool
+  /// Whether there is room for its symbol.
+  let showsSymbol: Bool
   let send: (SettingsEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 0) {
-      if showsPicture {
-        HStack(alignment: .bottom, spacing: IntroductionLayout.codeDevicesGap * scale) {
-          DrawnVisitor.iPad(width: IntroductionLayout.codePad * scale)
-          DrawnVisitor.iPhone(width: IntroductionLayout.codePhone * scale)
-        }
-        .padding(.bottom, IntroductionLayout.phonePictureGap)
+      if showsSymbol {
+        CardTile(symbol: "ipad.and.iphone", isWhole: true)
+          .padding(.bottom, IntroductionLayout.phoneSymbolGap)
       }
       Text(phone.title)
         .font(Typography.headline)
@@ -52,10 +49,6 @@ struct PhoneCard: View {
     .accessibilityElement(children: .contain)
     .accessibilityLabel(phone.title)
   }
-
-  private var scale: CGFloat {
-    min(1, width / IntroductionLayout.drawnHalf)
-  }
 }
 
 #if DEBUG
@@ -68,8 +61,8 @@ struct PhoneCard: View {
               phone: phone,
               joined: devices.joined,
               paired: devices.paired,
-              width: IntroductionLayout.drawnHalf,
-              showsPicture: true
+              width: IntroductionLayout.boxHalf,
+              showsSymbol: true
             ) { _ in }
           }
         }

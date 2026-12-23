@@ -81,13 +81,7 @@ enum MacIntroductionPresenter {
         note: problem == nil ? allowNote(facts, isReady: isReady) : nil,
         main: IntroductionPresenter.onward(isReady ? IntroductionWords.next : IntroductionWords.notNow, ready: isReady)
       ),
-      body: .permissions(
-        rows,
-        next: next,
-        showsPointer: window.permissions[.accessibility] == true,
-        // Nobody sees the screen of a Mac that isn't shared, so there is nothing to clear.
-        showsScreen: !facts.shares || window.permissions[.screenRecording] == true
-      ),
+      body: .permissions(rows, next: next),
       problem: problem
     )
   }

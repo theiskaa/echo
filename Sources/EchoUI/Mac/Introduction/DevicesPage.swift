@@ -15,7 +15,7 @@ struct DevicesPage: View {
           joined: devices.joined,
           paired: devices.paired,
           width: middle.half,
-          showsPicture: middle.showsPicture
+          showsSymbol: middle.showsPicture
         ) {
           send(.introduction(.settings($0)))
         }

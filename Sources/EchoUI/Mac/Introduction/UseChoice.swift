@@ -14,13 +14,7 @@ struct UseChoice: View {
   var body: some View {
     Button(action: choose) {
       layout {
-        Tile(
-          symbol: shares ? "macbook.and.iphone" : "eye",
-          side: tile,
-          iconSize: tile * IntroductionLayout.choiceTileIcon,
-          shape: .square,
-          corner: tile * IntroductionLayout.choiceTileCorner
-        )
+        CardTile(symbol: shares ? "macbook.and.iphone" : "eye", isWhole: middle.isSplit)
         words
       }
       .padding(IntroductionLayout.choiceInset)
@@ -28,7 +22,7 @@ struct UseChoice: View {
       .frame(minHeight: middle.halfHeight, maxHeight: .infinity, alignment: alignment)
       .overlay(alignment: .topTrailing) {
         tick
-          .frame(height: IntroductionLayout.permissionTile)
+          .frame(height: IntroductionLayout.rowTile)
           .padding(IntroductionLayout.choiceInset)
       }
     }
@@ -44,10 +38,6 @@ struct UseChoice: View {
 
   private var alignment: Alignment {
     middle.isSplit ? .center : .topLeading
-  }
-
-  private var tile: CGFloat {
-    middle.isSplit ? IntroductionLayout.choiceTile : IntroductionLayout.permissionTile
   }
 
   private var words: some View {
