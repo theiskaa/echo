@@ -3,7 +3,8 @@ import EchoFront
 extension MainMenuActions {
   /// The main menu's items bound to the app: a visit's commands go through the main window's controller, as the menu
   /// gives them, the picture's own through its pane, and the sidebar's item to Settings or the main window, whichever
-  /// is key, and Settings' own items to Settings.
+  /// is key, and Settings' own items to Settings. Pair… chooses its page before the window comes forward, so the window
+  /// comes with it.
   ///
   /// - Parameters:
   ///   - main: The main window's controller, with the app's state, the person's choices and the picture.
@@ -43,7 +44,12 @@ extension MainMenuActions {
       macAvailability: { echo.viewer?.visit.macAvailability(reaches: pane.isControlling, holding: pane.holdsKeys) },
       run: { pane.run($0) },
       spotlight: { pane.spotlight() },
-      leaveTitle: { echo.viewer?.visit.leaveTitle }
+      leaveTitle: { echo.viewer?.visit.leaveTitle },
+      addMac: {
+        main.send(.select(.add))
+        showWindow()
+      },
+      addMacApplies: { main.state.sidebar.canPair && !(mainIsKey() && main.pairingShows) }
     )
   }
 }

@@ -21,6 +21,8 @@ package enum MenuKeys {
   package static let fullScreen = MenuChord("f", [.control, .command])
   package static let minimize = MenuChord("m")
   package static let close = MenuChord("w")
+  /// Pair… on the Mac, and the page for adding a Mac on iOS.
+  package static let addMac = MenuChord("n")
 
   /// Whether a key is the paste, ⌘V: told by the character it types and its modifiers, whatever Caps Lock and Fn are,
   /// as a menu tells its own paste.
@@ -39,6 +41,13 @@ package enum MenuKeys {
   /// Every key of Echo's menus.
   package static let chords: Set<MenuChord> = [
     settings, quit, hide, hideOthers, copy, paste, selectAll, stats, zoomIn, zoomInEqual, zoomOut, fit, actualSize,
-    sidebar, fullScreen, minimize, close,
+    sidebar, fullScreen, minimize, close, addMac,
+  ]
+  /// The keys the control shortcut can't be by their place either, whatever a layout types there: that place is caught
+  /// before a menu reads the letter, which is another on a layout with no Latin letters.
+  package static let byPlace: Set<KeyChord> = [
+    KeyChord(keyCode: KeyCode.k, modifiers: .command),
+    KeyChord(keyCode: KeyCode.k, modifiers: [.control, .command]),
+    KeyChord(keyCode: KeyCode.n, modifiers: .command),
   ]
 }

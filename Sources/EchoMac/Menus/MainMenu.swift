@@ -2,12 +2,11 @@ import AppKit
 import EchoFront
 import EchoUI
 
-/// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, the command
-/// palette, a visit's control, stats, sound and scale, or Settings' sections while it is key, the sidebar and full
-/// screen, the menu named
-/// for the visited Mac (``MacMenu``), and Window with the main window in it. Each View item says whether it applies and
-/// is on as its menu opens. While controlling, the picture takes every shortcut but the control shortcut before the
-/// menus see it, ⌃⌘S too.
+/// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, File with Pair…, Edit,
+/// the command palette, a visit's control, stats, sound and scale, or Settings' sections while it is key, the sidebar
+/// and full screen, the menu named for the visited Mac (``MacMenu``), and Window with the main window in it. Each of
+/// Echo's own items says whether it applies and is on as its menu opens. While controlling, the picture takes every
+/// shortcut but the control shortcut before the menus see it, ⌘N and ⌃⌘S too.
 enum MainMenu {
   /// Builds the menus, and makes Window the menu AppKit lists the windows in.
   ///
@@ -17,6 +16,7 @@ enum MainMenu {
     let hold = ZoomKeyHold(viewer: actions.viewer)
     let menu = MainMenuBar(hold: hold)
     menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
+    menu.addItem(submenu(MainMenuWords.file) { fillFile($0, actions) })
     menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
     menu.addItem(view(actions, hold: hold))
     menu.addItem(MacMenu.item(actions))
@@ -267,13 +267,6 @@ enum MainMenu {
     )
     window.addItem(
       NSMenuItem(title: MainMenuWords.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-    )
-    window.addItem(
-      NSMenuItem(
-        title: MainMenuWords.close,
-        action: #selector(NSWindow.performClose(_:)),
-        chord: MenuKeys.close
-      )
     )
     window.addItem(.separator())
     window.addItem(MenuAction.item(MainWords.windowTitle, chord: nil, action: actions.showWindow))

@@ -308,6 +308,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
       )
     main = window
+    // ⌘N brings the window forward from the panel too, where no click closes it.
+    menuBar?.close()
     window.present()
     // Not as a visit brings the window forward: a card nobody asked for would sit over the other Mac's picture.
     if container.echo.viewer?.visit.visiting == nil {

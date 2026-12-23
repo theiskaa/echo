@@ -19,9 +19,9 @@ struct SidebarMacRow: View {
   var forget: MacForgetState?
   /// Presses the button that opens it, on its page.
   let press: () -> Void
+  /// Receives Forget… once chosen, which asks before it does it.
+  let ask: (MacForgetState) -> Void
   let send: (MainEvent) -> Void
-  // Forget… once chosen, while its question is up.
-  @State private var forgetting: MacForgetState?
 
   var body: some View {
     row
@@ -33,10 +33,9 @@ struct SidebarMacRow: View {
       } items: {
         if let forget {
           Divider()
-          Button(forget.title, role: .destructive) { forgetting = forget }
+          Button(forget.title, role: .destructive) { ask(forget) }
         }
       }
-      .forgetQuestion($forgetting) { send(.forget($0)) }
   }
 
   @ViewBuilder private var row: some View {
@@ -115,7 +114,8 @@ struct SidebarMacRow: View {
           rename: sidebar.rename,
           editLook: sidebar.editLook,
           forget: sidebar.forgets[mac.id],
-          press: {}
+          press: {},
+          ask: { _ in }
         ) { _ in }
       }
     }
@@ -134,7 +134,8 @@ struct SidebarMacRow: View {
             editor: nil,
             rename: sidebar.rename,
             editLook: sidebar.editLook,
-            press: {}
+            press: {},
+            ask: { _ in }
           ) { _ in }
         }
       }
@@ -153,7 +154,8 @@ struct SidebarMacRow: View {
           rename: sidebar.rename,
           editLook: sidebar.editLook,
           forget: sidebar.forgets[mac.id],
-          press: {}
+          press: {},
+          ask: { _ in }
         ) { _ in }
       }
     }

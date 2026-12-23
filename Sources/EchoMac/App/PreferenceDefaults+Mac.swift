@@ -2,7 +2,7 @@ import EchoFront
 
 extension PreferenceDefaults {
   /// The Mac's: Save Energy on, Zoom to Type off, as a Mac's window is often large enough at Fit, and ⌘Esc; a control
-  /// shortcut kept can't be one macOS has on now or ships with, one of Echo's menus', or the palette's by its key.
+  /// shortcut kept can't be one macOS has on now or ships with, or one of Echo's menus'.
   ///
   /// - Parameter macOSKeeps: The shortcuts macOS has on now.
   /// - Returns: The first values.
@@ -13,7 +13,7 @@ extension PreferenceDefaults {
       controlShortcut: .standard,
       systemKeeps: macOSKeeps.union(ControlShortcut.macOSFallback),
       ownKeys: MenuKeys.macChords,
-      ownChords: PaletteShortcut.chords
+      ownChords: MenuKeys.byPlace
     )
   }
 }

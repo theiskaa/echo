@@ -64,7 +64,7 @@ enum MainWords {
   )
   static let pair = String(
     localized: "Pair…",
-    comment: "Main window: the sidebar's row after Your Macs, which opens the pair page"
+    comment: "Main window: the sidebar's row after Your Macs, and File's item, ⌘N, which open the pair page"
   )
   static let nearbyNotPaired = String(
     localized: "Nearby, not paired",

@@ -47,4 +47,14 @@ struct ControlShortcutMacTests {
     let defaults = PreferenceDefaults.mac(macOSKeeps: [])
     #expect(defaults.ownKeys.contains(MenuKeys.zoomInTyped))
   }
+
+  @Test("⌘ on the key where N is can't be the control shortcut, whatever a layout types there, and one kept is ⌘Esc")
+  @MainActor
+  func pairKeyByPlace() {
+    let typed = shortcut(KeyCode.n, "т", .command)
+    #expect(typed.refusal(kept: [], ownKeys: MenuKeys.macChords, ownChords: MenuKeys.byPlace) == .echoUses)
+    let store = PreferenceStore.inMemory()
+    Preferences(store).controlShortcut = typed
+    #expect(Preferences(store).controlShortcut == .standard)
+  }
 }
