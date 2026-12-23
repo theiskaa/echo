@@ -11,10 +11,20 @@ nonisolated struct DictatedText: Equatable {
   /// back, and changes a guess again 17 to 50 ms after the last change, as measured on iOS 26.5 and 27.0 in the iPhone
   /// simulator with made-up results.
   static let settling = Duration.milliseconds(100)
-  /// How long a dictation's last words may still come once the keyboard is the person's again. A starting value, not
+  /// How long iOS may still go on with a phrase it changes no more: where phrases go whole they go after it, and a
+  /// dictation's last words may come for as long once the keyboard is the person's again. A starting value, not
   /// measured on a device.
   static let phrase = Duration.seconds(1)
 
+  /// Whether each phrase goes once, as iOS is done with it, and never changes on the Mac: where the focus there is on
+  /// no text, as on a list of messages, a Delete throws one of them away.
+  var whole: Bool {
+    didSet {
+      if whole {
+        freeze()
+      }
+    }
+  }
   // How the keyboard's text starts, of which nothing changes on the Mac.
   private var kept: String
   // What the Mac has after it.
@@ -38,9 +48,11 @@ nonisolated struct DictatedText: Equatable {
   /// - Parameters:
   ///   - typed: The keyboard's text before it, which it never changes on the Mac.
   ///   - onMac: What the Mac has after that, which may still change.
-  init(after typed: String, onMac: String = "") {
+  ///   - whole: Whether each phrase goes once, as iOS is done with it.
+  init(after typed: String, onMac: String = "", whole: Bool = false) {
     kept = typed
     self.onMac = onMac
+    self.whole = whole
   }
 
   /// What is known to be there before the Mac's caret.
@@ -48,10 +60,18 @@ nonisolated struct DictatedText: Equatable {
     moved ? onMac : kept + onMac
   }
 
-  /// Whether something waits for iOS to go on with the keyboard's `text`: the final words for some it took back, or a
-  /// fix of what the Mac has that is no longer in it.
+  /// How long what is owed waits for iOS to go on with it.
+  var wait: Duration {
+    whole ? Self.phrase : Self.settling
+  }
+
+  /// Whether something waits for iOS to go on with the keyboard's `text`: the final words for some it took back, a fix
+  /// of what the Mac has that is no longer in it, or a phrase that goes whole.
   func owes(_ text: String) -> Bool {
-    tookBack || !onMac.isEmpty && !text.hasPrefix(kept + onMac)
+    guard !tookBack, !whole else {
+      return tookBack || String(text.dropFirst(start(in: text))) != refused
+    }
+    return !onMac.isEmpty && !text.hasPrefix(kept + onMac)
   }
 
   /// iOS typed `words` at the end, or the person a key by hand. A line break or tab among them is pressed, as iOS types
@@ -72,7 +92,9 @@ nonisolated struct DictatedText: Equatable {
       kept = begins ? text : now
       grows = false
     }
-    if words.contains(where: { CommittedText.key($0) != nil }) {
+    // Where phrases go whole only a key by itself, as one pressed by hand, goes before the final words.
+    let pressed = words.contains { CommittedText.key($0) != nil } && (!whole || words.count == 1)
+    if pressed || whole && final {
       return press(now)
     }
     return owes(now) ? [] : settle(now)
@@ -112,6 +134,9 @@ nonisolated struct DictatedText: Equatable {
     onMac = String(rest.prefix(same) + added)
     refused = String(rest.dropFirst(onMac.count))
     grows = grows && onMac.isEmpty
+    if whole {
+      freeze()
+    }
     return deletes == 0 && added.isEmpty ? [] : [.fix(deletes: deletes, text: String(added))]
   }
 

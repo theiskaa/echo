@@ -4,8 +4,8 @@ import Testing
 
 struct DictatedTextTests {
   // What the Mac has of `words`, dictated after `typed`.
-  private func dictated(_ words: String, after typed: String = "") -> DictatedText {
-    var dictated = DictatedText(after: typed)
+  private func dictated(_ words: String, after typed: String = "", whole: Bool = false) -> DictatedText {
+    var dictated = DictatedText(after: typed, whole: whole)
     _ = dictated.type(words, after: typed)
     return dictated
   }
@@ -101,6 +101,44 @@ struct DictatedTextTests {
     #expect(dictated.settle("").isEmpty)
     #expect(dictated.settle(" ").isEmpty)
     #expect(dictated.settle(" Hello, world now") == [.fix(deletes: 0, text: " now")])
+  }
+
+  @Test("a phrase that goes whole waits for its final words or its time, then goes once and never with a Delete")
+  func whole() {
+    var dictated = dictated("he", whole: true)
+    #expect(dictated.owes("he"))
+    #expect(dictated.change(to: "hello word", takesBack: false).isEmpty)
+    #expect(dictated.change(to: "", takesBack: true).isEmpty)
+    #expect(dictated.type("Hello world.", after: "") == [.fix(deletes: 0, text: "Hello world.")])
+    #expect(dictated.type(" by", after: "Hello world.").isEmpty)
+    #expect(dictated.settle("Hello world. by") == [.fix(deletes: 0, text: " by")])
+    #expect(!dictated.owes("Hello world. by"))
+    #expect(dictated.settle("Hello world. Bye now") == [.fix(deletes: 0, text: " now")])
+  }
+
+  @Test("once words go whole, nothing that went before is deleted for a change")
+  func wholeFromNowOn() {
+    var dictated = dictated("hello word")
+    dictated.whole = true
+    #expect(dictated.settle("hello world").isEmpty)
+  }
+
+  @Test("in a phrase that goes whole a line break is pressed with the final words, and one by hand at once")
+  func wholeLineBreak() {
+    var dictated = dictated("\ngit", whole: true)
+    #expect(dictated.owes("\ngit"))
+    #expect(dictated.change(to: "", takesBack: true).isEmpty)
+    #expect(dictated.type("\nGit status", after: "") == [.typed("\n"), .fix(deletes: 0, text: "Git status")])
+    #expect(dictated.type("\n", after: "\nGit status") == [.typed("\n")])
+  }
+
+  @Test("a line break that had its time and may not go yet is owed no more, and is pressed once iOS types it")
+  func lineBreakAfterWhole() {
+    var dictated = dictated("git status", whole: true)
+    #expect(dictated.settle("git status\n") == [.fix(deletes: 0, text: "git status")])
+    #expect(!dictated.owes("git status\n"))
+    #expect(dictated.change(to: "", takesBack: true).isEmpty)
+    #expect(dictated.type("Git status\n", after: "") == [.typed("\n")])
   }
 
   @Test("a guess goes up to a line break in it, which may be no line break in the end, and on once iOS takes it back")

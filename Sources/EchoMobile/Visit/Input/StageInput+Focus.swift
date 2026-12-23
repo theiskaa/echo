@@ -22,6 +22,7 @@ extension StageInput {
     if turned || unnamed {
       forgetTail(moved: true, elsewhere: turned)
     }
+    buffer.dictatesWhole = focus.field == .notText
     if turned && !(hold.paused && focus.field == .text) || unnamed {
       typedMayMove()
     }

@@ -46,6 +46,12 @@ nonisolated struct TypingBuffer: Equatable {
       }
     }
   }
+  /// Whether what is dictated goes whole, never with a Delete (``DictatedText/whole``).
+  var dictatesWhole = false {
+    didSet {
+      dictated?.whole = dictatesWhole
+    }
+  }
   /// What the Mac has of what was dictated last, until a key is typed by hand.
   private(set) var dictated: DictatedText?
   /// Whether the Mac's field is a password field, of which nothing is kept here. An input method's word being chosen
@@ -270,8 +276,8 @@ nonisolated struct TypingBuffer: Equatable {
     selection = range.clamped(to: least..<max(least, length))
   }
 
-  /// What was dictated and waits had its time (``DictatedText/settling``): the Mac gets it, and once the dictation is
-  /// over all of the tail can be fixed again.
+  /// What was dictated and waits had its time (``DictatedText/wait``): the Mac gets it, and once the dictation is over
+  /// all of the tail can be fixed again.
   ///
   /// - Returns: What goes to the Mac.
   mutating func settleDictated() -> [Sent] {
@@ -375,7 +381,7 @@ nonisolated struct TypingBuffer: Equatable {
 
   // Dictation makes the tail `text`, and `change` says what goes of it.
   private mutating func dictate(_ text: String, _ change: (inout DictatedText) -> [Sent]) -> [Sent] {
-    var said = dictated ?? DictatedText(after: tail)
+    var said = dictated ?? DictatedText(after: tail, whole: dictatesWhole)
     let sent = change(&said)
     dictated = said
     shift(by: text.utf16.count - tailLength)

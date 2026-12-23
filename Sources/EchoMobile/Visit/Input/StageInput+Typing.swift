@@ -379,12 +379,14 @@ extension StageInput {
     }
   }
 
-  // A change to dictated words waits for the rest of it (``DictatedText/settling``).
+  // What is owed of the dictated words waits (``DictatedText/wait``): a change from its first, a phrase that goes whole
+  // from its last.
   private func settleLater() {
-    guard dictationSettles == nil else {
+    guard let dictated = buffer.dictated, dictated.whole || dictationSettles == nil else {
       return
     }
-    dictationSettles = after(DictatedText.settling) { $0.settleDictated() }
+    dictationSettles?.cancel()
+    dictationSettles = after(dictated.wait) { $0.settleDictated() }
   }
 
   private func after(_ wait: Duration, _ act: @escaping (StageInput) -> Void) -> Task<Void, Never> {

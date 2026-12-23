@@ -264,6 +264,19 @@ extension TypingBufferTests {
     #expect(buffer.changedItself)
   }
 
+  @Test("after words that went whole the keyboard finds none of them to fix, and what is typed by hand goes as typed")
+  func typingAfterWhole() {
+    var buffer = TypingBuffer()
+    buffer.dictatesWhole = true
+    buffer.dictates = true
+    #expect(buffer.insert("hello").isEmpty)
+    #expect(buffer.owes)
+    buffer.dictates = false
+    #expect(buffer.settleDictated() == [.fix(deletes: 0, text: "hello")])
+    #expect(buffer.text.isEmpty)
+    #expect(buffer.insert("a") == [.typed("a")])
+  }
+
   @Test("a second dictation changes nothing the first typed")
   func secondDictation() {
     var buffer = dictated("Hello")

@@ -39,10 +39,10 @@ struct StageInputDictationTests {
   }
 
   // Nothing more of a change comes for as long as it waits.
-  private func rest(_ input: StageInput) async throws {
+  private func rest(_ input: StageInput, for wait: Duration = DictatedText.settling) async throws {
     let settles = try #require(input.dictationSettles)
-    await clock.until(asleep: DictatedText.settling)
-    clock.advance(by: DictatedText.settling)
+    await clock.until(asleep: wait)
+    clock.advance(by: wait)
     await settles.value
   }
 
@@ -152,6 +152,21 @@ struct StageInputDictationTests {
     input.type("a")
     #expect(try sent.all == [text("Hello"), text("a")])
     #expect(!input.hold.dictating)
+  }
+
+  @Test("where the Mac's focus is on no text a phrase goes once, a second after its last change, and never a Delete")
+  func onNoText() async throws {
+    let (input, sent) = dictating("Hello word")
+    focus(on: .notText, turn: 1, in: input)
+    input.typeReplacing(0..<10, with: "Hello world it")
+    try await rest(input, for: DictatedText.phrase)
+    clock.advance(by: DictatedText.settling)
+    input.typeReplacing(0..<14, with: "Hello world it is")
+    clock.advance(by: DictatedText.phrase - DictatedText.settling)
+    input.typeReplacing(0..<17, with: "Hello world it is late")
+    #expect(try sent.all == [text("Hello word"), text(" it")])
+    try await rest(input, for: DictatedText.phrase)
+    #expect(try sent.all == [text("Hello word"), text(" it"), text(" is late")])
   }
 
   @Test("Line begun in the middle of a sentence takes nothing of it, and all of the next dictation")

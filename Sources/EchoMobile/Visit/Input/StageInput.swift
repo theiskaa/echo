@@ -205,7 +205,7 @@ final class StageInput {
   /// Whether words the keyboard's dictation still gives are dropped, as control stopped or Line began while the person
   /// dictated: until that dictation ends.
   @ObservationIgnored var dropsDictation = false
-  /// Waits for iOS to go on with dictated words that are not final (``DictatedText/settling``); nil with none.
+  /// Waits for iOS to go on with dictated words that are not final (``DictatedText/wait``); nil with none.
   @ObservationIgnored var dictationSettles: Task<Void, Never>?
   /// Waits for a dictation's last words once the keyboard is the person's again; nil while iOS listens, and with none
   /// to come.
