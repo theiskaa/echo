@@ -237,7 +237,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         slot: slot,
         filesOnGround: filesPlace != nil,
         skipLesson: { send(.skipLesson) },
-        take: { send(.main(.viewer(.control))) },
+        take: { send(.takeOnPad) },
         act: actOnFiles,
         tip: state.keys?.tip,
         tipActs: state.keys?.isEnabled ?? false,
