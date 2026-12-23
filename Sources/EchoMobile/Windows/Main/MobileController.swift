@@ -280,7 +280,18 @@ final class MobileController {
         self?.front = .page
       }
     }
-    followings = [covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened]
+    // Once a look hears the Mac a visit found nobody at, the look says where it stands, and the visit closes.
+    let heardAgain = follow { [weak self] in
+      self?.macHeardAgain
+    } apply: { [weak self] mac in
+      if let mac {
+        self?.closeUnanswered(at: mac)
+      }
+    }
+    followings = [
+      covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
+      heardAgain,
+    ]
     keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
@@ -357,7 +368,6 @@ final class MobileController {
         looking: search.isLooking,
         localNetworkOff: search.localNetworkOff,
         hasTunnel: search.hasTunnel,
-        heardAgain: visit?.shown.map { search.isHeardAgain($0, in: listed) } ?? false,
         hasKey: stage != nil,
         pairedRead: pairedRead
       ),
@@ -931,6 +941,21 @@ final class MobileController {
       aside = nil
       keepColumns(.page)
     }
+  }
+
+  // The Mac of a visit nothing answered, once a look has heard it since.
+  private var macHeardAgain: ListedMac? {
+    visit?.shown.flatMap { search.heardAgain($0) }
+  }
+
+  // Closes the visit nothing answered, now that a look heard its Mac, so it doesn't come back once the Mac is silent
+  // again. The Mac's own page takes its place, also where the visit showed on the page for adding a Mac, as one begun
+  // by a name typed or a scan does.
+  private func closeUnanswered(at mac: ListedMac) {
+    if chosen == .add {
+      chosen = .mac(choiceID: mac.choiceID)
+    }
+    visit?.send(.close)
   }
 
   // The visit under way shows again where it was left, the list put away: on its Mac's row, or, for a Mac no look

@@ -19,8 +19,6 @@ nonisolated struct DirectoryFacts {
   var localNetworkOff = false
   /// Whether the last look had a tunnel, as Tailscale's, to ask Macs through.
   var hasTunnel = true
-  /// Whether a look has heard the visited Mac since the visit ended with nothing answering.
-  var heardAgain = false
   /// Whether this device's key was read; without it nothing can be found or opened.
   var hasKey = true
   /// Whether the paired Macs have been read since the window opened; until they have, nothing is chosen and nothing

@@ -799,7 +799,7 @@ struct MobileControllerTests {
     #expect(own.page.open == HomeWords.tryAgain)
   }
 
-  @Test("a Mac that didn't answer is ready on the home again once a look hears it, not before")
+  @Test("a Mac that didn't answer is ready once a look hears it, not before, and silent after that can't be reached")
   func heardAgain() async throws {
     let answer = Mutex(ProbeAnswer.sharing(KeyHash.sample("Studio")))
     let controller = try await controller(paired: [pairedStudio], ask: { _, _, _ in answer.withLock { $0 } })
@@ -814,8 +814,31 @@ struct MobileControllerTests {
     #expect(controller.state.home.last?.summary.status == HomeWords.didntAnswer)
     answer.withLock { $0 = .sharing(KeyHash.sample("Studio")) }
     await controller.pulled()
-    #expect(controller.state.home.last?.summary.status == HomeWords.ready)
+    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
     #expect(controller.state.home.last?.trouble == nil)
+    answer.withLock { $0 = .noAnswer }
+    await controller.pulled()
+    #expect(controller.state.home.last?.summary.status == MacWords.cantReach)
+  }
+
+  @Test("a name typed that nobody answered at gives the page to its Mac once a look hears it there")
+  func typedHeardAgain() async throws {
+    let answer = Mutex(ProbeAnswer.noAnswer)
+    let controller = try await controller(
+      paired: [work],
+      nearby: { [FoundMac(name: "Studio", address: "Studio.local", online: true)] },
+      ask: { address, _, _ in address == "Studio.local" ? answer.withLock { $0 } : .noAnswer }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.search.lastLook != nil }
+    controller.send(.typed("studio.local"))
+    controller.send(.pairTyped)
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
+    #expect(controller.state.selected == .add)
+    answer.withLock { $0 = .sharing(KeyHash.sample("Studio")) }
+    await controller.pulled()
+    await untilObserved { controller.state.stage.note == nil }
+    #expect(controller.state.selected == .mac("Studio.local"))
   }
 
   @Test("Tailscale turned on after a visit found it off gives the page back to the Mac once a look hears it")

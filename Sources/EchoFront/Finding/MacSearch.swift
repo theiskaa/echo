@@ -141,7 +141,7 @@ package final class MacSearch {
   }
 
   /// A visit ended. One nothing answered found its Mac gone, whatever a look before heard of it, until a look hears it
-  /// again (``isHeardAgain(_:in:)``).
+  /// again (``heardAgain(_:)``).
   ///
   /// - Parameter visit: The visit as it ended.
   package func ended(_ visit: VisitShown) {
