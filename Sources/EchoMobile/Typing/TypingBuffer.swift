@@ -32,7 +32,7 @@ nonisolated struct TypingBuffer: Equatable {
   private(set) var marked: Range<Int>?
   /// The selection, in units of the whole text.
   private(set) var selection = 0..<0
-  /// Whether committed text waits here instead of going, as while the picture is paused.
+  /// Whether committed text waits here instead of going, as while the person writes a line in Line.
   var holds = false
   /// Whether what is typed into a password field goes nowhere, as while the picture is paused.
   var dropsSecret = false

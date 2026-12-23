@@ -16,13 +16,15 @@ extension StageInput {
   ///   - clock: The clock keys repeat by.
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
+  ///   - typesLate: Whether Studio types what came late, as it does unless told.
   /// - Returns: The input and what it sent.
   static func kept(
     clipboard: MobileClipboard = MobileClipboard(.empty),
     choice: KeyboardChoice = KeyboardChoice(),
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
-    playsHaptics: @escaping () -> Bool = { false }
+    playsHaptics: @escaping () -> Bool = { false },
+    typesLate: Bool = true
   ) -> (StageInput, Recorder<InputMessage>) {
     let input = StageInput(
       clipboard: clipboard,
@@ -32,7 +34,7 @@ extension StageInput {
       playsHaptics: playsHaptics
     )
     let sent = Recorder<InputMessage>()
-    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
+    input.begin(VisitInput(clipboard: clipboard.reader(), typesLate: { typesLate }, send: { sent.record($0) }))
     return (input, sent)
   }
 
@@ -43,14 +45,16 @@ extension StageInput {
   ///   - clock: The clock keys repeat by, and a held Delete waits on.
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
+  ///   - typesLate: Whether Studio types what came late, as it does unless told.
   /// - Returns: The input and what it sent.
   static func controlling(
     trackpad: Bool = false,
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
-    playsHaptics: @escaping () -> Bool = { false }
+    playsHaptics: @escaping () -> Bool = { false },
+    typesLate: Bool = true
   ) -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = kept(clock: clock, haptics: haptics, playsHaptics: playsHaptics)
+    let (input, sent) = kept(clock: clock, haptics: haptics, playsHaptics: playsHaptics, typesLate: typesLate)
     input.show(.controlling)
     if trackpad {
       input.touchMode = .trackpad

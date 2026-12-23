@@ -696,6 +696,18 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("the visit's input knows that the Mac types what came late once the Mac says so")
+  func typesLate() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let (_, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
+    let input = try #require(visit.input)
+    #expect(!input.typesLate())
+    try await mac.control.send(.typesLate(TypesLate()))
+    await eventually { input.typesLate() }
+    visit.disconnect()
+  }
+
   @Test("a picture that stands its layer over each generation is told each new one once, in turn")
   func generationsPlaced() async throws {
     let (link, mac, close) = RecordedFront.studioPair()

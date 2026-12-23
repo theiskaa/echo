@@ -191,7 +191,7 @@ final class MobileController {
     // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
     var said: String?
     let stripNote = follow { [weak self] in
-      self?.strip?.note
+      self?.strip?.announced
     } apply: { note in
       if let note, note != said {
         AccessibilityNotification.Announcement(note)

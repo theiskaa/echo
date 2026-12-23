@@ -1,0 +1,72 @@
+import EchoFront
+
+/// What was typed in Live, in order, as it goes to the Mac: text, with the Deletes before it that reach what was there
+/// already, and the keyboard's own Return and Tab. A Delete takes back what was typed here before it rather than going
+/// itself. Pure.
+nonisolated struct TypedAhead: Equatable {
+  private enum Step: Equatable {
+    // Deletes, then text.
+    case text(deletes: Int, String)
+    // The keyboard's own Return or Tab.
+    case key(Character)
+  }
+
+  private var steps: [Step] = []
+
+  /// Whether there is anything to go.
+  var isEmpty: Bool {
+    steps.isEmpty
+  }
+
+  /// What goes to the Mac, in order.
+  var sent: [TypingBuffer.Sent] {
+    steps.map { step in
+      switch step {
+      case .text(let deletes, let text): .fix(deletes: deletes, text: text)
+      case .key(let key): .typed(key)
+      }
+    }
+  }
+
+  /// It as text to read, a Return as a line break; empty where it only deletes.
+  var text: String {
+    steps.map { step in
+      switch step {
+      case .text(_, let text): text
+      case .key(let key): String(key)
+      }
+    }
+    .joined()
+  }
+
+  /// More was typed.
+  ///
+  /// - Parameter sent: What the keyboard's call sends, in order.
+  mutating func add(_ sent: [TypingBuffer.Sent]) {
+    for item in sent {
+      switch item {
+      case .typed(let character) where CommittedText.key(character) != nil:
+        steps.append(.key(character))
+      case .typed(let character):
+        add(deletes: 0, String(character))
+      case .text(let text):
+        add(deletes: 0, text)
+      case .delete:
+        add(deletes: 1, "")
+      case .fix(let deletes, let text):
+        add(deletes: deletes, text)
+      }
+    }
+  }
+
+  private mutating func add(deletes: Int, _ text: String) {
+    var step = (deletes: deletes, text: text)
+    if case .text(let before, let typed)? = steps.last {
+      steps.removeLast()
+      step = (before + max(.zero, deletes - typed.count), typed.dropLast(deletes) + text)
+    }
+    if step != (.zero, "") {
+      steps.append(.text(deletes: step.deletes, step.text))
+    }
+  }
+}

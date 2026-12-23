@@ -8,21 +8,22 @@ import SwiftUI
 /// Live with nothing waiting only the switch shows. The switch and the field's single line are one height, so the row
 /// keeps its centre line, and as the field grows upward its buttons stay on its last (``TypingRowLayout``). Above the
 /// row, on glass, the sends that may not have reached the Mac, said once over them, each whole with the ↩ it went with,
-/// which a tap brings back to edit, and Discard; under them the line that comes back after one; and the note. It is as
-/// wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column
-/// (``KeyRow``); with no keys row under it, its room's width up to a column.
+/// which a tap brings back to edit, and Discard; under them the line that comes back after one; what was typed over a
+/// paused picture, with Discard alone; and the note. It is as wide as it is given: over the keys row, the row's cards'
+/// span, edge to edge, so the two stand as one column (``KeyRow``); with no keys row under it, its room's width up to a
+/// column.
 struct TypingStrip: View {
   let state: TypingStripState
   let send: (TypingStripEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // A line of the field's words' height at the person's text size, as measured.
   @State private var text: CGFloat = 0
-  // The lines kept apart's height, as they last laid out.
-  @State private var attemptsHeight: CGFloat = 0
+  // The lines above the row's height, as they last laid out.
+  @State private var linesHeight: CGFloat = 0
 
   var body: some View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
-      if !state.attempts.isEmpty || state.note != nil {
+      if state.showsNotes {
         notes
       }
       if state.showsRow {
@@ -73,11 +74,11 @@ struct TypingStrip: View {
     .fixedSize()
   }
 
-  // The lines kept apart, then the note, on glass above the row.
+  // The lines kept apart and what was typed over a paused picture, then the note, on glass above the row.
   private var notes: some View {
     VStack(alignment: .leading, spacing: .zero) {
-      if !state.attempts.isEmpty {
-        attempts
+      if !state.attempts.isEmpty || state.ahead != nil {
+        lines
       }
       if let note = state.note {
         Text(note)
@@ -92,8 +93,9 @@ struct TypingStrip: View {
     .glassCard(radius: KeyRowLayout.stripCorner)
   }
 
-  // The lines kept apart, no taller than the room over a phone's keyboard, where they scroll.
-  private var attempts: some View {
+  // The lines kept apart, then what was typed over a paused picture, its end in sight as it grows, no taller than the
+  // room over a phone's keyboard, where they scroll.
+  private var lines: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .zero) {
         ForEach(state.attempts) { attempt in
@@ -101,24 +103,61 @@ struct TypingStrip: View {
             Divider()
               .padding(.trailing, Spacing.s)
           }
-          attemptLine(attempt)
+          line(attempt, discard: .discardAttempt(attempt.id)) {
+            Button {
+              send(.editAttempt(attempt.id))
+            } label: {
+              words(attempt)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(attempt.spoken)
+            .accessibilityHint(state.bringsBack)
+          }
+        }
+        if let ahead = state.ahead {
+          line(ahead, discard: .discardAhead) {
+            words(ahead)
+          }
         }
       }
       .onGeometryChange(for: CGFloat.self) { proxy in
         proxy.size.height
       } action: { height in
-        attemptsHeight = height
+        linesHeight = height
       }
     }
     .scrollBounceBehavior(.basedOnSize)
-    .frame(height: min(attemptsHeight, TypingRowLayout.mostKept))
+    .defaultScrollAnchor(state.ahead == nil ? .top : .bottom)
+    .frame(height: min(linesHeight, TypingRowLayout.mostKept))
   }
 
-  // A line kept apart: what its part is, once over the first; its text, whole, which a tap brings back to edit; the ↩
-  // it was sent with; and Discard.
-  private func attemptLine(_ attempt: TypingStripAttempt) -> some View {
+  // A line's text, whole, and the ↩ it was sent with.
+  private func words(_ line: TypingStripAttempt) -> some View {
+    HStack(spacing: Spacing.s) {
+      Text(line.text)
+        .font(Typography.body)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if line.returned != nil {
+        Image(systemName: KeyRowSymbols.insertAndReturn)
+          .font(Typography.small)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding(.vertical, Spacing.s)
+    .frame(minHeight: ControlLayout.largeButton)
+    .contentShape(.rect)
+  }
+
+  // A line above the row: what its part is, once over the first, its words, and Discard.
+  private func line(
+    _ line: TypingStripAttempt,
+    discard: TypingStripEvent,
+    @ViewBuilder words: () -> some View
+  ) -> some View {
     VStack(alignment: .leading, spacing: .zero) {
-      if let heading = attempt.heading {
+      if let heading = line.heading {
         Text(heading)
           .font(Typography.keysGroupTitle)
           .foregroundStyle(.secondary)
@@ -127,30 +166,9 @@ struct TypingStrip: View {
           .accessibilityAddTraits(.isHeader)
       }
       HStack(spacing: Spacing.s) {
+        words()
         Button {
-          send(.editAttempt(attempt.id))
-        } label: {
-          HStack(spacing: Spacing.s) {
-            Text(attempt.text)
-              .font(Typography.body)
-              .multilineTextAlignment(.leading)
-              .fixedSize(horizontal: false, vertical: true)
-              .frame(maxWidth: .infinity, alignment: .leading)
-            if attempt.returned != nil {
-              Image(systemName: KeyRowSymbols.insertAndReturn)
-                .font(Typography.small)
-                .foregroundStyle(.secondary)
-            }
-          }
-          .padding(.vertical, Spacing.s)
-          .frame(minHeight: ControlLayout.largeButton)
-          .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(attempt.spoken)
-        .accessibilityHint(state.bringsBack)
-        Button {
-          send(.discardAttempt(attempt.id))
+          send(discard)
         } label: {
           Image(systemName: KeyRowSymbols.discard)
             .font(Typography.small.weight(.medium))

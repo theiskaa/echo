@@ -102,26 +102,31 @@ struct StageInputDestinationTests {
     #expect(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)?.waiting == "my notes")
   }
 
-  @Test("what is typed into a password field never joins a word that was being chosen before it")
-  func passwordDetachesComposition() {
+  @Test("a word being chosen as focus moves to a password field is kept apart, and the password after it goes alone")
+  func passwordDetachesComposition() throws {
     let (input, sent) = StageInput.controlling()
     input.fieldHeard(focus(1))
     input.compose("にほん", selected: 3..<3)
     input.fieldHeard(focus(2, .secret))
     input.type("hunter2")
-    #expect(input.typed.waiting == "にほん")
-    #expect(sent.all.count == 1)
+    #expect(try sent.all == [text("hunter2")])
+    input.fieldHeard(focus(3))
+    #expect(input.typed.attempts == [.init(text: "にほん", returned: false)])
+    #expect(!input.typed.drafts)
   }
 
-  @Test("a word being chosen alone when focus moves waits once chosen, never going to the new field by itself")
-  func compositionAfterMove() {
+  @Test("a word being chosen alone when focus moves is kept apart once chosen, and what is typed next goes")
+  func compositionAfterMove() throws {
     let (input, sent) = StageInput.controlling()
     input.fieldHeard(focus(1))
     input.compose("にほん", selected: 3..<3)
     input.fieldHeard(focus(2))
     input.commitComposing()
     #expect(sent.all.isEmpty)
-    #expect(input.typed.waiting == "にほん")
+    #expect(input.typed.attempts == [.init(text: "にほん", returned: false)])
+    #expect(!input.typed.drafts)
+    input.type("a")
+    #expect(try sent.all == [text("a")])
   }
 
   @Test("dictation that still gives words after control stopped is dropped until it ends")

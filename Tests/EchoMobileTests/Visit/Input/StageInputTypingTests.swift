@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoLink
 import EchoTestClock
@@ -12,6 +13,14 @@ import Testing
 struct StageInputTypingTests {
   private func text(_ text: String) throws -> InputMessage {
     .text(try #require(TypedText(text)))
+  }
+
+  // Input that has controlled Studio a while, so nothing that went as control began may still be on its way.
+  private func settled(trackpad: Bool = false, typesLate: Bool = true) -> (StageInput, Recorder<InputMessage>) {
+    let clock = ManualClock()
+    let made = StageInput.controlling(trackpad: trackpad, clock: clock, typesLate: typesLate)
+    clock.advance(by: .seconds(2))
+    return made
   }
 
   // Studio's picture paused while it was controlled, as a link going quiet leaves it.
@@ -262,23 +271,169 @@ struct StageInputTypingTests {
     #expect(input.buffer.text.isEmpty)
   }
 
-  @Test("while the picture is paused what is typed waits, Send waits, and the picture coming back sends nothing")
-  func pausedWaits() throws {
-    let (input, sent) = StageInput.controlling()
+  @Test("what is typed in Live over a paused picture goes by itself as it is back, in no field, and typing goes on")
+  func pausedTypingGoes() throws {
+    let (input, sent) = settled()
     input.toggleKeyboard()
+    input.type("l")
     input.draw(paused)
-    let typed = { sent.all.filter { $0 != .letGo(LetGo()) } }
-    input.type("hi")
-    input.sendTyped(returning: false)
-    #expect(typed().isEmpty)
-    #expect(input.typed.waiting == "hi")
-    #expect(input.typed.note == .paused)
+    let before = sent.all.count
+    input.type("s")
+    input.type("\n")
     #expect(input.typing)
-    input.draw(.studio(.controlling))
-    #expect(typed().isEmpty)
-    input.sendTyped(returning: true)
-    #expect(try typed() == [text("hi"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
     #expect(!input.typed.drafts)
+    #expect(sent.all.count == before)
+    input.draw(.studio(.controlling))
+    let entered: [InputMessage] = try [.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)]
+    #expect(try Array(sent.all.dropFirst(before)) == [text("s")] + entered)
+    #expect(!input.typed.holds)
+    input.type("x")
+    #expect(try sent.all.last == text("x"))
+  }
+
+  @Test("the keyboard's fix of a word typed over a pause still reaches it on the Mac once the picture is back")
+  func pausedTypingIsFixed() throws {
+    let (input, sent) = settled()
+    input.draw(paused)
+    input.type("teh")
+    input.draw(.studio(.controlling))
+    input.typeReplacing(1..<3, with: "he")
+    let deleted: [InputMessage] = try [.key(KeyCode.delete, true), .key(KeyCode.delete, false)]
+    #expect(try Array(sent.all.suffix(6)) == [text("teh")] + deleted + deleted + [text("he")])
+  }
+
+  @Test("a password typed over a paused picture goes nowhere and is kept nowhere")
+  func pausedPassword() {
+    let (input, sent) = StageInput.controlling()
+    input.secret = true
+    input.type("h")
+    input.draw(paused)
+    let before = sent.all.count
+    input.type("unter22")
+    input.typeDelete()
+    input.focusStartsOver()
+    input.draw(.studio(.controlling))
+    input.secret = false
+    #expect(sent.all.count == before)
+    #expect(!input.typed.holds)
+  }
+
+  @Test("a password typed before the Mac could say its field is one is kept nowhere once it has")
+  func passwordFoundLate() {
+    let (input, _) = StageInput.controlling()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.type("h")
+    input.draw(paused)
+    input.type("unter2")
+    input.focusStartsOver()
+    input.draw(.studio(.controlling))
+    #expect(input.typed.attempts == [.init(text: "hunter2", returned: false)])
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.secret = false
+    #expect(!input.typed.holds)
+  }
+
+  // What may leave text typed over a pause with nowhere known to go.
+  enum Lost: CaseIterable {
+    case focusMoved
+    case beganAgain
+    case clickedBefore
+    case clickedThePause
+    case touchedThePad
+    case commandWasLocked
+    case lateIsDropped
+    case onlyWatches
+  }
+
+  @Test(
+    "text typed over a pause, where it would go elsewhere now, is kept apart, and typing goes on",
+    arguments: Lost.allCases
+  )
+  func pausedTypingKeptApart(lost: Lost) throws {
+    let (input, sent) = settled(trackpad: lost == .touchedThePad, typesLate: lost != .lateIsDropped)
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.type("l")
+    if lost == .clickedBefore {
+      try click(input)
+    }
+    if lost == .commandWasLocked {
+      input.tapRow(.command)
+      input.tapRow(.command, at: .milliseconds(200))
+    }
+    input.draw(paused)
+    input.type("s")
+    switch lost {
+    case .focusMoved: input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    case .beganAgain: input.focusStartsOver()
+    case .clickedThePause: _ = input.clickBegins(at: .zero, in: CGSize(width: 100, height: 100), by: .touch)
+    case .touchedThePad: input.fingerLanded(at: .zero)
+    case .onlyWatches: input.draw(.studio(.watching))
+    case .clickedBefore, .commandWasLocked, .lateIsDropped: break
+    }
+    let before = sent.all.count
+    input.draw(.studio(.controlling))
+    #expect(sent.all.count == before)
+    #expect(input.typed.attempts == [.init(text: "ls", returned: false)])
+    input.type("x")
+    #expect(try sent.all.last == text("x"))
+    #expect(!input.typed.drafts)
+  }
+
+  @Test("what was typed over a pause and discarded never goes")
+  func discardAhead() {
+    let (input, sent) = settled()
+    input.draw(paused)
+    let before = sent.all.count
+    input.type("ls")
+    input.discardAhead()
+    input.draw(.studio(.controlling))
+    #expect(sent.all.count == before)
+    #expect(!input.typed.holds)
+  }
+
+  @Test("a shortcut's letter sent just before a pause is no text to keep")
+  func shortcutKeptNowhere() {
+    let (input, _) = StageInput.controlling()
+    input.tapRow(.command)
+    input.type("c")
+    beginAgain(input)
+    #expect(!input.typed.holds)
+  }
+
+  @Test("a line written after a click that a pause may have cost says that where it goes may have changed")
+  func lineAfterLostClick() throws {
+    let (input, _) = settled()
+    try click(input)
+    draft(input, "A")
+    #expect(input.typed.note == nil)
+    input.draw(paused)
+    input.draw(.studio(.controlling))
+    #expect(input.typed.note == .moved)
+  }
+
+  @Test("words dictated on over a paused picture wait in the strip with those before it")
+  func dictationThroughPause() {
+    let (input, _) = StageInput.controlling()
+    input.dictating(true)
+    input.type("hello")
+    input.draw(paused)
+    input.type(" there")
+    input.draw(.studio(.controlling))
+    #expect(input.typed.waiting == "hello there")
+  }
+
+  // A click goes to the Mac.
+  private func click(_ input: StageInput) throws {
+    for down in [true, false] {
+      input.send(.click(try #require(Click(button: Click.primary, down: down, count: 1, x: 1, y: 1))))
+    }
+  }
+
+  // The picture pauses, and the visit begins again on a new link, where what went just before may be lost.
+  private func beginAgain(_ input: StageInput) {
+    input.draw(paused)
+    input.focusStartsOver()
+    input.draw(.studio(.controlling))
   }
 
   // Dictates `words`, which wait in the strip.
@@ -288,7 +443,21 @@ struct StageInputTypingTests {
     input.dictating(false)
   }
 
-  @Test("sends just before a pause are kept apart with their Return, the unsent draft untouched, and resume sends none")
+  @Test("a line still waiting stays through a pause as it was, to insert where it was written for")
+  func draftWaitsThroughPause() {
+    let (input, sent) = settled()
+    draft(input, "A")
+    input.draw(paused)
+    #expect(!input.typed.sends)
+    let before = sent.all.count
+    input.draw(.studio(.controlling))
+    #expect(sent.all.count == before)
+    #expect(input.typed.waiting == "A")
+    #expect(input.typed.note == nil)
+    #expect(input.typed.sends)
+  }
+
+  @Test("sends just before a pause a new link ends are kept apart with their Return, the unsent draft untouched")
   func sentBeforePauseKeptApart() {
     let (input, sent) = StageInput.controlling()
     draft(input, "A")
@@ -297,8 +466,7 @@ struct StageInputTypingTests {
     input.sendTyped(returning: false)
     draft(input, "C")
     let before = sent.all.count
-    input.draw(paused)
-    input.draw(.studio(.controlling))
+    beginAgain(input)
     let after = sent.all.dropFirst(before)
     #expect(after.allSatisfy { $0 == .letGo(LetGo()) })
     #expect(input.typed.waiting == "C")
@@ -311,8 +479,7 @@ struct StageInputTypingTests {
     draft(input, "A")
     input.sendTyped(returning: true)
     draft(input, "C")
-    input.draw(paused)
-    input.draw(.studio(.controlling))
+    beginAgain(input)
     input.editAttempt(0)
     #expect(input.typed.waiting == "A")
     #expect(input.typed.attempts == [.init(text: "C", returned: false, waits: true)])
@@ -331,7 +498,7 @@ struct StageInputTypingTests {
     draft(input, "A")
     input.sendTyped(returning: true)
     draft(input, "C")
-    input.draw(paused)
+    beginAgain(input)
     input.editAttempt(0)
     input.editAttempt(0)
     #expect(input.typed.waiting == "C")
@@ -347,7 +514,7 @@ struct StageInputTypingTests {
     draft(input, "B")
     input.sendTyped(returning: false)
     draft(input, "C")
-    input.draw(paused)
+    beginAgain(input)
     input.editAttempt(0)
     input.typeDelete()
     draft(input, "D")
@@ -386,7 +553,7 @@ struct StageInputTypingTests {
     let (input, _) = StageInput.controlling()
     draft(input, "A")
     input.sendTyped(returning: false)
-    input.draw(paused)
+    beginAgain(input)
     input.dictating(true)
     input.type("hello")
     input.editAttempt(0)
@@ -402,7 +569,7 @@ struct StageInputTypingTests {
     let (input, _) = StageInput.controlling()
     draft(input, "A")
     input.sendTyped(returning: false)
-    input.draw(paused)
+    beginAgain(input)
     input.secret = true
     input.editAttempt(0)
     #expect(!input.typed.drafts)
@@ -416,7 +583,7 @@ struct StageInputTypingTests {
     input.sendTyped(returning: false)
     draft(input, "B")
     input.sendTyped(returning: true)
-    input.draw(paused)
+    beginAgain(input)
     input.discardAttempt(0)
     #expect(input.typed.attempts == [.init(text: "B", returned: true)])
     input.end()

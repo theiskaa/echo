@@ -7,7 +7,7 @@ extension StageInput {
   /// back, or goes.
   func toggleKeyboard() {
     fieldKeyboard.personChose()
-    typing = !typing && (controlling || chrome?.controlReturns == true)
+    typing = !typing && (controlling || controlReturns)
   }
 
   /// The on-screen keyboard went by its own key, or its text input stopped taking the keys: the person's own hide
@@ -35,7 +35,7 @@ extension StageInput {
     if line, !secret, text.count == 1, let character = text.first,
       CommittedText.key(character) == KeyCode.returnKey
     {
-      if buffer.marked == nil, hold.note == nil {
+      if buffer.marked == nil, !hold.moved {
         sendTyped(returning: false)
       }
       return
@@ -118,9 +118,14 @@ extension StageInput {
   }
 
   /// Where the waiting text, or a word being chosen, goes on the Mac may have changed: it never goes by itself, and the
-  /// strip says so until it is sent or cleared.
+  /// strip says so until it is sent or cleared. A word composed in Live with nothing else waiting is kept apart once it
+  /// is chosen instead, so what is typed after it still goes as typed.
   func typedMayMove() {
     guard !hold.moved, !buffer.unsent.isEmpty else {
+      return
+    }
+    guard hold.holds || !buffer.waiting.isEmpty else {
+      hold.wordMoved = true
       return
     }
     hold.moved = true
@@ -154,7 +159,7 @@ extension StageInput {
   /// is written for where it goes. Nothing goes while a word is still being chosen, the Mac's focus may have moved or
   /// the picture is paused, and the line stays as it is.
   func insertAndReturn() {
-    guard buffer.marked == nil, hold.note == nil else {
+    guard buffer.marked == nil, !hold.moved else {
       return
     }
     sendTyped(returning: true)
@@ -200,19 +205,38 @@ extension StageInput {
     }
   }
 
-  /// The picture paused or came back: while paused committed text waits, and what the strip sent just before is kept
-  /// apart as uncertain, never joining what is typed; nothing goes by itself after.
+  /// The picture paused or came back. What is typed in Live over it goes as it is back, in order, unless where it goes
+  /// may have changed, control didn't come back with it, or the Mac lost what went just before the pause: then it is
+  /// kept apart, with that. What waits in the strip stays there, and says so if where it goes may have changed.
   func pauseTyping(_ paused: Bool) {
     guard paused != hold.paused else {
       return
     }
-    if paused {
-      typedMayMove()
-      hold.pause(at: elapsed())
-      _ = buffer.forgetTail()
-    } else {
-      hold.resume()
+    guard !paused else {
+      hold.pause(at: elapsed(), leaving: !isActive)
+      forgetTail()
+      return
     }
+    if !controlling {
+      hold.aheadMoves()
+    }
+    if visit?.typesLate() != true {
+      hold.lateIsLost()
+    }
+    if hold.aheadMoved {
+      typedMayMove()
+    }
+    let ahead = hold.resume(at: elapsed())
+    if ahead.isEmpty {
+      forgetTail()
+    }
+    send(ahead)
+  }
+
+  /// What was typed in Live over the paused picture is let go, sent nowhere.
+  func discardAhead() {
+    hold.discardAhead()
+    _ = buffer.forgetTail()
     tellTyped()
   }
 
@@ -263,18 +287,29 @@ extension StageInput {
   // layout, checked first against the chords that would cut the person off; Return and Tab pressed by themselves go as
   // keys with the row's latches, each using up a once; Delete goes as one held Delete for a run of calls, or alone with
   // a once. Longer text and a fix of what was sent go with nothing held there, so no piece of them becomes a shortcut,
-  // and leave the latches as they were.
+  // and leave the latches as they were. Over a paused picture all of it waits for it to be back, but for a password. A
+  // word chosen where the Mac's focus may have moved from goes nowhere, kept apart.
   private func go(_ sent: [TypingBuffer.Sent]) {
+    guard !hold.wordMoved || buffer.marked != nil else {
+      wordChosen(sent)
+      return
+    }
     forgetMoveOnceEmpty()
+    if !secret, hold.paused || controlling && !commands {
+      hold.typed(sent, at: elapsed())
+    }
     if buffer.changedItself {
       tellTyped()
     } else {
       showTyped()
     }
-    guard controlling else {
-      return
+    if controlling {
+      send(sent)
     }
-    for item in sent {
+  }
+
+  private func send(_ typed: [TypingBuffer.Sent]) {
+    for item in typed {
       switch item {
       case .typed(let character):
         if let code = CommittedText.key(character) {
@@ -293,12 +328,27 @@ extension StageInput {
     }
   }
 
+  // The word whose place on the Mac may have changed was chosen, `sent` what of it would go, or it is composed no more.
+  private func wordChosen(_ sent: [TypingBuffer.Sent] = []) {
+    hold.wordChosen(sent + [.text(buffer.unsent)])
+    buffer.clear()
+    _ = buffer.forgetTail()
+    tellTyped()
+  }
+
   // Once nothing waits and nothing is being composed, no text is left to go where the Mac's focus may have moved: the
   // strip's note goes, and what is typed next goes as typed.
   private func forgetMoveOnceEmpty() {
-    if hold.moved, buffer.unsent.isEmpty, buffer.marked == nil {
+    if hold.moved || hold.wordMoved, buffer.unsent.isEmpty, buffer.marked == nil {
       hold.cleared()
     }
+  }
+
+  /// Whether ⌘ or ⌃ is down on the Mac from here, the row's latches among them: what is typed then is a command's key,
+  /// which writes nothing.
+  var commands: Bool {
+    let down = macModifiers.union(keys.rowModifiers)
+    return !down.isDisjoint(with: [.command, .control])
   }
 
   // Whether the keyboard's Delete goes on to the Mac once nothing here is left to delete: in Live, and in a password
@@ -345,16 +395,24 @@ extension StageInput {
 
   /// What the strip shows, said only as it changes.
   func showTyped() {
-    let shown = TypingShown(buffer, hold, keyboardUp: typing && controlling)
+    let shown = TypingShown(
+      buffer,
+      hold,
+      keyboardUp: typing && (controlling || controlReturns),
+      pauseShows: chrome?.reconnecting != nil
+    )
     if shown != typed {
       typed = shown
     }
   }
 
-  // Line or a password field began or ended: the tail typed before is forgotten, the strip shows the change, and the
-  // stage asks the keyboard again for how it types.
+  // Line or a password field began or ended: the tail typed before is forgotten, a word the password field ended is
+  // kept apart, the strip shows the change, and the stage asks the keyboard again for how it types.
   func typingChanged() {
     forgetTail()
+    if hold.wordMoved, buffer.marked == nil {
+      wordChosen()
+    }
     showTyped()
     for follower in followers.values {
       follower.keysChanged()

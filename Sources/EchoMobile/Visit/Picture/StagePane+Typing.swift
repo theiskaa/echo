@@ -51,7 +51,7 @@ extension StagePane {
   /// controlling, and what goes to the Mac.
   func followTyping() {
     let follower = StageFollower(
-      controlChanged: { [weak self] _ in self?.keyboardChanged(byPerson: false) },
+      controlChanged: { [weak self] _ in self?.keyboardChanged() },
       keysChanged: { [weak self] in self?.keyboardChanged() },
       sent: { [weak self] message, held in self?.sent(message, held: held) }
     )
@@ -161,9 +161,9 @@ extension StagePane {
   }
 
   // Echo's keyboard came over the picture while controlling, and the zoom to type begins unless Zoom to Type is off,
-  // or went by the person. One that comes back by itself, as control does after a reconnect, follows no caret for it.
-  private func keyboardChanged(byPerson: Bool = true) {
-    guard input.typing, input.controlling else {
+  // or went by the person. A pause control comes back from leaves both, as the keyboard stays up over it.
+  private func keyboardChanged() {
+    guard input.typing, input.controlling || input.controlReturns else {
       keyboardWent(byPerson: true)
       return
     }
@@ -171,9 +171,7 @@ extension StagePane {
       return
     }
     keyboardUp = true
-    if byPerson {
-      caretFollow.keyboardCame(at: input.elapsed())
-    }
+    caretFollow.keyboardCame(at: input.elapsed())
     input.clickAim.typed(at: input.elapsed())
     guard zoomsToType, let fit else {
       return

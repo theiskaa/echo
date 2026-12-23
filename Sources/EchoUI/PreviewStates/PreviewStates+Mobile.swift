@@ -92,6 +92,8 @@
         PreviewSample(name: "keys-paste-missed", state: mobileKeys(keyRowPasteMissed)),
         PreviewSample(name: "keys-strip", state: mobileKeysStrip(stripWaiting)),
         PreviewSample(name: "keys-strip-composing", state: mobileKeysStrip(stripComposing)),
+        PreviewSample(name: "keys-strip-paused", state: mobileKeysStrip(stripPaused)),
+        PreviewSample(name: "keys-strip-ahead", state: mobileKeysStrip(stripAhead)),
         PreviewSample(name: "keys-strip-line-break", state: mobileKeysStrip(stripLineBreak)),
         PreviewSample(name: "keys-strip-moved", state: mobileKeysStrip(stripMoved)),
         PreviewSample(name: "keys-strip-hidden", state: mobileKeysStrip(stripHidden)),

@@ -133,6 +133,8 @@ extension StageInput {
       return .watching
     }
     guard controlling else {
+      // Over a paused picture it was meant to go, so what is typed after it is for where it would have clicked.
+      hold.aheadMoves()
       events.watchingInput()
       return .watching
     }

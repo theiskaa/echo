@@ -1,10 +1,11 @@
 #if DEBUG
   extension PreviewStates {
-    /// The typing row: dictation waiting, an input method composing inside it, text kept through a pause, text with a
-    /// line break that can't go until it is removed, Live, and Line empty, with a line and with a long one.
+    /// The typing row: dictation waiting, an input method composing inside it, a line kept through a pause and Live's
+    /// typing over one, text with a line break that can't go until it is removed, Live, and Line empty, with a line and
+    /// with a long one.
     static var typingStrips: [TypingStripState] {
       [
-        stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts,
+        stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripMoved, stripHidden, stripAttempts,
         stripAttemptEdited, stripLive, stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
       ]
     }
@@ -69,9 +70,19 @@
       return strip
     }
 
-    /// Text kept through a pause.
+    /// A line kept through a pause.
     static var stripPaused: TypingStripState {
-      strip("git push", composing: "", note: "The picture is paused. What you type waits here.", canSend: false)
+      var strip = line("git push")
+      strip.note = "The picture is paused. What you type waits here."
+      strip.canSend = false
+      return strip
+    }
+
+    /// What was typed in Live over a paused picture, which goes by itself as the picture is back.
+    static var stripAhead: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.ahead = TypingStripAttempt(id: 0, text: "git push↵", heading: "Not sent yet")
+      return strip
     }
 
     /// Text with a line break inside, shown by its symbol, which can't go until it is removed.

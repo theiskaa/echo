@@ -428,7 +428,7 @@ final class StageController {
   }
 
   /// What the person does on the typing row: Insert, Insert and Return, Discard, a tap or Discard on a line kept
-  /// apart, or Live or Line, kept for the visit's Mac.
+  /// apart, Discard on what was typed over a paused picture, or Live or Line, kept for the visit's Mac.
   ///
   /// - Parameter event: What they did.
   func strip(_ event: TypingStripEvent) {
@@ -443,6 +443,8 @@ final class StageController {
       pane.input.editAttempt(index)
     case .discardAttempt(let index):
       pane.input.discardAttempt(index)
+    case .discardAhead:
+      pane.input.discardAhead()
     case .line(let line):
       if pane.input.choose(line: line), let shown = visit.shown {
         if line {

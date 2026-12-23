@@ -110,23 +110,30 @@ struct ViewerSessionTests {
     }
   }
 
-  @Test("a second without a clock reply pauses the picture as silent, and the next reply brings it back")
+  @Test("a second without a clock reply pauses the picture, and one as quick as ever brings it back, not one held up")
   func silence() async throws {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock) { reports.record($0) }
     try await withSession(session) { host in
-      let silent = { @Sendable () -> Bool? in
+      let watching = { @Sendable () -> Watching? in
         guard case .connected(let watching) = reports.last else {
           return nil
         }
-        return watching.silent
+        return watching
       }
+      let silent = { @Sendable () -> Bool? in watching()?.silent }
       await reports.until { silent() == false }
       // All three of the session's loops asleep before each step (probes, stats, silence), so none misses one.
       await advance(clock, quarters: 6)
       await reports.until { silent() == true }
+      // What the Mac said during the stall comes behind the replies it held up, and is heard first.
       try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
+      try await host.control.send(.notice(.locked))
+      await reports.until { watching()?.locked == true }
+      #expect(silent() == true)
+      let now = HostTime.now()
+      try await host.control.send(.clockReply(ClockReply(id: 2, sent: now, received: 2, replied: 2)))
       await reports.until { silent() == false }
       #expect(silent() == false)
     }

@@ -164,8 +164,12 @@ extension ViewerSession {
       Log.viewing.notice("\(line, privacy: .public)")
       healthAsks.say(true)
     }
-    watching?.silent = false
     let sample = ClockSample(reply, back: HostTime.now())
+    // The replies a silence held up are read first, ahead of what the Mac said meanwhile, as that its focus moved: the
+    // silence ends with one that came as quickly as ever, or on a slow link at the next check.
+    if sample.roundTrip < Self.silenceCheck {
+      watching?.silent = false
+    }
     clocks.add(sample)
     measure.replied(roundTrip: sample.roundTrip, offset: clocks.offset)
     transfers?.heard(sample.roundTrip, at: sample.back)

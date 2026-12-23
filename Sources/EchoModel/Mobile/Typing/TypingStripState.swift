@@ -1,7 +1,7 @@
 /// The typing row over the keys row while this device holds typed text, or the keyboard is up: Live · Line
 /// while nothing is written, then the field with Discard, what waits, an input method's composition after it and the
 /// caret, and Insert and Insert and Return as two circles; above it, the sends that may not have reached
-/// the Mac and the note.
+/// the Mac, what was typed over a paused picture, and the note.
 public struct TypingStripState: Equatable, Sendable {
   /// The text waiting to be sent, or of it, the part before an input method's composition.
   public var waiting: String
@@ -19,7 +19,10 @@ public struct TypingStripState: Equatable, Sendable {
   public var canSend: Bool
   /// The sends that may not have reached the Mac, then the lines that wait their turn, each to bring back or discard.
   public var attempts: [TypingStripAttempt]
-  /// "Brings it back to edit.", what VoiceOver says a tap on one of those does.
+  /// What was typed in Live over a paused picture, under "Not sent yet", which goes by itself as the picture is back,
+  /// to discard before then; nil for none.
+  public var ahead: TypingStripAttempt?
+  /// "Brings it back to edit.", what VoiceOver says a tap on one of the sends does.
   public var bringsBack: String
   /// "Discard", which lets an attempt go, or what waits in the field, sent nowhere.
   public var discard: String
@@ -50,6 +53,17 @@ public struct TypingStripState: Equatable, Sendable {
     modes != nil && !hasText
   }
 
+  /// Whether anything shows above the row: a line kept apart, what was typed over a paused picture, or the note.
+  public var showsNotes: Bool {
+    !attempts.isEmpty || ahead != nil || note != nil
+  }
+
+  /// What VoiceOver says as it comes, as nothing else would draw it there: the note, or with none what is said over the
+  /// lines kept apart.
+  public var announced: String? {
+    note ?? ahead?.heading ?? attempts.first?.heading
+  }
+
   /// Whether the row shows: a field or the switch. A note alone shows without it.
   public var showsRow: Bool {
     showsField || leadsWithSwitch
@@ -70,6 +84,7 @@ public struct TypingStripState: Equatable, Sendable {
     sendAndReturn: String,
     canSend: Bool,
     attempts: [TypingStripAttempt] = [],
+    ahead: TypingStripAttempt? = nil,
     bringsBack: String = "",
     discard: String = "",
     modes: TypingStripModes? = nil,
@@ -84,6 +99,7 @@ public struct TypingStripState: Equatable, Sendable {
     self.sendAndReturn = sendAndReturn
     self.canSend = canSend
     self.attempts = attempts
+    self.ahead = ahead
     self.bringsBack = bringsBack
     self.discard = discard
     self.modes = modes

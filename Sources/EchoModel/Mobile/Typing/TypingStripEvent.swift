@@ -10,6 +10,8 @@ public enum TypingStripEvent: Equatable, Sendable {
   case editAttempt(Int)
   /// Discard on a line kept apart, by its place: it goes, sent nowhere.
   case discardAttempt(Int)
+  /// Discard on what was typed over a paused picture: it goes, sent nowhere.
+  case discardAhead
   /// Live or Line chosen: true for Line.
   case line(Bool)
 }

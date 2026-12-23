@@ -38,8 +38,9 @@ final class StageInput {
   private(set) var lessonEnded = false
   // What of the fingers' input reaches the Mac while the lesson is practised.
   @ObservationIgnored private(set) var practice = PracticeGate()
-  /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
-  /// focus on the Mac entered a field. Its going lets everything held come up, a held Delete first.
+  /// Whether the on-screen keyboard is up while controlling, and over a pause control comes back from: asked for with
+  /// the keys row's Keyboard key, or brought as focus on the Mac entered a field. Its going lets everything held come
+  /// up, a held Delete first.
   var typing = false {
     didSet {
       guard typing != oldValue else {
@@ -224,6 +225,10 @@ final class StageInput {
   // How fingers point, Trackpad mode's pointer and drag, and what the system swipes left open.
   @ObservationIgnored var touch = TouchInput()
   @ObservationIgnored private(set) var chrome: ViewerChromeState?
+  /// Whether control comes back by itself once the picture does, as after a pause.
+  var controlReturns: Bool {
+    chrome?.controlReturns == true
+  }
   /// The visit's chrome as it last settled the picture's room (``SettledChrome``), kept through a reconnect and
   /// dropped as the visit ends.
   private(set) var settled: ViewerChromeState?
@@ -235,7 +240,7 @@ final class StageInput {
   @ObservationIgnored private var refusedPresses: Set<UInt8> = []
   /// Whether the scroll under way began where the visit let it land nowhere: it never coasts.
   @ObservationIgnored private(set) var scrollRefused = false
-  @ObservationIgnored private var isActive = false
+  @ObservationIgnored private(set) var isActive = false
   // Whether the visit's input was last told this device holds the Mac: controlling, with the stage in front.
   @ObservationIgnored private var holding = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
@@ -546,20 +551,24 @@ final class StageInput {
   /// pause control comes back from, through which what is typed waits. The let go that frees what is held on the Mac
   /// follows at once, as the device stops holding it (``tellHold()``).
   func letGo() {
+    // With ⌘ or ⌃ down the next key was to be a command's: typed over the pause that let them go, it is no text.
+    if commands {
+      hold.mayMove(at: elapsed())
+    }
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
     // A paste made since the last let go, as while the stage wasn't in front, is never pasted: a let go goes for it.
     // Through a pause control comes back from, transfers on their way go on.
-    if visit?.controlStopped(returns: chrome?.controlReturns == true) == true {
+    if visit?.controlStopped(returns: controlReturns) == true {
       noted(.letGo(LetGo()))
     }
     if pointer.isCoasting {
       measured { $0.coastEnded(.cut, at: elapsed()) }
     }
-    typing = typing && chrome?.controlReturns == true
+    if !controlReturns {
+      typingEnds()
+    }
     forgetTail()
-    typedMayMove()
-    dropsDictation = hold.dictating
     pointer.letGo()
     forgetPad()
     practice.letGo()
@@ -573,6 +582,14 @@ final class StageInput {
       follower.letGo()
     }
     fence.letGo()
+  }
+
+  // Control won't come back by itself: the on-screen keyboard goes, where what waits goes may have changed by the time
+  // control is taken again, and what is still being dictated is dropped.
+  private func typingEnds() {
+    typing = false
+    typedMayMove()
+    dropsDictation = hold.dictating
   }
 
   // Tells whether the stage is in front in an active scene, as it changes, and the visit's input whether this device
@@ -742,9 +759,12 @@ final class StageInput {
       trackpadRoomChanged()
     }
     // A pause that stopped control and now won't give it back, as the person chose to watch meanwhile, stops it for
-    // good: what waited on its return is dropped, and the let go goes.
-    if !controlling, chrome?.controlReturns != true, visit?.owesLetGo == true, visit?.controlStopped() == true {
-      noted(.letGo(LetGo()))
+    // good: the on-screen keyboard goes, what waited on its return is dropped, and the let go goes.
+    if !controlling, !controlReturns {
+      typingEnds()
+      if visit?.owesLetGo == true, visit?.controlStopped() == true {
+        noted(.letGo(LetGo()))
+      }
     }
     tellHold()
     // Once no view on the stage takes the keys, their ups go elsewhere: which keys are held is no longer known.
@@ -972,8 +992,11 @@ final class StageInput {
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
-  /// and the modifiers the Mac holds are kept.
+  /// what may move the Mac's focus is kept in mind for a pause, and so are the modifiers the Mac holds.
   func noted(_ message: InputMessage) {
+    if message.mayMoveFocus(holding: macModifiers) {
+      hold.mayMove(at: elapsed())
+    }
     // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
     padDrag.disarm()
     touch.noted(message)

@@ -23,6 +23,15 @@ struct StageInputFocusTests {
     #expect(wanted.all == [true, false, true, false])
   }
 
+  @Test("a pause control comes back from leaves the focus wanted, so a move meanwhile is told apart, until it won't")
+  func wantedThroughAPause() {
+    let (input, wanted) = controlling()
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    #expect(wanted.all == [true])
+    input.draw(.studio(.watching) { .reconnecting($0) })
+    #expect(wanted.all == [true, false])
+  }
+
   @Test("with a hardware keyboard the stage wants focus only while zoomed past Fit, controlling and taking the keys")
   func wantedForTheCaret() {
     let (input, wanted) = controlling()

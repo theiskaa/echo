@@ -173,21 +173,33 @@ struct StagePaneTypingTests {
     #expect(followed.all.count == 1)
   }
 
-  @Test("the keyboard back by itself as control returns after a pause of the picture follows no caret for it")
-  func controlReturning() {
+  @Test("a pause control comes back from leaves the keyboard over the picture, and the caret followed no longer for it")
+  func pauseKeepsTheKeyboard() {
     let clock = ManualClock()
     let (pane, _) = pane(clock: clock)
     pane.input.typing = true
     clock.advance(by: .seconds(60))
-    var paused = ViewerChromeState.studio(.controlling)
-    paused.mode = .watching
-    paused.canControl = false
-    paused.controlReturns = true
-    pane.input.draw(paused)
-    #expect(!pane.keyboardUp)
+    pane.input.draw(.studio(.controlling) { .reconnecting($0) })
+    #expect(pane.keyboardUp)
     pane.input.show(.controlling)
     #expect(pane.keyboardUp)
     #expect(!pane.caretFollow.follows(at: pane.input.elapsed()))
+  }
+
+  @Test("Watch taken while the picture is paused puts the keyboard away, and a line waiting says it may go elsewhere")
+  func watchTakenInAPause() {
+    let (pane, _) = pane()
+    pane.input.typing = true
+    pane.input.dictating(true)
+    pane.input.type("hello")
+    pane.input.draw(.studio(.controlling) { .reconnecting($0) })
+    #expect(!pane.input.hold.moved)
+    pane.input.draw(.studio(.watching) { .reconnecting($0) })
+    #expect(!pane.input.typing)
+    #expect(!pane.keyboardUp)
+    #expect(pane.input.hold.moved)
+    pane.input.type(" there")
+    #expect(pane.input.typed.waiting == "hello")
   }
 
   @Test("the view moved by hand pauses the caret on that display and visit alone")

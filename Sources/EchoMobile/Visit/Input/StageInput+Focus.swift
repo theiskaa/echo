@@ -22,11 +22,15 @@ extension StageInput {
   func fieldHeard(_ focus: Focus) {
     defer { focusTurn = focus.turn }
     let turned = focusTurn.map { $0 != focus.turn } ?? false
+    if turned {
+      hold.aheadMoves()
+    }
     if turned || focus.field == .unknown || focus.field == .notText {
       forgetTail()
       typedMayMove()
     }
     if focus.field != .unknown {
+      hold.fieldHeard(secret: focus.field == .secret)
       secret = focus.field == .secret
     }
   }
@@ -34,18 +38,26 @@ extension StageInput {
   /// A new session began, whose turns count from the start again: where the waiting text goes is no longer known.
   func focusStartsOver() {
     focusTurn = nil
+    hold.aheadMoves()
     typedMayMove()
   }
 
   // Tells the visit whether the stage wants the Mac's focus, as that changes: for the on-screen keyboard to follow the
   // Mac's text fields, for a zoomed view to follow the caret, or, while typing here at all, as with a hardware keyboard
-  // writing a line, to know a password field, where nothing may wait in sight.
+  // writing a line, to know a password field, where nothing may wait in sight. The Mac knows only from then on whether
+  // its focus moves, so typing a pause finds on its way since before may go elsewhere. A pause control comes back from
+  // leaves it as it was: wanted anew, the Mac's first report only says where things stand, not that the focus moved
+  // meanwhile.
   func askForFocus() {
+    guard controlling || !controlReturns else {
+      return
+    }
     let wanted = followsFields || followsCaret || (controlling && takesKeys && typing)
     guard wanted != focusWanted else {
       return
     }
     focusWanted = wanted
+    hold.mayMove(at: elapsed())
     events.focusWanted(wanted)
   }
 }

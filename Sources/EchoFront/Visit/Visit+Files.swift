@@ -73,6 +73,7 @@ extension Visit {
         fetches.letGo(since: count, asked: asked)
       },
       aim: { [weak self] message in self?.aim(message) },
+      typesLate: { [weak self] in self?.state.watched?.typesLate ?? false },
       send: { [weak self] message in
         guard let self, self.state.sends(input: made) else {
           return

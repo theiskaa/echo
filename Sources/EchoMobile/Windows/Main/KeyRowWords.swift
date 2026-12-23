@@ -155,9 +155,14 @@ nonisolated enum KeyRowWords {
   static func mayNotHaveReached(_ name: String) -> String {
     String(
       localized: "May not have reached \(name)",
-      comment: "Typing strip: over the lines sent just before the picture paused; the name is the Mac's"
+      comment: "Typing strip: over lines sent just before a pause or typed over it; the name is the Mac's"
     )
   }
+
+  static let notSentYet = String(
+    localized: "Not sent yet",
+    comment: "Typing strip: over what is typed while the picture is paused, which goes by itself once it is back"
+  )
 
   static let returnAskedFor = String(
     localized: "Return was asked for too.",

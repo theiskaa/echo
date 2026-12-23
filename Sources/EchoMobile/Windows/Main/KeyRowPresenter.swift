@@ -58,12 +58,13 @@ nonisolated enum KeyRowPresenter {
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
   /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
-  /// reach, apart, to edit again or discard. Its two circles are
-  /// Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
-  /// they send only while input goes to the Mac. While the Mac's field is a password field, all of it is hidden and
-  /// nothing sends. Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is
-  /// written; a line written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is
-  /// Live and the row shows only for what waits or what it says.
+  /// reach, apart, to edit again or discard, as does what was typed over a paused picture, to discard. Its two circles
+  /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
+  /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
+  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed.
+  /// Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is written; a line
+  /// written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no
+  /// field, and the row shows only for what waits.
   ///
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
@@ -72,8 +73,8 @@ nonisolated enum KeyRowPresenter {
   ///   - offersLine: Whether Line Typing is on, so Live · Line shows over the keyboard.
   /// - Returns: The row; nil while it doesn't show.
   static func strip(_ typed: TypingShown, mac: String, sending: Bool, offersLine: Bool) -> TypingStripState? {
-    let offers = typed.keyboardUp && (offersLine || typed.line)
-    guard typed.shows else {
+    let offers = typed.keyboardUp && !typed.secret && (offersLine || typed.line)
+    guard typed.holds || offers else {
       return nil
     }
     let moved = typed.note == .moved
@@ -97,9 +98,6 @@ nonisolated enum KeyRowPresenter {
       case (.moved, nil): KeyRowWords.typedMoved(mac)
       case (nil, nil): nil
       }
-    guard offers || typed.drafts || !typed.attempts.isEmpty || note != nil else {
-      return nil
-    }
     let line = typed.line && typed.keyboardUp
     let modes = TypingStripModes(
       label: KeyRowWords.typingMode,
@@ -117,6 +115,7 @@ nonisolated enum KeyRowPresenter {
       sendAndReturn: sendAndReturn,
       canSend: typed.sends && sending,
       attempts: kept(typed.attempts, mac: mac),
+      ahead: ahead(typed.ahead),
       bringsBack: KeyRowWords.bringsBack,
       discard: KeyRowWords.discard,
       modes: offers ? modes : nil,
@@ -141,6 +140,11 @@ nonisolated enum KeyRowPresenter {
         )
       }
     }
+  }
+
+  // What was typed over a picture paused for long, said to be unsent; nil for nothing.
+  private static func ahead(_ text: String) -> TypingStripAttempt? {
+    text.isEmpty ? nil : TypingStripAttempt(id: .zero, text: shown(text), heading: KeyRowWords.notSentYet)
   }
 
   // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.

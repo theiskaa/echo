@@ -40,6 +40,10 @@ extension StageInput {
     } else if first {
       braked = false
     }
+    // Over a paused picture the trackpad takes no finger, so whether it would have clicked isn't known.
+    if roomIsTrackpad, !controlling {
+      hold.aheadMoves()
+    }
     measure { $0.landed(stroke, at: time) }
     touch.landed(at: time)
     keys.stageTouched()

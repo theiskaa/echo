@@ -83,7 +83,9 @@ struct KeyRowPresenterTests {
 
   @Test("while paused what is typed waits and Send waits, with the note that says so")
   func notes() {
-    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", sending: true, offersLine: true)
+    var typed = shown("hi", note: .paused)
+    typed.paused = true
+    let paused = KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)
     #expect(paused?.note == "The picture is paused. What you type waits here.")
     #expect(paused?.canSend == false)
   }
@@ -122,6 +124,16 @@ struct KeyRowPresenterTests {
     typed.attempts = [.init(text: "my notes", returned: false)]
     typed.secret = true
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)?.attempts.isEmpty == true)
+  }
+
+  @Test("what is typed in Live over a paused picture is said to be unsent, apart from any field, a Return shown as ↵")
+  func aheadShowsApart() throws {
+    var typed = shown("")
+    typed.keyboardUp = true
+    typed.ahead = "git push\n"
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: false, offersLine: false))
+    #expect(strip.ahead == TypingStripAttempt(id: 0, text: "git push↵", heading: "Not sent yet"))
+    #expect(!strip.showsRow)
   }
 
   @Test("an input method's composition alone shows the strip, with nothing to send")
@@ -261,14 +273,16 @@ struct KeyRowPresenterTests {
     #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)).caret == 5)
   }
 
-  @Test("a password field hides the field and the switch, leaving its note")
-  func passwordFieldLeavesTheNote() throws {
-    var typed = shown("")
+  @Test("a password field hides what waits, which its note says, and with nothing waiting the strip goes")
+  func passwordFieldHidesWhatWaits() throws {
+    var typed = shown("my notes")
     typed.secret = true
     typed.keyboardUp = true
     let hidden = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(!hidden.showsRow)
-    #expect(hidden.note != nil)
+    #expect(hidden.note == KeyRowWords.typedHidden("Studio"))
+    typed.waiting = ""
+    typed.line = true
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true) == nil)
   }
-
 }
