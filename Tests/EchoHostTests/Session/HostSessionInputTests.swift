@@ -25,14 +25,14 @@ struct HostSessionInputTests {
       after: { for await _ in letGo {} }
     )
     // The lane is read in order: once the acknowledgement behind it is in, the key before it was judged.
-    try await viewer.input.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
+    try await viewer.input.send(SessionFixture.fresh(try #require(Key(code: 1, down: true, modifiers: []))))
     try await viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
     await eventually { screen.acknowledged.withLock { $0 } == 1 }
     #expect(hands.posted.withLock { $0 }.isEmpty)
     lettingGo.finish()
     var acknowledged = 1
     while hands.posted.withLock({ $0 }).isEmpty, acknowledged < 1_000 {
-      try await viewer.input.send(.key(try #require(Key(code: 2, down: true, modifiers: []))))
+      try await viewer.input.send(SessionFixture.fresh(try #require(Key(code: 2, down: true, modifiers: []))))
       try await viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
       acknowledged += 1
       await eventually { screen.acknowledged.withLock { $0 } == acknowledged }

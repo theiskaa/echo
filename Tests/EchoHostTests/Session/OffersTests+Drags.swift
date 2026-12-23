@@ -23,9 +23,11 @@ extension OffersTests {
       }
     }
     let before = posted()
-    try await viewer.input.send(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
+    let click = try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))
+    try await viewer.input.send(SessionFixture.fresh(.click(click)))
     if moving {
-      try await viewer.input.send(.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left]))))
+      let move = try #require(Pointer(x: 2, y: 2, buttons: [.left]))
+      try await viewer.input.send(SessionFixture.fresh(.pointer(move)))
     }
     await eventually { posted() == before + (moving ? 2 : 1) }
   }
