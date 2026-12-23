@@ -35,14 +35,15 @@ final class PicturePlacingTests {
   }
 
   // A pane showing `display` at Fit, its window not yet left out of the picture this Mac shares.
-  private func pane() -> (PicturePane, leaveOut: () -> Void) {
+  private func pane(in window: NSWindow? = nil) -> (PicturePane, leaveOut: () -> Void) {
+    let window = window ?? self.window
     let running = hidden.watch {}
     hidden.left(out: [], by: running)
     var events = PaneEvents.none
     events.resized = { [weak self] in self?.told.append($0) }
     events.noPicture = { [weak self] in self?.noPictures += 1 }
     var shown = PaneWindow.none
-    shown.window = { [window] in window }
+    shown.window = { window }
     let pane = PicturePane(
       preferences: Preferences(PreferenceStore.inMemory()),
       leftOut: hidden,
@@ -208,6 +209,76 @@ final class PicturePlacingTests {
     await eventually { pane.placing.isLeftOut }
     #expect(pane.placing.stills.shows)
     #expect(pane.metalLayer.opacity == .zero)
+  }
+
+  @Test(
+    "while a viewer controls this Mac, another Mac's picture is covered until this Mac's own person is at its window"
+  )
+  func coveredFromViewer() async throws {
+    let window = KeyWindow()
+    let (pane, _) = pane(in: window)
+    defer { pane.end() }
+    let stills = pane.placing.stills
+    let person = pane.input.person
+    pane.placing.leftOut()
+    stills.stand(try PicturePane.sample(), region: nil, qp: 22, over: pane.metalLayer) { _ in .zero }
+    #expect(stills.shows)
+    person.viewed(by: HostState.usingKey)
+    #expect(!stills.shows)
+    stills.firstDrawn(in: pane.metalLayer, fades: false)
+    #expect(pane.metalLayer.opacity == .zero)
+    person.came(try .byPerson(.mouse(.leftMouseDown, at: .zero, in: window)))
+    #expect(pane.metalLayer.opacity == 1)
+    window.key = false
+    pane.route()
+    // The turn's end, which the person's leaving waits for.
+    await Task {}.value
+    #expect(pane.metalLayer.opacity == .zero)
+    person.viewed(by: nil)
+    #expect(pane.metalLayer.opacity == 1)
+  }
+
+  @Test("a picture covered as it fades in shows fully once it is uncovered, though its fade was cut short")
+  func coveredMidFade() throws {
+    let window = KeyWindow()
+    let (pane, _) = pane(in: window)
+    defer { pane.end() }
+    pane.placing.leftOut()
+    pane.placing.stills.stand(nil, region: nil, qp: .zero, over: pane.metalLayer) { _ in .zero }
+    pane.placing.stills.firstDrawn(in: pane.metalLayer, fades: true)
+    pane.input.person.viewed(by: HostState.usingKey)
+    #expect(pane.metalLayer.opacity == .zero)
+    pane.input.person.viewed(by: nil)
+    #expect(pane.metalLayer.opacity == 1)
+  }
+
+  @Test("a picture covered from a viewer says so where it stood, but not to the person who sends it into the Dock")
+  func coverSaysWhy() throws {
+    let window = KeyWindow()
+    let (pane, _) = pane(in: window)
+    defer { pane.end() }
+    pane.thisMac = { "Studio" }
+    pane.apply(PreviewStates.controlling)
+    let person = pane.input.person
+    person.viewed(by: HostState.usingKey)
+    #expect(pane.drawn?.chrome.note == GuardNoteWords.hidden("Studio"))
+    person.came(try .byPerson(.mouse(.leftMouseDown, at: .zero, in: window)))
+    #expect(pane.drawn?.chrome == PreviewStates.controlling)
+    pane.isDrawnByMacOS = true
+    #expect(pane.placing.isCovered)
+    #expect(pane.drawn?.chrome == PreviewStates.controlling)
+  }
+
+  @Test("with no picture to cover, a visit says nothing of one, as while it connects")
+  func nothingToCover() {
+    let (pane, _) = pane(in: KeyWindow())
+    defer { pane.end() }
+    var connecting = PreviewStates.controlling
+    connecting.hasPicture = false
+    pane.input.person.viewed(by: HostState.usingKey)
+    pane.apply(connecting)
+    #expect(pane.placing.isCovered)
+    #expect(pane.drawn?.chrome == connecting)
   }
 
   @Test("another display hides the layer, holding the one before's picture, until the new display's first picture")

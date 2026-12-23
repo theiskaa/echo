@@ -17,6 +17,9 @@ final class PersonWatch: NSObject {
   private(set) var rule = ThirdMacRule()
   /// Told as whether input may go on to the Mac shown changed.
   var changed: () -> Void = {}
+  /// Told as the person came to the window or left it, and as a viewer came or went, which whether the picture may
+  /// show hangs on.
+  var moved: () -> Void = {}
   /// Whether this Mac is locked, asleep or switched to another user: the window has nobody then, though it stays key.
   var isAway: () -> Bool = { false }
   /// Whether the window is on its way into full screen or out of it: macOS moves it to another Space and may take its
@@ -108,6 +111,9 @@ final class PersonWatch: NSObject {
     step(&rule)
     if rule.mayControl != before.mayControl {
       changed()
+    }
+    if rule.hasPerson != before.hasPerson || rule.isViewed != before.isViewed {
+      moved()
     }
     settle()
   }

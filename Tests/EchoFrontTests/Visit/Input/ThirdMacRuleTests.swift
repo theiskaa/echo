@@ -92,6 +92,17 @@ struct ThirdMacRuleTests {
     #expect(rule.mayControl)
   }
 
+  @Test("with a viewer controlling the device, the picture shows only to its person, and not where the system draws it")
+  func pictureCovered() {
+    var rule = takenByViewer()
+    #expect(!rule.mayShow(drawnBySystem: false))
+    rule.acted(atWindow: true, at: .zero)
+    #expect(rule.mayShow(drawnBySystem: false))
+    #expect(!rule.mayShow(drawnBySystem: true))
+    rule.viewer(controls: false) { false }
+    #expect(rule.mayShow(drawnBySystem: true))
+  }
+
   @Test("as a viewer comes nobody is at the window until they do something there, but for one holding the mouse button")
   func viewerComes() {
     for (touched, held) in [(true, true), (true, false), (false, true), (false, false)] {

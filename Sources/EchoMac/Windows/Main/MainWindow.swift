@@ -232,6 +232,14 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     controller.keyChanged(isKey: false)
   }
 
+  func windowWillMiniaturize(_ notification: Notification) {
+    pane.isDrawnByMacOS = true
+  }
+
+  func windowDidDeminiaturize(_ notification: Notification) {
+    pane.isDrawnByMacOS = false
+  }
+
   // Closing during a visit ends it without asking, its let go first. The window is taken off the screen before the
   // visit ends, so it is back in the picture this Mac shares only once nothing of the other Mac's screen is in it.
   func windowWillClose(_ notification: Notification) {

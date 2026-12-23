@@ -9,12 +9,14 @@ import QuartzCore
 /// whole display lies under the layer, soft, while the other Mac sends only a part, so a quick scroll or zoom past the
 /// sharp part shows it rather than an empty edge (``StillCover``). Neither is ever written anywhere, and both go with
 /// their display and the visit. Like the layer, neither shows until the window is left out of the picture this Mac
-/// shares, as both hold the other Mac's pixels.
+/// shares, nor while the picture is covered from a viewer controlling this Mac, as both hold the other Mac's pixels.
 final class PictureStills {
   /// What covers the picture now.
   private(set) var cover = StillCover<CGImage>()
-  /// Whether the window is left out of the picture this Mac shares, so the layer and the stills may show.
-  private(set) var mayShow = false
+  /// Whether the window is left out of the picture this Mac shares.
+  private(set) var isLeftOut = false
+  /// Whether the picture is covered from a viewer controlling this Mac.
+  private(set) var isCovered = false
   // The part shown before the new generation, over that part.
   private let before = CALayer()
   // The last picture of the whole display.
@@ -134,20 +136,28 @@ final class PictureStills {
   }
 
   /// The window is left out of the picture this Mac shares, or a visit begins or ends and it waits to be: the layer
-  /// and the stills that stand show from now, the layer only once no first picture is awaited, or hide.
+  /// and the stills that stand show from now, unless covered, the layer only once no first picture is awaited, or hide.
   ///
   /// - Parameters:
-  ///   - shows: Whether they may show.
+  ///   - leftOut: Whether it is left out.
   ///   - picture: The layer the pictures are drawn in.
-  func leftOut(_ shows: Bool, over picture: CALayer) {
-    mayShow = shows
-    Self.atOnce {
-      show()
-      if !shows || cover.live == .shown {
-        picture.removeAnimation(forKey: Self.fadeIn)
-        picture.opacity = shows ? 1 : .zero
-      }
+  func leftOut(_ leftOut: Bool, over picture: CALayer) {
+    isLeftOut = leftOut
+    showOrHide(picture)
+  }
+
+  /// Covers the picture from a viewer controlling this Mac, or shows it again: the layer and the stills hide, and come
+  /// back as they would stand by then.
+  ///
+  /// - Parameters:
+  ///   - covered: Whether it is covered.
+  ///   - picture: The layer the pictures are drawn in.
+  func covered(_ covered: Bool, over picture: CALayer) {
+    guard covered != isCovered else {
+      return
     }
+    isCovered = covered
+    showOrHide(picture)
   }
 
   /// Lets go of both stills, as another display shows, and hides the layer, which holds a picture of the display
@@ -178,6 +188,23 @@ final class PictureStills {
   /// Whether a still shows now: the part before, or the whole picture.
   var shows: Bool {
     !before.isHidden || !whole.isHidden
+  }
+
+  // Whether the layer and the stills may show.
+  private var mayShow: Bool {
+    isLeftOut && !isCovered
+  }
+
+  // The layer and the stills that stand show, the layer only once no first picture is awaited, or hide. A fade in is
+  // cut short: covered, the layer comes back without it.
+  private func showOrHide(_ picture: CALayer) {
+    Self.atOnce {
+      show()
+      if !mayShow || cover.live != .hidden {
+        picture.removeAnimation(forKey: Self.fadeIn)
+        picture.opacity = mayShow ? 1 : .zero
+      }
+    }
   }
 
   // Each still holds what covers the picture now, and shows while it does and may.

@@ -1,6 +1,7 @@
 import AppKit
 import EchoFront
 import EchoFrontTestSupport
+import EchoHost
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
@@ -57,6 +58,28 @@ struct MainWindowTests {
         #expect(!main.pane.input.person.isOnItsWay)
       }
     }
+  }
+
+  @Test("macOS draws the window itself from minimising to its return, or to its close in the Dock")
+  func drawnByMacOS() {
+    let main = MainController.bare(preferences)
+    let window = window(over: main)
+    let told = Notification(name: NSWindow.willMiniaturizeNotification, object: window)
+    for ends in [window.windowDidDeminiaturize, { _ in window.endAnyScreenChange() }] {
+      window.windowWillMiniaturize(told)
+      #expect(main.pane.isDrawnByMacOS)
+      ends(told)
+      #expect(!main.pane.isDrawnByMacOS)
+    }
+  }
+
+  @Test("the window goes into full screen by itself only while a device sees this Mac, even one that may just watch")
+  func ownWayIn() async {
+    let main = MainController.bare(preferences)
+    let window = window(over: main)
+    #expect(window.customWindowsToEnterFullScreen(for: window) == nil)
+    await main.echo.heard(.using(controls: false))
+    #expect(window.customWindowsToEnterFullScreen(for: window) == [window])
   }
 
   // The window over `main`, with no update to look for and Reduce Motion off.
