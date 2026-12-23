@@ -13,26 +13,49 @@
       shared.isSharing = true
       var stopped = shared
       stopped.isSharing = false
-      let hosting = NSHostingView(rootView: PanelView(state: shared, opening: 1) { _ in })
-      let size = CGSize(width: PanelLayout.width, height: 600)
-      // Never shown: SwiftUI and AppKit still move what they draw in it.
-      let window = NSWindow(
-        contentRect: NSRect(origin: .zero, size: size),
-        styleMask: [.borderless],
-        backing: .buffered,
-        defer: false
-      )
-      window.isReleasedWhenClosed = false
-      window.contentView = hosting
+      let hosting = NSHostingView(rootView: PanelView(state: shared, opening: 1, isOpen: true) { _ in })
+      let window = window(of: hosting)
       _ = frames(of: hosting, for: 0.4)
       // The next opening, as the menu bar draws and measures it before it shows.
-      hosting.rootView = PanelView(state: stopped, opening: 2) { _ in }
+      hosting.rootView = PanelView(state: stopped, opening: 2, isOpen: true) { _ in }
       _ = hosting.fittingSize
       let drawn = frames(of: hosting, for: 0.35)
       #expect(drawn.count >= 2)
       let last = drawn.last
       #expect(drawn.allSatisfy { $0 == last })
       window.close()
+    }
+
+    @Test(
+      "a panel put away while a look is under way holds its mark still, where an open one's swaps",
+      .enabled(if: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    )
+    func puttingAwayStopsTheMark() {
+      let state = PreviewStates.panelLooking
+      let hosting = NSHostingView(rootView: PanelView(state: state, opening: 1, isOpen: true) { _ in })
+      let window = window(of: hosting)
+      // Longer than the mark rests at each end, so one that swaps is seen to.
+      let seconds = Motion.markHold * 1.5
+      #expect(Set(frames(of: hosting, for: seconds)).count > 1)
+      hosting.rootView = PanelView(state: state, opening: 1, isOpen: false) { _ in }
+      _ = hosting.fittingSize
+      let drawn = frames(of: hosting, for: seconds)
+      #expect(drawn.count > 1)
+      #expect(Set(drawn).count == 1)
+      window.close()
+    }
+
+    // Never shown: SwiftUI and AppKit still move what they draw in it.
+    private func window(of view: NSView) -> NSWindow {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: PanelLayout.width, height: 600),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+      )
+      window.isReleasedWhenClosed = false
+      window.contentView = view
+      return window
     }
 
     // The view's pixels every few milliseconds for `seconds`.

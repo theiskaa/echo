@@ -32,7 +32,7 @@ final class MenuBarController: NSObject {
   init(echo: EchoController, router: PanelRouter) {
     self.echo = echo
     self.router = router
-    hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0) { _ in })
+    hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0, isOpen: false) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
     super.init()
@@ -174,8 +174,10 @@ final class MenuBarController: NSObject {
 
   // The closed panel stays on the screen unseen, taking no clicks, so an opening only shows it. Liquid Glass plays its
   // appearing spring each time its window comes on screen: the card grew in, overshot a pixel and settled back as
-  // every opening's first quarter second. Here it plays unseen, as Echo starts and after each closing.
+  // every opening's first quarter second. Here it plays unseen, as Echo starts and after each closing. The mark of a
+  // look still under way then holds still: swapping on unseen, it took 8.7% of a core until the next opening.
   private func putAway() {
+    draw(echo.panel)
     if panel.frame.isEmpty {
       // A size, so the glass draws now: one coming in at its first opening would still play its spring then.
       panel.setCard(NSRect(origin: .zero, size: hosting.fittingSize), display: false)
@@ -230,7 +232,7 @@ final class MenuBarController: NSObject {
   }
 
   private func draw(_ state: PanelState) {
-    hosting.rootView = PanelView(state: state, opening: openings) { [weak self] in self?.handle($0) }
+    hosting.rootView = PanelView(state: state, opening: openings, isOpen: isOpen) { [weak self] in self?.handle($0) }
   }
 
   // The card's height follows its rows in step with them, its top kept under the glyph.
