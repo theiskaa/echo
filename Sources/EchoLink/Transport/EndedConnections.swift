@@ -14,7 +14,7 @@
 /// ``most`` it stops taking new ones and says so: a crowd of connections then ends in a stop the person sees, which
 /// opening Echo again clears, not in the Mac running out of memory. What a viewer keeps of its own links is not
 /// weighed, but for ``draining`` while a read it gave up on ends, as only its person makes it: some 65 KB a visit and
-/// 18 KB a look (macOS 26.2, 962 visits and 1,650 looks over loopback).
+/// 31 KB a look (macOS 26.2, 976 visits and 1,884 looks over loopback).
 package enum EndedConnections {
   // Measured on loopback (27, with keeping forced on, both sides in one process, after the dialing side let go and
   // Network's own caches lapsed): a kept connection with nothing on it costs 15 KB; a stream read to its end costs
