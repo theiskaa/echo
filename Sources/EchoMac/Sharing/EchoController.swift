@@ -33,7 +33,7 @@ final class EchoController {
   }
   /// Whether the last read of the paired Macs could say which they are; nil until the first, moments into a launch.
   var macsKnown: Bool?
-  /// What went wrong last, until the person acts again.
+  /// What went wrong last, until the person acts again or, where the service said it, the service is over it.
   private(set) var failure: Problem?
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until
   /// Echo quits, as what it keeps is never let go, so this stays once sharing has stopped for it.
@@ -353,8 +353,8 @@ final class EchoController {
   }
 
   // What the service says now: a Mac that begins to ask starts the prompt's choices afresh, and its moment; a Mac
-  // that begins to use this one starts its own; this Mac filling stays said; and the paired Macs are read again.
-  // Internal, so tests can say it.
+  // that begins to use this one starts its own; what went wrong there is said until the service is over it; this Mac
+  // filling stays said; and the paired Macs are read again. Internal, so tests can say it.
   func heard(_ state: HostState) async {
     if state.request != host.request {
       prompt = PromptChoice(control: preferences.newMacsControl)
@@ -363,10 +363,13 @@ final class EchoController {
     if state.viewerKey != host.viewerKey {
       personSince = state.viewer == nil ? nil : now()
     }
+    let said = host.problem
     host = state
     isFull = isFull || state.isFull
     if let problem = state.problem {
       failure = .link(problem)
+    } else if let said, failure == .link(said) {
+      failure = nil
     }
     await refreshMacs()
   }
