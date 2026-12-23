@@ -5,7 +5,7 @@ All notable changes to **Echo** are documented here. The format follows [Keep a 
 ## Mac [Unreleased]
 
 - **Open a Mac from the list**: double-click a Mac in the sidebar or press **Return** to open it, and move through the list with the arrow keys. **Open** is now in the same place on every Mac's page. An offline Mac's page says what to check on it, and **Look Again** tries to find it.
-- **Pairing where you expect it**: the **+** beside **Your Macs** never moves, and Macs nearby that you haven't paired have their own list, each with **Pair**. On a new Mac, Echo's window starts with adding your other Mac. When you pair an iPhone or iPad, the sheet's blue button is always the next thing to do.
+- **Pairing where you expect it**: the **+** beside **Your Macs** never moves, and Macs nearby that you haven't paired have their own list, each with **Pair**. On a new Mac, Echo's window starts with adding your other Mac. When the code for an iPhone or iPad stops, or sharing is off, the sheet says so and has one blue button for what to do next.
 - **What sharing needs, and the button that fixes it**: when a permission is off, the sidebar says which one, what your other devices can't do without it, and has **Allow…** to turn it on. **Setup** puts what's left to allow first, and the steps beside System Settings say what each permission is for.
 - **A shorter question when a device asks to open this Mac**: the switches that let it hear or unlock this Mac say what that allows once you turn them on. Pressing **Return** no longer lets the device in, so you can't allow one by accident while you type.
 - **Cancel stays put while you connect**: it's in the window's top right corner from the first moment until the other Mac lets you in.
