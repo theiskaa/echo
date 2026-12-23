@@ -84,6 +84,8 @@ struct LastMacCard<Actions: View>: View {
         fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize
       )
     )
+    // The card moves it as one: its new words would come in where it ends up, outside it until it is there.
+    .geometryGroup()
   }
 
   // The button's words with their symbol; where text is at an accessibility size and the card is too narrow for both,
