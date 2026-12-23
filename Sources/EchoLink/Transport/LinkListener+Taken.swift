@@ -53,7 +53,7 @@ extension LinkListener {
       self.pause = pause
       self.now = now
       self.health = health
-      receiving = kept.forGood ? ShieldedReceive(kept: kept) { try await Self.dropChunk(from: $0) } : .plain
+      receiving = ShieldedReceive(keptBy: kept)
       sides = SideArrivals(keptBy: kept) { Self.grantStreams($0, on: connection, unless: ending) }
     }
 
@@ -153,7 +153,6 @@ extension LinkListener {
             datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
             ending: ending,
             arrivals: sides,
-            kept: kept,
             cleared: visit.letIn,
             health: health,
             tally: tally
@@ -197,7 +196,7 @@ extension LinkListener {
         return
       }
       await Self.readToEnd(within: left, pause: pause) { [receiving] in
-        try await receiving.receive(on: stream) { try await Self.dropChunk(from: $0) }
+        try await receiving.receive(on: stream) { try await ShieldedReceive.dropChunk(from: $0) }
       }
     }
 
@@ -216,13 +215,6 @@ extension LinkListener {
       }
     }
 
-    // Reads what came on a stream and drops it, saying whether the stream ended.
-    private static func dropChunk(from stream: QUIC.Stream<QUICStream>) async throws -> Bool {
-      try await stream.receive(atMost: unreadChunk)
-        .metadata
-        .endOfStream
-    }
-
     // Lets the viewer open `more` streams. Network grants a new one only as an earlier one is let go, which this side
     // never does where it keeps them, so there it raises the limit itself, in turn with every other grant on the
     // connection (`SideArrivals`); with the connection ended there is nothing to grant.
@@ -239,8 +231,6 @@ extension LinkListener {
     /// ends, as an unknown lane's or a probe's does, ends a round trip after its last byte, which on a network Echo
     /// crosses takes well under that; one still sending after it is read on to its end by the read the handler left.
     static let unreadLimit = Duration.seconds(1)
-    // What one read takes at most, dropped as it comes.
-    private static let unreadChunk = 65_536
 
     /// What `work` gives back, or nil once `limit` is up or it fails.
     ///

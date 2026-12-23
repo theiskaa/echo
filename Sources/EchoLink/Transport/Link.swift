@@ -1,7 +1,8 @@
 import EchoWire
 
 /// One connection between the two Macs: who is on the other end, its three lanes, its datagrams, and the side streams
-/// of the file lane, which the viewer opens, one per transfer. The connection lasts as long as its lanes are kept.
+/// of the file lane, which the viewer opens, one per transfer. The connection lasts until the link is discarded or its
+/// last copy goes.
 public struct Link: Sendable {
   /// This Mac's key.
   public let local: KeyHash
@@ -23,17 +24,11 @@ public struct Link: Sendable {
   /// The address this side dialled that connected, as a viewer that raced several notes it; nil where it didn't say.
   public var dialledAt: String?
   let ending: Ending
-  // Opens a side stream, told what keeps it: this link's own keeping, never captured, so what it keeps of this link
-  // never keeps the keeping too.
-  private let opening: @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage>
+  private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>
   private let arrivals: SideArrivals
-  // What keeps this link, and the side streams it opens, once the other Mac ended them, by its rule.
-  private let kept: KeptParts
   /// Says the link no longer waits at the door: it was let in, or its request reached the person.
   let cleared: @Sendable () -> Void
-  // Stops the connection's own keep-alive pings, so a connection kept after its session lets itself time out.
-  private let quiet: @Sendable () -> Void
-  // Ends the connection at once as this Mac lets it go having ended it, where its last copy going doesn't.
+  // Ends the connection at once, where its last copy going doesn't.
   private let ends: @Sendable () -> Void
   private let readHealth: @Sendable () async -> LinkHealth?
 
@@ -47,16 +42,12 @@ public struct Link: Sendable {
   ///   - video: The video lane.
   ///   - datagrams: The connection's datagrams; none where the link carries none.
   ///   - ending: Fires when the connection ends.
-  ///   - opening: Opens a side stream of the file lane, on the viewer's side, told what keeps it: `kept`. Nothing opens
-  ///     one on the shared Mac's.
+  ///   - opening: Opens a side stream of the file lane, on the viewer's side. Nothing opens one on the shared Mac's.
   ///   - arrivals: The side streams the other Mac opens, on the shared Mac's side.
-  ///   - kept: What keeps the link, and the side streams it opens, once the other Mac ended them: named by every maker
-  ///     of a link, so none keeps by another rule than the one it was given.
   ///   - cleared: Called once the link is let in, or its request reaches the person: it no longer counts as
   ///     waiting at the door. Nothing for a link the viewer dialled.
-  ///   - quiet: Stops the connection's keep-alive pings. Nothing where there are none.
-  ///   - ends: Ends the connection as this Mac lets it go having ended it, whatever still reads it or not. Nothing
-  ///     where the connection ends as its last copy goes, as QUIC's does.
+  ///   - ends: Ends the connection as this Mac is done with it, whatever still holds or reads it. Nothing where the
+  ///     connection ends as its last copy goes.
   ///   - health: Reads what QUIC believes of the path. Nil where there is no QUIC.
   ///   - tally: Counts what the link carries. Nothing is counted where there is no QUIC.
   ///   - interface: The kind of the first interface of its path as it connected. None where there is no QUIC.
@@ -68,13 +59,9 @@ public struct Link: Sendable {
     video: LaneStream<Frame>,
     datagrams: Datagrams = .none,
     ending: Ending,
-    opening: @escaping @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage> = { _ in
-      throw .closed
-    },
+    opening: @escaping @Sendable () async throws(LinkError) -> SideStream<FileMessage> = { throw .closed },
     arrivals: SideArrivals = SideArrivals(),
-    kept: KeptParts,
     cleared: @escaping @Sendable () -> Void = {},
-    quiet: @escaping @Sendable () -> Void = {},
     ends: @escaping @Sendable () -> Void = {},
     health: @escaping @Sendable () async -> LinkHealth? = { nil },
     tally: LinkTally = LinkTally(),
@@ -89,9 +76,7 @@ public struct Link: Sendable {
     self.ending = ending
     self.opening = opening
     self.arrivals = arrivals
-    self.kept = kept
     self.cleared = cleared
-    self.quiet = quiet
     self.ends = ends
     readHealth = health
     self.tally = tally
@@ -114,7 +99,7 @@ public struct Link: Sendable {
   /// - Throws: ``LinkError/notOpened`` when it didn't open in time, ``LinkError/closed`` when the connection ended, and
   ///   on the shared Mac, which opens none.
   public func openFileStream() async throws(LinkError) -> SideStream<FileMessage> {
-    try await opening(kept)
+    try await opening()
   }
 
   /// The file lane's streams the other Mac opens from now on, for the session to take: the shared Mac's side only.
@@ -166,44 +151,11 @@ public struct Link: Sendable {
     await ending.wait()
   }
 
-  /// A link this Mac is done with, such as a standby it doesn't need, whichever Mac ended it: let go as ended here,
-  /// unless the other Mac has ended it, when it is kept.
+  /// This Mac is done with the link, as its session is over, whichever Mac ended it, or as it is a standby nothing
+  /// needs: its connection ends, at once or as the link's last copy goes, which tells the other Mac as soon as a packet
+  /// gets through.
   package func discard() {
-    letGo(endedHere: !hasEnded)
-  }
-
-  /// The session is over and this copy of the link is about to go. One this Mac ended itself goes as usual, and its
-  /// going ends the connection, though nothing reads it any more; one the other Mac ended (it said goodbye, quit,
-  /// crashed or dropped off the network) is kept and never let go where what keeps it keeps for good
-  /// (``EndedConnections``), with its pings stopped so the connection times out by itself.
-  ///
-  /// - Parameter endedHere: Whether this Mac ended the session, as the person disconnecting or quitting does.
-  /// - Returns: Whether it was kept.
-  @discardableResult
-  package func letGo(endedHere: Bool) -> Bool {
-    letGo(endedHere: endedHere, to: kept)
-  }
-
-  /// The same, keeping by `kept`'s rule.
-  ///
-  /// - Parameters:
-  ///   - endedHere: Whether this Mac ended the session.
-  ///   - kept: What keeps a link the other Mac ended.
-  /// - Returns: Whether it was kept.
-  func letGo(endedHere: Bool, to kept: KeptParts) -> Bool {
-    guard !endedHere else {
-      ends()
-      return false
-    }
-    quiet()
-    return kept.keep(parts)
-  }
-
-  // What keeping this link keeps: its lanes, its datagrams and what holds its connection, but not what keeps it, nor
-  // the side streams that arrive, which hold what keeps them and are kept as each arrives: a keeping that kept those
-  // would keep itself, and never go.
-  private var parts: any Sendable {
-    (control, input, video, datagrams, ending, opening, cleared, quiet, readHealth, tally)
+    ends()
   }
 }
 
@@ -266,9 +218,7 @@ public struct Link: Sendable {
         ending: ending,
         opening: opening,
         arrivals: arrivals,
-        kept: kept,
         cleared: cleared,
-        quiet: quiet,
         ends: ends,
         health: readHealth,
         tally: tally,

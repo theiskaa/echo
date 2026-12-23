@@ -25,28 +25,19 @@ struct SideHoldTests {
     #expect(grants.load(ordering: .relaxed) == 1)
   }
 
-  @Test("a side stream this Mac opened is let go while it and its connection are up, and kept for good otherwise")
+  @Test("a side stream this Mac opened is kept from the moment it opens, weighing nothing")
   func opened() {
-    let connected = Atomic(true)
     let keeping = KeptParts(most: .max, forGood: true)
-    weak var alive: Stream?
-    weak var ended: Stream?
+    weak var kept: Stream?
     do {
       let stream = Stream()
-      alive = stream
-      SideHold.opened(stream, keptBy: keeping) { _ in connected.load(ordering: .relaxed) }
-        .release()
-    }
-    #expect(alive == nil)
-    do {
-      let stream = Stream()
-      ended = stream
-      let hold = SideHold.opened(stream, keptBy: keeping) { _ in connected.load(ordering: .relaxed) }
-      connected.store(false, ordering: .relaxed)
+      kept = stream
+      let hold = SideHold.opened(stream, keptBy: keeping)
+      #expect(keeping.count == 1)
       hold.release()
     }
-    #expect(ended != nil)
-    #expect(keeping.count == 1)
+    #expect(kept != nil)
+    #expect(keeping.bytes == 0)
   }
 
   @Test("where nothing is kept, a side stream is let go as it is settled, however it ended and on either Mac")
@@ -64,7 +55,7 @@ struct SideHoldTests {
     do {
       let stream = Stream()
       opened = stream
-      SideHold.opened(stream, keptBy: letGo) { _ in false }
+      SideHold.opened(stream, keptBy: letGo)
         .release()
     }
     #expect(accepted == nil)
@@ -76,33 +67,25 @@ struct SideHoldTests {
   @Test("a side stream whose last copy goes without being ended is settled the same way, and its waiter hears it")
   func lastCopy() async {
     weak var gone: Stream?
-    let keeping = KeptParts(most: .max, forGood: true)
+    let settled = Atomic(0)
     let released: Ending
     do {
       let stream = Stream()
       gone = stream
-      let hold = SideHold.opened(stream, keptBy: keeping) { _ in true }
+      let hold = SideHold(stream) { _ in settled.add(1, ordering: .relaxed) }
       released = hold.released
     }
     await released.wait()
-    #expect(keeping.count == 0)
+    #expect(settled.load(ordering: .relaxed) == 1)
     #expect(gone == nil)
   }
 
-  @Test("a release while a send still runs waits for it, and the stream as the send ends decides")
+  @Test("a release while a send still runs waits for it to end before the stream is settled")
   func sendRunning() async {
-    let connected = Atomic(true)
-    weak var kept: Stream?
+    let settled = Atomic(0)
     let (lent, lend) = AsyncStream<Void>.makeStream()
     let (going, go) = AsyncStream<Void>.makeStream()
-    let hold: SideHold<Stream>
-    do {
-      let stream = Stream()
-      kept = stream
-      hold = SideHold.opened(stream, keptBy: KeptParts(most: .max, forGood: true)) { _ in
-        connected.load(ordering: .relaxed)
-      }
-    }
+    let hold = SideHold(Stream()) { _ in settled.add(1, ordering: .relaxed) }
     let sending = Task {
       await hold.lending { _ in
         lend.yield()
@@ -116,11 +99,11 @@ struct SideHoldTests {
     }
     hold.release()
     #expect(!hold.released.hasEnded)
-    connected.store(false, ordering: .relaxed)
+    #expect(settled.load(ordering: .relaxed) == 0)
     go.yield()
     await sending.value
     #expect(hold.released.hasEnded)
-    #expect(kept != nil)
+    #expect(settled.load(ordering: .relaxed) == 1)
     let after = await hold.lending { _ in true }
     #expect(after == nil)
   }

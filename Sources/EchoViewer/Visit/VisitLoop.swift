@@ -91,7 +91,7 @@ public struct VisitLoop {
     return nil
   }
 
-  // A standby a visit no longer goes on with is let go, unless the other Mac ended it.
+  // A standby a visit no longer goes on with is ended.
   private static func discard(standbyOf end: SessionEnd?) {
     if case .handedOver(let link, _) = end {
       link.discard()

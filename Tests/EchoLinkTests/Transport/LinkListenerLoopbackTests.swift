@@ -501,7 +501,9 @@
 
     // Keeping, then letting go too where this Mac's own rule does: letting go of what Network hands over traps below
     // macOS 27, so it isn't tried there.
-    private static let rules = EndedConnections.forGood ? [true] : [true, false]
+    static let rules = EndedConnections.forGood ? [true] : [true, false]
+    // A real connection's time is real, so what waits on one is bounded on the system's clock.
+    static let clock = ContinuousClock()
     // What keeps for good is never let go itself, as a test's own would be as it ends, letting go of all it kept.
     private static let held = Mutex<[KeptParts]>([])
     // Room for a few connections' parts.
@@ -516,9 +518,7 @@
         #expect(await dialled.datagrams.open())
         let sent = Mutex(0)
         let heard = Mutex<Set<UInt8>>([])
-        // A real connection's time is real: the wait for what it carries is bounded on the system's clock.
-        let clock = ContinuousClock()
-        let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+        let pause: @Sendable (Duration) async throws -> Void = { try await Self.clock.sleep(for: $0) }
         _ = try? await withDeadline(.seconds(5), failure: LinkError.closed, cancelled: .closed, pause: pause) {
           () async throws(LinkError) -> Void in
           for index in 0..<20 {
@@ -604,17 +604,17 @@
       return kept
     }
 
-    private static func kept(_ forGood: Bool) -> KeptParts {
+    static func kept(_ forGood: Bool) -> KeptParts {
       forGood ? keeping() : KeptParts(most: .max, forGood: false)
     }
 
-    // On the system's clock unless said: a real connection's time is real. Keeping as below macOS 27 unless said.
-    private static func listener(
+    // On the system's clock and keeping as below macOS 27, unless said.
+    static func listener(
       as host: Identity,
       on port: UInt16,
       keeping kept: KeptParts = Self.keeping(),
       pairing paired: Bool = false,
-      clock: some Clock<Duration> = ContinuousClock()
+      clock: some Clock<Duration> = Self.clock
     ) -> LinkListener {
       LinkListener(
         identity: host,
@@ -641,13 +641,15 @@
       return statistics.size_in_use
     }
 
-    private static func dial(
+    static func dial(
       _ address: String,
       port: UInt16,
       as viewer: Identity,
-      within limit: Duration = .seconds(10)
+      within limit: Duration = .seconds(10),
+      keeping kept: KeptParts = EndedConnections.kept
     ) async throws -> Link {
-      try await LinkDialer.dial(address, port: port, name: "host", identity: viewer, expecting: nil, within: limit)
+      let call = LinkDialer.Call(name: "host", identity: viewer, expecting: nil)
+      return try await LinkDialer.dial(address, port: port, call, within: limit, clock: clock, keptBy: kept)
     }
   }
 #endif

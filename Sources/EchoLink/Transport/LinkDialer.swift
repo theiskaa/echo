@@ -101,20 +101,22 @@ public enum LinkDialer {
     }
   #endif
 
-  // Where a dial goes: Echo's port, or in a debug build and a test another on this Mac, its link kept by `kept` once
-  // the other Mac ended it. `heard` is told why each try that made no link has no answer, for a look's report.
+  // Where a dial goes: Echo's port, or in a debug build and a test another on this Mac, the streams it opens kept by
+  // `kept`.
   static func dial(
     _ address: String,
     port: UInt16,
     _ call: Call,
     within limit: Duration,
     clock: some Clock<Duration>,
-    keptBy kept: KeptParts,
-    heard: @escaping @Sendable (ProbeAnswer) -> Void = { _ in }
+    keptBy kept: KeptParts
   ) async throws(LinkError) -> Link {
     let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: NWEndpoint.Port(integerLiteral: port))
     return try await trying(within: limit) { (limit: Duration) async throws(LinkError) -> Link in
-      try await attempt(endpoint, call, within: limit, clock: clock, keptBy: kept, heard)
+      try await attempt(endpoint, call, within: limit, clock: clock, keptBy: kept) {
+        (dialled: DialledConnection) async throws(LinkError) -> Link in
+        try await link(on: dialled, call, keptBy: kept) { try await clock.sleep(for: $0) }
+      }
     }
   }
 
@@ -156,10 +158,11 @@ public enum LinkDialer {
   // whole limit to give up anyway, so the second try costs nothing there.
   static let retriedFrom = Duration.seconds(4)
 
-  /// Whether the Mac at `address` is sharing now, and by which key: a handshake and its lanes, then nothing, so the
-  /// Mac never starts a session. Any key is taken unless one is expected: the probe decides nothing, and the key it
-  /// brings back tells one Mac apart under two addresses, two Macs of one name, and a paired Mac whose key changed. A
-  /// Mac is opened only by a dial that expects the key it was paired with. Its time is counted on the system's clock.
+  /// Whether the Mac at `address` is sharing now, and by which key: a handshake alone, so the Mac never starts a
+  /// session, and neither Mac has a stream to keep below macOS 27 (`EndedConnections`), however often one looks. Any
+  /// key is taken unless one is expected: the probe decides nothing, and the key it brings back tells one Mac apart
+  /// under two addresses, two Macs of one name, and a paired Mac whose key changed. A Mac is opened only by a dial that
+  /// expects the key it was paired with. Its time is counted on the system's clock.
   ///
   /// - Parameters:
   ///   - address: A host name or address.
@@ -186,19 +189,26 @@ public enum LinkDialer {
     clock: some Clock<Duration>
   ) async -> ProbeAnswer {
     let call = Call(name: address, identity: identity, expecting: expecting)
+    return await ask(address, port: LinkParameters.port, call, clock: clock, keptBy: EndedConnections.kept)
+  }
+
+  // Where a probe goes: Echo's port, or in a test another on this Mac.
+  static func ask(
+    _ address: String,
+    port: UInt16,
+    _ call: Call,
+    clock: some Clock<Duration>,
+    keptBy kept: KeptParts
+  ) async -> ProbeAnswer {
+    let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: NWEndpoint.Port(integerLiteral: port))
     let unanswered = Mutex(ProbeAnswer.noAnswer)
-    do {
-      let link = try await dial(
-        address,
-        port: LinkParameters.port,
-        call,
-        within: probeLimit,
-        clock: clock,
-        keptBy: EndedConnections.kept
-      ) { answer in
+    do throws(LinkError) {
+      let key = try await attempt(endpoint, call, within: probeLimit, clock: clock, keptBy: kept) { answer in
         unanswered.withLock { $0 = answer }
+      } reaching: { (dialled: DialledConnection) async throws(LinkError) -> KeyHash in
+        try await dialled.shake()
       }
-      return .sharing(link.peer)
+      return .sharing(key)
     } catch {
       return unanswered.withLock { $0 }
     }
@@ -233,22 +243,24 @@ public enum LinkDialer {
     return onTailnet && !interfaces.contains(.other)
   }
 
-  // Opens one lane, telling `note` the network's reason when it can't.
+  // Opens one lane, its stream kept by `kept` from the moment it opens, noting the network's reason when it can't.
   static func open<Message: LaneMessage>(
-    on connection: NetworkConnection<QUIC>,
-    counting tally: LinkTally,
-    noting note: @Sendable (NWError) -> Void
+    on dialled: DialledConnection,
+    keptBy kept: KeptParts,
+    receiving: ShieldedReceive<QUIC.Stream<QUICStream>>,
+    counting tally: LinkTally
   ) async throws(LinkError) -> LaneStream<Message> {
     let stream: QUIC.Stream<QUICStream>
     do {
-      stream = try await connection.openStream()
+      stream = try await dialled.connection.openStream()
     } catch {
       if let error = error as? NWError {
-        note(error)
+        dialled.note(error)
       }
       throw .closed
     }
+    kept.keep(stream)
     try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream, counting: tally)
-    return LaneStream(stream: stream, counting: tally, receiving: .plain)
+    return LaneStream(stream: stream, counting: tally, receiving: receiving)
   }
 }

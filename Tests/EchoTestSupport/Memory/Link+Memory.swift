@@ -11,7 +11,6 @@ extension Link {
   ///   - viewer: The viewer's key, which the shared Mac's end sees as its peer.
   ///   - host: The shared Mac's key, which the viewer's end sees as its peer.
   ///   - cleared: Called when the shared Mac's end is let in, or its request reaches the person.
-  ///   - quiet: Called when the viewer's end stops its pings, as a link kept after its session does.
   ///   - reads: Called with the longest body each control receive accepts, on either end.
   ///   - fate: What becomes of each datagram, by its number on the side that sends it.
   ///   - submitting: Waited for by each datagram's send just before its permission is read and the bytes go.
@@ -20,7 +19,6 @@ extension Link {
     viewer: KeyHash,
     host: KeyHash,
     cleared: @escaping @Sendable () -> Void = {},
-    quiet: @escaping @Sendable () -> Void = {},
     reads: @escaping @Sendable (Int) -> Void = { _ in },
     fate: @escaping @Sendable (Int) -> DatagramFate = { _ in .arrives },
     submitting: @escaping @Sendable () async -> Void = {}
@@ -29,7 +27,6 @@ extension Link {
       viewer: viewer,
       host: host,
       cleared: cleared,
-      quiet: quiet,
       reads: reads,
       fate: fate,
       submitting: submitting
@@ -37,10 +34,10 @@ extension Link {
     return (link.viewer, link.host, link.close)
   }
 
-  /// Both ends of a link in memory, as ``memoryPair(viewer:host:cleared:quiet:reads:)``, where each end's control
-  /// lane, and the shared Mac's input lane, read only the kinds they are given, as a build of another time did, and a
-  /// control message's bytes can be put toward either end as they are, as a later build might send a kind this one
-  /// doesn't read.
+  /// Both ends of a link in memory, as ``memoryPair(viewer:host:cleared:reads:fate:submitting:)``, where each end's
+  /// control lane, and the shared Mac's input lane, read only the kinds they are given, as a build of another time did,
+  /// and a control message's bytes can be put toward either end as they are, as a later build might send a kind this
+  /// one doesn't read.
   ///
   /// - Parameters:
   ///   - viewer: The viewer's key, which the shared Mac's end sees as its peer.
@@ -49,7 +46,6 @@ extension Link {
   ///   - hostReads: The control kinds the shared Mac's end reads; every kind when nil.
   ///   - hostInputReads: The input kinds the shared Mac's end reads; every kind when nil.
   ///   - cleared: Called when the shared Mac's end is let in, or its request reaches the person.
-  ///   - quiet: Called when the viewer's end stops its pings, as a link kept after its session does.
   ///   - reads: Called with the longest body each control receive accepts, on either end.
   ///   - fate: What becomes of each datagram, by its number on the side that sends it.
   ///   - submitting: Waited for by each datagram's send just before its permission is read and the bytes go.
@@ -62,7 +58,6 @@ extension Link {
     hostReads: Set<UInt8>? = nil,
     hostInputReads: Set<UInt8>? = nil,
     cleared: @escaping @Sendable () -> Void = {},
-    quiet: @escaping @Sendable () -> Void = {},
     reads: @escaping @Sendable (Int) -> Void = { _ in },
     fate: @escaping @Sendable (Int) -> DatagramFate = { _ in .arrives },
     submitting: @escaping @Sendable () async -> Void = {}
@@ -95,7 +90,7 @@ extension Link {
         close()
       }
     }
-    let opening: @Sendable (KeptParts) async throws(LinkError) -> SideStream<FileMessage> = { _ throws(LinkError) in
+    let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage> = { () throws(LinkError) in
       let (viewer, host) = try sides.withLock { (sides) throws(LinkError) in
         guard sides != nil else {
           throw .closed
@@ -119,8 +114,6 @@ extension Link {
         datagrams: datagrams.first,
         ending: ending,
         opening: opening,
-        kept: EndedConnections.kept,
-        quiet: quiet,
         ends: close
       ),
       Link(
@@ -132,7 +125,6 @@ extension Link {
         datagrams: datagrams.second,
         ending: ending,
         arrivals: arrivals,
-        kept: EndedConnections.kept,
         cleared: cleared,
         ends: close
       ),

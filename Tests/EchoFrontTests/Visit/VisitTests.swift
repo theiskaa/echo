@@ -428,8 +428,7 @@ struct VisitTests {
 
   @Test("They Don't Match cancels the dial before it answers no")
   func codesDifferCancels() async throws {
-    let quiets = Recorder<Int>()
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey, quiet: { quiets.record(1) })
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
     let front = try await RecordedFront.home(dials: [.success(link)])
     let visit = Visit(front: front.front, clock: clock)
@@ -441,7 +440,6 @@ struct VisitTests {
       try await mac.control.receive()
     }
     await settle()
-    #expect(quiets.all.isEmpty)
     #expect(visit.shown?.ended == true)
   }
 

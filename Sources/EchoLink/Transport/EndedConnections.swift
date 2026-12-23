@@ -1,16 +1,19 @@
 /// What is kept of connections and streams, never let go while Echo runs, below macOS 27 (``forGood``). On macOS 26.2
-/// a QUIC stream's last copy going cancels it, and the cancel reads the stream's own metadata, which traps once the
-/// stream itself is no longer connected, whatever its connection's state: when the other side ended its connection (it
-/// said goodbye, quit, crashed, dropped off the network or only probed: seen on 2026-12-03 on a viewer letting go of
-/// its link after the shared Mac quit, and on a shared Mac letting go of a probe's streams), and when it reset one
-/// stream of a live connection (a viewer leaving mid-drop, 2026-12-05). A viewer keeps a link the other Mac ended and
-/// lets go of one it ended itself, which has never trapped; a shared Mac can't tell any of this apart, so it keeps
-/// every stream it is given, lanes and side streams alike, and every connection it takes, as `LinkListener` says.
+/// a QUIC stream's last copy going cancels it, also once it was cancelled before, and the cancel reads the stream's own
+/// metadata, which stops the process once the stream itself is no longer connected, whatever its connection's state:
+/// when the other side ended its connection (it said goodbye, quit, crashed, dropped off the network or only probed:
+/// seen on 2026-12-03 on a viewer letting go of its link after the shared Mac quit, and on a shared Mac letting go of a
+/// probe's streams), when it reset one stream of a live connection (a viewer leaving mid-drop, 2026-12-05), and when
+/// this side cancelled the stream's last receive a moment before (a viewer that gave up a silent link, handed over to a
+/// standby and disconnected, three times on 2026-12-23). None of these can be told in time, so neither Mac ever lets go
+/// of a stream: each keeps every one from the moment it opens or arrives, lanes and side streams alike, and reads it so
+/// that no cancellation reaches Network (`ShieldedReceive`). The shared Mac keeps every connection it takes too, as
+/// `LinkListener` says, and a viewer ends the one it dialled by cancelling it (`DialledConnection`).
 ///
-/// So what the shared Mac keeps of the connections other Macs make is weighed, by what each part costs about, and past
+/// What the shared Mac keeps of the connections other Macs make is weighed, by what each part costs about, and past
 /// ``most`` it stops taking new ones and says so: a crowd of connections then ends in a stop the person sees, which
 /// opening Echo again clears, not in the Mac running out of memory. What a viewer keeps of its own links is not
-/// weighed, as only its person makes it.
+/// weighed, as only its person makes it: some 65 KB a visit (macOS 26.2, 962 visits over loopback).
 package enum EndedConnections {
   // Measured on loopback (27, with keeping forced on, both sides in one process, after the dialing side let go and
   // Network's own caches lapsed): a kept connection with nothing on it costs 15 KB; a stream read to its end costs
@@ -33,13 +36,12 @@ package enum EndedConnections {
   /// between launches, while a flood stops it after at most some 32,000 connections.
   package static let most = 512_000_000
 
-  /// Whether what the shared Mac takes, and what a viewer keeps of a link the other Mac ended, is kept for good: below
-  /// macOS 27 it is, for the traps above and for a connection's last copy going inside Network's own cleanup, under
-  /// the lock that cleanup holds (`LinkListener`), all seen on 26.2, with no later 26 shown to have fixed them. macOS
-  /// 27 runs that release after the lock is dropped, and letting go of every connection and stream there, those that
-  /// never reached ready, those dropped as their sessions ended, side streams and unread ones alike, never trapped
-  /// (thousands of dials on loopback, 27.0.1), so there nothing is kept, and nothing weighs. An iPad or iPhone keeps
-  /// as it always has.
+  /// Whether what the shared Mac takes, and every stream a viewer opens, is kept for good: below macOS 27 it is, for
+  /// the traps above and for a connection's last copy going inside Network's own cleanup, under the lock that cleanup
+  /// holds (`LinkListener`), all seen on 26.2, with no later 26 shown to have fixed them. macOS 27 runs that release
+  /// after the lock is dropped, and letting go of every connection and stream there, those that never reached ready,
+  /// those dropped as their sessions ended, side streams and unread ones alike, never trapped (thousands of dials on
+  /// loopback, 27.0.1), so there nothing is kept, and nothing weighs. An iPad or iPhone keeps on every version.
   ///
   /// - Parameter major: The major version of macOS this Mac runs; nil on an iPad or iPhone.
   /// - Returns: Whether it is kept for good.
