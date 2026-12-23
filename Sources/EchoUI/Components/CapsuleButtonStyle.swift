@@ -94,6 +94,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .font(size.font(strong: kind == .quietDefault))
       // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
       .lineLimit(ControlLayout.growsWithText ? nil : 1)
+      .multilineTextAlignment(.center)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
       .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: size.height, maxHeight: maxHeight)
