@@ -31,6 +31,8 @@ public struct MainState: Equatable, Sendable {
   public var prompt: SwitchPromptState?
   /// The control hint while a visit's first picture arrives, if any.
   public var hint: ControlHintState?
+  /// The page of the introduction over the whole window; nil once the person is in Echo itself.
+  public var introduction: MacIntroductionState?
 
   /// Creates the state.
   public init(
@@ -45,7 +47,8 @@ public struct MainState: Equatable, Sendable {
     chromeShare: CGFloat,
     pictureRoom: CGSize,
     prompt: SwitchPromptState?,
-    hint: ControlHintState?
+    hint: ControlHintState?,
+    introduction: MacIntroductionState? = nil
   ) {
     self.sidebar = sidebar
     self.header = header
@@ -59,5 +62,6 @@ public struct MainState: Equatable, Sendable {
     self.pictureRoom = pictureRoom
     self.prompt = prompt
     self.hint = hint
+    self.introduction = introduction
   }
 }

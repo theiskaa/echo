@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// What the sidebar draws and how it stands: this Mac, the person's other Macs under a title with a plus, the Macs
-/// nearby that aren't paired, and the gear.
+/// nearby that aren't paired, Finish setting up where the introduction was skipped, and the gear.
 public struct SidebarState: Equatable, Sendable {
   /// Beside the card or hidden.
   public var mode: SidebarMode
@@ -35,6 +35,8 @@ public struct SidebarState: Equatable, Sendable {
   public var canPair: Bool
   /// "Pair", on each nearby Mac's row.
   public var pairMac: String
+  /// "Finish setting up", over the sidebar's foot after Skip for now; nil otherwise.
+  public var finishing: IntroductionLine?
   /// "Settings".
   public var settings: String
   /// A Mac's name and icon while they are being changed, if one is.
@@ -67,6 +69,7 @@ public struct SidebarState: Equatable, Sendable {
     pair: String,
     canPair: Bool = true,
     pairMac: String,
+    finishing: IntroductionLine? = nil,
     settings: String,
     editor: MacEditorState?,
     rename: String,
@@ -90,6 +93,7 @@ public struct SidebarState: Equatable, Sendable {
     self.pair = pair
     self.canPair = canPair
     self.pairMac = pairMac
+    self.finishing = finishing
     self.settings = settings
     self.editor = editor
     self.rename = rename

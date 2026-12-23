@@ -17,9 +17,11 @@ enum MainPresenter {
     let editor = session.editing.flatMap { MacEditorPresenter.state($0, in: facts.macs, here: .mac) }
     let card = card(facts, session: session, editor: editor)
     let rows = apart(card.rows, facts)
-    let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: card.stage)
+    let introduction = introduction(facts)
+    let stage = introduction == nil ? card.stage : .reading
+    let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: stage)
     let chromeShare = session.fullScreen.chromeShare(window: session.size)
-    var header = card.header
+    var header = introduction == nil ? card.header : noHeader
     if layout.headerRidesInBar {
       // Control bounces for nobody in the bar that is away; the control hint plays instead.
       header.pulse = 0
@@ -41,6 +43,8 @@ enum MainPresenter {
         pair: MainWords.pair,
         canPair: SwitchChoice.of(.add, isVisited: false, visit: facts.visit) != .stay,
         pairMac: MainWords.pairMac,
+        finishing: facts.offersFinishing
+          ? IntroductionLine(title: MacIntroductionWords.finish, detail: MacIntroductionWords.notShared) : nil,
         settings: MainWords.settings,
         editor: editor,
         rename: NamingWords.rename,
@@ -54,7 +58,7 @@ enum MainPresenter {
         )
       ),
       header: header,
-      stage: card.stage,
+      stage: stage,
       isOnStage: onStage,
       layout: layout,
       isResizing: session.isResizing,
@@ -68,8 +72,18 @@ enum MainPresenter {
         chromeShare: chromeShare
       ),
       prompt: prompt(session.switching, visit: facts.visit, macs: facts.macs, looks: facts.looks),
-      hint: onStage ? facts.visit?.controlHint(plays: session.hintPlays) : nil
+      hint: onStage ? facts.visit?.controlHint(plays: session.hintPlays) : nil,
+      introduction: introduction
     )
+  }
+
+  // The introduction's page, over a card with nothing in it, so no key answers for what is under the page. It goes in
+  // the same draw a visit that ends it shows its Mac, before the progress kept says so.
+  private static func introduction(_ facts: MainFacts) -> MacIntroductionState? {
+    guard facts.visit?.endsIntroduction != true else {
+      return nil
+    }
+    return facts.introduction.map { MacIntroductionPresenter.state($0, in: facts) }
   }
 
   // The row chosen, the Macs' rows as the visit marks its own, and the card's header and stage: the visit's while
