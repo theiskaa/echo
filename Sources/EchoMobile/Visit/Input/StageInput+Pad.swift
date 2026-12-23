@@ -34,6 +34,7 @@ extension StageInput {
     padStroke = stroke
     padLocks = locks
     padPractised = practising
+    padSettles = justTookControl
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
@@ -211,7 +212,7 @@ extension StageInput {
     // A stroke that landed as practice presses and clicks nothing once the lesson ended under it.
     let practiceOver = padPractised && !practising
     switch step {
-    case .tap where practiceOver, .press where practiceOver, .committed where practiceOver:
+    case .tap where practiceOver || padSettles, .press where practiceOver, .committed where practiceOver:
       return []
     case .preview(let motion):
       return [.pointer(pointerPreviewed(room.step(motion), in: picture))]

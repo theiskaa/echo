@@ -128,6 +128,30 @@
       }
     }
 
+    @Test("the keyboard's room stays while the page it is on slides away, and goes at once as another comes in over it")
+    func roomAsPageSlides() throws {
+      for leaves in [true, false] {
+        let before = rooms.all.count
+        try joined { _, window, scene in
+          let navigation = UINavigationController(rootViewController: UIViewController())
+          navigation.pushViewController(UIViewController(), animated: false)
+          window.rootViewController = navigation
+          window.isHidden = false
+          defer { window.isHidden = true }
+          window.layoutIfNeeded()
+          keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
+          if leaves {
+            navigation.popViewController(animated: true)
+          } else {
+            navigation.pushViewController(UIViewController(), animated: true)
+          }
+          keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: scene.screen)
+          let told = rooms.all.dropFirst(before)
+          #expect(told.map(\.height) == (leaves ? [letters] : [letters, .zero]))
+        }
+      }
+    }
+
     @Test("another app's keyboard takes no room and says nothing of a hardware keyboard")
     func otherAppsKeyboard() throws {
       try joined { _, _, scene in

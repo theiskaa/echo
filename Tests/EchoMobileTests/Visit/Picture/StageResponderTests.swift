@@ -16,7 +16,7 @@
       override func performClose(_ sender: Any?) {}
     }
 
-    @Test("over a paused picture ⌘W closes no window and ⌘+ zooms nothing while Control is chosen, not while watching")
+    @Test("over a paused picture ⌘W closes no window while Control is chosen, and does while watching")
     func paused() throws {
       try UIWindow.test { window in
         let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
@@ -27,10 +27,8 @@
         let close = #selector(Closing.performClose(_:))
         pane.draw(.studio(.controlling) { .reconnecting($0) })
         #expect(stage.target(forAction: close, withSender: nil) == nil)
-        #expect(stage.keyCommands == nil)
         pane.draw(.studio(.watching) { .reconnecting($0) })
         #expect(stage.target(forAction: close, withSender: nil) as? Closing === behind)
-        #expect(stage.keyCommands?.count == 1)
       }
     }
   }

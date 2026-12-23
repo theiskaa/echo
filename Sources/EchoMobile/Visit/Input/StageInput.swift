@@ -258,6 +258,13 @@ final class StageInput {
   @ObservationIgnored var pressed: Set<UInt8> = []
   // Whether the fingers' stroke under way, or the last, stopped a coast as it landed, so its tap clicks nothing.
   @ObservationIgnored var braked = false
+  // When the person last took control, on the input's own clock; nil before.
+  @ObservationIgnored private var tookControl: Duration?
+  /// Whether the person took control only a moment ago (``KeyRowLayout/settle``), so a tap may be the second of a quick
+  /// two on Take Control, which the pad holds where no keys row comes.
+  var justTookControl: Bool {
+    tookControl.map { elapsed() - $0 < KeyRowLayout.settle } ?? false
+  }
   // Whether the Pencil's squeeze under way may click, settled as it began; nil with none, or one told only as it ends.
   @ObservationIgnored var squeezeGoes: Bool?
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
@@ -271,6 +278,9 @@ final class StageInput {
   /// Whether the pad's stroke under way landed as the lesson's practice: once the lesson ends, what it would still
   /// press or click goes nowhere.
   @ObservationIgnored var padPractised = false
+  /// Whether the pad's stroke under way landed just after the person took control (``justTookControl``): its tap clicks
+  /// nothing.
+  @ObservationIgnored var padSettles = false
   /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
   @ObservationIgnored var previewFrom: TouchCursor?
   /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
@@ -410,7 +420,7 @@ final class StageInput {
     if outcome == .palette {
       events.palette()
     }
-    if outcome == .watchingPaste {
+    if outcome == .watchingPaste, !keysAreTheirs {
       events.watchingPaste()
       return true
     }
@@ -418,7 +428,8 @@ final class StageInput {
       return false
     }
     // Over a paused picture a key with ⌘ goes nowhere: passed on, ⌘[ would leave the Mac's page.
-    return controlling || !keysAreTheirs || !ModifierKeys.modifiers(press.flags).contains(.command)
+    let modifiers = ModifierKeys.modifiers(press.flags)
+    return controlling || !keysAreTheirs || !modifiers.contains(.command)
   }
 
   /// A key came up on a view taking the keys, or its press was cancelled.
@@ -477,6 +488,9 @@ final class StageInput {
   ///
   /// - Parameter chrome: Its chrome.
   func draw(_ chrome: ViewerChromeState) {
+    if self.chrome?.chosen == .watching, chrome.chosen == .controlling {
+      tookControl = elapsed()
+    }
     self.chrome = chrome
     if SettledChrome.settles(chrome), chrome != settled {
       settled = chrome

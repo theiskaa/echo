@@ -11,12 +11,24 @@ struct MacDirectoryTypedTests {
         FoundMac(name: "Ada's MacBook Pro", address: "adas-macbook-pro.local", online: true),
       ]
     )
-    #expect(heard.address(typed: "Studio") == "Studio.local")
-    #expect(heard.address(typed: "Ada's MacBook Pro") == "adas-macbook-pro.local")
-    #expect(heard.address(typed: "Office") == "office")
-    #expect(heard.address(typed: "studio.example.ts.net") == "studio.example.ts.net")
+    #expect(heard.address(typed: "Studio", hasTunnel: true) == "Studio.local")
+    #expect(heard.address(typed: "Ada's MacBook Pro", hasTunnel: true) == "adas-macbook-pro.local")
+    #expect(heard.address(typed: "Office", hasTunnel: true) == "office")
+    #expect(heard.address(typed: "studio.example.ts.net", hasTunnel: true) == "studio.example.ts.net")
     let away = MacDirectory()
-    #expect(away.address(typed: "Studio") == "studio")
-    #expect(away.address(typed: "Ada's MacBook Pro") == "adas-macbook-pro")
+    #expect(away.address(typed: "Studio", hasTunnel: true) == "studio")
+    #expect(away.address(typed: "Ada's MacBook Pro", hasTunnel: true) == "adas-macbook-pro")
+  }
+
+  @Test("with no tunnel to a tailnet a name of one label goes to this network, and any other address as typed")
+  func noTunnel() {
+    let directory = MacDirectory(onNetwork: [FoundMac(name: "Studio", address: "Studio.local", online: true)])
+    let dialled = { directory.address(typed: $0, hasTunnel: false) }
+    #expect(dialled("Studio") == "Studio.local")
+    #expect(dialled("Ada's MacBook Pro") == "adas-macbook-pro.local")
+    #expect(dialled("office.local") == "office.local")
+    #expect(dialled("studio.example.ts.net") == "studio.example.ts.net")
+    #expect(dialled("192.168.1.7") == "192.168.1.7")
+    #expect(dialled("fd7a:115c:a1e0::7") == "fd7a:115c:a1e0::7")
   }
 }

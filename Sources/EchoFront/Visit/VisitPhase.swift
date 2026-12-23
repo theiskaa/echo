@@ -22,4 +22,10 @@ package enum VisitPhase: Equatable {
     }
     return true
   }
+
+  /// Whether the visit ended with nothing answering, the Mac never having let this device in: also with Tailscale off
+  /// here, as only a Mac on this network could have.
+  package var isUnanswered: Bool {
+    self == .ended(.cantReach(afterDrop: false)) || self == .ended(.tailscaleOff)
+  }
 }

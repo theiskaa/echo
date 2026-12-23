@@ -227,7 +227,9 @@ package enum PalettePresenter {
     return rows
   }
 
-  // Gestures, Settings and, with a visit open, the way to another Mac; on a Mac, Settings alone.
+  // Settings, the way to add a Mac and, with no visit open, a look for the Macs; on an iPad and an iPhone also Gestures
+  // and, with a visit open, the way to another Mac. Where this device's key can't be read no look begins, and an iPad
+  // or an iPhone can't add a Mac either; a Mac's own page for that says why.
   private static func echo(_ facts: PaletteFacts) -> [PaletteRow] {
     let settings = PaletteRow(
       action: .settings,
@@ -235,17 +237,34 @@ package enum PalettePresenter {
       symbol: PaletteSymbols.settings,
       keys: keys(MenuKeys.settings, facts)
     )
-    switch facts.here {
-    case .mac: return [settings]
-    case .iPad, .iPhone: break
-    }
-    var rows = [PaletteRow(action: .gestures, title: PaletteWords.gestures, symbol: PaletteSymbols.gestures), settings]
-    if facts.visit != nil {
-      rows.append(
-        PaletteRow(action: .openAnotherMac, title: PaletteWords.openAnother, symbol: PaletteSymbols.openAnother)
+    let add = PaletteRow(
+      action: .addMac,
+      title: PaletteWords.addMac(facts.here),
+      symbol: PaletteSymbols.addMac(facts.here),
+      keys: keys(MenuKeys.addMac, facts)
+    )
+    let look = facts.looking.map { looking in
+      PaletteRow(
+        action: .lookAgain,
+        title: MacWords.lookAgain,
+        symbol: PaletteSymbols.lookAgain,
+        keys: keys(MenuKeys.lookAgain, facts),
+        reason: looking ? MacWords.lookingAgain : nil
       )
     }
-    return rows
+    let gestures = PaletteRow(action: .gestures, title: PaletteWords.gestures, symbol: PaletteSymbols.gestures)
+    let another = PaletteRow(
+      action: .openAnotherMac,
+      title: PaletteWords.openAnother,
+      symbol: PaletteSymbols.openAnother
+    )
+    let home = facts.visit == nil
+    let rows: [PaletteRow?] =
+      switch facts.here {
+      case .mac: [settings, add, home ? look : nil]
+      case .iPad, .iPhone: [gestures, settings, look == nil ? nil : add, home ? look : another]
+      }
+    return rows.compactMap(\.self)
   }
 
   // Why a row can't run where the visit stands: before the Mac let this device in, and, for a row that needs control,

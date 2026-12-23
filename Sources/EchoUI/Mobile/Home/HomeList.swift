@@ -134,7 +134,7 @@ struct HomeList<Live: View>: View {
           alignment: home.waits != nil || home.empty != nil && home.nearby.isEmpty ? .center : .top
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
-        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.choiceID))
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
         // The card growing or shrinking at its foot, on its own move (``LastMacCard``), so the rows under it move with
         // it.
@@ -143,7 +143,12 @@ struct HomeList<Live: View>: View {
           reduceMotion ? Motion.reduced : Motion.stateChange,
           value: [home.localNetwork, home.empty?.localNetwork]
         )
-        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.choiceID))
+      }
+      // A home a page slides off stands as it is now, with none of it still changing from what the page hid.
+      .transaction(value: inSight) { change in
+        change.animation = nil
+        change.disablesAnimations = true
       }
       .refreshable { await look() }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
@@ -155,6 +160,9 @@ struct HomeList<Live: View>: View {
           }
       }
     }
+    // One column wide a Mac's name is typed in a sheet, so no keyboard makes room here: one that goes with a page as it
+    // slides off would bring the scan button down into its place.
+    .ignoresSafeArea(oneColumn ? .keyboard : [], edges: .bottom)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.frame(in: .global).maxX + proxy.safeAreaInsets.trailing
     } action: { trailing in

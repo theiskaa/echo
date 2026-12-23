@@ -103,10 +103,7 @@ package enum KeyRowEditorWords {
     comment: "Customize Keys: under Reset's question"
   )
   package static let resetConfirm = String(localized: "Reset", comment: "Customize Keys: Reset's question, the button")
-  package static let cancel = String(
-    localized: "Cancel",
-    comment: "Customize Keys: cancels a question or the shortcut's form"
-  )
+  package static let cancel = String(localized: "Cancel", comment: "Customize Keys: cancels a question")
   package static let newTitle = String(
     localized: "New Shortcut",
     comment: "The shortcut's form: its title, for a new one"

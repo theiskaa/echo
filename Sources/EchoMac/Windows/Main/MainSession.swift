@@ -7,6 +7,8 @@ import Foundation
 struct MainSession: Equatable {
   /// The row the person chose; nil for the first Mac listed.
   var chosen: Chosen?
+  /// Whether ↑ or ↓ came to the row chosen, rather than a click or a key of its own.
+  var stepped = false
   /// How the sidebar stands.
   var sidebar: SidebarFit
   /// The window's content size.
@@ -29,14 +31,22 @@ struct MainSession: Equatable {
   /// Whether Echo reopened on the introduction's page of permissions, until the person leaves it.
   var isBack = false
 
-  /// Whether something is over the picture or the window is moving under it, when nothing goes to the other Mac: the
-  /// sidebar shown over the card, a row picked waiting on the question before leaving the Mac open, whether or not the
-  /// question shows, or the window on its way into full screen or out of it.
+  /// Whether something of Echo's is over the picture, when the keys are Echo's: the sidebar shown over the card, or a
+  /// row picked waiting on the question before leaving the Mac open, whether or not the question shows.
+  ///
+  /// - Parameter onStage: Whether a visit's picture has the card.
+  /// - Returns: Whether something is.
+  func isOverPicture(onStage: Bool) -> Bool {
+    sidebar.overlayShown(onStage: onStage) || switching != nil
+  }
+
+  /// Whether something is over the picture or the window is moving under it, on its way into full screen or out of it,
+  /// when nothing goes to the other Mac.
   ///
   /// - Parameter onStage: Whether a visit's picture has the card.
   /// - Returns: Whether the picture is covered.
   func coversPicture(onStage: Bool) -> Bool {
-    sidebar.overlayShown(onStage: onStage) || switching != nil || !fullScreen.hasLanded
+    isOverPicture(onStage: onStage) || !fullScreen.hasLanded
   }
 
   /// Whether what the person does in a visit leaves full screen as well: Disconnect, while the stage takes the

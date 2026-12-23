@@ -34,8 +34,9 @@ struct ScanSheet<Camera: View>: View {
   @State private var foot: CGFloat = .zero
   @ScaledMetric private var stepWidth = ScanLayout.stepWidth
   // How many times the person chose to type a Mac's name, as the field for it has been told: it takes the keyboard
-  // once the sheet has gone to its height, since a sheet's height changes at once while the keyboard is up.
-  @State private var nameAsked = 0
+  // once the sheet has gone to its height, since a sheet's height changes at once while the keyboard is up; a sheet that
+  // goes up with the field alone brings the keyboard up with it.
+  @State private var nameAsked: Int
 
   init(
     state: ScanSheetState,
@@ -46,6 +47,7 @@ struct ScanSheet<Camera: View>: View {
     self.send = send
     self.camera = camera()
     _height = State(initialValue: .height(state.showsName ? ScanLayout.firstNameHeight : ScanLayout.firstHeight))
+    _nameAsked = State(initialValue: state.showsName ? state.nameAsks : 0)
   }
 
   var body: some View {

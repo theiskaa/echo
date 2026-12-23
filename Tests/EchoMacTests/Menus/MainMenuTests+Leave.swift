@@ -145,16 +145,18 @@ extension MainMenuTests {
   }
 
   // The main menu's own items, bound to the main window's controller as the app binds them, the window key as
-  // `mainIsKey` says and brought forward as `showWindow` does.
+  // `mainIsKey` says, its sheet as `sheetIsKey` does, and brought forward as `showWindow` does.
   func bound(
     _ main: MainController,
     mainIsKey: @escaping () -> Bool = { true },
+    sheetIsKey: @escaping () -> Bool = { false },
     showWindow: @escaping () -> Void = {}
   ) -> MainMenuActions {
     MainMenuActions(
       main: main,
       settings: .bare(.bare(main.preferences)),
       mainIsKey: mainIsKey,
+      sheetIsKey: sheetIsKey,
       checkUpdates: {},
       showWindow: showWindow
     )

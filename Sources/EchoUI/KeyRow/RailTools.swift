@@ -4,7 +4,7 @@ import SwiftUI
 /// leaves free (``RailKeys``): one card, a key to a line, top to bottom Actions where the row holds it, More, the
 /// arrows and the on-screen keyboard's key, a circle where one stands alone. More swaps the keys on the keys' rail
 /// (``KeyRail``) for the shortcut keys, and All Keys takes Actions' place while they show, which opens the list of
-/// every key from itself (``AllKeysAnchor``). None of them scrolls: where the rail's room is less than a key's height
+/// every key from itself (``AllKeysPlace``). None of them scrolls: where the rail's room is less than a key's height
 /// each, they share it (``KeyRowFit/tools(height:key:lines:)``). While a finger holds the joystick the others dim;
 /// while input doesn't go to the Mac they are dimmed and take no touch, a finger on the card only told
 /// (``KeyRowDimmedTouch``).

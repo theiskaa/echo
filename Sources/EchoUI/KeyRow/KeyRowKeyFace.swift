@@ -95,6 +95,10 @@ struct KeyRowKeyFace: View {
           waiting.land(cap.key)
         } else {
           waiting.end(cap.key)
+          // A new button, too, as the row dims under a finger, whose lift would tap the old one once the row is back.
+          if !isEnabled {
+            buttons += 1
+          }
         }
       }
       .task(id: waitPressed) {

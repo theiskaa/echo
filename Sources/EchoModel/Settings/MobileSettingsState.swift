@@ -7,7 +7,8 @@ public struct MobileSettingsState: Equatable, Sendable {
   /// "Close", which VoiceOver reads for the button that closes Settings.
   public var close: String
   /// Whether Esc on a keyboard closes Settings: not while the control shortcut is recorded or a Mac's name and icon
-  /// are changed, or this device's name is, where Esc stops the recording or cancels the change, and Settings stays.
+  /// are changed, or this device's name is, where Esc stops the recording or cancels the change, and Settings stays;
+  /// nor over a shortcut the person changed, which would go with it.
   public var closesOnEscape: Bool
   /// The pages open over the first, in the order they opened; the last shows.
   public var path: [MobileSettingsPage]

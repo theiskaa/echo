@@ -635,6 +635,22 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "a picture gone back from slides away with its keys, which are gone once the page is out of sight",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func keysSlideAway() async throws {
+    let (controller, close) = try await controlling(kind: .iPhone)
+    defer { close() }
+    controller.send(.pageInSight(true))
+    controller.send(.goBack)
+    #expect(controller.state.front == .list)
+    #expect(controller.state.home.openNow != nil)
+    #expect(controller.state.keys != nil)
+    controller.send(.pageInSight(false))
+    #expect(controller.state.keys == nil)
+  }
+
+  @Test(
     "a draw lists the Macs once, with a visit under way and the keys row up",
     .enabled(if: Frame.pictureDecodes)
   )
@@ -782,24 +798,36 @@ struct MobileControllerTests {
     #expect(controller.state.stage == ending)
   }
 
-  @Test("a Mac that didn't answer keeps saying so on the home after going back, and choosing it shows its own page")
-  func backKeepsUnanswered() async throws {
-    let controller = try await twoPaired()
+  @Test(
+    "a Mac that didn't answer keeps saying so on the home after going back, and choosing it shows its own page",
+    arguments: [LinkError.closed, .tailscaleOff("Studio")]
+  )
+  func backKeepsUnanswered(why: LinkError) async throws {
+    let controller = try await controller(
+      paired: [work, pairedStudio],
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(KeyHash.sample("Studio")) : .noAnswer },
+      dial: { _, _, _, _, _ in throw why }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.state.home.everyMac.contains { $0.summary.status == HomeWords.ready } }
     controller.send(.main(.open(id: "Studio.local")))
-    await eventually { controller.stage?.visit.shown?.ended == true }
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
     controller.send(.goBack)
-    #expect(controller.stage?.visit.shown?.unanswered == true)
+    let studio = controller.state.home.everyMac.first { $0.summary.name == "Studio" }
+    #expect(studio?.summary.status == HomeWords.didntAnswer)
     #expect(controller.state.front == .list)
     controller.send(.main(.select(.mac("Studio.local"))))
     #expect(controller.stage?.visit.shown == nil)
     #expect(controller.state.front == .page)
-    guard case .mac = controller.state.stage else {
+    guard case .mac(let own) = controller.state.stage else {
       Issue.record("Studio's own page didn't show")
       return
     }
+    #expect(own.page.line == MobileWords.cantReachHere)
+    #expect(own.page.open == HomeWords.tryAgain)
   }
 
-  @Test("a Mac that didn't answer is ready on the home again once a look hears it, not before")
+  @Test("a Mac that didn't answer is ready once a look hears it, not before, and silent after that can't be reached")
   func heardAgain() async throws {
     let answer = Mutex(ProbeAnswer.sharing(KeyHash.sample("Studio")))
     let controller = try await controller(paired: [pairedStudio], ask: { _, _, _ in answer.withLock { $0 } })
@@ -814,8 +842,48 @@ struct MobileControllerTests {
     #expect(controller.state.home.last?.summary.status == HomeWords.didntAnswer)
     answer.withLock { $0 = .sharing(KeyHash.sample("Studio")) }
     await controller.pulled()
-    #expect(controller.state.home.last?.summary.status == HomeWords.ready)
+    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
     #expect(controller.state.home.last?.trouble == nil)
+    answer.withLock { $0 = .noAnswer }
+    await controller.pulled()
+    #expect(controller.state.home.last?.summary.status == MacWords.cantReach)
+  }
+
+  @Test("a name typed that nobody answered at gives the page to its Mac once a look hears it there")
+  func typedHeardAgain() async throws {
+    let answer = Mutex(ProbeAnswer.noAnswer)
+    let controller = try await controller(
+      paired: [work],
+      nearby: { [FoundMac(name: "Studio", address: "Studio.local", online: true)] },
+      ask: { address, _, _ in address == "Studio.local" ? answer.withLock { $0 } : .noAnswer }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.search.lastLook != nil }
+    controller.send(.typed("studio.local"))
+    controller.send(.pairTyped)
+    await untilObserved { controller.stage?.visit.shown?.ended == true }
+    #expect(controller.state.selected == .add)
+    answer.withLock { $0 = .sharing(KeyHash.sample("Studio")) }
+    await controller.pulled()
+    await untilObserved { controller.state.stage.note == nil }
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  @Test("Tailscale turned on after a visit found it off gives the page back to the Mac once a look hears it")
+  func tailscaleTurnedOn() async throws {
+    let controller = try await controller(
+      paired: [pairedStudio],
+      ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) },
+      dial: { _, _, _, _, _ in throw .tailscaleOff("Studio") }
+    )
+    controller.enter(.active)
+    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
+    controller.send(.main(.open(id: "Studio.local")))
+    await untilObserved { controller.state.stage.note?.title == "Can't reach Studio" }
+    controller.enter(.background)
+    controller.enter(.active)
+    await untilObserved { controller.state.stage.note == nil }
+    #expect(controller.state.bar == nil)
   }
 
   @Test("the list of Macs stays as the system's sidebar button left it")

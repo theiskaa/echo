@@ -107,6 +107,9 @@ final class MainController {
         self?.session.switching = nil
       }
     }
+    pane.input.echoIsOver = { [weak self] in
+      self.map { $0.session.isOverPicture(onStage: $0.onStage) } ?? false
+    }
     followIntroduction()
   }
 
@@ -262,6 +265,7 @@ final class MainController {
       return
     }
     var next = session
+    next.stepped = keepingSidebar
     if !keepingSidebar {
       next.sidebar = next.sidebar.dismissed()
     }

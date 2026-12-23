@@ -131,6 +131,7 @@ final class PaletteController {
       here: .mac,
       visit: visit,
       items: nil,
+      looking: echo.canLook ? echo.isLooking : nil,
       shortcut: preferences.controlShortcut,
       showsKeys: showsKeys,
       recents: preferences.paletteRecents,

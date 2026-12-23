@@ -17,22 +17,31 @@ struct MobileControllerMenuTests {
   private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
 
-  // A window over Studio, paired and listed by a look that ended, or with nothing paired for someone `new` to Echo, on
-  // a device with `camera`; every dial finds `link`, or nobody.
+  // A window over Studio, paired and listed by a look that ended, on a device with `camera`, with the introduction's
+  // page at `step` over it, or none; every look runs `looks`, and every dial finds `link`, or nobody.
   private func window(
-    new: Bool = false,
+    on step: IntroductionStep? = nil,
     over link: EchoLink.Link? = nil,
-    camera: ScanCamera = .none
+    camera: ScanCamera = .none,
+    looks: @escaping @Sendable () async -> Void = {}
   ) async throws -> MobileController {
+    if let step {
+      choices.set(step.rawValue, forKey: "introduction")
+    }
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
-    if !new {
-      try await store.remember(studio)
-    }
+    try await store.remember(studio)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPad,
-      search: MacSearch(nearby: Nearby { [] }, tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in .noAnswer }),
+      search: MacSearch(
+        nearby: Nearby {
+          await looks()
+          return []
+        },
+        tailnet: Tailnet(macs: { [] }),
+        ask: { _, _, _ in .noAnswer }
+      ),
       preferences: MobilePreferences(choices, kind: .iPad),
       seams: .test(
         clock: ManualClock(),
@@ -46,7 +55,7 @@ struct MobileControllerMenuTests {
       )
     )
     controller.enter(.active)
-    await untilObserved { controller.state.home.everyMac.isEmpty == new && !controller.search.isLooking }
+    await untilObserved { controller.state.home.everyMac.count == 1 && !controller.search.isLooking }
     return controller
   }
 
@@ -74,15 +83,20 @@ struct MobileControllerMenuTests {
     #expect(controller.state.scan == typing)
   }
 
-  @Test("Add a Mac rests while a page of the introduction shows, and puts no sheet over it")
-  func addingRestsUnderTheIntroduction() async throws {
-    let controller = try await window(new: true)
-    await untilObserved { controller.state.introduction != nil }
-    #expect(!controller.menu.addsMac)
+  @Test("while a page of the introduction shows ⌘N, ⌘O and ⌘R do nothing, and their items are greyed")
+  func restUnderTheIntroduction() async throws {
+    let controller = try await window(on: .find)
+    let chooses = MobileEvent.main(.select(.mac("Studio.local")))
+    controller.send(chooses)
+    let resting = controller.menu
+    #expect(!resting.addsMac && resting.open == nil && !resting.looksAgain)
     controller.send(.main(.select(.add)))
     #expect(controller.state.scan == nil)
     controller.send(.main(.introduction(.skip)))
-    #expect(controller.menu.addsMac)
+    await untilObserved { !controller.search.isLooking }
+    controller.send(chooses)
+    let menu = controller.menu
+    #expect(menu.addsMac && menu.open != nil && menu.looksAgain)
   }
 
   @Test("asked to add a Mac again while the sheet waits for Allow, nothing changes")
@@ -99,5 +113,53 @@ struct MobileControllerMenuTests {
     try await host.control.send(.welcome(Welcome(name: "Garage", paired: false)))
     await untilObserved { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     #expect(controller.state.scan?.wait != nil)
+  }
+
+  @Test("Open in File opens the Mac whose page shows, and is greyed with the list in front, a sheet up or one open")
+  func opensThePage() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    let open = try #require(controller.menu.open)
+    controller.send(.openSettings)
+    #expect(controller.menu.open == nil)
+    controller.send(.closeSettings)
+    controller.send(.goBack)
+    #expect(controller.menu.open == nil)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(open))
+    #expect(controller.stage?.visit.shown?.address == "Studio.local")
+    #expect(controller.menu.open == nil)
+  }
+
+  @Test(
+    "Look Again in View looks once, and is greyed while a look runs or a picture is in front",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func looksOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let looks = Recorder<Int>()
+    let (hold, release) = AsyncStream<Void>.makeStream()
+    let controller = try await window(over: link) {
+      looks.record(1)
+      if looks.all.count > 1 {
+        for await _ in hold {}
+      }
+    }
+    #expect(controller.menu.looksAgain)
+    controller.send(.main(.lookAgain))
+    await untilObserved { controller.search.isLooking }
+    #expect(!controller.menu.looksAgain)
+    release.finish()
+    await untilObserved { !controller.search.isLooking }
+    #expect(looks.all.count == 2)
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage }
+    #expect(!controller.menu.looksAgain)
+    controller.send(.goBack)
+    #expect(controller.menu.looksAgain)
   }
 }

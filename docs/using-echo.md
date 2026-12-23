@@ -56,6 +56,14 @@ the next key or twice to hold it down. The other modifier keys work the same way
 When you type with the onscreen keyboard, Echo zooms in on small text and follows it. This is on
 by default. You can turn it off in **Settings → Keyboard → Zoom to Type**.
 
+You can dictate too. Tap the microphone on the onscreen keyboard, and your words appear on the Mac
+as you speak.
+
+If the connection stops for a moment, the picture pauses. You can keep typing: your text waits and
+goes to the Mac once the picture is back. When Echo can't be sure all of it would land where you meant
+it to, it keeps the text on a card for you to edit, insert or discard. A password never waits: clear
+it on the Mac and type it again.
+
 ### Send files to your Mac
 
 On your iPhone or iPad, open **Settings** and tap **Files**. Choose **Place where I'm working**

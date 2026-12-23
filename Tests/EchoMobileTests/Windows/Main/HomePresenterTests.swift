@@ -56,6 +56,7 @@ struct HomePresenterTests {
     hasPaired: Bool = true,
     looking: Bool = false,
     localNetworkOff: Bool = false,
+    hasTunnel: Bool = true,
     read: Bool = true,
     camera: CameraAccess? = .notAsked
   ) -> HomeState {
@@ -74,6 +75,7 @@ struct HomePresenterTests {
         looks: MacLooks(),
         looking: looking,
         localNetworkOff: localNetworkOff,
+        hasTunnel: hasTunnel,
         pairedRead: read
       ),
       menu: MacRowMenuState(rename: "Rename…", details: "Details", forgets: [:]),
@@ -96,6 +98,15 @@ struct HomePresenterTests {
     #expect(card.show == "Show")
     #expect(card.dot == .live)
     #expect(!shown.macs.contains { $0.id == studio.id })
+  }
+
+  @Test("a paired Mac's row goes by its key, so it is the same row as a look finds the Mac at another address")
+  func sameRow() {
+    var elsewhere = work
+    elsewhere.id = "work.example.ts.net"
+    let rows = [work, elsewhere].flatMap { home([studio, $0]).macs }
+    #expect(rows.map(\.id) == [work.id, elsewhere.id])
+    #expect(Set(rows.map(\.choiceID)).count == 1)
   }
 
   @Test("the others keep their order while a Mac is open")
@@ -305,6 +316,10 @@ struct HomePresenterTests {
     let routed = home([studio], visit: unanswered, kept: [route], localNetworkOff: true)
     #expect(routed.localNetwork == nil)
     #expect(routed.last?.trouble != nil)
+    let tailscaleOff = visit(.ended(.tailscaleOff))
+    let noTunnel = home([studio], visit: tailscaleOff, kept: [route], localNetworkOff: true, hasTunnel: false)
+    #expect(noTunnel.localNetwork != nil)
+    #expect(noTunnel.last?.trouble != nil)
   }
 
   @Test("the card of a Mac there but not sharing says to turn sharing on, with Try Again")

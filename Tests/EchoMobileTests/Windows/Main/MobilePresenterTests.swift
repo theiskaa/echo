@@ -34,7 +34,7 @@ struct MobilePresenterTests {
     chosen: Chosen? = nil,
     looking: Bool = false,
     localNetworkOff: Bool = false,
-    heardAgain: Bool = false,
+    hasTunnel: Bool = true,
     name: String? = nil,
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
@@ -73,7 +73,7 @@ struct MobilePresenterTests {
         looks: looks,
         looking: looking,
         localNetworkOff: localNetworkOff,
-        heardAgain: heardAgain,
+        hasTunnel: hasTunnel,
         pairedRead: pairedRead
       ),
       selection: SelectionFacts(
@@ -636,6 +636,9 @@ struct MobilePresenterTests {
     let offline = try #require(page(state([away], paired: [routed], chosen: chosen, localNetworkOff: true)))
     #expect(offline.localNetwork == nil)
     #expect(offline.away == nil)
+    let noTunnel = state([away], paired: [routed], chosen: chosen, localNetworkOff: true, hasTunnel: false)
+    #expect(page(noTunnel)?.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(page(noTunnel)?.away == nil)
   }
 
   @Test("a visit nothing answered blames Local Network while it is off, over Open Settings, but not at a tailnet name")
@@ -655,21 +658,6 @@ struct MobilePresenterTests {
     let unhidden = try #require(ending("studio.local", false))
     #expect(unhidden.action?.event == .again)
     #expect(ending("studio.example.ts.net", true) == unhidden)
-  }
-
-  @Test("a Mac heard again after a visit nothing answered shows its own page, no longer how that visit ended")
-  func heardAgainOnPage() {
-    let (mac, known) = pairedStudio
-    let visit = VisitShown.studio(.ended(.cantReach(afterDrop: false)), choiceID: mac.choiceID, address: "studio.local")
-    let page = { (heard: Bool) in
-      state([mac], paired: [known], chosen: .mac(choiceID: mac.choiceID), heardAgain: heard, visit: visit)
-    }
-    #expect(page(false).stage.note?.title == "Can't reach Studio")
-    guard case .mac = page(true).stage else {
-      Issue.record("Studio's own page didn't show")
-      return
-    }
-    #expect(page(true).bar == nil)
   }
 
   @Test("nothing found on this network shows no section: no heading, no looking, no note")

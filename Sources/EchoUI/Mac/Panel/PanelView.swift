@@ -125,11 +125,11 @@ public struct PanelView: View {
       }
       .transition(.opacity)
     }
-    ForEach(state.macs) { mac in
+    ForEach(state.macs, id: \.choiceID) { mac in
       PanelMacRow(
         mac: mac,
-        isHighlighted: highlighted == .mac(mac.id),
-        isPointed: pointed == mac.id,
+        isHighlighted: highlighted == .mac(mac.choiceID),
+        isPointed: pointed == mac.choiceID,
         hover: point(mac)
       ) {
         send(.open(id: mac.id))
@@ -188,12 +188,12 @@ public struct PanelView: View {
 
   // The pointer on a Mac's row: the row says its hint while the pointer stays, and is lit when it can be opened.
   private func point(_ mac: PanelMac) -> (Bool) -> Void {
-    let lights = light(.mac(mac.id), if: mac.canOpen)
+    let lights = light(.mac(mac.choiceID), if: mac.canOpen)
     return { hovering in
       withAnimation(Motion.strong(hovering ? Motion.lightIn : Motion.lightOut)) {
         if hovering {
-          pointed = mac.id
-        } else if pointed == mac.id {
+          pointed = mac.choiceID
+        } else if pointed == mac.choiceID {
           pointed = nil
         }
       }

@@ -32,17 +32,40 @@ extension MainMenuTests {
     #expect(cameOnPage == [true])
   }
 
-  @Test("Pair… in File is greyed while its page or its question is in front, and lit once the window is behind")
+  @Test("⌘N and its row ask for the pair page, whose title VoiceOver then goes to, and the arrows only go through it")
+  func pairAsked() async throws {
+    let main = try await home()
+    let menu = MainMenu.make(bound(main))
+    let isAsked = {
+      if case .pair(let page) = main.state.stage { page.isAsked } else { false }
+    }
+    let studio = SidebarItem.mac("Studio.local")
+    main.send(.step(to: .add))
+    #expect(main.pairingShows && !isAsked())
+    main.send(.select(.add))
+    #expect(isAsked())
+    main.send(.step(to: studio))
+    main.send(.step(to: .add))
+    #expect(main.pairingShows && !isAsked())
+    main.send(.step(to: studio))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.command("n", shift: false, code: KeyCode.n)))
+    #expect(isAsked())
+  }
+
+  @Test("Pair… in File is greyed with its page in front, under a sheet too, or its question, and lit from behind")
   func pairApplies() async throws {
     let main = try await home()
     var isKey = true
-    let menu = MainMenu.make(bound(main, mainIsKey: { isKey }))
+    var sheetIsKey = false
+    let menu = MainMenu.make(bound(main, mainIsKey: { isKey }, sheetIsKey: { sheetIsKey }))
     let pair = try #require(menu.items[1].submenu?.items.first)
-    #expect(pair.title == MainWords.pair)
+    #expect(pair.title == MacWords.pair)
     #expect(applies(pair))
     main.send(.select(.add))
     #expect(!applies(pair))
-    isKey = false
+    (isKey, sheetIsKey) = (false, true)
+    #expect(!applies(pair))
+    sheetIsKey = false
     #expect(applies(pair))
     isKey = true
     main.echo.viewer?.visit.shown = .office()
@@ -106,7 +129,7 @@ extension MainMenuTests {
     let main = try await home()
     var cameForward = false
     let menu = MainMenu.make(bound(main, showWindow: { cameForward = true }))
-    let titles = [MainWords.pair, MacWords.open, MacWords.lookAgain]
+    let titles = [MacWords.pair, MacWords.open, MacWords.lookAgain]
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
     let resting = items.filter { titles.contains($0.title) }
     let lit = { resting.filter { applies($0) } }
@@ -125,6 +148,38 @@ extension MainMenuTests {
     main.introduce(.next)
     #expect(!main.pairingShows)
     #expect(lit() == resting)
+  }
+
+  @Test("⌘N, ⌘O and ⌘R held down run once, each repeat answered even while greyed, and ⌘- held goes on zooming out")
+  func heldKeys() async throws {
+    var ran = 0
+    var applies = false
+    var actions = bound(try await home())
+    (actions.addMac, actions.open, actions.lookAgain) = ({ ran += 1 }, { ran += 1 }, { ran += 1 })
+    actions.addMacApplies = { applies }
+    actions.openApplies = { applies }
+    actions.lookAgainApplies = { applies }
+    actions.zoom = { _ in ran += 1 }
+    var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
+    viewer.scales = true
+    viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
+    actions.viewer = { viewer }
+    let menu = MainMenu.make(actions)
+    let keys = [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)]
+    // Greyed first: a menu asks its items whether they apply once, then not again before the next event.
+    for (key, code) in keys {
+      #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
+    }
+    applies = true
+    for (key, code) in keys {
+      ran = 0
+      #expect(menu.performKeyEquivalent(with: try NSEvent.command(key, shift: false, code: code)))
+      #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
+      #expect(ran == 1)
+    }
+    ran = 0
+    #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(27, "-", flags: .command, isARepeat: true)))
+    #expect(ran == 1)
   }
 
   private static let studio = PairedMac(

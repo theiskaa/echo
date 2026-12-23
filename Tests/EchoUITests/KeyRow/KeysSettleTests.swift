@@ -6,6 +6,7 @@
 
   @testable import EchoUI
 
+  @Suite(.timeLimit(.minutes(1)))
   @MainActor
   struct KeysSettleTests {
     @Test("a key that comes in Take Control's place takes a finger only after a moment, so a double tap presses none")

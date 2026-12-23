@@ -52,6 +52,9 @@ struct HomeMacRow: View {
       }
     }
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: mac)
+    // The list moves the row as one: a change in it, on a move of its own, would carry its words out of step with its
+    // card.
+    .geometryGroup()
     .accessibilityLabel(mac.summary.spoken)
     .accessibilityHint(mac.hint)
     .accessibilityAddTraits(isChosen ? .isSelected : [])

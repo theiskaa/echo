@@ -10,7 +10,7 @@ import SwiftUI
 /// (``KeyRowMiddle``), and at larger text, where the row may take two lines, they stand on a line of their own over the
 /// side cards. More swaps the middle's keys for the shortcut keys in place, and back, the middle taking room for the
 /// longer of the two so nothing round it moves, and the shorter spread over it
-/// (``KeyRowFit/Layout/pageCell(swapped:)``); All Keys at their end opens the list of every key (``AllKeysAnchor``).
+/// (``KeyRowFit/Layout/pageCell(swapped:)``); All Keys at their end opens the list of every key (``AllKeysPlace``).
 /// `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's commands opens there
 /// too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own room. Its keys are
 /// pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other keys dim. While input

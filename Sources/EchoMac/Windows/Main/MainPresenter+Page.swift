@@ -12,13 +12,19 @@ extension MainPresenter {
   ///   - facts: What the window draws from, with the rows as the visit marks its own, and the Macs being opened and
   ///     open here by their rows.
   ///   - editor: The editor, if a Mac is being changed, which the Mac's page carries while it is changed from there.
+  ///   - asksToPair: Whether the person asked for the pair page.
   /// - Returns: The stage.
-  static func page(_ selected: SidebarItem?, _ facts: MainFacts, editor: MacEditorState?) -> StageState {
+  static func page(
+    _ selected: SidebarItem?,
+    _ facts: MainFacts,
+    editor: MacEditorState?,
+    asksToPair: Bool
+  ) -> StageState {
     guard case .mac(let id) = selected,
       let mac = facts.macs.first(where: { $0.id == id }),
       let row = facts.panel.macs.first(where: { $0.id == id })
     else {
-      return facts.canLook && facts.macsKnown == nil ? .reading : .pair(pair(facts))
+      return facts.canLook && facts.macsKnown == nil ? .reading : .pair(pair(facts, isAsked: asksToPair))
     }
     var page = MacPagePresenter.page(
       mac,

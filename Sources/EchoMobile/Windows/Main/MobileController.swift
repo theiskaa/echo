@@ -85,8 +85,8 @@ final class MobileController {
   // Whether the page is in sight, and whether the window is one column wide, as the view last said.
   private var pageInSight = false
   private var oneColumn = true
-  // The window as it was before what its page showed was left, which the page goes on showing until it slid away, the
-  // picture on it too.
+  // The window as it was before its page was left, which the page goes on showing until it slid away, the picture on it
+  // too.
   private var leaving: MobileMainState? {
     didSet {
       stage?.pane.slidesAway = leaving != nil
@@ -288,9 +288,19 @@ final class MobileController {
         self?.front = .page
       }
     }
+    // Once a look hears the Mac a visit found nobody at, the look says where it stands, and the visit closes.
+    let heardAgain = follow { [weak self] in
+      self?.macHeardAgain
+    } apply: { [weak self] mac in
+      if let mac {
+        self?.closeUnanswered(at: mac)
+      }
+    }
     followings =
-      [covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened]
-      + followIntroduction()
+      [
+        covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
+        heardAgain,
+      ] + followIntroduction()
     keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
@@ -367,7 +377,7 @@ final class MobileController {
         looks: looks,
         looking: search.isLooking,
         localNetworkOff: search.localNetworkOff,
-        heardAgain: visit?.shown.map { search.isHeardAgain($0, in: listed) } ?? false,
+        hasTunnel: search.hasTunnel,
         hasKey: stage != nil,
         pairedRead: pairedRead
       ),
@@ -431,7 +441,25 @@ final class MobileController {
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
   var menu: MobileMenuState {
-    menu(covered: pictureCovered)
+    var menu = menu(covered: pictureCovered)
+    menu.open = open
+    return menu
+  }
+
+  // What Open in File does on the page in front: nothing while a visit is under way or something is over the window.
+  // The page is the window's own as it draws, so ``menu(covered:)``, which that draw reads, never asks for it.
+  private var open: MainEvent? {
+    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered else {
+      return nil
+    }
+    return current.stage.open
+  }
+
+  // Whether something of Echo's is over the window's page and its list: Settings, Gestures, the sheet for adding a Mac,
+  // Actions, a picker, the card of what the device saves, or a Mac's name being changed.
+  private var windowCovered: Bool {
+    settings.isOpen || gesturesOpen || scan.isUp || palette.isOpen || picking != nil || savingOpen
+      || settings.editing != nil
   }
 
   // What the menu bar shows, with the picture covered or not.
@@ -445,6 +473,7 @@ final class MobileController {
       pointing: stage?.pane.input.touchMode,
       covered: covered || savingOpen || picking != nil,
       addsMac: stage != nil && !scan.isUp && picking == nil,
+      looks: stage != nil && !search.isLooking,
       keysDown: stage?.pane.input.commandKeysDown ?? [],
       introducing: introducing
     )
@@ -562,8 +591,6 @@ final class MobileController {
       }
     case .main(.select(.mac(let id))):
       select(id)
-    case .main(.lookAgain):
-      lookForMacs(asked: true)
     case .main(.open(let id)):
       open(id)
     case .main(.viewer(.scale(let scale))) where stage != nil:
@@ -574,6 +601,9 @@ final class MobileController {
       scan.open()
     case .main(.viewer(.openSystemSettings)):
       openSettings()
+    case .main(.viewer(.again)) where typedUnanswered:
+      // Tailscale may be on by now, or the Mac heard on this network, so the name typed may lead elsewhere.
+      pairTyped()
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
         columns.visitStartsAgain()
@@ -596,6 +626,8 @@ final class MobileController {
       editListed(id, at: place)
     case .main(.editor(let change)):
       keepLook(settings.answer(change))
+    case .main(.lookAgain):
+      lookForMacs(asked: true)
     case .main(.introduction(let event)):
       answer(event)
     case .main:
@@ -814,7 +846,7 @@ final class MobileController {
   }
 
   // What the person did in the form for a shortcut of their own: Save keeps it, a new one at the middle's end; Delete
-  // takes it off the row too; both and Cancel go back to Customize Keys.
+  // takes it off the row too; both go back to Customize Keys.
   private func answerShortcut(_ event: ShortcutEditorEvent) {
     guard let draft = settings.shortcut else {
       return
@@ -828,8 +860,6 @@ final class MobileController {
       settings.closeShortcut()
     case .delete:
       preferences.keyRow = KeyRowEditing.delete(draft.id, in: preferences.keyRow)
-      settings.closeShortcut()
-    case .cancel:
       settings.closeShortcut()
     case .name, .modifier, .key:
       settings.change(ShortcutEditorPresenter.answer(event, to: draft))
@@ -940,6 +970,21 @@ final class MobileController {
     }
   }
 
+  // The Mac of a visit nothing answered, once a look has heard it since.
+  private var macHeardAgain: ListedMac? {
+    visit?.shown.flatMap { search.heardAgain($0) }
+  }
+
+  // Closes the visit nothing answered, now that a look heard its Mac, so it doesn't come back once the Mac is silent
+  // again. The Mac's own page takes its place, also where the visit showed on the page for adding a Mac, as one begun
+  // by a name typed or a scan does.
+  private func closeUnanswered(at mac: ListedMac) {
+    if chosen == .add {
+      chosen = .mac(choiceID: mac.choiceID)
+    }
+    visit?.send(.close)
+  }
+
   // The visit under way shows again where it was left, the list put away: on its Mac's row, or, for a Mac no look
   // lists, where such a visit shows.
   private func showVisit() {
@@ -994,8 +1039,8 @@ final class MobileController {
     return true
   }
 
-  // Does what may bring the home in front of a page one column wide: what the page showed is gone from then on, and it
-  // slides away as it was.
+  // Does what may bring the home in front of a page one column wide: the page slides away as it was, also where the
+  // visit on it goes on.
   private func slidingAway(_ step: () -> Void) {
     guard oneColumn, pageInSight, front == .page else {
       step()
@@ -1004,7 +1049,7 @@ final class MobileController {
     let before = current
     stage?.pane.slidesAway = true
     step()
-    leaving = front == .list && visit?.shown == nil ? before : nil
+    leaving = front == .list ? before : nil
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
@@ -1059,7 +1104,7 @@ final class MobileController {
   // is, the visit shows where a Mac is added.
   private func pairTyped() {
     let directory = search.directory
-    guard let address = directory.address(typed: typed) else {
+    guard let address = directory.address(typed: typed, hasTunnel: search.hasTunnel) else {
       return
     }
     let dial = directory.opening(address)
@@ -1072,6 +1117,14 @@ final class MobileController {
     begins(at: .home) {
       visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     }
+  }
+
+  // Whether the visit was to the Mac still typed in the field, and nothing answered it.
+  private var typedUnanswered: Bool {
+    guard let shown = visit?.shown, shown.typed, shown.unanswered else {
+      return false
+    }
+    return TypedAddress.names(typed, dialled: shown.address)
   }
 
   // The choice, while it is still the visit's, goes on with the visit (``Chosen/following(_:to:)``). While it is the

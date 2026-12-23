@@ -41,7 +41,8 @@ package enum PaletteRecents {
   // Every action that may be kept.
   private static let actions: [PaletteAction] = [
     .sendFiles, .sendPhotos, .bringCopied, .toggleControl, .fit, .actualSize, .toggleSound, .toggleStats,
-    .toggleKeys, .toggleKeyboard, .customizeKeys, .switchPointing, .gestures, .settings, .openAnotherMac,
+    .toggleKeys, .toggleKeyboard, .customizeKeys, .switchPointing, .gestures, .settings, .addMac, .lookAgain,
+    .openAnotherMac,
   ]
 
   // An action's word as kept; nil for one never kept.
@@ -61,6 +62,8 @@ package enum PaletteRecents {
     case .switchPointing: "switchPointing"
     case .gestures: "gestures"
     case .settings: "settings"
+    case .addMac: "addMac"
+    case .lookAgain: "lookAgain"
     case .openAnotherMac: "openAnotherMac"
     case .showDisplay, .disconnect: nil
     }

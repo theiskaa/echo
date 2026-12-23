@@ -51,6 +51,35 @@ struct SidebarStateTests {
     )
   }
 
+  @Test("the row chosen changes as another is chosen, not as its Mac answers at another address or is renamed")
+  func chosenRow() {
+    var state = editingThisMac
+    state.macs = ["office", "studio"].map { name in
+      PanelMac(
+        id: name,
+        name: name,
+        detail: "",
+        symbol: "",
+        dot: nil,
+        hint: nil,
+        isDimmed: false,
+        reach: .open,
+        open: ""
+      )
+    }
+    state.selected = .mac("office")
+    let chosen = state.chosenRow
+    #expect(chosen != nil)
+    state.macs[0].id = "office.example.ts.net"
+    state.macs[0].name = "Desk"
+    state.selected = .mac("office.example.ts.net")
+    #expect(state.chosenRow == chosen)
+    state.selected = .mac("studio")
+    #expect(state.chosenRow != chosen)
+    state.selected = .add
+    #expect(state.chosenRow == .add)
+  }
+
   @Test("while the sidebar shows over the card, only that copy carries the editor, so it never opens twice")
   func editorOverTheCard() {
     var state = editingThisMac

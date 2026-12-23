@@ -14,12 +14,14 @@ nonisolated enum MobileMenuPresenter {
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
   ///   - addsMac: Whether the sheet for adding a Mac can go up: neither it nor a picker is up.
+  ///   - looks: Whether a look for the Macs can begin: this device's key is read, and none is under way.
   ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
   ///   - introducing: Whether the introduction is over the window.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
   ///   Echo's own items without their keys while the keys go to the Mac, as they don't while something covers its
-  ///   picture, and off while a shortcut is recorded; and Add a Mac off while the introduction is over the window too.
+  ///   picture, and off while a shortcut is recorded; Add a Mac and Look Again also while the introduction is over the
+  ///   window.
   static func state(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
@@ -29,6 +31,7 @@ nonisolated enum MobileMenuPresenter {
     pointing: TouchMode?,
     covered: Bool = false,
     addsMac: Bool = false,
+    looks: Bool = false,
     keysDown: Set<UInt16> = [],
     introducing: Bool = false
   ) -> MobileMenuState {
@@ -42,6 +45,7 @@ nonisolated enum MobileMenuPresenter {
       toggles: toggles,
       settingsOn: !keys.recording,
       addsMac: addsMac && !introducing && !keys.recording && keys.shortcut == nil,
+      looksAgain: looks && !introducing && !keys.recording && (covered || visit?.chrome.hasPicture != true),
       statsOn: pictureOn,
       scaleOn: pictureOn,
       showsKeys: !quiet

@@ -34,7 +34,7 @@ struct KeyRowMiddlePage: View {
             waiting: waiting,
             send: send
           )
-          .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
+          .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
         }
       }
       .scrollTargetLayout()

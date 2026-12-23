@@ -16,6 +16,8 @@ package enum ShortcutEditorPresenter {
   package static func state(_ draft: ShortcutDraft, choice: KeyRowChoice, mac: String?) -> ShortcutEditorState {
     let shortcut = draft.written
     let onRow = choice.row.part(of: .shortcut(draft.id)) != nil
+    let kept = choice.shortcut(draft.id)
+    let start = kept.map(ShortcutDraft.init(editing:)) ?? ShortcutDraft(new: draft.id)
     return ShortcutEditorState(
       title: draft.isNew ? KeyRowEditorWords.newTitle : KeyRowEditorWords.editTitle,
       keysTitle: KeyRowEditorWords.shortcutKeys,
@@ -43,7 +45,7 @@ package enum ShortcutEditorPresenter {
         ?? KeyRowEditorWords.nameFootnote,
       save: KeyRowEditorWords.save,
       canSave: draft.shortcut != nil,
-      cancel: KeyRowEditorWords.cancel,
+      isChanged: draft != start,
       delete: draft.isNew ? nil : KeyRowEditorWords.delete,
       deleteQuestion: draft.isNew || !onRow
         ? nil
@@ -57,7 +59,7 @@ package enum ShortcutEditorPresenter {
   }
 
   /// The draft after the person typed its name, turned a modifier on or off, or picked its key; the same draft for
-  /// Save, Cancel and Delete, which the controller does.
+  /// Save and Delete, which the controller does.
   ///
   /// - Parameters:
   ///   - event: What they did.
@@ -81,7 +83,7 @@ package enum ShortcutEditorPresenter {
     case .key(let place):
       let index = place - 1
       draft.key = RowShortcutRules.keys.indices.contains(index) ? RowShortcutRules.keys[index] : nil
-    case .save, .cancel, .delete:
+    case .save, .delete:
       break
     }
     return draft

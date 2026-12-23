@@ -23,7 +23,8 @@ import Foundation
 /// first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the
 /// person last worked: to a finger they say to tap Control or Watch, with no key; and once ever, just after the note,
 /// the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only
-/// while the picture does, and the picture rises clear of a keyboard as the stage says. While the introduction shows
+/// while the picture does, and the picture rises clear of a keyboard as the stage says. With no tunnel up a route kept
+/// leads nowhere, so the page of a Mac with one says that Local Network is off too. While the introduction shows
 /// (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs there.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
@@ -50,8 +51,6 @@ enum MobilePresenter {
     introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
     let introduction = introduction.flatMap(MobileIntroductionPresenter.state)
-    // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
-    let visit = directory.heardAgain ? nil : visit
     let macs = directory.macs
     let paired = directory.paired
     let facts = directory.pages
@@ -147,8 +146,10 @@ enum MobilePresenter {
         otherKey: mac.otherKey && visiting != mac.id ? otherKeyNote : nil,
         naming: field
       )
-      if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
+      if mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
         shown.localNetwork = localNetwork
+      }
+      if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
           title: MobileWords.awayFromHome,
           detail: MobileWords.needsTailscale,

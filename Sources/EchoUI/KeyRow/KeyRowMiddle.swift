@@ -66,7 +66,7 @@ struct KeyRowMiddle<Fixed: View>: View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
         KeyRowKeyFace(cap: cap, width: cell, height: layout.key, panel: state.panel != nil, send: send)
-          .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
+          .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
       }
     }
   }
