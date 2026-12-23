@@ -55,6 +55,19 @@ struct PadCardsTests {
     #expect(!PadCards.on(pad(116), state: watching, at: .large).stats)
   }
 
+  @Test("on a pad too low for both the stats' numbers make way for the lock's words, and don't go to the picture")
+  func numbersMakeWay() {
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    var locked = stats
+    locked.padNote = "Dragging · Tap to drop"
+    #expect(!PadCards.on(pad(116), state: stats, at: .large).statsAway)
+    #expect(PadCards.on(pad(116), state: locked, at: .large) == PadCards(stats: true, statsAway: true))
+    // Under a 16:9 display there is room for both, but not once zoomed, when the map's buttons stand at the pad's foot.
+    #expect(!PadCards.on(pad(149), state: locked, at: .large).statsAway)
+    locked.zoomedPad = ZoomedPad(display: PreviewStates.displayShape, zoom: 2)
+    #expect(PadCards.on(pad(149), state: locked, at: .large).statsAway)
+  }
+
   @Test("no card stands on a pad that isn't there, isn't the trackpad's or holds the lesson")
   func holdsNone() {
     #expect(PadCards.on(nil, state: picture(), at: .large) == PadCards())

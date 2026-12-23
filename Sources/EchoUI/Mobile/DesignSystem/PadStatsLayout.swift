@@ -44,6 +44,18 @@ enum PadStatsLayout {
     brief ? 102 : 180
   }
 
+  /// The least height of a pad that has room under the numbers for what it says while its lock holds a drag
+  /// (``PadNote``), clear of the pad's foot, or while the view is zoomed, of the map's buttons there. On a lower one
+  /// the numbers make way for it.
+  ///
+  /// - Parameter zoomed: Whether the view is zoomed past Fit.
+  /// - Returns: The height, in points.
+  static func leastOverNote(zoomed: Bool) -> CGFloat {
+    let note = CornerCardLayout.padInset + room(brief: true) + MainLayout.hintHeight
+    let buttons = zoomed ? ZoomHintLook.button + ZoomHintLook.mapInset : .zero
+    return note + CornerCardLayout.padInset + buttons
+  }
+
   /// Whether the stats stand on the pad rather than on the picture: where one shows, tall enough, and the trackpad's
   /// lesson isn't on it.
   ///

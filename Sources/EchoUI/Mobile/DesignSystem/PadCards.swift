@@ -7,6 +7,8 @@ import SwiftUI
 struct PadCards: Equatable, Sendable {
   /// Whether the stats stand there while they show, rather than on the picture.
   var stats = false
+  /// Whether the stats there are away for now, as the pad says its lock holds a drag and is too low for both.
+  var statsAway = false
   /// Whether the visit's notes do, rather than on the picture and over the keys row.
   var notes = false
   /// Whether the files card does, rather than on the page's ground or the picture.
@@ -31,6 +33,8 @@ struct PadCards: Equatable, Sendable {
     let brief = state.chrome.chosen == .controlling
     let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson)
     let showsStats = stats && state.chrome.padStats != nil
+    let locked = state.marksPad && state.padNote != nil
+    let statsAway = showsStats && locked && pad.height < PadStatsLayout.leastOverNote(zoomed: state.zoomedPad != nil)
     let files = CornerCardLayout.onPad(
       pad,
       taken: showsStats ? PadStatsLayout.room(brief: true) : .zero,
@@ -42,6 +46,6 @@ struct PadCards: Equatable, Sendable {
     let notes = NoteCardLayout.onPad(pad, taken: numbers + card, lesson: lesson)
     let shown = state.chrome.transfer == nil ? .zero : card
     let search = !lesson && pad.height - numbers - shown >= PadSearchLayout.leastPad
-    return PadCards(stats: stats, notes: notes, files: files, search: search)
+    return PadCards(stats: stats, statsAway: statsAway, notes: notes, files: files, search: search)
   }
 }

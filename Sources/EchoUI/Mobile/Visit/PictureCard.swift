@@ -22,16 +22,16 @@ import SwiftUI
 /// Control under it in the keys row's place (``WatchingBar``). A zoom while watching moves only the picture. Watching
 /// and controlling switch as one springy move, felt once for each switch the person makes. The stats stand at the pad's
 /// top too (``PadStatsView``), so they cover none of the picture they measure, whole while the person watches and their
-/// numbers alone while they control; where no pad has room for them, on the picture. What the visit says has one place
-/// too, a card under them (``NoteCard``): the tips about the keys, why Echo took control and the visit's other notes;
-/// where the pad has no room for it (``PadCards``), the tips stand under the keys row (``GroundCards``) or over it and
-/// the rest on the picture, as on a Mac. While the link is tried again the picture fades into the page and the pad says
-/// which Mac is looked for (``PadSearch``), in the place of what else its middle says; where it has no room for that,
-/// the picture darkens under Reconnecting's chip, as on a Mac. The files card stands at the pad's top, under the stats
-/// and a note while they show, and where the note left it until it goes (``KeptNote``), solid and as wide as the pad,
-/// so it covers none of the picture; where no pad has room for it (``CornerCardLayout/onPad(_:taken:lesson:at:)``), the
-/// page draws it beside or under the keys row (``GroundCardPlace``); and where neither has, at the picture's foot, as
-/// on a Mac (``CornerCardCorner``) but solid,
+/// numbers alone while they control, which make way for the lock's words on a pad too low for both; where no pad has
+/// room for them, on the picture. What the visit says has one place too, a card under them (``NoteCard``): the tips
+/// about the keys, why Echo took control and the visit's other notes; where the pad has no room for it (``PadCards``),
+/// the tips stand under the keys row (``GroundCards``) or over it and the rest on the picture, as on a Mac. While the
+/// link is tried again the picture fades into the page and the pad says which Mac is looked for (``PadSearch``), in the
+/// place of what else its middle says; where it has no room for that, the picture darkens under Reconnecting's chip, as
+/// on a Mac. The files card stands at the pad's top, under the stats and a note while they show, and where the note
+/// left it until it goes (``KeptNote``), solid and as wide as the pad, so it covers none of the picture; where no pad
+/// has room for it (``CornerCardLayout/onPad(_:taken:lesson:at:)``), the page draws it beside or under the keys row
+/// (``GroundCardPlace``); and where neither has, at the picture's foot, as on a Mac (``CornerCardCorner``) but solid,
 /// in the corner the pad's leaves free and in the room the stats and the pad's corner leave it
 /// (``CornerCardPlacement``), its words shorter where they don't fit there, with the notes, the line, the stats on its
 /// side and the lesson's card risen over it. iOS's own, as the Mac's window places its picture with an AppKit pane
@@ -91,7 +91,7 @@ struct PictureCard<Picture: View>: View {
       let pad = state?.trackpadRoom == true ? deck : nil
       let held = PadCards.on(pad, state: state, at: typeSize)
       let searches = held.search && state?.search != nil
-      let padStats = held.stats ? state?.chrome.padStats : nil
+      let padStats = held.stats && !held.statsAway ? state?.chrome.padStats : nil
       let files = held.files && state?.chrome.transfer != nil
       // A tip about the keys waits while the pad says no key goes.
       let note = held.notes && !searches ? state?.noteCard(tip: tip) : nil
