@@ -83,14 +83,6 @@
       action: RowAction(title: "Show in Finder", event: .showInFinder)
     )
 
-    /// The share switch in a group whose rows lead with devices, off as sharing couldn't start.
-    static let shareBesideDevices = SwitchRowState(
-      title: "Share this Mac",
-      detail: "You approve each device the first time.",
-      isOn: false,
-      symbol: "laptopcomputer"
-    )
-
     static let settingsSharing = SharingPageState(
       name: "Workshop",
       symbol: "laptopcomputer",
