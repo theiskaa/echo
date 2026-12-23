@@ -9,9 +9,9 @@ import SwiftUI
 /// keeps its centre line, and as the field grows upward its buttons stay on its last (``TypingRowLayout``). Above the
 /// row, on glass, the sends that may not have reached the Mac, said once over them, each whole with the ↩ it went with,
 /// which a tap brings back to edit, and Discard; under them the line that comes back after one; what was typed over a
-/// paused picture, with Discard alone; and the note. It is as wide as it is given: over the keys row, the row's cards'
-/// span, edge to edge, so the two stand as one column (``KeyRow``); with no keys row under it, its room's width up to a
-/// column.
+/// paused picture, with Discard alone; and the note. That glass fades in and out over the row, which stays where it is.
+/// It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column
+/// (``KeyRow``); with no keys row under it, its room's width up to a column.
 struct TypingStrip: View {
   let state: TypingStripState
   let send: (TypingStripEvent) -> Void
@@ -25,6 +25,7 @@ struct TypingStrip: View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
       if state.showsNotes {
         notes
+          .transition(AnyTransition(.opacity).animation(Motion.strong(Motion.crossFade)))
       }
       if state.showsRow {
         row
@@ -90,7 +91,7 @@ struct TypingStrip: View {
     }
     .padding(KeyRowLayout.stripPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .glassCard(radius: KeyRowLayout.stripCorner)
+    .glassCardApart(radius: KeyRowLayout.stripCorner)
   }
 
   // The lines kept apart, then what was typed over a paused picture, its end in sight as it grows, no taller than the

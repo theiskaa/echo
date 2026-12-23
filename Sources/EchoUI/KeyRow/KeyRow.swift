@@ -121,7 +121,9 @@ struct KeyRow<Strip: View>: View {
                   .frame(width: span.upperBound - span.lowerBound)
                   .padding(.leading, span.lowerBound)
                   .frame(maxWidth: .infinity, alignment: .leading)
-                  .transition(panelMotion)
+                  // Only a fade: grown as the panel is, it would hold what leaves it by its top, and its notes would
+                  // drop over the keys as they fade.
+                  .transition(AnyTransition(OpacityTransition()))
               }
             }
             .padding(.bottom, KeyRowLayout.lift)
