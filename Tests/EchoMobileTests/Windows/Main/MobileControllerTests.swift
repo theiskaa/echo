@@ -121,6 +121,18 @@ struct MobileControllerTests {
     #expect(refusedPage.localNetwork == MobileWords.localNetworkOff)
   }
 
+  @Test("a visit left a moment ago comes back as the window opens, still kept as left, and one left long ago doesn't")
+  func comesBack() async throws {
+    let controller = try await controller(paired: [pairedStudio])
+    #expect(!controller.comesBack)
+    let soon = StageLeft(choiceID: "studio.local", scale: .fit, at: MobileSeams.testDate.addingTimeInterval(-60))
+    controller.preferences.left = soon
+    #expect(controller.comesBack)
+    #expect(controller.preferences.left == soon)
+    controller.preferences.left?.at = MobileSeams.testDate.addingTimeInterval(-200)
+    #expect(!controller.comesBack)
+  }
+
   @Test("the paste tip's button opens Echo's page in the system's Settings")
   func tipOpensSettings() async throws {
     let opened = Recorder<Int>()

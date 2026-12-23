@@ -1,11 +1,14 @@
 import Foundation
 
 /// What the app reads of its bundle and its launch, once, as the scene is made: the version and build Settings shows
-/// at its foot, and in a debug build what the launch's arguments ask for. Only the launch's arguments are read, so
-/// nothing kept in the defaults can turn the app into a sample, pin a step, scan, ask for a Mac or check the speaker.
+/// at its foot, and in a debug build what the launch's arguments ask for; and the splash, which a launch has once. Only
+/// the launch's arguments are read, so nothing kept in the defaults can turn the app into a sample, pin a step, scan,
+/// ask for a Mac or check the speaker.
 struct MobileConfiguration {
   /// The app's version and build, as Settings shows them at its foot.
   let version: (number: String, build: String)
+  /// Whether the launch has the splash, until the first window takes it, so a window made again later has none.
+  var splash: Bool? = true
   #if DEBUG
     /// The sample the launch draws in place of the app (``SampleLaunch``).
     let sample: SampleLaunch?
