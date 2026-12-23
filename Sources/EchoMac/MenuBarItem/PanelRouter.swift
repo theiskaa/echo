@@ -10,9 +10,9 @@ struct PanelRouter {
   let open: (String) -> Void
   /// Opens Settings, at a section if one is given.
   let openSettings: (SettingsSection?) -> Void
-  /// Opens Setup.
+  /// Opens the main window where a Mac is added: the pair page, or the introduction until it is over.
   let openSetup: () -> Void
-  /// Brings Echo's window forward, or Setup while it isn't done.
+  /// Brings Echo's window forward.
   let openEcho: () -> Void
   /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
   let openPairCode: () -> Void

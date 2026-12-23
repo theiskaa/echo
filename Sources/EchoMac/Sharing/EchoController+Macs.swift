@@ -143,9 +143,14 @@ extension EchoController {
     }
   }
 
-  /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).
-  func lookForMacs() {
-    guard let thisMac else {
+  /// Looks for the other Macs once (``MacSearch/look(as:)``), as the panel opens or the main window comes on screen.
+  /// The first look brings up macOS's Local Network question, so none starts before the introduction's last page,
+  /// which says why, and on that page only one asked for does.
+  ///
+  /// - Parameter asked: Whether the person or that page asked for it.
+  func lookForMacs(asked: Bool = false) {
+    let introduction = preferences.shared.introduction
+    guard let thisMac, introduction.mayLook, asked || introduction.isOver else {
       return
     }
     search.look(as: thisMac.identity)
@@ -171,7 +176,7 @@ extension EchoController {
   }
 
   /// Reads the paired Macs again, adopts the names and icons they bring, and stops saying they must pair again
-  /// once one has.
+  /// once one has. The first read says whether this Mac is new to Echo, which the introduction waits for.
   func refreshMacs() async {
     guard let thisMac else {
       return
@@ -186,6 +191,10 @@ extension EchoController {
     }
     if let visit = before ?? viewer?.visit {
       search.reached(by: visit)
+    }
+    // Only the first time: each set writes the user defaults.
+    if preferences.shared.introduction.standing == .reading {
+      preferences.shared.introduction.resolve(paired: known.map { !$0.isEmpty })
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
     // Set only when it changes: each set writes the user defaults.
