@@ -19,6 +19,15 @@ extension MobileMainState {
     oneColumn ? front == .list : columns == .both
   }
 
+  /// Whether the page has the home to go back to: every page but the one that says why Echo can't start, which no visit
+  /// put there and behind which the home has nothing to say.
+  var hasHomeBehind: Bool {
+    if case .message = stage {
+      return bar != nil
+    }
+    return true
+  }
+
   /// Whether the page beside the list welcomes the first Mac: with no Mac known, in a window with room for both that
   /// isn't as low as a phone held sideways, whose page is too low and narrow for it.
   ///

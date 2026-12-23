@@ -49,6 +49,14 @@ struct MobileMainStateTests {
     #expect(locked.visitInSight(oneColumn: false))
   }
 
+  @Test("a page has the home to go back to, a visit's message too, but the one that says why Echo can't start")
+  func homeBehind() throws {
+    let behind = try ["mac", "code", "cant-reach", "cant-start"].map { name in
+      try #require(PreviewStates.mobileMains.first { $0.name == name }?.state).hasHomeBehind
+    }
+    #expect(behind == [true, true, true, false])
+  }
+
   @Test("the page has the welcome beside the list, and the list alone has it one column wide or in a low room")
   func welcome() throws {
     let first = try #require(PreviewStates.mobileMains.first { $0.name == "home-empty" }?.state)

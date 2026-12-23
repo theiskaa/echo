@@ -91,6 +91,19 @@ struct MobileControllerPageTests {
     #expect(isMacPage(controller.state.stage))
   }
 
+  @Test("going back from a pairing begun by a name typed withdraws it, as no row on the home would show it")
+  func backWithdrawsTyped() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: .sample("Garage"))
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.typed("garage.example.ts.net"))
+    controller.send(.pairTyped)
+    #expect(controller.state.bar?.name == "garage.example.ts.net")
+    controller.send(.goBack)
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .list)
+  }
+
   @Test("a Mac forgotten on its page slides away as it was")
   func forgottenSlidesAway() async throws {
     let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)

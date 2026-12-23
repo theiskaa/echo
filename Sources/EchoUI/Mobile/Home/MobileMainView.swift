@@ -189,6 +189,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       pageWidth = width
     }
     .toolbarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(!state.hasHomeBehind)
     // With the editor's role the system's bar keeps its title at the leading side, in any room.
     .toolbarRole(.editor)
     #if os(iOS)

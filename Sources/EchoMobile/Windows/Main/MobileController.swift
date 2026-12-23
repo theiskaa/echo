@@ -572,10 +572,9 @@ final class MobileController {
       oneColumn = one
       leaving = nil
     case .goBack:
+      let inSight = current.bar != nil
       slidingAway {
-        // Back is a page's way out, so it leaves a visit that ended, once its page said how. One nothing answered
-        // stays, as the home says what to check on its Mac.
-        if front == .page, let shown = visit?.shown, shown.ended, !shown.unanswered {
+        if front == .page, visit?.shown?.leavesWithBack(inSight: inSight, in: search.directory.listed) == true {
           send(.main(.viewer(.leave)))
         }
         front = .list
