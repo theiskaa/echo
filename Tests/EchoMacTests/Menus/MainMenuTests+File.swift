@@ -106,11 +106,15 @@ extension MainMenuTests {
     main.echo.viewer?.visit.disconnect()
   }
 
-  @Test("⌘R looks for the Macs once, and Look Again in View is greyed while a look runs or a picture is in front")
+  @Test("⌘R looks for the Macs once, with Actions open too, and is greyed while a look runs or a picture is in front")
   func looksAgain() async throws {
     // With no Mac paired, a look here asks nothing of the network.
     let main = try await home(paired: [])
-    let menu = MainMenu.make(bound(main))
+    // Actions has the keys while it is open over the main window, which isn't key then.
+    var isOpen = true
+    var actions = bound(main, mainIsKey: { false })
+    actions.paletteApplies = { isOpen }
+    let menu = MainMenu.make(actions)
     let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
     let look = try #require(view.items.first { $0.title == MacWords.lookAgain })
     #expect(applies(look))
@@ -119,15 +123,17 @@ extension MainMenuTests {
     #expect(!applies(look))
     await main.echo.search.lookEnds()
     #expect(applies(look))
+    isOpen = false
+    #expect(!applies(look))
+    isOpen = true
     main.echo.viewer?.visit.shown = .office()
     #expect(!applies(look))
   }
 
-  @Test("while a page of the introduction shows ⌘N, ⌘O and ⌘R do nothing, and their items are greyed")
+  @Test("while a page of the introduction shows the items of ⌘N, ⌘O and ⌘R are greyed, and lit again once it is over")
   func restUnderTheIntroduction() async throws {
     let main = try await home()
-    var cameForward = false
-    let menu = MainMenu.make(bound(main, showWindow: { cameForward = true }))
+    let menu = MainMenu.make(bound(main))
     let titles = [MacWords.pair, MacWords.open, MacWords.lookAgain]
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
     let resting = items.filter { titles.contains($0.title) }
@@ -139,38 +145,25 @@ extension MainMenuTests {
       used: false
     )
     #expect(lit().isEmpty)
-    for (key, code) in [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)] {
-      _ = menu.performKeyEquivalent(with: try NSEvent.command(key, shift: false, code: code))
-    }
-    #expect(!cameForward)
-    #expect(!main.echo.isLooking)
     main.introduce(.next)
-    #expect(!main.pairingShows)
     #expect(lit() == resting)
   }
 
-  @Test("⌘N, ⌘O and ⌘R held down run once, each repeat answered even while greyed, and ⌘- held goes on zooming out")
+  @Test("⌘N, ⌘O and ⌘R held down run once, and ⌘- held goes on zooming out")
   func heldKeys() async throws {
     var ran = 0
-    var applies = false
     var actions = bound(try await home())
     (actions.addMac, actions.open, actions.lookAgain) = ({ ran += 1 }, { ran += 1 }, { ran += 1 })
-    actions.addMacApplies = { applies }
-    actions.openApplies = { applies }
-    actions.lookAgainApplies = { applies }
+    actions.addMacApplies = { true }
+    actions.openApplies = { true }
+    actions.lookAgainApplies = { true }
     actions.zoom = { _ in ran += 1 }
     var viewer = ViewerMenuState(connected: true, canControl: true, controlling: false, showsStats: false, scale: .fit)
     viewer.scales = true
     viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
     actions.viewer = { viewer }
     let menu = MainMenu.make(actions)
-    let keys = [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)]
-    // Greyed first: a menu asks its items whether they apply once, then not again before the next event.
-    for (key, code) in keys {
-      #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
-    }
-    applies = true
-    for (key, code) in keys {
+    for (key, code) in [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)] {
       ran = 0
       #expect(menu.performKeyEquivalent(with: try NSEvent.command(key, shift: false, code: code)))
       #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
@@ -179,6 +172,21 @@ extension MainMenuTests {
     ran = 0
     #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(27, "-", flags: .command, isARepeat: true)))
     #expect(ran == 1)
+  }
+
+  @Test("a greyed item still answers the repeats of a key that runs it once, as one no item answers beeps")
+  func heldWhileGreyed() {
+    // Asked outright: for a key made up in a test AppKit says the greyed item answered, and beeps.
+    for isRepeat in [false, true] {
+      let item = MenuAction.item(
+        "",
+        chord: nil,
+        isRepeat: { isRepeat },
+        look: { MenuAction.Look(enabled: false) },
+        action: {}
+      )
+      #expect(applies(item) == isRepeat)
+    }
   }
 
   private static let studio = PairedMac(

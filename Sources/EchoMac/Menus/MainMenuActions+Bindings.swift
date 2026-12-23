@@ -50,6 +50,7 @@ extension MainMenuActions {
       run: { pane.run($0) },
       spotlight: { pane.spotlight() },
       leaveTitle: { echo.viewer?.visit.leaveTitle },
+      pairingShows: { main.pairingShows },
       addMac: {
         main.send(.select(.add))
         showWindow()
@@ -64,9 +65,7 @@ extension MainMenuActions {
       },
       openApplies: { mainIsKey() && main.state.open != nil },
       lookAgain: { main.send(.lookAgain) },
-      lookAgainApplies: {
-        mainIsKey() && !main.preferences.isIntroducing && !main.onStage && echo.canLook && !echo.isLooking
-      }
+      lookAgainApplies: { !main.preferences.isIntroducing && !main.onStage && echo.canLook && !echo.isLooking }
     )
   }
 }

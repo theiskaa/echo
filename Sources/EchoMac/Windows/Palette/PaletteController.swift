@@ -125,6 +125,12 @@ final class PaletteController {
     return PalettePresenter.state(facts(query: session.query))
   }
 
+  /// The rows it lists now with nothing typed.
+  var rows: [PaletteRow] {
+    PalettePresenter.state(facts(query: ""))
+      .rows
+  }
+
   // What the palette is drawn from, with what is typed.
   private func facts(query: String) -> PaletteFacts {
     PaletteFacts(
@@ -132,6 +138,7 @@ final class PaletteController {
       visit: visit,
       items: nil,
       looking: echo.canLook ? echo.isLooking : nil,
+      addsMac: !actions.pairingShows(),
       shortcut: preferences.controlShortcut,
       showsKeys: showsKeys,
       recents: preferences.paletteRecents,
@@ -241,8 +248,6 @@ final class PaletteController {
 
   // A row run as the palette left, once it is gone: only if it still runs now, as it was named when run.
   private func perform(_ run: PaletteRun) {
-    let rows = PalettePresenter.state(facts(query: ""))
-      .rows
     guard run.runs(among: rows) else {
       return
     }

@@ -48,6 +48,8 @@ final class FakeStreams: Sendable {
     case answered(UInt32)
     /// A held call that waits, with how long a sleep was asked for.
     case waiting(Call, for: Duration, Gate)
+    /// A held call whose task was cancelled before it, so it never waits, with how long a sleep was asked for.
+    case cancelled(Call, for: Duration)
   }
 
   private struct Open {
@@ -168,6 +170,28 @@ final class FakeStreams: Sendable {
     await next { event in
       if case .waiting(.sleep, duration, let gate) = event { gate } else { nil }
     }
+  }
+
+  /// Waits until this many sleeps of exactly this long were asked for since the first, in whatever order they came.
+  ///
+  /// - Returns: The gates of those that wait. One whose task was cancelled before it has none.
+  func sleeps(_ count: Int, of duration: Duration) async -> [Gate] {
+    var gates: [Gate] {
+      asked.compactMap { event in
+        if case .waiting(.sleep, duration, let gate) = event { gate } else { nil }
+      }
+    }
+    var cancelled: Int {
+      asked.count { event in
+        if case .cancelled(.sleep, duration) = event { true } else { false }
+      }
+    }
+    while gates.count + cancelled < count {
+      guard await next({ $0 }) != nil else {
+        break
+      }
+    }
+    return gates
   }
 
   /// Waits until a held encode answered, and says which.
@@ -359,6 +383,7 @@ final class FakeStreams: Sendable {
       return true
     }
     guard !Task.isCancelled else {
+      note(.cancelled(call, for: duration))
       return false
     }
     let (wakes, wake) = AsyncStream<Void>.makeStream()

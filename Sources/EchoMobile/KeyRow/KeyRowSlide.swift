@@ -23,7 +23,8 @@
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-      let now = recognizer.location(in: nil)
+      // The window by name: with none, UIKit answers in the upright screen's points however the phone is held.
+      let now = recognizer.location(in: recognizer.view?.window)
       switch recognizer.state {
       case .began:
         feed.tell(.held(landing: context.coordinator.landing ?? now, now: now))

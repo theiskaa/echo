@@ -55,8 +55,12 @@ struct Sidebar: View {
     .frame(maxHeight: .infinity, alignment: .top)
     .forgetQuestion($forgetting) { sendMain(.forget($0)) }
     // Another choice can come with the question still up, from the menu bar's panel or ⌘N: the question then goes,
-    // rather than stand over that page.
-    .onChange(of: state.chosenRow) { forgetting = nil }
+    // rather than stand over that page. A look that loses the Mac chosen leaves it up.
+    .onChange(of: state) { before, now in
+      if now.choseAnother(since: before) {
+        forgetting = nil
+      }
+    }
   }
 
   // What comes, goes or grows takes what stands under it along on this, as in the panel; a choice shows at once, and

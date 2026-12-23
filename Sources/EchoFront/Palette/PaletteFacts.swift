@@ -13,6 +13,9 @@ package struct PaletteFacts: Equatable {
   package var items: WindowItemsState?
   /// Whether a look for the Macs is under way; nil where none can begin, as this device's key couldn't be read.
   package var looking: Bool?
+  /// Whether the way to add a Mac would change anything: not on a Mac with its pair page, or the question before it,
+  /// in front already.
+  package var addsMac: Bool
   /// The control shortcut, Take Control's key.
   package var shortcut: ControlShortcut
   /// Whether Echo's own items show their keys: not while the keys go to the Mac.
@@ -34,6 +37,7 @@ package struct PaletteFacts: Equatable {
     visit: PaletteVisit?,
     items: WindowItemsState?,
     looking: Bool? = false,
+    addsMac: Bool = true,
     shortcut: ControlShortcut,
     showsKeys: Bool,
     recents: [PaletteAction] = [],
@@ -46,6 +50,7 @@ package struct PaletteFacts: Equatable {
     self.visit = visit
     self.items = items
     self.looking = looking
+    self.addsMac = addsMac
     self.shortcut = shortcut
     self.showsKeys = showsKeys
     self.recents = recents
