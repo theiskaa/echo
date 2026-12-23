@@ -107,6 +107,21 @@ public struct SidebarState: Equatable, Sendable {
       .map { .mac($0.choiceID) }
   }
 
+  /// Whether the person chose another row since: the one chosen now was listed then, and the one chosen then still is.
+  /// A look that loses the Mac chosen, or finds it again, changes the row by itself.
+  ///
+  /// - Parameter before: The sidebar as it was.
+  /// - Returns: Whether they did.
+  package func choseAnother(since before: SidebarState) -> Bool {
+    chosenRow != before.chosenRow && lists(before.chosenRow) && before.lists(chosenRow)
+  }
+
+  // Whether it lists a row, a Mac's by its `choiceID`.
+  private func lists(_ row: SidebarItem?) -> Bool {
+    let listed = macs + nearby
+    return row == .add || listed.contains { row == .mac($0.choiceID) }
+  }
+
   /// Whether it shows, beside the card or over it.
   package var isShown: Bool {
     overlay || mode == .shown
