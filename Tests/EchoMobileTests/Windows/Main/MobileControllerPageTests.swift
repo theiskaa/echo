@@ -3,6 +3,7 @@ import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoViewer
+import EchoWire
 import Testing
 
 @testable import EchoFront
@@ -58,7 +59,10 @@ struct MobileControllerPageTests {
     #expect(isMacPage(controller.state.stage))
   }
 
-  @Test("a picture left slides away as it was, over the home as it is now, until the page is out of sight")
+  @Test(
+    "a picture left slides away as it was, over the home as it is now, until the page is out of sight",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func leavesAsItWas() async throws {
     let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     defer { close() }
@@ -122,7 +126,10 @@ struct MobileControllerPageTests {
     #expect(controller.state.stage == page)
   }
 
-  @Test("a picture gone back from takes input and is in front once the window has room for both, also narrowed again")
+  @Test(
+    "a picture gone back from takes input and is in front once the window has room for both, also narrowed again",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func widerWindowShowsPicture() async throws {
     let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     defer { close() }
