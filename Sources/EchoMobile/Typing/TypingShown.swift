@@ -15,6 +15,8 @@ nonisolated struct TypingShown: Equatable {
   var ahead: HeldText.Attempt?
   /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
   var secret = false
+  /// Whether a pause kept some of what was typed into that field from it.
+  var passwordCut = false
   /// The lines kept apart.
   var attempts: [HeldText.Attempt] = []
   /// Whether the person writes a line here, in Line.
@@ -41,6 +43,7 @@ nonisolated struct TypingShown: Equatable {
     paused = hold.paused
     ahead = saysPaused ? hold.ahead : nil
     secret = buffer.secret
+    passwordCut = buffer.secret && hold.passwordCut
     attempts = hold.attempts
     line = hold.line
     self.keyboardUp = keyboardUp
@@ -73,9 +76,10 @@ nonisolated struct TypingShown: Equatable {
     holds || keyboardUp
   }
 
-  /// Whether the strip holds something typed: what waits, a line kept apart, or what was typed over a paused picture.
+  /// Whether the strip holds something typed: what waits, a line kept apart, or what was typed over a paused picture;
+  /// or says that only part of a password went.
   var holds: Bool {
-    drafts || !attempts.isEmpty || ahead != nil
+    drafts || !attempts.isEmpty || ahead != nil || passwordCut
   }
 
   /// Whether something typed waits here: text, or a word being chosen.

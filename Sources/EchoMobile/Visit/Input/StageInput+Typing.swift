@@ -328,7 +328,7 @@ extension StageInput {
     }
     forgetMoveOnceEmpty()
     if secret, hold.paused {
-      hold.aheadMoves()
+      hold.cutsPassword()
     } else if !secret, hold.paused || controlling && !commands {
       hold.typed(sent, at: elapsed())
     }

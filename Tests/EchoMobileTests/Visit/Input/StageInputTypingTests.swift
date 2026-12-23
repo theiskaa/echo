@@ -387,6 +387,7 @@ struct StageInputTypingTests {
     input.draw(.studio(.controlling))
     #expect(input.typed.attempts == [.init(text: "hunter2", returned: false, shown: "•••••••")])
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    #expect(input.typed.passwordCut)
     input.secret = false
     #expect(!input.typed.holds)
   }
@@ -595,6 +596,24 @@ struct StageInputTypingTests {
       #expect((sent.all.count == before) == !letter.isEmpty)
       #expect(input.typed.attempts.map(\.text) == (letter.isEmpty ? [] : ["s"]))
     }
+  }
+
+  @Test("a letter a password field dropped over a pause is said, until Return goes or the field is none")
+  func passwordCutShows() {
+    let (input, _) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.type("h")
+    input.draw(paused)
+    #expect(!input.typed.holds)
+    input.type("i")
+    #expect(input.typed.passwordCut && input.typed.holds)
+    input.draw(.studio(.controlling))
+    #expect(input.typed.passwordCut)
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    #expect(!input.typed.passwordCut)
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.type("\n")
+    #expect(!input.typed.passwordCut)
   }
 
   @Test("what was typed over a pause and discarded never goes")

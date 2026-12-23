@@ -275,6 +275,7 @@ struct HeldTextTests {
     #expect(hold.attempts.count == 2)
     hold.fieldHeard(.secret, turned: true, at: .seconds(30))
     #expect(hold.attempts == [.init(text: "ls", returned: true)])
+    #expect(!hold.passwordCut)
   }
 
   @Test("a password field takes what waits as dots, though a text field that says nothing of it was heard of since")
@@ -403,6 +404,30 @@ struct HeldTextTests {
       hold.fieldHeard(.text, turned: true, at: .seconds(11))
       hold.typed([.typed("u"), .typed("\n")], at: .seconds(11))
       #expect(hold.resume(at: .seconds(12)).isEmpty != waited.isEmpty)
+    }
+  }
+
+  @Test("a password a pause cut short is one until Return goes, the person clicks or the Mac's focus moves")
+  func passwordCut() {
+    let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
+      ({ $0.pressed(KeyCode.k, at: .seconds(13)) }, true),
+      ({ $0.fieldHeard(.secret, turned: false, at: .seconds(13)) }, true),
+      ({ $0.pressed(KeyCode.returnKey, at: .seconds(13)) }, false),
+      ({ $0.mayMove(at: .seconds(13)) }, false),
+      ({ $0.fieldHeard(.secret, turned: true, at: .seconds(13)) }, false),
+    ]
+    for (act, still) in acts {
+      var hold = named
+      hold.pause(at: .seconds(10))
+      hold.typed([.typed("h")], at: .seconds(11))
+      hold.fieldHeard(.secret, turned: true, at: .seconds(11))
+      // Over the pause nothing goes, and the letters were typed for wherever a key sent before it takes the focus.
+      hold.acts(at: .seconds(11))
+      hold.fieldHeard(.secret, turned: true, at: .seconds(11))
+      _ = hold.resume(at: .seconds(12))
+      #expect(hold.passwordCut)
+      act(&hold)
+      #expect(hold.passwordCut == still)
     }
   }
 

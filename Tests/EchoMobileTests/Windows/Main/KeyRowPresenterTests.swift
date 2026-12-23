@@ -295,7 +295,7 @@ struct KeyRowPresenterTests {
     #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)).caret == 5)
   }
 
-  @Test("a password field hides what waits, which its note says, and with nothing waiting the strip goes")
+  @Test("a password field hides what waits, as its note says, and with nothing waiting says only that a pause cut it")
   func passwordFieldHidesWhatWaits() throws {
     var typed = shown("my notes")
     typed.secret = true
@@ -306,5 +306,8 @@ struct KeyRowPresenterTests {
     typed.waiting = ""
     typed.line = true
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true) == nil)
+    typed.passwordCut = true
+    let cut = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(cut.note == KeyRowWords.passwordCut("Studio"))
   }
 }

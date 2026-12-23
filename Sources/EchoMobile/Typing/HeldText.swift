@@ -123,6 +123,9 @@ nonisolated struct HeldText {
   private var left: (at: Duration, alone: Bool)?
   /// Whether what is typed over the pause, or was just before it, may go elsewhere now.
   private(set) var aheadMoved = false
+  /// Whether some of a password typed over a pause went nowhere, so the Mac's field holds only part of it: until Return
+  /// or Tab goes, the person clicks or the focus there moves.
+  private(set) var passwordCut = false
 
   /// What was typed in Live over the paused picture, which goes as it is back; nil for nothing to read.
   var ahead: Attempt? {
@@ -187,10 +190,16 @@ nonisolated struct HeldText {
     mayLeave(at: time)
   }
 
-  /// What a pause holds may go elsewhere now, as the visit began again or control didn't come back, or something typed
-  /// for a password field over it went nowhere, without which nothing typed after it goes, a Return least of all.
+  /// What a pause holds may go elsewhere now, as the visit began again or control didn't come back.
   mutating func aheadMoves() {
     aheadMoved = aheadMoved || paused
+  }
+
+  /// Something typed for a password field over the pause went nowhere: nothing typed after it goes without it, a Return
+  /// least of all.
+  mutating func cutsPassword() {
+    passwordCut = true
+    aheadMoves()
   }
 
   /// The Mac posts nothing that came late, as one from before (``VisitInput/typesLate``): what went just before the
@@ -273,6 +282,7 @@ nonisolated struct HeldText {
     } else if turned {
       unanswered.removeFirst()
     }
+    passwordCut = passwordCut && (paused || !turned)
     let answers = turned && left?.alone != false
     if answers {
       left = nil
@@ -281,8 +291,8 @@ nonisolated struct HeldText {
     if field == .secret {
       let waited = typed.count(where: \.waits)
       typed.removeAll { $0.hidden || !$0.heard }
-      if typed.count(where: \.waits) < waited {
-        aheadMoves()
+      if justKept > 0 || typed.count(where: \.waits) < waited {
+        cutsPassword()
       }
       attempts.removeLast(justKept)
       attempts.removeAll(where: \.hides)
@@ -384,6 +394,7 @@ nonisolated struct HeldText {
   private mutating func mayLeave(at time: Duration) {
     passes(to: time)
     left = (time, !paused && left == nil && !typed.contains(where: \.hidden))
+    passwordCut = passwordCut && paused
     justKept = 0
   }
 

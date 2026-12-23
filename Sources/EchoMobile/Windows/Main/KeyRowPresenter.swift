@@ -62,7 +62,8 @@ nonisolated enum KeyRowPresenter {
   /// what was typed over a paused picture, to discard. Its two circles
   /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
-  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed.
+  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed, but
+  /// for one a pause cut short, which the note says to type again.
   /// Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is written; a line
   /// written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no
   /// field, and the row shows only for what waits.
@@ -85,7 +86,7 @@ nonisolated enum KeyRowPresenter {
       return TypingStripState(
         waiting: "",
         composing: "",
-        note: KeyRowWords.typedHidden(mac),
+        note: typed.passwordCut ? KeyRowWords.passwordCut(mac) : KeyRowWords.typedHidden(mac),
         send: send,
         sendAndReturn: sendAndReturn,
         canSend: false,
