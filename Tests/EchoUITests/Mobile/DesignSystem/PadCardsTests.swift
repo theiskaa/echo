@@ -23,7 +23,8 @@ struct PadCardsTests {
       $0.chrome.transfer = PreviewStates.sendingOne
     }
     #expect(
-      PadCards.on(pad(390), state: full, at: .large) == PadCards(stats: true, notes: true, files: true, search: true)
+      PadCards.on(pad(390), state: full, at: .large)
+        == PadCards(stats: true, notes: true, files: true, search: true, keepsNote: true)
     )
   }
 
@@ -106,6 +107,16 @@ struct PadCardsTests {
           == PadCards.on(pad(height), state: sending, at: .large).notes
       )
     }
+  }
+
+  @Test("a note put away leaves its room only over a files card that shows, and none while the Mac is looked for")
+  func keepsNote() {
+    let sending = picture { $0.chrome.transfer = PreviewStates.sendingOne }
+    #expect(PadCards.on(pad(390), state: sending, at: .large).keepsNote)
+    #expect(!PadCards.on(pad(390), state: picture(), at: .large).keepsNote)
+    var searching = sending
+    searching.search = PreviewStates.padSearch(lasts: false)
+    #expect(!PadCards.on(pad(390), state: searching, at: .large).keepsNote)
   }
 
   @Test("the notes leave the pad where the stats and a files card there leave a finger no room under them")
