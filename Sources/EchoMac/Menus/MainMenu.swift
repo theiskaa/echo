@@ -15,10 +15,11 @@ enum MainMenu {
   static func make(_ actions: MainMenuActions) -> NSMenu {
     let hold = ZoomKeyHold(viewer: actions.viewer)
     let menu = MainMenuBar(hold: hold)
+    let isRepeat = { [weak menu] in menu?.isRepeat == true }
     menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
-    menu.addItem(submenu(MainMenuWords.file) { fillFile($0, actions) })
+    menu.addItem(submenu(MainMenuWords.file) { fillFile($0, actions, isRepeat: isRepeat) })
     menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
-    menu.addItem(view(actions, hold: hold))
+    menu.addItem(view(actions, hold: hold, isRepeat: isRepeat))
     menu.addItem(MacMenu.item(actions))
     let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
@@ -187,7 +188,11 @@ enum MainMenu {
 
   // View: the command palette, a visit's items, or Settings' while it is key (``ViewMenuItems``), then the window's
   // own.
-  private static func view(_ actions: MainMenuActions, hold: ZoomKeyHold) -> NSMenuItem {
+  private static func view(
+    _ actions: MainMenuActions,
+    hold: ZoomKeyHold,
+    isRepeat: @escaping () -> Bool
+  ) -> NSMenuItem {
     var visit: [NSMenuItem] = []
     var settings: [NSMenuItem] = []
     let item = submenu(MenuBarWords.view) { view in
@@ -200,7 +205,7 @@ enum MainMenu {
       fillSettings(view, actions)
       view.addItem(.separator())
       settings = Array(view.items.dropFirst(own + visit.count))
-      fillWindowView(view, actions)
+      fillWindowView(view, actions, isRepeat: isRepeat)
     }
     ViewMenuItems.swap(item, visit: visit, settings: settings) { actions.settingsMenu() != nil }
     return item
@@ -233,11 +238,12 @@ enum MainMenu {
   }
 
   // The window's own items in View: Look Again, the sidebar and full screen.
-  private static func fillWindowView(_ view: NSMenu, _ actions: MainMenuActions) {
+  private static func fillWindowView(_ view: NSMenu, _ actions: MainMenuActions, isRepeat: @escaping () -> Bool) {
     view.addItem(
       MenuAction.item(
         MacWords.lookAgain,
         chord: MenuKeys.lookAgain,
+        isRepeat: isRepeat,
         look: { MenuAction.Look(enabled: actions.lookAgainApplies()) },
         action: actions.lookAgain
       )
