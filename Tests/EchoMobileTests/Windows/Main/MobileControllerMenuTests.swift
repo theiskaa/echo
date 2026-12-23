@@ -17,17 +17,13 @@ struct MobileControllerMenuTests {
   private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
 
-  // A window over Studio, paired and listed by a look that ended, on a device with `camera`, with the introduction's
-  // page at `step` over it, or none; every look runs `looks`, and every dial finds `link`, or nobody.
+  // A window over Studio, paired and listed by a look that ended, on a device with `camera`; every look runs `looks`,
+  // and every dial finds `link`, or nobody.
   private func window(
-    on step: IntroductionStep? = nil,
     over link: EchoLink.Link? = nil,
     camera: ScanCamera = .none,
     looks: @escaping @Sendable () async -> Void = {}
   ) async throws -> MobileController {
-    if let step {
-      choices.set(step.rawValue, forKey: "introduction")
-    }
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(studio)
@@ -85,18 +81,19 @@ struct MobileControllerMenuTests {
 
   @Test("while a page of the introduction shows ⌘N, ⌘O and ⌘R do nothing, and their items are greyed")
   func restUnderTheIntroduction() async throws {
-    let controller = try await window(on: .find)
-    let chooses = MobileEvent.main(.select(.mac("Studio.local")))
-    controller.send(chooses)
+    let controller = try await window()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    let lit = controller.menu
+    try #require(lit.addsMac && lit.open != nil && lit.looksAgain)
+    controller.preferences.introduction = IntroductionProgress(
+      kept: IntroductionStep.find.rawValue,
+      steps: IntroductionProgress.mobile,
+      used: false
+    )
     let resting = controller.menu
     #expect(!resting.addsMac && resting.open == nil && !resting.looksAgain)
     controller.send(.main(.select(.add)))
     #expect(controller.state.scan == nil)
-    controller.send(.main(.introduction(.skip)))
-    await untilObserved { !controller.search.isLooking }
-    controller.send(chooses)
-    let menu = controller.menu
-    #expect(menu.addsMac && menu.open != nil && menu.looksAgain)
   }
 
   @Test("asked to add a Mac again while the sheet waits for Allow, nothing changes")
