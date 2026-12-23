@@ -565,19 +565,20 @@ struct StageControllerTests {
     #expect(stage.pane.rowTip == nil)
   }
 
-  @Test("Use Touch or Use Trackpad switches how fingers point, and the pick is kept for the visit's Mac")
+  @Test("Use Touch is kept for the visit's Mac, and switching back to what Settings gives leaves it following Settings")
   func modeKeyKept() async throws {
     let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
     try await open(stage, at: host)
+    stage.pane.room(PictureRoom(whole: CGSize(width: 1366, height: 954)))
     let mac = try #require(stage.visit.shown?.choiceID)
-    let first = stage.pane.input.touchMode
+    #expect(stage.pane.input.touchMode == .trackpad)
     stage.switchPointing()
-    #expect(stage.pane.input.touchMode != first)
-    #expect(preferences.pointing[mac] == stage.pane.input.touchMode)
+    #expect(stage.pane.input.touchMode == .touch)
+    #expect(preferences.pointing[mac] == .touch)
     stage.switchPointing()
-    #expect(stage.pane.input.touchMode == first)
-    #expect(preferences.pointing[mac] == first)
+    #expect(stage.pane.input.touchMode == .trackpad)
+    #expect(preferences.pointing[mac] == nil)
   }
 
   @Test("a system key asks the Mac for its action as it lands, and its lift sends nothing")

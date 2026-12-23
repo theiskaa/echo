@@ -1607,6 +1607,52 @@ struct MobileControllerTests {
     #expect(touch?.value == "Automatically")
   }
 
+  @Test(
+    "Pointing chosen in Settings with a Mac open is how fingers point as Settings closes, sideways and upright",
+    .enabled(if: Frame.pictureDecodes),
+    arguments: [CGSize(width: 1366, height: 954), CGSize(width: 1024, height: 1296)]
+  )
+  func pointingChosenWhileOpen(_ window: CGSize) async throws {
+    let (controller, input, close) = try await controlledInput()
+    defer { close() }
+    controller.send(.pictureRoom(PictureRoom(whole: window)))
+    #expect(input.touchMode == .trackpad)
+    let uncovered = Recorder<TouchMode>()
+    input.follow(
+      for: uncovered,
+      StageFollower(controlChanged: { controls in
+        if controls {
+          uncovered.record(input.touchMode)
+        }
+      })
+    )
+    for place in [1, 0] {
+      controller.send(.openSettings)
+      await untilObserved { !input.controlling }
+      controller.send(.pointing(place))
+      controller.send(.closeSettings)
+      await untilObserved { input.controlling }
+    }
+    #expect(uncovered.all == [.touch, .trackpad])
+  }
+
+  @Test(
+    "Pointing chosen for the open Mac alone is how fingers point as its picture comes back",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func macPointingWhileOpen() async throws {
+    let (controller, input, close) = try await controlledInput()
+    defer { close() }
+    controller.send(.pictureRoom(PictureRoom(whole: CGSize(width: 1366, height: 954))))
+    let studio = try #require(controller.stage?.visit.shown?.choiceID)
+    controller.send(.goBack)
+    await untilObserved { !input.controlling }
+    controller.send(.macPointing(studio, 2))
+    controller.send(.showVisit)
+    await untilObserved { input.controlling }
+    #expect(input.touchMode == .touch)
+  }
+
   @Test("Pointing on a Mac's page sets the way for that Mac alone, and Default gives it back to Settings › Touch")
   func macPointing() async throws {
     let controller = try await twoPaired()

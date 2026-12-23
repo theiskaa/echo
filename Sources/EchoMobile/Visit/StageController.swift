@@ -270,6 +270,15 @@ final class StageController {
         preferences?.trackpadLessonDone = true
       }
     }
+    // Pointing, chosen in Settings or for the Mac on its page while it is open, is the way fingers point at once, so it
+    // holds by the time the picture is uncovered.
+    let pointing = follow { [weak preferences] in
+      (preferences?.pointing, preferences?.pointingDefault)
+    } apply: { [weak visit, weak pane] _ in
+      if visit?.shown != nil {
+        pane?.settlePointing()
+      }
+    }
     // Zoom to Type, turned off in Settings, ends a zoom to type that holds at once.
     let zoomsToType = follow { [weak preferences] in
       preferences?.zoomsToType ?? false
@@ -291,7 +300,7 @@ final class StageController {
     } apply: { [weak saving] _ in
       saving?.save()
     }
-    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, lineTyping, saveEnergy]
+    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping, saveEnergy]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
@@ -456,12 +465,13 @@ final class StageController {
     }
   }
 
-  /// Touch, or Trackpad, the other of the two from now, from a menu: kept for the visit's Mac.
+  /// Touch, or Trackpad, the other of the two from now, from a menu: kept for the visit's Mac, unless Settings gives it
+  /// that way already, so a Mac switched there and back goes on following Settings.
   func switchPointing() {
     let mode: TouchMode = pane.input.touchMode == .touch ? .trackpad : .touch
     pane.pick(mode)
     if let shown = visit.shown {
-      preferences.pointing[shown.choiceID] = mode
+      preferences.pointing[shown.choiceID] = mode == pane.unpicked ? nil : mode
     }
   }
 

@@ -641,16 +641,26 @@ final class StagePane {
     }
   }
 
-  // How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
-  // the same either way: their pick for the Mac, else the way they chose in Settings, else what the room said as it
-  // was first known in the visit that way up.
-  private func settlePointing() {
-    guard let room, room.whole.width > 0, room.whole.height > 0 else {
-      return
-    }
-    if let mode = pointing.mode(room: room, display: shape, picked: picked(), preferred: preferred()) {
+  /// How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
+  /// the same either way: their pick for the Mac, else the way they chose in Settings, else what the room said as it
+  /// was first known in the visit that way up.
+  func settlePointing() {
+    if let mode = way(picked: picked()) {
       pick(mode)
     }
+  }
+
+  /// How fingers point on the visit's Mac with no pick for it, as Settings gives; nil until the room is known.
+  var unpicked: TouchMode? {
+    way(picked: nil)
+  }
+
+  // How fingers point with this pick for the Mac, once the room is known.
+  private func way(picked: TouchMode?) -> TouchMode? {
+    guard let room, room.whole.width > 0, room.whole.height > 0 else {
+      return nil
+    }
+    return pointing.mode(room: room, display: shape, picked: picked, preferred: preferred())
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear
