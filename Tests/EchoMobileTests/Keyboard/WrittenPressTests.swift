@@ -28,11 +28,12 @@ struct WrittenPressTests {
     }
   }
 
-  @Test("a shortcut, a key that types nothing to read, and Return, Tab or Delete with a modifier write nothing")
+  @Test("a shortcut, ⌥Space, a key that types nothing to read, and Return, Tab or Delete with a modifier write nothing")
   func writesNothing() {
     let presses: [KeyPress] = [
       .test(0x04, command, "a"),
       .test(0x04, control, "a"),
+      .test(0x2C, option, "\u{a0}"),
       .test(0x50, 0, "UIKeyInputLeftArrow"),
       .test(0x29, 0, MobileKeyCharacters.escape),
       .test(0x34, option, ""),

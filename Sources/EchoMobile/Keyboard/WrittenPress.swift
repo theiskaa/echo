@@ -1,8 +1,9 @@
 import EchoFront
 
 /// What a hardware key writes, for what is typed over a paused picture, or just before it, to be kept as the on-screen
-/// keyboard's is. Any other key writes nothing and is only the Mac's: one with ⌘ or ⌃, the control shortcut, an arrow,
-/// Esc, the keypad's Enter, and Return, Tab or Delete with ⇧ or ⌥, which an app takes as another key. Pure.
+/// keyboard's is. Any other key writes nothing and is only the Mac's: one with ⌘ or ⌃, ⌥Space, which opens Spotlight or
+/// a launcher there, the control shortcut, an arrow, Esc, the keypad's Enter, and Return, Tab or Delete with ⇧ or ⌥,
+/// which an app takes as another key. Pure.
 nonisolated enum WrittenPress: Equatable {
   /// Its own characters, a Return pressed alone as a line break and a Tab as a tab.
   case text(String)
@@ -25,7 +26,7 @@ nonisolated enum WrittenPress: Equatable {
   init?(_ press: KeyPress, shortcut: ControlShortcut) {
     let modifiers = ModifierKeys.modifiers(press.flags)
     guard let code = HIDKeyCodes.code(press.usage), !shortcut.matches(code, modifiers),
-      modifiers.isDisjoint(with: [.command, .control])
+      modifiers.isDisjoint(with: [.command, .control]), !SwitcherRemap.remaps(code, with: modifiers)
     else {
       return nil
     }
