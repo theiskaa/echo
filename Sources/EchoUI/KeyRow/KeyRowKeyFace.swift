@@ -3,13 +3,15 @@ import SwiftUI
 /// One key of the keys row (``KeyRowFill``): pressed as a real key is, down as the finger lands and up as it lifts, so
 /// a held arrow repeats. Its press is a gesture state: the gesture's end, which a press and lift in one moment leave as
 /// the only sign, sends the lift, and the state's reset, which comes after it and also as the system takes the touch,
-/// sends a cancel, which never counts as a tap. A key whose view goes while pressed sends a cancel as it goes. A button
-/// can't be one: it tells only a tap, not the finger landing. In a middle that scrolls it is one: there a key can't go
-/// down as the finger lands, and a button is what a scroll view lets go of as the finger starts to scroll; it tells the
-/// middle of its touch (``KeyRowWaiting``), the landing as it shows pressed, the hold once it has stayed pressed, and
-/// the lift as its action. On ⌘ the finger is told as it moves, so a hold that opened the Mac's commands can slide to
-/// one, and its action shows them: in a middle that scrolls by the device's slide beside its button
-/// (``KeyRowSlideFeed``), which also times its hold and tells the lift wherever the finger lifts.
+/// sends a cancel, which never counts as a tap. A key whose view goes while pressed sends a cancel as it goes, and so
+/// does a key that acts as the finger lifts (``KeyRowKey/takesBack(panel:)``) when the finger slides off it, as off a
+/// button; sliding back on presses it anew. A button can't be one: it tells only a tap, not the finger landing. In a
+/// middle that scrolls it is one: there a key can't go down as the finger lands, and a button is what a scroll view
+/// lets go of as the finger starts to scroll; it tells the middle of its touch (``KeyRowWaiting``), the landing as it
+/// shows pressed, the hold once it has stayed pressed, and the lift as its action. On ⌘ the finger is told as it moves,
+/// so a hold that opened the Mac's commands can slide to one, and its action shows them: in a middle that scrolls by
+/// the device's slide beside its button (``KeyRowSlideFeed``), which also times its hold and tells the lift wherever
+/// the finger lifts.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -19,6 +21,8 @@ struct KeyRowKeyFace: View {
   let height: CGFloat
   /// A key's height where its line is shorter, as on the rail, which its highlight and word keep where they fit.
   var full: CGFloat?
+  /// Whether the panel of the Mac's commands is open, which the finger on ⌘ slides to.
+  var panel = false
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
   var waiting: KeyRowWaiting?
   /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
@@ -94,7 +98,9 @@ struct KeyRowKeyFace: View {
       .modifier(KeyRowSlides(feed: slideFeed) { change in waiting.slide(cap.key, change) })
     } else {
       filled
-        .modifier(KeyRowPressing(feed: presses, cap: cap, tell: touched))
+        .modifier(
+          KeyRowPressing(feed: presses, cap: cap, takesBack: cap.key.takesBack(panel: panel), tell: touched)
+        )
     }
   }
 
@@ -156,7 +162,8 @@ struct KeyRowKeyFace: View {
     }
   }
 
-  // Down as the finger lands, once; up as it lifts. On ⌘, where the finger is, in the row's room, as it moves.
+  // Down as the finger lands or slides back on; up as it lifts, slides off or is taken. On ⌘, where the finger is, in
+  // the row's room, as it moves.
   private func touched(_ change: KeyRowPressChange) {
     switch change {
     case .landed(let point):

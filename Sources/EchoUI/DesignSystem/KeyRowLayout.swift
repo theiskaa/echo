@@ -124,6 +124,9 @@ public enum KeyRowLayout {
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.
   public static let hold = Duration.milliseconds(400)
+  /// How far past its edges a key that takes its press back keeps a finger: as far as the system's own buttons do,
+  /// which the keys in a middle that scrolls are, measured on iOS 26.5 and 27.0.
+  static let slack: CGFloat = 70
   /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
   /// finger can be found.
   public static var rowSpace: NamedCoordinateSpace {

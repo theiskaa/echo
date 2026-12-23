@@ -34,7 +34,15 @@ struct KeyRowFixedKey: View {
     case .arrows:
       ArrowJoystickFace(cap: cap, width: width, height: height, lit: beat?.lit, send: send)
     case .word, .symbol, .pageArrow, .more:
-      KeyRowKeyFace(cap: cap, width: width, height: height, full: full, waiting: waiting, send: send)
+      KeyRowKeyFace(
+        cap: cap,
+        width: width,
+        height: height,
+        full: full,
+        panel: state.panel != nil,
+        waiting: waiting,
+        send: send
+      )
     }
   }
 }

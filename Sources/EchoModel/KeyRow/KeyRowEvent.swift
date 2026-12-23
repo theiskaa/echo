@@ -12,8 +12,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   case landed(KeyRowKey)
   /// The finger lifted: the key comes up, and a modifier's tap moves its latch on.
   case lift(KeyRowKey)
-  /// The touch on a key ended with no lift, as when the system took it or the key went away: the key comes up, and a
-  /// modifier's touch counts as no tap.
+  /// The touch on a key ended with no lift, as when the finger slid off it, the system took it or the key went away:
+  /// the key comes up, and a modifier's touch counts as no tap.
   case cancel(KeyRowKey)
   /// The finger on the arrows' joystick is this far from where it landed.
   case slide(CGSize)

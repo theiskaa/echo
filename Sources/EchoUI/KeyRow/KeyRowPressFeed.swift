@@ -4,14 +4,15 @@ import SwiftUI
 /// stands while it shows, and the device's watch of every finger on the window, which the device brings, asks whether a
 /// finger landed on one and tells what each finger did. SwiftUI's own gestures wait near the screen's foot until the
 /// system knows a touch is not its swipe home, which holds a key down to most of a second; the device's watch hears the
-/// finger as it lands. Each finger stays with the key it landed on, so one can hold ⌘ while another presses an arrow.
-/// Points are the window's.
+/// finger as it lands. Each finger stays with the key it landed on, so one can hold ⌘ while another presses an arrow. A
+/// key that takes its press back lets go of a finger that slides off it, past a button's slack
+/// (``KeyRowLayout/slack``), and is pressed anew as the finger slides back on. Points are the window's.
 @MainActor
 public final class KeyRowPressFeed {
-  // The keys showing: where each stands, in the window, and where its changes go.
-  private var keys: [UUID: (frame: CGRect, tell: (KeyRowPressChange) -> Void)] = [:]
-  // The fingers down on a key: which key, and where they landed.
-  private var fingers: [AnyHashable: (key: UUID, landing: CGPoint)] = [:]
+  // The keys showing: where each stands, in the window, whether it takes its press back, and where its changes go.
+  private var keys: [UUID: (frame: CGRect, takesBack: Bool, tell: (KeyRowPressChange) -> Void)] = [:]
+  // The fingers down on a key: which key, where they landed, and whether they slid off it.
+  private var fingers: [AnyHashable: (key: UUID, landing: CGPoint, isOff: Bool)] = [:]
 
   /// Creates the feed, with no key.
   public init() {}
@@ -33,27 +34,34 @@ public final class KeyRowPressFeed {
     guard let key = key(at: point), !fingers.values.contains(where: { $0.key == key }) else {
       return
     }
-    fingers[finger] = (key, point)
+    fingers[finger] = (key, point, false)
     keys[key]?.tell(.landed(point))
   }
 
-  /// A finger on a key moved.
+  /// A finger on a key moved: off a key that takes its press back, the key lets it go, and back on it lands anew.
   ///
   /// - Parameters:
   ///   - finger: The finger.
   ///   - point: Where it is now, in the window.
   public func move(_ finger: AnyHashable, to point: CGPoint) {
-    guard let (key, landing) = fingers[finger] else {
+    guard let (key, landing, wasOff) = fingers[finger], let shown = keys[key] else {
       return
     }
-    keys[key]?.tell(.moved(point, CGSize(width: point.x - landing.x, height: point.y - landing.y)))
+    let reach = shown.frame.insetBy(dx: -KeyRowLayout.slack, dy: -KeyRowLayout.slack)
+    let isOff = (shown.takesBack || wasOff) && !reach.contains(point)
+    fingers[finger]?.isOff = isOff
+    if isOff != wasOff {
+      shown.tell(isOff ? .taken : .landed(point))
+    } else if !isOff {
+      shown.tell(.moved(point, CGSize(width: point.x - landing.x, height: point.y - landing.y)))
+    }
   }
 
-  /// A finger on a key lifted.
+  /// A finger on a key lifted: off a key that let it go, that is nothing.
   ///
   /// - Parameter finger: The finger.
   public func lift(_ finger: AnyHashable) {
-    guard let (key, _) = fingers.removeValue(forKey: finger) else {
+    guard let (key, _, isOff) = fingers.removeValue(forKey: finger), !isOff else {
       return
     }
     keys[key]?.tell(.lifted)
@@ -63,7 +71,7 @@ public final class KeyRowPressFeed {
   ///
   /// - Parameter finger: The finger.
   public func take(_ finger: AnyHashable) {
-    guard let (key, _) = fingers.removeValue(forKey: finger) else {
+    guard let (key, _, _) = fingers.removeValue(forKey: finger) else {
       return
     }
     keys[key]?.tell(.taken)
@@ -74,9 +82,15 @@ public final class KeyRowPressFeed {
   /// - Parameters:
   ///   - key: The key, the same while it shows.
   ///   - frame: Where it stands, in the window.
+  ///   - takesBack: Whether a finger that slides off it takes its press back.
   ///   - tell: Where its changes go.
-  func show(_ key: UUID, at frame: CGRect, tell: @escaping (KeyRowPressChange) -> Void) {
-    keys[key] = (frame, tell)
+  func show(
+    _ key: UUID,
+    at frame: CGRect,
+    takesBack: Bool = false,
+    tell: @escaping (KeyRowPressChange) -> Void
+  ) {
+    keys[key] = (frame, takesBack, tell)
   }
 
   /// A key went, or can't be touched now: its finger is taken, so it never stays down.
