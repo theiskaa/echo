@@ -198,7 +198,7 @@ struct SetupPresenterTests {
 
   @Test(
     "a problem that leaves something to do is one more thing left, shared or not",
-    arguments: [Problem.link(.cantListen), .reopenFailed, .choicesUnread]
+    arguments: [Problem.link(.cantListen), .reopenFailed]
   )
   func problemLeft(_ problem: Problem) {
     for sharing in [false, true] {
@@ -212,16 +212,19 @@ struct SetupPresenterTests {
     }
   }
 
-  @Test("Macs that must pair again are said on a Mac that isn't shared, and leave nothing to do, so Echo is ready")
-  func pairAgain() {
-    let again = state { facts in
+  @Test(
+    "a problem nothing in Setup can end is said on a Mac that isn't shared, and leaves nothing to do, so Echo is ready",
+    arguments: [Problem.pairAgain, .listLost, .choicesUnread]
+  )
+  func nothingToDo(_ problem: Problem) {
+    let said = state { facts in
       facts.sharing = false
-      facts.problem = .pairAgain
+      facts.problem = problem
       facts.permissions = [.accessibility: true]
     }
-    #expect(again.shareProblem?.text == Problem.pairAgain.description)
-    #expect(again.line == SetupWords.left(0))
-    #expect(again.isReady)
+    #expect(said.shareProblem?.text == problem.description)
+    #expect(said.line == SetupWords.left(0))
+    #expect(said.isReady)
   }
 
   @Test("without this Mac's key nothing is offered that needs it")

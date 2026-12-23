@@ -17,12 +17,12 @@ enum SetupPresenter {
     }
     let steps = steps(needed.filter { !on.contains($0) }, facts)
     let shareProblem = SettingsPresenter.shareProblem(facts.problem, reopening: facts.reopening)
-    // A problem is one more thing left, never "Ready" over its row; only Macs that must pair again leave nothing to do
-    // here.
+    // A problem is one more thing left, never "Ready" over its row, but for those nothing here can end: Macs that must
+    // pair again, and settings that couldn't be read at launch.
     let problems =
       switch facts.problem {
-      case .link, .reopenFailed, .choicesUnread: 1
-      case .pairAgain, .listLost, nil: 0
+      case .link, .reopenFailed: 1
+      case .pairAgain, .listLost, .choicesUnread, nil: 0
       }
     let left = steps.count + problems
     return SetupState(
