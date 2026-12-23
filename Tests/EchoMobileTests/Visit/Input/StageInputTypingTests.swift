@@ -495,6 +495,37 @@ struct StageInputTypingTests {
     #expect(!input.typed.drafts)
   }
 
+  // When the Mac's focus moves over a silence just over a second, if it does.
+  enum OverSilence: CaseIterable {
+    case beforeItsReplies
+    case amongItsReplies
+    case never
+  }
+
+  @Test(
+    "what a silence just over a second may have lost, as the Mac's focus moved in it, is kept apart, and else nothing",
+    arguments: OverSilence.allCases
+  )
+  func silenceJustOverASecond(moves: OverSilence) {
+    let clock = ManualClock()
+    var late = false
+    let (input, _) = StageInput.controlling(clock: clock, repliesLate: { late })
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    clock.advance(by: .seconds(2))
+    input.type("hello")
+    clock.advance(by: .milliseconds(1100))
+    for (isLate, moved) in [(true, OverSilence.beforeItsReplies), (false, .amongItsReplies)] {
+      if moves == moved {
+        input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+      }
+      late = isLate
+      input.draw(.studio(.controlling))
+    }
+    #expect(input.typed.attempts.map(\.text) == (moves == .never ? [] : ["hello"]))
+    // The keyboard can still fix what is on the Mac.
+    #expect(input.buffer.text == (moves == .never ? "hello" : ""))
+  }
+
   @Test("the rest of what a pause kept apart is kept with it, its Return too, from any keyboard, and typing goes on")
   func restKeptApart() throws {
     let ways: [(StageInput) -> Void] = [

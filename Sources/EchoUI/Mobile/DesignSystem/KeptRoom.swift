@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// The room a files card keeps over it once the person puts away the note it stood under, with its ✕ or its button,
 /// so nothing comes under the finger that did it: until the card goes or another note comes. A note that goes by itself

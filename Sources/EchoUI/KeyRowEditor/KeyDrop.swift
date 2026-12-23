@@ -6,6 +6,8 @@ import SwiftUI
 struct KeyDrop<Content: View>: View {
   /// How far past what it holds a key is taken, all round.
   var reach = CGFloat.zero
+  /// Whether a key is held. Once none is, none is over it, which iOS doesn't tell where it cancels a drag.
+  var isHeld = false
   /// What a key let go here does, by what its drag carries; nil for nothing.
   let drop: (String) -> KeyRowEditorEvent?
   /// Told of a key over it, by what its drag carries, on every frame.
@@ -24,6 +26,7 @@ struct KeyDrop<Content: View>: View {
         // All of it takes a key: the room round a tile too, and a tile out of sight while it is the one held.
         .contentShape(Rectangle())
         .onDrop(of: [.text], delegate: KeyDropDelegate(isTarget: $isTarget, drop: drop, hold: hold, send: send))
+        .onChange(of: isHeld) { isTarget = isTarget && isHeld }
         .padding(-reach)
     }
   }

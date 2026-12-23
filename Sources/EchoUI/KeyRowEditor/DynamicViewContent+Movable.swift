@@ -10,9 +10,15 @@ extension DynamicViewContent {
   ///   - isOn: Whether they do.
   /// - Returns: The keys.
   @ViewBuilder func movable(on shelf: KeyRowEditorState.Shelf, isOn: Bool) -> some View {
-    if #available(iOS 27.0, macOS 27.0, *), isOn {
-      reorderable(collectionID: shelf)
-        .offset(y: KeyRowLayout.editorNudge)
+    if #available(iOS 27.0, macOS 27.0, *) {
+      Group {
+        if isOn {
+          reorderable(collectionID: shelf)
+        } else {
+          self
+        }
+      }
+      .offset(y: KeyRowLayout.editorNudge)
     } else {
       self
     }

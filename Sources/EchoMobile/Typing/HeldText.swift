@@ -114,7 +114,7 @@ nonisolated struct HeldText {
   // When the picture came back and what was typed over it couldn't go, or more of that was typed since; nil once
   // something went to the Mac.
   private var restAt: Duration?
-  // When something last went that may move the Mac's focus.
+  // When something last went that may move the Mac's focus, or that moved with nothing sent that took it.
   private var lastMove: Duration?
   // When text or a key other than a modifier last went, and whether into a password field, as long as a pause could
   // still find it on its way.
@@ -281,7 +281,13 @@ nonisolated struct HeldText {
       typed = []
       went = nil
     }
-    aheadMoved = !leaving && (keepsRest || lastMove.map { time - $0 <= Self.late } ?? false)
+    aheadMoved = !leaving && (keepsRest || movedJust(before: time))
+  }
+
+  /// Whether the Mac's focus moved by itself, or something went that may move it, so shortly before `time` that what
+  /// went meanwhile may be lost there (``late``).
+  func movedJust(before time: Duration) -> Bool {
+    lastMove.map { time - $0 <= Self.late } ?? false
   }
 
   /// The picture is back at `time`: what was typed over it goes, after what went just before, which a link that only
@@ -327,11 +333,11 @@ nonisolated struct HeldText {
     apart.append(Attempt(text: text, returned: false, reason: .refused))
   }
 
-  /// The Mac's field was heard of at `time`. Focus newly placed over a pause is where a Tab, Return or Esc sent just
-  /// before took it, one for each, and otherwise may be anywhere. An ordinary text field newly placed is where the one
-  /// thing that may have left the last one went, so what was typed after it shows; the same one again may have been
-  /// told before that arrived, and says nothing of it. In a password field what was typed since the last one was heard
-  /// of may be the password, and so may any line that shows dots, so none of it is kept.
+  /// The Mac's field was heard of at `time`. Focus newly placed over a pause, or just before one is seen, is where a
+  /// Tab, Return or Esc sent before that took it, one for each, and else may be anywhere. An ordinary text field newly
+  /// placed is where the one thing that may have left the last one went, so what was typed after it shows; the same one
+  /// again may have been told before that arrived, and says nothing of it. In a password field what was typed since the
+  /// last one was heard of may be the password, and so may any line that shows dots, so none of it is kept.
   ///
   /// - Parameters:
   ///   - field: What the focus is in.
@@ -340,6 +346,7 @@ nonisolated struct HeldText {
   mutating func fieldHeard(_ field: Focus.Field, turned: Bool, at time: Duration) {
     passes(to: time)
     if turned, unanswered.isEmpty {
+      lastMove = time
       aheadMoves()
     } else if turned {
       unanswered.removeFirst()

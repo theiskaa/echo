@@ -17,6 +17,7 @@ extension StageInput {
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
   ///   - typesLate: Whether Studio types what came late, as it does unless told.
+  ///   - repliesLate: Whether its replies come late now; never unless given.
   /// - Returns: The input and what it sent.
   static func kept(
     clipboard: MobileClipboard = MobileClipboard(.empty),
@@ -24,7 +25,8 @@ extension StageInput {
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
     playsHaptics: @escaping () -> Bool = { false },
-    typesLate: Bool = true
+    typesLate: Bool = true,
+    repliesLate: @escaping () -> Bool = { false }
   ) -> (StageInput, Recorder<InputMessage>) {
     let input = StageInput(
       clipboard: clipboard,
@@ -34,7 +36,14 @@ extension StageInput {
       playsHaptics: playsHaptics
     )
     let sent = Recorder<InputMessage>()
-    input.begin(VisitInput(clipboard: clipboard.reader(), typesLate: { typesLate }, send: { sent.record($0) }))
+    input.begin(
+      VisitInput(
+        clipboard: clipboard.reader(),
+        typesLate: { typesLate },
+        repliesLate: repliesLate,
+        send: { sent.record($0) }
+      )
+    )
     return (input, sent)
   }
 
@@ -46,15 +55,23 @@ extension StageInput {
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
   ///   - typesLate: Whether Studio types what came late, as it does unless told.
+  ///   - repliesLate: Whether its replies come late now; never unless given.
   /// - Returns: The input and what it sent.
   static func controlling(
     trackpad: Bool = false,
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
     playsHaptics: @escaping () -> Bool = { false },
-    typesLate: Bool = true
+    typesLate: Bool = true,
+    repliesLate: @escaping () -> Bool = { false }
   ) -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = kept(clock: clock, haptics: haptics, playsHaptics: playsHaptics, typesLate: typesLate)
+    let (input, sent) = kept(
+      clock: clock,
+      haptics: haptics,
+      playsHaptics: playsHaptics,
+      typesLate: typesLate,
+      repliesLate: repliesLate
+    )
     input.show(.controlling)
     if trackpad {
       input.touchMode = .trackpad

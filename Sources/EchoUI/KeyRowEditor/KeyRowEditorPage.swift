@@ -18,6 +18,8 @@ struct KeyRowEditorPage: View {
   @State private var rowFrame = CGRect.zero
   // How often a KeyDrop has told of the key over it, which is let go once none does.
   @State private var heard = 0
+  // The room the system keeps at the screen's foot and sides: a key let go over it is let go on the page.
+  @State private var edges = EdgeInsets()
 
   var body: some View {
     // Anywhere on the page but the keys' own group is out of the row.
@@ -37,7 +39,7 @@ struct KeyRowEditorPage: View {
           title: state.addTitle,
           groups: state.groups,
           newShortcut: state.newShortcut,
-          held: drag?.key,
+          held: drag?.fromAdd,
           canMove: { state.makesRoom($0, for: drag) },
           add: { send(.move($0.key, to: .middle, before: nil)) },
           new: { send(.newShortcut) },
@@ -48,8 +50,15 @@ struct KeyRowEditorPage: View {
           ActionRow(title: state.reset, isDestructive: true) { asksReset = true }
         }
       }
+      .onGeometryChange(for: EdgeInsets.self) {
+        $0.safeAreaInsets
+      } action: {
+        edges = $0
+      }
+      .padding(footAndSides(1))
     }
     .modifier(KeyReorder(state: state, drag: $drag, isHeld: $isHeld, row: $rowFrame, heard: $heard, send: send))
+    .padding(footAndSides(-1))
     .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
       Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
       Button(state.resetQuestion.cancel, role: .cancel) {}
@@ -64,11 +73,16 @@ struct KeyRowEditorPage: View {
   private var placedKeys: some View {
     FormGroup(title: state.yourKeys, footnote: state.dragHint, look: .sheet, rowsLead: .nothing) {
       ForEach(state.parts, id: \.part) { part in
-        KeyDrop(drop: { state.dropped($0, on: part.part, over: nil) }, hold: hold, send: send) { over in
+        KeyDrop(
+          isHeld: drag != nil,
+          drop: { state.dropped($0, on: part.part, over: nil) },
+          hold: hold,
+          send: send
+        ) { over in
           KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
-            ForEach(part.slots) { slot in
+            ForEach(part.slots(during: drag)) { slot in
               switch slot {
-              case .key(let row): tile(row, in: part)
+              case .key(let row), .kept(let row): tile(row, in: part)
               case .empty:
                 KeyPlace(isTarget: over)
                   // Touched only while a key is dragged, so it takes the key and is never lifted itself.
@@ -95,6 +109,7 @@ struct KeyRowEditorPage: View {
   private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
     KeyDrop(
       reach: KeyRowLayout.editorReach,
+      isHeld: drag != nil,
       drop: { state.dropped($0, on: part.part, over: row.key) },
       hold: hold,
       send: send
@@ -151,6 +166,10 @@ struct KeyRowEditorPage: View {
     if let edit = row.edit {
       Button(edit) { send(.editShortcut(row.key)) }
     }
+  }
+
+  private func footAndSides(_ times: CGFloat) -> EdgeInsets {
+    EdgeInsets(top: 0, leading: times * edges.leading, bottom: times * edges.bottom, trailing: times * edges.trailing)
   }
 
   private func hold(_ dragged: String) {
