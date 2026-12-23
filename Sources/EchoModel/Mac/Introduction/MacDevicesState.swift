@@ -1,57 +1,54 @@
-/// The middle of the introduction's last page on the Mac: a card that shows a code to an iPhone or iPad, and one with
-/// the person's other Macs.
+/// The middle of the introduction's last page on the Mac: the person's other Macs, a code for an iPhone or iPad, and
+/// under them what else helps to add a device.
 public struct MacDevicesState: Equatable, Sendable {
-  /// The card for an iPhone or iPad; nil on a Mac used only to see others, which nothing can open.
-  public var phone: PairCodeRowState?
-  /// The iPhone or iPad paired last, by name, with a tick on that card; nil while none is.
-  public var joined: String?
-  /// "Nearby Macs".
+  /// "Macs on this network", over the Macs.
   public var heading: String
-  /// The Macs: those to pair with, those that can only open this one, then those paired.
+  /// The Macs: those paired, those to pair with, then those that can only open this one.
   public var macs: [MacDeviceState]
   /// "Pair", at the end of a row to pair with.
   public var pair: String
-  /// "Paired", which VoiceOver says after ``joined``.
+  /// "Paired", at the end of the row of a Mac this one opens.
   public var paired: String
-  /// What to do when the Mac wanted isn't listed, under the rows; nil while there are none.
-  public var notHere: String?
-  /// Look Again, beside ``notHere``; nil while there are no rows, and where another look can't help.
+  /// Beside ``heading``: that Echo looks, or Look Again once a look ended; nil where another look can't help.
   public var look: LookAgainState?
-  /// What stands where the list has no row; nil once it has one.
-  public var empty: IntroductionLine?
-  /// Whether a spinner stands beside ``empty``, as Echo goes on looking; else a still symbol.
-  public var isLooking: Bool
-  /// How a Mac on another network is found, last in the card; nil while there is nothing to do about it here.
-  public var elsewhere: String?
-  /// The button beside ``elsewhere``: "Get Tailscale" or "Open Tailscale".
+  /// A row that says why a Mac isn't there and what to do: in the Macs' place while there are none, and under them
+  /// while Echo can't look on this network.
+  public var notice: IntroductionLine?
+  /// The row for an iPhone or iPad; nil on a Mac used only to see others, which nothing can open.
+  public var phone: MacPhoneState?
+  /// "Other ways to add a device", which opens to ``elsewhere`` and ``getEcho``.
+  public var otherWays: String
+  /// How a Mac on another network is found; nil while there is nothing to do about it here.
+  public var elsewhere: IntroductionLine?
+  /// The button of ``elsewhere``: "Get Tailscale" or "Open Tailscale".
   public var tailscale: RowAction?
+  /// Where to get Echo for the other device.
+  public var getEcho: String
 
   /// Creates the state.
   public init(
-    phone: PairCodeRowState?,
-    joined: String? = nil,
     heading: String,
     macs: [MacDeviceState],
     pair: String,
     paired: String,
-    notHere: String? = nil,
-    look: LookAgainState? = nil,
-    empty: IntroductionLine? = nil,
-    isLooking: Bool = false,
-    elsewhere: String? = nil,
-    tailscale: RowAction? = nil
+    look: LookAgainState?,
+    notice: IntroductionLine? = nil,
+    phone: MacPhoneState?,
+    otherWays: String,
+    elsewhere: IntroductionLine? = nil,
+    tailscale: RowAction? = nil,
+    getEcho: String
   ) {
-    self.phone = phone
-    self.joined = joined
     self.heading = heading
     self.macs = macs
     self.pair = pair
     self.paired = paired
-    self.notHere = notHere
     self.look = look
-    self.empty = empty
-    self.isLooking = isLooking
+    self.notice = notice
+    self.phone = phone
+    self.otherWays = otherWays
     self.elsewhere = elsewhere
     self.tailscale = tailscale
+    self.getEcho = getEcho
   }
 }

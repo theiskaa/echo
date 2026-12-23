@@ -28,6 +28,8 @@ struct MainSession: Equatable {
   var shares: Bool?
   /// Whether Echo reopened on the introduction's page of permissions, until the person leaves it.
   var isBack = false
+  /// The permissions asked for on that page.
+  var asked = PermissionsAsked()
 
   /// Whether something is over the picture or the window is moving under it, when nothing goes to the other Mac: the
   /// sidebar shown over the card, a Mac picked waiting on the question before switching, whether or not the question

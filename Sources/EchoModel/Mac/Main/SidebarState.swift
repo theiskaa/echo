@@ -35,7 +35,7 @@ public struct SidebarState: Equatable, Sendable {
   public var canPair: Bool
   /// "Pair", on each nearby Mac's row.
   public var pairMac: String
-  /// "Finish setting up", over the sidebar's foot after Skip for now; nil otherwise.
+  /// "Finish setting up", over the sidebar's foot after Not Now on the welcome; nil otherwise.
   public var finishing: IntroductionLine?
   /// "Settings".
   public var settings: String

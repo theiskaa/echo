@@ -19,10 +19,8 @@ struct MacIntroductionView: View {
     ) { middle, press in
       content(in: middle, press: press)
     } problem: { press in
-      if let problem = state.problem {
-        FormGroup(look: .card) {
-          WarningRow(row: problem) { press(.introduction(.settings($0))) }
-        }
+      if !state.problemLeads {
+        problem(press: press)
       }
     }
     // What is under something that grows or shrinks in the middle goes with it.
@@ -45,23 +43,28 @@ struct MacIntroductionView: View {
         isEnabled: isEnabled,
         share: share,
         see: see,
-        question: state.frame.title,
-        middle: middle
+        question: state.frame.title
       ) {
         press(.introduction(.share($0)))
       }
-    case .permissions(let rows, let next):
-      PermissionsPage(
-        rows: rows,
-        next: next,
-        middle: middle
-      ) {
-        press(.introduction(.settings($0)))
-      }
+    case .permissions(let permissions):
+      PermissionsPage(permissions: permissions)
     case .devices(let devices):
-      DevicesPage(devices: devices, middle: middle, send: press)
+      VStack(spacing: IntroductionLayout.groupGap) {
+        problem(press: press)
+          .transition(Motion.introductionRise(still: reduceMotion))
+        DevicesPage(devices: devices, send: press)
+      }
     case .pairing(let message):
       IntroductionPairing(message: message, middle: middle, send: press)
+    }
+  }
+
+  @ViewBuilder private func problem(press: @escaping (MainEvent) -> Void) -> some View {
+    if let problem = state.problem {
+      FormGroup(look: .card) {
+        WarningRow(row: problem) { press(.introduction(.settings($0))) }
+      }
     }
   }
 

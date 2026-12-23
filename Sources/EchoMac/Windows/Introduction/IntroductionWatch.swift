@@ -16,6 +16,8 @@ struct IntroductionWatch {
     var isVisiting: Bool
     /// Every Mac and device paired.
     var paired: Set<KeyHash>
+    /// The permissions that are on.
+    var allowed: Set<Permission>
   }
 
   /// Where the person was as last seen; nil before the first look at it.

@@ -158,7 +158,7 @@ struct MainControllerIntroductionTests {
     await pauses.asked(for: IntroductionLook.first)
   }
 
-  @Test("Skip for now makes the look and the check for updates the window opening held back, once, while it is open")
+  @Test("Not Now makes the look and the check for updates the window opening held back, once, while it is open")
   func afterSkip() async throws {
     for isOpen in [true, false] {
       let looks = Looks()
@@ -277,7 +277,7 @@ struct MainControllerIntroductionTests {
     #expect(!preferences.sharingChosen)
   }
 
-  @Test("Skip for now leaves Finish setting up in the sidebar, which puts the sidebar away for the page it opens")
+  @Test("Not Now leaves Finish setting up in the sidebar, which puts the sidebar away for the page it opens")
   func skipsThenResumes() async throws {
     let main = MainController.bare(choices(at: .welcome), thisMac: .success(try await home()))
     main.introduce(.skip)
@@ -337,6 +337,24 @@ struct MainControllerIntroductionTests {
     other.cameBack()
     other.introduce(.next)
     #expect(other.introductionFacts?.isBack == false)
+  }
+
+  @Test("a permission's button does what Settings' does, and the page waits for it until the person leaves")
+  func waitsForPermission() async throws {
+    var sent: [SettingsEvent] = []
+    let main = MainController.bare(
+      choices(at: .allow),
+      thisMac: .success(try await home()),
+      settings: { sent.append($0) }
+    )
+    #expect(main.introductionFacts?.asked == [])
+    main.introduce(.settings(.allow(Permission.accessibility.rawValue)))
+    #expect(sent == [.allow(Permission.accessibility.rawValue)])
+    #expect(main.introductionFacts?.asked == [.accessibility])
+    main.introduce(.back)
+    await turn()
+    main.introduce(.next)
+    #expect(main.introductionFacts?.asked == [])
   }
 
   @Test("Add a Mac… goes to the pair page once the introduction is over, and leaves its page alone before")

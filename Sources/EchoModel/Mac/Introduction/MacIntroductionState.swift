@@ -8,9 +8,8 @@ public struct MacIntroductionState: Equatable, Sendable {
     /// What this Mac is for: shared, or only for seeing others. `shares` says which is chosen, `share` and `see` are
     /// their words, and neither can be chosen while `isEnabled` is false.
     case uses(shares: Bool, isEnabled: Bool, share: IntroductionLine, see: IntroductionLine)
-    /// The permissions macOS asks the person to turn on. `next` is the row whose button is the one to press, nil once
-    /// every one is on.
-    case permissions([PermissionRowState], next: String?)
+    /// The permissions macOS asks the person to turn on, in the order they are done.
+    case permissions([MacPermissionState])
     /// The person's other devices.
     case devices(MacDevicesState)
     /// A Mac being paired from the page. The frame has its title, its line and its buttons.
