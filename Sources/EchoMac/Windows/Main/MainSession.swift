@@ -26,14 +26,22 @@ struct MainSession: Equatable {
   /// A Mac's name and icon while the person changes them here.
   var editing: MacEdit?
 
-  /// Whether something is over the picture or the window is moving under it, when nothing goes to the other Mac: the
-  /// sidebar shown over the card, a row picked waiting on the question before leaving the Mac open, whether or not the
-  /// question shows, or the window on its way into full screen or out of it.
+  /// Whether something of Echo's is over the picture, when the keys are Echo's: the sidebar shown over the card, or a
+  /// row picked waiting on the question before leaving the Mac open, whether or not the question shows.
+  ///
+  /// - Parameter onStage: Whether a visit's picture has the card.
+  /// - Returns: Whether something is.
+  func isOverPicture(onStage: Bool) -> Bool {
+    sidebar.overlayShown(onStage: onStage) || switching != nil
+  }
+
+  /// Whether something is over the picture or the window is moving under it, on its way into full screen or out of it,
+  /// when nothing goes to the other Mac.
   ///
   /// - Parameter onStage: Whether a visit's picture has the card.
   /// - Returns: Whether the picture is covered.
   func coversPicture(onStage: Bool) -> Bool {
-    sidebar.overlayShown(onStage: onStage) || switching != nil || !fullScreen.hasLanded
+    isOverPicture(onStage: onStage) || !fullScreen.hasLanded
   }
 
   /// Whether what the person does in a visit leaves full screen as well: Disconnect, while the stage takes the

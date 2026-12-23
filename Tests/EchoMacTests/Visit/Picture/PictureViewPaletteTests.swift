@@ -26,7 +26,7 @@ struct PictureViewPaletteTests {
     #expect(opened == 1)
   }
 
-  @Test("⌘W over a paused picture closes nothing while Control is chosen, and ⌃⌘K still opens Actions")
+  @Test("with Control chosen ⌘W closes nothing over a pause or in a window changing Space, and ⌃⌘K opens Actions")
   func paused() throws {
     let picture = PictureView(events: .none, shortcut: { .standard }, window: { nil })
     let routing = PaneInput(
@@ -45,6 +45,8 @@ struct PictureViewPaletteTests {
     #expect(picture.performKeyEquivalent(with: try NSEvent.paletteKey([.control, .command], isARepeat: false)))
     #expect(opened == 1)
     routing.route(PreviewStates.paused, covered: true)
+    #expect(picture.performKeyEquivalent(with: close))
+    routing.echoIsOver = { true }
     #expect(!picture.performKeyEquivalent(with: close))
   }
 

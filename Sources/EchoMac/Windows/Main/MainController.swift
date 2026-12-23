@@ -71,6 +71,9 @@ final class MainController {
         self?.session.switching = nil
       }
     }
+    pane.input.echoIsOver = { [weak self] in
+      self.map { $0.session.isOverPicture(onStage: $0.onStage) } ?? false
+    }
   }
 
   /// What the window draws.

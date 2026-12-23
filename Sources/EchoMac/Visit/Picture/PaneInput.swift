@@ -59,6 +59,9 @@ final class PaneInput {
   var typed: () -> Void = {}
   /// Told as input starts or stops reaching the other Mac, after the window is.
   var routed: () -> Void = {}
+  /// Whether something of Echo's is over the picture, so the keys are Echo's own. The window on its way into full
+  /// screen or out of it has nothing over it, so a key then goes nowhere: not to the other Mac, nor to Echo's menus.
+  var echoIsOver: () -> Bool = { false }
   /// Told on ⌃⌘K while every key goes to the other Mac, which opens the command palette.
   var palette: () -> Void = {}
   /// Whether input is held here while the command palette leaves and runs its row: the main window is key again
@@ -118,6 +121,9 @@ final class PaneInput {
     }
     picture.onLift = { [weak self] in
       self?.repeater.lifted($0)
+    }
+    picture.keysAreTheirs = { [weak self] in
+      self.map { InputRoute.keysAreTheirs($0.chrome, covered: $0.echoIsOver()) } ?? false
     }
   }
 
@@ -250,7 +256,6 @@ final class PaneInput {
     input = nil
     picture.input = nil
     picture.controlChosen = false
-    picture.keysAreTheirs = false
     if wasControlling {
       controlChanged()
       routed()
@@ -266,7 +271,6 @@ final class PaneInput {
     self.chrome = chrome
     self.covered = covered
     picture.controlChosen = chrome.chosen == .controlling
-    picture.keysAreTheirs = InputRoute.keysAreTheirs(chrome, covered: covered)
     route()
   }
 

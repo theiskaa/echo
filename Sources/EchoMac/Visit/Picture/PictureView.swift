@@ -51,7 +51,7 @@ final class PictureView: NSView {
   var controlChosen = false
   /// Whether every key is the other Mac's (``InputRoute/keysAreTheirs(_:covered:)``), over a paused picture too, where
   /// it goes nowhere rather than to a menu.
-  var keysAreTheirs = false
+  var keysAreTheirs: () -> Bool = { false }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -489,7 +489,7 @@ final class PictureView: NSView {
     if takesShortcut(event) {
       return true
     }
-    guard isTakingInput || keysAreTheirs else {
+    guard isTakingInput || keysAreTheirs() else {
       return editsWatched(event)
         || controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
     }
