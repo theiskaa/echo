@@ -46,8 +46,8 @@ final class PictureView: NSView {
       needsLayout = true
     }
   }
-  /// Whether control is chosen, so ⌘+ and ⌘- reach no menu while input waits, as under the sidebar: they are the other
-  /// Mac's keys then.
+  /// Whether control is chosen, so while input waits, as over a paused picture or under the sidebar, nothing typed or
+  /// clicked bounces Control, and ⌘+ and ⌘- reach no menu: they are the other Mac's keys then.
   var controlChosen = false
   /// Whether every key is the other Mac's (``InputRoute/keysAreTheirs(_:covered:)``), over a paused picture too, where
   /// it goes nowhere rather than to a menu.
@@ -422,7 +422,7 @@ final class PictureView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     guard isTakingInput else {
-      events.watchingInput()
+      bounceControl()
       return
     }
     drag.pressed(onPicture: area.contains(onPicture(event.locationInWindow)))
@@ -463,7 +463,7 @@ final class PictureView: NSView {
       return
     }
     guard isTakingInput else {
-      events.watchingInput()
+      bounceControl()
       return
     }
     key(event, down: true)

@@ -154,6 +154,14 @@ extension PictureView {
     return true
   }
 
+  /// Bounces Control for something typed or clicked that goes nowhere, as the person only watches; not once they chose
+  /// Control, which is waiting to go on.
+  func bounceControl() {
+    if !controlChosen {
+      events.watchingInput()
+    }
+  }
+
   /// Whether `event` is ⌘Z, ⇧⌘Z or ⌘X typed at a picture that is only watched, which asks Control to bounce as any key
   /// typed at it does: the Edit menu, asked next, would take it and do nothing.
   func editsWatched(_ event: NSEvent) -> Bool {
@@ -162,7 +170,7 @@ extension PictureView {
     else {
       return false
     }
-    events.watchingInput()
+    bounceControl()
     return true
   }
 

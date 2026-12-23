@@ -410,7 +410,7 @@ final class StageInput {
     if outcome == .palette {
       events.palette()
     }
-    if outcome == .watchingPaste {
+    if outcome == .watchingPaste, !keysAreTheirs {
       events.watchingPaste()
       return true
     }

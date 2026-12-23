@@ -119,11 +119,11 @@ extension StageInput {
   }
 
   /// A click begins. While the list of Macs covers the picture, the click only asks for it to go, as a click beside a
-  /// sidebar over a page does. While watching, Control bounces. While the trackpad's lesson is practised a finger's or
-  /// the Pencil's is practice: the keys row is left as it is, Switch Apps open and a latched key unused; a trackpad's
-  /// or a mouse's ends a lesson that began by itself. While Switch Apps from the keys row holds ⌘, a click picks the
-  /// app under the pointer: the pointer goes there and ⌘ comes up, and no click goes, which would land as a ⌘-click on
-  /// whatever is under the switcher.
+  /// sidebar over a page does. While watching, Control bounces, unless it is chosen already, as over a paused picture.
+  /// While the trackpad's lesson is practised a finger's or the Pencil's is practice: the keys row is left as it is,
+  /// Switch Apps open and a latched key unused; a trackpad's or a mouse's ends a lesson that began by itself. While
+  /// Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes
+  /// up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -139,7 +139,9 @@ extension StageInput {
     guard controlling else {
       // Over a paused picture it was meant to go, so what is typed after it is for where it would have clicked.
       hold.acts(at: elapsed())
-      events.watchingInput()
+      if !keysAreTheirs {
+        events.watchingInput()
+      }
       return .watching
     }
     guard !practises(input) else {
