@@ -356,6 +356,7 @@ final class MobileController {
         looks: looks,
         looking: search.isLooking,
         localNetworkOff: search.localNetworkOff,
+        hasTunnel: search.hasTunnel,
         heardAgain: visit?.shown.map { search.isHeardAgain($0, in: listed) } ?? false,
         hasKey: stage != nil,
         pairedRead: pairedRead

@@ -30,6 +30,9 @@ package final class MacSearch {
   /// Whether Local Network is off for Echo, or its alert still waits for the person's answer, as last found: by a
   /// look's browse of this network, or sooner by a Mac it asked there.
   package private(set) var localNetworkOff = false
+  /// Whether the last look had a tunnel to ask Macs through, as Tailscale's; true until one has looked, and where
+  /// nothing says whether one is up, as on a Mac.
+  package private(set) var hasTunnel = true
 
   @ObservationIgnored private let nearby: Nearby
   @ObservationIgnored private let tailnet: Tailnet
@@ -166,6 +169,7 @@ package final class MacSearch {
     guard !Task.isCancelled else {
       return
     }
+    hasTunnel = up
     if !up {
       Log.finding.notice("Tailnet: skipped, no tunnel")
       directory.onTailnet = []

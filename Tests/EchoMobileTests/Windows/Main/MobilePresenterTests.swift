@@ -34,6 +34,7 @@ struct MobilePresenterTests {
     chosen: Chosen? = nil,
     looking: Bool = false,
     localNetworkOff: Bool = false,
+    hasTunnel: Bool = true,
     heardAgain: Bool = false,
     name: String? = nil,
     pairedRead: Bool = true,
@@ -72,6 +73,7 @@ struct MobilePresenterTests {
         looks: looks,
         looking: looking,
         localNetworkOff: localNetworkOff,
+        hasTunnel: hasTunnel,
         heardAgain: heardAgain,
         pairedRead: pairedRead
       ),
@@ -618,6 +620,9 @@ struct MobilePresenterTests {
     let offline = try #require(page(state([away], paired: [routed], chosen: chosen, localNetworkOff: true)))
     #expect(offline.localNetwork == nil)
     #expect(offline.away == nil)
+    let noTunnel = state([away], paired: [routed], chosen: chosen, localNetworkOff: true, hasTunnel: false)
+    #expect(page(noTunnel)?.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(page(noTunnel)?.away == nil)
   }
 
   @Test("a visit nothing answered blames Local Network while it is off, over Open Settings, but not at a tailnet name")

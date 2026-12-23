@@ -9,7 +9,7 @@ import EchoUI
 /// go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach, Offline, Not the Mac
 /// you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or away, when it was last opened
 /// here. Away Macs are drawn faded, and while Local Network is off for Echo the home says so under the card, for an
-/// away Mac with no way to it over Tailscale kept, in the place of what to check on a Mac it hid. Until the paired Macs
+/// away Mac that Tailscale leads no way to now, in the place of what to check on a Mac it hid. Until the paired Macs
 /// are read the home says nothing: neither that it is looking nor that there are no Macs. With no paired Mac it says
 /// what to do on the Mac, over the Macs found nearby, or while a look finds none yet over that it is looking, and the
 /// button at its foot says Scan Code where the device can scan. A Mac found nearby is then the one thing to do, its
@@ -58,9 +58,9 @@ enum HomePresenter {
     let none = read && card == nil && paired.isEmpty
     let found = none && !nearby.isEmpty
     let note = MobilePresenter.localNetworkNote(directory)
-    // One with a way to it over Tailscale kept isn't away for want of this network.
+    // One a way over Tailscale leads to isn't away for want of this network.
     let isAway = paired.contains { mac in
-      HomeStanding.of(mac.mac, row: mac.row, visit: mac.visit).away && !directory.hasRoute(to: mac.mac.choiceID)
+      HomeStanding.of(mac.mac, row: mac.row, visit: mac.visit).away && directory.needsLocalNetwork(mac.mac.choiceID)
     }
     // What to do on the Mac shows from the start of a look, so it stands in one place as the look finds Macs or none.
     let empty = none ? empty(here: facts.here, localNetwork: note, camera: camera, found: found) : nil

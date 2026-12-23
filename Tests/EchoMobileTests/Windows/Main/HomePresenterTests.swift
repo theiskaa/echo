@@ -56,6 +56,7 @@ struct HomePresenterTests {
     hasPaired: Bool = true,
     looking: Bool = false,
     localNetworkOff: Bool = false,
+    hasTunnel: Bool = true,
     read: Bool = true,
     camera: CameraAccess? = .notAsked
   ) -> HomeState {
@@ -74,6 +75,7 @@ struct HomePresenterTests {
         looks: MacLooks(),
         looking: looking,
         localNetworkOff: localNetworkOff,
+        hasTunnel: hasTunnel,
         pairedRead: read
       ),
       menu: MacRowMenuState(rename: "Rename…", details: "Details", forgets: [:]),
@@ -305,6 +307,10 @@ struct HomePresenterTests {
     let routed = home([studio], visit: unanswered, kept: [route], localNetworkOff: true)
     #expect(routed.localNetwork == nil)
     #expect(routed.last?.trouble != nil)
+    let tailscaleOff = visit(.ended(.tailscaleOff))
+    let noTunnel = home([studio], visit: tailscaleOff, kept: [route], localNetworkOff: true, hasTunnel: false)
+    #expect(noTunnel.localNetwork != nil)
+    #expect(noTunnel.last?.trouble != nil)
   }
 
   @Test("the card of a Mac there but not sharing says to turn sharing on, with Try Again")
