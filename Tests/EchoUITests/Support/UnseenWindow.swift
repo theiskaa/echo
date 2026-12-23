@@ -8,7 +8,7 @@
   @MainActor
   enum UnseenWindow {
     // How often a move is looked for: a busy Mac may draw one a moment after it began.
-    private static let tries = 10
+    private static let tries = 0..<10
 
     /// Whether what one view changes in the other moves there, first drawn where it stood, rather than being there at
     /// once.
@@ -18,7 +18,7 @@
     ///   - size: How large they are drawn.
     /// - Returns: Whether it moves.
     static func moves(_ views: [some View], size: CGSize) -> Bool {
-      (0..<tries).contains { _ in
+      tries.contains { _ in
         let drawn = drawings(views, size: size)
         return drawn.count == 2 && drawn.first == drawn.last
       }

@@ -34,11 +34,12 @@ struct PictureViewEditKeysTests {
 
   // The key that types `letter` on this Mac's layout: Z and X don't stand in one place on every keyboard.
   private static func code(_ letter: String) throws -> UInt16 {
-    let typed = { (code: UInt16) in
-      try NSEvent.stroke(code, letter)
+    let codes = UInt16.zero..<KeyCode.escape
+    let code = try codes.first { code in
+      let typed = try NSEvent.stroke(code, letter)
         .characters(byApplyingModifiers: .command)
+      return typed == letter
     }
-    let code = try (UInt16.zero..<KeyCode.escape).first { try typed($0) == letter }
     return try #require(code)
   }
 }
