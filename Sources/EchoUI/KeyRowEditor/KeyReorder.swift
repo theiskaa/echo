@@ -78,6 +78,8 @@ struct KeyReorder: ViewModifier {
             break
           }
         }
+        // Nothing further down takes a key held off the row, so the page never scrolls away from the row under it.
+        .scrollDisabled(isHeld && drag?.isLeaving == true)
         // Off the page iOS shows a key of the row dimmed in its place, and once its drag has ended in full, at once.
         // One from Add it has flown home by then.
         .animation(Motion.strong(Motion.crossFade), value: cancelled)

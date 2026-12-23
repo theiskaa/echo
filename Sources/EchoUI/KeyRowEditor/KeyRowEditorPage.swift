@@ -18,6 +18,8 @@ struct KeyRowEditorPage: View {
   @State private var rowFrame = CGRect.zero
   // How often a KeyDrop has told of the key over it, which is let go once none does.
   @State private var heard = 0
+  // The room the system keeps at the screen's foot and sides: a key let go over it is let go on the page.
+  @State private var edges = EdgeInsets()
 
   var body: some View {
     // Anywhere on the page but the keys' own group is out of the row.
@@ -48,8 +50,15 @@ struct KeyRowEditorPage: View {
           ActionRow(title: state.reset, isDestructive: true) { asksReset = true }
         }
       }
+      .onGeometryChange(for: EdgeInsets.self) {
+        $0.safeAreaInsets
+      } action: {
+        edges = $0
+      }
+      .padding(footAndSides(1))
     }
     .modifier(KeyReorder(state: state, drag: $drag, isHeld: $isHeld, row: $rowFrame, heard: $heard, send: send))
+    .padding(footAndSides(-1))
     .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
       Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
       Button(state.resetQuestion.cancel, role: .cancel) {}
@@ -157,6 +166,10 @@ struct KeyRowEditorPage: View {
     if let edit = row.edit {
       Button(edit) { send(.editShortcut(row.key)) }
     }
+  }
+
+  private func footAndSides(_ times: CGFloat) -> EdgeInsets {
+    EdgeInsets(top: 0, leading: times * edges.leading, bottom: times * edges.bottom, trailing: times * edges.trailing)
   }
 
   private func hold(_ dragged: String) {
