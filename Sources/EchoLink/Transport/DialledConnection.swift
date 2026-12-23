@@ -2,8 +2,8 @@ import EchoWire
 import Network
 import Synchronization
 
-/// A connection this Mac dials: what Network says of it, and its end, which comes as it is told to, or as the last of
-/// what holds this goes.
+/// A connection this Mac dials: what Network says of it, the streams opened on it, and its end, which comes as it is
+/// told to, or as the last of what holds this goes.
 ///
 /// Where nothing is kept a connection ends as its own last copy goes, and this adds nothing. Where what a dial opens is
 /// kept for good (`EndedConnections`), its streams hold the connection, so it never goes: there it is made inside
@@ -17,24 +17,21 @@ final class DialledConnection: Sendable {
 
   /// The connection, not started yet as this is made.
   let connection: NetworkConnection<QUIC>
-  /// Fires when it ends.
+  /// What keeps every stream opened on it.
+  let kept: KeptParts
+  /// Fires when it ends, whichever Mac ended it.
   let ending = Ending()
-  private let shaken = Ending()
   private let trouble = Trouble()
   private let over: Ending
 
-  private init(_ connection: NetworkConnection<QUIC>, over: Ending) {
+  private init(_ connection: NetworkConnection<QUIC>, keptBy kept: KeptParts, over: Ending) {
     self.connection = connection
+    self.kept = kept
     self.over = over
-    connection.onStateUpdate { [ending, shaken, trouble] _, state in
+    connection.onStateUpdate { [ending, trouble] _, state in
       LinkParameters.report(state, to: ending)
       switch state {
-      case .ready, .cancelled:
-        shaken.finish()
-      case .failed(let error):
-        trouble.last.withLock { $0 = error }
-        shaken.finish()
-      case .waiting(let error):
+      case .waiting(let error), .failed(let error):
         trouble.last.withLock { $0 = error }
       default:
         break
@@ -60,7 +57,7 @@ final class DialledConnection: Sendable {
   ) async -> DialledConnection? {
     let over = Ending()
     guard kept.forGood else {
-      return DialledConnection(NetworkConnection(to: endpoint, using: parameters), over: over)
+      return DialledConnection(NetworkConnection(to: endpoint, using: parameters), keptBy: kept, over: over)
     }
     let (made, hand) = AsyncStream<NetworkConnection<QUIC>>.makeStream()
     // Unstructured: Network's scope, which lives as long as the connection and returns once that is over.
@@ -76,37 +73,52 @@ final class DialledConnection: Sendable {
       over.finish()
       return nil
     }
-    return DialledConnection(connection, over: over)
+    return DialledConnection(connection, keptBy: kept, over: over)
   }
 
-  /// What it last waited or failed on, as its state or a lane that couldn't open said: what tells a probe's missing
+  /// What it last waited or failed on, as its state or a stream that couldn't open said: what tells a look's missing
   /// answer apart.
   var lastTrouble: NWError? {
     trouble.last.withLock { $0 }
   }
 
-  /// Notes why a lane couldn't open, as the connection's own state may not say.
+  /// Opens a stream, kept from the moment it opens. The first starts the connection, and waits for its handshake.
   ///
-  /// - Parameter error: What Network said.
-  func note(_ error: NWError) {
-    trouble.last.withLock { $0 = error }
+  /// - Returns: The stream.
+  /// - Throws: ``LinkError/closed`` when the connection ended first, or the caller was cancelled.
+  func openStream() async throws(LinkError) -> QUIC.Stream<QUICStream> {
+    do {
+      let stream = try await connection.openStream()
+      kept.keep(stream)
+      return stream
+    } catch {
+      if let error = error as? NWError {
+        trouble.last.withLock { $0 = error }
+      }
+      throw .closed
+    }
   }
 
-  /// Makes the handshake alone, opening no stream.
+  /// Makes the handshake alone, as the other Mac sees it: a stream nothing is sent on is told to no one.
+  ///
+  /// Never by the connection's own `start()`: Network takes it up in tasks of its own, which stop the process when the
+  /// connection goes before them, as a look given up at once lets it go: 24 of 41,509 given up within a millisecond on
+  /// macOS 26.2 and 21 of 8,988 on 27.0.1, while none of 205,000 streams asked for and given up as soon did.
   ///
   /// - Returns: The other Mac's key.
   /// - Throws: ``LinkError/closed`` when the connection ended first, or the caller was cancelled.
   func shake() async throws(LinkError) -> KeyHash {
-    _ = connection.start()
-    await shaken.wait()
-    guard !ending.hasEnded, let key = LinkParameters.peer(of: connection) else {
+    _ = try await openStream()
+    guard let key = LinkParameters.peer(of: connection) else {
       throw .closed
     }
     return key
   }
 
-  /// Ends the connection, whatever still holds or reads it, where what it opened is kept for good.
+  /// Ends the connection, whatever still holds or reads it, where what it opened is kept for good: Network cancels it a
+  /// moment later, as its scope returns.
   func end() {
     over.finish()
+    ending.finish()
   }
 }

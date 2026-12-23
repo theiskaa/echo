@@ -16,6 +16,7 @@
     // Runs `test` with the port a shared Mac listens on here, and the links it was dialled as it is given them, each
     // session lasting until its connection ends.
     private static func withSharedMac(
+      keeping kept: KeptParts = Listening.kept(true),
       _ test: (_ port: UInt16, _ sessions: AsyncStream<Link>) async throws -> Void
     ) async throws {
       let port = UInt16.random(in: 40_000...60_000)
@@ -23,7 +24,7 @@
       // Unstructured: the listener runs beside the dials and is cancelled as the test ends.
       let listening = Task {
         defer { begun.finish() }
-        try await Listening.listener(as: host, on: port, pairing: true)
+        try await Listening.listener(as: host, on: port, keeping: kept, pairing: true)
           .run { link in
             begun.yield(link)
             await link.untilClosed()
@@ -66,6 +67,7 @@
         let link = try await Self.dial(port, keeping: Listening.kept(true))
         let shared = try #require(await sessions.next())
         link.discard()
+        #expect(link.hasEnded)
         // Its pings would keep the connection up for good otherwise.
         await shared.untilClosed()
         withExtendedLifetime(link) {}
@@ -120,7 +122,7 @@
     }
 
     @Test(
-      "a hundred visits this Mac ends while it reads never stop it, as each could on macOS 26.2 (2026-12-23)",
+      "a hundred visits this Mac ends while it reads never stop it, as each did on macOS 26.2, and leave no weight",
       .timeLimit(.minutes(2)),
       arguments: Listening.rules
     )
@@ -143,17 +145,19 @@
           }
           link.discard()
         }
+        await eventually(turns: 50_000_000) { kept.bytes == 0 }
       }
     }
 
     @Test(
-      "a look brings back a sharing Mac's key, starts no session there and leaves nothing kept here",
+      "a look brings back a sharing Mac's key, and leaves that Mac no session and no stream to keep",
       .timeLimit(.minutes(1)),
       arguments: Listening.rules
     )
     func looked(forGood: Bool) async throws {
       let kept = Listening.kept(forGood)
-      try await Self.withSharedMac { port, sessions in
+      let there = Listening.kept(forGood)
+      try await Self.withSharedMac(keeping: there) { port, sessions in
         var sessions = sessions.makeAsyncIterator()
         // Dialled first, so the shared Mac is known to listen.
         let first = try await Self.dial(port, keeping: Listening.kept(forGood))
@@ -161,17 +165,47 @@
         for _ in 0..<20 {
           #expect(await Self.ask(port, keeping: kept) == .sharing(Self.host.keyHash))
         }
-        #expect(kept.count == 0)
+        #expect(kept.count == (forGood ? 20 : 0))
         // The next session is this dial's, so no look before it began one.
         let last = try await Listening.dial("127.0.0.1", port: port, as: .sample("last"))
         #expect(try #require(await sessions.next()).peer == last.local)
+        // Every stream that Mac keeps weighs as a lane does, so these are the two dials' own, however many connections
+        // a handshake repeated under load left beside them.
+        let connections = there.count * EndedConnections.connection
+        let streams = (there.bytes - connections) / (EndedConnections.lane - EndedConnections.connection)
+        #expect(streams == (forGood ? 2 * 3 : 0))
         first.discard()
         last.discard()
       }
     }
 
     @Test(
-      "a look where nothing listens gives no answer, and stops nothing as it is given up on its way",
+      "looks given up at once never stop this Mac, as Network does when their connection was only started",
+      .timeLimit(.minutes(1)),
+      arguments: Listening.rules
+    )
+    func lookGivenUp(forGood: Bool) async {
+      let kept = Listening.kept(forGood)
+      // Where nothing listens: one queue of Network's serves every connection here, and the handshakes these would
+      // leave a listener kept the other tests' dials waiting past their time.
+      let port = UInt16.random(in: 40_000...60_000)
+      await withTaskGroup(of: Void.self) { group in
+        for _ in 0..<8 {
+          group.addTask {
+            for _ in 0..<60 {
+              // Unstructured: given up on its way, as a panel that closes gives it up, and waited for.
+              let look = Task { await Self.ask(port, keeping: kept) }
+              try? await Listening.clock.sleep(for: .microseconds(.random(in: 0...300)))
+              look.cancel()
+              _ = await look.value
+            }
+          }
+        }
+      }
+    }
+
+    @Test(
+      "a look where nothing listens gives no answer in its time",
       .timeLimit(.minutes(1)),
       arguments: Listening.rules
     )

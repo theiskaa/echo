@@ -84,7 +84,6 @@ extension LinkDialer {
   /// - Parameters:
   ///   - dialled: The connection.
   ///   - call: Who is dialled, and as whom.
-  ///   - kept: What keeps every stream opened on it.
   ///   - pause: The clock's sleep.
   /// - Returns: The link.
   /// - Throws: ``LinkError/closed`` when the connection ended first, ``LinkError/unreachable(_:)`` when it shows no
@@ -92,14 +91,13 @@ extension LinkDialer {
   static func link(
     on dialled: DialledConnection,
     _ call: Call,
-    keptBy kept: KeptParts,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> Link {
     let connection = dialled.connection
     let tally = LinkTally()
-    let receiving = ShieldedReceive(keptBy: kept)
+    let receiving = ShieldedReceive(keptBy: dialled.kept)
     func lane<Message: LaneMessage>() async throws(LinkError) -> LaneStream<Message> {
-      try await open(on: dialled, keptBy: kept, receiving: receiving, counting: tally)
+      try await open(on: dialled, receiving: receiving, counting: tally)
     }
     let control: LaneStream<ControlMessage> = try await lane()
     let input: LaneStream<InputMessage> = try await lane()
@@ -121,7 +119,7 @@ extension LinkDialer {
       datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
       ending: dialled.ending,
       opening: sides(
-        keptBy: kept,
+        keptBy: dialled.kept,
         pause: pause,
         open: { try await connection.openStream() },
         start: { hold throws(LinkError) in

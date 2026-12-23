@@ -115,7 +115,7 @@ public enum LinkDialer {
     return try await trying(within: limit) { (limit: Duration) async throws(LinkError) -> Link in
       try await attempt(endpoint, call, within: limit, clock: clock, keptBy: kept) {
         (dialled: DialledConnection) async throws(LinkError) -> Link in
-        try await link(on: dialled, call, keptBy: kept) { try await clock.sleep(for: $0) }
+        try await link(on: dialled, call) { try await clock.sleep(for: $0) }
       }
     }
   }
@@ -159,10 +159,10 @@ public enum LinkDialer {
   static let retriedFrom = Duration.seconds(4)
 
   /// Whether the Mac at `address` is sharing now, and by which key: a handshake alone, so the Mac never starts a
-  /// session, and neither Mac has a stream to keep below macOS 27 (`EndedConnections`), however often one looks. Any
-  /// key is taken unless one is expected: the probe decides nothing, and the key it brings back tells one Mac apart
-  /// under two addresses, two Macs of one name, and a paired Mac whose key changed. A Mac is opened only by a dial that
-  /// expects the key it was paired with. Its time is counted on the system's clock.
+  /// session nor has a stream to keep below macOS 27 (`EndedConnections`), however often one looks. Any key is taken
+  /// unless one is expected: the probe decides nothing, and the key it brings back tells one Mac apart under two
+  /// addresses, two Macs of one name, and a paired Mac whose key changed. A Mac is opened only by a dial that expects
+  /// the key it was paired with. Its time is counted on the system's clock.
   ///
   /// - Parameters:
   ///   - address: A host name or address.
@@ -243,23 +243,13 @@ public enum LinkDialer {
     return onTailnet && !interfaces.contains(.other)
   }
 
-  // Opens one lane, its stream kept by `kept` from the moment it opens, noting the network's reason when it can't.
+  // Opens one lane.
   static func open<Message: LaneMessage>(
     on dialled: DialledConnection,
-    keptBy kept: KeptParts,
     receiving: ShieldedReceive<QUIC.Stream<QUICStream>>,
     counting tally: LinkTally
   ) async throws(LinkError) -> LaneStream<Message> {
-    let stream: QUIC.Stream<QUICStream>
-    do {
-      stream = try await dialled.connection.openStream()
-    } catch {
-      if let error = error as? NWError {
-        dialled.note(error)
-      }
-      throw .closed
-    }
-    kept.keep(stream)
+    let stream = try await dialled.openStream()
     try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream, counting: tally)
     return LaneStream(stream: stream, counting: tally, receiving: receiving)
   }
