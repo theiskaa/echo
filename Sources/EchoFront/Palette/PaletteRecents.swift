@@ -2,7 +2,9 @@ import EchoModel
 
 /// The actions run lately from the command palette, as this device keeps them: the latest first, at most ``most``,
 /// each once. A display's row and Disconnect are never kept: a display is one Mac's own, and Return on a palette
-/// just opened must never end a visit. Kept as words, so a list from another version reads what it can. Pure.
+/// just opened must never end a visit. Nor is Look Again, which is greyed while a look runs: kept, it would come back
+/// to the top as the look ends, and Return would run it in place of the row that was lit. Kept as words, so a list
+/// from another version reads what it can. Pure.
 package enum PaletteRecents {
   /// The most kept, and shown.
   package static let most = 3
@@ -41,8 +43,7 @@ package enum PaletteRecents {
   // Every action that may be kept.
   private static let actions: [PaletteAction] = [
     .sendFiles, .sendPhotos, .bringCopied, .toggleControl, .fit, .actualSize, .toggleSound, .toggleStats,
-    .toggleKeys, .toggleKeyboard, .customizeKeys, .switchPointing, .gestures, .settings, .addMac, .lookAgain,
-    .openAnotherMac,
+    .toggleKeys, .toggleKeyboard, .customizeKeys, .switchPointing, .gestures, .settings, .addMac, .openAnotherMac,
   ]
 
   // An action's word as kept; nil for one never kept.
@@ -63,9 +64,8 @@ package enum PaletteRecents {
     case .gestures: "gestures"
     case .settings: "settings"
     case .addMac: "addMac"
-    case .lookAgain: "lookAgain"
     case .openAnotherMac: "openAnotherMac"
-    case .showDisplay, .disconnect: nil
+    case .showDisplay, .lookAgain, .disconnect: nil
     }
   }
 }
