@@ -85,7 +85,6 @@ struct MobileControllerIntroductionTests {
     await onPage(controller)
     #expect(controller.state.introduction?.frame.step == .welcome)
     controller.send(.main(.introduction(.next)))
-    controller.send(.main(.introduction(.next)))
     #expect(controller.state.introduction?.frame.step == .find)
     await clock.until(asleep: .milliseconds(450))
     #expect(looked.all.isEmpty)
@@ -109,7 +108,7 @@ struct MobileControllerIntroductionTests {
     await clock.until(asleep: .milliseconds(450))
     clock.advance(by: .milliseconds(450))
     await nextLook()
-    await untilObserved { controller.state.introduction?.frame.title == MobileIntroductionWords.foundOne }
+    await untilObserved { controller.state.introduction?.frame.title == MobileIntroductionWords.found(1) }
     await untilObserved { !controller.search.isLooking }
     controller.send(.main(.lookAgain))
     await nextLook()
@@ -117,7 +116,7 @@ struct MobileControllerIntroductionTests {
     #expect(clock.sleeping == 0)
   }
 
-  @Test("Skip for now is followed by one look, and no page comes back at the next launch")
+  @Test("Not Now on the welcome is followed by one look, and no page comes back at the next launch")
   func looksOnceSkipped() async throws {
     let controller = try await controller()
     await onPage(controller)
@@ -160,7 +159,7 @@ struct MobileControllerIntroductionTests {
 
   @Test("with no key to pair with the window says so, with no page over it, and the page left at stays for next time")
   func noKey() {
-    choices.set("onMac", forKey: "introduction")
+    choices.set("find", forKey: "introduction")
     let controller = MobileController(
       device: .failure(.closed),
       kind: .iPhone,
@@ -171,7 +170,7 @@ struct MobileControllerIntroductionTests {
     controller.enter(.active)
     #expect(controller.state.introduction == nil)
     #expect(!controller.menu.introducing)
-    #expect(MobilePreferences(choices, kind: .iPhone).introduction.step == .onMac)
+    #expect(MobilePreferences(choices, kind: .iPhone).introduction.step == .find)
   }
 
   @Test("Echo in front again on the last page stops the look under way, which never hears Local Network's answer")

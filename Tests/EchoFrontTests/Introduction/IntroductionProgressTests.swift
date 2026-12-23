@@ -36,7 +36,7 @@ struct IntroductionProgressTests {
     #expect(progress.step == .use)
   }
 
-  @Test("Skip for now leaves it, and Finish setting up opens the first page after the welcome")
+  @Test("Not Now on the welcome leaves it, and Finish setting up opens the first page after the welcome")
   func skipThenResume() {
     var progress = Self.fresh()
     progress.skip()
@@ -78,6 +78,12 @@ struct IntroductionProgressTests {
   func unknownWord() {
     #expect(IntroductionProgress(kept: "elsewhere", steps: IntroductionProgress.mac, used: false).step == .welcome)
     #expect(IntroductionProgress(kept: "find", steps: IntroductionProgress.mac, used: false).step == .welcome)
+  }
+
+  @Test("the word kept of iOS's page about the Mac, which has gone, opens the page that finds one, on iOS alone")
+  func wordOfAPageThatHasGone() {
+    #expect(IntroductionProgress(kept: "onMac", steps: IntroductionProgress.mobile, used: false).step == .find)
+    #expect(IntroductionProgress(kept: "onMac", steps: IntroductionProgress.mac, used: false).step == .welcome)
   }
 
   @Test("a word kept wins over Echo having been used before, which alone means it is over")
@@ -169,8 +175,6 @@ struct IntroductionProgressTests {
   @Test("Echo may look for Macs on the last page and once it is over, never on a page before")
   func mayLook() {
     var progress = Self.fresh(IntroductionProgress.mobile)
-    #expect(!progress.mayLook)
-    progress.next()
     #expect(!progress.mayLook)
     progress.next()
     #expect(progress.step == .find)

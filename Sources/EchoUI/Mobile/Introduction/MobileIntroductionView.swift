@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The introduction on iOS, over the whole window: what Echo does, what to do on the Mac first, then finding that Mac,
-/// and pairing it on the page it began on (``MobileIntroductionState``). Each page is laid out by the room it has, so
-/// an iPhone, an iPad and an iPhone Duo folding or opening are one view.
+/// The introduction on iOS, over the whole window: what Echo does, then finding the person's Mac, and pairing it on the
+/// page it began on (``MobileIntroductionState``). Each page is laid out by the room it has, so an iPhone, an iPad and
+/// an iPhone Duo folding or opening are one view.
 struct MobileIntroductionView: View {
   let state: MobileIntroductionState
   let send: (MainEvent) -> Void
@@ -14,17 +14,14 @@ struct MobileIntroductionView: View {
       frame: state.frame,
       steps: Self.steps,
       isPairing: state.isPairing,
-      inHalves: state.inHalves,
       rows: state.rows,
       hasOpened: landings.haveOpened,
       send: send
     ) { middle, press in
       switch state.body {
-      case .onMac(let steps, let menu, let get):
-        OnMacPage(steps: steps, menu: menu, get: get, middle: middle)
       case .pairing(let message):
         IntroductionPairing(message: message, middle: middle, send: press)
-      case .nothing, .found, .noneYet:
+      case .nothing, .looking, .found:
         FindingPage(shown: state.body, send: press)
       }
     }
@@ -35,7 +32,7 @@ struct MobileIntroductionView: View {
   }
 
   // Every page there is, which says only from which side one comes.
-  private static let steps: [IntroductionStep] = [.welcome, .onMac, .find]
+  private static let steps: [IntroductionStep] = [.welcome, .find]
 }
 
 #if DEBUG

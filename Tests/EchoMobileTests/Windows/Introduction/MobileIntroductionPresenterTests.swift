@@ -23,7 +23,7 @@ struct MobileIntroductionPresenterTests {
     )
   }
 
-  // Finding a Mac on an iPhone that can scan, with nothing found yet.
+  // Finding a Mac on an iPhone.
   private func finding(_ macs: [ListedMac] = [], last: NearbyLook.Browse?) -> MobileIntroductionFacts {
     MobileIntroductionFacts(step: .find, here: .iPhone, macs: macs, last: last)
   }
@@ -32,115 +32,95 @@ struct MobileIntroductionPresenterTests {
     try #require(MobileIntroductionPresenter.state(facts))
   }
 
-  @Test("the welcome and the Mac's page say iPhone on an iPhone, and iPad on an iPad")
+  // What to do on the Mac, as the page shows it; nil for none.
+  private func help(_ facts: MobileIntroductionFacts) throws -> FindingHelpState? {
+    guard case .looking(let row, let help) = try page(facts).body else {
+      Issue.record("the page doesn't look")
+      return nil
+    }
+    #expect(row == IntroductionLine(title: "Looking for your Mac…", detail: "On this network"))
+    return help
+  }
+
+  @Test("the welcome says iPhone on an iPhone, and iPad on an iPad")
   func namesTheDevice() throws {
     let phone = try page(MobileIntroductionFacts(step: .welcome, here: .iPhone))
     let pad = try page(MobileIntroductionFacts(step: .welcome, here: .iPad))
-    #expect(phone.frame.line == "See your Mac's screen here, and use it with your fingers or a keyboard.")
-    #expect(pad.frame.line == "See your Mac's screen here, and use it with your keyboard, trackpad or fingers.")
-    let onPhone = try page(MobileIntroductionFacts(step: .onMac, here: .iPhone)).frame.line
-    let onPad = try page(MobileIntroductionFacts(step: .onMac, here: .iPad)).frame.line
-    #expect(onPhone == "Echo has to be open there too. Then it can be found from this iPhone.")
-    #expect(onPad == onPhone.replacing("iPhone", with: "iPad"))
+    #expect(phone.frame.line == "See and use your Mac from this iPhone.")
+    #expect(pad.frame.line == "See and use your Mac from this iPad.")
   }
 
-  @Test("the Mac's page has its two steps, where to get Echo, and Continue on Return")
-  func onMac() throws {
-    let shown = try page(MobileIntroductionFacts(step: .onMac, here: .iPhone))
-    guard case .onMac(let steps, _, let get) = shown.body else {
-      Issue.record("no steps")
-      return
-    }
-    #expect(
-      steps.map { String($0.characters) } == [
-        "Open Echo on your Mac.", "Choose Share this Mac, then Continue. It's in Echo's menu too.",
-      ]
-    )
-    #expect(get == "No Echo there yet? It's at echotail.net.")
-    #expect(shown.frame.main?.title == "Continue")
-    #expect(shown.frame.main?.takesReturn == true)
-  }
-
-  @Test("a Mac found shows whatever the last look says, then Local Network off, then none, then asking or looking")
+  @Test("a Mac found shows whatever the last look says, then Local Network off, and else the page looks")
   func order() throws {
     #expect(try page(finding([mac("Studio")], last: .refused)).frame.title == "Found a Mac")
     #expect(try page(finding(last: .refused)).frame.title == "Echo can't look around")
-    #expect(try page(finding(last: heard)).frame.title == "No Mac yet")
-    #expect(try page(finding(last: .failed("no network"))).frame.title == "No Mac yet")
-    #expect(try page(finding(last: nil)).frame.title == "Find your Mac")
-    var looking = finding(last: nil)
-    looking.looking = true
-    #expect(try page(looking).frame.title == "Looking for your Mac")
+    for last in [heard, .failed("no network"), .held, nil] {
+      #expect(try page(finding(last: last)).frame.title == "Find your Mac")
+    }
   }
 
-  @Test("under the system's question, which makes the scene inactive, the page asks and the mark waits out of sight")
-  func asking() throws {
-    var facts = finding(last: nil)
-    facts.looking = true
-    #expect(try page(facts).frame.mark == .small)
-    facts.isActive = false
-    #expect(try page(facts).frame.title == "Find your Mac")
-    #expect(try page(facts).frame.mark == .hidden)
+  @Test("what to do on the Mac comes once a look ended with none, never while the first is under way or held")
+  func helpOnceNoneFound() throws {
+    for last in [nil, NearbyLook.Browse.held] {
+      for looking in [false, true] {
+        var facts = finding(last: last)
+        facts.looking = looking
+        #expect(try help(facts) == nil)
+      }
+    }
+    #expect(try help(finding(last: .failed("no network"))) != nil)
+    let help = try #require(try help(finding(last: heard)))
+    #expect(help.title == "Not showing up?")
+    #expect(
+      help.steps.map { String($0.characters) } == [
+        "Open Echo on your Mac.", "Turn on Share this Mac, in Echo's menu.",
+      ]
+    )
+    #expect(help.get == "No Echo on your Mac yet? It's at echotail.net.")
   }
 
-  @Test("a look held by the system's question never says No Mac yet, and one after it looks")
-  func held() throws {
-    #expect(try page(finding(last: .held)).frame.title == "Find your Mac")
-    var again = finding(last: .held)
-    again.looking = true
-    #expect(try page(again).frame.title == "Looking for your Mac")
-  }
-
-  @Test("once a look found none, a later one keeps the page, its steps and its mark")
+  @Test("once a look found none, a later one leaves the page as it is")
   func laterLook() throws {
     var facts = finding(last: heard)
     let none = try page(facts)
     facts.looking = true
     #expect(try page(facts) == none)
-    #expect(none.body == .noneYet(steps: MobileIntroductionWords.steps))
-    #expect(none.frame.mark == .small)
   }
 
-  @Test("while finding a Mac each state has a way on, Not Now, and Back")
-  func waysOut() throws {
-    var looking = finding(last: nil)
-    looking.looking = true
-    let scanning = [
-      finding([mac("Studio")], last: heard), finding(last: heard), finding(last: nil), finding(last: .held), looking,
-    ]
-    for facts in scanning {
+  @Test("the title counts the Macs found that aren't paired")
+  func countsTheMacs() throws {
+    let macs = ["Studio", "Desk", "Office"].map(mac)
+    for (count, title) in [1: "Found a Mac", 2: "Found 2 Macs", 3: "Found 3 Macs"] {
+      #expect(try page(finding(Array(macs.prefix(count)), last: heard)).frame.title == title)
+    }
+  }
+
+  @Test("the foot, Back and the mark are the same while the page looks, once none is found and once one is")
+  func sameFoot() throws {
+    let looking = try page(finding(last: nil)).frame
+    #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.scan)))
+    #expect(looking.quiet == IntroductionButton(title: "Not Now", event: .introduction(.next)))
+    #expect(looking.back?.event == .introduction(.back))
+    #expect(looking.mark == .small)
+    for facts in [finding(last: heard), finding([mac("Studio")], last: heard)] {
       let frame = try page(facts).frame
-      #expect(
-        frame.main == IntroductionButton(title: "Scan a Code Instead", event: .introduction(.scan))
-      )
-      #expect(frame.quiet == IntroductionButton(title: "Not Now", event: .introduction(.next)))
-      #expect(frame.back?.event == .introduction(.back))
+      #expect(frame.main == looking.main)
+      #expect(frame.quiet == looking.quiet)
+      #expect(frame.back == looking.back)
+      #expect(frame.mark == looking.mark)
     }
   }
 
   @Test("with Local Network off the way on is Open Settings, never a scan, and Not Now stays")
   func localNetworkOff() throws {
-    let frame = try page(finding(last: .refused)).frame
+    let shown = try page(finding(last: .refused))
     #expect(
-      frame.main
+      shown.frame.main
         == IntroductionButton(title: "Open Settings", event: .introduction(.openSystemSettings), isProminent: true)
     )
-    #expect(frame.quiet?.event == .introduction(.next))
-    #expect(frame.mark == .small)
-  }
-
-  @Test("where the device can't scan no word speaks of scanning, and the button opens the other ways")
-  func cantScan() throws {
-    var looking = finding(last: nil)
-    looking.looking = true
-    for facts in [finding([mac("Studio")], last: heard), finding(last: heard), finding(last: nil), looking] {
-      var facts = facts
-      facts.canScan = false
-      let frame = try page(facts).frame
-      #expect(frame.main?.title == "Other Ways to Add a Mac")
-      #expect(frame.main?.event == .introduction(.scan))
-      #expect(!frame.line.localizedCaseInsensitiveContains("scan"))
-    }
+    #expect(shown.frame.quiet?.event == .introduction(.next))
+    #expect(shown.frame.mark == .small)
+    #expect(shown.body == .nothing)
   }
 
   @Test("one Mac found is listed on this network with a green dot, and its Pair answers Return")
@@ -157,7 +137,6 @@ struct MobileIntroductionPresenterTests {
     #expect(pair == "Pair")
     #expect(takesReturn)
     #expect(look == LookAgainState(title: "Look Again", isLooking: false))
-    #expect(shown.frame.mark == .small)
   }
 
   @Test("of several Macs found none answers Return, and one already paired isn't listed")
@@ -171,8 +150,8 @@ struct MobileIntroductionPresenterTests {
     }
     #expect(macs.map(\.name) == ["Studio", "Desk"])
     #expect(!takesReturn)
-    #expect(shown.frame.title == "Found some Macs")
-    #expect(try page(finding([paired], last: heard)).frame.title == "No Mac yet")
+    #expect(shown.frame.title == "Found 2 Macs")
+    #expect(try page(finding([paired], last: heard)).frame.title == "Find your Mac")
   }
 
   @Test("just after Pair that Mac's row says Connecting…, and no Pair can be pressed or answers Return")

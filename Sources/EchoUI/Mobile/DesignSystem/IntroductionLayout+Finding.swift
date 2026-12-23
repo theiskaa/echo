@@ -1,11 +1,15 @@
 import SwiftUI
 
+/// The page that finds a Mac, on iOS.
 extension IntroductionLayout {
-  /// The card of a Mac found: the least it takes down, around what it holds, and its tile and symbol.
-  static let foundCard: CGFloat = 72
-  static let foundInset = EdgeInsets(top: Spacing.m, leading: Spacing.l, bottom: Spacing.m, trailing: Spacing.l)
-  static let foundTile: CGFloat = 40
-  static let foundSymbol: CGFloat = 18
-  /// Around what to do where the person's own Mac isn't there: its words start where a card's do.
-  static let notHereInset = EdgeInsets(top: 0, leading: Spacing.l, bottom: 0, trailing: Spacing.xs)
+  /// Around the heading of what to do on the Mac, and around the card's last line: both start where its rows do.
+  static let helpHeading = EdgeInsets(top: Spacing.l, leading: rowSide, bottom: 0, trailing: rowSide)
+  static let helpLine = EdgeInsets(top: 14, leading: rowSide, bottom: 14, trailing: rowSide)
+  /// Under the Macs found, around the question to someone whose own isn't there: it starts where a card's words do.
+  static let againInset = EdgeInsets(top: 0, leading: rowSide, bottom: 0, trailing: 0)
+  /// Look Again's words there: a finger's height, and as much room round them as puts them in from a card's edge.
+  static let again: CGFloat = 44
+  static let againSide = Spacing.m
+  /// Between its symbol and its words.
+  static let againGap: CGFloat = 6
 }

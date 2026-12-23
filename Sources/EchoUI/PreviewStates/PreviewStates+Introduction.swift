@@ -9,7 +9,7 @@
     static let introductionWelcome = IntroductionFrameState(
       step: .welcome,
       mark: .welcome,
-      title: "Get Started with Echo",
+      title: "Welcome to Echo",
       line: "See and use your other Macs from this one, and this one from your iPhone, iPad and other Macs.",
       main: IntroductionButton(
         title: "Get Started",
@@ -17,7 +17,7 @@
         isProminent: true,
         takesReturn: true
       ),
-      quiet: IntroductionButton(title: "Skip for now", event: .introduction(.skip))
+      quiet: IntroductionButton(title: "Not Now", event: .introduction(.skip))
     )
 
     /// A page with a way back, and its two cards.
@@ -44,10 +44,10 @@
 
     /// Looking for a Mac, with nothing to press but the two ways round it.
     static let introductionLooking = variant(introductionNoted) {
-      $0.title = "Looking for your Mac"
-      $0.line = "On this network."
+      $0.title = "Find your Mac"
+      $0.line = "Keep Echo open on your Mac. It shows up here by itself."
       $0.note = nil
-      $0.main = IntroductionButton(title: "Scan a Code Instead", event: .introduction(.scan))
+      $0.main = IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.scan))
       $0.quiet = IntroductionButton(title: "Not Now", event: .introduction(.skip))
     }
 
@@ -72,7 +72,7 @@
       let cancel = IntroductionButton(title: "Cancel", event: .viewer(.leave))
       return IntroductionFrameState(
         step: .add,
-        mark: waits ? .small : .hidden,
+        mark: .small,
         title: message.title,
         line: message.body,
         main: message.action.map {
