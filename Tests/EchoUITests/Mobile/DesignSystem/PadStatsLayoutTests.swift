@@ -8,11 +8,13 @@ struct PadStatsLayoutTests {
 
   @Test("the stats stand on a pad tall enough for them, never beside the trackpad's lesson, and on no pad there isn't")
   func onPad() {
-    #expect(PadStatsLayout.onPad(pad, lesson: false))
-    #expect(!PadStatsLayout.onPad(pad, lesson: true))
-    #expect(!PadStatsLayout.onPad(nil, lesson: false))
-    let short = CGRect(x: 0, y: 0, width: 386, height: PadStatsLayout.leastPad - 1)
-    #expect(!PadStatsLayout.onPad(short, lesson: false))
+    for brief in [false, true] {
+      #expect(PadStatsLayout.onPad(pad, brief: brief, lesson: false))
+      #expect(!PadStatsLayout.onPad(pad, brief: brief, lesson: true))
+      #expect(!PadStatsLayout.onPad(nil, brief: brief, lesson: false))
+      let short = CGRect(x: 0, y: 0, width: 386, height: PadStatsLayout.leastPad(brief: brief) - 1)
+      #expect(!PadStatsLayout.onPad(short, brief: brief, lesson: false))
+    }
   }
 
   @Test("while the person watches, room is kept under the stats for the pad's words, and more for Take Control")

@@ -3,34 +3,43 @@ import SwiftUI
 /// The stats on the pad under an iOS picture, so they cover none of what they measure: the numbers a person glances at,
 /// large, and under a line the rest, in two columns whose rows line up. While the person controls the Mac only the
 /// numbers stay, as the pad is their fingers' room; so too on a pad too short for the grid, and one too short only for
-/// the lines across it leaves those out. It takes no touch: the pad under it does.
+/// the lines across it leaves those out. It is one card either way: as control begins and ends its numbers stand still,
+/// its foot moves and the rest fades. It takes no touch: the pad under it does.
 struct PadStatsView: View {
   let state: PadStatsState
   /// Whether only the numbers show.
   let brief: Bool
 
   var body: some View {
-    ViewThatFits(in: .vertical) {
+    VStack(spacing: .zero) {
+      glances
+        .fixedSize(horizontal: false, vertical: true)
       if !brief {
-        card { whole(across: state.wide) }
-        card { whole(across: []) }
+        rest
+          .transition(.opacity)
       }
-      card { glances }
     }
+    .padding(PadStatsLayout.padding)
+    .frame(maxWidth: PadStatsLayout.width)
+    // What fades shows no further than the foot as it moves.
+    .clipped()
+    .modifier(CornerCardGround(face: .solid))
     .dynamicTypeSize(...PadStatsLayout.largestText)
     .allowsHitTesting(false)
   }
 
-  private func card(@ViewBuilder _ content: () -> some View) -> some View {
-    content()
-      .padding(PadStatsLayout.padding)
-      .frame(maxWidth: PadStatsLayout.width)
-      .modifier(CornerCardGround(face: .solid))
+  // What the pad has room for under the numbers: the grid with the lines across it, the grid alone, or nothing.
+  private var rest: some View {
+    ViewThatFits(in: .vertical) {
+      grid(across: state.wide)
+      grid(across: [])
+      Color.clear
+        .frame(height: .zero)
+    }
   }
 
-  private func whole(across lines: [StatsLine]) -> some View {
+  private func grid(across lines: [StatsLine]) -> some View {
     VStack(spacing: PadStatsLayout.ruleGap) {
-      glances
       Divider()
       VStack(spacing: PadStatsLayout.lineGap) {
         HStack(alignment: .top, spacing: PadStatsLayout.columnGap) {
@@ -42,6 +51,7 @@ struct PadStatsView: View {
         }
       }
     }
+    .padding(.top, PadStatsLayout.ruleGap)
   }
 
   private var glances: some View {

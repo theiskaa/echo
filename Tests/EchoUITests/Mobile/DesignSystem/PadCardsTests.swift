@@ -42,6 +42,20 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(259), state: watching, at: .large).files)
   }
 
+  @Test("the stats' numbers stay on the pad as Echo's keyboard shortens it, and go only where they'd hide its corner")
+  func numbersStay() {
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    // An iPhone's pad between a MacBook's screen and the keys over Echo's keyboard.
+    #expect(PadCards.on(pad(116), state: stats, at: .large).stats)
+    let numbers = PadStatsLayout.room(brief: true) - CornerCardLayout.noteGap
+    #expect(PadStatsLayout.leastPad(brief: true) - numbers >= TouchLayout.padCornerMark.height)
+    let watching = picture {
+      $0.chrome.padStats = PreviewStates.padStats
+      $0.chrome.mode = .watching
+    }
+    #expect(!PadCards.on(pad(116), state: watching, at: .large).stats)
+  }
+
   @Test("no card stands on a pad that isn't there, isn't the trackpad's or holds the lesson")
   func holdsNone() {
     #expect(PadCards.on(nil, state: picture(), at: .large) == PadCards())
