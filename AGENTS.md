@@ -43,10 +43,11 @@ Four things decide every change, in this order when they conflict:
   menu bar item, an executable whose plist and icon are in `Apps/Mac/`; `EchoMobile`, the iPad and iPhone app, a library
   that the Xcode project in `Apps/Mobile/` runs from a shell holding only `@main`, the one read of which device it runs
   on, its plist, its privacy manifest, its launch colour and its icon; a terminal viewer joins as `EchoTerminal`.
-  Everything a front end shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session, decoding and pacing in
-  `EchoViewer`; the presenters, the words, the look and the visit's values in `EchoFront`. What a front end owns stays
-  in it: its input, its picture's view, its windows and its platform's calls. A front end draws through `EchoViewer`'s
-  `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4 knows which one it serves.
+  Everything a front end shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session,
+  decoding and pacing in `EchoViewer`; the presenters, the words, the look and the visit's values in `EchoFront`. What a
+  front end owns stays in it: its input, its picture's view, its windows and its platform's calls. A front end draws
+  through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4 knows which one
+  it serves.
 - `EchoWire` is pure: no IO, no framework but Foundation. A change to a message's bytes raises the
   version, writes its fixtures into `Tests/EchoWireTests/Fixtures/` (by `internal/fixtures/wire/make-v3.py` or
   its successor, from `internal/docs/wire.md` alone), and updates `internal/docs/wire.md`, in the same change. What
