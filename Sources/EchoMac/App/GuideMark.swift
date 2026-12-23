@@ -5,7 +5,6 @@ import Foundation
 struct GuideMark: Codable, Equatable {
   /// Where the guide was opened from, which comes back in front when it is done.
   enum Origin: String, Codable {
-    case setup
     case introduction
     case settings
     case main
@@ -30,14 +29,14 @@ struct GuideMark: Codable, Equatable {
       self == .introduction ? chosen : running
     }
 
-    /// The permissions this place needs, which the guide counts and goes through: both, but in Setup and the
-    /// introduction, which show Screen Recording only while this Mac is shared.
+    /// The permissions this place needs, which the guide counts and goes through: both, but in the introduction,
+    /// which shows Screen Recording only while this Mac is shared.
     ///
     /// - Parameter sharing: Whether this Mac is shared.
     /// - Returns: The permissions.
     func needs(sharing: Bool) -> Set<Permission> {
       switch self {
-      case .setup, .introduction: Set(Permission.needed(sharing: sharing))
+      case .introduction: Set(Permission.needed(sharing: sharing))
       case .settings, .main: Set(Permission.allCases)
       }
     }

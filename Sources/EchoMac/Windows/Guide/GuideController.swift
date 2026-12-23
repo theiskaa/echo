@@ -41,7 +41,7 @@ final class GuideController {
   /// Creates the guide, closed.
   ///
   /// - Parameters:
-  ///   - echo: Whether this Mac is shared, which decides what Setup needs, and whether Echo is reopening.
+  ///   - echo: Whether this Mac is shared, which decides what is needed, and whether Echo is reopening.
   ///   - permissions: Where each permission stands.
   ///   - preferences: Where the guide's mark is kept.
   ///   - configuration: This copy of Echo, and this Mac's macOS.

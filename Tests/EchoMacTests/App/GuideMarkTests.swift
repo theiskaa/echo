@@ -9,7 +9,7 @@ struct GuideMarkTests {
 
   @Test("a guide cut short by reopening is picked up within ten minutes, not after")
   func resumes() {
-    let mark = GuideMark(permission: .screenRecording, origin: .setup, dropped: true, at: written)
+    let mark = GuideMark(permission: .screenRecording, origin: .introduction, dropped: true, at: written)
     #expect(mark.resumes(now: written.addingTimeInterval(5)))
     #expect(mark.resumes(now: written.addingTimeInterval(599)))
     #expect(!mark.resumes(now: written.addingTimeInterval(600)))

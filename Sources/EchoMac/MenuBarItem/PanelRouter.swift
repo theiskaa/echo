@@ -11,7 +11,7 @@ struct PanelRouter {
   /// Opens Settings, at a section if one is given.
   let openSettings: (SettingsSection?) -> Void
   /// Opens the main window where a Mac is added: the pair page, or the introduction until it is over.
-  let openSetup: () -> Void
+  let addMac: () -> Void
   /// Brings Echo's window forward.
   let openEcho: () -> Void
   /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
@@ -40,8 +40,8 @@ struct PanelRouter {
       openPairCode()
     case .settings:
       openSettings(nil)
-    case .openSetup:
-      openSetup()
+    case .addMac:
+      addMac()
     case .allow(let id):
       settings(.allow(id))
     case .reopen:
@@ -61,7 +61,7 @@ struct PanelRouter {
   /// - Returns: Whether the panel closes.
   static func closesPanel(_ event: PanelEvent) -> Bool {
     switch event {
-    case .open, .openEcho, .checkUpdates, .pairCode, .settings, .openSetup, .allow, .reopen, .close:
+    case .open, .openEcho, .checkUpdates, .pairCode, .settings, .addMac, .allow, .reopen, .close:
       true
     case .share, .stop, .stopSound, .pairAgainSeen, .quit:
       false

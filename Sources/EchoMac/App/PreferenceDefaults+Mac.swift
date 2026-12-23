@@ -6,7 +6,7 @@ extension PreferenceDefaults {
   ///
   /// - Parameters:
   ///   - macOSKeeps: The shortcuts macOS has on now.
-  ///   - setupDone: Whether the Setup window Echo had before its introduction was finished here.
+  ///   - setupDone: Whether the first window Echo had before its introduction was finished here.
   /// - Returns: The first values.
   static func mac(macOSKeeps: Set<KeyChord>, setupDone: Bool) -> PreferenceDefaults {
     PreferenceDefaults(

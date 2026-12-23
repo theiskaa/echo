@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct ProblemTests {
-  @Test("Setup and Settings say each problem in the sentence they said before it had a kind")
+  @Test("Settings and the introduction say each problem in the sentence they said before it had a kind")
   func sentences() {
     #expect(Problem.link(.cantListen).description == LinkError.cantListen.description)
     #expect(Problem.reopenFailed.description == MenuWords.reopenFailed)

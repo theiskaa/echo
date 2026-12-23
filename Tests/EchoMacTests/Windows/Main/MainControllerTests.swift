@@ -82,10 +82,10 @@ struct MainControllerTests {
   func panelFromSidebar() throws {
     let preferences = Preferences(PreferenceStore.inMemory())
     var asked = 0
-    let main = MainController.bare(preferences, openSetup: { asked += 1 })
+    let main = MainController.bare(preferences, addMac: { asked += 1 })
     main.send(.main(.edit(.thisMac, .onRow)))
     main.send(.main(.editor(.name("Desk"))))
-    main.send(.panel(.openSetup))
+    main.send(.panel(.addMac))
     #expect(asked == 1)
     #expect(preferences.looks.thisDevice == MacLook(name: "Desk"))
     #expect(main.session.editing == nil)

@@ -7,8 +7,8 @@ import Foundation
 @testable import EchoMac
 
 extension SettingsHandler {
-  /// The handler Setup and Settings use, over `preferences`, with no Mac of its own to share, no login item, and a
-  /// guide that never opens: what a choice does to the person's choices is the app's own.
+  /// The handler Settings and the introduction use, over `preferences`, with no Mac of its own to share, no login item,
+  /// and a guide that never opens: what a choice does to the person's choices is the app's own.
   ///
   /// - Parameter preferences: The person's choices.
   /// - Returns: The handler.

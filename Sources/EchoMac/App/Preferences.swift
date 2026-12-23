@@ -3,7 +3,7 @@ import EchoUI
 import Foundation
 import Observation
 
-/// The person's choices in Settings and Setup, kept in the app's user defaults across launches and updates.
+/// The person's choices in Settings and the introduction, kept in the app's user defaults across launches and updates.
 @Observable
 final class Preferences {
   private enum Key {
@@ -12,6 +12,7 @@ final class Preferences {
     static let newMacsControl = "newMacsControl"
     static let showStats = "showStats"
     static let systemShortcuts = "systemShortcuts"
+    // Only read: an Echo from before the introduction kept it once its first window was finished.
     static let setupDone = "setupDone"
     static let pairAgain = "pairAgain"
     static let listLost = "listLost"
@@ -92,11 +93,6 @@ final class Preferences {
   /// The permissions the person asked to allow, so a row still off says so in one line.
   private(set) var asked: Set<Permission>
 
-  /// Whether the person finished Setup.
-  var setupDone: Bool {
-    didSet { defaults.set(setupDone, forKey: Key.setupDone) }
-  }
-
   /// Whether this Mac's key was made anew, so the Macs paired before must pair again: said until one is paired.
   var pairAgain: Bool {
     didSet { defaults.set(pairAgain, forKey: Key.pairAgain) }
@@ -171,15 +167,14 @@ final class Preferences {
       Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
       choicesUnread = true
     }
-    let setupWasDone = defaults.bool(forKey: Key.setupDone)
-    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps, setupDone: setupWasDone))
+    let setupDone = defaults.bool(forKey: Key.setupDone)
+    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps, setupDone: setupDone))
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     sharingChosen = defaults.bool(forKey: Key.sharingChosen)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
-    setupDone = defaults.bool(forKey: Key.setupDone)
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)

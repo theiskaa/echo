@@ -61,7 +61,7 @@ struct PreferencesTests {
     let defaults = PreferenceStore.inMemory()
     let mark = GuideMark(
       permission: .screenRecording,
-      origin: .setup,
+      origin: .introduction,
       dropped: true,
       stale: true,
       at: Date(timeIntervalSinceReferenceDate: 1000)
@@ -112,7 +112,7 @@ struct PreferencesTests {
     let saved = try Self.saved(["shareThisMac": true, "setupDone": true])
     let preferences = Preferences(defaults, saved: saved)
     #expect(preferences.shareThisMac)
-    #expect(preferences.setupDone)
+    #expect(preferences.shared.introduction.standing == .done)
     #expect(!preferences.choicesUnread)
   }
 
@@ -123,7 +123,7 @@ struct PreferencesTests {
     let saved = try Self.saved(["shareThisMac": true, "setupDone": true])
     let preferences = Preferences(defaults, saved: saved)
     #expect(!preferences.shareThisMac)
-    #expect(!preferences.setupDone)
+    #expect(preferences.shared.introduction.standing == .reading)
   }
 
   @Test("a file that can't be read, while the user defaults give back nothing, is said, and no file is a first launch")

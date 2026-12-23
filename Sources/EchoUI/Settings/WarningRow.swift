@@ -32,7 +32,7 @@ struct WarningRow: View {
 }
 
 #if DEBUG
-  #Preview("Under the share switch, in the Mac's Settings and in Setup") {
+  #Preview("Under the share switch, in the Mac's Settings and beside devices") {
     let problem = PreviewStates.cantListen
     VStack(spacing: Spacing.l) {
       FormGroup(look: .card) {
@@ -40,11 +40,11 @@ struct WarningRow: View {
         WarningRow(row: problem) { _ in }
       }
       FormGroup(look: .card, rowsLead: .device) {
-        SwitchRow(row: PreviewStates.setupCantListen.share, isDevice: true) { _ in }
+        SwitchRow(row: PreviewStates.shareBesideDevices, isDevice: true) { _ in }
         WarningRow(row: problem, underDevices: true) { _ in }
       }
     }
     .padding()
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 #endif

@@ -32,7 +32,7 @@ public struct PanelState: Equatable, Sendable {
   /// What to do on the other Mac.
   public var emptyDetail: String
   /// "Add a Mac…".
-  public var openSetup: String
+  public var addMac: String
   /// "Open Echo".
   public var openEcho: String
   /// "Pair iPhone or iPad…", above Settings while this Mac is shared; nil otherwise.
@@ -84,7 +84,7 @@ public struct PanelState: Equatable, Sendable {
     lookingTitle: String,
     emptyTitle: String,
     emptyDetail: String,
-    openSetup: String,
+    addMac: String,
     openEcho: String,
     settings: String,
     settingsKeys: String,
@@ -112,7 +112,7 @@ public struct PanelState: Equatable, Sendable {
     self.lookingTitle = lookingTitle
     self.emptyTitle = emptyTitle
     self.emptyDetail = emptyDetail
-    self.openSetup = openSetup
+    self.addMac = addMac
     self.openEcho = openEcho
     self.settings = settings
     self.settingsKeys = settingsKeys

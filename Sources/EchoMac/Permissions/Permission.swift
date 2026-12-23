@@ -48,8 +48,8 @@ enum Permission: String, CaseIterable, Codable {
   /// - Returns: The line.
   func reason(sharing: Bool) -> String {
     switch self {
-    case .screenRecording: SetupWords.othersSee
-    case .accessibility: sharing ? SetupWords.othersControl : SetupWords.shortcutsGo
+    case .screenRecording: PermissionWords.othersSee
+    case .accessibility: sharing ? PermissionWords.othersControl : PermissionWords.shortcutsGo
     }
   }
 

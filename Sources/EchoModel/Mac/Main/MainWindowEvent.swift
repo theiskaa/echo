@@ -2,7 +2,7 @@
 public enum MainWindowEvent: Equatable, Sendable {
   /// What the views it shares with the window on iOS send.
   case main(MainEvent)
-  /// What the menu bar panel does, from the sidebar: sharing on or off, Stop, a callout's button, Settings or Setup;
+  /// What the menu bar panel does, from the sidebar: sharing on or off, Stop, a callout's button, Settings;
   /// and a callout's that only the sidebar has, which turns on a permission or reopens Echo.
   case panel(PanelEvent)
   /// Show Code on the pair page: shows the code an iPhone or iPad scans to pair, turning sharing on first where it is

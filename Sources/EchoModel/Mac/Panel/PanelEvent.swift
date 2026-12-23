@@ -15,7 +15,7 @@ public enum PanelEvent: Equatable, Sendable {
   /// Opens Settings.
   case settings
   /// Opens Echo's window where a Mac is added.
-  case openSetup
+  case addMac
   /// Opens the guide that turns on a permission this Mac needs, by its id.
   case allow(String)
   /// Reopens Echo, so it sees Screen Recording turned on.

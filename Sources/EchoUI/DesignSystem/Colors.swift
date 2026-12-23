@@ -70,7 +70,7 @@ public enum Colors {
   static let secondaryLabel = Color(platform: .secondaryLabelColor)
   /// Quieter still, as a dimmed row's symbol: the system's third label colour, for the same reason.
   static let tertiaryLabel = Color(platform: .tertiaryLabelColor)
-  /// A window's own background, as Setup's.
+  /// A window's own background, as a sheet's.
   static let window = Color(platform: .windowBackgroundColor)
   /// The dimming over a paused picture.
   static let pausedDim = Color.black.opacity(ViewerLayout.paused)
