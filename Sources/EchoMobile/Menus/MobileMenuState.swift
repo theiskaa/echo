@@ -17,15 +17,18 @@ nonisolated struct MobileMenuState: Equatable {
   var toggles = false
   /// Whether Settings applies: not while the person records a shortcut.
   var settingsOn = false
+  /// Whether Add a Mac applies: not while its sheet is up already, a picker is, or the person records a shortcut or
+  /// makes one of their own.
+  var addsMac = false
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
   /// Whether Fit and Actual Size apply: as the stats item.
   var scaleOn = false
   /// Whether the zoom is neither Fit nor 100%, so neither shows checked.
   var between = false
-  /// Whether Echo's own items with keys, Settings, the stats item, Fit and Actual Size, show their keys: not while the
-  /// person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being recorded.
-  /// They stay a click away.
+  /// Whether Echo's own items with keys, as Settings, Add a Mac, the stats item, Fit and Actual Size, show their keys:
+  /// not while the person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being
+  /// recorded. They stay a click away.
   var showsKeys = false
   /// "Show Keys", or "Hide Keys" while the person's choice shows the keys row.
   var keysTitle = MobileMenuWords.showKeys
