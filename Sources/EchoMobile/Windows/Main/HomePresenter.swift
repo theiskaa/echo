@@ -236,6 +236,7 @@ enum HomePresenter {
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
     return HomeMacState(
       id: shown.mac.id,
+      choiceID: shown.mac.choiceID,
       summary: summary(shown, standing: standing, facts: directory.pages),
       action: tap.action,
       hint: HomeWords.hint(tap, name: name.inSentence),

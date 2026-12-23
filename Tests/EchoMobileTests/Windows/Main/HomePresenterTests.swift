@@ -100,6 +100,15 @@ struct HomePresenterTests {
     #expect(!shown.macs.contains { $0.id == studio.id })
   }
 
+  @Test("a paired Mac's row goes by its key, so it is the same row as a look finds the Mac at another address")
+  func sameRow() {
+    var elsewhere = work
+    elsewhere.id = "work.example.ts.net"
+    let rows = [work, elsewhere].flatMap { home([studio, $0]).macs }
+    #expect(rows.map(\.id) == [work.id, elsewhere.id])
+    #expect(Set(rows.map(\.choiceID)).count == 1)
+  }
+
   @Test("the others keep their order while a Mac is open")
   func orderKept() {
     let opened = [work.choiceID: now.addingTimeInterval(-60 * 60), desk.choiceID: now.addingTimeInterval(-120 * 60)]

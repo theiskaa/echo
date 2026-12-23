@@ -18,7 +18,7 @@ struct HomeMacRows<Menu: View>: View {
 
   var body: some View {
     VStack(spacing: oneCard ? 0 : MainLayout.rowGap) {
-      ForEach(macs) { mac in
+      ForEach(macs, id: \.choiceID) { mac in
         HomeMacRow(
           mac: mac,
           isChosen: chosen == .mac(mac.id),
