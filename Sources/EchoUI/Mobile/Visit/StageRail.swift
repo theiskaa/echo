@@ -8,8 +8,9 @@ import SwiftUI
 /// While the person watches a Mac they may control the rails go quiet: the ways out, the menu, which stays where it
 /// stood, and at the thumb, where the keys will stand, Take Control, round, with its words under it, and Actions above
 /// it, as the watching bar is in the keys row's place under a picture held upright (``WatchingBar``), so nothing stands
-/// over the Mac's picture; while the link is tried again Take Control fades out in place and Actions stays. While
-/// Echo's keyboard is up, the keys leave the rails for the row on the keyboard, and each keeps its top.
+/// over the Mac's picture; while the link is tried again Take Control fades out in place and Actions stays. The keys
+/// and their tools rise a little as they fade in, and go the same way. While Echo's keyboard is up, the keys leave the
+/// rails for the row on the keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -62,7 +63,7 @@ struct StageRail: View {
       } else if let keys {
         // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
         KeyRail(state: keys, side: side, panelWidth: panelWidth, arrowsHeld: arrowsHeld) { send(.keys($0)) }
-          .transition(KeyRowEntrance(travels: !reduceMotion))
+          .transition(entrance)
       }
     }
     .frame(width: width)
@@ -78,7 +79,7 @@ struct StageRail: View {
       controls
       if watching == nil, let keys {
         RailTools(state: keys, arrowsHeld: arrowsHeld) { send(.keys($0)) }
-          .transition(KeyRowEntrance(travels: !reduceMotion))
+          .transition(entrance)
       }
     }
     .frame(width: width)
@@ -98,6 +99,11 @@ struct StageRail: View {
     .accessibilityLabel(name)
     .accessibilityShowsLargeContentViewer()
     .dynamicTypeSize(...RailLayout.largestText)
+  }
+
+  // The keys' coming and going, by a little: each fills its rail, so by its own height it would cross the screen.
+  private var entrance: RowEntrance {
+    RowEntrance(travel: reduceMotion ? .zero : Motion.keysSwapRise)
   }
 
   // The menu over Watch · Control, in one capsule; the menu alone, round, while Take Control stands at the thumb. The
