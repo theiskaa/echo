@@ -64,7 +64,12 @@ struct KeyRowEditorPage: View {
   private var placedKeys: some View {
     FormGroup(title: state.yourKeys, footnote: state.dragHint, look: .sheet, rowsLead: .nothing) {
       ForEach(state.parts, id: \.part) { part in
-        KeyDrop(drop: { state.dropped($0, on: part.part, over: nil) }, hold: hold, send: send) { over in
+        KeyDrop(
+          isHeld: drag != nil,
+          drop: { state.dropped($0, on: part.part, over: nil) },
+          hold: hold,
+          send: send
+        ) { over in
           KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
             ForEach(part.slots) { slot in
               switch slot {
@@ -95,6 +100,7 @@ struct KeyRowEditorPage: View {
   private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
     KeyDrop(
       reach: KeyRowLayout.editorReach,
+      isHeld: drag != nil,
       drop: { state.dropped($0, on: part.part, over: row.key) },
       hold: hold,
       send: send
