@@ -91,8 +91,8 @@ final class StageInput {
   @ObservationIgnored private var wasInFront = false
   /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
-  // The hardware keys that went down into the line, or into what else they write here (``writesHere``), rather than to
-  // the Mac, so each comes up there too.
+  // The hardware keys that went down into the line, or into what else they write here (``writesHere(tab:)``), rather
+  // than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
   // The hardware keys taken here, as the line's ⌘Return and what is written here with no text input up, which neither
   // the system nor the Mac saw go down.
@@ -386,7 +386,7 @@ final class StageInput {
       return false
     }
     let written = WrittenPress(press, shortcut: choice().shortcut)
-    if writesHere, let written {
+    if let written, writesHere(tab: written == .text("\t")) {
       return writeHere(written, by: press.usage)
     }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.

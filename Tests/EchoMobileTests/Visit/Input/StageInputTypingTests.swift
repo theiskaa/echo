@@ -866,6 +866,42 @@ struct StageInputTypingTests {
     #expect(input.typed.note == .moved)
   }
 
+  @Test("keys and the row edit a line brought back, but for Tab, a shortcut and a password, which go to the Mac")
+  func keysEditLineBroughtBack() throws {
+    let row: [Int: KeyRowKey] = [0x28: .returnKey, 0x2A: .delete, 0x2B: .tab]
+    let ways: [(StageInput, Int) -> Void] = [
+      { input, usage in
+        let press = KeyPress.test(usage, 0, usage == 0x2C ? " " : "")
+        _ = input.began(press)
+        _ = input.ended(press)
+      },
+      { input, usage in input.tapRow(row[usage] ?? .space) },
+    ]
+    for press in ways {
+      let (input, sent) = settled()
+      input.type("make")
+      input.draw(paused)
+      beginAgain(input)
+      input.editAttempt(0)
+      let before = sent.all.count
+      press(input, 0x2A)
+      press(input, 0x2C)
+      press(input, 0x28)
+      #expect(sent.all.count == before)
+      #expect(input.typed.waiting == "mak ")
+      press(input, 0x2B)
+      let went = sent.all.dropFirst(before)
+      #expect(try went.prefix(1) == [.key(KeyCode.tab, true)])
+      #expect(input.typed.waiting == "mak ")
+      input.tapRow(.command)
+      press(input, 0x2C)
+      #expect(input.typed.waiting == "mak ")
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      press(input, 0x2C)
+      #expect(try sent.all.contains(.key(KeyCode.space, true)))
+    }
+  }
+
   @Test("a line brought back that makes way for another keeps its place among the uncertain, with its Return")
   func uncertainStaysUncertain() {
     let (input, _) = StageInput.controlling()
