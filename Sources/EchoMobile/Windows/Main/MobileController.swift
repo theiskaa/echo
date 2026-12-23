@@ -253,7 +253,16 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.pane.still.want($0)
     }
-    followings = [covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still]
+    // A picture alone in a window with room for the list too is the page in front, though the person went back from it
+    // while the window was one column wide: it takes input, and stays in sight as the window narrows again.
+    let widened = follow { [weak self] in
+      self.map { $0.front == .list && $0.pictureAlone } ?? false
+    } apply: { [weak self] behind in
+      if behind {
+        self?.front = .page
+      }
+    }
+    followings = [covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened]
     keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
@@ -1187,6 +1196,11 @@ final class MobileController {
       return
     }
     open(mac, from: .home, at: left.scale)
+  }
+
+  // Whether a visit's picture has the window alone, where it has room for the list of Macs too.
+  private var pictureAlone: Bool {
+    !oneColumn && onStage != nil && !listCoversPicture
   }
 
   // Whether the list of Macs shows over the picture of a visit that has the window.

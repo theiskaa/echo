@@ -104,4 +104,24 @@ struct MobileControllerPageTests {
     #expect(controller.state.front == .list)
     #expect(controller.state.stage == page)
   }
+
+  @Test("a picture gone back from takes input and is in front once the window has room for both, also narrowed again")
+  func widerWindowShowsPicture() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage }
+    controller.send(.goBack)
+    #expect(isPictureCovered(controller))
+    controller.send(.oneColumn(false))
+    await untilObserved { !isPictureCovered(controller) }
+    controller.send(.oneColumn(true))
+    #expect(controller.state.front == .page)
+  }
+
+  private func isPictureCovered(_ controller: MobileController) -> Bool {
+    controller.pictureCovered(in: controller.search.directory.listed)
+  }
 }
