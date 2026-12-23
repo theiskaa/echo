@@ -1,6 +1,7 @@
 #if os(iOS)
   import EchoFront
   import EchoUI
+  import SwiftUI
   import UIKit
 
   extension StageView {
@@ -105,8 +106,9 @@
       guard let pane, let pad = pane.padSplit(at: zoom)?.pad else {
         return nil
       }
+      let textSize = DynamicTypeSize(traitCollection.preferredContentSizeCategory) ?? .large
       return padPlaces(pad)
-        .buttons(StageMapButtons.pair, on: pad, stats: pane.chrome?.padStats != nil)
+        .buttons(StageMapButtons.pair, on: pad, stats: pane.chrome?.padStats != nil, at: textSize)
     }
 
     /// The map and its buttons follow what shows now, as the keyboard came or went, the person asked for the map, or

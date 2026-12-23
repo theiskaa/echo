@@ -34,17 +34,18 @@ struct PadCards: Equatable, Sendable {
     }
     let lesson = state.lesson != nil
     let brief = state.chrome.chosen == .controlling
-    let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson)
+    let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson, at: size)
     let showsStats = stats && state.chrome.padStats != nil
     let locked = state.marksPad && state.padNote != nil
-    let statsAway = showsStats && locked && pad.height < PadStatsLayout.leastOverNote(zoomed: state.zoomedPad != nil)
+    let least = PadStatsLayout.leastOverNote(zoomed: state.zoomedPad != nil, at: size)
+    let statsAway = showsStats && locked && pad.height < least
     let files = CornerCardLayout.onPad(
       pad,
-      taken: showsStats ? PadStatsLayout.room(brief: true) : .zero,
+      taken: showsStats ? PadStatsLayout.room(brief: true, at: size) : .zero,
       lesson: lesson,
       at: size
     )
-    let numbers = showsStats ? PadStatsLayout.room(brief: brief) : .zero
+    let numbers = showsStats ? PadStatsLayout.room(brief: brief, at: size) : .zero
     let card = files ? CornerCardLayout.padRoom : .zero
     let notes = NoteCardLayout.onPad(pad, taken: numbers + card, lesson: lesson)
     let shown = state.chrome.transfer == nil ? .zero : card

@@ -53,13 +53,24 @@
       #expect(Self.size(stats, in: CGSize(width: 343, height: grid - 1)).height == numbers)
     }
 
-    @Test("on the lowest pad that holds them the stats' numbers end clear of the mark in its corner")
-    func clearOfTheMark() {
-      let least = CGRect(x: 0, y: 0, width: 377, height: PadStatsLayout.leastPad(brief: true))
+    private static let sizes: [DynamicTypeSize] = [.large, .xLarge, .xxLarge, .xxxLarge, .accessibility5]
+
+    @Test("on the lowest pad that holds them the stats' numbers end clear of the mark in its corner", arguments: sizes)
+    func clearOfTheMark(at size: DynamicTypeSize) {
+      let least = CGRect(x: 0, y: 0, width: 377, height: PadStatsLayout.leastPad(brief: true, at: size))
       let room = CGSize(width: least.width - CornerCardLayout.padInset * 2, height: least.height)
-      let numbers = Self.size(PreviewStates.padStats, brief: true, in: room)
+      let numbers = Self.size(PreviewStates.padStats, brief: true, in: room, at: size)
       let mark = PadPlaces(pad: least, leftHanded: false).cornerMark
       #expect(CornerCardLayout.padInset + numbers.height <= mark.minY)
+    }
+
+    @Test("the room the pad's other cards and words leave the stats holds them at every text size", arguments: sizes)
+    func roomKept(at size: DynamicTypeSize) {
+      let tall = CGSize(width: 361, height: 1000)
+      for brief in [false, true] {
+        let card = Self.size(PreviewStates.padStats, brief: brief, in: tall, at: size)
+        #expect(card.height + CornerCardLayout.noteGap <= PadStatsLayout.room(brief: brief, at: size))
+      }
     }
 
     @Test("the card's text grows no larger than its three numbers have room for side by side")

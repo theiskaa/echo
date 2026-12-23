@@ -25,12 +25,26 @@ enum PadStatsLayout {
   /// The same where Take Control stands over those words.
   static let takeRoom: CGFloat = 108
 
-  /// What the card takes of the pad at the text's usual size, the gap to the next card included.
+  /// What the card takes of the pad, the gap to the next card included.
   ///
-  /// - Parameter brief: Whether only its numbers show, as while the person controls the Mac.
+  /// - Parameters:
+  ///   - brief: Whether only its numbers show, as while the person controls the Mac.
+  ///   - size: The text's size.
   /// - Returns: The room, in points.
-  static func room(brief: Bool) -> CGFloat {
-    brief ? 74 : 194
+  static func room(brief: Bool, at size: DynamicTypeSize) -> CGFloat {
+    (brief ? 74 : 195) + grown(brief: brief, at: size)
+  }
+
+  // How much taller the card stands than at the text's usual size, where its numbers alone take 64 pt and it takes 187
+  // whole, measured on iOS 27.
+  private static func grown(brief: Bool, at size: DynamicTypeSize) -> CGFloat {
+    switch size {
+    case ...DynamicTypeSize.large: .zero
+    case .xLarge: brief ? 5 : 16
+    case .xxLarge: brief ? 10 : 33
+    case .xxxLarge: brief ? 15 : 51
+    default: brief ? 26.5 : 87
+    }
   }
 
   /// The least height of a pad the card stands on: with only its numbers, those clear of the mark in the pad's corner,
@@ -38,20 +52,24 @@ enum PadStatsLayout {
   /// picture; whole, its numbers over the pad's words. At the text's usual size the numbers end 72 pt down on an iPhone
   /// and 72.5 on an iPad, measured on iOS 27, and the mark is in the pad's last 30.
   ///
-  /// - Parameter brief: Whether only its numbers show, as while the person controls the Mac.
+  /// - Parameters:
+  ///   - brief: Whether only its numbers show, as while the person controls the Mac.
+  ///   - size: The text's size.
   /// - Returns: The height, in points.
-  static func leastPad(brief: Bool) -> CGFloat {
-    brief ? 102.5 : 180
+  static func leastPad(brief: Bool, at size: DynamicTypeSize) -> CGFloat {
+    (brief ? 102.5 : 180) + grown(brief: true, at: size)
   }
 
   /// The least height of a pad that has room under the numbers for what it says while its lock holds a drag
   /// (``PadNote``), clear of the pad's foot, or while the view is zoomed, of the map's buttons there. On a lower one
   /// the numbers make way for it.
   ///
-  /// - Parameter zoomed: Whether the view is zoomed past Fit.
+  /// - Parameters:
+  ///   - zoomed: Whether the view is zoomed past Fit.
+  ///   - size: The text's size.
   /// - Returns: The height, in points.
-  static func leastOverNote(zoomed: Bool) -> CGFloat {
-    let note = CornerCardLayout.padInset + room(brief: true) + MainLayout.hintHeight
+  static func leastOverNote(zoomed: Bool, at size: DynamicTypeSize) -> CGFloat {
+    let note = CornerCardLayout.padInset + room(brief: true, at: size) + MainLayout.hintHeight
     let buttons = zoomed ? ZoomHintLook.button + ZoomHintLook.mapInset : .zero
     return note + CornerCardLayout.padInset + buttons
   }
@@ -63,12 +81,13 @@ enum PadStatsLayout {
   ///   - pad: The pad as it is drawn; nil while none is.
   ///   - brief: Whether only their numbers show, as while the person controls the Mac.
   ///   - lesson: Whether the trackpad's lesson runs.
+  ///   - size: The text's size.
   /// - Returns: Whether they do.
-  static func onPad(_ pad: CGRect?, brief: Bool, lesson: Bool) -> Bool {
+  static func onPad(_ pad: CGRect?, brief: Bool, lesson: Bool, at size: DynamicTypeSize) -> Bool {
     guard let pad, !lesson else {
       return false
     }
-    return pad.height >= leastPad(brief: brief)
+    return pad.height >= leastPad(brief: brief, at: size)
   }
 
   /// The room the pad keeps under the card for what else it holds while the person watches; none while they control,
