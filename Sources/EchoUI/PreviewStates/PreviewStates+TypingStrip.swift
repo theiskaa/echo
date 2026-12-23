@@ -78,10 +78,16 @@
       return strip
     }
 
-    /// What was typed in Live over a paused picture, which goes by itself as the picture is back.
+    /// What was typed in Live over a paused picture, what may be a password as dots, which goes by itself as the
+    /// picture is back.
     static var stripAhead: TypingStripState {
       var strip = strip("", composing: "", note: nil, canSend: false)
-      strip.ahead = TypingStripAttempt(id: 0, text: "git push↵", heading: "Not sent yet")
+      strip.ahead = TypingStripAttempt(
+        id: 0,
+        text: "ssh studio↵•••••••",
+        heading: "Not sent yet",
+        hidden: "ssh studio↵, the rest hidden, as it may be a password"
+      )
       return strip
     }
 

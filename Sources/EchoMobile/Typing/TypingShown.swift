@@ -11,8 +11,8 @@ nonisolated struct TypingShown: Equatable {
   var note: HeldText.Note?
   /// Whether the picture is paused, so nothing sends.
   var paused = false
-  /// What was typed in Live over a picture paused for long, which goes by itself as the picture is back.
-  var ahead = ""
+  /// What was typed in Live over a picture paused for long, which goes by itself as the picture is back; nil for none.
+  var ahead: HeldText.Attempt?
   /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
   var secret = false
   /// The lines kept apart.
@@ -39,7 +39,7 @@ nonisolated struct TypingShown: Equatable {
     afterComposing = buffer.marked.map { buffer.text(in: $0.upperBound..<buffer.length) } ?? ""
     note = saysPaused && (hold.line || !buffer.unsent.isEmpty) ? .paused : hold.moved ? .moved : nil
     paused = hold.paused
-    ahead = saysPaused ? hold.ahead.text : ""
+    ahead = saysPaused ? hold.ahead : nil
     secret = buffer.secret
     attempts = hold.attempts
     line = hold.line
@@ -75,7 +75,7 @@ nonisolated struct TypingShown: Equatable {
 
   /// Whether the strip holds something typed: what waits, a line kept apart, or what was typed over a paused picture.
   var holds: Bool {
-    drafts || !attempts.isEmpty || !ahead.isEmpty
+    drafts || !attempts.isEmpty || ahead != nil
   }
 
   /// Whether something typed waits here: text, or a word being chosen.

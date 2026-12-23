@@ -42,6 +42,13 @@ struct TypedAheadTests {
     #expect(typed([.text("teh")], [.fix(deletes: 2, text: "he")]).sent == [.fix(deletes: 0, text: "the")])
   }
 
+  @Test("a Delete takes back a dot as it does the character it stands for")
+  func deletesDots() {
+    var ahead = typed([.typed("a")])
+    ahead.add([.typed("👋🏽"), .text("bc"), .delete], hidden: true)
+    #expect(ahead.text == "a••")
+  }
+
   @Test("what is typed and deleted again leaves nothing to go")
   func nothingLeft() {
     #expect(typed([.typed("a")], [.delete]).isEmpty)

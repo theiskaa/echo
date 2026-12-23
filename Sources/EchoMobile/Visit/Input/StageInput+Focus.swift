@@ -29,10 +29,11 @@ extension StageInput {
       forgetTail()
       typedMayMove()
     }
+    hold.fieldHeard(focus.field, turned: turned, at: elapsed())
     if focus.field != .unknown {
-      hold.fieldHeard(secret: focus.field == .secret)
       secret = focus.field == .secret
     }
+    showTyped()
   }
 
   /// A new session began, whose turns count from the start again: where the waiting text goes is no longer known.

@@ -999,10 +999,12 @@ final class StageInput {
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
-  /// what may move the Mac's focus is kept in mind for a pause, and so are the modifiers the Mac holds.
+  /// what may move the Mac's focus or leave its field is kept in mind for a pause, and so are the modifiers it holds.
   func noted(_ message: InputMessage) {
     if message.mayMoveFocus(holding: macModifiers) {
       hold.mayMove(at: elapsed())
+    } else if case .key(let key) = message, key.down {
+      hold.pressed(key.code, at: elapsed())
     }
     // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
     padDrag.disarm()

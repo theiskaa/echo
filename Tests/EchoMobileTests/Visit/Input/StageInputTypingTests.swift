@@ -365,10 +365,59 @@ struct StageInputTypingTests {
     input.type("unter2")
     input.focusStartsOver()
     input.draw(.studio(.controlling))
-    #expect(input.typed.attempts == [.init(text: "hunter2", returned: false)])
+    #expect(input.typed.attempts == [.init(text: "hunter2", returned: false, shown: "•••••••")])
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
     input.secret = false
     #expect(!input.typed.holds)
+  }
+
+  @Test("a name, ⇥ and a password typed over a pause show the password as dots, and so once it is kept apart")
+  func pausedNameAndPassword() {
+    let (input, _) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.draw(paused)
+    input.type("theis")
+    input.type("\t")
+    input.type("hunter2")
+    #expect(input.hold.ahead?.shown == "theis\t•••••••")
+    input.focusStartsOver()
+    input.draw(.studio(.controlling))
+    #expect(input.typed.attempts.map(\.shown) == ["theis\t•••••••"])
+  }
+
+  @Test("what is typed over a pause into a field the Mac can't name shows as dots, though it named the one before")
+  func unnamedField() {
+    let (input, _) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .unknown, turn: 2))
+    input.draw(paused)
+    input.type("hunter2")
+    #expect(input.hold.ahead?.hides == true)
+  }
+
+  @Test("⇥, ⏎ and Esc pressed just before a pause may have left the field, and a letter may not")
+  func keysLeaveField() throws {
+    for code in [KeyCode.tab, KeyCode.returnKey, KeyCode.enter, KeyCode.escape, KeyCode.k] {
+      let (input, _) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.send(try .key(code, true))
+      input.draw(paused)
+      input.type("hunter2")
+      #expect(input.hold.ahead?.hides == (code != KeyCode.k))
+    }
+  }
+
+  @Test("what a click just before a pause left as dots shows as the Mac names the text field it went to")
+  func dotsShowOnceNamed() throws {
+    let (input, _) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    try click(input)
+    input.draw(paused)
+    input.type("hello")
+    input.draw(.studio(.controlling))
+    #expect(input.typed.attempts.first?.hides == true)
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    #expect(input.typed.attempts == [.init(text: "hello", returned: false)])
   }
 
   // What may leave text typed over a pause with nowhere known to go.
@@ -414,7 +463,7 @@ struct StageInputTypingTests {
     let before = sent.all.count
     input.draw(.studio(.controlling))
     #expect(sent.all.count == before)
-    #expect(input.typed.attempts == [.init(text: lost == .commandWasLocked ? "s" : "ls", returned: false)])
+    #expect(input.typed.attempts.map(\.text) == [lost == .commandWasLocked ? "s" : "ls"])
     input.type("x")
     #expect(try sent.all.last == text("x"))
     #expect(!input.typed.drafts)

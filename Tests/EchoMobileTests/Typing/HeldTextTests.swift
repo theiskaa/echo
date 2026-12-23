@@ -1,24 +1,33 @@
+import EchoFront
+import EchoWire
 import Testing
 
 @testable import EchoMobile
 
 struct HeldTextTests {
+  // The Mac's field named long ago as an ordinary text one, where nothing typed may be a password.
+  private var named: HeldText {
+    var hold = HeldText()
+    hold.fieldHeard(.text, turned: false, at: .zero)
+    return hold
+  }
+
   @Test("a pause holds nothing in the strip: what is typed over it goes, in order, as the picture is back")
   func pausedGoesOnResume() {
-    var hold = HeldText()
+    var hold = named
     hold.pause(at: .seconds(10))
     #expect(!hold.holds)
     hold.typed([.typed("l")], at: .seconds(11))
     hold.typed([.typed("s")], at: .seconds(11))
-    #expect(hold.ahead.text == "ls")
+    #expect(hold.ahead == .init(text: "ls", returned: false))
     #expect(hold.resume(at: .seconds(12)) == [.fix(deletes: 0, text: "ls")])
-    #expect(hold.ahead.isEmpty)
+    #expect(hold.ahead == nil)
     #expect(hold.attempts.isEmpty)
   }
 
   @Test("what goes as the picture is back may be lost in a pause right after, and is kept apart as any other")
   func pausedAgain() {
-    var hold = HeldText()
+    var hold = named
     hold.pause(at: .seconds(10))
     hold.typed([.typed("l"), .typed("s"), .typed("\n")], at: .seconds(11))
     _ = hold.resume(at: .seconds(12))
@@ -45,7 +54,7 @@ struct HeldTextTests {
       (.milliseconds(9500), [], [.init(text: "ls", returned: false)]),
     ]
     for (time, went, kept) in before {
-      var hold = HeldText()
+      var hold = named
       hold.typed([.typed("l")], at: time)
       hold.pause(at: .seconds(10))
       hold.typed([.typed("s")], at: .seconds(11))
@@ -67,7 +76,7 @@ struct HeldTextTests {
     #expect(hold.resume(at: .seconds(12)) == [.fix(deletes: 0, text: "s")])
     moved.aheadMoves()
     _ = moved.resume(at: .seconds(12))
-    #expect(moved.attempts == [.init(text: "s", returned: false)])
+    #expect(moved.attempts.map(\.text) == ["s"])
   }
 
   @Test("a line brought back ends what was said of a word composed before it, so what is typed next joins the line")
@@ -83,48 +92,223 @@ struct HeldTextTests {
   func linesKeptApart() {
     var hold = HeldText()
     hold.pause(at: .seconds(10))
-    hold.typed([.text("ls"), .typed("\n"), .typed("\n"), .text("pwd")], at: .seconds(11))
+    hold.typed([.text("ls"), .typed("\n"), .typed("\n"), .text("pwd\u{2028}df")], at: .seconds(11))
     hold.aheadMoves()
     _ = hold.resume(at: .seconds(12))
-    #expect(hold.attempts == [.init(text: "ls", returned: true), .init(text: "pwd", returned: false)])
+    #expect(hold.attempts.map(\.text) == ["ls", "pwd", "df"])
+    #expect(hold.attempts.map(\.returned) == [true, true, false])
   }
 
   @Test("a password field heard of next takes what was typed since the last, over a pause or kept apart, and no more")
   func passwordFieldHeard() {
-    var hold = HeldText()
+    var hold = named
     hold.pause(at: .seconds(10))
     hold.typed([.text("older")], at: .seconds(11))
     hold.aheadMoves()
     _ = hold.resume(at: .seconds(12))
-    hold.fieldHeard(secret: false)
+    hold.fieldHeard(.text, turned: false, at: .seconds(13))
     hold.pause(at: .seconds(20))
     hold.typed([.text("hunter2")], at: .seconds(21))
     hold.aheadMoves()
     var early = hold
-    early.fieldHeard(secret: true)
-    #expect(early.ahead.isEmpty)
+    early.fieldHeard(.secret, turned: true, at: .seconds(21))
+    #expect(early.ahead == nil)
     _ = hold.resume(at: .seconds(22))
     #expect(hold.attempts.count == 2)
-    hold.fieldHeard(secret: true)
+    hold.fieldHeard(.secret, turned: true, at: .seconds(22))
     #expect(hold.attempts == [.init(text: "older", returned: false)])
+  }
+
+  @Test("a password field heard of next leaves lines typed before a field was last heard of, and takes those after")
+  func heardSinceTyped() {
+    var hold = named
+    hold.typed([.text("ls"), .typed("\n")], at: .seconds(9))
+    hold.fieldHeard(.text, turned: false, at: .milliseconds(9100))
+    var later = hold
+    later.typed([.text("hunter2")], at: .milliseconds(9500))
+    for (var kept, count) in [(hold, 1), (later, 2)] {
+      kept.pause(at: .seconds(10))
+      kept.aheadMoves()
+      var early = kept
+      early.fieldHeard(.secret, turned: true, at: .seconds(11))
+      _ = early.resume(at: .seconds(12))
+      _ = kept.resume(at: .seconds(12))
+      #expect(kept.attempts.count == count)
+      kept.fieldHeard(.secret, turned: true, at: .seconds(12))
+      #expect(kept.attempts == [.init(text: "ls", returned: true)])
+      #expect(early.attempts == kept.attempts)
+    }
+  }
+
+  // Why what is typed over a pause may be a password.
+  enum Doubt: CaseIterable {
+    case unnamed
+    case clicked
+    case pressedReturn
+    case tappedThePause
+    case typedTab
+  }
+
+  @Test(
+    "what is typed over a pause shows as dots in a field the Mac hasn't named, and after anything that may leave it",
+    arguments: Doubt.allCases
+  )
+  func dots(doubt: Doubt) {
+    var hold = doubt == .unnamed ? HeldText() : named
+    if doubt == .clicked {
+      hold.mayMove(at: .milliseconds(9500))
+    }
+    if doubt == .pressedReturn {
+      hold.pressed(KeyCode.returnKey, at: .milliseconds(9500))
+    }
+    hold.pause(at: .seconds(10))
+    if doubt == .tappedThePause {
+      hold.acts(at: .seconds(10))
+    }
+    let before = doubt == .typedTab ? "\t" : ""
+    hold.typed(before.map { .typed($0) } + [.text("hunter2")], at: .seconds(11))
+    #expect(hold.ahead == .init(text: before + "hunter2", returned: false, shown: before + "•••••••"))
+  }
+
+  @Test("the text field the Mac's focus goes to after one click shows what was typed for it, even once kept apart")
+  func answered() {
+    var hold = named
+    hold.mayMove(at: .milliseconds(9500))
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hello")], at: .seconds(11))
+    var early = hold
+    early.fieldHeard(.text, turned: true, at: .seconds(11))
+    #expect(early.ahead?.hides == false)
+    _ = hold.resume(at: .seconds(12))
+    #expect(hold.attempts.first?.hides == true)
+    hold.fieldHeard(.text, turned: true, at: .seconds(13))
+    #expect(hold.attempts == [.init(text: "hello", returned: false)])
+  }
+
+  // Why the Mac naming a text field says nothing of what was typed over a pause.
+  enum Unanswered: CaseIterable {
+    case sameField
+    case twoWent
+    case tappedThePause
+    case typedBefore
+  }
+
+  @Test(
+    "dots stay where the text field the Mac names may be another than the one typed for",
+    arguments: Unanswered.allCases
+  )
+  func unanswered(why: Unanswered) {
+    var hold = why == .typedBefore ? HeldText() : named
+    if why == .typedBefore {
+      hold.typed([.text("hunter")], at: .seconds(9))
+    }
+    if why != .tappedThePause {
+      hold.mayMove(at: .milliseconds(9400))
+    }
+    if why == .twoWent {
+      hold.pressed(KeyCode.tab, at: .milliseconds(9500))
+    }
+    hold.pause(at: .seconds(10))
+    if why == .tappedThePause {
+      hold.acts(at: .seconds(10))
+    }
+    hold.typed([.typed("2")], at: .seconds(11))
+    hold.fieldHeard(.text, turned: why != .sameField, at: .seconds(11))
+    #expect(hold.ahead?.shown == "•")
+    _ = hold.resume(at: .seconds(12))
+    hold.fieldHeard(.text, turned: why != .sameField, at: .seconds(13))
+    hold.fieldHeard(.text, turned: true, at: .seconds(20))
+    #expect(hold.attempts.map(\.shown) == [why == .typedBefore ? "•••••••" : "•"])
+  }
+
+  @Test("the text field a later click goes to says nothing of a line kept apart before it, which keeps its dots")
+  func clickedLater() {
+    var hold = HeldText()
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hunter2")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.mayMove(at: .seconds(12))
+    hold.fieldHeard(.text, turned: true, at: .seconds(12))
+    #expect(hold.attempts.map(\.shown) == ["•••••••"])
+  }
+
+  @Test("Discard over a pause lets go of what waits, and not of what went just before it, which may be lost")
+  func discardsOnlyWaiting() {
+    var hold = named
+    hold.typed([.typed("l")], at: .milliseconds(9500))
+    hold.pause(at: .seconds(10))
+    hold.typed([.typed("s")], at: .seconds(11))
+    hold.discardAhead()
+    #expect(hold.ahead == nil)
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    #expect(hold.attempts == [.init(text: "l", returned: false)])
+  }
+
+  @Test("a password field takes every line with dots, however long ago it was kept apart, and no line without")
+  func passwordFieldTakesDots() {
+    var hold = named
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("ls"), .typed("\n"), .text("hunter2")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.fieldHeard(.text, turned: false, at: .seconds(20))
+    #expect(hold.attempts.count == 2)
+    hold.fieldHeard(.secret, turned: true, at: .seconds(30))
+    #expect(hold.attempts == [.init(text: "ls", returned: true)])
+  }
+
+  @Test("a password field takes what waits as dots, though a text field that says nothing of it was heard of since")
+  func passwordFieldTakesWaitingDots() {
+    var hold = HeldText()
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hunter2")], at: .seconds(11))
+    hold.fieldHeard(.text, turned: false, at: .seconds(11))
+    hold.fieldHeard(.secret, turned: true, at: .seconds(12))
+    #expect(hold.ahead == nil)
+  }
+
+  @Test("a click the Mac had the time to answer, and didn't, left its field for none, so what is typed after it shows")
+  func movedNothing() {
+    var hold = named
+    hold.mayMove(at: .seconds(8))
+    hold.typed([.typed("l")], at: .milliseconds(8600))
+    hold.pause(at: .seconds(10))
+    hold.typed([.typed("s")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    #expect(hold.attempts == [.init(text: "ls", returned: false)])
+  }
+
+  @Test("a line with dots brought back to edit has them again as it makes way for another")
+  func putAsideWithDots() {
+    var hold = HeldText()
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hunter")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    #expect(hold.bring(0)?.text == "hunter")
+    hold.putAside("hunter2")
+    #expect(hold.attempts == [.init(text: "hunter2", returned: false, shown: "•••••••")])
   }
 
   @Test("a password field heard of next takes what may be the password, and never text kept apart as it can't go")
   func refusedIsNoPassword() {
-    var hold = HeldText()
+    var hold = named
     hold.pause(at: .seconds(10))
     hold.typed([.text("hunter2")], at: .seconds(11))
     hold.aheadMoves()
     _ = hold.resume(at: .seconds(12))
     hold.refuse("a\nb")
     #expect(hold.attempts.count == 2)
-    hold.fieldHeard(secret: true)
+    hold.fieldHeard(.secret, turned: true, at: .seconds(12))
     #expect(hold.attempts == [.init(text: "a\nb", returned: false, reason: .refused)])
   }
 
   @Test("where the Mac's focus moved over a pause, each send just before it and what was typed are kept apart")
   func movedKeepsApart() {
-    var hold = HeldText()
+    var hold = named
     hold.sent("make", returned: true, at: .seconds(9))
     hold.typed([.typed("l")], at: .milliseconds(9500))
     hold.pause(at: .seconds(10))
@@ -137,7 +321,7 @@ struct HeldTextTests {
 
   @Test("what went exactly at the cutoff before a pause may be lost, and what went just before that arrived")
   func cutoff() {
-    var hold = HeldText()
+    var hold = named
     let cutoff = Duration.seconds(10) - HeldText.late
     hold.sent("ls", returned: true, at: cutoff - .milliseconds(1))
     hold.typed([.typed("a")], at: cutoff - .milliseconds(1))
@@ -156,7 +340,7 @@ struct HeldTextTests {
     hold.pause(at: .seconds(10))
     hold.typed([.typed("a")], at: .seconds(11))
     #expect(hold.resume(at: .seconds(12)).isEmpty)
-    #expect(hold.attempts == [.init(text: "a", returned: false)])
+    #expect(hold.attempts.map(\.text) == ["a"])
     hold.pause(at: .seconds(20))
     hold.typed([.typed("b")], at: .seconds(21))
     #expect(hold.resume(at: .seconds(22)) == [.fix(deletes: 0, text: "b")])

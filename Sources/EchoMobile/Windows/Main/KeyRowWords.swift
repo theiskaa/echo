@@ -164,6 +164,18 @@ nonisolated enum KeyRowWords {
     comment: "Typing strip: over what is typed while the picture is paused, which goes by itself once it is back"
   )
 
+  static let mayBePassword = String(
+    localized: "Hidden, as it may be a password",
+    comment: "Typing strip, VoiceOver: read in place of typed text that shows as dots, as it may be a password"
+  )
+
+  static func restMayBePassword(after text: String) -> String {
+    String(
+      localized: "\(text), the rest hidden, as it may be a password",
+      comment: "Typing strip, VoiceOver: read for typed text whose end shows as dots, as it may be a password"
+    )
+  }
+
   static let returnAskedFor = String(
     localized: "Return was asked for too.",
     comment: "Typing strip, VoiceOver: after a line that may not have reached the Mac, where a ↩ shows it"

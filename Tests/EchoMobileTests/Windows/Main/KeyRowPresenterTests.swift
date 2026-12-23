@@ -140,10 +140,22 @@ struct KeyRowPresenterTests {
   func aheadShowsApart() throws {
     var typed = shown("")
     typed.keyboardUp = true
-    typed.ahead = "git push\n"
+    typed.ahead = .init(text: "git push\n", returned: false)
     let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: false, offersLine: false))
     #expect(strip.ahead == TypingStripAttempt(id: 0, text: "git push↵", heading: "Not sent yet"))
     #expect(!strip.showsRow)
+  }
+
+  @Test("what may be a password shows as dots, unsent or kept apart, and VoiceOver hears that it is hidden")
+  func dots() throws {
+    var typed = shown("")
+    typed.ahead = .init(text: "theis\thunter2", returned: false, shown: "theis\t•••••••")
+    typed.attempts = [.init(text: "hunter2", returned: true, shown: "•••••••")]
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(strip.ahead?.text == "theis⇥•••••••")
+    #expect(strip.ahead?.spoken == "theis⇥, the rest hidden, as it may be a password")
+    #expect(strip.attempts.first?.text == "•••••••")
+    #expect(strip.attempts.first?.spoken == "Hidden, as it may be a password. Return was asked for too.")
   }
 
   @Test("an input method's composition alone shows the strip, with nothing to send")

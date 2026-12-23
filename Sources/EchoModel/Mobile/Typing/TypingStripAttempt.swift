@@ -9,17 +9,21 @@ public struct TypingStripAttempt: Equatable, Sendable, Identifiable {
   public var heading: String?
   /// "Return was asked for too.", which VoiceOver reads for the ↩ after it; nil where none was.
   public var returned: String?
+  /// "Hidden, as it may be a password", which VoiceOver reads in place of a text with dots; nil for one with none.
+  public var hidden: String?
 
-  /// What VoiceOver reads: the text, and that Return was asked for.
+  /// What VoiceOver reads: the text, or that it is hidden, and that Return was asked for.
   public var spoken: String {
-    returned.map { "\(text). \($0)" } ?? text
+    let read = hidden ?? text
+    return returned.map { "\(read). \($0)" } ?? read
   }
 
   /// Creates the line.
-  public init(id: Int, text: String, heading: String? = nil, returned: String? = nil) {
+  public init(id: Int, text: String, heading: String? = nil, returned: String? = nil, hidden: String? = nil) {
     self.id = id
     self.text = text
     self.heading = heading
     self.returned = returned
+    self.hidden = hidden
   }
 }

@@ -139,12 +139,7 @@ nonisolated enum KeyRowPresenter {
         defer {
           above = heading
         }
-        return TypingStripAttempt(
-          id: index,
-          text: shown(attempts[index].text),
-          heading: heading == above ? nil : heading,
-          returned: attempts[index].returned ? KeyRowWords.returnAskedFor : nil
-        )
+        return line(attempts[index], id: index, heading: heading == above ? nil : heading)
       }
   }
 
@@ -160,8 +155,30 @@ nonisolated enum KeyRowPresenter {
   }
 
   // What was typed over a picture paused for long, said to be unsent; nil for nothing.
-  private static func ahead(_ text: String) -> TypingStripAttempt? {
-    text.isEmpty ? nil : TypingStripAttempt(id: .zero, text: shown(text), heading: KeyRowWords.notSentYet)
+  private static func ahead(_ ahead: HeldText.Attempt?) -> TypingStripAttempt? {
+    ahead.map { line($0, id: .zero, heading: KeyRowWords.notSentYet) }
+  }
+
+  // A line above the row, what may be a password in it as dots.
+  private static func line(_ attempt: HeldText.Attempt, id: Int, heading: String?) -> TypingStripAttempt {
+    TypingStripAttempt(
+      id: id,
+      text: shown(attempt.shown),
+      heading: heading,
+      returned: attempt.returned ? KeyRowWords.returnAskedFor : nil,
+      hidden: hidden(attempt)
+    )
+  }
+
+  // What VoiceOver reads for a line with dots: what shows before them, and why the rest doesn't; nil for one with none.
+  private static func hidden(_ attempt: HeldText.Attempt) -> String? {
+    guard attempt.hides else {
+      return nil
+    }
+    let same = zip(attempt.text, attempt.shown)
+      .prefix { $0 == $1 }
+    let before = shown(String(same.map(\.0)))
+    return before.isEmpty ? KeyRowWords.mayBePassword : KeyRowWords.restMayBePassword(after: before)
   }
 
   // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.

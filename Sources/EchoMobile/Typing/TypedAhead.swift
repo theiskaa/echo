@@ -13,6 +13,18 @@ nonisolated struct TypedAhead: Equatable {
 
   private var steps: [Step] = []
 
+  /// What was typed.
+  ///
+  /// - Parameter sent: What the keyboard's calls send, in order.
+  init(_ sent: [TypingBuffer.Sent] = []) {
+    add(sent)
+  }
+
+  /// Text with each character as a dot, as a password field shows it, but for its line breaks.
+  static func dots(_ text: String) -> String {
+    String(text.map { $0.isNewline ? $0 : "•" })
+  }
+
   /// Whether there is anything to go.
   var isEmpty: Bool {
     steps.isEmpty
@@ -41,25 +53,28 @@ nonisolated struct TypedAhead: Equatable {
 
   /// More was typed.
   ///
-  /// - Parameter sent: What the keyboard's call sends, in order.
-  mutating func add(_ sent: [TypingBuffer.Sent]) {
+  /// - Parameters:
+  ///   - sent: What the keyboard's call sends, in order.
+  ///   - hidden: Whether it is only to be shown, its text as dots.
+  mutating func add(_ sent: [TypingBuffer.Sent], hidden: Bool = false) {
     for item in sent {
       switch item {
       case .typed(let character) where CommittedText.key(character) != nil:
         steps.append(.key(character))
       case .typed(let character):
-        add(deletes: 0, String(character))
+        add(deletes: 0, String(character), hidden: hidden)
       case .text(let text):
-        add(deletes: 0, text)
+        add(deletes: 0, text, hidden: hidden)
       case .delete:
-        add(deletes: 1, "")
+        add(deletes: 1, "", hidden: hidden)
       case .fix(let deletes, let text):
-        add(deletes: deletes, text)
+        add(deletes: deletes, text, hidden: hidden)
       }
     }
   }
 
-  private mutating func add(deletes: Int, _ text: String) {
+  private mutating func add(deletes: Int, _ text: String, hidden: Bool) {
+    let text = hidden ? Self.dots(text) : text
     var step = (deletes: deletes, text: text)
     if case .text(let before, let typed)? = steps.last {
       steps.removeLast()

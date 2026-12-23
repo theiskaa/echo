@@ -139,6 +139,7 @@ struct TypingStrip: View {
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel(line.spoken)
       if line.returned != nil {
         Image(systemName: KeyRowSymbols.insertAndReturn)
           .font(Typography.small)
