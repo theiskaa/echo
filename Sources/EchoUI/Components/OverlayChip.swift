@@ -16,6 +16,7 @@ struct OverlayChip<Content: View>: View {
     .font(Typography.callout)
     .foregroundStyle(Colors.overlayText)
     .padding(.horizontal, ControlLayout.chipPadding)
+    .padding(.vertical, corner == nil ? .zero : ControlLayout.wrappedNotePadding)
     .controlHeight(height)
     .background(Colors.overlay, in: shape)
   }

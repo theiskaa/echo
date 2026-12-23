@@ -75,6 +75,8 @@ enum ControlLayout {
   static let notesWrap = Platform.pick(mac: false, mobile: true)
   /// The corners of a note that runs on to more lines: those of a one-line note's capsule.
   static let wrappedNoteCorner = noteChip / 2
+  /// Over and under its words then.
+  static let wrappedNotePadding = Spacing.s
   /// The largest text size a note over the picture takes once it runs on to more lines, and the control hint takes:
   /// past it a phone's picture has no room for their lines and their words are cut.
   static let noteLargestText = DynamicTypeSize.accessibility1
