@@ -45,6 +45,16 @@ enum MobileIntroductionWords {
     ),
   ]
 
+  /// What Echo's menu there says, as the page draws it.
+  static let menu = DrawnMenuState(
+    share: SettingLabelWords.shareThisMac,
+    pair: String(
+      localized: "\(SettingLabelWords.pairIPhoneOrIPad)…",
+      comment: "The introduction on iOS: a row of the drawn menu of Echo on the Mac; the pairing sheet's title"
+    ),
+    settings: MenuBarWords.settings
+  )
+
   static let foundOne = String(
     localized: "Found a Mac",
     comment: "The introduction on iOS: the title once a look found one Mac to pair with"
@@ -60,11 +70,6 @@ enum MobileIntroductionWords {
   static let notHere = String(
     localized: "Not here? In Echo on your Mac, turn on \(SettingLabelWords.shareThisMac).",
     comment: "The introduction on iOS: under the Macs found, where the person's own isn't one of them"
-  )
-
-  static let cantLook = String(
-    localized: "Echo can't look around",
-    comment: "The introduction on iOS: the title once a look found Local Network off for Echo"
   )
 
   static let noneTitle = String(

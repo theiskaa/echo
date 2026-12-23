@@ -59,7 +59,7 @@ struct IntroductionArrangement: Layout {
       inHalves: inHalves,
       hasBack: frame.back != nil,
       hasQuiet: frame.quiet != nil,
-      title: height(.title, room.words.length),
+      title: height(.title, room.titleWidth(hasBack: frame.back != nil)),
       line: height(.line, lineWidth),
       middle: height(.middle, room.middle(inHalves: inHalves, showsPicture: true).room.width),
       foot: height(.foot, room.column.length)

@@ -315,7 +315,7 @@ struct MacIntroductionPresenterTests {
       )
     }
     let alone = try page(false, false)
-    #expect(alone.empty?.title == MacIntroductionWords.cantLook)
+    #expect(alone.empty?.title == IntroductionWords.cantLook)
     #expect(!alone.isLooking)
     let row = try page(true, false)
     #expect(row.notHere == MacIntroductionWords.cantLookInALine)

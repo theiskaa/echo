@@ -47,7 +47,7 @@ struct MobileIntroductionPresenterTests {
   @Test("the Mac's page has its two steps, where to get Echo, and Continue on Return")
   func onMac() throws {
     let shown = try page(MobileIntroductionFacts(step: .onMac, here: .iPhone))
-    guard case .onMac(let steps, let get) = shown.body else {
+    guard case .onMac(let steps, _, let get) = shown.body else {
       Issue.record("no steps")
       return
     }
@@ -175,7 +175,7 @@ struct MobileIntroductionPresenterTests {
     #expect(try page(finding([paired], last: heard)).frame.title == "No Mac yet")
   }
 
-  @Test("just after Pair that Mac's row says Connecting…, and no Pair can be pressed")
+  @Test("just after Pair that Mac's row says Connecting…, and no Pair can be pressed or answers Return")
   func opening() throws {
     var facts = finding([mac("Studio"), mac("Desk")], last: heard)
     var visit = VisitShown.studio(.connecting, choiceID: "Studio.local")
@@ -187,6 +187,12 @@ struct MobileIntroductionPresenterTests {
     }
     #expect(macs.map(\.detail) == ["Connecting…", "On this network"])
     #expect(macs.map(\.canPair) == [false, false])
+    facts.macs = [mac("Studio")]
+    guard case .found(_, _, let takesReturn, _, _) = try page(facts).body else {
+      Issue.record("no Mac listed")
+      return
+    }
+    #expect(!takesReturn)
   }
 
   @Test("a visit that says something has the page it began on, whichever that is, with its message")

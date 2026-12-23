@@ -45,7 +45,11 @@ enum MobileIntroductionPresenter {
         line: MobileIntroductionWords.onMacLine(here),
         main: IntroductionPresenter.onward(IntroductionWords.next, ready: true)
       ),
-      body: .onMac(steps: MobileIntroductionWords.steps, get: IntroductionWords.getEcho)
+      body: .onMac(
+        steps: MobileIntroductionWords.steps,
+        menu: MobileIntroductionWords.menu,
+        get: IntroductionWords.getEcho
+      )
     )
   }
 
@@ -118,7 +122,7 @@ enum MobileIntroductionPresenter {
       body: .found(
         rows,
         pair: IntroductionWords.pair,
-        takesReturn: isOne,
+        takesReturn: isOne && opening == nil,
         notHere: MobileIntroductionWords.notHere,
         look: LookAgainState(
           title: facts.looking ? MacWords.lookingAgain : MacWords.lookAgain,
@@ -134,7 +138,7 @@ enum MobileIntroductionPresenter {
       frame: IntroductionPresenter.page(
         .find,
         mark: .still,
-        title: MobileIntroductionWords.cantLook,
+        title: IntroductionWords.cantLook,
         line: MobileWords.localNetworkOff,
         main: IntroductionButton(
           title: MobileWords.openSettings,

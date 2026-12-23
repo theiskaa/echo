@@ -38,4 +38,6 @@ nonisolated struct MobileMenuState: Equatable {
   /// Use Trackpad while fingers point by touch, or Use Touch while they move a pointer, for the visit's Mac, while the
   /// person controls it; nil otherwise.
   var pointing: PointingItemState?
+  /// Whether the introduction is over the window, so Actions and Gestures, which would open under it, don't apply.
+  var introducing = false
 }

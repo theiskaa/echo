@@ -108,10 +108,6 @@ enum MacIntroductionWords {
     localized: "On the other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
     comment: "The introduction on the Mac: under Looking for your Macs"
   )
-  static let cantLook = String(
-    localized: "Echo can't look around",
-    comment: "The introduction on the Mac: Local Network is off for Echo, and no Mac is found"
-  )
   static let cantLookDetail = String(
     localized: "Turn on Echo in System Settings, Privacy & Security, Local Network.",
     comment: "The introduction on the Mac: under Echo can't look around"

@@ -44,6 +44,20 @@ extension IntroductionRoom {
     return sides.trailing.length > sides.leading.length ? sides.trailing : sides.leading
   }
 
+  /// The widest a page's title is: all the words have, or as much as leaves Back clear where the two stand in one row,
+  /// as on iPhone Duo's cover, whose camera puts Back lower than it was drawn.
+  ///
+  /// - Parameter hasBack: Whether the page has Back.
+  /// - Returns: The width.
+  func titleWidth(hasBack: Bool) -> CGFloat {
+    let back = back(hasQuiet: false)
+    let beside = hasBack && !isBeside && measures.title < back.y + IntroductionLayout.back
+    guard rules.pick(mac: false, mobile: beside) else {
+      return words.length
+    }
+    return min(words.length, (words.middle - back.x - IntroductionLayout.back - IntroductionLayout.clear) * 2)
+  }
+
   /// The widest the line under a title is.
   ///
   /// - Parameter welcome: Whether it is the welcome's.

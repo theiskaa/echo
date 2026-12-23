@@ -43,7 +43,7 @@ struct MobileControllerGlanceTests {
     for mac in paired ?? [studio, mini] {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(choices, kind: .iPhone)
+    let preferences = MobilePreferences.introduced(choices, kind: .iPhone)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,

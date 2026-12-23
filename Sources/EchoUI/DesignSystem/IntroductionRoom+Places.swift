@@ -80,7 +80,7 @@ extension IntroductionRoom {
     let lane = self.middle(inHalves: parts.inHalves, showsPicture: true)
     return IntroductionPlaces(
       mark: mark,
-      title: across(self.words, top: title, height: parts.title),
+      title: across(self.words.middle, titleWidth(hasBack: parts.hasBack), down: title...title + parts.title),
       line: across(self.words, top: title + parts.title + measures.line, height: parts.line),
       middle: across(lane.centre, lane.room.width, down: clearOfFold(start...max(start, end), needs: parts.middle)),
       foot: foot,

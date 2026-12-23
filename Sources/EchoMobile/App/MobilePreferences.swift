@@ -228,6 +228,12 @@ final class MobilePreferences {
     set { shared.sentFiles = newValue }
   }
 
+  /// Where the person is in the introduction (``SharedPreferences/introduction``).
+  var introduction: IntroductionProgress {
+    get { shared.introduction }
+    set { shared.introduction = newValue }
+  }
+
   /// The actions run lately from the command palette on this device, latest first, which it lists first.
   var paletteRecents: [PaletteAction] {
     didSet { defaults.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
