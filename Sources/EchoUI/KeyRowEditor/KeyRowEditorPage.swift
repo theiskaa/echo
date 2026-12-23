@@ -11,8 +11,10 @@ struct KeyRowEditorPage: View {
   let state: KeyRowEditorState
   let send: (KeyRowEditorEvent) -> Void
   @State private var asksReset = false
-  // The key being dragged, and where the row's keys stand on the page, for the system's reordering.
+  // The key being dragged, whether the finger holds it still, and where the row's keys stand on the page, for the
+  // system's reordering.
   @State private var drag: KeyRowEditorState.Drag?
+  @State private var isHeld = false
   @State private var rowFrame = CGRect.zero
 
   var body: some View {
@@ -44,7 +46,7 @@ struct KeyRowEditorPage: View {
         }
       }
     }
-    .modifier(KeyReorder(state: state, drag: $drag, row: $rowFrame, send: send))
+    .modifier(KeyReorder(state: state, drag: $drag, isHeld: $isHeld, row: $rowFrame, send: send))
     .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
       Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
       Button(state.resetQuestion.cancel, role: .cancel) {}
@@ -90,7 +92,7 @@ struct KeyRowEditorPage: View {
   private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
     KeyDrop(reach: KeyRowLayout.editorReach, drop: { drop($0, on: part.part, over: row.key) }) { over in
       KeyTile(cap: row.cap, isTarget: over)
-        .modifier(Jiggle(isOn: state.shakes(part, during: drag)))
+        .modifier(Jiggle(isOn: state.shakes(part, during: drag), isHeld: $isHeld))
     }
     .keyLift(row)
     .contextMenu {

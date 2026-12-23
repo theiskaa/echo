@@ -12,6 +12,9 @@ struct KeyReorder: ViewModifier {
   let state: KeyRowEditorState
   /// The key being dragged, until it has settled.
   @Binding var drag: KeyRowEditorState.Drag?
+  /// Whether the finger holds it still. Apart from ``drag``, as the whole page is drawn again for that, and a key lands
+  /// smoothly only while little is: 6 ms of work as it is let go, where 14 ms with the page left it unseen for a frame.
+  @Binding var isHeld: Bool
   /// Where the row's keys stand, in the page's coordinates.
   @Binding var row: CGRect
   let send: (KeyRowEditorEvent) -> Void
@@ -28,7 +31,7 @@ struct KeyReorder: ViewModifier {
               send(event)
             }
           }
-          drag?.isHeld = false
+          isHeld = false
         }
         .onDropSessionUpdated { session in
           let dragged = session.localSession?.draggedItemIDs(for: KeyRowEditorState.Slot.ID.self)
@@ -53,6 +56,7 @@ struct KeyReorder: ViewModifier {
   }
 
   private func follow(_ key: KeyRowKey, isOut: Bool) {
+    isHeld = true
     guard drag?.key != key || drag?.isOut != isOut else {
       return
     }

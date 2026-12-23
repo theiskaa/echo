@@ -16,14 +16,12 @@ struct KeyRowEditorStateDragTests {
     #expect(room(.space) == [false, true, true])
   }
 
-  @Test("the keys that make room shake while the finger holds one, and rest once it lets go")
+  @Test("while a key is dragged the keys that make room for it shake, and none dragged, none do")
   func partsShake() {
     let full = KeyRowEditorState.sample(leftTakes: false)
-    var drag = full.lifted(.escape, isOut: false)
-    #expect(full.parts.map { full.shakes($0, during: nil) } == [false, false, false])
+    let drag = full.lifted(.escape, isOut: false)
     #expect(full.parts.map { full.shakes($0, during: drag) } == [false, true, true])
-    drag.isHeld = false
-    #expect(full.parts.map { full.shakes($0, during: drag) } == [false, false, false])
+    #expect(full.parts.map { full.shakes($0, during: nil) } == [false, false, false])
   }
 
   @Test("under Add only the group a key was lifted from makes room for it, and none does for a key of the row")

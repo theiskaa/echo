@@ -7,8 +7,6 @@ extension KeyRowEditorState {
     public let group: String?
     /// Whether the finger is off the row's keys, where letting go takes the key off the row.
     public let isOut: Bool
-    /// Whether the finger still holds it: let go, it is settling into its place.
-    public var isHeld = true
 
     /// Creates a drag.
     public init(key: KeyRowKey, group: String?, isOut: Bool) {
@@ -93,14 +91,14 @@ extension KeyRowEditorState {
       || dragged?.places.contains { $0.part == part.part && $0.isEnabled } == true
   }
 
-  /// Whether a part's keys shake: the ones that make room for a key, for as long as the finger holds it.
+  /// Whether a part's keys shake while the finger holds the key dragged: the ones that make room for it.
   ///
   /// - Parameters:
   ///   - part: The part.
   ///   - drag: The key being dragged; nil while none is.
   /// - Returns: Whether they do.
   public func shakes(_ part: Part, during drag: Drag?) -> Bool {
-    drag?.isHeld == true && makesRoom(part, for: drag)
+    drag != nil && makesRoom(part, for: drag)
   }
 
   /// Whether a group's keys under Add make room for the key dragged: only the ones it was lifted from. A key let go off
