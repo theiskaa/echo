@@ -17,16 +17,27 @@ struct MobileControllerMenuTests {
   private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
 
-  // A window over Studio, paired and listed by a look that ended, on a device with `camera`; every dial finds `link`,
-  // or nobody.
-  private func window(over link: EchoLink.Link? = nil, camera: ScanCamera = .none) async throws -> MobileController {
+  // A window over Studio, paired and listed by a look that ended, on a device with `camera`; every look runs `looks`,
+  // and every dial finds `link`, or nobody.
+  private func window(
+    over link: EchoLink.Link? = nil,
+    camera: ScanCamera = .none,
+    looks: @escaping @Sendable () async -> Void = {}
+  ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(studio)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPad,
-      search: MacSearch(nearby: Nearby { [] }, tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in .noAnswer }),
+      search: MacSearch(
+        nearby: Nearby {
+          await looks()
+          return []
+        },
+        tailnet: Tailnet(macs: { [] }),
+        ask: { _, _, _ in .noAnswer }
+      ),
       preferences: MobilePreferences(choices, kind: .iPad),
       seams: .test(
         clock: ManualClock(),
@@ -100,5 +111,35 @@ struct MobileControllerMenuTests {
     controller.send(.main(open))
     #expect(controller.stage?.visit.shown?.address == "Studio.local")
     #expect(controller.menu.open == nil)
+  }
+
+  @Test(
+    "Look Again in View looks once, and is greyed while a look runs or a picture is in front",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func looksOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let looks = Recorder<Int>()
+    let (hold, release) = AsyncStream<Void>.makeStream()
+    let controller = try await window(over: link) {
+      looks.record(1)
+      if looks.all.count > 1 {
+        for await _ in hold {}
+      }
+    }
+    #expect(controller.menu.looksAgain)
+    controller.send(.main(.lookAgain))
+    await untilObserved { controller.search.isLooking }
+    #expect(!controller.menu.looksAgain)
+    release.finish()
+    await untilObserved { !controller.search.isLooking }
+    #expect(looks.all.count == 2)
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage }
+    #expect(!controller.menu.looksAgain)
+    controller.send(.goBack)
+    #expect(controller.menu.looksAgain)
   }
 }

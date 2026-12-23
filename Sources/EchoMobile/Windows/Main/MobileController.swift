@@ -462,6 +462,7 @@ final class MobileController {
       pointing: stage?.pane.input.touchMode,
       covered: covered || savingOpen || picking != nil,
       addsMac: stage != nil && !scan.isUp && picking == nil,
+      looks: stage != nil && !search.isLooking,
       keysDown: stage?.pane.input.commandKeysDown ?? []
     )
   }
@@ -603,6 +604,8 @@ final class MobileController {
       editListed(id, at: place)
     case .main(.editor(let change)):
       keepLook(settings.answer(change))
+    case .main(.lookAgain):
+      lookForMacs(asked: true)
     case .main:
       break
     case .showVisit:

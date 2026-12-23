@@ -14,6 +14,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
   ///   - addsMac: Whether the sheet for adding a Mac can go up: neither it nor a picker is up.
+  ///   - looks: Whether a look for the Macs can begin: this device's key is read, and none is under way.
   ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
@@ -28,6 +29,7 @@ nonisolated enum MobileMenuPresenter {
     pointing: TouchMode?,
     covered: Bool = false,
     addsMac: Bool = false,
+    looks: Bool = false,
     keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
     let quiet = InputRoute.keysAreTheirs(visit?.chrome, covered: covered) || keys.recording
@@ -40,6 +42,7 @@ nonisolated enum MobileMenuPresenter {
       toggles: toggles,
       settingsOn: !keys.recording,
       addsMac: addsMac && !keys.recording && keys.shortcut == nil,
+      looksAgain: looks && !keys.recording && (covered || visit?.chrome.hasPicture != true),
       statsOn: pictureOn,
       scaleOn: pictureOn,
       showsKeys: !quiet
