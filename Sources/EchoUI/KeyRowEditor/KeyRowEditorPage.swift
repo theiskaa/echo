@@ -90,7 +90,7 @@ struct KeyRowEditorPage: View {
   private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
     KeyDrop(reach: KeyRowLayout.editorReach, drop: { drop($0, on: part.part, over: row.key) }) { over in
       KeyTile(cap: row.cap, isTarget: over)
-        .modifier(Jiggle(isOn: drag != nil && state.makesRoom(part, for: drag)))
+        .modifier(Jiggle(isOn: state.shakes(part, during: drag)))
     }
     .keyLift(row)
     .contextMenu {

@@ -1,8 +1,8 @@
 import EchoModel
 
-/// Customize Keys as it shows: the left card's keys, the middle's and the favorites, each with the parts it can move to,
-/// the left card's only while it has room; the right card's keys, which stay, and the arrows' switch; the keys in no
-/// part, in the catalog's groups, the person's shortcuts last, and New Shortcut; and the Mac's commands, each on the
+/// Customize Keys as it shows: the left card's keys, the middle's and the favorites, each with the parts it can move
+/// to, the left card's only while it has room; the right card's keys, which stay, and the arrows' switch; the keys in
+/// no part, in the catalog's groups, the person's shortcuts last, and New Shortcut; and the Mac's commands, each on the
 /// panel shown while ⌘ is held or not. Pure.
 package enum KeyRowEditorPresenter {
   /// Customize Keys' state.

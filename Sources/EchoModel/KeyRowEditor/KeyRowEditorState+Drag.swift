@@ -7,6 +7,8 @@ extension KeyRowEditorState {
     public let group: String?
     /// Whether the finger is off the row's keys, where letting go takes the key off the row.
     public let isOut: Bool
+    /// Whether the finger still holds it: let go, it is settling into its place.
+    public var isHeld = true
 
     /// Creates a drag.
     public init(key: KeyRowKey, group: String?, isOut: Bool) {
@@ -74,8 +76,8 @@ extension KeyRowEditorState {
     drag?.isOut == true ? .closed(part) : .part(part)
   }
 
-  /// Whether a part's keys make room for the key dragged: one of its own, or one it takes. While none is dragged they do,
-  /// so each can be lifted.
+  /// Whether a part's keys make room for the key dragged: one of its own, or one it takes. While none is dragged they
+  /// do, so each can be lifted.
   ///
   /// - Parameters:
   ///   - part: The part.
@@ -89,6 +91,16 @@ extension KeyRowEditorState {
       .first { $0.key == drag.key }
     return part.rows.contains { $0.key == drag.key }
       || dragged?.places.contains { $0.part == part.part && $0.isEnabled } == true
+  }
+
+  /// Whether a part's keys shake: the ones that make room for a key, for as long as the finger holds it.
+  ///
+  /// - Parameters:
+  ///   - part: The part.
+  ///   - drag: The key being dragged; nil while none is.
+  /// - Returns: Whether they do.
+  public func shakes(_ part: Part, during drag: Drag?) -> Bool {
+    drag?.isHeld == true && makesRoom(part, for: drag)
   }
 
   /// Whether a group's keys under Add make room for the key dragged: only the ones it was lifted from. A key let go off
@@ -111,8 +123,8 @@ extension KeyRowEditorState.Part {
 }
 
 extension KeyRowEditorState.Drag {
-  /// What a key let go does: over the row's keys it stands in the part that made room for it, and off them it leaves the
-  /// row.
+  /// What a key let go does: over the row's keys it stands in the part that made room for it, and off them it leaves
+  /// the row.
   ///
   /// - Parameters:
   ///   - key: The key: the one lifted, or one another finger tapped meanwhile, which the system carries along.

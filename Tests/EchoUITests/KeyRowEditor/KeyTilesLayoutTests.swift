@@ -18,7 +18,7 @@ struct KeyTilesLayoutTests {
     #expect(origins(two, 3) == [.zero, first, second])
     #expect(origins(two - 1, 2) == [.zero, second])
     #expect(origins(1, 2) == [.zero, second])
-    #expect(origins(nil, 3).allSatisfy { $0.y == .zero })
+    #expect(origins(nil, 2) == [.zero, first])
   }
 
   @Test("the empty place stands after the keys, wherever the system lays it, and a key from elsewhere takes it")

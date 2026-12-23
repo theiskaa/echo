@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The empty place at the end of a part in Customize Keys that takes another key: a tile's outline in dashes, smaller in
-/// less room, at the start of all the room it is given, where a dragged key can be let go. Ringed in the accent while one
-/// is over it.
+/// The empty place at the end of a part in Customize Keys that takes another key: a tile's outline in dashes, smaller
+/// in less room, at the start of all the room it is given, where a dragged key can be let go. Ringed in the accent
+/// while one is over it.
 struct KeyPlace: View {
   /// Whether a dragged key is over it.
   var isTarget = false

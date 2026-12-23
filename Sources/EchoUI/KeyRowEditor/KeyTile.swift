@@ -11,6 +11,8 @@ struct KeyTile: View {
     KeyRowGlyph(face: cap.face, wordWidth: KeyRowLayout.editorTile)
       .frame(width: KeyRowLayout.editorTile, height: KeyRowLayout.editorTile)
       .background(Colors.fill, in: shape)
+      // On the card's own colour, so lifted off the card it looks as it does on it, with no shadow showing through.
+      .background(Colors.listCard, in: shape)
       .overlay {
         shape
           .strokeBorder(isTarget ? Color.accentColor : .clear, lineWidth: KeyRowLayout.editorRing)

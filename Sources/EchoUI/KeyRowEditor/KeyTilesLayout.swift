@@ -8,8 +8,8 @@ import SwiftUI
 struct KeyTilesLayout: Layout {
   private static let step = KeyRowLayout.editorTile + KeyRowLayout.editorGap
 
-  /// How many keys are the part's own: more stand in it while one from elsewhere is over it, as the system lays that one
-  /// out among them.
+  /// How many keys are the part's own: more stand in it while one from elsewhere is over it, as the system lays that
+  /// one out among them.
   let own: Int
 
   /// Which place each of what stands in the part has: the keys theirs in order, and the empty one the next after them.
@@ -72,8 +72,8 @@ struct KeyTilesLayout: Layout {
 }
 
 #if DEBUG
-  #Preview("Seven keys and the empty place in a narrow column, and with a key from elsewhere over it") {
-    let rows = PreviewStates.keyRowEditor.parts.flatMap(\.rows).prefix(7)
+  #Preview("The middle's keys and the empty place in a narrow column, and with a key from elsewhere over it") {
+    let rows = PreviewStates.keyRowEditor.parts[1].rows
     VStack(spacing: Spacing.l) {
       ForEach([rows.count, rows.count - 1], id: \.self) { own in
         KeyTilesLayout(own: own) {

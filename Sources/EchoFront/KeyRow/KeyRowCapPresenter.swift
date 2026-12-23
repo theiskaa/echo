@@ -5,9 +5,9 @@ import EchoModel
 /// Actions on the left; More, the arrows and the Keyboard key on the right side, and the shortcut keys
 /// More swaps into the middle. Pure.
 package enum KeyRowCapPresenter {
-  /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More swaps
-  /// into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys: the arrows
-  /// unless hidden, and the Keyboard key unless a hardware keyboard is attached.
+  /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More
+  /// swaps into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys: the
+  /// arrows unless hidden, and the Keyboard key unless a hardware keyboard is attached.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.

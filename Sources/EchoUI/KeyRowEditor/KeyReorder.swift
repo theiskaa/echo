@@ -28,6 +28,7 @@ struct KeyReorder: ViewModifier {
               send(event)
             }
           }
+          drag?.isHeld = false
         }
         .onDropSessionUpdated { session in
           let dragged = session.localSession?.draggedItemIDs(for: KeyRowEditorState.Slot.ID.self)
