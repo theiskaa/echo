@@ -33,14 +33,15 @@ enum PadStatsLayout {
     brief ? 74 : 194
   }
 
-  /// The least height of a pad the card stands on: with only its numbers, those over the mark in the pad's corner, so
-  /// Echo's keyboard, which leaves an upright iPhone's pad from about 100 pt, doesn't send them onto the picture;
-  /// whole, its numbers over the pad's words.
+  /// The least height of a pad the card stands on: with only its numbers, those clear of the mark in the pad's corner,
+  /// so Echo's keyboard, which leaves an upright iPhone's pad 103 pt under a 16:10 display, doesn't send them onto the
+  /// picture; whole, its numbers over the pad's words. At the text's usual size the numbers end 72 pt down, measured on
+  /// iOS 27, and the mark is in the pad's last 30.
   ///
   /// - Parameter brief: Whether only its numbers show, as while the person controls the Mac.
   /// - Returns: The height, in points.
   static func leastPad(brief: Bool) -> CGFloat {
-    brief ? 100 : 180
+    brief ? 102 : 180
   }
 
   /// Whether the stats stand on the pad rather than on the picture: where one shows, tall enough, and the trackpad's

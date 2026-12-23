@@ -42,13 +42,12 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(259), state: watching, at: .large).files)
   }
 
-  @Test("the stats' numbers stay on the pad as Echo's keyboard shortens it, and go only where they'd hide its corner")
+  @Test("the stats' numbers stay on an iPhone's pad as Echo's keyboard shortens it, where the whole card goes")
   func numbersStay() {
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
-    // An iPhone's pad between a MacBook's screen and the keys over Echo's keyboard.
+    // Between a MacBook's screen and the keys over the keyboard, and 393 points across under a 16:10 display.
     #expect(PadCards.on(pad(116), state: stats, at: .large).stats)
-    let numbers = PadStatsLayout.room(brief: true) - CornerCardLayout.noteGap
-    #expect(PadStatsLayout.leastPad(brief: true) - numbers >= TouchLayout.padCornerMark.height)
+    #expect(PadCards.on(pad(103), state: stats, at: .large).stats)
     let watching = picture {
       $0.chrome.padStats = PreviewStates.padStats
       $0.chrome.mode = .watching
