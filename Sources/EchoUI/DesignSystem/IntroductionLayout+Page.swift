@@ -17,8 +17,10 @@ extension IntroductionLayout {
   /// How far over the middle of the height a page's title starts beside its middle, which puts the mark, a title on
   /// one row and a line on two in the middle.
   static let besideTitle: CGFloat = 14
-  /// What scrolls fades over this at its two ends, and starts that far in.
-  static let scrollFade = Spacing.m
+  /// The most that what scrolls fades over toward an edge with more of it past it, and how far what scrolls reaches out
+  /// of its room, for a focus ring at its edge.
+  static let scrollFade = Spacing.xxl
+  static let scrollSlack = Spacing.xs
 
   /// A card's corner in a page's middle.
   static let cardCorner: CGFloat = Platform.pick(mac: 18, mobile: 22)

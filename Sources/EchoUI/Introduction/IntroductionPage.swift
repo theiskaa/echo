@@ -147,26 +147,19 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
       ViewThatFits(in: .vertical) {
         told(in: room.middle(showsPicture: true))
         told(in: room.middle(showsPicture: false))
-        scrolled(told(in: room.middle(showsPicture: false)))
+        IntroductionScroll {
+          told(in: room.middle(showsPicture: false))
+        }
       }
     } else {
-      scrolled(told(in: room.middle(showsPicture: true)))
+      IntroductionScroll {
+        told(in: room.middle(showsPicture: true))
+      }
     }
-  }
-
-  // It fades over the room round it, so what it starts with stands where it would without scrolling.
-  private func scrolled(_ told: some View) -> some View {
-    ScrollView {
-      told
-        .padding(.vertical, IntroductionLayout.scrollFade)
-    }
-    .scrollBounceBehavior(.basedOnSize)
-    .fadingEdges(top: IntroductionLayout.scrollFade, foot: IntroductionLayout.scrollFade)
-    .padding(.vertical, -IntroductionLayout.scrollFade)
   }
 
   private func scrolling(in room: IntroductionRoom, hasFoot: Bool) -> some View {
-    ScrollView {
+    IntroductionScroll {
       VStack(spacing: 0) {
         title(in: room)
         line
@@ -174,15 +167,17 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         told(in: room.scrolled)
           .id(stop)
           .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
-          .padding(.vertical, IntroductionLayout.clear)
+          .padding(.top, IntroductionLayout.clear)
         if hasFoot {
           foot(across: 0...room.scrolled.width, in: room)
+            .padding(.top, IntroductionLayout.clear)
         }
       }
       .frame(width: room.scrolled.width)
       .frame(maxWidth: .infinity)
       .padding(.top, room.scrolledTop(hasBack: frame.back != nil))
     }
+    .padding(.bottom, hasFoot ? 0 : IntroductionLayout.clear)
   }
 
   private func title(in room: IntroductionRoom) -> some View {

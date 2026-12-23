@@ -22,9 +22,7 @@ struct OtherWays: View {
             .transition(Motion.introductionSwap)
         }
       }
-      .padding(.bottom, IntroductionLayout.scrollFade)
       .id(Self.place)
-      .padding(.bottom, -IntroductionLayout.scrollFade)
       .animation(Motion.introductionMove(still: reduceMotion), value: isOpen)
       .onChange(of: isOpen) {
         withAnimation(Motion.introductionMove(still: reduceMotion)) {
