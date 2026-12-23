@@ -28,8 +28,8 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   // What the visit knew its Mac by when it was opened or last moved on: while the choice is still that Mac, it is the
   // visit's.
   private var visited: String?
-  // Where the visit was opened.
-  private var began = LeaveLanding.home
+  // Which was in front as the visit was opened, where leaving it lands until its Mac lets this device in.
+  private var began = MobileFront.list
   /// Whether the visit's Mac has let this device in since it was opened.
   private(set) var letIn = false
 
@@ -40,10 +40,10 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     self.choice = choice
   }
 
-  /// A Mac was chosen in the list (``MobileSelection``): the visit to it shows again with the list put away, or its
-  /// page shows, taking the window from a visit to another Mac, which goes on behind it. Only a visit whose Mac has a
-  /// row to come back by steps aside so, as one shown where it was asked for has no other place. A sheet, or the list
-  /// beside the picture, covers a visit for a moment only, and mutes nothing.
+  /// A Mac was chosen in the list: the visit to it shows again with the list put away, or its page shows, taking the
+  /// window from a visit to another Mac, which goes on behind it until that page's Open lets it go. Only a visit whose
+  /// Mac has a row to come back by steps aside so, as one shown where it was asked for has no other place. A sheet, or
+  /// the list beside the picture, covers a visit for a moment only, and mutes nothing.
   ///
   /// - Parameters:
   ///   - mac: The Mac; nil for one the list no longer holds, which leaves nothing chosen.
@@ -56,7 +56,7 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     guard let visit, !visit.ended else {
       return .unchanged
     }
-    if let mac, MobileSelection.of(mac.choiceID, visiting: visit.choiceID) == .picture {
+    if visit.choiceID == mac?.choiceID {
       keep(.page, onStage: MobileColumnsChoice.onStage(visit, steppedAside: false))
       return .unchanged
     }
@@ -99,22 +99,24 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     choice.front == .page && visit?.ended == true && visit?.unanswered == false
   }
 
-  /// The visit was left, which gives the window, one column wide, to where ``LeaveLanding`` says. With room for both
-  /// the page beside the list stays the Mac's; a Mac added in the sheet that no look lists leaves nothing chosen.
+  /// The visit was left. One its Mac let in at any time ends on the home, where that Mac is a row again. One left
+  /// before that, cancelled while it connects or pairs or closed on how it ended, goes back to where it was opened: the
+  /// home for a row and for a Mac added in the sheet for adding one, and the Mac's page for Open on it. With room for
+  /// both, the page beside the list stays the Mac's; a Mac added in the sheet that no look lists leaves nothing chosen.
   mutating func left() {
     if choice.chosen == .add {
       choice.chosen = nil
     }
-    choice.front = LeaveLanding.of(letIn: letIn, began: began) == .home ? .list : .page
+    choice.front = letIn ? .list : began
   }
 
-  /// Where a Mac opened now is opened from. One paired in the sheet for adding one comes back to the home, which the
-  /// sheet stood over.
+  /// Which is in front as a Mac is opened now, for ``begin(_:after:from:)``: the list for its row, the page for Open on
+  /// it, and the list for one added in the sheet for adding a Mac, which stands over the home.
   ///
-  /// - Parameter sheetIsUp: Whether the sheet for adding a Mac is up.
-  /// - Returns: The place, for ``begin(_:after:from:)``.
-  func opensFrom(sheetIsUp: Bool) -> LeaveLanding {
-    choice.front == .list || sheetIsUp ? .home : .page
+  /// - Parameter sheetIsUp: Whether that sheet is up.
+  /// - Returns: The list or the page.
+  func opensFrom(sheetIsUp: Bool) -> MobileFront {
+    sheetIsUp ? .list : choice.front
   }
 
   /// A Mac is about to be opened: its row is chosen, or the page for adding a Mac while no look lists it, where its
@@ -133,9 +135,9 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   /// - Parameters:
   ///   - visit: The visit as it shows now, if one does.
   ///   - serial: The serial of the visit that showed before it was asked for; nil with none.
-  ///   - place: Where it was asked for from.
+  ///   - place: Which was in front as it was asked for (``opensFrom(sheetIsUp:)``).
   /// - Returns: Whether a new visit began.
-  mutating func begin(_ visit: VisitShown?, after serial: Int?, from place: LeaveLanding) -> Bool {
+  mutating func begin(_ visit: VisitShown?, after serial: Int?, from place: MobileFront) -> Bool {
     visited = visit?.choiceID
     guard visit?.serial != serial else {
       return false
@@ -171,7 +173,7 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
       return
     }
     choice.chosen = choice.chosen?.following(known, to: visit.choiceID)
-    if choice.chosen == .add, aside != visit.opening, visit.typed || visit.scanned, visit.letIn,
+    if choice.chosen == .add, visit.typed || visit.scanned, visit.letIn,
       let mac = visit.listed(in: macs)
     {
       choice.chosen = .mac(choiceID: mac.choiceID)

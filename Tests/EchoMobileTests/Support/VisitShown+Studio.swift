@@ -11,8 +11,20 @@ extension VisitShown {
   ///   - phase: Where the visit stands.
   ///   - choiceID: What the visit knows Studio by.
   ///   - address: Where it was opened.
+  ///   - serial: Which visit it is.
+  ///   - opening: The serial it was opened under; its own unless given.
+  ///   - typed: Whether it was opened by an address typed.
+  ///   - scanned: Whether it began with a scan.
   /// - Returns: The visit as shown.
-  static func studio(_ phase: VisitPhase, choiceID: String, address: String = "Studio.local") -> VisitShown {
+  static func studio(
+    _ phase: VisitPhase,
+    choiceID: String,
+    address: String = "Studio.local",
+    serial: Int = 1,
+    opening: Int? = nil,
+    typed: Bool = false,
+    scanned: Bool = false
+  ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
       case .connecting, .waiting: (false, false)
@@ -23,7 +35,8 @@ extension VisitShown {
     return VisitShown(
       address: address,
       choiceID: choiceID,
-      serial: 1,
+      serial: serial,
+      opening: opening,
       chrome: chrome,
       letIn: letIn,
       ended: ended,
@@ -31,6 +44,8 @@ extension VisitShown {
       pairing: phase.isPairing,
       onStage: chrome.hasPicture,
       pulse: 0,
+      typed: typed,
+      scanned: scanned,
       icon: .macStudio
     )
   }

@@ -443,7 +443,7 @@ final class MobileController {
         select(choiceID: choiceID)
       case .open(let choiceID, let scale):
         if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }), mac.address != nil {
-          open(mac, from: .home, at: scale, counting: first)
+          open(mac, from: .list, at: scale, counting: first)
         } else {
           // A paired Mac whose address another now answers at has no dial: its page says so.
           select(choiceID: choiceID)
@@ -680,7 +680,7 @@ final class MobileController {
     let choiceID = ListedMac.choiceID(key: mac?.key, address: address)
     navigation.open(search.directory.listed.first { $0.choiceID == choiceID || $0.id == address })
     let dialled = invite.host ?? address
-    let began = begins(from: .home) {
+    let began = begins(from: .list) {
       visit?.connect(to: dialled, called: ScanController.name(invite, of: mac), expecting: mac?.key, invite: invite)
     }
     // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
@@ -833,7 +833,7 @@ final class MobileController {
 
   // A visit is asked for from `place`. Why a Forget failed goes only if a new one began.
   @discardableResult
-  private func begins(from place: LeaveLanding, _ connect: () -> Void) -> Bool {
+  private func begins(from place: MobileFront, _ connect: () -> Void) -> Bool {
     let serial = visit?.shown?.serial
     connect()
     guard navigation.begin(visit?.shown, after: serial, from: place) else {
@@ -858,7 +858,7 @@ final class MobileController {
   // `scale` once its picture draws where one is given. Leaving the visit lands at `place`.
   private func open(
     _ mac: ListedMac,
-    from place: LeaveLanding,
+    from place: MobileFront,
     at scale: ViewerScale? = nil,
     counting first: FirstPicture = FirstPicture()
   ) {
@@ -883,7 +883,7 @@ final class MobileController {
     let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
     navigation.open(directory.listed.first { $0.choiceID == choiceID || $0.id == address })
     scan.close()
-    begins(from: .home) {
+    begins(from: .list) {
       visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     }
   }
@@ -1028,7 +1028,7 @@ final class MobileController {
     else {
       return
     }
-    open(mac, from: .home, at: left.scale)
+    open(mac, from: .list, at: left.scale)
   }
 
   // The visit whose picture has the window now, by its serial, if one does.

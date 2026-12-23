@@ -1,0 +1,283 @@
+import EchoFront
+import EchoLink
+import EchoTestSupport
+import EchoUI
+import EchoViewer
+import Testing
+
+@testable import EchoMobile
+
+struct MobileNavigationTests {
+  private let work = Self.listed("Work")
+  private let studio = Self.listed("Studio")
+  private var macs: [ListedMac] {
+    [work, studio]
+  }
+
+  // A paired Mac as a look lists it.
+  private static func listed(_ name: String) -> ListedMac {
+    var mac = ListedMac(
+      id: "\(name).local",
+      name: name,
+      address: "\(name).local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    mac.pairedKey = .sample(name)
+    return mac
+  }
+
+  private func choice(of mac: ListedMac, _ front: MobileFront) -> MobileChoice {
+    MobileChoice(chosen: .mac(choiceID: mac.choiceID), front: front)
+  }
+
+  // The visit to Studio, its picture drawn unless said otherwise.
+  private func visit(_ phase: VisitPhase = .connected(.studio), serial: Int = 1) -> VisitShown {
+    .studio(phase, choiceID: studio.choiceID, serial: serial, opening: 1)
+  }
+
+  // The serial of the visit whose picture has the window, if one does.
+  private func onStage(_ window: MobileNavigation, _ visit: VisitShown? = nil) -> Int? {
+    window.onStage(visit ?? self.visit(), in: macs, hasPaired: true)
+  }
+
+  // Whether nothing is over the visit's picture.
+  private func isInSight(_ window: MobileNavigation) -> Bool {
+    !window.covers(visit(), in: macs, hasPaired: true)
+  }
+
+  // The window as Studio is opened from its row, from its page, or in the sheet for adding a Mac over that page.
+  private func opened(from front: MobileFront = .list, inSheet: Bool = false) -> MobileNavigation {
+    var window = MobileNavigation(choice(of: studio, front))
+    let place = window.opensFrom(sheetIsUp: inSheet)
+    window.open(studio)
+    _ = window.begin(visit(.connecting), after: nil, from: place)
+    return window
+  }
+
+  // The window once the list was brought over Studio's picture, Work's page chosen there, and the list put in front.
+  private var steppedAside: MobileNavigation {
+    var window = opened()
+    window.keep(.both, onStage: 1)
+    _ = window.select(work, over: visit(), in: macs)
+    _ = window.backToList()
+    return window
+  }
+
+  @Test("choosing a Mac puts its page in front")
+  func choosingShowsItsPage() {
+    var window = MobileNavigation(MobileChoice())
+    _ = window.select(studio, over: nil, in: macs)
+    #expect(window.choice == choice(of: studio, .page))
+  }
+
+  @Test("another Mac chosen during a visit shows its page in the picture's place, and mutes the sound")
+  func anotherMacTakesTheWindow() {
+    var window = opened()
+    #expect(onStage(window) == 1)
+    let sound = window.select(work, over: visit(), in: macs)
+    #expect(sound == .muted)
+    #expect(window.choice == choice(of: work, .page))
+    #expect(onStage(window) == nil)
+    #expect(!isInSight(window))
+  }
+
+  @Test("a visit no look lists doesn't step aside, as it has no row to come back by")
+  func unlistedStaysInPlace() {
+    var window = opened()
+    let sound = window.select(work, over: visit(), in: [work])
+    #expect(sound == .unchanged)
+    #expect(onStage(window) == 1)
+  }
+
+  @Test("another Mac's page chosen during a visit stays as the visit pauses and goes on")
+  func asideOverPause() {
+    var window = opened()
+    _ = window.select(work, over: visit(serial: 2), in: macs)
+    #expect(onStage(window, visit(serial: 3)) == nil)
+  }
+
+  @Test("choosing the visited Mac brings its picture back from another Mac's page, with the list put away")
+  func visitedMacComesBack() {
+    var window = steppedAside
+    let sound = window.select(studio, over: visit(), in: macs)
+    #expect(sound == .unchanged)
+    #expect(window.choice == choice(of: studio, .page))
+    #expect(isInSight(window))
+  }
+
+  @Test("Show brings the visit back from another Mac's page, with the list put away")
+  func showBringsVisitBack() {
+    var window = steppedAside
+    window.showVisit(visit(), in: macs)
+    #expect(window.choice == choice(of: studio, .page))
+    #expect(isInSight(window))
+  }
+
+  @Test("Show finds a visit no look lists")
+  func showFindsUnlistedVisit() {
+    var window = MobileNavigation(choice(of: work, .list))
+    window.showVisit(visit(), in: [work])
+    #expect(window.choice == choice(of: studio, .page))
+  }
+
+  @Test("Back to the list keeps the row chosen, and mutes the sound")
+  func backKeepsChoice() {
+    var window = opened()
+    let sound = window.backToList()
+    #expect(sound == .muted)
+    #expect(window.choice == choice(of: studio, .list))
+    #expect(!isInSight(window))
+  }
+
+  @Test("Back leaves a visit that ended once its page said how, but not one the home still has something to say of")
+  func backLeavesEnded() {
+    var window = opened()
+    #expect(window.backLeaves(visit(.ended(.stopped))))
+    #expect(!window.backLeaves(visit(.ended(.cantReach(afterDrop: false)))))
+    #expect(!window.backLeaves(visit()))
+    _ = window.backToList()
+    #expect(!window.backLeaves(visit(.ended(.stopped))))
+  }
+
+  @Test("the choice goes on with its visit behind the list, as its Mac's key is learned, forgotten and learned again")
+  func choiceFollowsVisit() {
+    let found = VisitShown.studio(.connecting, choiceID: "Studio.local")
+    var window = MobileNavigation(MobileChoice(chosen: .mac(choiceID: "Studio.local"), front: .page))
+    _ = window.begin(found, after: nil, from: .page)
+    _ = window.backToList()
+    for known in [studio.choiceID, "Studio.local", work.choiceID] {
+      window.visitMoved(to: .studio(.connected(.studio), choiceID: known), in: macs)
+      #expect(window.choice == MobileChoice(chosen: .mac(choiceID: known), front: .list))
+    }
+  }
+
+  @Test(
+    "a Mac typed or scanned that no look lists shows where one is added, until it let this device in and is listed",
+    arguments: [true, false]
+  )
+  func addedMacTakesItsRow(typed: Bool) {
+    let asked = { (phase: VisitPhase) in
+      VisitShown.studio(phase, choiceID: studio.choiceID, typed: typed, scanned: !typed)
+    }
+    var window = MobileNavigation(choice(of: work, .list))
+    window.open(nil)
+    #expect(window.choice == MobileChoice(chosen: .add, front: .page))
+    window.visitMoved(to: asked(.connecting), in: macs)
+    window.visitMoved(to: asked(.connected(.studio)), in: [work])
+    #expect(window.choice.chosen == .add)
+    window.visitMoved(to: asked(.connected(.studio)), in: macs)
+    #expect(window.choice == choice(of: studio, .page))
+  }
+
+  @Test(
+    "leaving a visit its Mac let in lands on the home wherever it was opened, its Mac still chosen",
+    arguments: [MobileFront.list, .page]
+  )
+  func letInLandsHome(from front: MobileFront) {
+    var window = opened(from: front)
+    window.wasLetIn()
+    window.left()
+    #expect(window.choice == choice(of: studio, .list))
+  }
+
+  @Test("Cancel lands on the page its visit was opened from, and on the home for one opened from its row or the sheet")
+  func cancelLandsWhereOpened() {
+    var (fromPage, fromRow, fromSheet) = (opened(from: .page), opened(), opened(from: .page, inSheet: true))
+    fromPage.left()
+    #expect(fromPage.choice == choice(of: studio, .page))
+    fromRow.left()
+    #expect(fromRow.choice == choice(of: studio, .list))
+    fromSheet.left()
+    #expect(fromSheet.choice == choice(of: studio, .list))
+  }
+
+  @Test("Cancel on a Mac no look lists leaves nothing chosen")
+  func unlistedLeavesNothingChosen() {
+    var window = MobileNavigation(choice(of: work, .page))
+    window.open(nil)
+    window.left()
+    #expect(window.choice == MobileChoice(chosen: nil, front: .list))
+  }
+
+  @Test("the Mac already visited, asked for again, still lands on the home, and a new visit lands where it was opened")
+  func landingIsItsVisits() {
+    var window = opened(from: .page)
+    window.wasLetIn()
+    let askedAgain = window.begin(visit(), after: 1, from: .page)
+    #expect(!askedAgain)
+    var next = window
+    window.left()
+    #expect(window.choice.front == .list)
+    let begun = next.begin(visit(.connecting, serial: 2), after: 1, from: .page)
+    #expect(begun)
+    next.left()
+    #expect(next.choice.front == .page)
+  }
+
+  @Test("a kept choice of a Mac no longer paired gives way to the first Mac")
+  func keptUnpairedLetGo() {
+    var window = MobileNavigation(choice(of: studio, .page))
+    _ = window.pairedRead([paired(work)], over: nil, in: [work])
+    #expect(window.choice == choice(of: work, .page))
+  }
+
+  @Test("any other choice stays as it was kept, and with none the list is in front")
+  func keptChoiceStays() {
+    let add = MobileChoice(chosen: .add, front: .page)
+    for kept in [choice(of: studio, .page), add, MobileChoice(chosen: nil, front: .list)] {
+      var window = MobileNavigation(kept)
+      _ = window.pairedRead([paired(work), paired(studio)], over: nil, in: macs)
+      #expect(window.choice == kept)
+    }
+    #expect(MobileChoice() == MobileChoice(chosen: nil, front: .list))
+  }
+
+  @Test("with no Mac paired the home is in front and the kept choice goes, unless a visit shows by it")
+  func nonePairedOpensHome() {
+    var window = MobileNavigation(choice(of: studio, .page))
+    _ = window.pairedRead([], over: nil, in: [])
+    #expect(window.choice == MobileChoice(chosen: nil, front: .list))
+    window.open(nil)
+    _ = window.pairedRead([], over: visit(.connecting), in: [])
+    #expect(window.choice.chosen == .add)
+  }
+
+  @Test("the page of a Mac forgotten gives way to the visit, or with none to the home, and any other page stays")
+  func forgottenGivesWay() {
+    var (visiting, alone) = (opened(), MobileNavigation(choice(of: work, .page)))
+    _ = visiting.select(work, over: visit(), in: macs)
+    _ = visiting.forgot(work.choiceID, over: visit(), in: [studio])
+    #expect(visiting.choice == choice(of: studio, .page))
+    #expect(isInSight(visiting))
+    _ = alone.forgot(studio.choiceID, over: nil, in: [work])
+    #expect(alone.choice.front == .page)
+    _ = alone.forgot(work.choiceID, over: nil, in: [])
+    #expect(alone.choice.front == .list)
+  }
+
+  @Test("a press puts away the list over a picture, and leaves the one beside a page")
+  func pressUncovers() {
+    var window = opened()
+    window.keep(.both, onStage: 1)
+    #expect(!isInSight(window))
+    window.uncover(onStage: 1)
+    #expect(isInSight(window))
+    window.keep(.both, onStage: nil)
+    window.uncover(onStage: nil)
+    #expect(window.columns.columns(onStage: nil) == .both)
+  }
+
+  @Test("Try Again gives its next picture the window, also from another Mac's page and under a list brought over it")
+  func tryAgainTakesTheWindow() {
+    var window = steppedAside
+    window.startsAgain()
+    #expect(onStage(window) == 1)
+    #expect(window.columns.columns(onStage: 1) == .page)
+  }
+
+  private func paired(_ mac: ListedMac) -> PairedMac {
+    PairedMac(name: mac.name, address: mac.address, key: .sample(mac.name), mayConnectHere: false)
+  }
+}
