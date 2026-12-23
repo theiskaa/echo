@@ -36,13 +36,21 @@
     // wanted, and the pointer, still where it rests, is over another point of the picture. At the picture's edge there
     // is nowhere left to go, and the glide ends until the pointer moves again.
     func glide(_ link: CADisplayLink) {
-      let step = gliding.offset(over: link.targetTimestamp - link.timestamp)
+      glide(over: link.targetTimestamp - link.timestamp)
+    }
+
+    /// Moves the view by as far as the glide goes in `seconds`.
+    ///
+    /// - Parameter seconds: How long the step is.
+    func glide(over seconds: Double) {
+      let step = gliding.offset(over: seconds)
       let now = scroller.contentOffset
       let next = layout?.offset(CGPoint(x: now.x + step.dx, y: now.y + step.dy), room: uncovered.size) ?? now
       guard next != now else {
         endGlide()
         return
       }
+      pointerMovesView()
       scroll(to: next, by: .hand)
       map.pushes(Self.way(step))
       moves(to: next, heading: Self.way(step))
@@ -146,7 +154,7 @@
     private func followPointer(_ point: CGPoint?) {
       pointerAt = point
       let zoomed = pane.map { StageRules.zoomed($0.zoom, shape: $0.shape) } ?? false
-      let glides = StageRules.glides(zoomed: zoomed, controlling: pane?.input.controlling == true)
+      let glides = zooming.isIdle && StageRules.glides(zoomed: zoomed, controlling: pane?.input.controlling == true)
       gliding = point.flatMap { glides ? EdgeGlide(pointer: $0, shown: shownRect) : nil } ?? EdgeGlide()
       if gliding.isGliding {
         glider.start(in: window?.windowScene)

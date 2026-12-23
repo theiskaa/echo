@@ -326,6 +326,20 @@
       }
     }
 
+    @Test("the pointer at an edge glides nothing while the zoom to type settles, and does once it rests")
+    func noGlideWhileSettling() throws {
+      try typing { stage, _ in
+        refresh(stage, in: 0.05)
+        stage.followFinger(CGPoint(x: stage.uncovered.midX, y: stage.uncovered.maxY - 1))
+        #expect(!stage.glider.running)
+        refresh(stage, in: 10)
+        #expect(stage.zooming.isIdle)
+        stage.followFinger(CGPoint(x: stage.uncovered.midX, y: stage.uncovered.maxY - 1))
+        #expect(stage.glider.running)
+        stage.endGlide()
+      }
+    }
+
     // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up, `at` told as the
     // caret, Echo's keyboard told to take `keyboardTime` before, and the keyboard just asked for, so the zoom to type
     // has begun to settle; `told` records what the Mac is told from then on.

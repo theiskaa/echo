@@ -173,6 +173,34 @@
       }
     }
 
+    @Test("the pointer moving the view, pushed in Trackpad mode or glided, is never fought by the caret until a key")
+    func pointerPausesTheCaret() throws {
+      let far = Region(x: 100, y: 100, width: 60, height: 1300)
+      for pointing in [TouchMode.trackpad, .touch] {
+        try zoomed(pointing: pointing) { stage, pane in
+          let key = InputMessage.text(try #require(TypedText("a")))
+          pane.input.send(key)
+          pane.caretHeard(far)
+          #expect(stage.following != nil)
+          let low = CGPoint(x: stage.uncovered.midX, y: stage.uncovered.maxY - 1)
+          if pointing == .trackpad {
+            stage.showPointer(at: stage.convert(low, to: stage.canvas))
+          } else {
+            stage.followFinger(low)
+            stage.glide(over: 0.1)
+          }
+          #expect(stage.following == nil)
+          pane.caretHeard(far)
+          #expect(stage.following == nil)
+          stage.endGlide()
+          pane.input.send(key)
+          pane.caretHeard(far)
+          #expect(stage.following != nil)
+          stage.stopFollowing()
+        }
+      }
+    }
+
     @Test("Back to Last Click moves only the view to the click, never the pointer, and pauses caret following")
     func backToClick() throws {
       try zoomed(pointing: .trackpad) { stage, pane in

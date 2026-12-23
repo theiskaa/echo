@@ -119,7 +119,8 @@ struct StagePaneTypingTests {
 
   @Test("a caret heard at a zoom is followed while typing, and not after the person pans, until they type")
   func followsTheCaret() throws {
-    let (pane, _) = pane()
+    let clock = ManualClock()
+    let (pane, _) = pane(clock: clock)
     let followed = Recorder<CGRect>()
     pane.stage.followCaret = { followed.record($0) }
     let carets: [UInt16] = [20000, 20100, 20200]
@@ -131,9 +132,90 @@ struct StagePaneTypingTests {
     pane.movedByHand(to: nil)
     pane.heard(moving[1])
     #expect(followed.all.count == 1)
+    // The app moved that caret by itself, so it stands still a while before it is followed again.
+    clock.advance(by: CaretFollow.calm)
     pane.input.send(.text(try #require(TypedText("a"))))
     pane.heard(moving[2])
     #expect(followed.all.map(\.minX) == [carets[0], carets[2]].map { CGFloat(Pointer.share($0)) })
+  }
+
+  @Test("with the keyboard up and nothing typed for a moment, a terminal moving its caret as it redraws moves nothing")
+  func redrawMovesNothing() {
+    let clock = ManualClock()
+    let (pane, _) = pane(clock: clock)
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    pane.input.typing = true
+    let far = Region(x: 100, y: 100, width: 60, height: 1300)
+    pane.heard(Focus(window: nil, caret: caret, field: .text))
+    #expect(followed.all.count == 1)
+    for _ in 0..<20 {
+      clock.advance(by: .milliseconds(500))
+      pane.heard(Focus(window: nil, caret: far, field: .text))
+      pane.heard(Focus(window: nil, caret: caret, field: .text))
+    }
+    #expect(followed.all.count == 1)
+  }
+
+  @Test("the room changing long after the last key keeps the caret in sight, but not one the app moves by itself")
+  func roomChangeLooks() {
+    let clock = ManualClock()
+    let (pane, _) = pane(clock: clock)
+    let followed = Recorder<CGRect>()
+    pane.input.typing = true
+    pane.heard(Focus(window: nil, caret: caret, field: .text))
+    clock.advance(by: .seconds(60))
+    pane.stage.followCaret = { followed.record($0) }
+    pane.roomChangedAtCaret()
+    #expect(followed.all.count == 1)
+    pane.heard(Focus(window: nil, caret: Region(x: 100, y: 100, width: 60, height: 1300), field: .text))
+    pane.roomChangedAtCaret()
+    #expect(followed.all.count == 1)
+  }
+
+  @Test("the keyboard back by itself as control returns after a pause of the picture follows no caret for it")
+  func controlReturning() {
+    let clock = ManualClock()
+    let (pane, _) = pane(clock: clock)
+    pane.input.typing = true
+    clock.advance(by: .seconds(60))
+    var paused = ViewerChromeState.studio(.controlling)
+    paused.mode = .watching
+    paused.canControl = false
+    paused.controlReturns = true
+    pane.input.draw(paused)
+    #expect(!pane.keyboardUp)
+    pane.input.show(.controlling)
+    #expect(pane.keyboardUp)
+    #expect(!pane.caretFollow.follows(at: pane.input.elapsed()))
+  }
+
+  @Test("the view moved by hand pauses the caret on that display and visit alone")
+  func pauseEndsWithTheDisplay() {
+    let (pane, _) = pane()
+    pane.movedByHand(to: nil)
+    var second = builtIn
+    second.id = 2
+    pane.show(display: second)
+    #expect(!pane.caretFollow.paused)
+    pane.movedByHand(to: nil)
+    pane.end()
+    #expect(!pane.caretFollow.paused)
+  }
+
+  @Test("the view pinched before the keyboard comes up stays put as the caret moves, until a key is typed")
+  func keyboardKeepsThePause() throws {
+    let (pane, _) = pane()
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    pane.zoomed(to: .zoomed(3), middle: StagePane.centre)
+    pane.movedByHand(to: 3)
+    pane.input.typing = true
+    pane.caretHeard(caret)
+    #expect(followed.all.isEmpty)
+    pane.input.send(.text(try #require(TypedText("a"))))
+    pane.caretHeard(caret)
+    #expect(followed.all.count == 1)
   }
 
   @Test("an app that tells no caret is never followed")

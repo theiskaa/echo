@@ -14,22 +14,6 @@
     /// (``FingerGestures``): the stage only tells it what its gestures see and carries out its steps. In Trackpad mode
     /// one finger's stroke is no gesture's: its own samples decide it (``OneFinger``).
     func addFingers() {
-      let made: [(StageGesture, Selector)] = [
-        (.tap, #selector(fingersTapped(_:))),
-        (.doubleTap, #selector(doubleTapped(_:))),
-        (.hold, #selector(fingersHeld(_:))),
-        (.edgeSwipe, #selector(edgeSwiped(_:))),
-        (.slide, #selector(slid(_:))),
-        (.twoFingerTap, #selector(fingersTapped(_:))),
-        (.twoFingerHold, #selector(fingersHeld(_:))),
-        (.twoFingerScroll, #selector(twoFingersMoved(_:))),
-        (.pinch, #selector(fingersPinched(_:))),
-        (.threeFingerTap, #selector(threeFingersTapped(_:))),
-        (.threeFingerSwipe, #selector(threeFingersSwiped(_:))),
-      ]
-      for (kind, action) in made {
-        gestures.fingers(kind, on: self, target: self, action: action)
-      }
       gestures.know(picturePan: scroller.panGestureRecognizer)
       gestures.edge = { [weak self] in self?.edgePoint($0) }
       gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
@@ -53,6 +37,22 @@
       watch.placed = { [weak self] in self?.light($0) }
       gestures.watch(watch, on: self)
       fingerWatch = watch
+      let made: [(StageGesture, Selector)] = [
+        (.tap, #selector(fingersTapped(_:))),
+        (.doubleTap, #selector(doubleTapped(_:))),
+        (.hold, #selector(fingersHeld(_:))),
+        (.edgeSwipe, #selector(edgeSwiped(_:))),
+        (.slide, #selector(slid(_:))),
+        (.twoFingerTap, #selector(fingersTapped(_:))),
+        (.twoFingerHold, #selector(fingersHeld(_:))),
+        (.twoFingerScroll, #selector(twoFingersMoved(_:))),
+        (.pinch, #selector(fingersPinched(_:))),
+        (.threeFingerTap, #selector(threeFingersTapped(_:))),
+        (.threeFingerSwipe, #selector(threeFingersSwiped(_:))),
+      ]
+      for (kind, action) in made {
+        gestures.fingers(kind, on: self, action: action)
+      }
     }
 
     // Two fingers alone are down: their samples decide whether they scroll or pinch, which a debug build measures.

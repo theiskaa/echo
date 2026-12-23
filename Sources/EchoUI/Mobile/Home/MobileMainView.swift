@@ -25,6 +25,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
   // and without the keyboard's room.
   @State private var windowInsets = EdgeInsets()
+  // Whether the status bar is hidden, by ``StatusBarRule``'s last answer, which its next one starts from.
+  @State private var statusBarHidden = false
   // The picture's whole room, as it lays out.
   @State private var wholeRoom = CGSize.zero
   // The places where the display divides, in that room's space, while the device is partly open.
@@ -96,12 +98,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
     // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay. The
-    // status bar hides only where the window's top keeps its room anyway, so the bar never takes its place.
+    // status bar hides only where the bar keeps its place without it (``StatusBarRule``).
     .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(
-        StatusBarRule.hides(visit: visitHasScreen, fillsScreen: fillsScreen, top: windowInsets.top)
-      )
+      .statusBarHidden(statusBarHidden)
+      .onChange(of: hidesStatusBar) { _, hides in
+        statusBarHidden = hides
+      }
       // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
       // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar. While the room is a
       // trackpad down to its foot, a thumb low on it stays on it too, and going home takes a second swipe.
@@ -624,10 +627,20 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // Whether a visit's picture is in sight in a window that fills its screen: the home indicator gives way to it then,
-  // and only then, with the status bar where the window's top keeps its room anyway (``StatusBarRule``), and the
+  // and only then, with the status bar where the bar keeps its place without it (``StatusBarRule``), and the
   // system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
+  }
+
+  // Whether the visit hides the status bar: the window's top says so only while the status bar shows.
+  private var hidesStatusBar: Bool {
+    StatusBarRule.hides(
+      visit: state.visitInSight(oneColumn: oneColumn),
+      fillsScreen: fillsScreen,
+      top: windowInsets.top,
+      hidden: statusBarHidden
+    )
   }
 
   // As low as a phone held sideways.
