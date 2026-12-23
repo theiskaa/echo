@@ -127,7 +127,7 @@ extension MainMenuTests {
   @Test("⌘N, ⌘O and ⌘R held down run once, each repeat answered even while greyed, and ⌘- held goes on zooming out")
   func heldKeys() async throws {
     var ran = 0
-    var applies = true
+    var applies = false
     var actions = bound(try await home())
     (actions.addMac, actions.open, actions.lookAgain) = ({ ran += 1 }, { ran += 1 }, { ran += 1 })
     actions.addMacApplies = { applies }
@@ -139,13 +139,16 @@ extension MainMenuTests {
     viewer.zoom = ZoomStanding(scale: .actual, between: true, zoomsIn: true, zoomsOut: true)
     actions.viewer = { viewer }
     let menu = MainMenu.make(actions)
-    for (key, code) in [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)] {
-      (ran, applies) = (0, true)
+    let keys = [("n", KeyCode.n), ("o", KeyCode.o), ("r", KeyCode.r)]
+    // Greyed first: a menu asks its items whether they apply once, then not again before the next event.
+    for (key, code) in keys {
+      #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
+    }
+    applies = true
+    for (key, code) in keys {
+      ran = 0
       #expect(menu.performKeyEquivalent(with: try NSEvent.command(key, shift: false, code: code)))
-      let held = try NSEvent.stroke(code, key, flags: .command, isARepeat: true)
-      #expect(menu.performKeyEquivalent(with: held))
-      applies = false
-      #expect(menu.performKeyEquivalent(with: held))
+      #expect(menu.performKeyEquivalent(with: try NSEvent.stroke(code, key, flags: .command, isARepeat: true)))
       #expect(ran == 1)
     }
     ran = 0
