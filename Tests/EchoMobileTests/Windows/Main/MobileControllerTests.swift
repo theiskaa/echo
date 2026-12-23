@@ -590,12 +590,12 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
-  @Test("a Mac paired again that no look lists shows the code to compare on the page for adding a Mac")
+  @Test("a Mac paired again that no look lists shows the code to compare, not the first Mac's page")
   func pairedAgainUnlistedShowsItsCode() async throws {
     let (controller, _, close) = try await pairAgain(found: [])
     defer { close() }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.selected == nil)
     #expect(controller.state.stage == .message(message))
   }
 
@@ -1452,7 +1452,7 @@ struct MobileControllerTests {
     #expect(controller.state.bar == nil)
     controller.send(.showVisit)
     #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.selected == nil)
     #expect(controller.state.stage == .message(message))
   }
 

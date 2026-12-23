@@ -5,7 +5,7 @@
 public struct MobileMainState: Equatable, Sendable {
   /// The home: the list of Macs, with its title and its bar's buttons.
   public var home: HomeState
-  /// The row chosen, whose page shows.
+  /// The row chosen, whose page shows; nil for none, as while a visit shows whose Mac's row is gone.
   public var selected: SidebarItem?
   /// What shows beside the Macs.
   public var stage: MobileStageState

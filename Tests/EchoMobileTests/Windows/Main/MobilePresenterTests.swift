@@ -739,6 +739,21 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
+  @Test("a visit from a row no look lists any more chooses no row, as no Mac is being added beside the list")
+  func visitWithoutARow() {
+    let work = ListedMac(
+      id: "Work.local",
+      name: "Work",
+      address: "Work.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let shown = state([work], chosen: chosen, visit: visit(.ended(.cantReach(afterDrop: false))))
+    #expect(shown.bar?.name == "Studio")
+    #expect(shown.selected == nil)
+  }
+
   @Test("the page offers to scan a Mac's code before the camera was asked for and once allowed")
   func scanOffered() throws {
     for camera in [CameraAccess.notAsked, .allowed] {
