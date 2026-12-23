@@ -6,11 +6,14 @@ extension MainPresenter {
   /// The pair page: how another Mac shows up here, the Macs found nearby that this one isn't paired with, and what else
   /// this Mac offers. With no key there is nothing to look with, share or show a code for, so it only says why.
   ///
-  /// - Parameter facts: What the window draws from, with the rows as the visit marks its own.
+  /// - Parameters:
+  ///   - facts: What the window draws from, with the rows as the visit marks its own.
+  ///   - isAsked: Whether the person asked for the page.
   /// - Returns: What the page draws.
-  static func pair(_ facts: MainFacts) -> PairPageState {
+  static func pair(_ facts: MainFacts, isAsked: Bool) -> PairPageState {
     guard facts.canLook else {
-      return PairPageState(title: MainWords.cantLook, line: LinkError.identityUnavailable.description)
+      let line = LinkError.identityUnavailable.description
+      return PairPageState(title: MainWords.cantLook, line: line, isAsked: isAsked)
     }
     let rows = apart(facts.panel.macs, facts)
     let macs = rows.nearby.map(nearby)
@@ -21,7 +24,8 @@ extension MainPresenter {
       look: lookAgain(facts, isMain: macs.isEmpty),
       nearby: macs.isEmpty
         ? nil : NearbyMacsState(heading: MainWords.nearbyMacs, pair: MainWords.pairMac, macs: macs),
-      also: also(facts)
+      also: also(facts),
+      isAsked: isAsked
     )
   }
 

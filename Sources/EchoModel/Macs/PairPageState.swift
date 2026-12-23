@@ -12,6 +12,9 @@ public struct PairPageState: Equatable, Sendable {
   public var nearby: NearbyMacsState?
   /// Sharing this Mac, and a code for an iPhone or iPad; nil without this Mac's key, which both need.
   public var also: PairAlsoState?
+  /// Whether the person asked for the page, by ⌘N or its row, so VoiceOver goes to its title: not as the arrows go
+  /// through its row, which leaves VoiceOver in the list, nor while it shows for want of any Mac.
+  public var isAsked: Bool
 
   /// Creates the page.
   public init(
@@ -19,12 +22,14 @@ public struct PairPageState: Equatable, Sendable {
     line: String,
     look: LookAgainState? = nil,
     nearby: NearbyMacsState? = nil,
-    also: PairAlsoState? = nil
+    also: PairAlsoState? = nil,
+    isAsked: Bool = false
   ) {
     self.title = title
     self.line = line
     self.look = look
     self.nearby = nearby
     self.also = also
+    self.isAsked = isAsked
   }
 }

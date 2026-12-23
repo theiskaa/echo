@@ -220,6 +220,7 @@ final class MainController {
       return
     }
     var next = session
+    next.stepped = keepingSidebar
     if !keepingSidebar {
       next.sidebar = next.sidebar.dismissed()
     }

@@ -95,7 +95,8 @@ enum MainPresenter {
     listed.panel.macs = rows(facts.panel.macs, visiting: listed.visiting, visit: visit)
     // Before connecting shows, a visit keeps its Mac's page, being opened, whatever the link has got to.
     listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
-    let (header, stage) = shown ?? (noHeader, page(selected, listed, editor: editor))
+    let asksToPair = session.chosen == .add && !session.stepped
+    let (header, stage) = shown ?? (noHeader, page(selected, listed, editor: editor, asksToPair: asksToPair))
     return (selected, listed.panel.macs, header, stage)
   }
 

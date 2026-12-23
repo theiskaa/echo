@@ -7,6 +7,8 @@ import Foundation
 struct MainSession: Equatable {
   /// The row the person chose; nil for the first Mac listed.
   var chosen: Chosen?
+  /// Whether ↑ or ↓ came to the row chosen, rather than a click or a key of its own.
+  var stepped = false
   /// How the sidebar stands.
   var sidebar: SidebarFit
   /// The window's content size.

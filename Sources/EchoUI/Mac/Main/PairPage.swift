@@ -7,7 +7,7 @@ struct PairPage: View {
   let page: PairPageState
   let send: (MainWindowEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // VoiceOver goes to the title as the page comes, as it goes to a sheet's by itself.
+  // VoiceOver goes to the title of a page asked for, as it goes to a sheet's by itself.
   @AccessibilityFocusState private var titleIsRead: Bool
 
   var body: some View {
@@ -20,7 +20,11 @@ struct PairPage: View {
     // Macs come in under Look Again as they are found, and it gives way to Pair, in one soft step.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.nearby)
     // Once the window it came with is in front, which it isn't yet as the page appears.
-    .task { titleIsRead = true }
+    .task(id: page.isAsked) {
+      if page.isAsked {
+        titleIsRead = true
+      }
+    }
   }
 
   private var content: some View {

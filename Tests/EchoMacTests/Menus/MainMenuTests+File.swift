@@ -32,6 +32,26 @@ extension MainMenuTests {
     #expect(cameOnPage == [true])
   }
 
+  @Test("⌘N and its row ask for the pair page, whose title VoiceOver then goes to, and the arrows only go through it")
+  func pairAsked() async throws {
+    let main = try await home()
+    let menu = MainMenu.make(bound(main))
+    let isAsked = {
+      if case .pair(let page) = main.state.stage { page.isAsked } else { false }
+    }
+    let studio = SidebarItem.mac("Studio.local")
+    main.send(.step(to: .add))
+    #expect(main.pairingShows && !isAsked())
+    main.send(.select(.add))
+    #expect(isAsked())
+    main.send(.step(to: studio))
+    main.send(.step(to: .add))
+    #expect(main.pairingShows && !isAsked())
+    main.send(.step(to: studio))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.command("n", shift: false, code: KeyCode.n)))
+    #expect(isAsked())
+  }
+
   @Test("Pair… in File is greyed with its page in front, under a sheet too, or its question, and lit from behind")
   func pairApplies() async throws {
     let main = try await home()
