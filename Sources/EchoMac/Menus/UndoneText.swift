@@ -17,6 +17,7 @@ final class UndoneText: NSObject {
   }
 
   @objc private func changed(_ notification: Notification) {
-    (typing() as? NSTextView)?.didChangeText()
+    let text = typing() as? NSTextView
+    text?.didChangeText()
   }
 }

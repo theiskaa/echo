@@ -197,7 +197,8 @@ struct MainMenuTests {
 
   @Test("Undo and Redo in Edit take back what was typed in the window's text, and bring it back")
   func undoesTyping() throws {
-    let edit = try #require(MainMenu.make(actions()).items.first { $0.title == MainMenuWords.edit }?.submenu)
+    let menu = MainMenu.make(actions())
+    let edit = try #require(menu.items.first { $0.title == MainMenuWords.edit }?.submenu)
     let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
     let text = NSTextView()
