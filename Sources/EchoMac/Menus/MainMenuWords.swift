@@ -3,6 +3,9 @@ import Foundation
 /// The main menu's words.
 enum MainMenuWords {
   static let edit = String(localized: "Edit", comment: "Main menu")
+  static let undo = String(localized: "Undo", comment: "Main menu: Edit")
+  static let redo = String(localized: "Redo", comment: "Main menu: Edit")
+  static let cut = String(localized: "Cut", comment: "Main menu: Edit")
   static let copy = String(localized: "Copy", comment: "Main menu: Edit")
   static let paste = String(localized: "Paste", comment: "Main menu: Edit")
   static let selectAll = String(localized: "Select All", comment: "Main menu: Edit")

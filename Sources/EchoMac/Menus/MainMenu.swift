@@ -65,7 +65,12 @@ enum MainMenu {
     )
   }
 
+  // Undo and Redo go to the window that is key, which keeps what was typed in it and says what each would undo.
   private static func fillEdit(_ edit: NSMenu) {
+    edit.addItem(NSMenuItem(title: MainMenuWords.undo, action: Selector(("undo:")), chord: MenuKeys.undo))
+    edit.addItem(NSMenuItem(title: MainMenuWords.redo, action: Selector(("redo:")), chord: MenuKeys.redo))
+    edit.addItem(.separator())
+    edit.addItem(NSMenuItem(title: MainMenuWords.cut, action: #selector(NSText.cut(_:)), chord: MenuKeys.cut))
     edit.addItem(
       NSMenuItem(
         title: MainMenuWords.copy,

@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var mainController: MainController?
   private var main: MainWindow?
   private var palette: PaletteController?
+  private let undoneText = UndoneText()
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let container, !container.updates.handedOff else {

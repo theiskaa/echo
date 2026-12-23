@@ -154,6 +154,18 @@ extension PictureView {
     return true
   }
 
+  /// Whether `event` is ⌘Z, ⇧⌘Z or ⌘X typed at a picture that is only watched, which asks Control to bounce as any key
+  /// typed at it does: the Edit menu, asked next, would take it and do nothing.
+  func editsWatched(_ event: NSEvent) -> Bool {
+    guard hostWindow()?.firstResponder === self, let key = event.charactersIgnoringModifiers?.first,
+      [MenuKeys.undo, MenuKeys.redo, MenuKeys.cut].contains(MenuChord(key, Modifiers(event.modifierFlags)))
+    else {
+      return false
+    }
+    events.watchingInput()
+    return true
+  }
+
   /// Where a point on the screen is on the other Mac's display, when it is over the part of the picture that can be
   /// seen, in this window and with no other window over it there.
   func place(onScreen point: NSPoint) -> (x: UInt16, y: UInt16)? {

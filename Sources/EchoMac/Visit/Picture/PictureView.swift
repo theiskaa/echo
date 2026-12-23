@@ -487,7 +487,8 @@ final class PictureView: NSView {
       return true
     }
     guard isTakingInput else {
-      return controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
+      return editsWatched(event)
+        || controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
     }
     if takesPalette(event) {
       return true
