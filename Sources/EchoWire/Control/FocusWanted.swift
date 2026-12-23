@@ -1,6 +1,7 @@
 /// Whether the viewer wants to hear where the shared Mac's focus is with no region shown, as an iPad does while the
-/// person controls it with no hardware keyboard attached, so its on-screen keyboard follows the Mac's text fields, or
-/// zoomed past Fit, so its view follows the caret. The newest stands; every session starts with none wanted.
+/// person controls it, so its on-screen keyboard follows the Mac's text fields, a zoomed view follows the caret, and
+/// what is typed over a pause goes only where it was typed for. The newest stands; every session starts with none
+/// wanted.
 public struct FocusWanted: WireMessage {
   static let kind: UInt8 = 24
 

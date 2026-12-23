@@ -52,7 +52,6 @@ final class StageInput {
         line = lineKept()
       }
       showTyped()
-      askForFocus()
       for follower in followers.values {
         follower.keysChanged()
       }
@@ -130,7 +129,6 @@ final class StageInput {
         lineTaken = []
         keys.keyboardGone()
       }
-      askForFocus()
     }
   }
   /// What the strip shows of what is typed: text waiting, an input method's composition, and its note.
@@ -200,12 +198,6 @@ final class StageInput {
   /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
   /// until that dictation ends.
   @ObservationIgnored var dropsDictation = false
-  /// Whether the picture shows zoomed past Fit, where the view follows the caret while the person types.
-  @ObservationIgnored var zoomed = false {
-    didSet {
-      askForFocus()
-    }
-  }
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
