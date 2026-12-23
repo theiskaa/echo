@@ -101,14 +101,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let (handler, settings, setup) = makeSettings(container)
     let controller = makeMain(container, settings: settings, setup: setup)
     guardInput(container, handler: handler)
-    menuBar = MenuBarController(
-      echo: container.echo,
-      router: router(container, settings: settings, setup: setup) { controller.open($0) }
-    )
     open(container.preferences)
-    // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
-    // tidying what earlier updates left then runs to its end on its own, off the main thread.
+    // Unstructured: first the menu bar item, once the window's first picture has gone to the screen: made before the
+    // window, it held that back for 78 to 85 ms. A copy an update opened then says it is ready and takes over once the
+    // copy before it has gone, or quits; tidying what earlier updates left then runs to its end on its own, off the
+    // main thread.
     Task {
+      menuBar = MenuBarController(
+        echo: container.echo,
+        router: router(container, settings: settings, setup: setup) { controller.open($0) }
+      )
       if let handoff {
         let echo = container.echo
         switch await UpdateLaunch.takeOver(
