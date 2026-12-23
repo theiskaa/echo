@@ -113,6 +113,28 @@ struct MainControllerIntroductionTests {
     #expect(pauses.holding(IntroductionLook.first) == 0)
   }
 
+  @Test("once the last page's list has a row, the looks it makes by itself end")
+  func looksEndWithARow() async throws {
+    let looks = Looks()
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let main = MainController.bare(
+      choices(at: .add),
+      thisMac: .success(try await home(work)),
+      nearby: looks.nearby(),
+      pause: { try await pauses.pause($0) }
+    )
+    await untilObserved { !main.echo.macs.isEmpty }
+    main.keyChanged(isKey: true)
+    await pauses.asked(for: IntroductionLook.first)
+    pauses.end(IntroductionLook.first)
+    await untilObserved { main.lookedHere && !main.echo.isLooking }
+    await turn()
+    #expect(looks.made == 1)
+    #expect(pauses.holding(IntroductionLook.again) == 0)
+  }
+
   @Test("coming back in front on the last page stops the look under way, which can't tell what the person answered")
   func stopsLookOnReturn() async throws {
     let pauses = HeldPauses()
