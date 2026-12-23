@@ -91,7 +91,7 @@ nonisolated enum MobileMenuPresenter {
   }
 
   /// Show Keys, or Hide Keys while the person's choice shows the keys row: in the menu bar and in the bar's folded
-  /// menu. Either changes Show Keys in Settings (``ShowKeys/toggled(helping:)``).
+  /// menu. Either changes Show Keys in Settings (``ShowKeys/toggled(helping:hardwareKeyboard:)``).
   ///
   /// - Parameter keys: When the row shows, as the person chose, and whether it helps now.
   /// - Returns: The item's title.

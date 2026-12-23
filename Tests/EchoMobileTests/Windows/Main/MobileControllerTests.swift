@@ -189,6 +189,20 @@ struct MobileControllerTests {
     #expect(input.lastInput == nil)
   }
 
+  @Test("Show Keys asks for the row with Always while a keyboard is attached, after a touch too, and not without one")
+  func showKeysWithAKeyboard() async throws {
+    let controller = try await controller()
+    let input = try #require(controller.stage?.pane.input)
+    input.note(.touch)
+    controller.preferences.showKeys = .never
+    controller.send(.toggleKeys)
+    #expect(controller.preferences.showKeys == .always)
+    controller.keyboard(attached: false)
+    controller.preferences.showKeys = .never
+    controller.send(.toggleKeys)
+    #expect(controller.preferences.showKeys == .automatically)
+  }
+
   @Test("with no Mac open Help › Gestures opens on the way chosen for every Mac, not the last Mac's, and ✕ closes it")
   func gestures() async throws {
     let controller = try await controller()

@@ -597,7 +597,8 @@ final class MobileController {
     case .macCommand(let command):
       stage?.run(command)
     case .toggleKeys:
-      preferences.showKeys = preferences.showKeys.toggled(helping: rowHelps)
+      let attached = stage?.pane.input.hardwareKeyboard ?? false
+      preferences.showKeys = preferences.showKeys.toggled(helping: rowHelps, hardwareKeyboard: attached)
     case .zoom(let zoomingIn):
       stage?.pane.step(in: zoomingIn)
     case .toggleKeyboard:

@@ -2,8 +2,8 @@ import EchoFront
 
 /// What of a visit's moves is felt, as the visit shown changes: a switch the person made between watching and
 /// controlling, never one the Mac made, nor a visit opening; a Mac that lets this device in after a pairing began with
-/// a scan, or after Try Again on a visit that ended; and a visit that ends with the Mac never having let this device
-/// in. Pure.
+/// a scan, or after Try Again on a visit that ended; a password typed for a locked Mac that leaves it locked; and a
+/// visit that ends with the Mac never having let this device in. Pure.
 nonisolated struct VisitFeel {
   // The visit last seen; whether the Mac ever let this device in during it; and whether it came after the same Mac's
   // visit had ended, as Try Again opens it.
@@ -34,6 +34,10 @@ nonisolated struct VisitFeel {
     }
     if letInNow, shown.scanned || retried {
       return .answered
+    }
+    let missed = shown.chrome.message?.unlock?.note
+    if missed != nil, missed != before.chrome.message?.unlock?.note {
+      return .unlockMissed
     }
     if shown.ended, !before.ended, !wasLetIn {
       return .notReached
