@@ -60,7 +60,7 @@ extension MainMenuActions {
       },
       openApplies: { mainIsKey() && main.state.open != nil },
       lookAgain: { main.send(.lookAgain) },
-      lookAgainApplies: { mainIsKey() && !main.onStage && echo.canLook && !echo.isLooking }
+      lookAgainApplies: { !main.onStage && echo.canLook && !echo.isLooking }
     )
   }
 }

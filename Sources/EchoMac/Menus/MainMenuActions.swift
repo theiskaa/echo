@@ -55,6 +55,7 @@ struct MainMenuActions {
   var openApplies: () -> Bool = { false }
   /// Looks for the other Macs once more.
   var lookAgain: () -> Void = {}
-  /// Whether Look Again applies now: while the main window is key with no picture on it, and no look is under way.
+  /// Whether Look Again applies now, where the palette's item does: with no picture on the main window, and no look
+  /// under way.
   var lookAgainApplies: () -> Bool = { false }
 }

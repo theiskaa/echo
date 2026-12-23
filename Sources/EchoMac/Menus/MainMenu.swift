@@ -244,7 +244,8 @@ enum MainMenu {
         MacWords.lookAgain,
         chord: MenuKeys.lookAgain,
         isRepeat: isRepeat,
-        look: { MenuAction.Look(enabled: actions.lookAgainApplies()) },
+        // With the palette open too, which has it among its rows with this key.
+        look: { MenuAction.Look(enabled: actions.paletteApplies() && actions.lookAgainApplies()) },
         action: actions.lookAgain
       )
     )

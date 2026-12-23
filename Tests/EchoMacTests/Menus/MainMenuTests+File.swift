@@ -106,11 +106,15 @@ extension MainMenuTests {
     main.echo.viewer?.visit.disconnect()
   }
 
-  @Test("⌘R looks for the Macs once, and Look Again in View is greyed while a look runs or a picture is in front")
+  @Test("⌘R looks for the Macs once, with Actions open too, and is greyed while a look runs or a picture is in front")
   func looksAgain() async throws {
     // With no Mac paired, a look here asks nothing of the network.
     let main = try await home(paired: [])
-    let menu = MainMenu.make(bound(main))
+    // Actions has the keys while it is open over the main window, which isn't key then.
+    var isOpen = true
+    var actions = bound(main, mainIsKey: { false })
+    actions.paletteApplies = { isOpen }
+    let menu = MainMenu.make(actions)
     let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
     let look = try #require(view.items.first { $0.title == MacWords.lookAgain })
     #expect(applies(look))
@@ -119,6 +123,9 @@ extension MainMenuTests {
     #expect(!applies(look))
     await main.echo.search.lookEnds()
     #expect(applies(look))
+    isOpen = false
+    #expect(!applies(look))
+    isOpen = true
     main.echo.viewer?.visit.shown = .office()
     #expect(!applies(look))
   }

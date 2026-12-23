@@ -145,14 +145,15 @@ extension MainMenuTests {
   }
 
   // The main menu's own items, bound to the main window's controller as the app binds them, the window key as
-  // `mainIsKey` says, its sheet as `sheetIsKey` does, and brought forward as `showWindow` does.
+  // `mainIsKey` says, and the palette's item with it, its sheet as `sheetIsKey` does, and brought forward as
+  // `showWindow` does.
   func bound(
     _ main: MainController,
     mainIsKey: @escaping () -> Bool = { true },
     sheetIsKey: @escaping () -> Bool = { false },
     showWindow: @escaping () -> Void = {}
   ) -> MainMenuActions {
-    MainMenuActions(
+    var actions = MainMenuActions(
       main: main,
       settings: .bare(.bare(main.preferences)),
       mainIsKey: mainIsKey,
@@ -160,5 +161,7 @@ extension MainMenuTests {
       checkUpdates: {},
       showWindow: showWindow
     )
+    actions.paletteApplies = mainIsKey
+    return actions
   }
 }
