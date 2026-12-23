@@ -290,13 +290,39 @@ struct MobileControllerTests {
     await eventually { looks.all.count == 1 }
     controller.enter(.inactive)
     controller.enter(.active)
-    controller.send(.main(.lookAgain))
+    async let pull: Void = controller.pulled()
     await settle()
     #expect(looks.all.count == 1)
     ends.finish()
+    await pull
     await eventually { controller.state.home.looking == nil }
     controller.enter(.active)
     await eventually { looks.all.count == 2 }
+  }
+
+  @Test("a pull's spinner stays while its look runs, but no longer than a look takes")
+  func pullIsBounded() async throws {
+    let clock = ManualClock()
+    let (browse, ends) = AsyncStream<Void>.makeStream()
+    defer { ends.finish() }
+    let controller = try await controller(
+      nearby: {
+        for await _ in browse {}
+        return []
+      },
+      clock: clock
+    )
+    controller.enter(.active)
+    await withTaskCancellationHandler {
+      async let pull: Void = controller.pulled()
+      await clock.until(asleep: MobileController.pullLasts)
+      clock.advance(by: MobileController.pullLasts)
+      await pull
+      #expect(controller.search.isLooking)
+    } onCancel: {
+      // At the test's time limit the look ends too, so a pull that waits for it fails the test and never holds it.
+      ends.finish()
+    }
   }
 
   @Test("adding a Mac looks again, so a Mac that just turned sharing on is listed in its sheet")

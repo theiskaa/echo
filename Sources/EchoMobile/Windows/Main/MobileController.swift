@@ -7,10 +7,10 @@ import Observation
 import SwiftUI
 
 /// The window on iOS: the look for the Macs, run each time the scene becomes active with no visit under way, as the
-/// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person chose,
-/// whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and Settings,
-/// with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its page does;
-/// a Forget that fails shows the Mac's page, which says why. The choice is kept in the preferences, so it
+/// person leaves a visit and as they pull the list of Macs down, and stopped as the scene goes to the background; the
+/// row the person chose, whether the list or its page is in front, whether the list shows beside the page, the stage's
+/// visits, and Settings, with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its
+/// page does; a Forget that fails shows the Mac's page, which says why. The choice is kept in the preferences, so it
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Mac or another Mac's page chosen while
 /// a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from the
@@ -25,6 +25,11 @@ import SwiftUI
 /// opens its Mac carrying the code, where the person scanned. Nothing of a code is logged.
 @Observable
 final class MobileController {
+  /// The longest a pull's spinner waits for its look. A look hears this network for 1.5 s and gives each Mac it asks
+  /// 2 s, four at a time, so a dozen silent Macs take under 8 s; only a launch's first look, held by the system's
+  /// alert, or a crowd of Macs takes longer.
+  static let pullLasts = Duration.seconds(8)
+
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
   private var chosen: Chosen? {
     get { preferences.choice.chosen }
@@ -516,8 +521,6 @@ final class MobileController {
       addMac()
     case .main(.select(.mac(let id))):
       select(id)
-    case .main(.lookAgain):
-      lookForMacs(asked: true)
     case .main(.open(let id)):
       open(id)
     case .main(.viewer(.scale(let scale))) where stage != nil:
@@ -1100,43 +1103,59 @@ final class MobileController {
   // isn't started again, but one asked `afresh` runs once more after it ends. One that nobody asked for starts only if
   // no visit has the stage.
   private func lookForMacs(asked: Bool, afresh: Bool = false) {
+    // Unstructured: one short read of the paired list before the look, which runs on its own.
+    Task {
+      await look(asked: asked, afresh: afresh)
+    }
+  }
+
+  private func look(asked: Bool, afresh: Bool) async {
     guard case .success(let device) = device else {
       return
     }
-    // Unstructured: one short read of the paired list before the look, which runs on its own.
-    Task {
-      let visit = visit
-      let paired = await device.store.macs
-      read(paired: paired, visit: visit)
-      if !pairedRead {
-        letGoUnpaired(paired)
-        pairedRead = true
-        if paired.isEmpty {
-          // With no Mac to list, the first thing in front is the home, which says how to add one.
-          front = .list
-        }
-        #if DEBUG
-          leftWaits = !settleGlanceOnList()
-        #else
-          leftWaits = true
-        #endif
+    let visit = visit
+    let paired = await device.store.macs
+    read(paired: paired, visit: visit)
+    if !pairedRead {
+      letGoUnpaired(paired)
+      pairedRead = true
+      if paired.isEmpty {
+        // With no Mac to list, the first thing in front is the home, which says how to add one.
+        front = .list
       }
-      // Never while the scene is away, which it may have left during the read.
-      guard isActive else {
-        return
-      }
-      if leftWaits {
-        leftWaits = false
-        openLeft()
-      }
-      guard asked || visit?.shown?.ended != false else {
-        return
-      }
-      if afresh {
-        search.lookAgain(as: device.identity)
-      } else {
-        search.look(as: device.identity)
-      }
+      #if DEBUG
+        leftWaits = !settleGlanceOnList()
+      #else
+        leftWaits = true
+      #endif
+    }
+    // Never while the scene is away, which it may have left during the read.
+    guard isActive else {
+      return
+    }
+    if leftWaits {
+      leftWaits = false
+      openLeft()
+    }
+    guard asked || visit?.shown?.ended != false else {
+      return
+    }
+    if afresh {
+      search.lookAgain(as: device.identity)
+    } else {
+      search.look(as: device.identity)
+    }
+  }
+
+  /// Looks for the Macs as the person pulls their list down, whose spinner stays until this returns: as the look ends,
+  /// or once it has taken ``pullLasts``, the look going on without it.
+  func pulled() async {
+    await look(asked: true, afresh: false)
+    let (search, clock) = (search, clock)
+    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    _ = try? await withDeadline(Self.pullLasts, failure: LinkError.closed, cancelled: .closed, pause: pause) {
+      () async throws(LinkError) in
+      await search.lookEnds()
     }
   }
 

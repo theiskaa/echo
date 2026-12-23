@@ -99,6 +99,11 @@ package final class MacSearch {
     look(as: identity)
   }
 
+  /// Waits for the look under way to end, or to be stopped; at once with none.
+  package func lookEnds() async {
+    await looking?.value
+  }
+
   /// Keeps only these of the tailnet's Macs, under the names given, at once and in the look under way, as a list they
   /// came on was let go: the rows only it had go with it, and a row it named takes the name a list still kept gives,
   /// with no look to wait for. What the look under way hasn't asked yet of the rest isn't asked.

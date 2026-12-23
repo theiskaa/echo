@@ -8,6 +8,8 @@ struct HomeWelcome: View {
   /// The home whose words it says.
   let home: HomeState
   let send: (MobileEvent) -> Void
+  /// Looks for the Macs again as the page is pulled down, whose spinner stays until it returns.
+  var look: @MainActor () async -> Void = {}
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
 
@@ -17,7 +19,7 @@ struct HomeWelcome: View {
         words(beside: besides(in: room.size))
           .padding(.vertical, Spacing.xl)
       }
-      .refreshable { send(.main(.lookAgain)) }
+      .refreshable { await look() }
     }
     // Macs found nearby come in and go in place, what is under them making them room.
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))

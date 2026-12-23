@@ -10,6 +10,7 @@ import SwiftUI
 public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
+  let look: @MainActor () async -> Void
   let picture: Picture
   let recorder: Recorder
   let camera: Camera
@@ -45,6 +46,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   /// - Parameters:
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
+  ///   - look: Looks for the Macs again as the person pulls their list down, whose spinner stays until it returns.
   ///   - picture: The Mac's picture, shown while the stage has it.
   ///   - recorder: The view that takes the next key typed while Settings waits for a new control shortcut.
   ///   - camera: The camera that reads a Mac's code, shown while the scan sheet is up.
@@ -52,6 +54,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   public init(
     state: MobileMainState,
     send: @escaping (MobileEvent) -> Void,
+    look: @escaping @MainActor () async -> Void = {},
     @ViewBuilder picture: () -> Picture,
     @ViewBuilder recorder: () -> Recorder,
     @ViewBuilder camera: () -> Camera,
@@ -59,6 +62,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   ) {
     self.state = state
     self.send = send
+    self.look = look
     self.picture = picture()
     self.recorder = recorder()
     self.camera = camera()
@@ -75,7 +79,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         overVisit: !state.stage.isListPage,
         inSight: state.listInSight(oneColumn: oneColumn),
         live: live,
-        send: send
+        send: send,
+        look: look
       )
       .navigationSplitViewColumnWidth(HomeLayout.listColumn)
     } detail: {
@@ -337,7 +342,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     switch state.stage {
     case .welcome:
       if state.pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom) {
-        HomeWelcome(home: state.home, send: send)
+        HomeWelcome(home: state.home, send: send, look: look)
           .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
       }
     case .mac(let page):
@@ -350,7 +355,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         AddMacPage(page: page, send: send)
       }
       // Pulling the page down looks for the Macs again, as on the home.
-      .refreshable { send(.main(.lookAgain)) }
+      .refreshable { await look() }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting, .message, .picture, .ground:
       EmptyView()

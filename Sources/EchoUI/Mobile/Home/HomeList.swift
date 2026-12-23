@@ -30,6 +30,8 @@ struct HomeList<Live: View>: View {
   /// The still of the open visit's picture, for its card.
   let live: Live
   let send: (MobileEvent) -> Void
+  /// Looks for the Macs again as the list is pulled down, whose spinner stays until it returns.
+  var look: @MainActor () async -> Void = {}
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -129,7 +131,7 @@ struct HomeList<Live: View>: View {
         .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last?.isQuiet)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
       }
-      .refreshable { send(.main(.lookAgain)) }
+      .refreshable { await look() }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
         foot(in: room)
           .onGeometryChange(for: CGFloat.self) { proxy in

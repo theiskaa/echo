@@ -82,7 +82,7 @@ struct MobileRoot: View {
     ZStack {
       if let controller {
         let state = controller.state
-        MobileMainView(state: state, send: controller.send) {
+        MobileMainView(state: state, send: controller.send, look: controller.pulled) {
           #if os(iOS)
             // Hosted from the start, so its size is known before the first picture comes.
             if let pane = controller.stage?.pane {
