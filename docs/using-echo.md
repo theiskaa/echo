@@ -54,7 +54,7 @@ as you type.
 
 ### Send files to your Mac
 
-On your iPhone or iPad, open **Settings → Macs → Files**. Choose **Place where I'm working**
+On your iPhone or iPad, open **Settings** and tap **Files**. Choose **Place where I'm working**
 to put files you send or paste into the document or field you're using. To keep them in a folder
 on the Mac, choose **Save to Downloads/Echo**. When you drag a file onto the picture, it goes
 where you drop it.
