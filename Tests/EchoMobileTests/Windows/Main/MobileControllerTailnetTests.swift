@@ -41,7 +41,7 @@ struct MobileControllerTailnetTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(choices, kind: .iPhone)
+    let preferences = MobilePreferences.introduced(choices, kind: .iPhone)
     return MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,

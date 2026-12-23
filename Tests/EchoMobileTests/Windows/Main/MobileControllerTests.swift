@@ -83,7 +83,7 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(defaults ?? choices, kind: kind)
+    let preferences = MobilePreferences.introduced(defaults ?? choices, kind: kind)
     if let choice {
       preferences.choice = choice
     }

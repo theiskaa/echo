@@ -137,7 +137,8 @@ extension MacIntroductionPresenter {
       return (words.notHere, IntroductionLine(title: words.looking, detail: words.lookingDetail), true)
     }
     guard facts.hasTailscale else {
-      return (words.cantLookInALine, IntroductionLine(title: words.cantLook, detail: words.cantLookDetail), false)
+      let empty = IntroductionLine(title: IntroductionWords.cantLook, detail: words.cantLookDetail)
+      return (words.cantLookInALine, empty, false)
     }
     let empty = IntroductionLine(title: words.cantLookHere, detail: words.cantLookHereDetail)
     return (words.cantLookHereInALine, empty, true)

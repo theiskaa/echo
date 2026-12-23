@@ -1,0 +1,152 @@
+import EchoFront
+import EchoLink
+import EchoUI
+
+/// The introduction, over the window while a new person is on one of its pages (``MobileIntroductionPresenter``). On
+/// its last page Echo looks for the Macs again and again until one is found, as ``IntroductionLook`` says, and only
+/// there; Skip for now, Not Now, or a Mac that let this device in ends it, and Echo looks as it does every day from
+/// then on. A visit left once its Mac let this device in ends it as it goes, so no page comes back for a moment.
+extension MobileController {
+  /// Whether a page of it shows, or may as soon as the paired Macs are read, so nothing else opens over the window
+  /// but its own sheets.
+  var introducing: Bool {
+    !preferences.introduction.isOver && !visitEndsIntroduction
+  }
+
+  /// What the page goes by; nil while none shows, as until the paired Macs are read, or a kept page would show for a
+  /// moment over a visit coming back.
+  ///
+  /// - Parameters:
+  ///   - listed: The Macs listed, as the draw read them.
+  ///   - looks: The names and icons shown.
+  /// - Returns: The facts.
+  func introductionFacts(listed: [ListedMac], looks: MacLooks) -> MobileIntroductionFacts? {
+    guard introducing, pairedRead, stage != nil, let step = preferences.introduction.step else {
+      return nil
+    }
+    return MobileIntroductionFacts(
+      step: step,
+      here: kind.here,
+      macs: listed,
+      looks: looks,
+      last: search.lastLook?.browse,
+      looking: search.isLooking,
+      isActive: isActive,
+      canScan: scan.facts.camera?.canScan == true,
+      visit: visit?.shown
+    )
+  }
+
+  /// Does what the person did on a page. Once Not Now or Skip for now ended it, Echo looks as it does every day, and
+  /// the home is in front with nothing chosen, as a Mac asked for that never let this device in had turned the window
+  /// to its page.
+  ///
+  /// - Parameter event: What they did.
+  func answer(_ event: IntroductionEvent) {
+    guard preferences.introduction.step != nil else {
+      return
+    }
+    switch event {
+    case .next:
+      preferences.introduction.next()
+      lookedHere = false
+    case .back:
+      preferences.introduction.back()
+    case .skip:
+      preferences.introduction.skip()
+    case .scan:
+      scan.open()
+    case .openSystemSettings:
+      openSettings()
+    case .resume, .share, .settings:
+      // The Mac's alone.
+      break
+    }
+    if preferences.introduction.isOver, visit?.shown == nil {
+      goHome()
+      lookForMacs(asked: false)
+    }
+  }
+
+  /// Echo is in front again: on the last page a look still under way stops, as one begun before the system's Local
+  /// Network question was answered never learns the answer, and the page looks afresh.
+  func returnToIntroduction() {
+    if onLastPage {
+      search.stop()
+      lookedHere = false
+    }
+  }
+
+  /// Nothing is left of the introduction, as this device has a Mac to open.
+  func finishIntroduction() {
+    if preferences.introduction.step != nil {
+      preferences.introduction.finish()
+    }
+  }
+
+  /// Follows the visit that ends it, and when to look next on its last page.
+  ///
+  /// - Returns: What stops them.
+  func followIntroduction() -> [Following] {
+    let ending = follow { [weak self] in
+      self?.visitEndsIntroduction ?? false
+    } apply: { [weak self] ends in
+      if ends {
+        self?.finishIntroduction()
+      }
+    }
+    let nextLook = follow { [weak self] in
+      self?.nextLook
+    } apply: { [weak self] in
+      self?.wait(toLook: $0)
+    }
+    return [ending, nextLook]
+  }
+
+  // Whether the visit ends it: by its picture, or, once its Mac let this device in, by ending or being left before.
+  private var visitEndsIntroduction: Bool {
+    guard let shown = visit?.shown else {
+      return letIn
+    }
+    return shown.endsIntroduction || (letIn && shown.ended)
+  }
+
+  private var onLastPage: Bool {
+    introducing && pairedRead && stage != nil && preferences.introduction.mayLook
+  }
+
+  // The wait before the next look on the last page; nil for none.
+  private var nextLook: Duration? {
+    IntroductionLook(
+      onLastPage: onLastPage,
+      inFront: isActive,
+      visiting: visit?.shown != nil,
+      looking: search.isLooking,
+      found: search.directory.listed.contains { $0.pairedKey == nil },
+      lookedHere: lookedHere,
+      hasTailscale: false,
+      last: search.lastLook?.browse
+    )
+    .wait
+  }
+
+  // Waits, then looks. An answer that stays the same goes on with the wait it began.
+  private func wait(toLook wait: Duration?) {
+    guard wait != lookWait?.length else {
+      return
+    }
+    lookWait?.task.cancel()
+    lookWait = wait.map { length in
+      // Unstructured: one wait before a look, cancelled as the rule's answer changes and as the window goes.
+      let task = Task { [weak self, clock] in
+        guard (try? await clock.sleep(for: length)) != nil, !Task.isCancelled, let self else {
+          return
+        }
+        lookWait = nil
+        lookedHere = true
+        lookForMacs(asked: true)
+      }
+      return (length, task)
+    }
+  }
+}

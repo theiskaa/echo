@@ -182,6 +182,9 @@
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
         + mobileDropWindows
         + mobilePalettes
+        + mobileIntroductions.map { page in
+          PreviewSample(name: page.name, state: mobileIntroducing(page.state))
+        }
     }
   }
 #endif
