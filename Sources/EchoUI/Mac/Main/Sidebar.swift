@@ -8,6 +8,7 @@ import SwiftUI
 struct Sidebar: View {
   let state: SidebarState
   let send: (MainWindowEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -47,6 +48,12 @@ struct Sidebar: View {
     .frame(maxHeight: .infinity, alignment: .top)
   }
 
+  // What comes, goes or grows takes what stands under it along on this, as in the panel; a choice shows at once, and
+  // with Reduce Motion so does everything.
+  private var rowsMove: Animation? {
+    reduceMotion ? nil : Motion.strong(Motion.panelChange)
+  }
+
   private var head: some View {
     VStack(alignment: .leading, spacing: MainLayout.rowGap) {
       heading(state.thisMac.heading)
@@ -57,6 +64,8 @@ struct Sidebar: View {
         editLook: state.editLook,
         send: send
       )
+      .animation(rowsMove, value: state.thisMac)
+      .modifier(PushingHeight(animation: rowsMove))
       heading(state.macsHeading)
         .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
     }
@@ -82,6 +91,9 @@ struct Sidebar: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, MainLayout.sidebarInset)
+    .animation(rowsMove, value: state.isLooking)
+    .animation(rowsMove, value: state.macs)
+    .animation(rowsMove, value: state.nearby)
   }
 
   private func row(_ mac: PanelMac, pair: String? = nil) -> some View {

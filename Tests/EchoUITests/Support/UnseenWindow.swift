@@ -7,6 +7,23 @@
   /// that asks needs a clock.
   @MainActor
   enum UnseenWindow {
+    // How often a move is looked for: a busy Mac may draw one a moment after it began.
+    private static let tries = 10
+
+    /// Whether what one view changes in the other moves there, first drawn where it stood, rather than being there at
+    /// once.
+    ///
+    /// - Parameters:
+    ///   - views: The two views, the later one second.
+    ///   - size: How large they are drawn.
+    /// - Returns: Whether it moves.
+    static func moves(_ views: [some View], size: CGSize) -> Bool {
+      (0..<tries).contains { _ in
+        let drawn = drawings(views, size: size)
+        return drawn.count == 2 && drawn.first == drawn.last
+      }
+    }
+
     static func drawings(_ views: some Sequence<some View>, size: CGSize) -> [Data] {
       let frame = CGRect(origin: .zero, size: size)
       let views = views.map { $0.frame(width: size.width, height: size.height, alignment: .top) }

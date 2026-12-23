@@ -7,7 +7,8 @@ public enum Motion {
   public static let curve = (0.23, 1.0, 0.32, 1.0)
   /// The panel's fade as it closes.
   public static let panelClose = 0.1
-  /// The panel's rows coming, going and changing, and the panel's height following them.
+  /// The panel's and the sidebar's rows coming, going and changing, with what they push and the panel's height
+  /// following them.
   public static let panelChange = 0.2
   /// The corner card coming, going, or changing shape around its next message as its words cross-fade, in one
   /// animation: as long as a window easing to its new frame, long enough to follow, short enough that its words never
