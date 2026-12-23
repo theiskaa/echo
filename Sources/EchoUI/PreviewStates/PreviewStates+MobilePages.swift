@@ -136,7 +136,7 @@
 
     /// The page of a paired Mac out of reach with Local Network off for Echo.
     static var mobileLocalNetworkOffPage: MobileMacPageState {
-      variant(mobileCantReachPage) { $0.localNetwork = localNetworkOff }
+      variant(mobileCantReachPage) { ($0.localNetwork, $0.away) = (localNetworkOff, awayNote) }
     }
 
     static var mobileLocalNetworkOff: MobileMainState {

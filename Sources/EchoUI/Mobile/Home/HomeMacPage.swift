@@ -3,7 +3,7 @@ import SwiftUI
 /// A Mac's page as the home on iOS opens it: the Mac on a tile as on the home's rows, its name and where it stands
 /// after its row's dot, then what to do on a Mac that isn't sharing, or this device's name until it first pairs, the
 /// button that opens the Mac, as wide as the page, and what opening it asks. Under them, in groups, that Local Network
-/// is off for Echo, or how to reach the Mac away from home, while either keeps it out of reach, a paired Mac's facts,
+/// is off for Echo and how to reach the Mac away from home, while either keeps it out of reach, a paired Mac's facts,
 /// and the rows that rename and forget it. Its top stands where the page puts it whatever the Mac's news is; what comes
 /// and goes, comes and goes below the button, but for how to turn sharing on, which goes before it. Where the Mac may
 /// not be the one paired a card says so in the button's place (``OtherKeyCard``), and nothing on the page is blue. In a
@@ -88,7 +88,7 @@ struct HomeMacPage: View {
     }
   }
 
-  // What keeps the Mac out of reach, Local Network off for Echo or no way to it away from home, a paired Mac's facts,
+  // What keeps the Mac out of reach, Local Network off for Echo and no way to it away from home, a paired Mac's facts,
   // and the rows that rename and forget it.
   @ViewBuilder private var about: some View {
     if let note = shown.localNetwork {

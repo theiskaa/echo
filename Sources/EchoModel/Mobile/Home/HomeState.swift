@@ -18,8 +18,8 @@ public struct HomeState: Equatable, Sendable {
   public var openNow: OpenNowState?
   /// The paired Mac opened last, while no visit is open.
   public var last: LastMacState?
-  /// That Local Network is off for Echo, while a paired Mac is away; nil otherwise, and with no Mac, where ``empty``
-  /// says it.
+  /// That Local Network is off for Echo, while a paired Mac is away that only this network reaches; nil otherwise, and
+  /// with no Mac, where ``empty`` says it.
   public var localNetwork: LocalNetworkNoteState?
   /// "Other Macs", over the paired Macs after a card; nil with no card, where they have no heading.
   public var heading: String?

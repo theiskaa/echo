@@ -602,7 +602,7 @@ struct MobilePresenterTests {
     #expect(open.localNetwork == nil)
   }
 
-  @Test("the page of a Mac out of reach says Local Network is off for Echo in place of how to reach it away from home")
+  @Test("the page of a Mac only this network reaches says Local Network is off for Echo, over how to reach it away")
   func localNetworkOffOnPage() throws {
     let (near, known) = pairedStudio
     var away = near
@@ -610,9 +610,14 @@ struct MobilePresenterTests {
     let chosen = Chosen.mac(choiceID: near.choiceID)
     let hidden = try #require(page(state([away], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(hidden.localNetwork?.text == MobileWords.localNetworkOff)
-    #expect(hidden.away == nil)
+    #expect(hidden.away?.addByName == "Add by Name")
     let reached = try #require(page(state([near], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(reached.localNetwork == nil)
+    var routed = known
+    routed.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let offline = try #require(page(state([away], paired: [routed], chosen: chosen, localNetworkOff: true)))
+    #expect(offline.localNetwork == nil)
+    #expect(offline.away == nil)
   }
 
   @Test("a visit nothing answered blames Local Network while it is off, over Open Settings, but not at a tailnet name")
