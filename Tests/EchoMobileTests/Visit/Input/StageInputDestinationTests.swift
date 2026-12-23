@@ -57,6 +57,15 @@ struct StageInputDestinationTests {
     #expect(input.typed.note == nil)
   }
 
+  @Test("the keyboard's Return never inserts words whose field the focus left, and leaves them as they were")
+  func returnAfterMove() {
+    let (input, sent) = drafted()
+    input.fieldHeard(focus(2))
+    input.type("\n")
+    #expect(sent.all.isEmpty)
+    #expect(input.typed.waiting == "deploy now")
+  }
+
   @Test("focus going to something its app won't name and back to A still counts as moved")
   func unknownAndBack() {
     let (input, _) = drafted()
@@ -70,6 +79,21 @@ struct StageInputDestinationTests {
     let (input, _) = drafted()
     _ = input.clickBegins(at: CGPoint(x: 10, y: 10), in: picture, by: .touch)
     #expect(input.typed.note == .moved)
+  }
+
+  @Test("a key of the row and a paste count as moved, as a hardware keyboard's do, and a modifier doesn't")
+  func rowKeys() {
+    let ways: [(act: (StageInput) -> Void, note: HeldText.Note?)] = [
+      ({ $0.tapRow(.tab) }, .moved),
+      ({ $0.tapRow(.left) }, .moved),
+      ({ $0.pasteMacCopy() }, .moved),
+      ({ $0.tapRow(.shift) }, nil),
+    ]
+    for (act, note) in ways {
+      let (input, _) = drafted()
+      act(input)
+      #expect(input.typed.note == note)
+    }
   }
 
   @Test("a new session whose first report has the same turn counts as moved")

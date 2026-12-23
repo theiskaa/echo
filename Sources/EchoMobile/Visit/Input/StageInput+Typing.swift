@@ -31,12 +31,13 @@ extension StageInput {
     if text.lowercased() == "q", keys.quitPicked() {
       return
     }
-    // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
-    if line, !secret, text.count == 1, let character = text.first,
+    // The keyboard's Return inserts what waits, and only where it was written for: in Line with no Return on the Mac,
+    // and in Live, as over words dictated before, with one. One that comes while the person dictates may be spoken.
+    if !secret, line || !hold.dictating && !buffer.waiting.isEmpty, text.count == 1, let character = text.first,
       CommittedText.key(character) == KeyCode.returnKey
     {
       if buffer.marked == nil, !hold.moved {
-        sendTyped(returning: false)
+        sendTyped(returning: !line)
       }
       return
     }

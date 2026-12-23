@@ -730,8 +730,10 @@ final class StageInput {
     }
   }
 
-  // A paste's V went down on the Mac, its up after it when it goes now, and both are noted.
+  // A paste's V went down on the Mac, its up after it when it goes now, and both are noted. As any key, it may move the
+  // Mac's focus from where waiting text was typed for.
   private func sent(down: Key, up: Key?, to visit: VisitInput) {
+    typedMayMove()
     noted(.key(down))
     if let up {
       visit.input(.key(up))

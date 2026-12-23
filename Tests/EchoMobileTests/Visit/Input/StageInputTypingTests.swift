@@ -95,6 +95,26 @@ struct StageInputTypingTests {
     #expect(input.typed.attempts.isEmpty)
   }
 
+  @Test("Return over words that wait in Live inserts them with a Return, and the next one goes straight to the Mac")
+  func returnInsertsWaiting() throws {
+    let (input, sent) = StageInput.controlling()
+    draft(input, "hello")
+    input.type("\n")
+    input.type("\n")
+    let enter = try [InputMessage.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)]
+    #expect(try sent.all == [text("hello")] + enter + enter)
+  }
+
+  @Test("a line break spoken while dictating joins the words, and inserts nothing")
+  func spokenLineBreak() {
+    let (input, sent) = StageInput.controlling()
+    input.dictating(true)
+    input.type("hello")
+    input.type("\n")
+    #expect(sent.all.isEmpty)
+    #expect(input.typed.waiting == "hello\n")
+  }
+
   @Test("a modifier on for the next key goes with the next character typed, then up with nothing held")
   func onceGoesWithText() throws {
     let (input, sent) = StageInput.controlling()

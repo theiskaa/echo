@@ -55,15 +55,14 @@ extension StageInput {
         break
       }
       forgetTail()
-      // Switch Apps and Spotlight take the Mac's focus elsewhere, so a line waiting never goes there by itself.
-      if key == .switchApps || key == .spotlight {
+      // A key straight to the Mac may move its focus from where waiting text was typed for, as a keyboard's does.
+      if !key.isModifier {
         typedMayMove()
       }
       if let action = KeyRowPresses.action(key) {
         systemAction(action)
       } else if let typed = keys.typedShortcut(key) {
         // A shortcut of a character goes whole as it is pressed, as a command does.
-        typedMayMove()
         keys.run(typed.character, with: typed.modifiers)
       } else if case .press = event {
         toggles(keys.row { $0.press(key, at: time, held: $1) })
