@@ -31,7 +31,8 @@ extension IntroductionRoom {
 
   /// Where the title starts on a page that scrolls as a whole, where there is no mark: under Back.
   func scrolledTop(hasBack: Bool) -> CGFloat {
-    min(measures.lifted, top(hasBack: hasBack))
+    let top = top(hasBack: hasBack)
+    return rules.pick(mac: min(measures.lifted, top), mobile: top)
   }
 
   /// Where Back stands: at the leading corner on iOS, and on the Mac level with the main button.

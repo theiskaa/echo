@@ -17,6 +17,7 @@ struct IntroductionFoot: View {
         if let main {
           Button(main.title, action: pressMain)
             .buttonStyle(.capsule(look(of: main), .introduction, fills: ControlLayout.growsWithText))
+            .multilineTextAlignment(.center)
             .keyboardShortcut(main.takesReturn ? .defaultAction : nil)
             .transition(.opacity)
         }

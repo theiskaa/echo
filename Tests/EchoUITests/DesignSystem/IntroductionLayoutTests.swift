@@ -132,6 +132,21 @@ struct IntroductionLayoutTests {
     }
   }
 
+  @Test("on iPhone Duo's cover, whose camera puts Back in the title's row, a title keeps clear of it")
+  func titleBesideBack() {
+    let cover = IntroductionRoom(
+      size: CGSize(width: 466, height: 678),
+      insets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
+      rules: .mobile
+    )
+    let parts = Self.parts(.hidden, in: cover, rows: 2)
+    let back = Self.back(parts, in: cover)
+    let title = cover.places(for: parts).title
+    #expect(title.minY < back.maxY)
+    #expect(title.minX >= back.maxX)
+    #expect(cover.scrolledTop(hasBack: true) >= back.maxY)
+  }
+
   @Test("a middle is never squeezed to nothing: it has the room it needs, or enough to scroll in")
   func middleHasRoom() {
     for room in Self.rooms {
