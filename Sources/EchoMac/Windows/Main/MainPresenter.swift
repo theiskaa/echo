@@ -190,14 +190,16 @@ enum MainPresenter {
     )
   }
 
-  // The first permission this Mac needs, with what its row in Settings offers: one that is off, or Screen Recording
-  // that reads as on while macOS refuses the picture, which comes only once Echo reopens.
+  // The first permission this Mac needs, with what its row in Settings offers: one that is off, or that macOS refuses
+  // until Echo reopens.
   private static func needs(_ facts: MainFacts) -> PanelCallout? {
-    let isOn = { facts.permissions[$0] != false }
-    let isRefused = { (permission: Permission) in permission == .screenRecording && facts.pictureBlocked }
-    guard let permission = Permission.allCases.first(where: { !isOn($0) || isRefused($0) }) else {
-      return nil
-    }
+    Permission.allCases.lazy
+      .compactMap { needs($0, facts) }
+      .first
+  }
+
+  private static func needs(_ permission: Permission, _ facts: MainFacts) -> PanelCallout? {
+    let isOn = facts.permissions[permission] != false
     let (off, missed) =
       switch permission {
       case .screenRecording: (MainWords.screenRecordingOff, MainWords.screenRecordingOffDetail)
@@ -205,8 +207,9 @@ enum MainPresenter {
       }
     let status = SettingsPresenter.status(
       permission,
-      on: isOn(permission),
+      on: isOn,
       asked: facts.asked.contains(permission),
+      pictureBlocked: facts.pictureBlocked,
       reopening: facts.reopening
     )
     let allow = { PanelCallout.Action(title: $0, event: .allow(permission.rawValue)) }
@@ -214,14 +217,14 @@ enum MainPresenter {
     return switch status {
     case .allow(let title):
       PanelCallout(title: off, detail: missed, actions: [allow(title)])
-    case .reopen(let title, let again):
+    case .reopen(let title, let again?):
       PanelCallout(title: off, detail: MainWords.turnOnThenReopen, actions: [allow(again), reopen(title)])
+    case .reopen(let title, nil):
+      PanelCallout(title: MainWords.cantBeSeen, detail: MainWords.reopenToFix, actions: [reopen(title)])
     case .reopening(let reopening):
-      PanelCallout(title: off, detail: reopening, actions: [])
-    case .on where facts.reopening:
-      PanelCallout(title: MainWords.cantBeSeen, detail: SettingsWords.reopening, actions: [])
+      PanelCallout(title: isOn ? MainWords.cantBeSeen : off, detail: reopening, actions: [])
     case .on:
-      PanelCallout(title: MainWords.cantBeSeen, detail: MainWords.reopenToFix, actions: [reopen(SettingsWords.reopen)])
+      nil
     }
   }
 }

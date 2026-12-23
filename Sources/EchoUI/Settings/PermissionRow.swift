@@ -26,6 +26,7 @@ struct PermissionRow: View {
       PermissionRow(row: PreviewStates.accessibility) { _ in }
       PermissionRow(row: PreviewStates.permission(.reopen("Reopen", allow: "Allow…"))) { _ in }
       PermissionRow(row: PreviewStates.permission(.reopening("Reopening…"))) { _ in }
+      PermissionRow(row: PreviewStates.screenRecordingRefused) { _ in }
     }
     .padding()
     .frame(width: SettingsLayout.setupWidth)

@@ -36,6 +36,7 @@ enum BannerPresenter {
         permission,
         on: permissions[permission] ?? false,
         asked: asked.contains(permission),
+        pictureBlocked: host.pictureBlocked,
         reopening: reopening
       )
       // Nothing is shared without Screen Recording; without Accessibility the Mac still watches.
@@ -100,8 +101,8 @@ enum BannerPresenter {
   }
 
   /// The banner's one step for a permission, as its row offers it: Allow…, or Reopen once Screen Recording was asked
-  /// for; none while Echo reopens. Screen Recording that reads as on still needs Echo reopened before the picture
-  /// shows; Accessibility on is seen by the session within a second, and the banner clears.
+  /// for, or is on and refused; none while Echo reopens. Accessibility on is seen by the session within a second, and
+  /// the banner clears.
   ///
   /// - Parameters:
   ///   - status: Where the permission stands, as its row says.
@@ -113,10 +114,8 @@ enum BannerPresenter {
       RowAction(title: title, event: .allow(permission.rawValue))
     case .reopen(let title, _):
       RowAction(title: title, event: .reopen)
-    case .reopening:
+    case .reopening, .on:
       nil
-    case .on:
-      permission == .screenRecording ? RowAction(title: SettingsWords.reopen, event: .reopen) : nil
     }
   }
 }

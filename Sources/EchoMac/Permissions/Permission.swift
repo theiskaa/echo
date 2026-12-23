@@ -22,6 +22,15 @@ enum Permission: String, CaseIterable, Codable {
     }
   }
 
+  /// Whether macOS refuses it though it may read as on: Screen Recording, while the Mac connected gets no picture,
+  /// which comes only once Echo reopens.
+  ///
+  /// - Parameter pictureBlocked: Whether the Mac connected gets no picture.
+  /// - Returns: Whether it does.
+  func isRefused(pictureBlocked: Bool) -> Bool {
+    self == .screenRecording && pictureBlocked
+  }
+
   /// The permissions a place shows, in its rows' order: Screen Recording only while this Mac is shared, as a Mac
   /// used only to look from needs Accessibility alone.
   ///

@@ -85,6 +85,10 @@ enum SettingsWords {
     localized: "Off. Turn on Echo in Privacy & Security, then reopen.",
     comment: "Screen Recording asked for and not yet seen as on"
   )
+  static let cantBeSeen = String(
+    localized: "Others can't see this Mac. Reopen Echo to fix it.",
+    comment: "Screen Recording on, but macOS refuses the picture until Echo reopens; the button Reopen is beside it"
+  )
   // An entry left by an Echo signed differently looks on, but no longer counts.
   static let alreadyOn = String(
     localized: "Already on there? Remove Echo with −, then add it again.",

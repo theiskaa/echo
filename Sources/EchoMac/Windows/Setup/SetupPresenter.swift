@@ -12,7 +12,9 @@ enum SetupPresenter {
   /// - Returns: What Setup draws.
   static func state(_ facts: SetupFacts) -> SetupState {
     let needed = Permission.needed(sharing: facts.sharing)
-    let on = needed.filter { facts.permissions[$0] == true }
+    let on = needed.filter {
+      facts.permissions[$0] == true && !$0.isRefused(pictureBlocked: facts.pictureBlocked)
+    }
     let steps = steps(needed.filter { !on.contains($0) }, facts)
     let shareProblem = SettingsPresenter.shareProblem(facts.problem, reopening: facts.reopening)
     // Sharing that couldn't start is one more thing left, never "Ready" over its row; another problem's row, such as
@@ -49,14 +51,20 @@ enum SetupPresenter {
       let asked = facts.asked.contains(permission)
       var step = step(permission, asked: asked, facts)
       let allow = { RowAction(title: $0, event: .allow(permission.rawValue)) }
-      let status = SettingsPresenter.status(permission, on: false, asked: asked, reopening: facts.reopening)
+      let status = SettingsPresenter.status(
+        permission,
+        on: facts.permissions[permission] == true,
+        asked: asked,
+        pictureBlocked: facts.pictureBlocked,
+        reopening: facts.reopening
+      )
       switch status {
       case .on:
         break
       case .allow(let title):
         step.others = [allow(title)]
       case .reopen(let title, let again):
-        step.others = [RowAction(title: title, event: .reopen), allow(again)]
+        step.others = [RowAction(title: title, event: .reopen), again.map(allow)].compactMap(\.self)
       case .reopening(let reopening):
         step.progress = reopening
       }
@@ -67,14 +75,17 @@ enum SetupPresenter {
     }
   }
 
-  // Asked for and still off, a step says what to do in System Settings; the rarer fix is in the guide Allow… opens.
+  // Asked for and still off, a step says what to do in System Settings; the rarer fix is in the guide Allow… opens. One
+  // left though it is on is refused until Echo reopens.
   private static func step(_ permission: Permission, asked: Bool, _ facts: SetupFacts) -> SetupStepState {
+    let refused = facts.permissions[permission] == true
     let off = permission == .screenRecording ? SettingsWords.offReopen : SettingsWords.off
+    let detail = asked ? off : permission.reason(sharing: facts.sharing)
     return SetupStepState(
       id: permission.rawValue,
       symbol: symbol(permission),
-      title: SetupWords.allow(name(permission, on: facts.macOS)),
-      detail: asked ? off : permission.reason(sharing: facts.sharing)
+      title: refused ? MainWords.cantBeSeen : SetupWords.allow(name(permission, on: facts.macOS)),
+      detail: refused ? MainWords.reopenToFix : detail
     )
   }
 

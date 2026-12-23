@@ -330,6 +330,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       recording: handler.shortcut.isRecording,
       typed: handler.shortcut.last,
       permissions: handler.permissions.states,
+      pictureBlocked: echo.host.pictureBlocked,
       openAtLogin: handler.loginItem.isOn,
       openAtLoginFailed: handler.loginItem.failed,
       openAtLoginWaits: handler.loginItem.waits,

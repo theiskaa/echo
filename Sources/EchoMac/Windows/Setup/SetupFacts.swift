@@ -24,6 +24,8 @@ struct SetupFacts {
   var tailscaleInstalled: Bool
   /// Whether each permission is on.
   var permissions: [Permission: Bool]
+  /// Whether macOS refuses the Mac connected this Mac's picture.
+  var pictureBlocked = false
   /// The permissions the person was asked for.
   var asked: Set<Permission>
   /// This Mac's macOS, which names the permissions.

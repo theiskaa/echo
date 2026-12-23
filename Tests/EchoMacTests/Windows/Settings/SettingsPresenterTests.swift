@@ -231,6 +231,31 @@ struct SettingsPresenterTests {
     #expect(reopening.status == .reopening(SettingsWords.reopening))
   }
 
+  @Test("Screen Recording on, yet refused until Echo reopens, says what the sidebar says, with Reopen alone")
+  func refusedPicture() {
+    let rows = { (reopening: Bool) in
+      var facts = SettingsFacts(
+        sharing: true,
+        name: "Home",
+        macs: [],
+        preferences: preferences,
+        permissions: [.screenRecording: true, .accessibility: true],
+        openAtLogin: false,
+        version: ("1.0", "1"),
+        updates: false,
+        macOS: macOS
+      )
+      facts.pictureBlocked = true
+      facts.reopening = reopening
+      return SettingsPresenter.sharingPage(facts, editing: nil).permissions
+    }
+    let refused = rows(false)
+    #expect(refused.map(\.status) == [.reopen(SettingsWords.reopen, allow: nil), .on(SettingsWords.on)])
+    #expect(refused.first?.detail == "\(MainWords.cantBeSeen). \(MainWords.reopenToFix)")
+    #expect(refused.map(\.isWarning) == [true, false])
+    #expect(rows(true).first?.status == .reopening(SettingsWords.reopening))
+  }
+
   @Test("a permission turned down says Off in one line, with the rare fix as a hint")
   func turnedDown() {
     let recording = row(.screenRecording, on: false, asked: true)

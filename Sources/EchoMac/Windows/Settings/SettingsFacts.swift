@@ -23,6 +23,8 @@ struct SettingsFacts {
   var typed: ShortcutTyped?
   /// Whether each permission is on.
   var permissions: [Permission: Bool]
+  /// Whether macOS refuses the Mac connected this Mac's picture.
+  var pictureBlocked = false
   /// Whether Echo opens at login.
   var openAtLogin: Bool
   /// Whether the last change to it didn't take.

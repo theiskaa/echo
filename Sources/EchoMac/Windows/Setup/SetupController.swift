@@ -149,6 +149,7 @@ final class SetupController: NSObject, NSWindowDelegate {
         looks: handler.echo.looks,
         tailscaleInstalled: handler.configuration.hasTailscale,
         permissions: handler.permissions.states,
+        pictureBlocked: handler.echo.host.pictureBlocked,
         asked: handler.preferences.asked,
         macOS: handler.configuration.macOS,
         reopening: handler.echo.isClosed

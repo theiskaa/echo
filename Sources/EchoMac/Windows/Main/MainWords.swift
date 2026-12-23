@@ -24,11 +24,14 @@ enum MainWords {
   )
   static let cantBeSeen = String(
     localized: "Others can't see this Mac",
-    comment: "Main window, under this Mac: macOS refuses its picture though Screen Recording is on for Echo"
+    comment: """
+      Main window, under this Mac, and Setup, among what is left: macOS refuses its picture though Screen Recording is \
+      on for Echo
+      """
   )
   static let reopenToFix = String(
     localized: "Reopen Echo to fix it.",
-    comment: "Main window, under Others can't see this Mac; Reopen is under it"
+    comment: "Main window and Setup, under Others can't see this Mac; Reopen is under it or beside it"
   )
   static let accessibilityOff = String(
     localized: "Accessibility is off",

@@ -52,6 +52,7 @@ extension SettingsPresenter {
           $0,
           on: facts.permissions[$0] ?? false,
           asked: facts.preferences.asked.contains($0),
+          pictureBlocked: facts.pictureBlocked,
           reopening: facts.reopening,
           macOS: facts.macOS
         )
@@ -61,11 +62,13 @@ extension SettingsPresenter {
   }
 
   /// A permission's row, named as System Settings names it: On, or Allow…, with Reopen beside it for Screen
-  /// Recording once asked. Asked and still off, it says so in one line, with the rarer fix as a hint.
+  /// Recording once asked. Asked and still off, it says so in one line, with the rarer fix as a hint; on, and refused
+  /// until Echo reopens, it says that, with Reopen.
   static func row(
     _ permission: Permission,
     on: Bool,
     asked: Bool,
+    pictureBlocked: Bool = false,
     reopening: Bool = false,
     macOS: OperatingSystemVersion
   ) -> PermissionRowState {
@@ -77,31 +80,35 @@ extension SettingsPresenter {
         ("cursorarrow.click", SettingsWords.accessibilityDetail, SettingsWords.off, .blue)
       }
     let turnedDown = !on && asked
+    let refused = on && permission.isRefused(pictureBlocked: pictureBlocked)
     return PermissionRowState(
       id: permission.rawValue,
       symbol: symbol,
       title: permission.title(on: macOS),
-      detail: turnedDown ? offDetail : detail,
+      detail: refused ? SettingsWords.cantBeSeen : turnedDown ? offDetail : detail,
       hint: turnedDown ? SettingsWords.alreadyOn : nil,
-      isWarning: turnedDown,
-      status: status(permission, on: on, asked: asked, reopening: reopening),
+      isWarning: turnedDown || refused,
+      status: status(permission, on: on, asked: asked, pictureBlocked: pictureBlocked, reopening: reopening),
       tint: tint
     )
   }
 
   /// Where a permission stands, with the words of its control: On, or Allow…, with Reopen beside it for Screen
   /// Recording once asked, as macOS tells a running app about Screen Recording only after it reopens, so once asked it
-  /// may already be on.
+  /// may already be on; on, and refused until Echo reopens, Reopen alone.
   static func status(
     _ permission: Permission,
     on: Bool,
     asked: Bool,
+    pictureBlocked: Bool,
     reopening: Bool
   ) -> PermissionRowState.Status {
-    if on {
+    if on, !permission.isRefused(pictureBlocked: pictureBlocked) {
       .on(SettingsWords.on)
-    } else if permission == .screenRecording, asked {
-      reopening ? .reopening(SettingsWords.reopening) : .reopen(SettingsWords.reopen, allow: SettingsWords.allow)
+    } else if on || (asked && permission == .screenRecording) {
+      reopening
+        ? .reopening(SettingsWords.reopening)
+        : .reopen(SettingsWords.reopen, allow: on ? nil : SettingsWords.allow)
     } else {
       .allow(SettingsWords.allow)
     }

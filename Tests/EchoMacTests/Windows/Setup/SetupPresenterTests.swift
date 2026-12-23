@@ -107,6 +107,26 @@ struct SetupPresenterTests {
     #expect(reopening.steps.first?.others.isEmpty == true)
   }
 
+  @Test("Screen Recording on, yet refused until Echo reopens, is a thing left in the sidebar's words, with Reopen")
+  func refusedPicture() {
+    let state = { (reopening: Bool) in
+      state { facts in
+        facts.permissions = [.accessibility: true, .screenRecording: true]
+        facts.pictureBlocked = true
+        facts.reopening = reopening
+      }
+    }
+    let refused = state(false)
+    #expect(refused.steps.map(\.title) == [MainWords.cantBeSeen])
+    #expect(refused.steps.map(\.detail) == [MainWords.reopenToFix])
+    #expect(refused.steps.map(\.main) == [RowAction(title: SettingsWords.reopen, event: .reopen)])
+    #expect(refused.steps.allSatisfy { $0.others.isEmpty })
+    #expect(refused.line == SetupWords.left(1))
+    #expect(refused.allowed.map(\.id) == [Permission.accessibility.rawValue])
+    let reopening = state(true)
+    #expect(reopening.steps.map(\.progress) == [SettingsWords.reopening])
+  }
+
   @Test("the Macs found are those the main window lists, a paired one that is asleep too, by the names chosen here")
   func found() {
     var directory = MacDirectory(

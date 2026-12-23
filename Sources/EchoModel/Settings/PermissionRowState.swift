@@ -6,8 +6,9 @@ public struct PermissionRowState: Equatable, Sendable, Identifiable {
     case on(String)
     /// Off: "Allow…".
     case allow(String)
-    /// Asked, and maybe turned on already, which this run can't see: "Reopen", and "Allow…".
-    case reopen(String, allow: String)
+    /// Asked, and maybe turned on already, which this run can't see: "Reopen", and "Allow…"; or on, and given only once
+    /// Echo reopens: "Reopen" alone.
+    case reopen(String, allow: String?)
     /// Echo is reopening: no button, so it can't be asked twice.
     case reopening(String)
   }

@@ -25,6 +25,12 @@
 
     static let screenRecordingTurnedDown = permission(.reopen("Reopen", allow: "Allow…"))
 
+    /// Screen Recording on, with the picture refused until Echo reopens.
+    static let screenRecordingRefused = variant(permission(.reopen("Reopen", allow: nil))) { row in
+      row.detail = "Others can't see this Mac. Reopen Echo to fix it."
+      row.hint = nil
+    }
+
     static let accessibilityTurnedDown = PermissionRowState(
       id: "accessibility",
       symbol: "cursorarrow.click",
@@ -68,10 +74,20 @@
       step.others = [RowAction(title: "Reopen", event: .reopen)]
     }
 
+    /// Screen Recording on, with the picture refused until Echo reopens.
+    private static let reopenForPicture = variant(allowScreenRecording) { step in
+      step.id = "refused"
+      step.title = "Others can't see this Mac"
+      step.detail = "Reopen Echo to fix it."
+      step.main = RowAction(title: "Reopen", event: .reopen)
+      step.others = []
+    }
+
     /// What is left in Setup, in each state a step has.
     static let setupSteps = [
       allowAccessibility,
       allowScreenRecording,
+      reopenForPicture,
       variant(reopenForScreenRecording) { $0.id = "turnedDown" },
       variant(reopenForScreenRecording) { step in
         step.id = "reopening"
