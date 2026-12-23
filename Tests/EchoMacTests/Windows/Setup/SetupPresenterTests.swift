@@ -176,6 +176,18 @@ struct SetupPresenterTests {
     #expect(!cantListen.isReady)
   }
 
+  @Test("Macs that must pair again are said on a Mac that isn't shared, and leave nothing to do, so Echo is ready")
+  func pairAgain() {
+    let again = state { facts in
+      facts.sharing = false
+      facts.problem = .pairAgain
+      facts.permissions = [.accessibility: true]
+    }
+    #expect(again.shareProblem?.text == Problem.pairAgain.description)
+    #expect(again.line == SetupWords.left(0))
+    #expect(again.isReady)
+  }
+
   @Test("without this Mac's key nothing is offered that needs it")
   func noKey() {
     #expect(state { $0.canLook = false }.devices.isEmpty)

@@ -86,7 +86,7 @@ final class Preferences {
   /// The permissions the person asked to allow, so a row still off says so in one line.
   private(set) var asked: Set<Permission>
 
-  /// Whether the person finished Setup.
+  /// Whether the person ended Setup, with Done or with Later.
   var setupDone: Bool {
     didSet { defaults.set(setupDone, forKey: Key.setupDone) }
   }

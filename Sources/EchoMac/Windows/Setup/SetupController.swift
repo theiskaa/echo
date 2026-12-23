@@ -124,10 +124,14 @@ final class SetupController: NSObject, NSWindowDelegate {
     handler.handle(event, from: .setup)
   }
 
-  private func choose(_ choice: SetupChoice) {
+  /// Ends Setup. Later ends it as Done does, so leaving a permission off on purpose doesn't bring it back at every
+  /// launch; only Done opens the main window as Setup closes.
+  ///
+  /// - Parameter choice: Done, or Later while something is left.
+  func choose(_ choice: SetupChoice) {
     window.close()
+    handler.preferences.setupDone = true
     if choice == .done {
-      handler.preferences.setupDone = true
       finished()
     }
   }

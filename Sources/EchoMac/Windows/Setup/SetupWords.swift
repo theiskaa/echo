@@ -58,7 +58,7 @@ enum SetupWords {
     localized: "More choices are in Settings › Sharing.",
     comment: "Setup: at the bottom, beside Later and Done"
   )
-  static let later = String(localized: "Later", comment: "Setup: closes it for now")
+  static let later = String(localized: "Later", comment: "Setup: closes it for good, with something left to allow")
   static let done = String(localized: "Done", comment: "Setup: closes it for good")
 
   static func allow(_ permission: String) -> String {

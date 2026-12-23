@@ -14,7 +14,7 @@ enum Launch: Equatable {
   ///
   /// - Parameters:
   ///   - atLogin: Whether macOS opened Echo as the person logged in.
-  ///   - setupDone: Whether Setup was finished.
+  ///   - setupDone: Whether the person ended Setup, with Done or with Later.
   ///   - resumesGuide: Whether a guide cut short by Quit & Reopen picks up now.
   /// - Returns: What opens.
   static func opening(atLogin: Bool, setupDone: Bool, resumesGuide: Bool) -> Launch {
