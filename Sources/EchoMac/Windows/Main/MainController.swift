@@ -157,9 +157,10 @@ final class MainController {
     visit?.onStage == true
   }
 
-  /// Whether a Mac is being opened that hasn't let this one in, which Cancel in the header, and Esc, call off.
+  /// Whether a Mac is being opened that hasn't let this one in, which Cancel in the header, and Esc, call off; not
+  /// while a page of the introduction shows, which has both, and says which presses count.
   var connecting: Bool {
-    visit.map { !$0.letIn && !$0.ended } ?? false
+    !preferences.isIntroducing && visit.map { !$0.letIn && !$0.ended } ?? false
   }
 
   /// Whether the sidebar shows over the card now, which Esc puts away.

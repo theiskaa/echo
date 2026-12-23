@@ -187,6 +187,22 @@ struct MainControllerTests {
     #expect(!connecting(.office(letIn: false, ended: true)))
   }
 
+  @Test("Esc is for the introduction's page to answer while a Mac pairs on it, and the window's once it is skipped")
+  func connectingOnAPage() {
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shared.introduction.resolve(paired: false)
+    let main = MainController.bare(
+      preferences,
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      visit: .office(letIn: false)
+    )
+    #expect(!main.connecting)
+    preferences.shared.introduction.skip()
+    #expect(main.connecting)
+  }
+
   @Test("Stats, shown from the window or hidden from the menu, leaves Settings' Show stats saying the same")
   func statsAreTheSetting() async throws {
     let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
