@@ -362,6 +362,7 @@ struct MainControllerIntroductionTests {
         main: main,
         settings: .bare(.bare(Preferences(PreferenceStore.inMemory()))),
         mainIsKey: { true },
+        sheetIsKey: { false },
         checkUpdates: {},
         showWindow: {}
       )
