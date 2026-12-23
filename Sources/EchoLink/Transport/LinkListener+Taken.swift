@@ -88,7 +88,8 @@ extension LinkListener {
         await keepUnread(stream, since: arrived)
         return
       }
-      // Any stream shows the key, as one has now arrived, and the door decides on the first; none is read before.
+      // Any stream shows the key, as one has now arrived, and the door decides on the first; none is read before. A
+      // connection already gone shows none, and counts at the door as one that isn't paired.
       guard await visit.through(LinkParameters.peer(of: connection)) else {
         await keepUnread(stream, since: arrived)
         await arrivals.untilFinished()
@@ -219,9 +220,7 @@ extension LinkListener {
     // never does where it keeps them, so there it raises the limit itself, in turn with every other grant on the
     // connection (`SideArrivals`); with the connection ended there is nothing to grant.
     private static func grantStreams(_ more: Int, on connection: NetworkConnection<QUIC>, unless ending: Ending) {
-      guard !ending.hasEnded,
-        let quic = connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata
-      else {
+      guard !ending.hasEnded, let quic = LinkParameters.quic(of: connection) else {
         return
       }
       quic.localMaxStreamsBidirectional += more

@@ -209,6 +209,42 @@
     }
 
     @Test(
+      "a connection shows the other Mac's key while it is up and none once it is gone, stopping nothing",
+      .timeLimit(.minutes(1))
+    )
+    func keyWhileUp() async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let viewer = Identity.sample("viewer")
+      let kept = Self.keeping()
+      let listener = try NetworkListener(
+        using: LinkParameters.parameters(Identity.sample("host")) { _ in true }
+          .localPort(NWEndpoint.Port(integerLiteral: port))
+      )
+      let (connections, taken) = AsyncStream.makeStream(of: NetworkConnection<QUIC>.self)
+      // Unstructured: the listener runs beside the viewer until the test stops it.
+      let listening = Task {
+        try await listener.run { connection in
+          kept.keep(connection)
+          try? await connection.inboundStreams { stream in
+            kept.keep(stream)
+            taken.yield(connection)
+          }
+        }
+      }
+      defer { listening.cancel() }
+      let dialled = try await Self.dial("127.0.0.1", port: port, as: viewer)
+      var arriving = connections.makeAsyncIterator()
+      let connection = try #require(await arriving.next())
+      #expect(LinkParameters.peer(of: connection) == viewer.keyHash)
+      // Stopped, the listener cancels the connection, as Echo cancels one it turns away, and Network drops its QUIC;
+      // one the viewer hung up on kept it (macOS 27.0.1, loopback).
+      listening.cancel()
+      await dialled.untilClosed()
+      #expect(LinkParameters.peer(of: connection) == nil)
+      dialled.discard()
+    }
+
+    @Test(
       "where streams are kept, one no session reads is weighed as it arrives and read to its end, or while its second isn't up",
       .timeLimit(.minutes(1))
     )
@@ -534,6 +570,37 @@
         #expect(heard.withLock { $0.count } >= 15)
         withExtendedLifetime(dialled) {}
       }
+    }
+
+    @Test("a datagram sent once the other Mac hung up fails as closed, stopping nothing", .timeLimit(.minutes(1)))
+    func datagramOnceGone() async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let opened = Ending()
+      let (outcomes, sent) = AsyncStream.makeStream(of: LinkError?.self)
+      // Unstructured: the listener runs beside the viewer and is cancelled as the test ends.
+      let listening = Task {
+        defer { sent.finish() }
+        try await Self.listener(as: Identity.sample("host"), on: port)
+          .run { link in
+            _ = await link.datagrams.open()
+            opened.finish()
+            await link.untilClosed()
+            do throws(LinkError) {
+              try await link.datagrams.send(Data(count: 200))
+              sent.yield(nil)
+            } catch {
+              sent.yield(error)
+            }
+          }
+      }
+      defer { listening.cancel() }
+      do {
+        let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
+        await opened.wait()
+        withExtendedLifetime(viewer) {}
+      }
+      var ended = outcomes.makeAsyncIterator()
+      #expect(await ended.next() == .some(.closed))
     }
 
     private static func withProbes(

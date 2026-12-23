@@ -111,7 +111,7 @@ extension LinkDialer {
     tally.takes(DataCount.Route(path?.remoteEndpoint))
     // QUIC drops a connection after 30 s without packets, as it is while the person decides about pairing or the
     // screen is still. Pings keep it; a Mac that is really gone still ends it after 30 s.
-    connection.keepalive = .on
+    LinkParameters.quic(of: connection)?.keepAlive = .on
     return Link(
       local: call.identity.keyHash,
       peer: peer,
