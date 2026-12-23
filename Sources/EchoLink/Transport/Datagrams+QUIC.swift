@@ -21,10 +21,7 @@ extension Datagrams {
         guard let channel = await door.channel() else {
           throw .notOpened
         }
-        // What this connection carries in one datagram now, when it says: none longer goes. Network read 0 on
-        // loopback, before and after the channel opened, so 0 says nothing.
-        let usable = connection.usableDatagramFrameSize
-        guard usable <= 0 || datagram.count <= usable else {
+        guard Self.fits(datagram.count, in: LinkParameters.quic(of: connection)?.usableDatagramFrameSize) else {
           throw .notOpened
         }
         guard permitted() else {
@@ -64,5 +61,21 @@ extension Datagrams {
         }
       }
     )
+  }
+
+  /// Whether a datagram may go on a connection that says it carries `usable` bytes in one now: none longer does.
+  ///
+  /// Network read 0 on loopback, before and after the channel opened, so 0 says nothing, as a connection that is gone
+  /// says nothing: its send then fails by itself.
+  ///
+  /// - Parameters:
+  ///   - size: The datagram's bytes.
+  ///   - usable: What the connection says it carries, if it says.
+  /// - Returns: Whether it may go.
+  static func fits(_ size: Int, in usable: Int?) -> Bool {
+    guard let usable, usable > 0 else {
+      return true
+    }
+    return size <= usable
   }
 }
