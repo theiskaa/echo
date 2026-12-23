@@ -2,9 +2,9 @@
   import AppKit
   import SwiftUI
 
-  /// A window that is never shown, which draws views in turn, each the moment it takes the place of the one before: what
-  /// moves there still stands where it stood, and what shows at once is in its place. No time passes, so no test that
-  /// asks needs a clock.
+  /// A window that is never shown, which draws views in turn, each the moment it takes the place of the one before:
+  /// what moves there still stands where it stood, and what shows at once is in its place. No time passes, so no test
+  /// that asks needs a clock.
   @MainActor
   enum UnseenWindow {
     static func drawings(_ views: some Sequence<some View>, size: CGSize) -> [Data] {

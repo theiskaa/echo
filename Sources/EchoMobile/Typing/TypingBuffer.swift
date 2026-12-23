@@ -6,8 +6,8 @@ import EchoFront
 /// marked text, and text held in the strip. Committed text goes at once unless text waits, the buffer holds, or it is
 /// several characters with a line break, a tab or a character that can't go inside, which waits to be looked at; a fix
 /// that reaches the tail goes as one Delete for each character it takes there, then the new text. What is dictated in
-/// Live is changed again and again by iOS, which looks for all it wrote: the tail is never cut meanwhile, and the Mac is
-/// made to match it (``DictatedText``). For a password field nothing is kept: no tail, and nothing waits, so what is
+/// Live is changed again and again by iOS, which looks for all it wrote: the tail is never cut meanwhile, and the Mac
+/// is made to match it (``DictatedText``). For a password field nothing is kept: no tail, and nothing waits, so what is
 /// typed while it holds goes nowhere. Pure.
 nonisolated struct TypingBuffer: Equatable {
   /// What goes to the Mac, in order.

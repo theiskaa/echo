@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The card's page for "Pair…", and for no Mac listed yet: two Macs drawn large, what to do on the other one and Look
-/// Again; under them the Macs found nearby, each with Pair; and last, smaller, sharing this Mac and pairing an iPhone or
-/// iPad. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
+/// Again; under them the Macs found nearby, each with Pair; and last, smaller, sharing this Mac and pairing an iPhone
+/// or iPad. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
 struct PairPage: View {
   let page: PairPageState
   let send: (MainWindowEvent) -> Void
