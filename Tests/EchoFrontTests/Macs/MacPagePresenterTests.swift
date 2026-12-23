@@ -48,6 +48,18 @@ struct MacPagePresenterTests {
     #expect(pages.map(\.editor) == [onPage, nil, nil])
   }
 
+  @Test("a paired Mac's page goes by its key, so it is the same page as a look finds the Mac at another address")
+  func samePage() {
+    let addresses = ["studio.local", "studio.example.ts.net"]
+    let pages = addresses.map { address in
+      var mac = listed("Studio", at: address)
+      mac.pairedKey = .sample("Studio")
+      return page(mac)
+    }
+    #expect(pages.map(\.id) == addresses)
+    #expect(pages.first?.choiceID == pages.last?.choiceID)
+  }
+
   @Test("a Mac not sharing can't be opened and says first how to open it")
   func notSharing() {
     let shown = page(listed("work", sharing: false))
