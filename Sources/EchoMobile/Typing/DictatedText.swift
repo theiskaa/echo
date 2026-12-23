@@ -39,6 +39,11 @@ nonisolated struct DictatedText: Equatable {
     !onMac.isEmpty && !text.hasPrefix(kept + onMac)
   }
 
+  /// Whether iOS took back or changed some of what is kept, so what it types next may be that again.
+  func changes(_ text: String) -> Bool {
+    !text.hasPrefix(kept)
+  }
+
   /// The Mac gets what differs from the keyboard's text: one Delete for each character from the first that does, then
   /// the text from there on.
   ///

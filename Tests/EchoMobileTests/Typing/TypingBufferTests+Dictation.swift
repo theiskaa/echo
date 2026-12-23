@@ -220,6 +220,15 @@ extension TypingBufferTests {
     #expect(buffer.changedItself)
   }
 
+  @Test("where the Mac's caret may have moved, the last words once the dictation is over never go again")
+  func lastWordsAfterMove() {
+    var buffer = dictated("Hello word")
+    _ = buffer.forgetTail()
+    buffer.dictates = false
+    #expect(buffer.replace(0..<10, with: "").isEmpty)
+    #expect(buffer.insert("Hello world. Bye") == [.fix(deletes: 0, text: " Bye")])
+  }
+
   @Test("a second dictation changes nothing the first typed")
   func secondDictation() {
     var buffer = dictated("Hello")

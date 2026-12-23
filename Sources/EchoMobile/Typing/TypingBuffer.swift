@@ -88,6 +88,12 @@ nonisolated struct TypingBuffer: Equatable {
     dictated?.owes(tail) ?? false
   }
 
+  // Whether text from the keyboard is dictation's: while the person dictates, and after it as long as a change iOS
+  // makes to its words isn't settled.
+  private var dictatesOn: Bool {
+    dictates || owes || dictated?.changes(tail) ?? false
+  }
+
   private var tailLength: Int {
     tail.utf16.count
   }
@@ -289,7 +295,7 @@ nonisolated struct TypingBuffer: Equatable {
   ///
   /// - Returns: Whether the text changed.
   mutating func forgetTail() -> Bool {
-    if dictated != nil, dictates || owes {
+    if dictated != nil, dictatesOn {
       dictated?.keep()
       return false
     }
@@ -339,7 +345,7 @@ nonisolated struct TypingBuffer: Equatable {
   // character alone, as the keyboard's own Return, goes as typed. Of what is dictated only the text up to there goes,
   // and the rest waits for the dictation to be over, as iOS may still change it.
   private func waits(_ string: String) -> Bool {
-    !dictates && !owes && string.count > 1 && TextSending.problem(string) != nil
+    !dictatesOn && string.count > 1 && TextSending.problem(string) != nil
   }
 
   // Whether committed text stays here: while it holds, or while text waits that it would join.
@@ -411,7 +417,7 @@ nonisolated struct TypingBuffer: Equatable {
       return []
     }
     let key = string.count == 1 ? string.first { CommittedText.key($0) != nil } : nil
-    if !secret, dictates || owes && key == nil {
+    if !secret, dictates || dictatesOn && key == nil {
       return dictate(tail + string, pressing: key)
     }
     let owed = endDictated()
