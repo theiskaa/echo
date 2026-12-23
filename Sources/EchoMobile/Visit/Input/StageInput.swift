@@ -202,6 +202,8 @@ final class StageInput {
   @ObservationIgnored var focusWanted = false
   /// The turn of the Mac's focus last heard in this session; nil before the first.
   @ObservationIgnored var focusTurn: UInt8?
+  /// Whether the Mac's replies came late as the visit was last drawn, after a silence just over a second.
+  @ObservationIgnored var repliedLate = false
   /// Whether words the keyboard's dictation still gives are dropped, as control stopped or Line began while the person
   /// dictated: until that dictation ends.
   @ObservationIgnored var dropsDictation = false
@@ -496,6 +498,7 @@ final class StageInput {
       settled = chrome
     }
     route()
+    judgeSilence()
     pauseTyping(chrome.dimmed)
     showTyped()
   }

@@ -564,13 +564,15 @@ struct HeldTextTests {
     }
   }
 
-  @Test("the focus moving while the picture isn't paused keeps nothing typed over a later pause apart")
+  @Test("the Mac's focus moving by itself just before a pause keeps what is typed over it apart, and earlier doesn't")
   func movedBeforePause() {
-    var hold = HeldText()
-    hold.aheadMoves()
-    hold.pause(at: .seconds(10))
-    hold.typed([.typed("a")], at: .seconds(11))
-    #expect(!hold.resume(at: .seconds(12)).isEmpty)
+    for (moved, goes) in [(Duration.milliseconds(9500), false), (.seconds(8), true)] {
+      var hold = named
+      hold.fieldHeard(.text, turned: true, at: moved)
+      hold.pause(at: .seconds(10))
+      hold.typed([.typed("a")], at: .seconds(11))
+      #expect(hold.resume(at: .seconds(12)).isEmpty != goes)
+    }
   }
 
   @Test("Clear leaves the uncertain sends, and each goes by its own discard")

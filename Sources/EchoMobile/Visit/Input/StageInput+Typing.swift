@@ -280,6 +280,16 @@ extension StageInput {
     }
   }
 
+  /// A silence just over a second pauses nothing, and what went over it is judged at its end, once what the Mac said
+  /// meanwhile was heard: it is kept apart, as after a pause, only where something may have moved the Mac's focus.
+  func judgeSilence() {
+    let late = visit?.repliesLate() == true
+    if repliedLate, !late, hold.movedJust(before: elapsed()) {
+      pauseTyping(true)
+    }
+    repliedLate = late
+  }
+
   /// The picture paused or came back. What is typed in Live over it goes as it is back, in order, unless where it goes
   /// may have changed, control didn't come back with it, or the Mac lost what went just before the pause: then it is
   /// kept apart, with that and the rest of it still to be typed. What waits in the strip stays there, and says so if

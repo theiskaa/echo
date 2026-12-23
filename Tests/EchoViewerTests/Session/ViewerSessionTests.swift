@@ -139,8 +139,11 @@ struct ViewerSessionTests {
     }
   }
 
-  @Test("a silence long enough to pause the picture does, if only for a moment, though it ends between two checks")
-  func silenceBetweenChecks() async throws {
+  @Test(
+    "a silence just over a second that no check found pauses nothing, and is over at a quick reply or the next check",
+    arguments: [true, false]
+  )
+  func repliesLate(quick: Bool) async throws {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock) { reports.record($0) }
@@ -159,14 +162,19 @@ struct ViewerSessionTests {
         await loopsAsleep(on: clock)
         clock.advance(by: .milliseconds(step))
       }
-      let early = watched()
-      #expect(!early.contains { $0.silent })
-      try await host.control.send(.clockReply(ClockReply(id: 2, sent: HostTime.now(), received: 2, replied: 2)))
+      try await host.control.send(.clockReply(ClockReply(id: 2, sent: 1, received: 2, replied: 2)))
       try await host.control.send(.notice(.locked))
       await reports.until { watched().last?.locked == true }
+      #expect(watched().last?.repliesLate == true)
+      if quick {
+        try await host.control.send(.clockReply(ClockReply(id: 3, sent: HostTime.now(), received: 2, replied: 2)))
+      } else {
+        await loopsAsleep(on: clock)
+        clock.advance(by: .milliseconds(250))
+      }
+      await reports.until { watched().last?.repliesLate == false }
       let all = watched()
-      #expect(all.contains { $0.silent })
-      #expect(all.last?.silent == false)
+      #expect(!all.contains { $0.silent })
     }
   }
 

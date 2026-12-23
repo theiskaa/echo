@@ -88,10 +88,12 @@ extension ViewerSession {
     guard let check = liveness.check(at: elapsed(), sending: transfers?.isSendingPaste ?? false) else {
       return .wait
     }
-    if watching?.silent != check.silent {
-      watching?.silent = check.silent
-      publish()
+    if check.silent {
+      watching?.silent = true
+    } else {
+      watching?.answers()
     }
+    publish()
     if let line = check.line {
       Log.viewing.notice("\(line, privacy: .public)")
       healthAsks.say(true)

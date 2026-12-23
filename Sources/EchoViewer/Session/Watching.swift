@@ -62,6 +62,10 @@ public struct Watching: Equatable, Sendable {
   /// Whether the shared Mac has stopped answering for a moment, as when it sleeps or drops off the network: the
   /// picture is paused until it answers, or the link ends.
   public var silent = false
+  /// Whether its replies come late, held up by a silence of over a second that ended before it paused the picture:
+  /// until one comes as quickly as ever, what the shared Mac said meanwhile is still to be heard. It may have taken
+  /// what was typed over that silence for too late to post.
+  public var repliesLate = false
   /// The picture's recent rates and times, once frames flow.
   public var stats: StatsSummary?
   /// Whether the person hears the Mac: off in every new session until they ask.
@@ -91,6 +95,12 @@ public struct Watching: Equatable, Sendable {
   /// quiet, or the session ended. The speaker itself shows only once the picture is drawn.
   public var soundMayPlay: Bool {
     display != nil && !retrying && !locked && pictureProblem == nil && !cantDecode && !silent && !ended
+  }
+
+  /// The shared Mac answers as quickly as ever: no silence, nor anything it held up, lasts any longer.
+  public mutating func answers() {
+    silent = false
+    repliesLate = false
   }
 
   /// Takes in a notice from the Mac.

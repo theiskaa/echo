@@ -696,7 +696,7 @@ struct VisitTests {
     visit.disconnect()
   }
 
-  @Test("the visit's input knows that the Mac types what came late once the Mac says so")
+  @Test("the visit's input knows that the Mac types what came late once the Mac says so, and when its replies are late")
   func typesLate() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -705,6 +705,11 @@ struct VisitTests {
     #expect(!input.typesLate())
     try await mac.control.send(.typesLate(TypesLate()))
     await eventually { input.typesLate() }
+    var watching = try #require(visit.state.watched)
+    #expect(!input.repliesLate())
+    watching.repliesLate = true
+    _ = visit.state.heard(.connected(watching))
+    #expect(input.repliesLate())
     visit.disconnect()
   }
 
