@@ -91,7 +91,8 @@ struct PadPlacesTests {
     #expect(under.minY >= short.minY + PadStatsLayout.room(brief: true))
     #expect(under.maxX <= places.corner.minX)
     let lower = CGRect(x: 8, y: 366, width: 386, height: 104)
-    #expect(PadPlaces(pad: lower, leftHanded: false).buttons(size, on: lower, stats: true) == nil)
+    let low = PadPlaces(pad: lower, leftHanded: false)
+    #expect(low.buttons(size, on: lower, stats: true) == nil)
   }
 
   @Test("on a pad smaller than its corner, the corner is no larger than the pad")

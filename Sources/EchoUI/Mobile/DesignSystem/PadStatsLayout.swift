@@ -34,8 +34,8 @@ enum PadStatsLayout {
   }
 
   /// The least height of a pad the card stands on: with only its numbers, those over the mark in the pad's corner, so
-  /// Echo's keyboard, which leaves an upright iPhone's pad from about 100 pt, doesn't send them onto the picture; whole,
-  /// its numbers over the pad's words.
+  /// Echo's keyboard, which leaves an upright iPhone's pad from about 100 pt, doesn't send them onto the picture;
+  /// whole, its numbers over the pad's words.
   ///
   /// - Parameter brief: Whether only its numbers show, as while the person controls the Mac.
   /// - Returns: The height, in points.

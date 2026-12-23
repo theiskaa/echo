@@ -7,8 +7,8 @@
   /// brings the map back until the keyboard goes, and Back to Last Click, which moves only the view to where the person
   /// last clicked, never the Mac's pointer. They stand on the pad under the picture, a quiet grey, so nothing covers
   /// the words the zoom is for; with no pad, in the map's place on the overlay chips' ground, as the map is. Each has
-  /// its own place whether the other shows or not, so neither comes under the finger that tapped the other. They fade in
-  /// once the keyboard and the pad on it rest, and out where they stand. Each is reachable across
+  /// its own place whether the other shows or not, so neither comes under the finger that tapped the other. They fade
+  /// in once the keyboard and the pad on it rest, and out where they stand. Each is reachable across
   /// ``ZoomHintLook/reach``.
   final class StageMapButtons: UIView {
     /// How large the two are side by side, as they stand on the pad.
