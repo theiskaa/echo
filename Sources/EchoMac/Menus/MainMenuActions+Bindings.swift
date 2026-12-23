@@ -47,6 +47,7 @@ extension MainMenuActions {
       run: { pane.run($0) },
       spotlight: { pane.spotlight() },
       leaveTitle: { echo.viewer?.visit.leaveTitle },
+      pairingShows: { main.pairingShows },
       addMac: {
         main.send(.select(.add))
         showWindow()

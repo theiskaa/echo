@@ -43,6 +43,8 @@ struct MainMenuActions {
   var paletteApplies: () -> Bool = { false }
   /// The palette's key now: ⌘K, or ⌃⌘K while the keys go to the other Mac.
   var paletteChord: @MainActor () -> MenuChord = { PaletteShortcut.menu }
+  /// Whether the main window shows the pair page or the question before it already, whatever is over it.
+  var pairingShows: () -> Bool = { false }
   /// Brings the main window forward on the pair page.
   var addMac: () -> Void = {}
   /// Whether Pair… applies now: not with the pair page, or the question before it, in front.

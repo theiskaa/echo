@@ -227,9 +227,9 @@ package enum PalettePresenter {
     return rows
   }
 
-  // Settings, the way to add a Mac and, with no visit open, a look for the Macs; on an iPad and an iPhone also Gestures
-  // and, with a visit open, the way to another Mac. Where this device's key can't be read no look begins, and an iPad
-  // or an iPhone can't add a Mac either; a Mac's own page for that says why.
+  // Settings, the way to add a Mac where it would change anything and, with no visit open, a look for the Macs; on an
+  // iPad and an iPhone also Gestures and, with a visit open, the way to another Mac. Where this device's key can't be
+  // read no look begins, and an iPad or an iPhone can't add a Mac either; a Mac's own page for that says why.
   private static func echo(_ facts: PaletteFacts) -> [PaletteRow] {
     let settings = PaletteRow(
       action: .settings,
@@ -259,10 +259,11 @@ package enum PalettePresenter {
       symbol: PaletteSymbols.openAnother
     )
     let home = facts.visit == nil
+    let adds = facts.addsMac ? add : nil
     let rows: [PaletteRow?] =
       switch facts.here {
-      case .mac: [settings, add, home ? look : nil]
-      case .iPad, .iPhone: [gestures, settings, look == nil ? nil : add, home ? look : another]
+      case .mac: [settings, adds, home ? look : nil]
+      case .iPad, .iPhone: [gestures, settings, look == nil ? nil : adds, home ? look : another]
       }
     return rows.compactMap(\.self)
   }
