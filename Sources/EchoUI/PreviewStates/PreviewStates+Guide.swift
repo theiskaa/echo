@@ -33,7 +33,7 @@
     private static let turnOn = "Turn on Echo's switch"
     private static let isOn = "Make sure Echo's switch is on"
 
-    /// Accessibility, as the guide opens on it from Setup with both permissions needed.
+    /// Accessibility, as the guide opens on it with both permissions needed.
     static let guideAccessibility = GuideState(
       label: "1 of 2",
       title: "Turn on Accessibility",

@@ -3,8 +3,6 @@ import SwiftUI
 /// The type scale: SF Pro, with monospaced digits wherever a number changes.
 /// On iOS a token with two values takes a text style, so it grows with the person's text size.
 enum Typography {
-  /// The setup window's welcome.
-  static let hero = Font.system(size: 22, weight: .semibold)
   /// A viewer state's title.
   static let stateTitle = Platform.pick(mac: Font.system(size: 17, weight: .semibold), mobile: Font.title2.bold())
   /// Headers, the viewer's name.

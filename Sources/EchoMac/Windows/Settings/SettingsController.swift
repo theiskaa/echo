@@ -33,7 +33,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   /// Creates Settings' window, not yet shown.
   ///
   /// - Parameters:
-  ///   - handler: What Settings does with the person's choices, as Setup and the banner do.
+  ///   - handler: What Settings does with the person's choices, as the introduction and the banner do.
   ///   - hidden: Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
   ///   - presence: Whether the person is at this Mac.
   init(handler: SettingsHandler, hidden: HiddenWindows, presence: Presence) {
@@ -188,7 +188,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
   /// section, the previous and next one, the search, the sidebar and this Mac's name and icon are the session's; the
   /// sheet that pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest
-  /// are the app's, as from Setup and the banner.
+  /// are the app's, as from the introduction and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {

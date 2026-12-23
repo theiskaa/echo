@@ -28,7 +28,7 @@ struct PermissionRow: View {
       PermissionRow(row: PreviewStates.permission(.reopening("Reopening…"))) { _ in }
     }
     .padding()
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 
   #Preview("Turned down, with the hint, in the Mac's Settings, dark") {
@@ -37,7 +37,7 @@ struct PermissionRow: View {
       PermissionRow(row: PreviewStates.accessibilityTurnedDown) { _ in }
     }
     .padding()
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
     .background(Colors.card)
     .preferredColorScheme(.dark)
   }

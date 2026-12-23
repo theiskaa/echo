@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The empty Mac list once a look found none: two Macs, what to do on the other one, and Open Setup.
+/// The empty Mac list once a look found none: two Macs, what to do on the other one, and Add a Mac….
 struct PanelEmpty: View {
   let title: String
   let detail: String
-  let openSetup: String
+  let addMac: String
   let open: () -> Void
 
   var body: some View {
@@ -19,7 +19,7 @@ struct PanelEmpty: View {
         .lineSpacing(Typography.captionLeading)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-      Button(openSetup, action: open)
+      Button(addMac, action: open)
         .buttonStyle(.capsule)
         .padding(.top, Spacing.s)
     }
@@ -32,13 +32,13 @@ struct PanelEmpty: View {
 #if DEBUG
   #Preview("No other Macs yet") {
     let panel = PreviewStates.panelEmpty
-    PanelEmpty(title: panel.emptyTitle, detail: panel.emptyDetail, openSetup: panel.openSetup) {}
+    PanelEmpty(title: panel.emptyTitle, detail: panel.emptyDetail, addMac: panel.addMac) {}
       .frame(width: PanelLayout.width)
   }
 
   #Preview("No other Macs yet, dark") {
     let panel = PreviewStates.panelEmpty
-    PanelEmpty(title: panel.emptyTitle, detail: panel.emptyDetail, openSetup: panel.openSetup) {}
+    PanelEmpty(title: panel.emptyTitle, detail: panel.emptyDetail, addMac: panel.addMac) {}
       .frame(width: PanelLayout.width)
       .preferredColorScheme(.dark)
   }

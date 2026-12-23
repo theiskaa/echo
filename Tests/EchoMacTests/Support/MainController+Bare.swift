@@ -13,7 +13,7 @@ import Foundation
 extension MainController {
   /// The main window's controller over a bare pane and an app that finds no Macs by itself: this Mac as `thisMac`
   /// says, its visits dialling as `dial` does and waiting on a clock only a test moves, full screen as
-  /// `toggleFullScreen` does, the page to add a Mac opening as `openSetup` does, the code for an iPhone or iPad as
+  /// `toggleFullScreen` does, the page to add a Mac opening as `addMac` does, the code for an iPhone or iPad as
   /// `openPairCode` does, and Allow… and Reopen as `settings` does. The person has been through the introduction
   /// unless told otherwise, and nothing waits on the real clock.
   ///
@@ -26,7 +26,7 @@ extension MainController {
   ///   - dial: How a visit reaches its Mac; by default it finds nobody.
   ///   - visit: The visit as it shows when the window starts following it, set as is; nil for whatever the visit shows.
   ///   - toggleFullScreen: What entering or leaving full screen does.
-  ///   - openSetup: What opening the page to add a Mac does.
+  ///   - addMac: What opening the page to add a Mac does.
   ///   - openPairCode: What bringing up the code does.
   ///   - settings: What a button in Settings does, such as Allow…, in the sidebar or the introduction.
   ///   - checkUpdates: What checking for a newer Echo as the introduction ends does.
@@ -41,7 +41,7 @@ extension MainController {
     dial: @escaping ViewerSession.Dial = { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) },
     visit: VisitShown? = nil,
     toggleFullScreen: @escaping () -> Void = {},
-    openSetup: @escaping () -> Void = {},
+    addMac: @escaping () -> Void = {},
     openPairCode: @escaping () -> Void = {},
     settings: @escaping (SettingsEvent) -> Void = { _ in },
     checkUpdates: @escaping () -> Void = {},
@@ -90,7 +90,7 @@ extension MainController {
         checkUpdates: {},
         open: { echo.open($0) },
         openSettings: { _ in },
-        openSetup: openSetup,
+        addMac: addMac,
         openEcho: {},
         openPairCode: openPairCode,
         settings: settings

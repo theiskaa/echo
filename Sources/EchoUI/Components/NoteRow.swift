@@ -40,7 +40,7 @@ struct NoteRow: View {
         }
       }
       .padding(Spacing.xl)
-      .frame(width: SettingsLayout.setupWidth)
+      .frame(width: SettingsLayout.formWidth)
       .background(Colors.page)
     }
   }

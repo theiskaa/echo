@@ -219,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       checkUpdates: checkUpdates,
       open: open,
       openSettings: { settings.show(section: $0) },
-      openSetup: { [weak self] in
+      addMac: { [weak self] in
         self?.presentMain()
         self?.mainController?.addMac()
       },
@@ -348,11 +348,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   // Brings back the window the permission guide was opened from: Settings on Sharing, or the main window, with the
-  // introduction's page if that shows. A mark an older Echo left in Setup is the main window's now.
+  // introduction's page if that shows.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
     case .settings: settings?.show(section: .sharing)
-    case .setup, .introduction, .main: presentMain()
+    case .introduction, .main: presentMain()
     }
   }
 }

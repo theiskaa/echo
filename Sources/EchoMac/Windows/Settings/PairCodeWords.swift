@@ -13,7 +13,7 @@ enum PairCodeWords {
   )
   static let showCode = String(
     localized: "Show Code",
-    comment: "Settings, Sharing, Setup and the main window's pair page: opens the pairing sheet"
+    comment: "Settings, Sharing, the introduction and the main window's pair page: opens the pairing sheet"
   )
   static let scan = String(
     localized: "Scan this code with Echo on your iPhone or iPad.",

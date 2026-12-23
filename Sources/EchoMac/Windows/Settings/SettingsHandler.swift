@@ -2,8 +2,8 @@ import AppKit
 import EchoHost
 import EchoUI
 
-/// What Setup, Settings, the banner and the main window's sidebar do with the person's choices: the app's, and none of
-/// a window's own.
+/// What Settings, the introduction, the banner and the main window's sidebar do with the person's choices: the app's,
+/// and none of a window's own.
 struct SettingsHandler {
   let echo: EchoController
   let preferences: Preferences

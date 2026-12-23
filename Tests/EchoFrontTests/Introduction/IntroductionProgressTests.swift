@@ -80,7 +80,7 @@ struct IntroductionProgressTests {
     #expect(IntroductionProgress(kept: "find", steps: IntroductionProgress.mac, used: false).step == .welcome)
   }
 
-  @Test("a word kept wins over the old Setup's mark, which alone means it is over")
+  @Test("a word kept wins over Echo having been used before, which alone means it is over")
   func keptBeforeUsed() {
     #expect(IntroductionProgress(kept: "allow", steps: IntroductionProgress.mac, used: true).step == .allow)
     #expect(IntroductionProgress(kept: nil, steps: IntroductionProgress.mac, used: true).standing == .done)

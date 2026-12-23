@@ -28,6 +28,69 @@
       version: "Echo 0.1.0"
     )
 
+    static let screenRecording = PermissionRowState(
+      id: "screen",
+      symbol: "rectangle.dashed.badge.record",
+      title: "Screen & System Audio Recording",
+      detail: "So your other Macs can see this screen.",
+      status: .on("On"),
+      tint: .red
+    )
+
+    /// Screen Recording asked for and off, in any state, for the previews of each.
+    static func permission(_ status: PermissionRowState.Status) -> PermissionRowState {
+      PermissionRowState(
+        id: "screen",
+        symbol: "rectangle.dashed.badge.record",
+        title: "Screen & System Audio Recording",
+        detail: "Off. Turn on Echo in Privacy & Security, then reopen.",
+        hint: "Already on there? Remove Echo with −, then add it again.",
+        isWarning: true,
+        status: status,
+        tint: .red
+      )
+    }
+
+    static let screenRecordingTurnedDown = permission(.reopen("Reopen", allow: "Allow…"))
+
+    static let accessibilityTurnedDown = PermissionRowState(
+      id: "accessibility",
+      symbol: "cursorarrow.click",
+      title: "Accessibility",
+      detail: "Off. Turn on Echo in Privacy & Security.",
+      hint: "Already on there? Remove Echo with −, then add it again.",
+      isWarning: true,
+      status: .allow("Allow…"),
+      tint: .blue
+    )
+
+    static let accessibility = PermissionRowState(
+      id: "accessibility",
+      symbol: "cursorarrow.click",
+      title: "Accessibility",
+      detail: "So they can click and type here, and ⌘Space reaches them.",
+      status: .allow("Allow…"),
+      tint: .blue
+    )
+
+    static let cantListen = WarningRowState(
+      text: "Sharing couldn't start. Quit other copies of Echo.",
+      action: RowAction(title: "Try Again", event: .share(true))
+    )
+
+    static let openAtLoginProblem = WarningRowState(
+      text: "Echo needs to be in Applications for this.",
+      action: RowAction(title: "Show in Finder", event: .showInFinder)
+    )
+
+    /// The share switch in a group whose rows lead with devices, off as sharing couldn't start.
+    static let shareBesideDevices = SwitchRowState(
+      title: "Share this Mac",
+      detail: "You approve each device the first time.",
+      isOn: false,
+      symbol: "laptopcomputer"
+    )
+
     static let settingsSharing = SharingPageState(
       name: "Workshop",
       symbol: "laptopcomputer",

@@ -130,7 +130,7 @@ struct PanelPresenterTests {
     #expect(!ended.isLooking)
     #expect(ended.isEmpty)
     #expect(ended.emptyTitle == MenuWords.noMacsTitle)
-    #expect(ended.openSetup == MenuWords.openSetup)
+    #expect(ended.addMac == MenuWords.addMac)
     let found = panel(macs: [listed("work", at: "work.ts.net", sharing: nil)], looking: true)
     #expect(!found.isLooking)
     #expect(!found.isEmpty)

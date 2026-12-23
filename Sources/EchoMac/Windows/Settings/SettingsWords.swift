@@ -1,7 +1,7 @@
 import EchoFront
 import Foundation
 
-/// Settings' and Setup's words.
+/// Settings' words, some of which the introduction and the banner say too.
 enum SettingsWords {
   static let title = String(localized: "Settings", comment: "The Settings window's title")
   static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver's name for the sidebar")
@@ -247,9 +247,12 @@ enum SettingsWords {
   )
   static let sharingCouldntStart = String(
     localized: "Sharing couldn't start. Quit other copies of Echo.",
-    comment: "Setup and Settings, under the share switch, and the pairing sheet, in one line; Try Again is beside it"
+    comment: "Settings, under the share switch, the introduction and the pairing sheet: one line, Try Again beside it"
   )
-  static let tryAgain = String(localized: "Try Again", comment: "Setup, Settings, pairing sheet: starts it again")
+  static let tryAgain = String(
+    localized: "Try Again",
+    comment: "Settings, the introduction and the pairing sheet: starts sharing again"
+  )
 
   static func more(_ name: String) -> String {
     String(
