@@ -163,6 +163,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
     .onAppear { send(.pageInSight(true)) }
     .onDisappear { send(.pageInSight(false)) }
+    .modifier(AllKeysPresenting(list: keys?.allKeys) { send(.keys($0)) })
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
