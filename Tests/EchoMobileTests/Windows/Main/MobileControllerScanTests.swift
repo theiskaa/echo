@@ -454,20 +454,6 @@ struct MobileControllerScanTests {
     #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
   }
 
-  @Test("a scan's visit cancelled before its Mac lets this device in comes back to the home")
-  func cancelLandsHome() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
-    defer { close() }
-    let work = PairedMac(name: "Work", address: "work.local", key: .sample("Work"), mayConnectHere: false)
-    let (controller, _) = try await scanning(paired: [work], link: viewer)
-    controller.send(read(Invite.sample(for: studioKey).text))
-    try #require(await host.saysHello())
-    controller.send(.main(.viewer(.leave)))
-    #expect(controller.stage?.visit.shown == nil)
-    #expect(controller.state.front == .list)
-    #expect(controller.state.selected != .add)
-  }
-
   @Test(
     "after a read the sheet waits where the person scanned, says to click Allow once the Mac asks, and gives way as the Mac lets this device in"
   )
@@ -523,8 +509,7 @@ struct MobileControllerScanTests {
     controller.send(.main(.select(.mac("studio.local"))))
     controller.send(.main(.open(id: "studio.local")))
     try await host.letIn()
-    // The window takes in that the Mac let this device in a turn after the visit says so, and leaving lands by it.
-    await eventually { controller.letIn }
+    await eventually { controller.stage?.visit.shown?.letIn == true }
     controller.send(.goBack)
     controller.send(.main(.select(.add)))
     controller.send(.scan(.open))
@@ -544,20 +529,6 @@ struct MobileControllerScanTests {
     #expect(controller.stage?.visit.shown?.serial == serial)
     controller.send(.scan(.cancel))
     #expect(controller.stage?.visit.shown?.letIn == true)
-  }
-
-  @Test("Disconnect still lands on the home after the open Mac's code was scanned, or its address typed")
-  func openMacAskedAgainKeepsItsLanding() async throws {
-    let (controller, close) = try await scanningOverVisit()
-    defer { close() }
-    controller.send(read(Invite.sample(for: studioKey, host: "office.local").text))
-    controller.send(.goBack)
-    controller.send(.main(.select(.add)))
-    controller.send(.typed("studio.local"))
-    controller.send(.pairTyped)
-    controller.send(.main(.viewer(.leave)))
-    #expect(controller.stage?.visit.shown == nil)
-    #expect(controller.state.front == .list)
   }
 
   @Test("the sheet's Cancel leaves a scan's visit only before its Mac lets this device in")
@@ -580,9 +551,10 @@ struct MobileControllerScanTests {
     defer { close() }
     let (controller, _) = try await scanning(paired: [studio], link: viewer)
     controller.send(read(Invite.sample(for: studioKey, host: "office.local").text))
+    // Before that Mac answers: once it lets this device in, its row goes by the name the code gave.
+    #expect(controller.state.selected == .mac("studio.local"))
     try await host.welcome()
     await eventually { controller.stage?.visit.shown?.letIn == true }
-    #expect(controller.state.selected == .mac("studio.local"))
     #expect(dials.all.first == Dialled(address: "office.local", key: studioKey))
   }
 

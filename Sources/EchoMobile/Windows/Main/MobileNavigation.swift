@@ -30,8 +30,8 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   private var visited: String?
   // Which was in front as the visit was opened, where leaving it lands until its Mac lets this device in.
   private var began = MobileFront.list
-  /// Whether the visit's Mac has let this device in since it was opened.
-  private(set) var letIn = false
+  // Whether the visit's Mac has let this device in since it was opened.
+  private var letIn = false
 
   /// Creates it as the window opens, before any visit.
   ///

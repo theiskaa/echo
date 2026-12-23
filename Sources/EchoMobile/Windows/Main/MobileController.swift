@@ -33,10 +33,6 @@ final class MobileController {
       }
     }
   }
-  // Whether the visit's Mac has let this device in since it was opened.
-  var letIn: Bool {
-    navigation.letIn
-  }
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
   // Whether the Mac a scene made again left is still to open, as the scene went away while the paired Macs were read:

@@ -53,6 +53,7 @@ struct VisitGuardTests {
     #expect(visit.shown?.serial == 1)
     let drained = visit.pause()
     #expect(visit.shown?.serial == 2)
+    #expect(visit.shown?.opening == 1)
     #expect(visit.drainingVisits == 1)
     await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value

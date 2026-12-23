@@ -104,6 +104,7 @@ struct MobileNavigationTests {
     let sound = window.select(studio, over: visit(), in: macs)
     #expect(sound == .unchanged)
     #expect(window.choice == choice(of: studio, .page))
+    #expect(window.aside == nil)
     #expect(isInSight(window))
   }
 
@@ -112,6 +113,7 @@ struct MobileNavigationTests {
     var window = steppedAside
     window.showVisit(visit(), in: macs)
     #expect(window.choice == choice(of: studio, .page))
+    #expect(window.aside == nil)
     #expect(isInSight(window))
   }
 
@@ -120,6 +122,13 @@ struct MobileNavigationTests {
     var window = MobileNavigation(choice(of: work, .list))
     window.showVisit(visit(), in: [work])
     #expect(window.choice == choice(of: studio, .page))
+  }
+
+  @Test("Show leaves the window as it is once the visit ended")
+  func showLeavesEndedVisit() {
+    var window = steppedAside
+    window.showVisit(visit(.ended(.stopped)), in: macs)
+    #expect(window == steppedAside)
   }
 
   @Test("Back to the list keeps the row chosen, and mutes the sound")
@@ -244,7 +253,7 @@ struct MobileNavigationTests {
     #expect(window.choice.chosen == .add)
   }
 
-  @Test("the page of a Mac forgotten gives way to the visit, or with none to the home, and any other page stays")
+  @Test("a forgotten Mac's page gives way to the visit under way, or with none to the home, and any other page stays")
   func forgottenGivesWay() {
     var (visiting, alone) = (opened(), MobileNavigation(choice(of: work, .page)))
     _ = visiting.select(work, over: visit(), in: macs)
@@ -253,7 +262,7 @@ struct MobileNavigationTests {
     #expect(isInSight(visiting))
     _ = alone.forgot(studio.choiceID, over: nil, in: [work])
     #expect(alone.choice.front == .page)
-    _ = alone.forgot(work.choiceID, over: nil, in: [])
+    _ = alone.forgot(work.choiceID, over: visit(.ended(.stopped)), in: [studio])
     #expect(alone.choice.front == .list)
   }
 

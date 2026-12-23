@@ -223,6 +223,22 @@ struct MobileControllerGlanceTests {
     #expect(preferences.left == nil)
   }
 
+  @Test("leaving the Mac a scene made again opened lands on the home, though its page was kept in front")
+  func leftLandsHome() async throws {
+    MobilePreferences(choices, kind: .iPhone).choice = MobileChoice(
+      chosen: .mac(choiceID: id(studio)),
+      front: .page
+    )
+    let (controller, preferences) = try await made()
+    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: MobileSeams.testDate)
+    controller.enter(.active)
+    await dialled(["Studio.local"])
+    #expect(controller.state.front == .page)
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
   @Test("a scene made again that goes away while the paired Macs are read opens the Mac it left only once it is back")
   func leftWaitsForTheScene() async throws {
     let (controller, preferences) = try await made()
