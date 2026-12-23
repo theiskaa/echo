@@ -49,9 +49,9 @@ struct Sidebar: View {
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
     .forgetQuestion($forgetting) { sendMain(.forget($0)) }
-    // ⌘N chooses Pair… with the question still up, which then goes rather than stand over that page. The Mac chosen
-    // answering at another address changes the choice too, and leaves the question up.
-    .onChange(of: state.selected == .add) { forgetting = nil }
+    // With the question still up another choice can come from the menu bar's panel or ⌘N: it then goes rather than stand
+    // over that page.
+    .onChange(of: state.chosenRow) { forgetting = nil }
   }
 
   // What comes, goes or grows takes what stands under it along on this, as in the panel; a choice shows at once, and
