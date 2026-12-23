@@ -324,6 +324,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       sharing: echo.sharing,
       name: echo.ownName,
       macs: echo.macs,
+      openHere: echo.macs.first { echo.leaves(row: $0.rowID) }?.rowID,
       looks: session.editing?.shown(over: echo.looks) ?? echo.looks,
       preferences: handler.preferences.values,
       recording: handler.shortcut.isRecording,

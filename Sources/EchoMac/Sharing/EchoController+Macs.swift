@@ -130,6 +130,14 @@ extension EchoController {
     return viewer?.visit.shown?.visits(listed) == true
   }
 
+  /// Whether a visit to the paired Mac on `row` is under way, which stopping to open it ends.
+  ///
+  /// - Parameter id: Its row.
+  /// - Returns: Whether it is.
+  func leaves(row id: String) -> Bool {
+    visits(row: id) && viewer?.visit.shown?.ended == false
+  }
+
   // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for
   // its displays, also as kept at its address before it was paired: a Mac keeps nothing else for another.
   private func forgetLook(of mac: PairedMac) {

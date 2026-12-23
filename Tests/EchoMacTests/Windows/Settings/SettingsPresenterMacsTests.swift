@@ -30,8 +30,8 @@ struct SettingsPresenterMacsTests {
     )
   }
 
-  private func page(_ macs: [PairedMac], looks: MacLooks = MacLooks()) -> MacsPageState {
-    SettingsPresenter.macsPage(macs: macs, looks: looks)
+  private func page(_ macs: [PairedMac], openHere: String? = nil, looks: MacLooks = MacLooks()) -> MacsPageState {
+    SettingsPresenter.macsPage(macs: macs, openHere: openHere, looks: looks)
   }
 
   @Test("each paired Mac has one card, saying what it may do on this Mac and whether this Mac opens it")
@@ -59,6 +59,19 @@ struct SettingsPresenterMacsTests {
     #expect(both.map(\.title) == [SettingsWords.dontLetOpen, SettingsWords.stopOpening])
     #expect(both.map(\.detail) == [SettingsWords.dontLetOpenDetail, SettingsWords.stopOpeningDetail("Office")])
     #expect(both.map(\.confirm) == [SettingsWords.dontLetIt, SettingsWords.stopOpeningIt])
+  }
+
+  @Test("no longer opening the Mac that is open here says it is left first, and no other card's question does")
+  func forgetsOpen() {
+    let cards = page([office, studio, attic], openHere: office.rowID).macs
+    let details = cards.map { $0.forgets.map(\.detail) }
+    let left = MainWords.leavesFirst("Office", then: SettingsWords.stopOpeningDetail("Office"))
+    #expect(
+      details == [
+        [SettingsWords.dontLetOpenDetail, left], [SettingsWords.dontLetOpenDetail],
+        [SettingsWords.stopOpeningDetail("Attic")],
+      ]
+    )
   }
 
   @Test("a card, its menu's questions and its switches use the name and icon chosen for its Mac")

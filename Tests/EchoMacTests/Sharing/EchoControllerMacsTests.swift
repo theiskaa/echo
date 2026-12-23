@@ -5,6 +5,7 @@ import EchoTestSupport
 import Foundation
 import Testing
 
+@testable import EchoFront
 @testable import EchoMac
 
 /// What a read of the paired list and a Forget change in the names and icons the person chose, on a Mac.
@@ -71,6 +72,18 @@ struct EchoControllerMacsTests {
     echo.send(.forgetOpened(id: opened.rowID))
     await eventually { echo.macs.isEmpty }
     #expect(preferences.zooms == ["studio.local": ["1": kept]])
+  }
+
+  @Test("no longer opening a Mac ends the visit to it while that is under way, not one that ended nor another Mac's")
+  func leaves() async throws {
+    let studio = PairedMac(name: "studio", address: "studio.local", key: .sample("studio"), mayConnectHere: false)
+    let echo = try await keyed([work, studio], Preferences(choices))
+    #expect(!echo.leaves(row: work.rowID))
+    echo.viewer?.visit.shown = .office(address: "work.local", choiceID: work.choiceID)
+    #expect(echo.leaves(row: work.rowID))
+    #expect(!echo.leaves(row: studio.rowID))
+    echo.viewer?.visit.shown = .office(ended: true, address: "work.local", choiceID: work.choiceID)
+    #expect(!echo.leaves(row: work.rowID))
   }
 
   @Test("the menu bar panel lists five Macs at most and counts the rest, and the main window lists them all")

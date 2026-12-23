@@ -55,7 +55,7 @@ enum SettingsPresenter {
     case .sharing:
       .sharing(sharingPage(facts, editing: editing))
     case .macs:
-      .macs(macsPage(macs: facts.macs, looks: facts.looks))
+      .macs(macsPage(macs: facts.macs, openHere: facts.openHere, looks: facts.looks))
     case .picture:
       .picture(picturePage(facts.preferences))
     case .keyboard:

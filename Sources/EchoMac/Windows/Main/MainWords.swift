@@ -105,7 +105,10 @@ enum MainWords {
   static func leavesFirst(_ open: String, then detail: String) -> String {
     String(
       localized: "You leave \(open) first. \(detail)",
-      comment: "Main window: under Forget's question for the Mac open here; its name, then what forgetting does"
+      comment: """
+        Main window, and Settings › Macs: under the question of Forget…, or of Stop Opening It from Here…, for the Mac \
+        open here; its name, then what that does
+        """
     )
   }
 
