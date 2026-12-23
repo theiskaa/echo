@@ -36,6 +36,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var paletteRisen = false
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
+  // Whether the strip held lines kept apart or a note then; nil while none shows.
+  @State private var stripNotes: Bool?
   // Whether the files card's place on the picture is at its top, as the stats leave it too little room at the foot.
   @State private var filesAtTop = false
   // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
@@ -271,6 +273,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .overlay(alignment: .bottom) {
       loneStrip
     }
+    // The strip of typed text takes its room as it fades in and gives it back as it fades out, on the change's own
+    // curve where it comes with one, as Echo's keyboard's.
+    .transaction(value: state.strip == nil) { change in
+      change.animation = change.animation ?? stripMotion
+    }
     .padding(cardInsets)
     .ignoresSafeArea(edges: stand == nil ? [.horizontal, .bottom] : .all)
   }
@@ -505,16 +512,27 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     return KeyRowFit.layout(width: wholeRoom.width, key: scaledKey, cards: cards, stacks: stacks)
   }
 
-  // The strip of typed text while it shows, measured for the picture's room.
+  // The strip of typed text while it shows, measured for the picture's room, which opens as lines kept apart or a note
+  // fade in over the field and closes as they fade out. A line more in the field takes its room at once, so the words
+  // typed stay where they are.
   private var strip: (some View)? {
     state.strip.map { strip in
       TypingStrip(state: strip) { send(.strip($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
-          stripHeight = height
+          withAnimation(stripNotes == strip.showsNotes ? nil : stripMotion) {
+            stripHeight = height
+          }
+          stripNotes = strip.showsNotes
         }
+        .onDisappear { stripNotes = nil }
     }
+  }
+
+  // The curve the strip's room opens and closes on, as long as its fade.
+  private var stripMotion: Animation? {
+    reduceMotion ? nil : Motion.strong(Motion.crossFade)
   }
 
   // The strip of typed text with no keys row to stand on, as with Never or a hardware keyboard: in the row's empty
