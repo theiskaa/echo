@@ -429,8 +429,10 @@ struct VisitState {
   }
 
   /// Shows the stats, or hides them.
-  mutating func toggleStats() {
-    showsStats.toggle()
+  ///
+  /// - Parameter shown: Whether they show.
+  mutating func showStats(_ shown: Bool) {
+    showsStats = shown
   }
 
   /// The window can be seen, or no longer.

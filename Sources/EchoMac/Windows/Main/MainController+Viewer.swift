@@ -18,6 +18,10 @@ extension MainController {
     case .menu:
       fromMenu(event)
     }
+    // Stats, shown or hidden here, is Show stats in Settings too.
+    if event == .toggleStats, let shown = visit?.chrome.showsStats {
+      preferences.showStats = shown
+    }
   }
 
   // The menu's Take Control, Stats and scale act on the visit directly; anything else is sent to it.

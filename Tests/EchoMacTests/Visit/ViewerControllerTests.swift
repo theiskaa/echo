@@ -50,6 +50,16 @@ final class ViewerControllerTests {
     await eventually { controller.visit.shown?.chrome.controlNote.keys == keys }
   }
 
+  @Test("Show stats, turned on in Settings, shows them on the Mac that is open at once", .timeLimit(.minutes(1)))
+  func followsShowStats() async {
+    let preferences = Preferences(choices)
+    let controller = unreachable(preferences)
+    controller.visit.connect(to: "work", called: "work", expecting: nil)
+    #expect(controller.visit.shown?.chrome.showsStats == false)
+    preferences.showStats = true
+    await untilObserved { controller.visit.shown?.chrome.showsStats == true }
+  }
+
   @Test(
     "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
     .enabled(if: Frame.pictureDecodes),

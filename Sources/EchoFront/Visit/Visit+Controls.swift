@@ -280,8 +280,15 @@ extension Visit {
 
   /// Shows or hides the stats.
   package func toggleStats() {
-    state.toggleStats()
-    session?.showStats(state.showsStats)
+    showStats(!state.showsStats)
+  }
+
+  /// Shows the stats or hides them, as a front end with a setting for them says while the visit is open.
+  ///
+  /// - Parameter shown: Whether they show.
+  package func showStats(_ shown: Bool) {
+    state.showStats(shown)
+    session?.showStats(shown)
     redraw()
   }
 

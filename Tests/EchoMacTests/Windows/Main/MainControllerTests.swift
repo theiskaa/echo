@@ -169,6 +169,18 @@ struct MainControllerTests {
     #expect(main.visit == nil)
   }
 
+  @Test("Stats, shown from the window or hidden from the menu, leaves Settings' Show stats saying the same")
+  func statsAreTheSetting() async throws {
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let main = try await opening(work) { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) }
+    main.send(.viewer(.toggleStats))
+    #expect(main.visit?.chrome.showsStats == true)
+    #expect(main.preferences.showStats)
+    main.handle(.toggleStats, from: .menu)
+    #expect(main.visit?.chrome.showsStats == false)
+    #expect(!main.preferences.showStats)
+  }
+
   // The window with `mac` paired and just opened, dialled as `dial` does.
   private func opening(_ mac: PairedMac, dial: @escaping ViewerSession.Dial) async throws -> MainController {
     let identity = Identity.sample("home")

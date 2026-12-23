@@ -52,7 +52,8 @@ final class Preferences {
     didSet { defaults.set(newMacsControl, forKey: Key.newMacsControl) }
   }
 
-  /// Whether a visit opens with the stats showing.
+  /// Whether the stats show over the other Mac's picture: Show stats in Settings and Stats on the window are this one
+  /// choice.
   var showStats: Bool {
     didSet { defaults.set(showStats, forKey: Key.showStats) }
   }
