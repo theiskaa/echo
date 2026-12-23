@@ -225,6 +225,15 @@ extension TypingBufferTests {
     #expect(buffer.insert("\n") == [.typed("\n")])
   }
 
+  @Test("words typed before a dictation stay on the Mac however iOS changes them, and the keyboard fixes them no more")
+  func typedBefore() {
+    var buffer = dictated(" world", after: "Helo")
+    #expect(buffer.replace(0..<10, with: "Hello world").isEmpty)
+    buffer.dictates = false
+    _ = buffer.settleDictated()
+    #expect(buffer.text == " world")
+  }
+
   @Test("a held Delete that takes a dictated word at once deletes one character a call, and no more after it")
   func heldDelete() {
     var buffer = dictated("Hello world")
@@ -247,21 +256,12 @@ extension TypingBufferTests {
     var buffer = dictated("Hello")
     let changed = buffer.forgetTail()
     #expect(!changed)
-    #expect(buffer.replace(0..<5, with: "Hallo world") == [.fix(deletes: 0, text: " world")])
+    #expect(buffer.replace(0..<5, with: "Hallo world") == [.fix(deletes: 0, text: "world")])
     #expect(buffer.text == "Hallo world")
     buffer.dictates = false
     #expect(buffer.settleDictated().isEmpty)
-    #expect(buffer.text == " world")
+    #expect(buffer.text == "world")
     #expect(buffer.changedItself)
-  }
-
-  @Test("where the Mac's caret may have moved, the last words once the dictation is over never go again")
-  func lastWordsAfterMove() {
-    var buffer = dictated("Hello word")
-    _ = buffer.forgetTail()
-    buffer.dictates = false
-    #expect(buffer.replace(0..<10, with: "").isEmpty)
-    #expect(buffer.insert("Hello world. Bye") == [.fix(deletes: 0, text: " Bye")])
   }
 
   @Test("a second dictation changes nothing the first typed")

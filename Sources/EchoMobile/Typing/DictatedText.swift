@@ -4,12 +4,16 @@ import EchoFront
 /// again and again, and at the end takes that back and types the final words. The Mac gets only what differs: what is
 /// added goes at once, and a change waits for the rest of it, then goes as one fix. What was typed before the dictation
 /// never changes on the Mac, nor what went before its caret may have moved: from then on only what is said next goes.
-/// Pure.
+/// At another place, as after a click, nothing said before it goes however iOS ends it, and the next word has no space
+/// before it. Pure.
 nonisolated struct DictatedText: Equatable {
   /// How long a change waits for the rest of it: iOS types a sentence's final words up to 5 ms after it takes the guess
   /// back, and changes a guess again 17 to 50 ms after the last change, as measured on iOS 26.5 and 27.0 in the iPhone
   /// simulator with made-up results.
   static let settling = Duration.milliseconds(100)
+  /// How long a dictation's last words may still come once the keyboard is the person's again. A starting value, not
+  /// measured on a device.
+  static let phrase = Duration.seconds(1)
 
   // How the keyboard's text starts, of which nothing changes on the Mac.
   private var kept: String
@@ -18,8 +22,14 @@ nonisolated struct DictatedText: Equatable {
   /// The rest of the keyboard's text, from the first character on that can't go as text, as a line break in a guess:
   /// none of it went.
   private(set) var refused = ""
+  // Whether iOS took words back, so what it types next are its final ones for them.
+  private var tookBack = false
   // Whether what is kept is no longer known to be there before the Mac's caret.
   private var moved = false
+  // Whether the Mac's caret is at another place than what is kept.
+  private var elsewhere = false
+  // Whether what is kept is all of the place before, so what iOS still adds to its last word is too.
+  private var grows = false
   // Whether text that hadn't gone waited as the Mac's caret may have moved: it presses no key where that is now.
   private var stays = false
 
@@ -38,14 +48,45 @@ nonisolated struct DictatedText: Equatable {
     moved ? onMac : kept + onMac
   }
 
-  /// Whether some of what the Mac has is no longer in the keyboard's `text`, so a fix is to go once it is whole.
+  /// Whether something waits for iOS to go on with the keyboard's `text`: the final words for some it took back, or a
+  /// fix of what the Mac has that is no longer in it.
   func owes(_ text: String) -> Bool {
-    !onMac.isEmpty && !text.hasPrefix(kept + onMac)
+    tookBack || !onMac.isEmpty && !text.hasPrefix(kept + onMac)
   }
 
-  /// Whether iOS took back or changed some of what is kept, so what it types next may be that again.
-  func changes(_ text: String) -> Bool {
-    !text.hasPrefix(kept)
+  /// iOS typed `words` at the end, or the person a key by hand. A line break or tab among them is pressed, as iOS types
+  /// final words so and never a changed guess. At another place, what is typed after all that was said before it begins
+  /// there, and iOS's final words for some of that, which it took back, were said before it too.
+  ///
+  /// - Parameters:
+  ///   - words: What was typed.
+  ///   - text: The keyboard's text before it.
+  /// - Returns: What goes to the Mac.
+  mutating func type(_ words: String, after text: String) -> [TypingBuffer.Sent] {
+    let now = text + words
+    // iOS may type a space by itself before the final words.
+    let final = tookBack && words != " "
+    tookBack = tookBack && !final
+    let begins = text.hasPrefix(kept)
+    if elsewhere, onMac.isEmpty, !stays, begins || final {
+      kept = begins ? text : now
+      grows = false
+    }
+    if words.contains(where: { CommittedText.key($0) != nil }) {
+      return press(now)
+    }
+    return owes(now) ? [] : settle(now)
+  }
+
+  /// iOS put other words in place of some of the keyboard's, or took some back.
+  ///
+  /// - Parameters:
+  ///   - text: The keyboard's text now.
+  ///   - takesBack: Whether nothing is in their place.
+  /// - Returns: What goes to the Mac.
+  mutating func change(to text: String, takesBack: Bool) -> [TypingBuffer.Sent] {
+    tookBack = takesBack
+    return owes(text) ? [] : settle(text)
   }
 
   /// The Mac gets what differs from the keyboard's text: the Deletes that take all from the first character that does
@@ -54,7 +95,8 @@ nonisolated struct DictatedText: Equatable {
   /// - Parameter text: The keyboard's text.
   /// - Returns: What goes to the Mac.
   mutating func settle(_ text: String) -> [TypingBuffer.Sent] {
-    let start = known(in: text)
+    tookBack = false
+    let start = start(in: text)
     let rest = text.dropFirst(start)
     moved = moved || !text.hasPrefix(kept)
     // A guess taken back says nothing of what is kept, which the final words are still to be told from.
@@ -69,43 +111,63 @@ nonisolated struct DictatedText: Equatable {
       .prefix { TextSending.problem(String($0)) == nil }
     onMac = String(rest.prefix(same) + added)
     refused = String(rest.dropFirst(onMac.count))
+    grows = grows && onMac.isEmpty
     return deletes == 0 && added.isEmpty ? [] : [.fix(deletes: deletes, text: String(added))]
   }
 
-  /// iOS typed the end of the keyboard's `text`, as it types final words and never a changed guess, or the dictation is
-  /// over: a line break or tab said there is pressed, in its place among the words, and nothing before it changes any
-  /// more, as the Mac's line or field is a new one. Where iOS took it back and types it again it is the same press.
+  /// What was said is final, or the dictation over: the Mac gets all it is owed, a line break or tab pressed in its
+  /// place among the words, and nothing before that changes any more, as the Mac's line or field is a new one. Where
+  /// iOS takes it back and types it again it is the same press.
   ///
   /// - Parameter text: The keyboard's text.
   /// - Returns: What goes to the Mac.
-  mutating func type(_ text: String) -> [TypingBuffer.Sent] {
+  mutating func press(_ text: String) -> [TypingBuffer.Sent] {
     var sent = settle(text)
     while !stays, let key = refused.first, CommittedText.key(key) != nil {
-      kept += onMac + String(key)
-      onMac = ""
-      moved = true
+      freeze()
+      kept.append(key)
       sent += [.typed(key)] + settle(text)
     }
     return sent
   }
 
   /// The Mac's caret may have moved: nothing that went changes any more.
-  mutating func keep() {
+  ///
+  /// - Parameter elsewhere: Whether what is said next goes to another place, as after a click; not over a pause.
+  mutating func keep(elsewhere: Bool) {
+    freeze()
+    if elsewhere {
+      self.elsewhere = true
+      grows = true
+    }
+    stays = stays || !refused.isEmpty
+  }
+
+  // Nothing that went changes any more.
+  private mutating func freeze() {
+    elsewhere = elsewhere && onMac.isEmpty
     kept += onMac
     onMac = ""
     moved = true
-    stays = stays || !refused.isEmpty
+  }
+
+  // Where what is said next begins in `text`: at another place, after the spaces that part it from what is kept.
+  private func start(in text: String) -> Int {
+    let known = known(in: text)
+    let spaces = text.dropFirst(known)
+      .prefix { $0 == " " }
+    return elsewhere ? known + spaces.count : known
   }
 
   // How much of `text` says what is kept, however iOS changed it since: of its starts up to where a word begins, the
   // one that differs least, and the longest of several, so nothing that went goes again and no part of a word goes.
   private func known(in text: String) -> Int {
-    guard !text.hasPrefix(kept) else {
-      return kept.count
-    }
     let same = zip(kept, text)
       .prefix { $0 == $1 }
       .count
+    guard same < kept.count || grows && kept.last?.isWhitespace == false else {
+      return same
+    }
     let now = Array(text.dropFirst(same))
     // What another character changed into each costs: a line break is never one changed, but one more.
     let changed = now.map { CommittedText.key($0) == nil ? 1 : 2 }
@@ -120,14 +182,15 @@ nonisolated struct DictatedText: Equatable {
         differs[index + 1] = min(replaced, differs[index] + 1, corner + 1)
       }
     }
-    let ends = now.indices.filter { Self.beginsWord(now[$0]) } + [now.count]
+    let ends = now.indices.filter { Self.beginsWord(at: $0, in: now) } + [now.count]
     let least = ends.map { differs[$0] }
       .min()
     return same + (ends.last { differs[$0] == least } ?? now.count)
   }
 
-  // Whether a new word may begin there: at a space, or at an ideograph, which is written with none before it.
-  private static func beginsWord(_ character: Character) -> Bool {
-    character.isWhitespace || character.unicodeScalars.contains { $0.properties.isIdeographic }
+  // Whether a new word may begin there: at a space, after a line break, or at an ideograph, which needs neither.
+  private static func beginsWord(at index: Int, in text: [Character]) -> Bool {
+    text[index].isWhitespace || index > 0 && text[index - 1].isNewline
+      || text[index].unicodeScalars.contains { $0.properties.isIdeographic }
   }
 }

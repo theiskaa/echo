@@ -54,7 +54,7 @@ extension StageInput {
         }
         break
       }
-      forgetTail()
+      forgetTail(elsewhere: !key.isModifier)
       // A key straight to the Mac may move its focus from where waiting text was typed for, as a keyboard's does.
       if !key.isModifier {
         typedMayMove()

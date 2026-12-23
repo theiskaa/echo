@@ -203,8 +203,11 @@ final class StageInput {
   /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
   /// until that dictation ends.
   @ObservationIgnored var dropsDictation = false
-  /// Waits for the rest of a change iOS makes to dictated words, or for the dictation's last; nil with none to come.
+  /// Waits for iOS to go on with dictated words that are not final (``DictatedText/settling``); nil with none.
   @ObservationIgnored var dictationSettles: Task<Void, Never>?
+  /// Waits for a dictation's last words once the keyboard is the person's again; nil while iOS listens, and with none
+  /// to come.
+  @ObservationIgnored var dictationEnds: Task<Void, Never>?
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
@@ -336,6 +339,7 @@ final class StageInput {
 
   isolated deinit {
     dictationSettles?.cancel()
+    dictationEnds?.cancel()
   }
 
   /// Follows the input for `owner`, in place of what was following it for that object before.
@@ -382,10 +386,10 @@ final class StageInput {
     if controlReturns, let written = WrittenPress(press, shortcut: choice().shortcut) {
       return typeOverPause(written, by: press.usage)
     }
-    forgetTail()
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
     let code = HIDKeyCodes.code(press.usage)
     let isKey = code.map { !KeyCode.isModifier($0) } ?? false
+    forgetTail(elsewhere: isKey)
     if isKey {
       typedMayMove()
     }
@@ -589,7 +593,7 @@ final class StageInput {
     if !controlReturns {
       typingEnds()
     }
-    forgetTail()
+    forgetTail(elsewhere: !controlReturns)
     pointer.letGo()
     forgetPad()
     practice.letGo()

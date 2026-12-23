@@ -46,6 +46,19 @@ struct StageInputDictationTests {
     await settles.value
   }
 
+  // The microphone is off, and no more words come for as long as the last ones may.
+  private func over(_ input: StageInput) async throws {
+    let ends = try #require(input.dictationEnds)
+    await clock.until(asleep: DictatedText.phrase)
+    clock.advance(by: DictatedText.phrase)
+    await ends.value
+  }
+
+  // The Mac says what its focus is on, newly placed with each `turn`.
+  private func focus(on field: Focus.Field, turn: UInt8, in input: StageInput) {
+    input.fieldHeard(Focus(window: nil, caret: nil, field: field, turn: turn))
+  }
+
   @Test("a sentence's final words go as one fix once no more of them comes, with nothing in the strip")
   func finalWords() async throws {
     let (input, sent) = dictating("It costs two")
@@ -83,24 +96,62 @@ struct StageInputDictationTests {
     #expect(input.buffer.text.isEmpty)
   }
 
-  @Test("once the Mac's focus moved, a change to what went there is left out, and the words after it go")
+  @Test("once the Mac's focus moved, a change to what went before is left out, and the next word begins there")
   func focusMoved() async throws {
     let (input, sent) = dictating("Hello word")
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    focus(on: .text, turn: 1, in: input)
     change("Hello word", to: "Hello world", in: input)
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    focus(on: .text, turn: 2, in: input)
     try await rest(input)
     #expect(try sent.all == [text("Hello word")])
-    change("Hello world", to: "Hello, world. Bye", in: input)
-    #expect(try sent.all == [text("Hello word"), text(" Bye")])
+    input.typeReplacing(0..<11, with: "Hello, world bye")
+    #expect(try sent.all == [text("Hello word"), text("bye")])
   }
 
-  @Test("what was dictated before a new session is left as it is, and the words after it go")
+  @Test("what was dictated before a new session is left as it is, and the next sentence goes")
   func newSession() throws {
     let (input, sent) = dictating("Hello word")
     input.focusStartsOver()
-    change("Hello word", to: "Hello world. Bye", in: input)
-    #expect(try sent.all == [text("Hello word"), text(" Bye")])
+    change("Hello word", to: "Hello world.", in: input)
+    input.type(" Bye")
+    #expect(try sent.all == [text("Hello word"), text("Bye")])
+  }
+
+  @Test("nothing iOS adds to a sentence goes after a key of the row, which a modifier isn't")
+  func keyInSentence() throws {
+    let (input, sent) = dictating("See you to")
+    input.tapRow(.shift)
+    input.typeReplacing(0..<10, with: "See you tom")
+    #expect(try sent.all.contains(text("m")))
+    input.tapRow(.tab)
+    let before = sent.all.count
+    change("See you tom", to: "See you tomorrow.", in: input)
+    #expect(sent.all.count == before)
+  }
+
+  @Test(
+    "last words that come once the microphone is off never go where the Mac's focus moved since, for a password too",
+    arguments: [Focus.Field.text, .secret]
+  )
+  func lastWordsLate(field: Focus.Field) async throws {
+    let (input, sent) = dictating("Hello word")
+    focus(on: .text, turn: 1, in: input)
+    input.dictating(false)
+    focus(on: field, turn: 2, in: input)
+    change("Hello word", to: "Hello world.", in: input)
+    try await over(input)
+    #expect(try sent.all == [text("Hello word")])
+    #expect(input.buffer.text.isEmpty)
+  }
+
+  @Test("a key typed by hand as the microphone goes off goes at once, even for a password, and ends the dictation")
+  func keyAfterMicrophone() throws {
+    let (input, sent) = dictating("Hello")
+    input.dictating(false)
+    input.secret = true
+    input.type("a")
+    #expect(try sent.all == [text("Hello"), text("a")])
+    #expect(!input.hold.dictating)
   }
 
   @Test("words dictated on over a paused picture go once it is back as iOS last gave them, leaving what went before")
@@ -112,6 +163,21 @@ struct StageInputDictationTests {
     let before = sent.all.count
     input.draw(.studio(.controlling))
     #expect(try sent.all.dropFirst(before) == [text(" they are")])
+  }
+
+  @Test("what is said over a pause the Mac's focus moves in is kept apart as one text, and none of it goes after")
+  func focusMovedOverPause() throws {
+    let (input, sent) = dictating("Send it to")
+    focus(on: .text, turn: 1, in: input)
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    input.typeReplacing(0..<10, with: "Send it to Anna")
+    focus(on: .text, turn: 2, in: input)
+    input.typeReplacing(0..<15, with: "Send it to Anna now")
+    let before = sent.all.count
+    input.draw(.studio(.controlling))
+    #expect(input.typed.attempts.map(\.text) == ["Send it to Anna now"])
+    change("Send it to Anna now", to: "Send it to Anna now, please.", in: input)
+    #expect(sent.all.count == before)
   }
 
   @Test("words kept apart after a pause, as dots where the field has no name, never go as iOS changes them")
@@ -155,13 +221,13 @@ struct StageInputDictationTests {
   @Test("a line break heard before the Mac's focus moved is never pressed after it, and all from it on is kept apart")
   func lineBreakBeforeMove() async throws {
     let (input, sent) = dictating("Dear Anna,")
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    focus(on: .text, turn: 1, in: input)
     input.typeReplacing(0..<10, with: "Dear Anna,\nhow are")
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    focus(on: .text, turn: 2, in: input)
     change("Dear Anna,\nhow are", to: "Dear Anna,\nHow are you?", in: input)
     #expect(input.typed.attempts.isEmpty)
     input.dictating(false)
-    try await rest(input)
+    try await over(input)
     #expect(try sent.all == [text("Dear Anna,")])
     #expect(input.typed.attempts == [.init(text: "\nHow are you?", returned: false, reason: .refused)])
     #expect(!input.typed.drafts)

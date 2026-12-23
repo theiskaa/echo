@@ -633,7 +633,7 @@ final class StagePane {
     guard input.followsFields else {
       return
     }
-    let busy = input.typed.drafts || input.hold.dictating
+    let busy = input.typed.drafts || input.listens
     switch input.fieldKeyboard.due(at: input.elapsed(), up: input.typing, busy: busy) {
     case .show:
       // The picture shows the whole display, so the caret's share of the display is its share of the picture.

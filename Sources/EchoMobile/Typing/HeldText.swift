@@ -83,7 +83,7 @@ nonisolated struct HeldText {
 
   /// Whether the picture is paused.
   private(set) var paused = false
-  /// Whether the person dictates.
+  /// Whether the person dictates, or the last words of what they said may still come.
   var dictating = false
   /// Whether the person writes a line here, in Line, which waits until Insert.
   var line = false
