@@ -556,7 +556,8 @@ struct PictureLeftOutTests {
     // The first filter lands last.
     hide?.open()
     await eventually { streams.filters.contains([7]) }
-    try #require(streams.stops == [1])
+    // The stream is let go once its update is over.
+    await eventually { streams.stops == [1] }
     #expect(await restarts.next() != nil)
     _ = try await picture.start(for: viewport)
     let opened = streams.asked.compactMap { event in
@@ -567,21 +568,11 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  // The waits of each filter, and of each stop of a stream retired, in whatever order they come.
-  private func deadlines() -> [FakeStreams.Gate] {
-    streams.asked.compactMap { event in
-      if case .waiting(.sleep, Picture.answerLasts, let gate) = event { gate } else { nil }
-    }
-  }
-
+  // The deadlines that end are of every filter up to this one, and of each stop of a stream retired before it.
   private func expireFilter(_ round: Int) async -> [FakeStreams.Gate] {
     hidden.hide(round)
     let held = [await streams.waiting(.hide)].compactMap(\.self)
-    // Each deadline is logged before it is told, so one still missing is yet to be told.
-    while deadlines().count < 2 * round - 1 {
-      _ = await streams.sleeping(Picture.answerLasts)
-    }
-    for deadline in deadlines() {
+    for deadline in await streams.sleeps(2 * round - 1, of: Picture.answerLasts) {
       deadline.open()
     }
     return held
@@ -629,8 +620,7 @@ struct PictureLeftOutTests {
     resize?.open()
     hides += [await streams.waiting(.hide)].compactMap(\.self)
     // Those of the streams retired before, of the resize, and of this filter.
-    await eventually { deadlines().count >= 2 * Picture.unansweredFilters }
-    for deadline in deadlines() {
+    for deadline in await streams.sleeps(2 * Picture.unansweredFilters, of: Picture.answerLasts) {
       deadline.open()
     }
     let streamsBefore = streams.streams
@@ -650,8 +640,8 @@ struct PictureLeftOutTests {
     var hides = try await expireUntilLastFilter(ends.restarts)
     hidden.hide(Picture.unansweredFilters)
     hides += [await streams.waiting(.hide)].compactMap(\.self)
-    await eventually { deadlines().count == 2 * Picture.unansweredFilters - 1 }
-    let filterDeadline = deadlines().last
+    // Those of the streams retired before, which are over, and of this filter.
+    let untilFilter = await streams.sleeps(2 * Picture.unansweredFilters - 1, of: Picture.answerLasts)
     streams.hold(.resize)
     async let resized = Result { () async throws(HostError) in
       try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
@@ -659,13 +649,12 @@ struct PictureLeftOutTests {
     let resize = await streams.waiting(.resize)
     let stopsBefore = streams.stops.count
     // The filter's time is up while the resize still waits.
-    filterDeadline?.open()
+    for deadline in untilFilter {
+      deadline.open()
+    }
     await eventually { streams.stops.count > stopsBefore }
     let streamsBefore = streams.streams
     resize?.open()
-    for deadline in deadlines() {
-      deadline.open()
-    }
     #expect(await resized == .failure(.captureFailed))
     #expect(streams.streams == streamsBefore)
     for hide in hides {
