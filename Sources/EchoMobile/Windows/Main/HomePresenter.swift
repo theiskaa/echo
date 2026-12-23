@@ -104,7 +104,7 @@ enum HomePresenter {
   // scan, and where it can't saying why over the other ways. With its words, on the home with no Mac, it says which of
   // the two it is; its symbol, scanning's, shows with them only where it scans.
   private static func add(camera: CameraAccess?, labelled: Bool, isPrimary: Bool) -> HomeAction {
-    let scans = scans(camera)
+    let scans = camera?.canScan == true
     guard labelled else {
       return HomeAction(title: MacWords.addMacTitle, symbol: "qrcode.viewfinder", event: .scan(.open))
     }
@@ -123,16 +123,11 @@ enum HomePresenter {
     return mac
   }
 
-  // Whether the device can scan a Mac's code: it has a camera Echo may use, or may ask for.
-  private static func scans(_ camera: CameraAccess?) -> Bool {
-    camera == .notAsked || camera == .allowed
-  }
-
   // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
   // the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why the
   // camera can't where it has one, with Open Settings where the person said no and can say yes there.
   private static func empty(here: Here, camera: CameraAccess?, found: Bool) -> HomeEmptyState {
-    let canScan = scans(camera)
+    let canScan = camera?.canScan == true
     return HomeEmptyState(
       title: MacWords.addFirstMac,
       detail: HomeWords.firstMacDetail(here),

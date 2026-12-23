@@ -31,6 +31,21 @@ struct MobileMainStateTests {
     #expect(!home.listInSight(oneColumn: false))
   }
 
+  @Test("the list is never in sight under the introduction, nor before the paired Macs are read")
+  func listCovered() throws {
+    let home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
+    var introduced = home
+    introduced.introduction = MobileIntroductionState(
+      frame: IntroductionFrameState(step: .welcome, mark: .welcome, title: "Welcome", line: "")
+    )
+    var reading = home
+    reading.stage = .ground
+    for oneColumn in [true, false] {
+      #expect(!introduced.listInSight(oneColumn: oneColumn))
+      #expect(!reading.listInSight(oneColumn: oneColumn))
+    }
+  }
+
   @Test("a sample's card holds a still while its visit shows a picture, and the icon alone under a message")
   func sampleCardPicture() throws {
     let open = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)

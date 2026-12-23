@@ -13,6 +13,6 @@ public enum MobileStageState: Equatable, Sendable {
   /// The Mac's picture.
   case picture
   /// Nothing on the page's ground, while the Macs this device knows are read as the window opens, so no page shows
-  /// before the one chosen.
+  /// before the one chosen, and under the introduction.
   case ground
 }

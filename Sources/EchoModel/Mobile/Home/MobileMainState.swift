@@ -1,7 +1,7 @@
 /// Everything the window draws on iOS: the home with its Macs, the row chosen there, the page beside them under a
 /// visit's bar, the shape of a visit's picture and what is over it, the keys row at its foot, which of the two is in
-/// front while the window is one column wide, whether the list shows while it has room for both, and Settings over
-/// them.
+/// front while the window is one column wide, whether the list shows while it has room for both, Settings over them,
+/// and the introduction over the whole window until it is over.
 public struct MobileMainState: Equatable, Sendable {
   /// The home: the list of Macs, with its title and its bar's buttons.
   public var home: HomeState
@@ -39,6 +39,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var scan: ScanSheetState?
   /// The command palette, while open.
   public var palette: PaletteState?
+  /// The introduction's page, over the whole window; nil once it is over.
+  public var introduction: MobileIntroductionState?
 
   /// Creates the state.
   public init(
@@ -57,7 +59,8 @@ public struct MobileMainState: Equatable, Sendable {
     gestures: GestureListState? = nil,
     savingCard: SavingCardState? = nil,
     scan: ScanSheetState? = nil,
-    palette: PaletteState? = nil
+    palette: PaletteState? = nil,
+    introduction: MobileIntroductionState? = nil
   ) {
     self.home = home
     self.selected = selected
@@ -75,5 +78,6 @@ public struct MobileMainState: Equatable, Sendable {
     self.savingCard = savingCard
     self.scan = scan
     self.palette = palette
+    self.introduction = introduction
   }
 }
