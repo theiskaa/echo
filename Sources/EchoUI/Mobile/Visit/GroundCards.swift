@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The cards on the page's ground round a picture under the bar (``GroundCardPlace``): the tip about the keys, right
-/// under the keys row and as wide where the ground has the room, and the files card under it. The files card keeps the
-/// place it came at until it goes, so as the tip above it is put away nothing comes under the finger that did it.
+/// under the keys row and as wide where the ground has the room, and the files card under it, which keeps the place it
+/// came at until it goes (``KeptNote``).
 struct GroundCards: View {
   let place: GroundCardPlace
   /// The tip while the ground holds it; nil while there is none, or another place does.
@@ -17,22 +17,22 @@ struct GroundCards: View {
   let act: () -> Void
   /// Cancels the files, or puts away what the card says of them.
   let cancel: () -> Void
-  // The tip the files card came under, or that came over it, whose room it keeps.
-  @State private var stood: KeyRowTip?
+  // The tip the files card stands under, whose room it keeps.
+  @State private var kept: NoteCardState?
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     GroundCardLayout(place: place) {
       VStack(alignment: .trailing, spacing: CornerCardLayout.noteGap) {
-        if place.holdsTip(at: typeSize), let card = tip ?? (files == nil ? nil : stood) {
+        if place.holdsTip(at: typeSize), let card = tip?.note ?? (files == nil ? nil : kept) {
           NoteCard(
-            note: card.note,
+            note: card,
             width: place.frame.width,
             canAct: tipActs,
-            act: { answerTip(card.action) },
+            act: { tip.map { answerTip($0.action) } },
             close: { answerTip(.closeTip) }
           )
-          .id(card.note)
+          .id(card)
           .opacity(tip == nil ? 0 : 1)
           .allowsHitTesting(tip != nil)
           .accessibilityHidden(tip == nil)
@@ -49,14 +49,7 @@ struct GroundCards: View {
       }
       .animation(Motion.strong(Motion.crossFade), value: tip)
     }
-    .onChange(of: tip, initial: true) { _, now in
-      stood = now ?? (files == nil ? nil : stood)
-    }
-    .onChange(of: files == nil) { _, gone in
-      if gone {
-        stood = tip
-      }
-    }
+    .modifier(KeptNote(note: tip?.note, files: files != nil, kept: $kept))
   }
 }
 
