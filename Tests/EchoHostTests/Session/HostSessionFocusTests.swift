@@ -35,7 +35,8 @@ struct HostSessionFocusTests {
       // The probes, the Accessibility check and the pointer wait on the clock.
       await eventually { controlled.sleeping == 3 }
       controlled.advance(by: .milliseconds(50))
-      await eventually { controlled.sleeping == 3 }
+      // Locked, the pointer waits a second before it looks again, as the Accessibility check does.
+      await controlled.until(asleep: .seconds(1), .seconds(1))
       #expect(hands.shape.withLock { $0.reads } == 0)
       hands.lock(false)
       _ = try await SessionFixture.next(on: viewer) { if case .notice(.unlocked) = $0 { true } else { nil } }
@@ -67,6 +68,86 @@ struct HostSessionFocusTests {
       }
       #expect(shapes == [.arrow, .iBeam])
     }
+  }
+
+  @Test("the pointer's shape is read every 50 ms until up to four seconds after the last input, then once a second")
+  func pointerHurries() async throws {
+    let (hands, clock) = (FakeHands(readsShape: true), ManualClock())
+    try await looking(hands, on: clock) { _, wires in
+      // Two seconds of reads as control starts, and as much again for the input that comes among them.
+      for read in 1...80 {
+        await clock.until(asleep: .milliseconds(50))
+        if read == 5 {
+          wires.cuePointer.yield(.input)
+        }
+        clock.advance(by: .milliseconds(50))
+      }
+      for read in 80...82 {
+        await clock.until(asleep: .seconds(1))
+        #expect(hands.shape.withLock { $0.reads } == read)
+        clock.advance(by: .seconds(1))
+      }
+    }
+  }
+
+  @Test("a shape that changes by itself while the viewer rests is told within a second")
+  func shapeAtRest() async throws {
+    let (hands, clock) = (FakeHands(readsShape: true), ManualClock())
+    try await looking(hands, on: clock) { viewer, _ in
+      await rest(on: clock)
+      let first = try await shape(on: viewer)
+      hands.shape.withLock { $0.now = .iBeam }
+      clock.advance(by: .seconds(1))
+      let next = try await shape(on: viewer)
+      #expect([first, next] == [.arrow, .iBeam])
+    }
+  }
+
+  @Test("the viewer's input ends a rest: the shape it changed is told 50 ms after it, not at the end of the second")
+  func inputEndsTheRest() async throws {
+    let (hands, clock) = (FakeHands(readsShape: true), ManualClock())
+    try await looking(hands, on: clock) { viewer, _ in
+      await rest(on: clock)
+      let first = try await shape(on: viewer)
+      hands.shape.withLock { $0.now = .iBeam }
+      try await viewer.input.send(SessionFixture.fresh(try #require(Key(code: 0, down: true, modifiers: []))))
+      await clock.until(asleep: .milliseconds(50))
+      clock.advance(by: .milliseconds(50))
+      let next = try await shape(on: viewer)
+      #expect([first, next] == [.arrow, .iBeam])
+    }
+  }
+
+  // Runs what looks at the pointer beside the input lane's reader, with nothing else on the clock.
+  private func looking(
+    _ hands: FakeHands,
+    on clock: ManualClock,
+    _ test: (_ viewer: Link, _ wires: HostSession.Wires) async throws -> Void
+  ) async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let session = SessionFixture.made(host, hands: hands, on: clock)
+    let wires = HostSession.Wires(gate: InputGate(true))
+    let read = try #require(session.posting.pointerShape)
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask { try? await session.pointer(read, wires) }
+      group.addTask { try? await session.input(wires) }
+      defer { group.cancelAll() }
+      try await test(viewer, wires)
+    }
+    close()
+  }
+
+  // Past the two seconds of reads as control starts, until the next is a second off.
+  private func rest(on clock: ManualClock) async {
+    for _ in 1...40 {
+      await clock.until(asleep: .milliseconds(50))
+      clock.advance(by: .milliseconds(50))
+    }
+    await clock.until(asleep: .seconds(1))
+  }
+
+  private func shape(on viewer: Link) async throws -> PointerShape {
+    try await SessionFixture.next(on: viewer) { if case .pointerShape(let shape) = $0 { shape } else { nil } }
   }
 
   @Test("focus is sent only while the viewer wants it or the viewport carries a region, at most ten a second")
