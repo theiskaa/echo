@@ -34,6 +34,7 @@ struct MobilePresenterTests {
     chosen: Chosen? = nil,
     looking: Bool = false,
     localNetworkOff: Bool = false,
+    heardAgain: Bool = false,
     name: String? = nil,
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
@@ -71,6 +72,7 @@ struct MobilePresenterTests {
         looks: looks,
         looking: looking,
         localNetworkOff: localNetworkOff,
+        heardAgain: heardAgain,
         pairedRead: pairedRead
       ),
       selection: SelectionFacts(
@@ -630,6 +632,21 @@ struct MobilePresenterTests {
     let unhidden = try #require(ending("studio.local", false))
     #expect(unhidden.action?.event == .again)
     #expect(ending("studio.example.ts.net", true) == unhidden)
+  }
+
+  @Test("a Mac heard again after a visit nothing answered shows its own page, no longer how that visit ended")
+  func heardAgainOnPage() {
+    let (mac, known) = pairedStudio
+    let visit = VisitShown.studio(.ended(.cantReach(afterDrop: false)), choiceID: mac.choiceID, address: "studio.local")
+    let page = { (heard: Bool) in
+      state([mac], paired: [known], chosen: .mac(choiceID: mac.choiceID), heardAgain: heard, visit: visit)
+    }
+    #expect(page(false).stage.note?.title == "Can't reach Studio")
+    guard case .mac = page(true).stage else {
+      Issue.record("Studio's own page didn't show")
+      return
+    }
+    #expect(page(true).bar == nil)
   }
 
   @Test("nothing found on this network shows no section: no heading, no looking, no note")

@@ -46,6 +46,8 @@ enum MobilePresenter {
     overlays: OverlayFacts,
     preferences: PreferenceFacts
   ) -> MobileMainState {
+    // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
+    let visit = directory.heardAgain ? nil : visit
     let macs = directory.macs
     let paired = directory.paired
     let facts = directory.pages
@@ -184,8 +186,7 @@ enum MobilePresenter {
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
-        // Where a look heard the Mac again, that says where it stands, no longer a visit nothing answered before.
-        visit: directory.heardAgain ? nil : visit,
+        visit: visit,
         visitRow: visitRow,
         directory: directory,
         menu: MacRowMenuState(rename: MobileWords.rename, details: HomeWords.details, forgets: forgets),
