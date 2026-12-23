@@ -51,6 +51,7 @@ struct PalettePresenting: ViewModifier {
                 leaves: self.state == nil,
                 send: send
               )
+              .dynamicTypeSize(...PaletteLayout.largestText(in: max(whole, room.size.height)))
               // Settling from its top only as it comes: as it goes it only fades.
               .scaleEffect(seen || self.state == nil || reduceMotion ? 1 : PaletteLayout.scale, anchor: .top)
               .opacity(seen ? 1 : 0)

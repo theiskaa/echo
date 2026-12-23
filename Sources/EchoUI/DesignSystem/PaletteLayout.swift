@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The command palette's sizes: an opaque panel hung near the room's top, on a phone just under the status bar and as
-/// wide as the screen less a margin; its search field inside it, as tall as a row; rows of a symbol and words at a
-/// list's density. On a Mac: 13 pt words in 28 pt rows, with a symbol's column.
+/// wide as the screen less a margin, or on its side by the screen's edge; its search field inside it, as tall as a row;
+/// rows of a symbol and words at a list's density. On a Mac: 13 pt words in 28 pt rows, with a symbol's column.
 enum PaletteLayout {
   /// The panel's width where the room is wide: on a Mac, 330 pt with the symbols' column and its gap; on a phone or an
   /// iPad, that grown from 13 pt words to the body's.
@@ -11,7 +11,10 @@ enum PaletteLayout {
   /// round close button beside its field, as on a phone or an iPad's narrow window; never on a Mac, whose window is
   /// never narrower than its least.
   static let compactUnder: CGFloat = Platform.pick(mac: MainLayout.leastSize.width, mobile: 520)
-  /// Between the panel and the room's sides on a narrow room, its top on one, and its foot everywhere.
+  /// Under this room height the panel hangs ``edge`` under the room's top whatever its width, and its text stops
+  /// growing, as on a phone on its side, whose on-screen keyboard leaves it about 190 pt; never on a Mac.
+  static let lowUnder: CGFloat = Platform.pick(mac: .zero, mobile: 480)
+  /// Between the panel and the room's sides on a narrow room, its top on one and on a low one, and its foot everywhere.
   static let edge = Spacing.s
   /// How far down a wide room the panel hangs, as a share of the room's height: about an eighth down.
   static let topShare: CGFloat = 1.0 / 8.0
@@ -58,28 +61,36 @@ enum PaletteLayout {
     width < compactUnder
   }
 
-  /// Where the panel stands in a room and how tall its rows may stand: on a narrow room under its top, as wide as it
-  /// less ``edge`` each side, its rows down to the room's foot, a keyboard's top; on a wide one ``topShare`` down,
-  /// ``width`` wide, its rows up to ``most``; never wider than the room, and its rows never under ``least``. Where it
-  /// hangs is the room's own, whatever a keyboard covers, so a keyboard coming up as it opens moves only its foot.
+  /// The largest text the panel shows: on a low room the last before the accessibility sizes, as past it the field
+  /// alone would take what an on-screen keyboard leaves the panel, and no command would show under it.
+  ///
+  /// - Parameter height: The room's height, whatever a keyboard covers.
+  /// - Returns: The size.
+  static func largestText(in height: CGFloat) -> DynamicTypeSize {
+    height < lowUnder ? .xxxLarge : .accessibility5
+  }
+
+  /// Where the panel stands in a room and how tall it and its rows may stand: on a narrow room under its top, as wide
+  /// as it less ``edge`` each side, down to the room's foot, a keyboard's top; on a wide one ``topShare`` down, or on a
+  /// low one under its top too, ``width`` wide, its rows up to ``most``; never wider than the room, and its rows never
+  /// under ``least``. Where it hangs is the room's own, whatever a keyboard covers, so a keyboard coming up as it opens
+  /// moves only its foot.
   ///
   /// - Parameters:
   ///   - room: The room's size, clear of the bars.
   ///   - keyboard: How far up the room's foot a keyboard covers.
   ///   - width: The panel's width on a wide room, as the text size scales it.
-  ///   - chrome: The panel's height but its rows: its field and its foot.
-  /// - Returns: The gap above the panel, its width, and its rows' most.
+  /// - Returns: The gap above the panel, its width, its height's most, and its rows' most.
   static func panel(
     room: CGSize,
     keyboard: CGFloat = .zero,
-    width: CGFloat,
-    chrome: CGFloat
-  ) -> (top: CGFloat, width: CGFloat, rows: CGFloat) {
+    width: CGFloat
+  ) -> (top: CGFloat, width: CGFloat, height: CGFloat, rows: CGFloat) {
     let narrow = compact(room.width)
     let share = room.height * topShare
-    let top = narrow ? edge : share.rounded()
+    let top = narrow || room.height < lowUnder ? edge : share.rounded()
     let across = max(narrow ? room.width - edge * 2 : min(width, room.width - edge * 2), .zero)
-    let down = room.height - keyboard - top - chrome - edge
-    return (top, across, max(narrow ? down : min(down, most), least))
+    let down = max(room.height - keyboard - top - edge, .zero)
+    return (top, across, down, max(narrow ? down : min(down, most), least))
   }
 }
