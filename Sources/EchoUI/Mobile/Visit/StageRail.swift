@@ -2,14 +2,14 @@ import SwiftUI
 
 /// The two rails a sideways picture stands between (``StageStand``), in place of the system's bar and the keys row, a
 /// thumb each. On the keys' rail, top to bottom: the way back to the list, round on glass, and the keys (``KeyRail``).
-/// On the tools' rail across the picture: Disconnect, round on glass; Watch · Control over the menu of the bar's
-/// controls and, under the Mac's name, the window's items, the way to point and the Mac's sound among them, in one
-/// capsule; and at the foot the keys' tools (``RailTools``), Actions, More, the arrows and the keyboard's key. While
-/// the person watches a Mac they may control the rails go quiet: the ways out, the menu, and at the thumb, where the
-/// keys will stand, Take Control, round, with its words under it, and Actions above it, as the watching bar is in the
-/// keys row's place under a picture held upright (``WatchingBar``), so nothing stands over the Mac's picture; while the
-/// link is tried again Take Control fades out in place and Actions stays. While Echo's keyboard is up, the keys leave
-/// the rails for the row on the keyboard, and each keeps its top.
+/// On the tools' rail across the picture: Disconnect, round on glass; the menu of the bar's controls and, under the
+/// Mac's name, the window's items, the way to point and the Mac's sound among them, with Watch · Control under it in
+/// one capsule; and at the foot the keys' tools (``RailTools``), Actions, More, the arrows and the keyboard's key.
+/// While the person watches a Mac they may control the rails go quiet: the ways out, the menu, which stays where it
+/// stood, and at the thumb, where the keys will stand, Take Control, round, with its words under it, and Actions above
+/// it, as the watching bar is in the keys row's place under a picture held upright (``WatchingBar``), so nothing stands
+/// over the Mac's picture; while the link is tried again Take Control fades out in place and Actions stays. While
+/// Echo's keyboard is up, the keys leave the rails for the row on the keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -100,16 +100,17 @@ struct StageRail: View {
     .dynamicTypeSize(...RailLayout.largestText)
   }
 
-  // Watch · Control over the menu, in one capsule; the menu alone, round, while Take Control stands at the thumb.
+  // The menu over Watch · Control, in one capsule; the menu alone, round, while Take Control stands at the thumb. The
+  // menu is first, so it stands in one place either way, and a second tap where Watch was opens nothing.
   private var controls: some View {
     VStack(spacing: .zero) {
+      menu
       if watching == nil, let controls = bar.controls {
         ModeButton(state: controls, pulse: bar.pulse) { send(.main($0)) }
       }
-      menu
     }
+    .padding(.vertical, (width - ViewerLayout.barButton) / 2)
     .frame(width: width)
-    .frame(minHeight: width)
     .glassEffect(.regular, in: .capsule)
     .dynamicTypeSize(...RailLayout.largestText)
   }
