@@ -29,12 +29,12 @@ import SwiftUI
 /// (``PadSearch``), in the place of what else its middle says; where it has no room for that, the picture darkens under
 /// Reconnecting's chip, as on a Mac. The files card stands at the pad's top, under the stats while they show, solid and
 /// as wide as the pad, so it covers none of the picture; where no pad has room for it
-/// (``CornerCardLayout/onPad(_:lesson:at:)``), the page draws it beside or under the keys row (``GroundCardPlace``);
-/// and where neither has, at the picture's foot, as on a Mac (``CornerCardCorner``) but solid, in the corner the pad's
-/// leaves free and in the room the stats and the pad's corner leave it (``CornerCardPlacement``), its words shorter
-/// where they don't fit there, with the notes, the line, the stats on its side and the lesson's card risen over it.
-/// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
-/// it and what is over it are the Mac's.
+/// (``CornerCardLayout/onPad(_:taken:lesson:at:)``), the page draws it beside or under the keys row
+/// (``GroundCardPlace``); and where neither has, at the picture's foot, as on a Mac (``CornerCardCorner``) but solid,
+/// in the corner the pad's leaves free and in the room the stats and the pad's corner leave it
+/// (``CornerCardPlacement``), its words shorter where they don't fit there, with the notes, the line, the stats on its
+/// side and the lesson's card risen over it. iOS's own, as the Mac's window places its picture with an AppKit pane
+/// inside the window's card; the rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -122,12 +122,8 @@ struct PictureCard<Picture: View>: View {
       }
       .overlay(alignment: .topLeading) {
         if let deck, state?.trackpadRoom == true {
-          let clears = searches ? padCards != nil : padStats != nil || note != nil
           onPad(deck, in: room.size) {
-            middle(searches: searches)
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
-              .padding(.top, clears ? CornerCardLayout.padNoteTop(cards: padCards) : .zero)
-              .animation(Motion.strong(Motion.crossFade), value: clears ? padCards : nil)
+            middle(under: padCards, searches: searches)
           }
           .transition(.opacity)
         }
@@ -169,19 +165,37 @@ struct PictureCard<Picture: View>: View {
     .modifier(ModeSwitchMotion(value: state?.chrome.chosen))
   }
 
-  // What the pad says in its middle: which Mac is looked for, or that touches stay here while the person watches.
-  @ViewBuilder
-  private func middle(searches: Bool) -> some View {
-    ZStack {
-      if searches, let search = state?.search {
-        PadSearch(state: search)
-          .transition(.opacity)
-      } else if let watching = state?.watching {
-        WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
-          .transition(.opacity)
+  // What the pad says in its middle: which Mac is looked for, or that touches stay here while the person watches. It
+  // goes by the pad's height as it shows, which a pinch changes.
+  private func middle(under cards: CGFloat?, searches: Bool) -> some View {
+    GeometryReader { pad in
+      ZStack {
+        if searches, let search = state?.search {
+          inMiddle(PadSearch(state: search), of: pad.size.height, under: cards, least: PadSearchLayout.leastPad)
+        } else if let watching = state?.watching {
+          let watched = WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
+          inMiddle(watched, of: pad.size.height, under: cards, least: watchedRoom)
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .animation(Motion.strong(Motion.crossFade), value: state?.search == nil)
+  }
+
+  // Words in the pad's middle, clear of its cards by the room they need themselves, so those that go fade where they
+  // stood.
+  private func inMiddle(_ words: some View, of pad: CGFloat, under cards: CGFloat?, least: CGFloat) -> some View {
+    let top = CornerCardLayout.padMiddleTop(cards: cards, pad: pad, least: least)
+    return
+      words
+      .padding(.top, top)
+      .animation(Motion.strong(Motion.crossFade), value: top)
+      .transition(.opacity)
+  }
+
+  // The room the pad's words take while the person watches, with Take Control over them where it stands there.
+  private var watchedRoom: CGFloat {
+    PadStatsLayout.below(watching: state?.watching != nil, take: slot?.take == .deck)
   }
 
   // What stands on the pad under the picture, moving with it as a pinch does.
@@ -200,10 +214,10 @@ struct PictureCard<Picture: View>: View {
     )
   }
 
-  // The cards at the pad's top: the stats, under them what the visit says, and the files card where it
-  // fits so (`files`), which fade as they come and go. The files card has the room the others leave, and under both the
-  // pad's own words and Take Control keep theirs. A pinch that leaves the pad less than the cards need cuts them at its
-  // edge.
+  // The cards at the pad's top: the stats, under them what the visit says, and the files card where it fits so
+  // (`files`), which fade as they come and go. The files card has the room the others leave, and under it and the stats
+  // the pad's own words and Take Control keep theirs; a note without the stats keeps its words whole instead, on a pad
+  // with room for both. A pinch that leaves the pad less than the cards need cuts them at its edge.
   private func cards(stats: PadStatsState?, note: NoteCardState?, files: CornerCardFit?) -> some View {
     VStack(alignment: .trailing, spacing: CornerCardLayout.noteGap) {
       if let stats {
@@ -223,10 +237,7 @@ struct PictureCard<Picture: View>: View {
         self.files(atTop: true, fit: files, face: .solid)
       }
     }
-    .padding(
-      .bottom,
-      stats == nil ? .zero : PadStatsLayout.below(watching: state?.watching != nil, take: slot?.take == .deck)
-    )
+    .padding(.bottom, stats == nil && note != nil ? .zero : watchedRoom)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     .padding(CornerCardLayout.padInset)
     .clipped()

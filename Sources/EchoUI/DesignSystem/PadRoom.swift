@@ -50,8 +50,11 @@ public enum PadRoom {
     return (picture, CGRect(x: fitted.minX, y: top, width: fitted.width, height: foot - top))
   }
 
-  // The least height of a pad this wide.
-  private static func least(across width: CGFloat) -> CGFloat {
+  /// The least height a zoom leaves a pad.
+  ///
+  /// - Parameter width: The pad's width.
+  /// - Returns: The height.
+  static func least(across width: CGFloat) -> CGFloat {
     width >= TouchLayout.padWide ? TouchLayout.padLeastWide : TouchLayout.padLeast
   }
 }

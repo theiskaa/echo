@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The stats on the pad under an iOS picture: their card's sizes, and when the pad holds it. Pure.
 enum PadStatsLayout {
-  /// The most the card spreads: across any iPhone's pad, and on an iPad's a card at its end.
-  static let width: CGFloat = 430
+  /// The most the card spreads: across any iPhone's pad, the widest of which, a folded Duo's, gives it 433 pt, and on
+  /// an iPad's a card at its end.
+  static let width: CGFloat = 440
   /// Inside the card, round its numbers.
   static let padding = EdgeInsets(top: 10, leading: 14, bottom: 12, trailing: 14)
   /// Between the numbers and the line under them, and between that and the grid.

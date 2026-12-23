@@ -16,15 +16,45 @@ struct CornerCardLayoutTests {
     #expect(CornerCardLayout.side(padOnPicture: true, leftHanded: true) == .trailing)
   }
 
-  @Test("the card stands on the pad only where the pad is tall enough for it at the text's size, without the lesson")
+  // Whether the card stands on a pad so tall, as wide as a phone's unless said.
+  private func onPad(
+    _ height: CGFloat?,
+    width: CGFloat = 377,
+    taken: CGFloat = .zero,
+    lesson: Bool = false,
+    at size: DynamicTypeSize = .large
+  ) -> Bool {
+    let pad = height.map { CGRect(x: 0, y: 260, width: width, height: $0) }
+    return CornerCardLayout.onPad(pad, taken: taken, lesson: lesson, at: size)
+  }
+
+  @Test("the card stands on the pad only where it leaves as much of it as a zoom does, and never on the lesson")
   func onThePad() {
-    let tall = CGRect(x: 0, y: 260, width: 377, height: CornerCardLayout.leastPad)
-    let short = CGRect(x: 0, y: 260, width: 377, height: CornerCardLayout.leastPad - 1)
-    #expect(CornerCardLayout.onPad(tall, lesson: false, at: .large))
-    #expect(!CornerCardLayout.onPad(tall, lesson: true, at: .large))
-    #expect(!CornerCardLayout.onPad(short, lesson: false, at: .large))
-    #expect(!CornerCardLayout.onPad(nil, lesson: false, at: .large))
-    #expect(!CornerCardLayout.onPad(tall, lesson: false, at: .accessibility1))
+    let least = CornerCardLayout.padRoom + TouchLayout.padLeast
+    #expect(onPad(least))
+    #expect(!onPad(least - 1))
+    #expect(!onPad(nil))
+    #expect(!onPad(least, lesson: true))
+    #expect(!onPad(least, at: .accessibility1))
+    #expect(onPad(least + 74, taken: 74))
+    #expect(!onPad(least + 73, taken: 74))
+  }
+
+  @Test("a pad as wide as an iPad's keeps more of itself from the card")
+  func onAWidePad() {
+    let least = CornerCardLayout.padRoom + TouchLayout.padLeastWide
+    #expect(onPad(least, width: TouchLayout.padWide))
+    #expect(!onPad(least - 1, width: TouchLayout.padWide))
+  }
+
+  @Test("a card that comes moves what the pad's middle says only where it would reach it, and then clear under itself")
+  func padMiddle() {
+    func top(_ cards: CGFloat?) -> CGFloat {
+      CornerCardLayout.padMiddleTop(cards: cards, pad: 260, least: 108)
+    }
+    #expect(top(nil) == .zero)
+    #expect(top(60) == .zero)
+    #expect(top(61) == CornerCardLayout.padNoteTop(cards: 61))
   }
 
   @Test("the pad's note stands a gap under the files card while one is there, and at its own inset otherwise")

@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A visit's note on its card: the card's sizes, and when the pad under an iOS picture holds it. Pure.
 enum NoteCardLayout {
-  /// The most it spreads: across any iPhone's pad, and on an iPad a card with lines easy to read.
-  static let width: CGFloat = 430
+  /// The most it spreads: across any iPhone's pad, the widest of which, a folded Duo's, gives it 433 pt, and on an iPad
+  /// a card with lines easy to read.
+  static let width: CGFloat = 440
   /// Inside it, round its words and its button.
   static let padding = EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
   /// Between its words and its button.

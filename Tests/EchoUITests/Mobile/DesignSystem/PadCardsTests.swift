@@ -27,6 +27,21 @@ struct PadCardsTests {
     )
   }
 
+  @Test("a folded iPhone Duo's low pad holds the files card alone, and under the stats once no keys row takes its foot")
+  func holdsFilesOnALowPad() {
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    // Under a MacBook's screen, over the keys row and without it.
+    #expect(PadCards.on(pad(203), state: picture(), at: .large).files)
+    #expect(!PadCards.on(pad(203), state: stats, at: .large).files)
+    #expect(PadCards.on(pad(259), state: stats, at: .large).files)
+    // The stats close up to their numbers for it while the person watches too, so Take Control moves it nowhere.
+    let watching = picture {
+      $0.chrome.padStats = PreviewStates.padStats
+      $0.chrome.mode = .watching
+    }
+    #expect(PadCards.on(pad(259), state: watching, at: .large).files)
+  }
+
   @Test("no card stands on a pad that isn't there, isn't the trackpad's or holds the lesson")
   func holdsNone() {
     #expect(PadCards.on(nil, state: picture(), at: .large) == PadCards())
