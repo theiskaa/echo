@@ -16,8 +16,11 @@ struct StageInputTypingTests {
   }
 
   // Input that has controlled Studio a while, so nothing that went as control began may still be on its way.
-  private func settled(trackpad: Bool = false, typesLate: Bool = true) -> (StageInput, Recorder<InputMessage>) {
-    let clock = ManualClock()
+  private func settled(
+    trackpad: Bool = false,
+    clock: ManualClock = ManualClock(),
+    typesLate: Bool = true
+  ) -> (StageInput, Recorder<InputMessage>) {
     let made = StageInput.controlling(trackpad: trackpad, clock: clock, typesLate: typesLate)
     clock.advance(by: .seconds(2))
     return made
@@ -385,7 +388,8 @@ struct StageInputTypingTests {
     arguments: Lost.allCases
   )
   func pausedTypingKeptApart(lost: Lost) throws {
-    let (input, sent) = settled(trackpad: lost == .touchedThePad, typesLate: lost != .lateIsDropped)
+    let clock = ManualClock()
+    let (input, sent) = settled(trackpad: lost == .touchedThePad, clock: clock, typesLate: lost != .lateIsDropped)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
     input.type("l")
     if lost == .clickedBefore {
@@ -394,6 +398,8 @@ struct StageInputTypingTests {
     if lost == .commandWasLocked {
       input.tapRow(.command)
       input.tapRow(.command, at: .milliseconds(200))
+      // Long enough ago that only its being held as control stops keeps what is typed next apart.
+      clock.advance(by: .seconds(2))
     }
     input.draw(paused)
     input.type("s")
@@ -408,7 +414,7 @@ struct StageInputTypingTests {
     let before = sent.all.count
     input.draw(.studio(.controlling))
     #expect(sent.all.count == before)
-    #expect(input.typed.attempts == [.init(text: "ls", returned: false)])
+    #expect(input.typed.attempts == [.init(text: lost == .commandWasLocked ? "s" : "ls", returned: false)])
     input.type("x")
     #expect(try sent.all.last == text("x"))
     #expect(!input.typed.drafts)

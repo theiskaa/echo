@@ -4,10 +4,10 @@
 /// click or a shortcut went just before the pause, which may not have arrived. Then it is kept apart with what went
 /// just before the pause, to look at, edit again or discard; none of it ever goes again by itself, and what is typed
 /// next goes as typed. So is a word an input method composes in Live as that happens, once it is chosen, and text typed
-/// in Live that can't go as it is, as with a line break inside: in Live nothing typed waits in the field. The line being
-/// written as one comes back to edit waits among them for its turn, and is back once that one is sent or discarded. A
-/// pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of it is kept on disk.
-/// Pure.
+/// in Live that can't go as it is, as with a line break inside: in Live nothing typed waits in the field. The line
+/// being written as one comes back to edit waits among them for its turn, and is back once that one is sent or
+/// discarded. A pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of it is
+/// kept on disk. Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
   enum Note: Equatable {
@@ -215,7 +215,8 @@ nonisolated struct HeldText {
     justKept = 0
   }
 
-  /// A line kept apart is brought back to the field: where it goes on the Mac is checked again.
+  /// A line kept apart is brought back to the field: where it goes on the Mac is checked again, and what was said of a
+  /// word composed there before goes with that word.
   ///
   /// - Parameter index: Its place.
   /// - Returns: It; nil for none there.
@@ -225,6 +226,7 @@ nonisolated struct HeldText {
     }
     editing = attempt.reason == .uncertain ? attempt : nil
     moved = true
+    wordMoved = false
     return attempt
   }
 

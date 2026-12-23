@@ -152,7 +152,9 @@ nonisolated enum KeyRowPresenter {
   private static func heading(_ attempt: HeldText.Attempt, mac: String) -> String? {
     switch attempt.reason {
     case .uncertain: KeyRowWords.mayNotHaveReached(mac)
-    case .refused: TextSending.problem(attempt.text).map(KeyRowWords.draftProblem)
+    case .refused:
+      TextSending.problem(attempt.text)
+        .map(KeyRowWords.draftProblem)
     case .waits: KeyRowWords.comesBackNext
     }
   }

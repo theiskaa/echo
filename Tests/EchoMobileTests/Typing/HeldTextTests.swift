@@ -55,16 +55,28 @@ struct HeldTextTests {
     }
   }
 
-  @Test("the person leaving Echo keeps nothing that went before apart, as all of it is first seen to the Mac")
+  @Test("as the person leaves Echo all that went is first seen to the Mac: none is kept apart, nor what is typed next")
   func leaving() {
     var hold = HeldText()
     hold.sent("make", returned: true, at: .milliseconds(9500))
     hold.typed([.typed("l")], at: .milliseconds(9500))
     hold.mayMove(at: .milliseconds(9500))
     hold.pause(at: .seconds(10), leaving: true)
-    hold.aheadMoves()
-    _ = hold.resume(at: .seconds(12))
-    #expect(hold.attempts.isEmpty)
+    hold.typed([.typed("s")], at: .seconds(11))
+    var moved = hold
+    #expect(hold.resume(at: .seconds(12)) == [.fix(deletes: 0, text: "s")])
+    moved.aheadMoves()
+    _ = moved.resume(at: .seconds(12))
+    #expect(moved.attempts == [.init(text: "s", returned: false)])
+  }
+
+  @Test("a line brought back ends what was said of a word composed before it, so what is typed next joins the line")
+  func broughtBackEndsWord() {
+    var hold = HeldText()
+    hold.putAside("ls")
+    hold.wordMoved = true
+    #expect(hold.bring(0)?.text == "ls")
+    #expect(!hold.wordMoved)
   }
 
   @Test("each line typed is kept apart as its own, with the Return after it asked for, and a blank one isn't")
