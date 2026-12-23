@@ -13,7 +13,8 @@ import SwiftUI
 /// nothing. Its bar stays across its top (``BarOnTop``). The scan sheet holds the device's camera, which runs as the
 /// controller says and hands it each code read. A debug build launched as a sample draws it instead
 /// (``SampleRoot``), and one launched to scan with no camera stands a stand-in where the camera is, which reads the
-/// launch's text (``ScanPin``). What the launch asks for once, the first window takes from the app's configuration.
+/// launch's text (``ScanPin``). What the launch asks for once, the first window takes from the app's configuration; so
+/// it does the splash, whose dark is there from the first frame, before the controller is.
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
@@ -35,6 +36,8 @@ struct MobileRoot: View {
   @State private var keyboardRoom: CGFloat = 0
   // The animation Echo's own keyboard last moved on, as the scene last said.
   @State private var keyboardMotion: Animation?
+  // Where the splash is once the controller is made and says; before that it is held, in a launch's first window.
+  @State private var splash: SplashRun?
 
   var body: some View {
     content
@@ -122,6 +125,7 @@ struct MobileRoot: View {
         Color.clear
       }
     }
+    .splash(splash ?? (configuration.splash == nil ? SplashRun.none : .held))
     .task {
       guard controller == nil else {
         return
@@ -140,6 +144,8 @@ struct MobileRoot: View {
         configuration: configuration
       )
       controller = made
+      let plays = configuration.splash.take() == true && made?.comesBack != true
+      splash = plays ? .runs : SplashRun.none
       #if DEBUG
         // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes,
         // and once: a scene made again later in the launch asks for nothing (``GlancePin``).

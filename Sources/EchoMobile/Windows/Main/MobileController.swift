@@ -395,6 +395,15 @@ final class MobileController {
     )
   }
 
+  /// Whether a visit left a moment ago comes back as the window opens (``SceneRule``), which has no splash over it.
+  /// Asked before the scene's first phase, which opens it; the visit is kept as left meanwhile.
+  var comesBack: Bool {
+    guard stage != nil, let left = preferences.left else {
+      return false
+    }
+    return SceneRule.dials(leftAt: left.at, now: now())
+  }
+
   /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back; a look under way stops as the
   /// scene goes to the background, and one runs as it becomes active unless a visit has the stage. The sheet's camera
   /// runs only while the scene is active, and whether Echo may use the camera is read again as it becomes so, as the

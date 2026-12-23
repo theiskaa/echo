@@ -25,14 +25,16 @@ struct MobileConfigurationTests {
     #expect(configuration.speakerProbe == nil)
   }
 
-  @Test("the first window takes the launch's Mac and speaker check, and a window made again later takes neither")
+  @Test("the first window takes the launch's splash, Mac and speaker check, and a window made again later has none")
   func takenOnce() {
     var configuration = MobileConfiguration(
       version: ("1.0", "7"),
       arguments: ["glance": "recent", "speakerProbe": "5"]
     )
+    #expect(configuration.splash.take() == true)
     #expect(configuration.glance.take()?.ask == .recent)
     #expect(configuration.speakerProbe.take()?.seconds == 5)
+    #expect(configuration.splash == nil)
     #expect(configuration.glance.take() == nil)
     #expect(configuration.speakerProbe.take() == nil)
   }

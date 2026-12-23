@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       echo: container.echo,
       router: router(container, handler: handler, settings: settings, setup: setup) { controller.open($0) }
     )
-    open(container.preferences)
+    open(container)
     // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
     // tidying what earlier updates left then runs to its end on its own, off the main thread.
     Task {
@@ -292,8 +292,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     container.updates.check()
   }
 
-  // The main window is made the first time it is wanted, not at every launch.
-  private func presentMain() {
+  // The main window is made the first time it is wanted, not at every launch, and only the one a launch opens with has
+  // the splash.
+  private func presentMain(splash: Bool = false) {
     guard let mainController, let container else {
       return
     }
@@ -303,6 +304,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller: mainController,
         pane: container.pane,
         updates: container.updates,
+        splash: splash,
         refreshes: .live,
         reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
       )
@@ -317,13 +319,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // What opens as Echo starts: a guide cut short by Quit & Reopen picks up where the person was, with the window it
   // came from, an older mark being dropped; else Setup until it is done; else the main window, unless macOS opened
   // Echo at login, when only the menu bar item shows.
-  private func open(_ preferences: Preferences) {
+  private func open(_ container: AppContainer) {
+    let preferences = container.preferences
     let mark = preferences.guideMark
     let resumes = mark?.resumes(now: .now) == true
     if mark != nil, !resumes {
       preferences.guideMark = nil
     }
-    let launch = Launch.opening(atLogin: LoginLaunch.now, setupDone: preferences.setupDone, resumesGuide: resumes)
+    let launch = Launch.opening(
+      atLogin: LoginLaunch.now,
+      setupDone: preferences.setupDone,
+      resumesGuide: resumes,
+      reopened: container.configuration.isReopened
+    )
     switch launch {
     case .guide:
       if let mark {
@@ -332,8 +340,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       }
     case .setup:
       setup?.show()
-    case .window:
-      presentMain()
+    case .window(let splash):
+      presentMain(splash: splash)
     case .menuBarOnly:
       break
     }
