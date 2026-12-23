@@ -356,6 +356,8 @@ struct PairCodeControllerTests {
     bench.asInviteComes = { bench.sharing.isFull = true }
     await bench.show()
     await bench.drawn { $0?.trouble == .full }
+    // Not cancelled, its making would wait for good, as nothing here ends the half minute its code shows for.
+    try #require(bench.controller.showing?.isCancelled == true)
     await bench.controller.showing?.value
     #expect(bench.controller.session?.code == nil)
     #expect(bench.controller.session?.trouble == .full)
