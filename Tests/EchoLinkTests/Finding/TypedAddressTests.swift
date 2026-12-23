@@ -25,11 +25,19 @@ struct TypedAddressTests {
     #expect(TypedAddress.address("[[fd7a::1]]") == nil)
   }
 
-  @Test("the name a Mac shows can be typed, for the name on its network the Mac makes of it")
+  @Test("the name a Mac shows can be typed, for the label its networks make of it")
   func shownName() {
-    #expect(TypedAddress.address("Ada's MacBook Pro") == "adas-macbook-pro.local")
-    #expect(TypedAddress.address(" Ada\u{2019}s MacBook Pro (2) ") == "adas-macbook-pro-2.local")
-    #expect(TypedAddress.address("Office  M4") == "office-m4.local")
+    #expect(TypedAddress.address("Ada's MacBook Pro") == "adas-macbook-pro")
+    #expect(TypedAddress.address(" Ada\u{2019}s MacBook Pro (2) ") == "adas-macbook-pro-2")
+    #expect(TypedAddress.address("Office  M4") == "office-m4")
+  }
+
+  @Test("a name typed is known again for the Mac dialled by it, on this network or not, and for no other")
+  func namesDialled() {
+    #expect(TypedAddress.names("Studio", dialled: "studio"))
+    #expect(TypedAddress.names("Studio", dialled: "Studio.local"))
+    #expect(!TypedAddress.names("Studio", dialled: "studio-2.local"))
+    #expect(!TypedAddress.names("", dialled: ".local"))
   }
 
   @Test("a name with a space the Mac may write another way, or that is an address mistyped, is refused")

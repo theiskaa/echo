@@ -254,7 +254,7 @@ final class MobileController {
       }
       self.letIn = true
       // The Mac typed is added, so the field is empty for the next one.
-      if TypedAddress.address(typed) == visit?.shown?.address {
+      if let dialled = visit?.shown?.address, TypedAddress.names(typed, dialled: dialled) {
         typed = ""
       }
     }
@@ -1016,10 +1016,10 @@ final class MobileController {
   // address. Its row is chosen if a look lists it; until one does, or the Mac lets this device in and so says which it
   // is, the visit shows where a Mac is added.
   private func pairTyped() {
-    guard let address = TypedAddress.address(typed) else {
+    let directory = search.directory
+    guard let address = directory.address(typed: typed) else {
       return
     }
-    let directory = search.directory
     let dial = directory.opening(address)
     let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
     let listed = directory.listed.first { $0.choiceID == choiceID || $0.id == address }

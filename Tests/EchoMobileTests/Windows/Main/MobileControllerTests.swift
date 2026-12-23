@@ -534,15 +534,22 @@ struct MobileControllerTests {
     await eventually { controller.state.selected == .mac("Studio.local") }
   }
 
-  @Test("a name typed stays while its Mac is asked, and goes once that Mac lets this iPad in")
+  @Test("a name typed is dialled on this network where a look heard it, and goes once its Mac lets this iPad in")
   func typedGoesOnceLetIn() async throws {
     let (viewer, host, close) = studioPair()
     defer { close() }
-    let controller = try await studioController(over: viewer)
-    controller.send(.typed("Studio.local"))
+    let controller = try await controller(
+      paired: [pairedStudio],
+      nearby: { [FoundMac(name: "Studio", address: "Studio.local", online: true)] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await untilObserved { !controller.search.directory.onNetwork.isEmpty }
+    controller.send(.typed("Studio"))
     controller.send(.pairTyped)
+    #expect(controller.stage?.visit.shown?.address == "Studio.local")
     controller.send(.scan(.otherWays))
-    await untilObserved { controller.state.scan?.page.typed == "Studio.local" }
+    await untilObserved { controller.state.scan?.page.typed == "Studio" }
     try await host.welcome()
     await untilObserved { controller.state.scan?.page.typed == "" }
   }
