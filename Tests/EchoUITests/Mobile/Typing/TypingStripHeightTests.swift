@@ -9,7 +9,8 @@
     // How tall the strip stands the first time it is laid out, with so many lines kept apart over it.
     private static func height(kept lines: Int) -> CGFloat {
       var strip = PreviewStates.stripLine
-      strip.attempts = (0..<lines).map { TypingStripAttempt(id: $0, text: "git status") }
+      strip.attempts = (0..<lines)
+        .map { TypingStripAttempt(id: $0, text: "git status") }
       return NSHostingController(rootView: TypingStrip(state: strip) { _ in })
         .sizeThatFits(in: CGSize(width: 377, height: 1000))
         .height
