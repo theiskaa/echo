@@ -122,26 +122,17 @@ struct MacIntroductionPresenterTests {
     )
   }
 
-  @Test("the welcome and pairing are no step; a shared Mac's are of three, and one's that only sees others of two")
+  @Test("the welcome and pairing are no step, and every other page is one of three, whatever the Mac is for")
   func steps() {
-    let presenter = MacIntroductionPresenter.self
-    let marks = { (shares: Bool) in
-      IntroductionProgress.mac.map { step in
-        presenter.steps(at: step, shares: shares)
+    for shares in [true, false] {
+      let marks = IntroductionProgress.mac.map { step in
+        state(step, shares: shares).frame.steps
           .map { [$0.present, $0.count] }
       }
+      #expect(marks == [nil, [1, 3], [2, 3], [3, 3]])
     }
-    #expect(marks(true) == [nil, [1, 3], [2, 3], [3, 3]])
-    #expect(marks(false) == [nil, [1, 2], nil, [2, 2]])
-    #expect(state(.add).frame.steps == presenter.steps(at: .add, shares: true))
     let connecting = state(.add) { _, window in window.visit = visit(.connecting) }
     #expect(connecting.frame.steps == nil)
-  }
-
-  @Test("the marks on Use go by what is picked there, before Continue takes it")
-  func stepsAsPicked() {
-    let picked = state(.use) { facts, _ in facts.picked = false }
-    #expect(picked.frame.steps?.count == 2)
   }
 
   @Test("Use shows what the person chose before, else to share this Mac, until they pick")

@@ -28,21 +28,15 @@ enum MacIntroductionPresenter {
     return state
   }
 
-  /// Where a page stands among those of a Mac used so, which the marks at the window's foot show.
-  ///
-  /// - Parameters:
-  ///   - step: The page.
-  ///   - shares: Whether this Mac is shared: only then are its permissions a step.
-  /// - Returns: Which step it is; nil for a page that is none, as the welcome.
-  static func steps(at step: IntroductionStep, shares: Bool) -> IntroductionSteps? {
-    let steps: [IntroductionStep] = shares ? [.use, .allow, .add] : [.use, .add]
+  // Which step a page is, for the marks at the window's foot; nil for the welcome, which is none. The first after it is
+  // at place 1 of the whole list. They are the same whatever this Mac is for: one that only sees others has a permission
+  // to turn on too.
+  private static func steps(at step: IntroductionStep) -> IntroductionSteps? {
+    let steps = IntroductionProgress.mac.dropFirst()
     return steps.firstIndex(of: step)
       .map { place in
-        IntroductionSteps(
-          present: place + 1,
-          count: steps.count,
-          spoken: MacIntroductionWords.step(place + 1, of: steps.count)
-        )
+        let spoken = MacIntroductionWords.step(place, of: steps.count)
+        return IntroductionSteps(present: place, count: steps.count, spoken: spoken)
       }
   }
 
@@ -55,8 +49,7 @@ enum MacIntroductionPresenter {
       case .allow: allow(facts, in: window)
       case .add: add(facts, in: window)
       }
-    // The page that asks what this Mac is for goes by what is picked there now.
-    state.frame.steps = steps(at: facts.step, shares: facts.step == .use ? facts.use : facts.shares)
+    state.frame.steps = steps(at: facts.step)
     return state
   }
 

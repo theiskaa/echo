@@ -202,7 +202,6 @@
       state.frame.title = "Send your shortcuts along"
       state.frame.line = "macOS asks you to turn this on yourself. Echo waits here."
       state.frame.note = "You can turn this on later in Settings."
-      state.frame.steps = nil
       state.body = .permissions(
         [variant(introductionPermissions[0].state[0]) { $0.detail = "So ⌘Space and ⌘Tab go to your other Macs." }]
       )
@@ -233,7 +232,6 @@
 
     private static let macOnlyMacs = variant(macAdd) { state in
       state.frame.title = "Add your other Macs"
-      state.frame.steps = IntroductionSteps(present: 2, count: 2, spoken: "Step 2 of 2")
       state.body = .devices(introductionOnlyMacs)
     }
 
