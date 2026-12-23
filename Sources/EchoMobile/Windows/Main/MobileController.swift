@@ -787,7 +787,7 @@ final class MobileController {
   }
 
   // What the person did in the form for a shortcut of their own: Save keeps it, a new one at the middle's end; Delete
-  // takes it off the row too; both and Cancel go back to Customize Keys.
+  // takes it off the row too; both go back to Customize Keys.
   private func answerShortcut(_ event: ShortcutEditorEvent) {
     guard let draft = settings.shortcut else {
       return
@@ -801,8 +801,6 @@ final class MobileController {
       settings.closeShortcut()
     case .delete:
       preferences.keyRow = KeyRowEditing.delete(draft.id, in: preferences.keyRow)
-      settings.closeShortcut()
-    case .cancel:
       settings.closeShortcut()
     case .name, .modifier, .key:
       settings.change(ShortcutEditorPresenter.answer(event, to: draft))

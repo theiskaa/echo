@@ -178,6 +178,14 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(MobileKeysChoice(recording: true)).closesOnEscape)
   }
 
+  @Test("Esc never closes Settings over a shortcut the person changed, only over one as it opened")
+  func escapeOverShortcut() {
+    var draft = ShortcutDraft(new: "a")
+    #expect(settings(MobileKeysChoice(shortcut: draft)).closesOnEscape)
+    draft.name = "Screenshot"
+    #expect(!settings(MobileKeysChoice(shortcut: draft)).closesOnEscape)
+  }
+
   @Test("the control shortcut's card is the Mac's, with ⌘/ and no way back while it is the one iOS starts with")
   func shortcutCard() {
     let card = settings().keyboard.shortcut

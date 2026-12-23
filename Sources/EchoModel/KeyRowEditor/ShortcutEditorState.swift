@@ -1,6 +1,6 @@
 /// The form for a shortcut of the person's own on the keys row: its keys first, the four modifiers each a key to tap
 /// on or off and the last key from a menu, with what to do under them or what the shortcut does on the Mac without
-/// asking; then its name, and what it is called with none; and Save, Cancel and, editing one, Delete.
+/// asking; then its name, and what it is called with none; and Save and, editing one, Delete.
 public struct ShortcutEditorState: Equatable, Sendable {
   /// A modifier of the shortcut, as a key to tap.
   public struct Modifier: Equatable, Sendable {
@@ -44,8 +44,8 @@ public struct ShortcutEditorState: Equatable, Sendable {
   public var save: String
   /// Whether it can be kept.
   public var canSave: Bool
-  /// "Cancel".
-  public var cancel: String
+  /// Whether it is no longer as it opened, so the sheet it is in isn't pulled down over what the person made of it.
+  public var isChanged: Bool
   /// "Delete Shortcut", editing one; nil for a new one.
   public var delete: String?
   /// What Delete asks first, while the shortcut stands on the row; nil where it goes at once.
@@ -64,7 +64,7 @@ public struct ShortcutEditorState: Equatable, Sendable {
     nameFootnote: String,
     save: String,
     canSave: Bool,
-    cancel: String,
+    isChanged: Bool,
     delete: String?,
     deleteQuestion: QuestionState?
   ) {
@@ -79,7 +79,7 @@ public struct ShortcutEditorState: Equatable, Sendable {
     self.nameFootnote = nameFootnote
     self.save = save
     self.canSave = canSave
-    self.cancel = cancel
+    self.isChanged = isChanged
     self.delete = delete
     self.deleteQuestion = deleteQuestion
   }

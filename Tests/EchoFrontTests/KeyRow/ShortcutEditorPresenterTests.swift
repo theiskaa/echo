@@ -85,6 +85,21 @@ struct ShortcutEditorPresenterTests {
     #expect(away.deleteQuestion == nil)
   }
 
+  @Test("a shortcut counts as changed while it isn't as it opened: a new one as it starts, a kept one as it was kept")
+  func changed() {
+    let start = ShortcutDraft(new: "a")
+    let held = ShortcutEditorPresenter.answer(.modifier(3, true), to: start)
+    let shortcut = RowShortcut(id: "b", name: "Left", modifiers: .command, key: .left)
+    let choice = KeyRowEditing.save(shortcut, in: KeyRowChoice())
+    let kept = ShortcutDraft(editing: shortcut)
+    let renamed = ShortcutEditorPresenter.answer(.name(""), to: kept)
+    let changed = [start, held, kept, renamed].map {
+      ShortcutEditorPresenter.state($0, choice: choice, mac: nil)
+        .isChanged
+    }
+    #expect(changed == [false, true, false, true])
+  }
+
   @Test("the menu's first choice takes the key away again")
   func noKey() {
     var draft = ShortcutDraft(new: "a")

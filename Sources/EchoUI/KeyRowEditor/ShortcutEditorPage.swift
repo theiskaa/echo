@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The form for a shortcut of the person's own on the keys row, a page of Settings: its keys first, which are the
 /// control (``ShortcutKeyTiles``), with what to do under them or what the shortcut does on the Mac without asking; its
-/// name, and what it is called with none; and the cross that cancels and Save in the bar. Editing one, Delete Shortcut
-/// ends it, and asks first while the shortcut stands on the row.
+/// name, and what it is called with none; and Save in the bar, across from the way back, which leaves the shortcut as it
+/// was. Once the shortcut is changed, pulling the sheet down no longer closes it. Editing one, Delete Shortcut ends it,
+/// and asks first while the shortcut stands on the row.
 struct ShortcutEditorPage: View {
   let state: ShortcutEditorState
   let send: (ShortcutEditorEvent) -> Void
@@ -33,11 +34,8 @@ struct ShortcutEditorPage: View {
         }
       }
     }
-    .navigationBarBackButtonHidden()
+    .interactiveDismissDisabled(state.isChanged)
     .toolbar {
-      ToolbarItem(placement: .cancellationAction) {
-        Button(state.cancel, systemImage: KeyRowSymbols.close, role: .close) { send(.cancel) }
-      }
       ToolbarItem(placement: .confirmationAction) {
         Button(state.save) { send(.save) }
           .buttonStyle(.glassProminent)
