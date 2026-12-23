@@ -41,7 +41,7 @@ final class GuideController {
   /// Creates the guide, closed.
   ///
   /// - Parameters:
-  ///   - echo: Whether this Mac is shared, which decides what Setup needs, and whether Echo is reopening.
+  ///   - echo: Whether this Mac is shared, which decides what is needed, and whether Echo is reopening.
   ///   - permissions: Where each permission stands.
   ///   - preferences: Where the guide's mark is kept.
   ///   - configuration: This copy of Echo, and this Mac's macOS.
@@ -122,12 +122,16 @@ final class GuideController {
     progress.map { state(of: $0).showsGhost } ?? false
   }
 
+  private var isShared: Bool {
+    origin.counts(chosen: preferences.shareThisMac, running: echo.sharing)
+  }
+
   private func state(of progress: GuideProgress) -> GuideState {
     GuidePresenter.state(
       progress: progress,
-      needed: origin.needs(sharing: echo.sharing),
+      needed: origin.needs(sharing: isShared),
       states: permissions.states,
-      sharing: echo.sharing,
+      sharing: isShared,
       macOS: configuration.macOS,
       translocated: configuration.isTranslocated,
       reopening: echo.reopening
@@ -145,8 +149,8 @@ final class GuideController {
     dock.restartGhost()
     if following == nil {
       permissions.begin()
-      following = follow { [permissions, echo] in
-        (permissions.states, permissions.quietNotices, echo.sharing, echo.reopening)
+      following = follow { [weak self, permissions, echo] in
+        (permissions.states, permissions.quietNotices, self?.isShared, echo.reopening)
       } apply: { [weak self] now in
         self?.followed(now.0, quiet: now.1)
       }
@@ -235,7 +239,7 @@ final class GuideController {
     }
     let next = GuideProgress.next(
       after: done.permission,
-      needed: origin.needs(sharing: echo.sharing),
+      needed: origin.needs(sharing: isShared),
       states: permissions.states
     )
     guard let next else {

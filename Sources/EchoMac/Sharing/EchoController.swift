@@ -7,9 +7,9 @@ import EchoViewer
 import EchoWire
 import Observation
 
-/// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, Setup, Settings, the prompt
-/// and the banner ask, and holds what each of them draws. Its state is set only in this file, which starts and stops
-/// sharing and closes Echo for an update or a reopen; its extensions read it and ask for those changes.
+/// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, the main window, Settings,
+/// the prompt and the banner ask, and holds what each of them draws. Its state is set only in this file, which starts
+/// and stops sharing and closes Echo for an update or a reopen; its extensions read it and ask for those changes.
 @Observable
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
@@ -65,10 +65,6 @@ final class EchoController {
   /// Whether a look is under way.
   var isLooking: Bool {
     search.isLooking
-  }
-  /// Whether a look has ended since Echo opened.
-  var hasLooked: Bool {
-    search.lastLook != nil
   }
   /// When the Mac using this one came in.
   private(set) var personSince: Date?
@@ -179,6 +175,8 @@ final class EchoController {
     case .failure(let error):
       self.thisMac = nil
       failure = .link(error)
+      // With no key there is nothing to pair with, and the window says why.
+      preferences.shared.introduction.setAside()
     }
     if handingOver {
       self.handingOver = true
@@ -203,6 +201,9 @@ final class EchoController {
         failure = nil
       }
       preferences.shareThisMac = on
+      if !preferences.sharingChosen {
+        preferences.sharingChosen = true
+      }
       lifetime.startOver()
       if !on {
         stopSharing()

@@ -9,8 +9,6 @@ public enum WindowChrome {
   static let lightsWidth: CGFloat = 60
   /// The title band a unified toolbar makes, measured; the window buttons and toolbar items are centred in it.
   public static let titleBand: CGFloat = 52
-  /// The title bar of a window with no toolbar, as Setup's, measured.
-  static let plainTitleBar: CGFloat = 32
   /// The line the window buttons, the sidebar toggle, the header's words and its controls all sit on.
   static let centreLine = titleBand / 2
   /// The card's inset from the window's trailing and bottom edges.

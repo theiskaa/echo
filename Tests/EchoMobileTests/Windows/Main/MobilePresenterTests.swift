@@ -61,7 +61,8 @@ struct MobilePresenterTests {
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:],
-    forgetFailed: (id: String, why: String)? = nil
+    forgetFailed: (id: String, why: String)? = nil,
+    introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       directory: DirectoryFacts(
@@ -102,7 +103,8 @@ struct MobilePresenterTests {
         ownName: DeviceKind.iPad.defaultName,
         rowCards: rowCards,
         picks: picks
-      )
+      ),
+      introduction: introduction
     )
   }
 
@@ -569,6 +571,22 @@ struct MobilePresenterTests {
     let shown = state([], chosen: .add, pairedRead: false)
     #expect(shown.selected == nil)
     #expect(shown.stage == .ground)
+  }
+
+  @Test("under the introduction the page and its bar are bare, also as a visit pairs there, until that has its picture")
+  func underIntroduction() {
+    let shown = { [self] (visit: VisitShown) in
+      let facts = MobileIntroductionFacts(step: .find, here: .iPad, macs: [studio], visit: visit)
+      return state([studio], chosen: chosen, visit: visit, introduction: facts)
+    }
+    let pairing = shown(visit(.waiting(SampleCode.code, matched: false)))
+    #expect(pairing.introduction?.frame.step == .find)
+    #expect(pairing.stage == .ground)
+    #expect(pairing.bar == nil)
+    let open = shown(visit(.connected(watching)))
+    #expect(open.introduction == nil)
+    #expect(open.stage == .picture)
+    #expect(open.bar != nil)
   }
 
   @Test("a Mac found on this network is listed with Pair")

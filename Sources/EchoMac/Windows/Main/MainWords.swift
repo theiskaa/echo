@@ -18,20 +18,17 @@ enum MainWords {
   static let turnOnThenReopen = String(
     localized: "Turn it on, then reopen Echo.",
     comment: """
-      Main window, under Screen Recording is off, and Setup, under Allow Screen Recording, once the person was asked for \
-      it: a running app is told only after it reopens, so it may be on by now; Reopen is under it or beside it
+      Main window, under Screen Recording is off, once the person was asked for it: a running app is told only after \
+      it reopens, so it may be on by now; Reopen is under it
       """
   )
   static let cantBeSeen = String(
     localized: "Others can't see this Mac",
-    comment: """
-      Main window, under this Mac, and Setup, among what is left: macOS refuses its picture though Screen Recording is \
-      on for Echo
-      """
+    comment: "Main window, under this Mac: macOS refuses its picture though Screen Recording is on for Echo"
   )
   static let reopenToFix = String(
     localized: "Reopen Echo to fix it.",
-    comment: "Main window and Setup, under Others can't see this Mac; Reopen is under it or beside it"
+    comment: "Main window, under Others can't see this Mac; Reopen is under it"
   )
   static let accessibilityOff = String(
     localized: "Accessibility is off",

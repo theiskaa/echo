@@ -9,6 +9,7 @@ nonisolated extension PreferenceDefaults {
     controlShortcut: .standard,
     systemKeeps: ControlShortcut.iOSKept,
     ownKeys: MobileMenuKeys.chords,
-    ownChords: PaletteShortcut.chords
+    ownChords: PaletteShortcut.chords,
+    introductionSteps: IntroductionProgress.mobile
   )
 }

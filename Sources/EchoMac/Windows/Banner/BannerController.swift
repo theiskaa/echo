@@ -128,8 +128,7 @@ final class BannerController {
     case .stop:
       handler.echo.send(.endSession)
     case .fix(let step):
-      // The guide counts and comes back to what Settings shows: the banner has no list of its own.
-      handler.handle(step, from: .settings)
+      handler.handle(step, from: .banner(introducing: handler.preferences.isIntroducing))
     case .hear(let allows, let ask):
       // Read first, while AppKit is still handling the click that ran the action, if one did.
       let origin = PressOrigin.now(in: window)

@@ -181,7 +181,7 @@ extension FormRow where Name == Text {
         .toggleStyle(.switch)
         .controlSize(.small)
     }
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 
   #Preview("Off, with a hint") {
@@ -190,6 +190,6 @@ extension FormRow where Name == Text {
       Button("Allow…") {}
         .buttonStyle(.capsule)
     }
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 #endif

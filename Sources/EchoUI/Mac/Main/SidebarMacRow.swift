@@ -22,9 +22,12 @@ struct SidebarMacRow: View {
   let send: (MainEvent) -> Void
   // Forget… once chosen, while its question is up.
   @State private var forgetting: MacForgetState?
+  // A sidebar out of sight is disabled, and so is one under a page over the whole window.
+  @Environment(\.isEnabled) private var isEnabled
 
   var body: some View {
     row
+      .environment(\.splashLandsOnDot, mac.dot == .live && isEnabled)
       .macEditing(editor, for: target, rename: rename, editLook: editLook, send: send) {
         Button(mac.open) { send(.open(id: mac.id)) }
           .keyboardShortcut(opensOnReturn ? KeyboardShortcut(.return, modifiers: []) : nil)

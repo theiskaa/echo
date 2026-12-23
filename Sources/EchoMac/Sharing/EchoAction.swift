@@ -1,7 +1,7 @@
 import EchoFront
 import EchoLink
 
-/// What the menu bar, Setup, Settings, the main window, the prompt and the banner ask of the app.
+/// What the menu bar, Settings, the main window, the prompt and the banner ask of the app.
 enum EchoAction: Equatable {
   /// Turns sharing on or off.
   case share(Bool)

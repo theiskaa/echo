@@ -21,11 +21,14 @@ enum MenuWords {
     localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
     comment: "Panel: what to do when the Mac list is empty"
   )
-  static let openSetup = String(localized: "Open Setup", comment: "Panel: opens Setup, from the empty Mac list")
+  static let addMac = String(
+    localized: "Add a Mac…",
+    comment: "Panel, under an empty Mac list: opens Echo's window where a Mac is added"
+  )
   static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")
   static let reopenFailed = String(
     localized: "Echo couldn't open again. Quit it, then open it yourself.",
-    comment: "Setup and Settings: Reopen failed"
+    comment: "Settings and the introduction: Reopen failed"
   )
   static let sharingCouldntStart = String(
     localized: "Sharing couldn't start",
@@ -53,7 +56,7 @@ enum MenuWords {
       This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, remove \
       this Mac with the ⋯ menu on its card in Settings › Macs, then pair again.
       """,
-    comment: "Setup and Settings: the saved list of paired Macs was gone or couldn't be trusted at launch"
+    comment: "Settings and the introduction: the saved list of paired Macs was gone or couldn't be trusted at launch"
   )
   static let choicesUnread = String(
     localized: "Echo couldn't read its settings at launch. Check them in Settings.",

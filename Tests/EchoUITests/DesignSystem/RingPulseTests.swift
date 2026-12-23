@@ -35,4 +35,29 @@ struct RingPulseTests {
     let again = RingPulse.at(Motion.ringPulse, ring: 0)
     #expect(again == RingPulse.at(0, ring: 0))
   }
+
+  // Where each ring was before the rings took their run as a value, worked out apart from the app.
+  @Test(
+    "the connecting mark's rings are what they were",
+    arguments: [
+      (0.2, 0, 0.9039, 0.3272), (0.4, 0, 1.1072, 0.1781), (0.8, 0, 1.2825, 0.0495), (1.5, 0, 1.3494, 0.0005),
+      (0.4, 1, 0.6, 0), (1, 1, 1.1545, 0.1434), (1.5, 2, 1.1354, 0.1574), (3, 2, 1.0578, 0.2143),
+    ] as [(Double, Int, Double, Double)]
+  )
+  func connecting(elapsed: Double, ring: Int, scale: Double, opacity: Double) {
+    let pulse = RingPulse.at(elapsed, ring: ring)
+    #expect(abs(pulse.scale - scale) < 0.0001)
+    #expect(abs(pulse.opacity - opacity) < 0.0001)
+  }
+
+  @Test("the introduction's rings come out from under the mark, faint, and are gone at their widest")
+  func introduction() {
+    let run = RingRun.introduction
+    let start = RingPulse.at(0, ring: 0, of: run)
+    #expect(start == RingPulse(scale: run.from, opacity: 0))
+    let strongest = RingPulse.at(run.lasts * run.rise, ring: 0, of: run)
+    #expect(abs(strongest.opacity - run.opacity) < 0.000_001)
+    let last = RingPulse.at(run.lasts * 0.999, ring: 0, of: run)
+    #expect(last.scale > run.to * 0.99 && last.opacity < 0.001)
+  }
 }

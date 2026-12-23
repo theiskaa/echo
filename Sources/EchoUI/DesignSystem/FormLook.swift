@@ -5,7 +5,7 @@ import SwiftUI
 /// height, as on iOS's pages. Another is a page's on a sheet that opens pages, as Settings' on iOS: its rows stand as
 /// close as a list's on iOS, with settings' icons, and their names are in running text.
 enum FormLook {
-  /// On the Mac: on the main window's card, as Settings', and in Setup.
+  /// On the Mac: on the main window's card, as Settings'.
   case card
   /// On a page's ground.
   case page

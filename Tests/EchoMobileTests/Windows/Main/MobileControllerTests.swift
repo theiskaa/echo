@@ -83,7 +83,7 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(defaults ?? choices, kind: kind)
+    let preferences = MobilePreferences.introduced(defaults ?? choices, kind: kind)
     if let choice {
       preferences.choice = choice
     }
@@ -119,6 +119,18 @@ struct MobileControllerTests {
     #expect(emptyPage.localNetwork == nil)
     #expect(emptyPage.groups.isEmpty)
     #expect(refusedPage.localNetwork?.text == MobileWords.localNetworkOff)
+  }
+
+  @Test("a visit left a moment ago comes back as the window opens, still kept as left, and one left long ago doesn't")
+  func comesBack() async throws {
+    let controller = try await controller(paired: [pairedStudio])
+    #expect(!controller.comesBack)
+    let soon = StageLeft(choiceID: "studio.local", scale: .fit, at: MobileSeams.testDate.addingTimeInterval(-60))
+    controller.preferences.left = soon
+    #expect(controller.comesBack)
+    #expect(controller.preferences.left == soon)
+    controller.preferences.left?.at = MobileSeams.testDate.addingTimeInterval(-200)
+    #expect(!controller.comesBack)
   }
 
   @Test("Open Settings opens Echo's page in the system's Settings, in the paste tip and where a visit ended")

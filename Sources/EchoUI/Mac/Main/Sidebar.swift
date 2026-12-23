@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// The sidebar's content, straight on the window's ground under the window buttons: This Mac; the person's other Macs
-/// under a title with the plus that pairs a device; the Macs nearby that aren't paired, each with Pair; and the gear at
-/// its foot. What is over the list stays where it is as the list scrolls, also to the row chosen where the arrows leave
-/// its sight; in a window too low for that all of it scrolls. Always laid out at its whole width, so hiding it cuts it
-/// off rather than laying it out again.
+/// under a title with the plus that pairs a device; the Macs nearby that aren't paired, each with Pair; and at its foot
+/// Finish setting up, where the introduction was skipped, and the gear. What is over the list stays where it is as the
+/// list scrolls, also to the row chosen where the arrows leave its sight; in a window too low for that all of it
+/// scrolls. Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
 struct Sidebar: View {
   let state: SidebarState
   let send: (MainWindowEvent) -> Void
@@ -31,6 +31,11 @@ struct Sidebar: View {
             scroll.scrollTo(chosen)
           }
         }
+      }
+      if let finishing = state.finishing {
+        FinishingRow(line: finishing) { sendMain(.introduction(.resume)) }
+          .padding(.horizontal, MainLayout.finishingSide)
+          .padding(.bottom, MainLayout.rowGap)
       }
       Button {
         send(.panel(.settings))

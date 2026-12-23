@@ -44,7 +44,7 @@ struct ControlShortcutMacTests {
   func zoomInTyped() {
     let typed = shortcut(24, "=", [.shift, .command])
     #expect(typed.refusal(kept: ControlShortcut.macOSFallback, ownKeys: MenuKeys.macChords) == .echoUses)
-    let defaults = PreferenceDefaults.mac(macOSKeeps: [])
+    let defaults = PreferenceDefaults.mac(macOSKeeps: [], setupDone: false)
     #expect(defaults.ownKeys.contains(MenuKeys.zoomInTyped))
   }
 }

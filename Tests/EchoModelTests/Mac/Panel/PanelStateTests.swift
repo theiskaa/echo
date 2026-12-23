@@ -18,7 +18,7 @@ struct PanelStateTests {
       lookingTitle: "Looking for your Macs…",
       emptyTitle: "No other Macs yet",
       emptyDetail: "",
-      openSetup: "Open Setup",
+      addMac: "Add a Mac…",
       openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",

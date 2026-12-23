@@ -120,8 +120,8 @@ public struct PanelView: View {
         .transition(.opacity)
     }
     if state.isEmpty {
-      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, openSetup: state.openSetup) {
-        send(.openSetup)
+      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, addMac: state.addMac) {
+        send(.addMac)
       }
       .transition(.opacity)
     }

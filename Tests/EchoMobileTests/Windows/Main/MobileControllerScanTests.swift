@@ -63,7 +63,7 @@ struct MobileControllerScanTests {
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,
       search: MacSearch(nearby: Nearby(macs: { [] }), tailnet: Tailnet(macs: { [] })),
-      preferences: MobilePreferences(choices, kind: .iPhone),
+      preferences: .introduced(choices, kind: .iPhone),
       seams: seams
     )
     controller.enter(.active)

@@ -2,7 +2,7 @@
   import SwiftUI
 
   extension PreviewStates {
-    private static func nearby(_ mac: PanelMac) -> NearbyMacState {
+    static func nearby(_ mac: PanelMac) -> NearbyMacState {
       NearbyMacState(
         id: mac.id,
         name: mac.name,

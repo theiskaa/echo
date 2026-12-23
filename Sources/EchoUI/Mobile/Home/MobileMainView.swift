@@ -6,7 +6,8 @@ import SwiftUI
 /// window nothing of the sort is asked, as the system's overlays there include the window's own buttons. A keyboard
 /// takes none of the picture's room: the card rises at Fit as the state says. The sheet that scans a Mac's code is up
 /// while the state has one, with the front end's camera in it, and a code read and taken is felt once. The home's card
-/// of the Mac open here holds the front end's still of the visit's picture.
+/// of the Mac open here holds the front end's still of the visit's picture. The introduction stands over all of it but
+/// the sheets, for a person new to Echo.
 public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -120,6 +121,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         on: state.deferredEdges(oneColumn: oneColumn, fillsScreen: fillsScreen, foot: room.foot)
       )
     #endif
+    // Under the sheets, as Settings may open over it, and its Scan a Code opens the sheet that scans.
+    .modifier(IntroductionPresenting(page: state.introduction, toPicture: showsPicture) { send(.main($0)) })
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
         MobileSettingsView(state: settings, send: { send(MobileEvent($0)) }) {

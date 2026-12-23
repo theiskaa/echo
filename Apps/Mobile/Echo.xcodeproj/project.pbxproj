@@ -172,7 +172,6 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Echo uses the camera to scan the code your Mac shows, to pair with it.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Echo looks on this network for your Macs.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Echo adds a picture you bring from your Mac to your photos when you choose Save Image. Echo never reads your library.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -197,7 +196,6 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Echo uses the camera to scan the code your Mac shows, to pair with it.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Echo looks on this network for your Macs.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Echo adds a picture you bring from your Mac to your photos when you choose Save Image. Echo never reads your library.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";

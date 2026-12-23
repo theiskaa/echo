@@ -167,6 +167,46 @@ struct MainPresenterTests {
     #expect(state(session: session).pictureRoom == beside.pictureRoom)
   }
 
+  @Test("a page of the introduction leaves the picture's room and the sidebar as they are, and no key a thing to do")
+  func introduction() {
+    var facts = facts(macs: [listed("Office"), listed("Studio")])
+    let session = MainSession(sidebar: SidebarFit(hidden: false))
+    let without = MainPresenter.state(facts, session: session)
+    facts.introduction = .fresh(at: .add)
+    let with = MainPresenter.state(facts, session: session)
+    #expect(with.introduction != nil)
+    #expect(with.pictureRoom == without.pictureRoom)
+    #expect(with.sidebar == without.sidebar)
+    #expect(with.stage == .reading)
+    #expect(with.header == MainPresenter.noHeader)
+    for key in [KeyCode.up, KeyCode.down, KeyCode.returnKey] {
+      #expect(MainKeys.event(keyCode: key, on: with) == nil)
+    }
+  }
+
+  @Test("the introduction gives way in the same draw as a visit's picture comes, and not while it still connects")
+  func introductionEnds() {
+    var facts = facts(macs: [listed("Office")], visiting: "Office", visit: shown(.connecting, onStage: false))
+    facts.introduction = .fresh(at: .add)
+    let session = MainSession(sidebar: SidebarFit(hidden: false))
+    let connecting = MainPresenter.state(facts, session: session)
+    #expect(connecting.introduction != nil)
+    #expect(connecting.stage == .reading)
+    facts.visit = shown(onStage: true)
+    let picture = MainPresenter.state(facts, session: session)
+    #expect(picture.introduction == nil)
+    #expect(picture.stage == .picture)
+  }
+
+  @Test("the sidebar offers to finish setting up only once it was skipped")
+  func finishing() {
+    var facts = facts()
+    let session = MainSession(sidebar: SidebarFit(hidden: false))
+    #expect(MainPresenter.state(facts, session: session).sidebar.finishing == nil)
+    facts.offersFinishing = true
+    #expect(MainPresenter.state(facts, session: session).sidebar.finishing?.title == MacIntroductionWords.finish)
+  }
+
   @Test("in full screen the full-screen button says it leaves full screen, with the symbol that does")
   func fullScreen() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))

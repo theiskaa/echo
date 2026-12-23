@@ -23,7 +23,8 @@ import Foundation
 /// first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the
 /// person last worked: to a finger they say to tap Control or Watch, with no key; and once ever, just after the note,
 /// the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only
-/// while the picture does, and the picture rises clear of a keyboard as the stage says.
+/// while the picture does, and the picture rises clear of a keyboard as the stage says. While the introduction shows
+/// (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs there.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -37,6 +38,7 @@ enum MobilePresenter {
   ///   - overlays: What stands over the window and the picture: Settings, Help, the saving card, the keys row, the
   ///     strip and the View menu's items.
   ///   - preferences: This device's name, the pad's corner, the keys row's cards and how fingers point on each Mac.
+  ///   - introduction: What the introduction's page goes by, while one shows; nil otherwise.
   /// - Returns: What the window draws.
   static func state(
     directory: DirectoryFacts,
@@ -44,8 +46,10 @@ enum MobilePresenter {
     visit: VisitShown?,
     picture: PictureFacts,
     overlays: OverlayFacts,
-    preferences: PreferenceFacts
+    preferences: PreferenceFacts,
+    introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
+    let introduction = introduction.flatMap(MobileIntroductionPresenter.state)
     let macs = directory.macs
     let paired = directory.paired
     let facts = directory.pages
@@ -88,7 +92,8 @@ enum MobilePresenter {
     // A visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows where it was asked
     // for, also once a look lists its Mac while it pairs, unless the person stepped aside from it to that page.
     let asked = !steppedAside && (visit?.typed == true || visit?.scanned == true || unlisted)
-    if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visitPage {
+    let showsVisit = selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked)
+    if introduction == nil, showsVisit, let page = visitPage {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = picture.between
     }
@@ -116,7 +121,7 @@ enum MobilePresenter {
     let stage: MobileStageState
     if !hasKey {
       stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable(facts.here)))
-    } else if reading {
+    } else if reading || introduction != nil {
       stage = .ground
     } else if let visitStage {
       stage = visitStage
@@ -209,7 +214,8 @@ enum MobilePresenter {
       gestures: overlays.gestures,
       savingCard: savingCard,
       scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,
-      palette: overlays.palette
+      palette: overlays.palette,
+      introduction: introduction
     )
   }
 

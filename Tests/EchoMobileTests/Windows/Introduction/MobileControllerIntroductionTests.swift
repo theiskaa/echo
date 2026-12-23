@@ -1,0 +1,267 @@
+import EchoTestClock
+import EchoTestSupport
+import EchoUI
+import EchoViewer
+import EchoWire
+import Foundation
+import Testing
+
+@testable import EchoFront
+@testable import EchoLink
+@testable import EchoMobile
+
+// A wait for what never comes is cancelled at the time limit, which fails the test that waited.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct MobileControllerIntroductionTests {
+  private let choices = PreferenceStore.inMemory()
+  // The waits, which pass only as a test moves it.
+  private let clock = ManualClock()
+  // One look begun each.
+  private let looks = AsyncStream<Void>.makeStream()
+  private let looked = Recorder<Int>()
+  private let studio = PairedMac(
+    name: "Studio",
+    address: "Studio.local",
+    key: KeyHash.sample("Studio"),
+    mayConnectHere: false
+  )
+
+  // A device whose window hasn't been in front yet. A look finds `nearby`, sharing as Studio, and takes until the
+  // test ends the looks where it `stalls`.
+  private func controller(
+    paired: [PairedMac] = [],
+    kept: String? = nil,
+    keeping: ListKeeping = .unsaved(),
+    nearby: [FoundMac] = [],
+    stalls: Bool = false,
+    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
+  ) async throws -> MobileController {
+    let identity = Identity.sample("iPhone")
+    let store = PairedMacsStore(keeping: keeping, seal: identity.seal)
+    for mac in paired {
+      try await store.remember(mac)
+    }
+    if let kept {
+      choices.set(kept, forKey: "introduction")
+    }
+    return MobileController(
+      device: .success(ThisDevice(identity: identity, store: store)),
+      kind: .iPhone,
+      search: MacSearch(
+        nearby: Nearby { [looks, looked] in
+          looked.record(1)
+          looks.continuation.yield()
+          if stalls {
+            let never = ManualClock()
+            try? await never.sleep(for: .seconds(1))
+          }
+          return NearbyLook(macs: nearby, browse: .underWay(after: .zero))
+        },
+        tailnet: Tailnet(macs: { [] }),
+        ask: { [studio] _, _, _ in .sharing(studio.key) }
+      ),
+      preferences: MobilePreferences(choices, kind: .iPhone),
+      seams: .test(clock: clock, dial: dial)
+    )
+  }
+
+  // The window in front, on the page the introduction was left at.
+  private func onPage(_ controller: MobileController) async {
+    controller.enter(.active)
+    await untilObserved { controller.state.introduction != nil }
+  }
+
+  private func nextLook() async {
+    var next = looks.stream.makeAsyncIterator()
+    await next.next()
+  }
+
+  @Test("nothing is looked for before the last page, then its own looks come 450 ms after it and 3 s after each other")
+  func looksOnlyOnTheLastPage() async throws {
+    let controller = try await controller()
+    // Asked for before the first read, so the page shows only once that look was held back.
+    controller.send(.main(.lookAgain))
+    await onPage(controller)
+    #expect(controller.state.introduction?.frame.step == .welcome)
+    controller.send(.main(.introduction(.next)))
+    controller.send(.main(.introduction(.next)))
+    #expect(controller.state.introduction?.frame.step == .find)
+    await clock.until(asleep: .milliseconds(450))
+    #expect(looked.all.isEmpty)
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    await untilObserved { controller.search.lastLook != nil }
+    await clock.until(asleep: .seconds(3))
+    #expect(looked.all.count == 1)
+    clock.advance(by: .seconds(3))
+    await nextLook()
+    #expect(looked.all.count == 2)
+  }
+
+  @Test("a Mac found ends the page's own looks, and Look Again looks once more")
+  func foundEndsTheLooks() async throws {
+    let controller = try await controller(
+      kept: "find",
+      nearby: [FoundMac(name: "Studio", address: "Studio.local", online: nil)]
+    )
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    await untilObserved { controller.state.introduction?.frame.title == MobileIntroductionWords.foundOne }
+    await untilObserved { !controller.search.isLooking }
+    controller.send(.main(.lookAgain))
+    await nextLook()
+    #expect(looked.all.count == 2)
+    #expect(clock.sleeping == 0)
+  }
+
+  @Test("Skip for now is followed by one look, and no page comes back at the next launch")
+  func looksOnceSkipped() async throws {
+    let controller = try await controller()
+    await onPage(controller)
+    controller.send(.main(.introduction(.skip)))
+    #expect(controller.state.introduction == nil)
+    await nextLook()
+    await untilObserved { controller.search.lastLook != nil }
+    #expect(looked.all.count == 1)
+    #expect(clock.sleeping == 0)
+    #expect(MobilePreferences(choices, kind: .iPhone).introduction.standing == .skipped)
+  }
+
+  @Test("someone with a Mac paired before there was an introduction never sees a page, and Echo looks as it did")
+  func neverForAnOldUser() async throws {
+    let controller = try await controller(paired: [studio])
+    var pages = 0
+    let watching = follow {
+      controller.state.introduction
+    } apply: { page in
+      pages += page == nil ? 0 : 1
+    }
+    defer { watching.stop() }
+    controller.enter(.active)
+    await nextLook()
+    await untilObserved { controller.search.lastLook != nil }
+    #expect(pages == 0)
+    #expect(looked.all.count == 1)
+    #expect(MobilePreferences(choices, kind: .iPhone).introduction.standing == .done)
+  }
+
+  @Test("with a paired list that can't be read no page shows, nothing is kept of it, and Echo still looks")
+  func looksWithAnUnreadableList() async throws {
+    let controller = try await controller(keeping: ListKeeping(read: { .unreadable }, write: { _ in }))
+    controller.enter(.active)
+    await nextLook()
+    #expect(controller.state.introduction == nil)
+    #expect(controller.state.stage == .welcome)
+    #expect(MobilePreferences(choices, kind: .iPhone).introduction.standing == .reading)
+  }
+
+  @Test("with no key to pair with the window says so, with no page over it, and the page left at stays for next time")
+  func noKey() {
+    choices.set("onMac", forKey: "introduction")
+    let controller = MobileController(
+      device: .failure(.closed),
+      kind: .iPhone,
+      search: MacSearch(nearby: Nearby { [] }, tailnet: Tailnet(macs: { [] })),
+      preferences: MobilePreferences(choices, kind: .iPhone),
+      seams: .test(clock: clock, dial: { _, _, _, _, _ async throws(LinkError) in throw .closed })
+    )
+    controller.enter(.active)
+    #expect(controller.state.introduction == nil)
+    #expect(!controller.menu.introducing)
+    #expect(MobilePreferences(choices, kind: .iPhone).introduction.step == .onMac)
+  }
+
+  @Test("Echo in front again on the last page stops the look under way, which never hears Local Network's answer")
+  func lookStopsAsEchoComesBack() async throws {
+    let controller = try await controller(kept: "find", stalls: true)
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    #expect(controller.search.isLooking)
+    controller.enter(.inactive)
+    controller.enter(.active)
+    #expect(!controller.search.isLooking)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    #expect(looked.all.count == 2)
+  }
+
+  // Studio was found on the last page and let this device in once the codes matched; its picture hasn't come.
+  private func pairing() async throws -> (MobileController, Link, @Sendable () -> Void) {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    let controller = try await controller(
+      kept: "find",
+      nearby: [FoundMac(name: "Studio", address: "Studio.local", online: nil)],
+      dial: { _, _, _, _, _ in viewer }
+    )
+    await onPage(controller)
+    controller.send(.main(.lookAgain))
+    await untilObserved { !controller.search.directory.listed.isEmpty }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.pairByHand()
+    await controller.matchCodes()
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    // The window takes in that the Mac let this device in a turn after the visit says so, and leaving goes by it.
+    await eventually { controller.letIn }
+    #expect(controller.state.introduction?.frame.step == .find)
+    return (controller, host, close)
+  }
+
+  @Test("Disconnect once the Mac let this device in, before its picture, ends it with no page in between")
+  func leavingOnceLetIn() async throws {
+    let (controller, _, close) = try await pairing()
+    defer { close() }
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.introduction == nil)
+    #expect(controller.state.front == .list)
+    await untilObserved { controller.preferences.introduction.standing == .done }
+  }
+
+  @Test("a visit its Mac ends once it let this device in, before its picture, ends it too, and says why in its place")
+  func endingOnceLetIn() async throws {
+    let (controller, host, close) = try await pairing()
+    defer { close() }
+    try await host.control.send(.notice(.ended))
+    await untilObserved { controller.preferences.introduction.standing == .done }
+    #expect(controller.state.introduction == nil)
+    #expect(controller.state.stage.note != nil)
+  }
+
+  @Test("Not Now after a pairing that went away with nobody looking leaves the home in front, with no Mac chosen")
+  func notNowShowsTheHome() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    controller.preferences.choice = MobileChoice(chosen: .mac(choiceID: "Studio.local"), front: .page)
+    controller.send(.main(.introduction(.next)))
+    #expect(controller.state.introduction == nil)
+    #expect(controller.state.front == .list)
+    #expect(controller.preferences.choice.chosen == nil)
+  }
+
+  @Test("a Mac paired on a page, and Echo quit before its picture, ends it at the next launch")
+  func pairedThenQuit() async throws {
+    let controller = try await controller(paired: [studio], kept: "find")
+    controller.enter(.active)
+    await untilObserved { controller.pairedRead }
+    #expect(controller.state.introduction == nil)
+    #expect(controller.preferences.introduction.standing == .done)
+  }
+
+  @Test("Actions and Gestures rest while a page shows, as they would open under it")
+  func palettesRest() async throws {
+    let controller = try await controller()
+    await onPage(controller)
+    #expect(controller.menu.introducing)
+    controller.send(.openPalette)
+    #expect(!controller.palette.isOpen)
+    controller.send(.main(.introduction(.skip)))
+    #expect(!controller.menu.introducing)
+    controller.send(.openPalette)
+    #expect(controller.palette.isOpen)
+  }
+}

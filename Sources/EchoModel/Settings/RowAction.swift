@@ -1,4 +1,4 @@
-/// A button at the end of a Setup or Settings row: the one step that moves it on.
+/// A button at the end of a row of Settings or the introduction: the one step that moves it on.
 public struct RowAction: Equatable, Sendable {
   /// "Get Tailscale", "Try Again", "Show in Finder".
   public var title: String

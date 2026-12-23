@@ -1,0 +1,382 @@
+import EchoFront
+import EchoFrontTestSupport
+import EchoLink
+import EchoTestSupport
+import EchoUI
+import Foundation
+import Synchronization
+import Testing
+
+@testable import EchoFront
+@testable import EchoHost
+@testable import EchoMac
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct MainControllerIntroductionTests {
+  // How many times this network was looked at. A look ends at once, or only once it is stopped.
+  private final class Looks: Sendable {
+    private let count = Mutex(0)
+
+    var made: Int {
+      count.withLock { $0 }
+    }
+
+    func nearby(endless: Bool = false) -> Nearby {
+      Nearby(look: { [self] in
+        count.withLock { $0 += 1 }
+        if endless {
+          // Only its look being stopped ends it.
+          try? await HeldPauses()
+            .pause(.zero)
+        }
+        return NearbyLook(macs: [], browse: .underWay(after: .zero))
+      })
+    }
+  }
+
+  func home(_ paired: PairedMac?...) async throws -> ThisMac {
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    for mac in paired.compactMap(\.self) {
+      try await store.remember(mac)
+    }
+    return ThisMac(name: "home", identity: identity, store: store)
+  }
+
+  // The choices of a person on `step`, or one who skipped.
+  func choices(at word: String) -> Preferences {
+    let kept = PreferenceStore.inMemory()
+    kept.set(word, forKey: "introduction")
+    return Preferences(kept)
+  }
+
+  func choices(at step: IntroductionStep) -> Preferences {
+    choices(at: step.rawValue)
+  }
+
+  // Whatever follows a change made before this has run.
+  func turn() async {
+    await Task { @MainActor in }
+      .value
+  }
+
+  private func shares(_ main: MainController) -> Bool? {
+    guard case .uses(let shares, _, _, _) = main.state.introduction?.body else {
+      return nil
+    }
+    return shares
+  }
+
+  @Test("no page before the last looks for Macs, whoever asks, and on the last only the person or the page does")
+  func holdsLooks() async throws {
+    let early = MainController.bare(choices(at: .allow), thisMac: .success(try await home()))
+    early.lookForMacs()
+    early.send(.lookAgain)
+    #expect(!early.echo.isLooking)
+    let last = MainController.bare(choices(at: .add), thisMac: .success(try await home()))
+    last.lookForMacs()
+    #expect(!last.echo.isLooking)
+    last.send(.lookAgain)
+    #expect(last.echo.isLooking)
+  }
+
+  @Test("the last page looks as it comes, then every 3 s, and starts afresh as the window comes back in front")
+  func looksOnLastPage() async throws {
+    let looks = Looks()
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let main = MainController.bare(
+      choices(at: .allow),
+      thisMac: .success(try await home()),
+      nearby: looks.nearby(),
+      pause: { try await pauses.pause($0) }
+    )
+    main.keyChanged(isKey: true)
+    main.introduce(.next)
+    await pauses.asked(for: IntroductionLook.first)
+    #expect(looks.made == 0)
+    pauses.end(IntroductionLook.first)
+    for made in 1...2 {
+      await pauses.asked(for: IntroductionLook.again)
+      #expect(looks.made == made)
+      pauses.end(IntroductionLook.again)
+    }
+    await pauses.asked(for: IntroductionLook.again)
+    main.keyChanged(isKey: false)
+    await turn()
+    #expect(pauses.holding(IntroductionLook.again) == 0)
+    main.keyChanged(isKey: true)
+    await pauses.asked(for: IntroductionLook.first)
+    main.introduce(.back)
+    await turn()
+    #expect(pauses.holding(IntroductionLook.first) == 0)
+  }
+
+  @Test("once the last page's list has a row, the looks it makes by itself end")
+  func looksEndWithARow() async throws {
+    let looks = Looks()
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let main = MainController.bare(
+      choices(at: .add),
+      thisMac: .success(try await home(work)),
+      nearby: looks.nearby(),
+      pause: { try await pauses.pause($0) }
+    )
+    await untilObserved { !main.echo.macs.isEmpty }
+    main.keyChanged(isKey: true)
+    await pauses.asked(for: IntroductionLook.first)
+    pauses.end(IntroductionLook.first)
+    await untilObserved { main.lookedHere && !main.echo.isLooking }
+    await turn()
+    #expect(looks.made == 1)
+    #expect(pauses.holding(IntroductionLook.again) == 0)
+  }
+
+  @Test("coming back in front on the last page stops the look under way, which can't tell what the person answered")
+  func stopsLookOnReturn() async throws {
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let main = MainController.bare(
+      choices(at: .add),
+      thisMac: .success(try await home()),
+      nearby: Looks()
+        .nearby(endless: true),
+      pause: { try await pauses.pause($0) }
+    )
+    main.keyChanged(isKey: true)
+    await pauses.asked(for: IntroductionLook.first)
+    pauses.end(IntroductionLook.first)
+    await untilObserved { main.echo.isLooking }
+    main.keyChanged(isKey: false)
+    await turn()
+    #expect(main.echo.isLooking)
+    main.keyChanged(isKey: true)
+    await untilObserved { !main.echo.isLooking }
+    await pauses.asked(for: IntroductionLook.first)
+  }
+
+  @Test("Skip for now makes the look and the check for updates the window opening held back, once, while it is open")
+  func afterSkip() async throws {
+    for isOpen in [true, false] {
+      let looks = Looks()
+      var checks = 0
+      let main = MainController.bare(
+        choices(at: .use),
+        thisMac: .success(try await home()),
+        nearby: looks.nearby(),
+        checkUpdates: { checks += 1 }
+      )
+      main.isOpen = isOpen
+      main.introduce(.skip)
+      await turn()
+      #expect(checks == (isOpen ? 1 : 0))
+      await untilObserved { !main.echo.isLooking }
+      #expect(looks.made == (isOpen ? 1 : 0))
+    }
+  }
+
+  @Test("someone with a Mac paired before there was an introduction sees no page of it, and is looked for as ever")
+  func usedBefore() async throws {
+    let mac = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    var checks = 0
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let main = MainController.bare(
+      preferences,
+      thisMac: .success(try await home(mac)),
+      introduced: false,
+      nearby: Looks()
+        .nearby(endless: true),
+      checkUpdates: { checks += 1 }
+    )
+    main.isOpen = true
+    main.lookForMacs()
+    #expect(!main.echo.isLooking)
+    await untilObserved { preferences.shared.introduction.standing != .reading }
+    #expect(preferences.shared.introduction.standing == .done)
+    #expect(main.state.introduction == nil)
+    await turn()
+    #expect(checks == 1)
+    #expect(main.echo.isLooking)
+  }
+
+  @Test("a person new to Echo is welcomed once the paired list was read, and one it can't be read for is let be")
+  func welcomes() async throws {
+    let new = Preferences(PreferenceStore.inMemory())
+    let main = MainController.bare(new, thisMac: .success(try await home()), introduced: false)
+    #expect(main.state.introduction == nil)
+    await untilObserved { new.shared.introduction.step == .welcome }
+    #expect(main.state.introduction?.frame.step == .welcome)
+    let unread = Preferences(PreferenceStore.inMemory())
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make { false })
+    let locked = ThisMac(name: "home", identity: .sample("home"), store: store)
+    let other = MainController.bare(unread, thisMac: .success(locked), introduced: false)
+    await untilObserved { unread.shared.introduction.standing != .reading }
+    #expect(unread.shared.introduction.standing == .unread)
+    other.lookForMacs()
+    #expect(other.echo.isLooking)
+  }
+
+  @Test("with no key to pair with, or choices that can't be read, no page shows and updates are checked as ever")
+  func setAside() throws {
+    let keyless = choices(at: .use)
+    #expect(MainController.bare(keyless).state.introduction == nil)
+    #expect(keyless.shared.introduction.isOver)
+    let saved = try PreferencesTests.saved(["shareThisMac": true])
+    try Data("not a list".utf8)
+      .write(to: saved)
+    #expect(Preferences(PreferenceStore.inMemory(), saved: saved).shared.introduction.isOver)
+  }
+
+  @Test("what this Mac is for changes only on Continue, and the page shows it again after Back and after a relaunch")
+  func choosesUse() async throws {
+    let kept = PreferenceStore.inMemory()
+    kept.set(IntroductionStep.use.rawValue, forKey: "introduction")
+    let preferences = Preferences(kept)
+    let held = HeldServing()
+    defer { held.endAll() }
+    let main = MainController.bare(preferences, thisMac: .success(try await home()), serving: held.serving)
+    #expect(shares(main) == true)
+    main.introduce(.share(false))
+    #expect(shares(main) == false)
+    main.introduce(.share(true))
+    #expect(!preferences.shareThisMac)
+    main.introduce(.next)
+    #expect(preferences.shareThisMac)
+    main.introduce(.back)
+    main.introduce(.share(false))
+    #expect(preferences.shareThisMac)
+    main.introduce(.next)
+    #expect(!preferences.shareThisMac)
+    main.introduce(.back)
+    await turn()
+    #expect(shares(main) == false)
+    let relaunched = MainController.bare(Preferences(kept), thisMac: .success(try await home()))
+    #expect(shares(relaunched) == false)
+  }
+
+  @Test("a pick that Continue never took is gone once the person comes back to the page")
+  func forgetsPick() async throws {
+    let main = MainController.bare(choices(at: .use), thisMac: .success(try await home()))
+    main.introduce(.share(false))
+    main.introduce(.back)
+    await turn()
+    main.introduce(.next)
+    #expect(shares(main) == true)
+  }
+
+  @Test("while an update hands sharing over, Continue chooses nothing and the page stays")
+  func handingOver() async throws {
+    let preferences = choices(at: .use)
+    let main = MainController.bare(preferences, thisMac: .success(try await home()))
+    main.echo.handingOver = true
+    main.introduce(.next)
+    #expect(preferences.shared.introduction.step == .use)
+    #expect(!preferences.sharingChosen)
+  }
+
+  @Test("Skip for now leaves Finish setting up in the sidebar, which puts the sidebar away for the page it opens")
+  func skipsThenResumes() async throws {
+    let main = MainController.bare(choices(at: .welcome), thisMac: .success(try await home()))
+    main.introduce(.skip)
+    #expect(main.state.introduction == nil)
+    #expect(main.state.sidebar.finishing != nil)
+    main.resized(to: CGSize(width: 600, height: 600))
+    main.toggleSidebar()
+    #expect(main.overlayShown)
+    main.introduce(.resume)
+    #expect(main.state.introduction?.frame.step == .use)
+    #expect(!main.overlayShown)
+  }
+
+  @Test("skipped with this Mac shared or something paired, nothing is left to finish")
+  func nothingLeft() async throws {
+    let shared = choices(at: .allow)
+    shared.shareThisMac = true
+    let held = HeldServing()
+    defer { held.endAll() }
+    let main = MainController.bare(shared, thisMac: .success(try await home()), serving: held.serving)
+    main.introduce(.skip)
+    #expect(shared.shared.introduction.standing == .done)
+    let paired = choices(at: "skipped")
+    let phone = PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true)
+    let other = MainController.bare(paired, thisMac: .success(try await home(phone)))
+    #expect(other.state.sidebar.finishing != nil)
+    await untilObserved { paired.shared.introduction.standing == .done }
+  }
+
+  @Test("a visit that shows its Mac ends the introduction, with no look or check over it")
+  func endsWithPicture() async throws {
+    let preferences = choices(at: .add)
+    var checks = 0
+    let main = MainController.bare(preferences, thisMac: .success(try await home()), checkUpdates: { checks += 1 })
+    main.isOpen = true
+    main.echo.viewer?.visit.shown = .office(letIn: false)
+    await turn()
+    #expect(preferences.shared.introduction.step == .add)
+    main.echo.viewer?.visit.shown = .office()
+    #expect(main.state.introduction == nil)
+    await untilObserved { preferences.shared.introduction.standing == .done }
+    await turn()
+    #expect(checks == 0)
+    #expect(!main.echo.isLooking)
+  }
+
+  @Test("the page of permissions says Echo is back only until the person leaves it, and no other page does")
+  func saysItIsBack() async throws {
+    let main = MainController.bare(choices(at: .allow), thisMac: .success(try await home()))
+    main.cameBack()
+    #expect(main.introductionFacts?.isBack == true)
+    main.introduce(.next)
+    await turn()
+    main.introduce(.back)
+    #expect(main.introductionFacts?.isBack == false)
+    let other = MainController.bare(choices(at: .use), thisMac: .success(try await home()))
+    other.cameBack()
+    other.introduce(.next)
+    #expect(other.introductionFacts?.isBack == false)
+  }
+
+  @Test("Add a Mac… goes to the pair page once the introduction is over, and leaves its page alone before")
+  func addsMac() async throws {
+    let mac = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let main = MainController.bare(choices(at: "done"), thisMac: .success(try await home(mac)))
+    await untilObserved { !main.echo.macs.isEmpty }
+    #expect(main.state.sidebar.selected != .add)
+    main.addMac()
+    #expect(main.state.sidebar.selected == .add)
+    let introducing = MainController.bare(choices(at: .use), thisMac: .success(try await home()))
+    introducing.addMac()
+    #expect(introducing.session.chosen == nil)
+  }
+
+  @Test("while a page shows, the menus' sidebar and command palette rest")
+  func menusRest() async throws {
+    let window = KeyWindow()
+    for step in [nil, IntroductionStep.use] {
+      let preferences = choices(at: step?.rawValue ?? "done")
+      let main = MainController.bare(preferences, thisMac: .success(try await home()))
+      let actions = MainMenuActions(
+        main: main,
+        settings: .bare(.bare(Preferences(PreferenceStore.inMemory()))),
+        mainIsKey: { true },
+        checkUpdates: {},
+        showWindow: {}
+      )
+      let palette = PaletteController(
+        echo: main.echo,
+        preferences: preferences,
+        actions: actions,
+        showDisplay: { _ in },
+        host: { window },
+        holdInput: { _ in }
+      )
+      #expect(palette.applies == (step == nil))
+      #expect(actions.sidebarShown() == (step == nil ? true : nil))
+      actions.toggleSidebar()
+      #expect(main.sidebarShown == (step != nil))
+    }
+  }
+}

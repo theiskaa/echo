@@ -9,7 +9,7 @@ import SwiftUI
 /// pair": what Macs will see this device as, until it first pairs, a row that opens Settings where its name is typed,
 /// and where to get Echo for the Mac, a row that shares the link. Over them all, that Local Network is off for Echo,
 /// with Open Settings, when a look found it so. The page is iOS's own because pairing starts on it: the Mac's empty
-/// page only leads to Setup, and the Macs it finds are rows of its sidebar.
+/// page only says what to do, and the Macs it finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
   /// Whether it stands in the sheet for adding a Mac: there the sheet's bar has the title and the camera is the way

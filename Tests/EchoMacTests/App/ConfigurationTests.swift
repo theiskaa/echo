@@ -12,4 +12,11 @@ struct ConfigurationTests {
     #expect(Configuration.isTranslocated(moved))
     #expect(!Configuration.isTranslocated(installed))
   }
+
+  @Test("a copy Echo reopened, or opened to finish an update, says so, and one the person opened doesn't")
+  func reopened() {
+    #expect(Configuration.isReopened(["Echo", Configuration.reopenArgument]))
+    #expect(Configuration.isReopened(["Echo", Configuration.updateArgument, UUID().uuidString]))
+    #expect(!Configuration.isReopened(["Echo"]))
+  }
 }

@@ -1,4 +1,4 @@
-/// What the person does in Setup or Settings.
+/// What the person does in Settings, and in its rows where the introduction shows them.
 public enum SettingsEvent: Equatable, Sendable {
   /// Turns Settings to a section.
   case choose(SettingsSection)

@@ -69,16 +69,16 @@ struct GuideProgressTests {
     "reopening after a landed drop with Screen Recording still off means an old entry; reopening without a drop starts over"
   )
   func resumedOff() {
-    let dropped = GuideMark(permission: .screenRecording, origin: .setup, dropped: true, at: .now)
+    let dropped = GuideMark(permission: .screenRecording, origin: .introduction, dropped: true, at: .now)
     #expect(GuideProgress.resumed(dropped, on: false) == GuideProgress(permission: .screenRecording, stale: true))
-    let plain = GuideMark(permission: .screenRecording, origin: .setup, dropped: false, at: .now)
+    let plain = GuideMark(permission: .screenRecording, origin: .introduction, dropped: false, at: .now)
     #expect(GuideProgress.resumed(plain, on: false) == GuideProgress(permission: .screenRecording))
   }
 
   @Test("an old entry the person was removing is one still after a relaunch, unless the permission is on by then")
   func resumedStale() {
     for permission in both {
-      let mark = GuideMark(permission: permission, origin: .setup, dropped: false, stale: true, at: .now)
+      let mark = GuideMark(permission: permission, origin: .introduction, dropped: false, stale: true, at: .now)
       #expect(GuideProgress.resumed(mark, on: false) == GuideProgress(permission: permission, stale: true))
       #expect(GuideProgress.resumed(mark, on: true) == GuideProgress(permission: permission, done: true))
     }

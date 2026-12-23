@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The window of the sheet that pairs an iPhone or iPad, as AppKit has it over Settings: SwiftUI brings the sheet up
-/// and takes it away, so its window is only ever looked up.
+/// The window of the sheet that pairs an iPhone or iPad, as AppKit has it over Settings or the main window: SwiftUI
+/// brings the sheet up and takes it away, so its window is only ever looked up.
 struct PairCodeSheet {
   /// The number of the window of the sheet up now; nil with no sheet up.
   var attached: () -> Int?
@@ -17,7 +17,7 @@ struct PairCodeSheet {
 
   /// The sheet over `window`.
   ///
-  /// - Parameter window: Settings' window, which the sheet shows over.
+  /// - Parameter window: The window the sheet shows over.
   /// - Returns: The sheet as AppKit has it there.
   static func over(_ window: NSWindow) -> PairCodeSheet {
     PairCodeSheet(
