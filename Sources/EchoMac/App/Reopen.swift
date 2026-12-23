@@ -18,7 +18,7 @@ enum Reopen {
       // Unstructured: the open runs to its end on its own; quitting, or carrying on, follows it.
       Task {
         do {
-          _ = try await open(app)
+          _ = try await open(app, arguments: [Configuration.reopenArgument])
           NSApplication.shared.terminate(nil)
         } catch {
           failed()
