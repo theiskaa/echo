@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A key of the keys row pressed as a finger touches it, by way of the device's watch of every finger
 /// (``KeyRowPressFeed``); with no feed, as on a Mac, it hears nothing. The row's two pages of keys stand in one place
-/// and the feed finds keys by where they stand, so a key is in it only while its page shows and it is enabled.
+/// and the feed finds keys by where they stand, so a key is in it only while its page shows and it is enabled, and not
+/// while the keys settle in Take Control's place (``KeysSettle``).
 struct KeyRowPressing: ViewModifier {
   let feed: KeyRowPressFeed?
   // The key it presses: a cell that changes key in place tells the feed again, so its changes reach the new key.
@@ -11,6 +12,7 @@ struct KeyRowPressing: ViewModifier {
   let takesBack: Bool
   let tell: (KeyRowPressChange) -> Void
   @Environment(\.keysPageHidden) private var pageHidden
+  @Environment(\.keysSettle) private var settles
   @Environment(\.isEnabled) private var isEnabled
   @State private var id = UUID()
   @State private var place: KeyRowKeyPlace?
@@ -38,7 +40,7 @@ struct KeyRowPressing: ViewModifier {
   }
 
   private var touchable: Bool {
-    !pageHidden && isEnabled
+    !pageHidden && !settles && isEnabled
   }
 
   private func update(on feed: KeyRowPressFeed) {

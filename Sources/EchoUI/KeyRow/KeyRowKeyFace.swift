@@ -36,6 +36,7 @@ struct KeyRowKeyFace: View {
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.keyInk) private var keyInk
   @Environment(\.keysPageHidden) private var pageHidden
+  @Environment(\.keysSettle) private var settles
   @Environment(\.keyRowSlideFeed) private var device
   @Environment(\.keyRowPressFeed) private var presses
 
@@ -81,6 +82,7 @@ struct KeyRowKeyFace: View {
         filled
       }
       .buttonStyle(KeyRowWaitStyle(pressed: $waitPressed))
+      .allowsHitTesting(!settles)
       .onChange(of: waitPressed) { _, pressed in
         if pressed {
           waiting.land(cap.key)

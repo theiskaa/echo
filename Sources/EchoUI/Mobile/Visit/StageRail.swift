@@ -48,6 +48,7 @@ struct StageRail: View {
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
+    .modifier(KeysSettle(watching: watching != nil))
     // Over both rails and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
     .modifier(KeyRowPopupLayer())
     .dynamicTypeSize(...KeyRowLayout.largestText)
