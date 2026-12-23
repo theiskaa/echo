@@ -29,6 +29,8 @@ struct HomeMacRows<Menu: View>: View {
         } info: {
           send(.main(.select(.mac(mac.id))))
         }
+        // The card's ground again under the row, which lifts without the card.
+        .background(oneCard ? Colors.listCard : .clear)
         .menuLift(corner: HomeLayout.pressCorner(oneColumn: oneCard))
         .contextMenu { menu(mac.id) }
         .accessibilityActions { menu(mac.id) }
