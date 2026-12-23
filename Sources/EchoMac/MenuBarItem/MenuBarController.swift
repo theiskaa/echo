@@ -14,6 +14,11 @@ final class MenuBarController: NSObject {
   private let panel: CardWindow
   private var glyph: GlyphState?
   private var clicks: [Any] = []
+  private let refused: (CGPoint) -> Void
+  // The last click that went to another app, looked for only while a viewer may control this Mac.
+  private var glyphClick: GlyphClick?
+  private var glyphClicks: Any?
+  private var viewed: Following?
   private var resigning: (any NSObjectProtocol)?
   private var openings = 0
   // Open from the person's view: false from the moment it starts fading out, so a click then opens it again.
@@ -29,9 +34,11 @@ final class MenuBarController: NSObject {
   /// - Parameters:
   ///   - echo: The app's state.
   ///   - router: What the panel's buttons do.
-  init(echo: EchoController, router: PanelRouter) {
+  ///   - refused: Told where a viewer clicked the glyph, which opens nothing.
+  init(echo: EchoController, router: PanelRouter, refused: @escaping (CGPoint) -> Void) {
     self.echo = echo
     self.router = router
+    self.refused = refused
     hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
@@ -49,6 +56,11 @@ final class MenuBarController: NSObject {
     } apply: { [weak self] in
       self?.show($0)
     }
+    viewed = follow { [echo] in
+      echo.host.viewerMayControl
+    } apply: { [weak self] in
+      self?.watchGlyph($0)
+    }
     // Reduce Motion is followed live: the glyph breathes, or holds still, as the setting is now.
     motion = NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
@@ -65,10 +77,29 @@ final class MenuBarController: NSObject {
   }
 
   @objc private func toggle() {
-    if isOpen {
-      close()
-    } else {
-      open()
+    switch GlyphClick.answer(isOpen: isOpen, last: glyphClick, at: ProcessInfo.processInfo.systemUptime) {
+    case .open: open()
+    case .close: close()
+    case .refuse(let place): refused(place)
+    }
+  }
+
+  // Both a click's press and its release are looked at, as a viewer may hold the button down for as long as it likes.
+  // Before macOS 27 no click is: the glyph's come to Echo, which drops a viewer's, and the person's own, unseen here,
+  // would pass for the click a viewer made elsewhere just before it.
+  private func watchGlyph(_ watches: Bool) {
+    if let glyphClicks {
+      NSEvent.removeMonitor(glyphClicks)
+    }
+    glyphClicks = nil
+    guard watches, #available(macOS 27, *) else {
+      return
+    }
+    glyphClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+      guard let click = GlyphClick(event, at: ProcessInfo.processInfo.systemUptime) else {
+        return
+      }
+      MainActor.assumeIsolated { self?.glyphClick = click }
     }
   }
 

@@ -102,7 +102,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     menuBar = MenuBarController(
       echo: container.echo,
       router: router(container, settings: settings, setup: setup) { controller.open($0) }
-    )
+    ) { [note] in
+      note?.show(at: $0)
+    }
     open(container.preferences, atLogin: atLogin)
     // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
     // tidying what earlier updates left then runs to its end on its own, off the main thread.
