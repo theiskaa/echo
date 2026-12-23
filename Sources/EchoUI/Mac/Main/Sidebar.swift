@@ -96,9 +96,10 @@ struct Sidebar: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, MainLayout.sidebarInset)
+    // Not on the Macs themselves: one that answers at another address would fade out and in where it stands.
     .animation(rowsMove, value: state.isLooking)
-    .animation(rowsMove, value: state.macs)
-    .animation(rowsMove, value: state.nearby)
+    .animation(rowsMove, value: state.macs.count)
+    .animation(rowsMove, value: state.nearby.count)
   }
 
   private func row(_ mac: PanelMac, pair: String? = nil) -> some View {
