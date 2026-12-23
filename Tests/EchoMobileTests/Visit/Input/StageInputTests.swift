@@ -40,6 +40,18 @@ struct StageInputTests {
     #expect(sent.all.last == .letGo(LetGo()))
   }
 
+  @Test("over a paused picture a key with ⌘ goes nowhere while Control is chosen, and on to the system while watching")
+  func commandOverPause() {
+    let (input, _) = made()
+    let back = KeyPress.test(0x2F, 1 << 20, "[")
+    input.show(.controlling)
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    #expect(!input.began(back))
+    _ = input.ended(back)
+    input.draw(.studio(.watching) { .reconnecting($0) })
+    #expect(input.began(back))
+  }
+
   @Test("a click while watching bounces Control rather than reaching the Mac")
   func clickWhileWatching() {
     let (input, sent) = made()

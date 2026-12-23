@@ -404,7 +404,11 @@ final class StageInput {
       events.watchingPaste()
       return true
     }
-    return outcome == .passOn
+    guard outcome == .passOn else {
+      return false
+    }
+    // Over a paused picture a key with ⌘ goes nowhere: passed on, ⌘[ would leave the Mac's page.
+    return controlling || !keysAreTheirs || !ModifierKeys.modifiers(press.flags).contains(.command)
   }
 
   /// A key came up on a view taking the keys, or its press was cancelled.
