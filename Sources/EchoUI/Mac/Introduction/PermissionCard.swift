@@ -15,7 +15,10 @@ struct PermissionCard: View {
   var body: some View {
     layout {
       layoutHead {
-        CardTile(symbol: row.symbol, isWhole: isWhole)
+        IntroductionTile(
+          symbol: row.symbol,
+          side: isWhole ? IntroductionLayout.cardTile : IntroductionLayout.rowTile
+        )
         words
       }
       // Its answer stands at its foot, so two cards beside each other have theirs on one line whatever their words.

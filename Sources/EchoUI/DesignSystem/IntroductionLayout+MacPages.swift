@@ -4,12 +4,9 @@ import SwiftUI
 extension IntroductionLayout {
   /// A half in the box, which the previews draw the cards at.
   static let boxHalf: CGFloat = 272
-  /// A card's symbol: over the words of a card with a whole half, and before a row's; its icon and its corner are
-  /// shares of it.
+  /// A card's symbol: over the words of a card with a whole half, and before a row's.
   static let cardTile: CGFloat = 52
   static let rowTile: CGFloat = 32
-  static let cardTileIcon = 0.5
-  static let cardTileCorner = 0.25
   /// Round a choice's symbol and words; between its title and its detail; and the room its tick takes beside its words.
   static let choiceInset = EdgeInsets(top: 14, leading: 18, bottom: Spacing.l, trailing: 18)
   static let choiceDetailGap: CGFloat = 3

@@ -35,6 +35,8 @@ extension Typography {
     mac: Font.system(size: 15, weight: .medium),
     mobile: Font.title3.weight(.medium)
   )
+  /// What a row of a list says under its title.
+  static let introductionDetail = Platform.pick(mac: Font.system(size: 13), mobile: Font.subheadline)
 
   private static let introductionWelcomeSize: CGFloat = 48
   private static let introductionTitleSize: CGFloat = 34

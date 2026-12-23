@@ -11,4 +11,6 @@ extension Colors {
   static let introductionQuiet = label
   /// Back's face where it isn't glass: on the Mac, and on iOS with Reduce Transparency on.
   static let introductionBack = Platform.pick(mac: fill, mobile: introductionCard)
+  /// Under the tick on the tile of what is done.
+  static let introductionDone = live.opacity(0.16)
 }

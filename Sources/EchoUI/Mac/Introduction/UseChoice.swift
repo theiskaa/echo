@@ -14,7 +14,10 @@ struct UseChoice: View {
   var body: some View {
     Button(action: choose) {
       layout {
-        CardTile(symbol: shares ? "macbook.and.iphone" : "eye", isWhole: middle.isSplit)
+        IntroductionTile(
+          symbol: shares ? "macbook.and.iphone" : "eye",
+          side: middle.isSplit ? IntroductionLayout.cardTile : IntroductionLayout.rowTile
+        )
         words
       }
       .padding(IntroductionLayout.choiceInset)

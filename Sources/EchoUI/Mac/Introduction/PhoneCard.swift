@@ -17,7 +17,7 @@ struct PhoneCard: View {
   var body: some View {
     VStack(spacing: 0) {
       if showsSymbol {
-        CardTile(symbol: "ipad.and.iphone", isWhole: true)
+        IntroductionTile(symbol: "ipad.and.iphone", side: IntroductionLayout.cardTile)
           .padding(.bottom, IntroductionLayout.phoneSymbolGap)
       }
       Text(phone.title)
