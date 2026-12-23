@@ -144,6 +144,11 @@ struct HomeList<Live: View>: View {
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
       }
+      // A home a page slides off stands as it is now, with none of it still changing from what the page hid.
+      .transaction(value: inSight) { change in
+        change.animation = nil
+        change.disablesAnimations = true
+      }
       .refreshable { await look() }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
         foot(in: room)
@@ -154,6 +159,9 @@ struct HomeList<Live: View>: View {
           }
       }
     }
+    // One column wide a Mac's name is typed in a sheet, so no keyboard makes room here: one that goes with a page as it
+    // slides off would bring the scan button down into its place.
+    .ignoresSafeArea(oneColumn ? .keyboard : [], edges: .bottom)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.frame(in: .global).maxX + proxy.safeAreaInsets.trailing
     } action: { trailing in
