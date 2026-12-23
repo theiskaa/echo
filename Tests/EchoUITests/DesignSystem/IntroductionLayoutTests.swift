@@ -271,7 +271,7 @@ struct IntroductionLayoutTests {
     #expect(upright.back(hasQuiet: true) == drawn.back(hasQuiet: true))
   }
 
-  @Test("a phone on its side has the words in its leading half, and the middle over the foot in the other")
+  @Test("a phone on its side has the words in its leading half, and in the other the middle, over the foot at its end")
   func besideInALowRoom() throws {
     let room = IntroductionRoom(
       size: CGSize(width: 874, height: 402),
@@ -285,8 +285,18 @@ struct IntroductionLayoutTests {
     #expect(mark.maxY < places.title.minY)
     #expect(places.middle.maxY < places.foot.minY)
     let words = (mark.minY + places.line.maxY) / 2
-    let others = (places.middle.minY + places.foot.maxY) / 2
-    #expect(Self.isClose(words, others))
+    #expect(Self.isClose(words, (24 + places.foot.maxY) / 2))
+    #expect(Self.isClose(places.middle.midY, (24 + places.foot.minY - 16) / 2))
+    #expect(Self.isClose(places.foot.maxY, 402 - 26))
+  }
+
+  @Test("in a room as low as a phone's on its side the main button stays where it is from page to page")
+  func mainStaysInALowRoom() {
+    for room in Self.rooms where room.isBeside {
+      let feet = Self.pages(in: room)
+        .map { room.places(for: $0).foot }
+      #expect(Set(feet.map(\.minY)).count == 1, "\(room.size)")
+    }
   }
 
   @Test("a middle that needs room first moves the mark up, then takes its place, and scrolls only after that")

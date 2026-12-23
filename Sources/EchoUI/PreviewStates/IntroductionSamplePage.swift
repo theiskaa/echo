@@ -20,9 +20,10 @@
         frame: frame,
         steps: PreviewStates.introductionSteps,
         isPairing: message != nil,
-        inHalves: hasCards
+        inHalves: hasCards,
+        rows: []
       ) { _ in
-      } middle: { middle in
+      } middle: { middle, _ in
         if let message {
           IntroductionPairing(message: message, middle: middle) { _ in }
         } else if hasCards {

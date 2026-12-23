@@ -7,6 +7,14 @@ extension MacIntroductionState {
     return false
   }
 
+  /// The Macs listed on the page, from the top.
+  var rows: [String] {
+    if case .devices(let devices) = body {
+      return devices.macs.map(\.id)
+    }
+    return []
+  }
+
   /// What stands on the page that VoiceOver says once it comes, line by line: a permission that is on or still off, and
   /// each device with where it stands.
   var news: [String] {
