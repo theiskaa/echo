@@ -6,34 +6,33 @@ struct MacIntroductionView: View {
   let state: MacIntroductionState
   let send: (MainEvent) -> Void
   @Environment(\.splashLandings) private var landings
-  // When the page last changed, or the splash over it ended.
-  @State private var settled = ContinuousClock.now
 
   var body: some View {
     IntroductionPage(
       frame: state.frame,
       steps: Self.steps,
       isPairing: state.isPairing,
+      rows: state.rows,
       hasOpened: landings.haveOpened,
       send: send
-    ) { middle in
-      content(in: middle)
-    } problem: {
+    ) { middle, press in
+      content(in: middle, press: press)
+    } problem: { press in
       if let problem = state.problem {
         FormGroup(look: .card) {
-          WarningRow(row: problem, send: settings)
+          WarningRow(row: problem) { press(.introduction(.settings($0))) }
         }
       }
-    }
-    .onChange(of: Page(step: state.frame.step, isPairing: state.isPairing, hasOpened: landings.haveOpened)) {
-      settled = .now
     }
     .onChange(of: News(step: state.frame.step, lines: state.news)) { old, new in
       announce(new, after: old)
     }
   }
 
-  @ViewBuilder private func content(in middle: IntroductionMiddle) -> some View {
+  @ViewBuilder private func content(
+    in middle: IntroductionMiddle,
+    press: @escaping (MainEvent) -> Void
+  ) -> some View {
     switch state.body {
     case .nothing:
       EmptyView()
@@ -54,27 +53,15 @@ struct MacIntroductionView: View {
         next: next,
         showsPointer: showsPointer,
         showsScreen: showsScreen,
-        middle: middle,
-        send: settings
-      )
+        middle: middle
+      ) {
+        press(.introduction(.settings($0)))
+      }
     case .devices(let devices):
       DevicesPage(devices: devices, middle: middle, send: press)
     case .pairing(let message):
-      IntroductionPairing(message: message, middle: middle, send: send)
+      IntroductionPairing(message: message, middle: middle, send: press)
     }
-  }
-
-  private func settings(_ event: SettingsEvent) {
-    press(.introduction(.settings(event)))
-  }
-
-  // The second press of a double one lands on whatever came under it, so a page just come takes none, in its middle as
-  // at its foot.
-  private func press(_ event: MainEvent) {
-    guard landings.haveOpened, settled.duration(to: .now) > ViewerLayout.footSettles else {
-      return
-    }
-    send(event)
   }
 
   // What came into the page the person is on is said, as nothing else tells VoiceOver; a new page says its title.
@@ -89,12 +76,6 @@ struct MacIntroductionView: View {
   }
 
   private static let steps = [IntroductionStep.welcome, .use, .allow, .add]
-
-  private struct Page: Equatable {
-    let step: IntroductionStep
-    let isPairing: Bool
-    let hasOpened: Bool
-  }
 
   private struct News: Equatable {
     let step: IntroductionStep

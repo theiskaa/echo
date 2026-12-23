@@ -4,17 +4,18 @@ import SwiftUI
 /// under it, the middle it is given, a note or a problem, the buttons at the foot and Back. The mark, the main button
 /// and Back stay from page to page; the rest slides, and any change within a page only fades. What doesn't fit gives
 /// way in turn: the pictures go, the middle scrolls, and in the largest text the whole page does, over a foot that
-/// stays unless it would take more than half of the room. A page that just came takes no press for a double click's
-/// time. It measures its window's safe area itself, so nothing round it may ignore that.
+/// stays unless it would take more than half of the room. Every press, its middle's too, counts only as
+/// ``IntroductionPresses`` says. It measures its window's safe area itself, so nothing round it may ignore that.
 struct IntroductionPage<Middle: View, Problem: View>: View {
   let frame: IntroductionFrameState
   let steps: [IntroductionStep]
   let isPairing: Bool
   let inHalves: Bool
+  let rows: [String]
   let hasOpened: Bool
   let send: (MainEvent) -> Void
-  let middle: (IntroductionMiddle) -> Middle
-  let problem: Problem
+  let middle: (IntroductionMiddle, @escaping (MainEvent) -> Void) -> Middle
+  let problem: (@escaping (MainEvent) -> Void) -> Problem
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.introductionRules) private var rules
@@ -22,9 +23,8 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   @State private var way: IntroductionWay?
   // What the page's buttons do now. A key goes on pressing the action its button had when the button last drew
   // otherwise, measured on macOS 27, so an action looks here as it is pressed and never keeps an event of its own.
-  @State private var current: Current?
-  // When the page, its buttons or the opening over it last changed.
-  @State private var settled = ContinuousClock.now
+  @State private var current: IntroductionFrameState?
+  @State private var presses = IntroductionPresses()
 
   /// Creates the page.
   ///
@@ -34,28 +34,32 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///   - isPairing: Whether the middle is a Mac being paired (``IntroductionPairing``), a page of its own over the
   ///     step it began on.
   ///   - inHalves: Whether the middle is two cards, to stand beside each other in a wide room. The Mac's always may.
+  ///   - rows: The Macs listed in the middle, from the top: as they change, no press counts for a moment.
   ///   - hasOpened: Whether nothing plays over the page any more: until then it takes no press.
   ///   - send: Takes what the person does.
-  ///   - middle: Draws the middle in the room it has.
-  ///   - problem: What stands under the middle in the note's place, as a warning; the frame's note is nil with it.
+  ///   - middle: Draws the middle in the room it has, and sends its presses through what it is given with that.
+  ///   - problem: What stands under the middle in the note's place, as a warning, its presses sent the same way; the
+  ///     frame's note is nil with it.
   init(
     frame: IntroductionFrameState,
     steps: [IntroductionStep],
     isPairing: Bool = false,
     inHalves: Bool = false,
+    rows: [String],
     hasOpened: Bool = true,
     send: @escaping (MainEvent) -> Void,
-    @ViewBuilder middle: @escaping (IntroductionMiddle) -> Middle,
-    @ViewBuilder problem: () -> Problem
+    @ViewBuilder middle: @escaping (IntroductionMiddle, @escaping (MainEvent) -> Void) -> Middle,
+    @ViewBuilder problem: @escaping (@escaping (MainEvent) -> Void) -> Problem
   ) {
     self.frame = frame
     self.steps = steps
     self.isPairing = isPairing
     self.inHalves = inHalves
+    self.rows = rows
     self.hasOpened = hasOpened
     self.send = send
     self.middle = middle
-    self.problem = problem()
+    self.problem = problem
   }
 
   var body: some View {
@@ -75,11 +79,11 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
       way?.go(to: stop)
       way = way ?? IntroductionWay(at: stop)
     }
-    .onChange(of: Current(frame: frame, hasOpened: hasOpened), initial: true) { _, new in
+    .onChange(of: frame, initial: true) { _, new in
       current = new
     }
-    .onChange(of: Buttons(stop: stop, main: frame.main?.event, quiet: frame.quiet?.event, hasOpened: hasOpened)) {
-      settled = .now
+    .onChange(of: ground, initial: true) { _, new in
+      presses.land(on: new, at: .now)
     }
     .onChange(of: heading, initial: true) { old, new in
       hear(new, after: old)
@@ -193,7 +197,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   // The middle, then the note or the problem under it.
   private func told(in room: IntroductionMiddle) -> some View {
     VStack(spacing: 0) {
-      middle(room)
+      middle(room, press)
       Group {
         if let note = frame.note {
           Text(note)
@@ -202,7 +206,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         }
-        problem
+        problem(press)
       }
       .padding(.top, IntroductionLayout.noteGap)
       .transition(Motion.introductionRise(still: reduceMotion))
@@ -233,6 +237,10 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     IntroductionWay.Stop(step: frame.step, isPairing: isPairing)
   }
 
+  private var ground: IntroductionPresses.Ground {
+    IntroductionPresses.Ground(frame: frame, rows: rows, hasOpened: hasOpened)
+  }
+
   private var isWelcome: Bool {
     frame.step == .welcome && !isPairing
   }
@@ -260,12 +268,14 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     }
   }
 
-  // The second press of a double one lands on whatever came under it, so a page just come takes none.
   private func press(_ button: KeyPath<IntroductionFrameState, MainEvent?>) {
-    guard let current, current.hasOpened, settled.duration(to: .now) > ViewerLayout.footSettles else {
-      return
+    if let event = current?[keyPath: button] {
+      press(event)
     }
-    if let event = current.frame[keyPath: button] {
+  }
+
+  private func press(_ event: MainEvent) {
+    if presses.count(at: .now) {
       send(event)
     }
   }
@@ -273,18 +283,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   private struct Heard: Hashable {
     let stop: IntroductionWay.Stop
     let title: String
-  }
-
-  private struct Current: Equatable {
-    let frame: IntroductionFrameState
-    let hasOpened: Bool
-  }
-
-  private struct Buttons: Equatable {
-    let stop: IntroductionWay.Stop
-    let main: MainEvent?
-    let quiet: MainEvent?
-    let hasOpened: Bool
   }
 
   // In what order VoiceOver reads the page, the last first.
@@ -305,27 +303,30 @@ extension IntroductionPage where Problem == EmptyView {
   ///   - steps: Every page there is, in order.
   ///   - isPairing: Whether the middle is a Mac being paired.
   ///   - inHalves: Whether the middle is two cards, to stand beside each other in a wide room.
+  ///   - rows: The Macs listed in the middle, from the top.
   ///   - hasOpened: Whether nothing plays over the page any more.
   ///   - send: Takes what the person does.
-  ///   - middle: Draws the middle in the room it has.
+  ///   - middle: Draws the middle in the room it has, and sends its presses through what it is given with that.
   init(
     frame: IntroductionFrameState,
     steps: [IntroductionStep],
     isPairing: Bool = false,
     inHalves: Bool = false,
+    rows: [String],
     hasOpened: Bool = true,
     send: @escaping (MainEvent) -> Void,
-    @ViewBuilder middle: @escaping (IntroductionMiddle) -> Middle
+    @ViewBuilder middle: @escaping (IntroductionMiddle, @escaping (MainEvent) -> Void) -> Middle
   ) {
     self.init(
       frame: frame,
       steps: steps,
       isPairing: isPairing,
       inHalves: inHalves,
+      rows: rows,
       hasOpened: hasOpened,
       send: send,
       middle: middle,
-      problem: { EmptyView() }
+      problem: { _ in EmptyView() }
     )
   }
 }

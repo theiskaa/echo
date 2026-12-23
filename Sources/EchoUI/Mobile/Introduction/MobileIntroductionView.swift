@@ -14,16 +14,17 @@ struct MobileIntroductionView: View {
       steps: Self.steps,
       isPairing: state.isPairing,
       inHalves: state.inHalves,
+      rows: state.rows,
       hasOpened: landings.haveOpened,
       send: send
-    ) { middle in
+    ) { middle, press in
       switch state.body {
       case .onMac(let steps, let menu, let get):
         OnMacPage(steps: steps, menu: menu, get: get, middle: middle)
       case .pairing(let message):
-        IntroductionPairing(message: message, middle: middle, send: send)
+        IntroductionPairing(message: message, middle: middle, send: press)
       case .nothing, .found, .noneYet:
-        FindingPage(shown: state.body, hasOpened: landings.haveOpened, send: send)
+        FindingPage(shown: state.body, send: press)
       }
     }
     // A sheet's keyboard, as in the one that scans a code, moves nothing under the sheet.

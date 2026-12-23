@@ -10,6 +10,11 @@ extension MobileIntroductionState {
   var inHalves: Bool {
     if case .onMac = body { true } else { false }
   }
+
+  /// The Macs listed on the page, from the top.
+  var rows: [String] {
+    body.found.map(\.id)
+  }
 }
 
 extension MobileIntroductionState.Body {
