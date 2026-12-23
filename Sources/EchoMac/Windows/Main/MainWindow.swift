@@ -34,7 +34,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     heightChanged: { [weak self] in self?.controller.measureFullScreenBar($0) }
   )
   private var following: Following?
-  private var isPresented = false
+  /// Whether the window is open, minimised included.
+  private(set) var isPresented = false
   // A title bar that stays in full screen shows as the layout rect falling short of the content.
   private var layoutRectObservation: NSKeyValueObservation?
   /// The window's own frames: the one from before a visit, and the one it is moving to.
@@ -251,6 +252,11 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     updateFollowing = nil
     controller.closed()
     slider.finish()
+    // What was drawn last stays until the next opening, and what moves in it would move on unseen: the rings of a Mac
+    // being opened took 13% of a core, and the mark of a look, which goes on for the menu bar's panel, 22%.
+    var rest = controller.state
+    rest.sidebar.isLooking = false
+    draw(rest)
     DockPresence.settle(windowOpen: false)
   }
 

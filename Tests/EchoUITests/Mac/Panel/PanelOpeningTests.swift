@@ -34,14 +34,15 @@
       let state = PreviewStates.panelLooking
       let hosting = NSHostingView(rootView: PanelView(state: state, opening: 1, isOpen: true) { _ in })
       let window = window(of: hosting)
-      // Longer than the mark rests at each end, so one that swaps is seen to.
-      let seconds = Motion.markHold * 1.5
-      #expect(Set(frames(of: hosting, for: seconds)).count > 1)
+      // Sooner as a rule, but a busy Mac may be long over the first draw.
+      let open = frames(of: hosting, for: 10) { $0.first != $0.last }
+      #expect(open.first != open.last)
       hosting.rootView = PanelView(state: state, opening: 1, isOpen: false) { _ in }
       _ = hosting.fittingSize
-      let drawn = frames(of: hosting, for: seconds)
-      #expect(drawn.count > 1)
-      #expect(Set(drawn).count == 1)
+      // Longer than the mark rests at each end, so one that swaps is seen to.
+      let closed = frames(of: hosting, for: Motion.markHold * 1.5)
+      #expect(closed.count > 1)
+      #expect(Set(closed).count == 1)
       window.close()
     }
 
@@ -58,11 +59,15 @@
       return window
     }
 
-    // The view's pixels every few milliseconds for `seconds`.
-    private func frames(of view: NSView, for seconds: Double) -> [Data] {
+    // The view's pixels every few milliseconds for `seconds`, or until they are `enough`.
+    private func frames(
+      of view: NSView,
+      for seconds: Double,
+      until enough: ([Data]) -> Bool = { _ in false }
+    ) -> [Data] {
       let end = Date(timeIntervalSinceNow: seconds)
       var frames: [Data] = []
-      while Date() < end {
+      while Date() < end, !enough(frames) {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
         guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
           continue

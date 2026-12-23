@@ -290,9 +290,9 @@ final class PicturePane: NSView {
 
   /// The visit here ended: input stops, the pane hides, and only once the screen shows it hidden is the window back in
   /// the picture this Mac shares (``LeftOutWindow``). The stills, the picture kept for them and every wait for a
-  /// picture go with it, as do the map and the hint. Its last picture stays in the layer, hidden: the next visit's
-  /// picture shows only once it has drawn its own (``ViewerPresenter``). The layer's contents are never set here, as a
-  /// Metal layer whose contents were set by hand shows no drawable presented to it after.
+  /// picture go with it, as do the map, the hint and the speaker. Its last picture stays in the layer, hidden: the next
+  /// visit's picture shows only once it has drawn its own (``ViewerPresenter``). The layer's contents are never set
+  /// here, as a Metal layer whose contents were set by hand shows no drawable presented to it after.
   func end() {
     input.end()
     picture.pointerShape = .arrow
@@ -303,6 +303,7 @@ final class PicturePane: NSView {
     hintTimer = nil
     hint.hide()
     map.hide()
+    speaker.startOver()
     if typingDisplayChanged() {
       zooms.zoom = .fit
       zooms.laidOut = nil
