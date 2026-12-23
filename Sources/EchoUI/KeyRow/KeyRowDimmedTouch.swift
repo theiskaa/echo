@@ -29,7 +29,7 @@ struct KeyRowDimmedTouch: ViewModifier {
       feed?.hide(id)
       return
     }
-    feed?.show(id, at: frame) { change in
+    feed?.show(id, at: frame, takesBack: false) { change in
       if case .landed = change {
         send(.touchedDimmed)
       }

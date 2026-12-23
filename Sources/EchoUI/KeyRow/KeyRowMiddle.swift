@@ -80,7 +80,7 @@ struct KeyRowMiddle<Fixed: View>: View {
         KeyRowMiddle(layout: layout, state: row, corner: KeyRowFit.height(key: KeyRowLayout.key) / 2) { _ in
         } fixed: {
           ForEach(row.caps(layout.fixed), id: \.key) { cap in
-            KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key) { _ in }
+            KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key, panel: false) { _ in }
           }
         }
       }

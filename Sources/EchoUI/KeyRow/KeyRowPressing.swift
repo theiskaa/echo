@@ -8,7 +8,7 @@ struct KeyRowPressing: ViewModifier {
   // The key it presses: a cell that changes key in place tells the feed again, so its changes reach the new key.
   let cap: KeyRowCap
   /// Whether a finger that slides off the key takes its press back.
-  var takesBack = false
+  let takesBack: Bool
   let tell: (KeyRowPressChange) -> Void
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.isEnabled) private var isEnabled

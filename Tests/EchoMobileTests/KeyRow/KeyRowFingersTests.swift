@@ -19,7 +19,7 @@
         window.rootViewController = page
         let feed = KeyRowPressFeed()
         var told: [KeyRowPressChange] = []
-        feed.show(UUID(), at: CGRect(x: 0, y: 0, width: 44, height: 44)) { told.append($0) }
+        feed.show(UUID(), at: CGRect(x: 0, y: 0, width: 44, height: 44), takesBack: false) { told.append($0) }
         let fingers = KeyRowFingers(feed: feed)
         window.addGestureRecognizer(fingers)
         #expect(fingers.canBePrevented(by: swipe))

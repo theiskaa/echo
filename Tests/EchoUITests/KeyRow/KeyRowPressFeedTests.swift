@@ -12,8 +12,10 @@ struct KeyRowPressFeedTests {
   private let told = Told()
 
   init() {
-    feed.show(left, at: CGRect(x: 0, y: 0, width: 40, height: 44)) { [told] in told.left.append($0) }
-    feed.show(right, at: CGRect(x: 40, y: 0, width: 40, height: 44)) { [told] in told.right.append($0) }
+    showLeft(takesBack: false)
+    feed.show(right, at: CGRect(x: 40, y: 0, width: 40, height: 44), takesBack: false) { [told] in
+      told.right.append($0)
+    }
   }
 
   @Test("a finger landing on a key presses it at once, and one landing beside every key is not taken")
@@ -46,7 +48,7 @@ struct KeyRowPressFeedTests {
   func slidesOff() {
     let landing = CGPoint(x: 10, y: 10)
     let near = CGPoint(x: 10, y: 1 - KeyRowLayout.slack)
-    takeBackLeft()
+    showLeft(takesBack: true)
     feed.land(1, at: landing)
     feed.move(1, to: near)
     feed.move(1, to: CGPoint(x: 10, y: near.y - 2))
@@ -59,12 +61,27 @@ struct KeyRowPressFeedTests {
   func slidesBackOn() {
     let landing = CGPoint(x: 10, y: 10)
     let back = CGPoint(x: 20, y: 20)
-    takeBackLeft()
+    showLeft(takesBack: true)
     feed.land(1, at: landing)
     feed.move(1, to: CGPoint(x: 10, y: -200))
     feed.move(1, to: back)
     feed.lift(1)
     #expect(told.left == [.landed(landing), .taken, .landed(back), .lifted])
+  }
+
+  @Test("a key a finger slid off goes down for the next finger, and tells the first, back on it, nothing more")
+  func nextFingerAfterASlideOff() {
+    let landing = CGPoint(x: 10, y: 10)
+    let next = CGPoint(x: 20, y: 10)
+    showLeft(takesBack: true)
+    feed.land(1, at: landing)
+    feed.move(1, to: CGPoint(x: 10, y: -200))
+    feed.land(2, at: next)
+    feed.move(1, to: landing)
+    feed.lift(1)
+    #expect(told.left == [.landed(landing), .taken, .landed(next)])
+    feed.lift(2)
+    #expect(told.left.last == .lifted)
   }
 
   @Test("two fingers hold two keys at once, as ⌘ held while an arrow is pressed")
@@ -94,14 +111,14 @@ struct KeyRowPressFeedTests {
     feed.hide(left)
     #expect(told.left == [.landed(point), .taken])
     #expect(!feed.takes(point))
-    feed.show(left, at: CGRect(x: 0, y: 0, width: 40, height: 44)) { [told] in told.left.append($0) }
+    showLeft(takesBack: false)
     feed.lift(1)
     #expect(told.left == [.landed(point), .taken])
   }
 
-  // The left key takes its press back from a finger that slides off it, as Paste does.
-  private func takeBackLeft() {
-    feed.show(left, at: CGRect(x: 0, y: 0, width: 40, height: 44), takesBack: true) { [told] in
+  // The left key shows, taking its press back from a finger that slides off it, as Paste does, or not.
+  private func showLeft(takesBack: Bool) {
+    feed.show(left, at: CGRect(x: 0, y: 0, width: 40, height: 44), takesBack: takesBack) { [told] in
       told.left.append($0)
     }
   }

@@ -30,6 +30,7 @@ struct KeyRowMiddlePage: View {
             cap: cap,
             width: pitch,
             height: layout.key,
+            panel: state.panel != nil,
             waiting: waiting,
             send: send
           )

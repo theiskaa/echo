@@ -22,7 +22,7 @@ struct KeyRowKeyFace: View {
   /// A key's height where its line is shorter, as on the rail, which its highlight and word keep where they fit.
   var full: CGFloat?
   /// Whether the panel of the Mac's commands is open, which the finger on ⌘ slides to.
-  var panel = false
+  let panel: Bool
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
   var waiting: KeyRowWaiting?
   /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
@@ -197,7 +197,8 @@ struct KeyRowKeyFace: View {
         KeyRowKeyFace(
           cap: cap,
           width: KeyRowFit.cell(KeyRowLayout.key),
-          height: KeyRowFit.key(KeyRowLayout.key)
+          height: KeyRowFit.key(KeyRowLayout.key),
+          panel: false
         ) { _ in }
       }
     }
