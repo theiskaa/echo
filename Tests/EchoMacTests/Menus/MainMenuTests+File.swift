@@ -32,17 +32,20 @@ extension MainMenuTests {
     #expect(cameOnPage == [true])
   }
 
-  @Test("Pair… in File is greyed while its page or its question is in front, and lit once the window is behind")
+  @Test("Pair… in File is greyed with its page in front, under a sheet too, or its question, and lit from behind")
   func pairApplies() async throws {
     let main = try await home()
     var isKey = true
-    let menu = MainMenu.make(bound(main, mainIsKey: { isKey }))
+    var sheetIsKey = false
+    let menu = MainMenu.make(bound(main, mainIsKey: { isKey }, sheetIsKey: { sheetIsKey }))
     let pair = try #require(menu.items[1].submenu?.items.first)
     #expect(pair.title == MainWords.pair)
     #expect(applies(pair))
     main.send(.select(.add))
     #expect(!applies(pair))
-    isKey = false
+    (isKey, sheetIsKey) = (false, true)
+    #expect(!applies(pair))
+    sheetIsKey = false
     #expect(applies(pair))
     isKey = true
     main.echo.viewer?.visit.shown = .office()

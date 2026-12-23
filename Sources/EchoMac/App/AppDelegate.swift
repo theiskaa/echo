@@ -188,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       main: controller,
       settings: settings,
       mainIsKey: { [weak self] in self?.main?.isKeyWindow == true },
+      sheetIsKey: { [weak self] in self?.main?.attachedSheet?.isKeyWindow == true },
       checkUpdates: checkUpdates,
       showWindow: { [weak self] in self?.presentMain() }
     )

@@ -10,12 +10,14 @@ extension MainMenuActions {
   ///   - main: The main window's controller, with the app's state, the person's choices and the picture.
   ///   - settings: Settings, whose sidebar the item shows or hides while Settings is key.
   ///   - mainIsKey: Whether the main window is the key window.
+  ///   - sheetIsKey: Whether a sheet of the main window's is, as the question before forgetting a Mac.
   ///   - checkUpdates: Checks for a newer Echo.
   ///   - showWindow: Brings the main window forward.
   init(
     main: MainController,
     settings: SettingsController,
     mainIsKey: @escaping () -> Bool,
+    sheetIsKey: @escaping () -> Bool,
     checkUpdates: @escaping () -> Void,
     showWindow: @escaping () -> Void
   ) {
@@ -49,7 +51,7 @@ extension MainMenuActions {
         main.send(.select(.add))
         showWindow()
       },
-      addMacApplies: { !(mainIsKey() && main.pairingShows) },
+      addMacApplies: { !((mainIsKey() || sheetIsKey()) && main.pairingShows) },
       open: {
         if let open = main.state.open {
           main.send(open)
