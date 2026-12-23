@@ -21,11 +21,6 @@ enum DrawnLayout {
   static let windowLines: [CGFloat] = [0.52, 0.36, 0.46, 0.28]
   static let windowLine: CGFloat = 0.03
   static let windowLineGap: CGFloat = 0.05
-  /// Echo's window, its height and the band over the picture in it shares of the screen's height, and the picture's
-  /// inset in it.
-  static let echo = CGSize(width: 0.76, height: 0.76)
-  static let echoBand: CGFloat = 0.075
-  static let echoInset: CGFloat = 0.012
 
   /// This Mac's screen in Echo on an iPad, and on an iPhone with the trackpad under it: from the sides and from the
   /// top, how tall it is, both by the screen's height, and its corner. The trackpad is as wide, a gap under it.

@@ -9,9 +9,8 @@ extension Colors {
   static let drawnRim = adaptive(light: .black.withAlphaComponent(0.3), dark: .white.withAlphaComponent(0.22))
   /// A MacBook's base.
   static let drawnBase = adaptive(light: PlatformColor(hex: 0xC9CACF), dark: PlatformColor(hex: 0x6E6F75))
-  /// This Mac's wallpaper, and another Mac's.
+  /// This Mac's wallpaper.
   static let drawnHere = [Color(hex: 0x3C63C9), Color(hex: 0x7F8FE3), Color(hex: 0xF0A9A0)]
-  static let drawnThere = [Color(hex: 0x0F6B6C), Color(hex: 0x3FA58E), Color(hex: 0xE9D48C)]
   /// The veil over this Mac's drawn screen until its screen can be seen.
   static let veil = adaptive(
     light: PlatformColor(hex: 0xF1F1F3)

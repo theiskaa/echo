@@ -46,27 +46,11 @@ extension DrawnDesktop where Front == DrawnWindow {
   static var here: DrawnDesktop {
     DrawnDesktop(wallpaper: Colors.drawnHere) { DrawnWindow(screen: $0) }
   }
-
-  /// Another Mac's.
-  static var there: DrawnDesktop {
-    DrawnDesktop(wallpaper: Colors.drawnThere) { DrawnWindow(screen: $0) }
-  }
-}
-
-extension DrawnDesktop where Front == DrawnEcho {
-  /// This Mac's, with Echo in front on another Mac's screen.
-  static var seeing: DrawnDesktop {
-    DrawnDesktop(wallpaper: Colors.drawnHere) { DrawnEcho(screen: $0) }
-  }
 }
 
 #if DEBUG
-  #Preview("This Mac's, another's, and that one's in Echo on this Mac") {
-    HStack {
-      DrawnDevice(look: .mac, width: IntroductionLayout.allowedMac) { DrawnDesktop.here }
-      DrawnDevice(look: .mac, width: IntroductionLayout.allowedMac) { DrawnDesktop.there }
-      DrawnDevice(look: .mac, width: IntroductionLayout.allowedMac) { DrawnDesktop.seeing }
-    }
-    .padding()
+  #Preview("This Mac's") {
+    DrawnDevice(look: .mac, width: IntroductionLayout.allowedMac) { DrawnDesktop.here }
+      .padding()
   }
 #endif

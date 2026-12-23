@@ -4,23 +4,19 @@ import SwiftUI
 extension IntroductionLayout {
   /// A half as its pictures are drawn, in the box; in a narrower one they are drawn smaller.
   static let drawnHalf: CGFloat = 322
-  /// The least height a choice's picture takes in such a half.
-  static let choicePicture: CGFloat = 176
-  /// Where a choice's words stand under its picture, and what is between its title and its detail, and its tick.
-  static let choiceWords = EdgeInsets(top: 14, leading: 18, bottom: Spacing.l, trailing: 18)
+  /// Round a choice's symbol and words; its symbol where it stands over them, with its icon and corner as shares of it;
+  /// between its title and its detail; and the room its tick takes beside its words.
+  static let choiceInset = EdgeInsets(top: 14, leading: 18, bottom: Spacing.l, trailing: 18)
+  static let choiceTile: CGFloat = 52
+  static let choiceTileIcon = 0.5
+  static let choiceTileCorner = 0.25
   static let choiceDetailGap: CGFloat = 3
   /// The edge of the one chosen, and its tick: filled, or an empty circle.
   static let choiceEdge: CGFloat = 2
   static let choiceTick: CGFloat = 18
   static let choiceTickMark: CGFloat = 9
   static let choiceTickRing: CGFloat = 1
-  /// The devices sharing this Mac, on one floor in a half ``drawnHalf`` across: how wide each is, how far in it stands,
-  /// and the floor from the picture's foot.
-  static let sharedMac = DrawnPlace(width: 244, leading: 14, floor: 25)
-  static let sharedPad = DrawnPlace(width: 118, leading: 172, floor: 26)
-  static let sharedPhone = DrawnPlace(width: 46, leading: 262, floor: 26)
-  /// The Mac that shows another's screen.
-  static let seeingMac = DrawnPlace(width: 244, leading: 39, floor: 25)
+  static let choiceTickRoom: CGFloat = choiceTick + Spacing.m
   /// The Mac beside the permissions.
   static let allowedMac: CGFloat = 286
   /// The iPad and the iPhone over Show Code, side by side on one floor.

@@ -36,8 +36,8 @@ struct DrawnDevice<Screen: View>: View {
   #Preview("A Mac, an iPad and an iPhone, light and dark") {
     LightAndDark {
       HStack(alignment: .bottom, spacing: Spacing.l) {
-        DrawnDevice(look: .mac, width: IntroductionLayout.sharedMac.width) { DrawnDesktop.here }
-        DrawnDevice(look: .iPad, width: IntroductionLayout.codePad) { DrawnDesktop.there }
+        DrawnDevice(look: .mac, width: IntroductionLayout.allowedMac) { DrawnDesktop.here }
+        DrawnDevice(look: .iPad, width: IntroductionLayout.codePad) { DrawnDesktop.here }
         DrawnDevice(look: .iPhone, width: IntroductionLayout.codePhone) { Colors.page }
       }
       .padding()
