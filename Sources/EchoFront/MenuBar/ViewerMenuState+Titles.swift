@@ -6,6 +6,6 @@ extension ViewerMenuState {
 
   /// The stats item's title: Hide Stats while they show, else Show Stats.
   package var statsTitle: String {
-    showsStats ? MenuBarWords.hideStats : MenuBarWords.stats
+    MenuBarWords.statsTitle(shown: showsStats)
   }
 }

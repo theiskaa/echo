@@ -6,7 +6,7 @@ package enum ViewerWords {
   static let control = String(localized: "Control", comment: "Viewer: control the other Mac")
   static let displayMenu = String(
     localized: "Display",
-    comment: "Viewer: the menu of the other Mac's displays, the one shown said under it"
+    comment: "Viewer: names the list of the other Mac's displays, as its own menu or as a heading over them"
   )
   static let stats = String(localized: "Stats", comment: "Viewer: shows the stats")
   static let fit = String(localized: "Fit", comment: "Viewer: the whole screen in the window")

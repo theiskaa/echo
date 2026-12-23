@@ -28,6 +28,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var control: String
   /// "Stats", the stats button's name.
   public var stats: String
+  /// "Show Stats", or "Hide Stats" while they show, among a menu's items on the Mac.
+  public var statsItem = ""
   /// "Fit".
   public var fit: String
   /// "100%".
@@ -59,7 +61,7 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var fullScreenSymbol: String
   /// The other Mac's displays by name, when it has more than one.
   public var displays: [String]
-  /// "Display", the menu of them where the controls fold into one.
+  /// "Display", which names the list of them in the menu the controls fold into.
   public var displayMenu = ""
   /// The shown display's name, when there is a choice.
   public var shownDisplayName: String?

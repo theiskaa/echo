@@ -1,22 +1,22 @@
 import SwiftUI
 
-/// The displays to choose from, a checkmark on the one shown, as in any menu of choices: in the display's own menu on
-/// the controls, and among the folded menu's items.
+/// The displays to choose from, a checkmark on the one shown, as in any menu of choices: in a menu of their own, and
+/// under their title in the one menu the controls fold into in the Mac's window.
 struct DisplayPicker: View {
   let state: ViewerChromeState
-  /// The shown display's name.
-  let shown: String
+  /// Whether their title stands over them, as among other items.
+  var titled = false
   let send: (MainEvent) -> Void
 
   var body: some View {
-    Picker(shown, selection: Binding(get: { state.shownDisplay }, set: choose)) {
+    Picker(state.displayMenu, selection: Binding(get: { state.shownDisplay }, set: choose)) {
       ForEach(Array(state.displays.enumerated()), id: \.offset) { index, name in
         Text(name)
           .tag(index)
       }
     }
     .pickerStyle(.inline)
-    .labelsHidden()
+    .labelsVisibility(titled ? .automatic : .hidden)
   }
 
   // Chooses the display at `index` in the list shown, by its id.
@@ -32,7 +32,7 @@ struct DisplayPicker: View {
     let state = PreviewStates.controlling
     if let shown = state.shownDisplayName {
       Menu(shown) {
-        DisplayPicker(state: state, shown: shown) { _ in }
+        DisplayPicker(state: state) { _ in }
       }
       .padding()
     }

@@ -35,10 +35,6 @@ public enum MainLayout {
   /// The header's inset at its sides, and between its parts.
   static let headerInset: CGFloat = 14
   static let headerGap: CGFloat = 10
-  /// The header's name's priority over its state, whose own is the default 0, when both can't have their room. On the
-  /// Mac the name keeps its room, and the state is cut first. On iOS the two share the room, so a short one stays
-  /// whole and the longer is cut at its end, and neither is cut to nothing.
-  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: 0)
   /// The room round a header control in the title band: from the window's top edge to it, from it to the card under
   /// the band, and from the last one to the window's trailing edge.
   static let headerRoom = WindowChrome.centreLine - ViewerLayout.control / 2
@@ -117,7 +113,8 @@ public enum MainLayout {
   static let stageRise: CGFloat = 6
   /// The window's first size, as much of a small screen as it can take.
   public static let firstSize = CGSize(width: 1120, height: 728)
-  /// The least the window can be made: room for the header's narrowest controls, and tall enough for a Mac's page.
+  /// The least the window can be made: room for the header's folded controls and the start of a Mac's name, and tall
+  /// enough for a Mac's page.
   public static let leastSize = CGSize(width: 480, height: 360)
   /// How far past a threshold the window must go to cross back.
   static let fitRoom = Spacing.m

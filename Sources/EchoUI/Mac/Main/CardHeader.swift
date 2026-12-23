@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The card's header, in the title band over it, empty but while a visit has the card: the Mac's name and where it
 /// stands with its dot, its controls and Disconnect, or Cancel until it lets this one in, on a glass capsule of its
-/// own, all on the window buttons' line with as much room above them as below. On full screen's dark bar its words
-/// turn pale and its glass dark. The window can be dragged by it.
+/// own, all on the window buttons' line with as much room above them as below. The words take their room first, and
+/// the controls fold into what they leave (``HeaderControls``). On full screen's dark bar its words turn pale and its
+/// glass dark. The window can be dragged by it.
 struct CardHeader: View {
   let header: HeaderState
   /// The inset before its words: its own beside the sidebar, clear of the window buttons and the toggle without it.
@@ -17,8 +18,10 @@ struct CardHeader: View {
 
   var body: some View {
     HStack(spacing: MainLayout.headerGap) {
-      HeaderTitle(header: header, onStage: onStage)
-        .padding(.trailing, hold)
+      HeldWordsLayout(hold: hold) {
+        HeaderTitle(header: header, onStage: onStage, dropsState: true)
+      }
+      .layoutPriority(1)
       Spacer(minLength: 0)
       HStack(spacing: MainLayout.controlGap) {
         if let controls = header.controls {

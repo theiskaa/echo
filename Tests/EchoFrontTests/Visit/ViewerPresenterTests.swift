@@ -137,6 +137,15 @@ struct ViewerPresenterTests {
     #expect(ViewerPresenter.shown(.connected(shut), paused: paused) == .connected(shut))
   }
 
+  @Test("the stats' item in the folded controls' menu says what choosing it does")
+  func statsItem() {
+    var facts = ChromeFacts.sample(.connected(.sample()))
+    facts.showsStats = false
+    #expect(ViewerPresenter.chrome(facts).statsItem == "Show Stats")
+    facts.showsStats = true
+    #expect(ViewerPresenter.chrome(facts).statsItem == "Hide Stats")
+  }
+
   @Test("the display menu shows only for a Mac with more than one display, with the shown one picked")
   func displayMenu() throws {
     var one = Watching.sample()

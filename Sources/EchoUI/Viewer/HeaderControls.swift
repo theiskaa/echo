@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The picture's controls on the Mac's card: the display, Watch · Control, Fit · 100%, the stats and full screen,
-/// glass capsules in one glass container so they are drawn in one pass and never sample
-/// each other. Narrow, the segments show their icons only, then Fit · 100% and the display give way. iOS's bar holds
-/// Watch · Control alone (``ModeSegments``) and folds the rest into a menu (``FoldedControls``).
+/// glass capsules in one glass container so they are drawn in one pass and never sample each other. Where they don't
+/// all fit, Watch · Control stays and the rest go together into one menu beside it (``HeaderMenu``), so none is lost;
+/// narrower still, the two show their symbols alone. iOS's bar holds Watch · Control alone (``ModeSegments``) and
+/// folds the rest into a menu (``FoldedControls``).
 struct HeaderControls: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
@@ -12,9 +13,18 @@ struct HeaderControls: View {
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
-      controls(iconsOnly: false, full: true)
-      controls(iconsOnly: true, full: true)
-      controls(iconsOnly: true, full: false)
+      group {
+        if let shown = state.shownDisplayName {
+          displayMenu(shown)
+        }
+        modes(iconsOnly: false)
+        SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.shownScale) {
+          send(.viewer(.scale($0)))
+        }
+        statsAndFullScreen
+      }
+      folded(iconsOnly: false)
+      folded(iconsOnly: true)
     }
   }
 
@@ -23,34 +33,38 @@ struct HeaderControls: View {
     ControlsMenuItems.scales(state)
   }
 
-  private func controls(iconsOnly: Bool, full: Bool) -> some View {
+  private func folded(iconsOnly: Bool) -> some View {
+    group {
+      modes(iconsOnly: iconsOnly)
+      HeaderMenu(state: state, send: send)
+    }
+  }
+
+  private func group<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
     GlassEffectContainer(spacing: MainLayout.controlGap) {
-      HStack(spacing: MainLayout.controlGap) {
-        if full, let shown = state.shownDisplayName {
-          displayMenu(shown)
-        }
-        ModeSegments(state: state, pulse: pulse, iconsOnly: iconsOnly, send: send)
-        if full {
-          SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.shownScale) {
-            send(.viewer(.scale($0)))
-          }
-        }
-        HStack(spacing: 0) {
-          iconButton(Self.statsSymbol, state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
-          iconButton(state.fullScreenSymbol, state.fullScreen, selected: false) {
-            send(.toggleFullScreen)
-          }
-        }
-        .padding(Spacing.xxs)
-        .controlFace(in: .capsule)
+      HStack(spacing: MainLayout.controlGap, content: controls)
+    }
+  }
+
+  private func modes(iconsOnly: Bool) -> some View {
+    ModeSegments(state: state, pulse: pulse, iconsOnly: iconsOnly, send: send)
+  }
+
+  private var statsAndFullScreen: some View {
+    HStack(spacing: 0) {
+      iconButton(Self.statsSymbol, state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
+      iconButton(state.fullScreenSymbol, state.fullScreen, selected: false) {
+        send(.toggleFullScreen)
       }
     }
+    .padding(Spacing.xxs)
+    .controlFace(in: .capsule)
   }
 
   // The display's menu: its name beside its symbol.
   private func displayMenu(_ shown: String) -> some View {
     Menu {
-      DisplayPicker(state: state, shown: shown, send: send)
+      DisplayPicker(state: state, send: send)
     } label: {
       Label(shown, systemImage: Self.displaySymbol)
         .labelStyle(.titleAndIcon)
@@ -103,9 +117,13 @@ struct HeaderControls: View {
       .environment(\.colorScheme, .dark)
   }
 
-  #Preview("Narrow") {
-    HeaderControls(state: PreviewStates.controlling, pulse: 0) { _ in }
-      .frame(width: 300)
-      .padding()
+  #Preview("Folded, by their words and by their symbols") {
+    VStack(alignment: .trailing, spacing: Spacing.l) {
+      ForEach([CGFloat(400), 200], id: \.self) { width in
+        HeaderControls(state: PreviewStates.controlling, pulse: 0) { _ in }
+          .frame(width: width)
+      }
+    }
+    .padding()
   }
 #endif

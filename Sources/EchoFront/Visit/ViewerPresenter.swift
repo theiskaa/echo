@@ -155,6 +155,7 @@ package enum ViewerPresenter {
     )
     state.between = facts.between
     state.displayMenu = ViewerWords.displayMenu
+    state.statsItem = MenuBarWords.statsTitle(shown: facts.showsStats)
     return state
   }
 

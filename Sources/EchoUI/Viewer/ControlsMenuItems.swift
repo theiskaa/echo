@@ -63,7 +63,7 @@ struct ControlsMenuItems: View {
     }
     if let shown = state.shownDisplayName {
       Menu {
-        DisplayPicker(state: state, shown: shown, send: send)
+        DisplayPicker(state: state, send: send)
       } label: {
         MenuValueLabel(title: state.displayMenu, value: shown, symbol: Self.displaySymbol)
       }

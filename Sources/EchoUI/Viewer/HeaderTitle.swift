@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// A Mac's name and where it stands with its dot: the words of the card's header on the Mac, and of the bar over a
-/// visit on iOS. On one line, in less room than they take, one of the two is cut before the other
-/// (``MainLayout/headerNamePriority``); stacked, the name stands over where the Mac stands, each line cut on its own.
+/// visit on iOS. On one line, in less room than they take, the two share it, so a short one stays whole and the longer
+/// is cut at its end; or in the Mac's window (``dropsState``) the state gives way whole to its dot, and only then is
+/// the name cut. Stacked, the name stands over where the Mac stands, each line cut on its own.
 /// On full screen's dark bar they turn pale. Where they swap (``swapsState``), where the Mac stands gives way to the
 /// next in its place, the old words gone before the new come, or with Reduce Motion fading across them
 /// (``Motion/wordsSwap(still:)``), the name standing still. In the bar over a visit on iOS the Mac's sound stands after
@@ -13,6 +14,8 @@ struct HeaderTitle: View {
   var onStage = false
   /// Whether the name stands over where the Mac stands, as on a narrow bar beside Watch · Control.
   var stacked = false
+  /// Whether where the Mac stands shows its dot alone where its words don't fit whole after the name.
+  var dropsState = false
   /// Whether a change of where the Mac stands swaps its words in their place, as in the bar over a visit on iOS.
   var swapsState = false
   /// The Mac's sound, marked after its name; nil for none, as on the Mac, whose speaker stands over the picture.
@@ -22,6 +25,34 @@ struct HeaderTitle: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
+    words
+      .lineLimit(1)
+      .accessibilityElement(children: .combine)
+      .accessibilityHidden(header.name.isEmpty)
+      .accessibilityLabel(spoken)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityActions {
+        if let sound {
+          Button(sound.label) { hear(sound.pressHears) }
+        }
+      }
+  }
+
+  @ViewBuilder private var words: some View {
+    if dropsState {
+      ViewThatFits(in: .horizontal) {
+        // Given just the room they take, the stack would still cut a state a little shorter than the name: it offers
+        // the state half the room, and its dot and gap don't shrink.
+        words(state: header.status)
+          .fixedSize()
+        words(state: "")
+      }
+    } else {
+      words(state: header.status)
+    }
+  }
+
+  private func words(state: String) -> some View {
     lines {
       HStack(spacing: ViewerLayout.soundMarkGap) {
         Text(header.name)
@@ -33,23 +64,12 @@ struct HeaderTitle: View {
             .transition(.opacity)
         }
       }
-      .layoutPriority(MainLayout.headerNamePriority)
       ZStack(alignment: .leading) {
-        StateLine(detail: header.status, dot: header.dot?.color)
+        StateLine(detail: state, dot: header.dot?.color)
           .font(Typography.small)
           .foregroundStyle(onStage ? Colors.inkSecondaryOnStage : Color.secondary)
-          .id(swapsState ? header.status : "")
+          .id(swapsState ? state : "")
           .transition(Motion.wordsSwap(still: reduceMotion))
-      }
-    }
-    .lineLimit(1)
-    .accessibilityElement(children: .combine)
-    .accessibilityHidden(header.name.isEmpty)
-    .accessibilityLabel(spoken)
-    .accessibilityAddTraits(.isHeader)
-    .accessibilityActions {
-      if let sound {
-        Button(sound.label) { hear(sound.pressHears) }
       }
     }
   }
@@ -76,6 +96,16 @@ struct HeaderTitle: View {
       HeaderTitle(header: PreviewStates.headerOnStage, onStage: true)
         .padding(Spacing.s)
         .background(Colors.cardOnStage)
+    }
+    .sampleOver(Colors.card)
+  }
+
+  #Preview("In the Mac's window, narrower and narrower: whole, by its dot, and its name cut") {
+    VStack(alignment: .leading, spacing: Spacing.l) {
+      ForEach([CGFloat(160), 100, 60], id: \.self) { width in
+        HeaderTitle(header: PreviewStates.headerOnStage, dropsState: true)
+          .frame(width: width, alignment: .leading)
+      }
     }
     .sampleOver(Colors.card)
   }

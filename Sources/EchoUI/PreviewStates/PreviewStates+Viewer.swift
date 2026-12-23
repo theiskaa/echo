@@ -38,6 +38,7 @@
         ].map { StatsLine(label: $0, value: $1) }
       )
       chrome.displayMenu = "Display"
+      chrome.statsItem = "Hide Stats"
       return chrome
     }()
 
