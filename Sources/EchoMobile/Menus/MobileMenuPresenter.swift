@@ -35,13 +35,15 @@ nonisolated enum MobileMenuPresenter {
     let quiet = InputRoute.keysAreTheirs(visit?.chrome, covered: covered) || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
     let pictureOn = viewer?.connected == true && !keys.recording
+    let makesShortcut = keys.recording || keys.shortcut != nil
     var state = MobileMenuState(
       viewer: viewer,
       mac: nil,
       shortcut: keys.keyboard.shortcut,
       toggles: toggles,
       settingsOn: !keys.recording,
-      addsMac: addsMac && !keys.recording && keys.shortcut == nil,
+      customizesKeys: !makesShortcut,
+      addsMac: addsMac && !makesShortcut,
       looksAgain: looks && !keys.recording && (covered || visit?.chrome.hasPicture != true),
       statsOn: pictureOn,
       scaleOn: pictureOn,
