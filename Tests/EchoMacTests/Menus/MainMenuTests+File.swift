@@ -132,7 +132,7 @@ extension MainMenuTests {
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
     let resting = items.filter { titles.contains($0.title) }
     let lit = { resting.filter { applies($0) } }
-    try #require(lit().map(\.title) == titles)
+    try #require(resting.map(\.title) == titles && lit() == resting)
     main.preferences.shared.introduction = IntroductionProgress(
       kept: IntroductionStep.add.rawValue,
       steps: IntroductionProgress.mac,
