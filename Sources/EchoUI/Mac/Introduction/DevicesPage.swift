@@ -26,8 +26,6 @@ struct DevicesPage: View {
           ) {
             end(of: row)
           }
-          // Offered less than its words need, as where they wrap, a row would close up on them.
-          .fixedSize(horizontal: false, vertical: true)
         }
       }
       if let phone = devices.phone {

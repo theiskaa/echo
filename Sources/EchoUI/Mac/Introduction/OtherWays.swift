@@ -48,8 +48,6 @@ struct OtherWays: View {
               RowButton(title: tailscale.title) { send(tailscale.event) }
             }
           }
-          // Offered less than its words need, as where they wrap, a row would close up on them.
-          .fixedSize(horizontal: false, vertical: true)
         }
       }
       Text(devices.getEcho)

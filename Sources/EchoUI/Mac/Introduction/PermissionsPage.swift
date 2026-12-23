@@ -18,8 +18,6 @@ struct PermissionsPage: View {
         ) {
           PermissionEnd(standing: permission.standing)
         }
-        // Offered less than its words need, as where they wrap, a row would close up on them.
-        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
       }
     }

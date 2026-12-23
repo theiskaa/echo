@@ -50,6 +50,8 @@ struct IntroductionRow<End: View>: View {
     row
       .padding(IntroductionLayout.rowInset)
       .frame(maxWidth: .infinity, minHeight: look.height, alignment: .leading)
+      // Offered less than its words need, as in a stack of a fixed height, it would close up on them.
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   @ViewBuilder private var row: some View {
