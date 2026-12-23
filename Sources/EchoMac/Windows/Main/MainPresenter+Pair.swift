@@ -62,7 +62,11 @@ extension MainPresenter {
     )
   }
 
-  private static func nearby(_ row: PanelMac) -> NearbyMacState {
+  /// A Mac found nearby, as the pair page and the introduction list it, from its row in the sidebar.
+  ///
+  /// - Parameter row: Its row.
+  /// - Returns: The Mac, with Pair while it can be opened.
+  static func nearby(_ row: PanelMac) -> NearbyMacState {
     NearbyMacState(
       id: row.id,
       name: row.name,

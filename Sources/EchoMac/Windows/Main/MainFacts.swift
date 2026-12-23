@@ -36,4 +36,8 @@ struct MainFacts {
   var visiting: String?
   /// The visit as it shows, until it is closed or left.
   var visit: VisitShown?
+  /// What the introduction draws from; nil while none of its pages shows.
+  var introduction: MacIntroductionFacts?
+  /// Whether the introduction was skipped, so the sidebar offers to finish it.
+  var offersFinishing = false
 }
