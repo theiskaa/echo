@@ -50,7 +50,8 @@ final class SplashLandings {
     guard let room else {
       return
     }
-    let whole = offered.filter { room.contains($0.value.disc) }
+    // A page with no room for its mark keeps it at no size, which is nothing to land on.
+    let whole = offered.filter { !$0.value.disc.isEmpty && room.contains($0.value.disc) }
     guard let first = whole.min(by: Self.precedes) else {
       return
     }
