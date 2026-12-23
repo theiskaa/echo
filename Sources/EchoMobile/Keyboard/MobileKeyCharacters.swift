@@ -5,6 +5,8 @@ import EchoFront
 nonisolated enum MobileKeyCharacters {
   /// `UIKeyCommand.inputEscape`.
   static let escape = "UIKeyInputEscape"
+  // How each name starts.
+  private static let start = "UIKeyInput"
   // The function keys' names, before their number: "UIKeyInputF1".
   private static let function = "UIKeyInputF"
   private static let mac: [String: String] = [
@@ -13,6 +15,14 @@ nonisolated enum MobileKeyCharacters {
     "UIKeyInputEnd": "\u{F72B}", "UIKeyInputPageUp": "\u{F72C}", "UIKeyInputPageDown": "\u{F72D}",
     "UIKeyInputDelete": "\u{F728}",
   ]
+
+  /// Whether a key's characters are such a name, and nothing it types.
+  ///
+  /// - Parameter characters: The key's characters, as UIKit gives them.
+  /// - Returns: Whether they are.
+  static func isName(_ characters: String) -> Bool {
+    characters.hasPrefix(start)
+  }
 
   /// A key's character as the Mac has it: a named key's, F1 to F12 as the Mac's function keys, and any other as it is.
   ///

@@ -69,6 +69,26 @@ extension StageInput {
     emptiedWaiting = waited && buffer.unsent.isEmpty
   }
 
+  /// A hardware key went down over a picture paused with control to come back: what it writes waits as what the
+  /// on-screen keyboard types does. While that keyboard's text input is up it writes the key itself.
+  ///
+  /// - Parameters:
+  ///   - written: What the key writes.
+  ///   - usage: The key's HID usage.
+  /// - Returns: Whether the key goes on to the system.
+  func typeOverPause(_ written: WrittenPress, by usage: Int) -> Bool {
+    guard !typing else {
+      lineKeys.insert(usage)
+      return true
+    }
+    lineTaken.insert(usage)
+    switch written {
+    case .text(let text): type(text)
+    case .delete: typeDelete()
+    }
+    return false
+  }
+
   /// The keyboard replaced `range` of its text with `text`.
   ///
   /// - Parameters:

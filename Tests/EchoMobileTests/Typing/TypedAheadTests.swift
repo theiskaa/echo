@@ -11,13 +11,13 @@ struct TypedAheadTests {
     return ahead
   }
 
-  @Test("what is typed goes as one text, the keyboard's own Return and Tab as their keys in their places")
+  @Test("what is typed goes as one text, a Return and a Tab as text in their places, so nothing held joins them")
   func joins() {
     let ahead = typed([.typed("l")], [.typed("s")], [.typed("\n")], [.text("git")], [.typed("\t")])
     #expect(ahead.text == "ls\ngit\t")
     #expect(
       ahead.sent == [
-        .fix(deletes: 0, text: "ls"), .typed("\n"), .fix(deletes: 0, text: "git"), .typed("\t"),
+        .fix(deletes: 0, text: "ls"), .text("\n"), .fix(deletes: 0, text: "git"), .text("\t"),
       ]
     )
   }

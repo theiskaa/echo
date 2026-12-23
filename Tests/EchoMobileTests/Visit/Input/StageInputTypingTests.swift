@@ -429,6 +429,8 @@ struct StageInputTypingTests {
     case touchedThePad
     case touchedThePicture
     case touchedDimmedKeys
+    case pressedAnArrow
+    case pressedPaste
     case commandWasLocked
     case lateIsDropped
     case onlyWatches
@@ -460,6 +462,8 @@ struct StageInputTypingTests {
     case .clickedThePause: _ = input.clickBegins(at: .zero, in: CGSize(width: 100, height: 100), by: .touch)
     case .touchedThePad, .touchedThePicture: input.fingerLanded(at: .zero)
     case .touchedDimmedKeys: input.row(.touchedDimmed, at: .zero)
+    case .pressedAnArrow: _ = input.began(.test(0x50, 0, "UIKeyInputLeftArrow"))
+    case .pressedPaste: _ = input.began(.test(0x19, 1 << 20, "v"))
     case .onlyWatches: input.draw(.studio(.watching))
     case .clickedBefore, .commandWasLocked, .lateIsDropped: break
     }
@@ -470,6 +474,53 @@ struct StageInputTypingTests {
     input.type("x")
     #expect(try sent.all.last == text("x"))
     #expect(!input.typed.drafts)
+  }
+
+  @Test("a hardware keyboard's keys over a pause wait as the on-screen keyboard's do, each once, and none comes up")
+  func hardwareKeysWait() throws {
+    let (input, sent) = settled()
+    input.draw(paused)
+    let before = sent.all.count
+    _ = input.began(.test(0xE1, 1 << 17))
+    let typed: [KeyPress] = [
+      .test(0x0F, 1 << 17, "L"), .test(0x16, 0, "s"), .test(0x1B, 0, "x"), .test(0x2A), .test(0x28),
+    ]
+    for press in typed {
+      #expect(!input.began(press))
+      #expect(!input.ended(press))
+    }
+    _ = input.ended(.test(0xE1))
+    #expect(sent.all.count == before)
+    input.draw(.studio(.controlling))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        text("Ls"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false),
+      ]
+    )
+  }
+
+  @Test("over a pause a hardware key the on-screen keyboard's text input writes is typed once, and comes up there")
+  func textInputWritesHardwareKeys() throws {
+    let (input, sent) = settled()
+    input.hardwareKeyboard = true
+    input.toggleKeyboard()
+    input.draw(paused)
+    let press = KeyPress.test(0x0F, 0, "l")
+    #expect(input.began(press))
+    input.type("l")
+    input.draw(.studio(.controlling))
+    #expect(input.ended(press))
+    #expect(try sent.all.last == text("l"))
+  }
+
+  @Test("the control shortcut over a pause does nothing on the Mac, so what is typed goes once control is back")
+  func shortcutOverPause() throws {
+    let (input, sent) = settled()
+    input.draw(paused)
+    input.type("ls")
+    _ = input.began(.test(0x38, 1 << 20, "/"))
+    input.draw(.studio(.controlling))
+    #expect(try sent.all.last == text("ls"))
   }
 
   @Test("what was typed over a pause and discarded never goes")

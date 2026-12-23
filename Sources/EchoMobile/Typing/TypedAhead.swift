@@ -30,12 +30,12 @@ nonisolated struct TypedAhead: Equatable {
     steps.isEmpty
   }
 
-  /// What goes to the Mac, in order.
+  /// What goes to the Mac, in order, a Return or Tab as text too, so no modifier held as it goes joins it.
   var sent: [TypingBuffer.Sent] {
     steps.map { step in
       switch step {
       case .text(let deletes, let text): .fix(deletes: deletes, text: text)
-      case .key(let key): .typed(key)
+      case .key(let key): .text(String(key))
       }
     }
   }

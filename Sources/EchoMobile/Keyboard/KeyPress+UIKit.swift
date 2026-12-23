@@ -11,6 +11,7 @@
         usage: key.keyCode.rawValue,
         flags: key.modifierFlags.rawValue,
         characters: key.charactersIgnoringModifiers,
+        typed: key.characters,
         time: .seconds(press.timestamp)
       )
     }

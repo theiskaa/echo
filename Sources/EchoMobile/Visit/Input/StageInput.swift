@@ -89,9 +89,11 @@ final class StageInput {
   @ObservationIgnored private var wasInFront = false
   /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
-  // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
+  // The hardware keys that went down into the line, or into what is typed over a pause, rather than to the Mac, so each
+  // comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
-  // The hardware keys the line took itself, as ⌘Return, which neither the system nor the Mac saw go down.
+  // The hardware keys taken here, as the line's ⌘Return and what is typed over a pause, which neither the system nor
+  // the Mac saw go down.
   @ObservationIgnored var lineTaken: Set<Int> = []
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
@@ -363,12 +365,20 @@ final class StageInput {
       insertAndReturn()
       return false
     }
+    if controlReturns, let written = WrittenPress(press, shortcut: choice().shortcut) {
+      return typeOverPause(written, by: press.usage)
+    }
     forgetTail()
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
-    if let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code) {
+    let isKey = HIDKeyCodes.code(press.usage).map { !KeyCode.isModifier($0) } ?? false
+    if isKey {
       typedMayMove()
     }
     let outcome = keys.began(press)
+    // Over a paused picture no key goes to the Mac, so what it would have done isn't known.
+    if !controlling, isKey, outcome != .toggle {
+      hold.acts(at: elapsed())
+    }
     if outcome == .toggle {
       events.toggle()
     }

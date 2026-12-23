@@ -171,8 +171,9 @@ nonisolated struct HeldText {
     mayLeave(at: time)
   }
 
-  /// The person acted on the Mac at `time` where the picture is paused, as by a touch on it or on the dimmed keys,
-  /// which goes nowhere: what is typed next may be meant for where it would have gone.
+  /// The person acted on the Mac at `time` where the picture is paused, as by a touch on it or on the dimmed keys, or
+  /// by a hardware key that writes nothing, which goes nowhere: what is typed next may be meant for where it would have
+  /// gone.
   mutating func acts(at time: Duration) {
     guard paused else {
       return

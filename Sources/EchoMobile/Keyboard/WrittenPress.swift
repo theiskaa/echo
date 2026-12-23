@@ -1,0 +1,37 @@
+import EchoFront
+
+/// What a hardware key writes, for what is typed over a paused picture to wait as the on-screen keyboard's does. Any
+/// other key writes nothing and is only the Mac's: one with ⌘ or ⌃, the control shortcut, an arrow, Esc, the keypad's
+/// Enter, and Return, Tab or Delete with ⇧ or ⌥, which an app takes as another key. Pure.
+nonisolated enum WrittenPress: Equatable {
+  /// Its own characters, a Return pressed alone as a line break and a Tab as a tab.
+  case text(String)
+  /// Delete pressed alone, which takes back what is before it.
+  case delete
+
+  /// What a key press writes; nil for nothing.
+  ///
+  /// - Parameters:
+  ///   - press: The key press.
+  ///   - shortcut: The control shortcut.
+  init?(_ press: KeyPress, shortcut: ControlShortcut) {
+    let modifiers = ModifierKeys.modifiers(press.flags)
+    guard let code = HIDKeyCodes.code(press.usage), !shortcut.matches(code, modifiers),
+      modifiers.isDisjoint(with: [.command, .control])
+    else {
+      return nil
+    }
+    let alone = modifiers.isDisjoint(with: .chord)
+    switch code {
+    case KeyCode.returnKey where alone: self = .text("\n")
+    case KeyCode.tab where alone: self = .text("\t")
+    case KeyCode.delete where alone: self = .delete
+    default:
+      let typed = press.typed
+      guard !typed.isEmpty, !MobileKeyCharacters.isName(typed), TextSending.problem(typed) == nil else {
+        return nil
+      }
+      self = .text(typed)
+    }
+  }
+}
