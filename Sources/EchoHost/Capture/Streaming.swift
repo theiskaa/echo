@@ -15,8 +15,8 @@ struct Streaming: Sendable {
   /// Encodes one picture as asked; the last argument gets the frame, or nil when the encoder dropped it, on no
   /// particular thread.
   typealias Encode = (CVPixelBuffer, EncodeRequest, @escaping @Sendable (EncodedFrame?) -> Void) -> Void
-  /// Receives each new picture on the capture queue, with the host time it was on screen and what changed in it.
-  typealias Deliver = @Sendable (CVPixelBuffer, UInt64, ChangedArea) -> Void
+  /// Receives each new picture on the capture queue.
+  typealias Deliver = @Sendable (Captured) -> Void
 
   /// What a stream is made to capture.
   struct Plan {

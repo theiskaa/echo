@@ -6,6 +6,8 @@ public struct PanelView: View {
   let state: PanelState
   /// Counts the panel's openings: each one starts with nothing lit.
   let opening: Int
+  /// Whether the panel is open: put away, its looking mark holds still.
+  let isOpen: Bool
   let send: (PanelEvent) -> Void
   @State private var highlighted: PanelRow?
   // The Mac row the pointer is on, lit or not: a row that can't be opened says under it what would open it. Kept here,
@@ -19,10 +21,12 @@ public struct PanelView: View {
   /// - Parameters:
   ///   - state: What it draws.
   ///   - opening: Which opening this is.
+  ///   - isOpen: Whether it is open, or put away where nobody sees it.
   ///   - send: Receives what the person does.
-  public init(state: PanelState, opening: Int, send: @escaping (PanelEvent) -> Void) {
+  public init(state: PanelState, opening: Int, isOpen: Bool, send: @escaping (PanelEvent) -> Void) {
     self.state = state
     self.opening = opening
+    self.isOpen = isOpen
     self.send = send
   }
 
@@ -116,7 +120,7 @@ public struct PanelView: View {
         EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
       )
     if state.isLooking {
-      LookingRow(title: state.lookingTitle)
+      LookingRow(title: state.lookingTitle, moves: isOpen)
         .transition(.opacity)
     }
     if state.isEmpty {
@@ -216,7 +220,7 @@ public struct PanelView: View {
 
 #if DEBUG
   @MainActor private func samplePanel(_ state: PanelState) -> some View {
-    PanelView(state: state, opening: 0) { _ in }
+    PanelView(state: state, opening: 0, isOpen: true) { _ in }
       .padding()
   }
 

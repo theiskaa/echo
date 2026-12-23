@@ -9,6 +9,7 @@ struct HostMeasureTests {
   private static func frame(
     id: UInt32,
     capturedAt: UInt64,
+    came: UInt64 = 0,
     started: UInt64,
     encodedAt: UInt64,
     key: Bool = false,
@@ -28,6 +29,7 @@ struct HostMeasureTests {
       encodedAt: encodedAt
     )
     frame.notes = FrameNotes(
+      came: came,
       encodeStarted: started,
       width: 1600,
       height: 1000,
@@ -68,6 +70,22 @@ struct HostMeasureTests {
     #expect(line?.contains("behind=2/1/0:1,1:1") == true)
     #expect(line?.contains("qp=2/30/22:1,30:1") == true)
     #expect(line?.contains("cuts=2 forgot=0 resets=0 base=6 usual=23 flight=4") == true)
+  }
+
+  @Test("a picture already old as it came is told from one that waited here for its encode")
+  func came() {
+    var measure = HostMeasure()
+    let ms = Self.millisecond
+    let old = Self.frame(id: 1, capturedAt: 0, came: 18 * ms, started: 20 * ms, encodedAt: 30 * ms)
+    measure.left(old, handing: 130 * ms, handed: 131 * ms, waiting: 0)
+    let slow = measure.slow(old, handing: 130 * ms, handed: 131 * ms, waiting: 0)
+    #expect(slow?.contains("came=18 held=20 encode=10") == true)
+    let first = measure.last(at: 200 * ms)
+    #expect(first?.contains("came=1/18/17:1 held=1/20/18:1") == true)
+    let kept = Self.frame(id: 2, capturedAt: 200 * ms, came: 202 * ms, started: 220 * ms, encodedAt: 230 * ms)
+    measure.left(kept, handing: 230 * ms, handed: 231 * ms, waiting: 0)
+    let second = measure.last(at: 300 * ms)
+    #expect(second?.contains("came=1/2/5:1 held=1/20/18:1") == true)
   }
 
   @Test("each line counts afresh, and the run keeps its name")

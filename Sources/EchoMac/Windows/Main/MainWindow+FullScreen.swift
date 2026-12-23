@@ -108,7 +108,11 @@ extension MainWindow {
   }
 
   /// Draws the state now, and lays it out and draws it at once with no animation, so the window is whole in this turn.
+  /// Closed, it stays as its closing drew it, at rest: a window closed in full screen lands out of it only after.
   func settle() {
+    guard isPresented else {
+      return
+    }
     var still = Transaction()
     still.disablesAnimations = true
     withTransaction(still) {

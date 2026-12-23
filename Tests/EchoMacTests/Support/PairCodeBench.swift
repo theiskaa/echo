@@ -54,6 +54,12 @@ final class PairCodeBench {
   var hasInvite = true
   /// Whether each invite waits until ``releaseInvite()``, as one this Mac's sharing is slow to make.
   var holdsInvites = false
+  /// What happens while the code of the next invite is being made, if anything.
+  var whileMakingCode: (() -> Void)?
+  /// What happens in the turn that hands the next invite over, if anything. What the controller follows is told to it a
+  /// turn after it changes: changed here, that turn is queued before the code's making begins, so it comes first
+  /// however busy the main actor is.
+  var asInviteComes: (() -> Void)?
   private var heldInvite: CheckedContinuation<Void, Never>?
   private let inviteAsked: AsyncStream<Void>
   private let tellInviteAsked: AsyncStream<Void>.Continuation
@@ -249,6 +255,14 @@ final class PairCodeBench {
     }
     guard hasInvite else {
       return nil
+    }
+    asInviteComes?()
+    asInviteComes = nil
+    if let whileMakingCode {
+      self.whileMakingCode = nil
+      // Unstructured: it runs once this turn of the main actor ends, as the controller, handed its invite in it, waits
+      // for the code; the code comes back to the main actor only after it.
+      Task { whileMakingCode() }
     }
     return Invite.sample(for: .sample("studio"), secret: UInt8(truncatingIfNeeded: invites), route: route)
   }

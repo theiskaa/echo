@@ -113,10 +113,10 @@
       }
       Self.mark(picture, origin: shape.origin)
       let changed = ChangedArea(rects, width: shape.width, height: shape.height)
-      let box = Captured(picture: picture, at: now, changed: changed)
+      let captured = Captured(picture: picture, at: now, came: now, changed: changed)
       let deliver = deliver
       queue.async {
-        deliver(box.picture, box.at, box.changed)
+        deliver(captured)
       }
     }
 

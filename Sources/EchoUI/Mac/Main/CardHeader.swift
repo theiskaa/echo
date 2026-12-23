@@ -13,7 +13,10 @@ struct CardHeader: View {
   let hold: CGFloat
   /// Whether it stands on the dark ground, as on full screen's bar.
   let onStage: Bool
-  let send: (MainEvent) -> Void
+  /// The window's own, handed on from it as it is: SwiftUI takes one wrapped in a closure on the way for a new one at
+  /// every draw, and lays the header and its three bars of controls out again at each step of a resize. Over a picture
+  /// a step then takes 4.8 ms (median; p95 6.5) and not 0.9 (p95 1.0), off screen on issBook (M5 Pro, macOS 27.0.1).
+  let send: (MainWindowEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -25,11 +28,11 @@ struct CardHeader: View {
       Spacer(minLength: 0)
       HStack(spacing: MainLayout.controlGap) {
         if let controls = header.controls {
-          HeaderControls(state: controls, pulse: header.pulse, send: send)
+          HeaderControls(state: controls, pulse: header.pulse) { send(.main($0)) }
             .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
         }
         if let leave = header.leave {
-          Button(leave) { send(.viewer(.leave)) }
+          Button(leave) { send(.main(.viewer(.leave))) }
             .buttonStyle(.headerCapsule)
             .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
         }

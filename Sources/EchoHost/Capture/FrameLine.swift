@@ -205,7 +205,7 @@ struct FrameLine {
     hasCapture = true
     let merged = newest.map { $0.changed.union(held.changed) } ?? held.changed
     let added = merged.pixels - (newest?.changed.pixels ?? 0)
-    newest = Captured(picture: held.picture, at: held.at, changed: merged)
+    newest = Captured(picture: held.picture, at: held.at, came: held.came, changed: merged)
     schedule.captured(changed: added, at: now)
     return true
   }
@@ -254,7 +254,7 @@ struct FrameLine {
       }
       self.newest = nil
       retry = nil
-      return Captured(picture: converted, at: newest.at, changed: newest.changed)
+      return Captured(picture: converted, at: newest.at, came: newest.came, changed: newest.changed)
     }
     defer { retry = nil }
     return retry ?? last
@@ -360,11 +360,13 @@ struct FrameLine {
   /// What the picture knows as a frame goes, for the log of how it fared.
   ///
   /// - Parameters:
+  ///   - held: The picture it was made of.
   ///   - started: When its encode began.
   ///   - now: Host time.
   /// - Returns: The notes.
-  func notes(started: UInt64, at now: UInt64) -> FrameNotes {
+  func notes(of held: Captured, started: UInt64, at now: UInt64) -> FrameNotes {
     FrameNotes(
+      came: held.came,
       encodeStarted: started,
       width: size?.width ?? 0,
       height: size?.height ?? 0,

@@ -56,12 +56,16 @@ struct SoundQueueTests {
   func deadline() throws {
     var queue = SoundQueue(epoch: 3, depth: 4, reorderWait: .milliseconds(20))
     _ = queue.put(try Self.packet(0), at: .zero)
+    #expect(queue.deadline == nil)
     #expect(queue.put(try Self.packet(2), at: .milliseconds(10)).isEmpty)
     #expect(queue.put(try Self.packet(4), at: .milliseconds(15)).isEmpty)
+    #expect(queue.deadline == .milliseconds(30))
     #expect(queue.due(at: .milliseconds(29)).isEmpty)
     #expect(queue.due(at: .milliseconds(30)) == [.missing, Self.sound(2)])
+    #expect(queue.deadline == .milliseconds(35))
     #expect(queue.due(at: .milliseconds(34)).isEmpty)
     #expect(queue.due(at: .milliseconds(35)) == [.missing, Self.sound(4)])
+    #expect(queue.deadline == nil)
   }
 
   @Test("a packet that comes after its wait ran out is too late, even before the speaker asked")

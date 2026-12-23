@@ -178,13 +178,11 @@ struct TransfersTests {
       try await first.send(.accept)
       // No credit comes back: the sender waits at the edge of what its pace lets sit unread, as behind a stalled Mac.
       // With no probe heard the pace stays where it starts, and once less than a piece is left below the edge, the
-      // sender has sent all it may.
+      // sender has sent all it may. A stream that ends before it fails the test at once.
       let pace = SidePace()
       var read = 0
       while read <= pace.unread - (Framing.headerSize + pace.piece) {
-        if let message = try await first.next() {
-          read += SideCredit.cost(of: message)
-        }
+        read += SideCredit.cost(of: try #require(await first.next()))
       }
       transfers.cancel()
       var last: FileMessage?

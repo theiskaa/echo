@@ -305,7 +305,7 @@ actor Picture {
     return streaming.open(
       plan,
       queue,
-      { [weak self] picture, at, changed in self?.deliver(picture, at, changed, under: halts) },
+      { [weak self] held in self?.deliver(held, under: halts) },
       { [weak self] reason in await self?.streamStopped(reason, under: halts) }
     )
   }

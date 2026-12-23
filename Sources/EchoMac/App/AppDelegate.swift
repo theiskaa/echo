@@ -2,21 +2,21 @@ import AppKit
 import EchoFront
 import EchoHost
 
-/// Makes the app's parts once, at launch, and keeps them.
+/// Makes the app's parts once, at launch or as something first needs them, and keeps them.
 final class AppDelegate: NSObject, NSApplicationDelegate {
   /// The longest quitting waits for both sides to end properly; reopening waits as long.
   static let quitLimit = Duration.seconds(2)
 
   private var container: AppContainer?
   private var menuBar: MenuBarController?
-  private var settings: SettingsController?
+  private var settings: Later<SettingsController>?
   private var approval: ApprovalController?
   private var banner: BannerController?
-  private var setup: SetupController?
+  private var setup: Later<SetupController>?
   private var note: GuardNoteController?
   private var posted: PostedInputGuard?
   private var handler: SettingsHandler?
-  private var guide: GuideController?
+  private var guide: Later<GuideController>?
   private var mainController: MainController?
   private var main: MainWindow?
   private var palette: PaletteController?
@@ -27,11 +27,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let updating = container.updates.prepareToQuit()
     let echo = container.echo
-    // Quitting waits for both sides to end properly, never longer than the limit; then for an update to eject its disk
-    // image, or to give up installing and put the previous Echo back, which is quick, never longer than an install
-    // may wait for the new version to open.
+    // Quitting waits for both sides to end properly, and for macOS to take a change just made to Open at Login, never
+    // longer than the limit; then for an update to eject its disk image, or to give up installing and put the previous
+    // Echo back, which is quick, never longer than an install may wait for the new version to open.
     firstOf(
-      { await echo.prepareToQuit() },
+      { [asking = handler?.loginItem.asking] in
+        await echo.prepareToQuit()
+        await asking?.value
+      },
       orAfter: Self.quitLimit,
       then: {
         firstOf(
@@ -99,16 +102,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let (handler, settings, setup) = makeSettings(container)
     let controller = makeMain(container, handler: handler, settings: settings, setup: setup)
     guardInput(container, handler: handler)
-    menuBar = MenuBarController(
-      echo: container.echo,
-      router: router(container, handler: handler, settings: settings, setup: setup) { controller.open($0) }
-    ) { [note] in
-      note?.show(at: $0)
-    }
     open(container.preferences, atLogin: atLogin)
-    // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
-    // tidying what earlier updates left then runs to its end on its own, off the main thread.
+    // Unstructured: first the menu bar item, once the window's first picture has gone to the screen: made before the
+    // window, it held that back for 78 to 85 ms. A copy an update opened then says it is ready and takes over once the
+    // copy before it has gone, or quits; tidying what earlier updates left then runs to its end on its own, off the
+    // main thread.
     Task {
+      menuBar = MenuBarController(
+        echo: container.echo,
+        router: router(container, handler: handler, settings: settings, setup: setup) { controller.open($0) }
+      ) { [note] in
+        note?.show(at: $0)
+      }
       if let handoff {
         let echo = container.echo
         switch await UpdateLaunch.takeOver(
@@ -134,17 +139,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     { [weak self] in self?.checkForUpdates() }
   }
 
-  // The permission guide, Settings and Setup, over what they share.
-  private func makeSettings(_ container: AppContainer) -> (SettingsHandler, SettingsController, SetupController) {
-    let guide = GuideController(
-      echo: container.echo,
-      permissions: container.permissions,
-      preferences: container.preferences,
-      configuration: container.configuration
-    ) { [weak self] in
-      self?.handler?.reopen()
-    } bringBack: { [weak self] in
-      self?.show($0)
+  // The permission guide, Settings and Setup, over what they share, each made the first time something needs it: made
+  // at every launch, Settings' window alone held the main thread for 155 ms.
+  private func makeSettings(
+    _ container: AppContainer
+  ) -> (SettingsHandler, Later<SettingsController>, Later<SetupController>) {
+    let guide = Later { [weak self] in
+      GuideController(
+        echo: container.echo,
+        permissions: container.permissions,
+        preferences: container.preferences,
+        configuration: container.configuration
+      ) {
+        self?.handler?.reopen()
+      } bringBack: {
+        self?.show($0)
+      }
     }
     self.guide = guide
     let handler = SettingsHandler(
@@ -157,12 +167,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() }
     )
     self.handler = handler
-    let settings = SettingsController(handler: handler, hidden: container.hidden, presence: container.presence)
+    let settings = Later {
+      SettingsController(handler: handler, hidden: container.hidden, presence: container.presence)
+    }
     self.settings = settings
-    let setup = SetupController(handler: handler) {
-      settings.showPairCode()
-    } finished: { [weak self] in
-      self?.presentMain()
+    let setup = Later { [weak self] in
+      SetupController(handler: handler) {
+        settings.now.showPairCode()
+      } finished: {
+        self?.presentMain()
+      }
     }
     self.setup = setup
     return (handler, settings, setup)
@@ -172,8 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private func makeMain(
     _ container: AppContainer,
     handler: SettingsHandler,
-    settings: SettingsController,
-    setup: SetupController
+    settings: Later<SettingsController>,
+    setup: Later<SetupController>
   ) -> MainController {
     let echo = container.echo
     let controller = MainController(
@@ -218,18 +232,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private func router(
     _ container: AppContainer,
     handler: SettingsHandler,
-    settings: SettingsController,
-    setup: SetupController,
+    settings: Later<SettingsController>,
+    setup: Later<SetupController>,
     open: @escaping (String) -> Void
   ) -> PanelRouter {
     PanelRouter(
       echo: container.echo,
       checkUpdates: checkUpdates,
       open: open,
-      openSettings: { settings.show(section: $0) },
-      openSetup: { setup.show() },
+      openSettings: { settings.now.show(section: $0) },
+      openSetup: { setup.now.show() },
       openEcho: { [weak self] in self?.openEcho() },
-      openPairCode: { settings.showPairCode() },
+      openPairCode: { settings.now.showPairCode() },
       settings: { handler.handle($0, from: .main) }
     )
   }
@@ -268,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     if container.preferences.setupDone {
       presentMain()
     } else {
-      setup?.show()
+      setup?.now.show()
     }
   }
 
@@ -331,11 +345,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     switch launch {
     case .guide:
       if let mark {
-        show(mark.origin)
-        guide?.resume(mark)
+        // Unstructured: Settings says whether Echo opens at login, so the guide and its window wait for macOS's first
+        // answer to that, asked a moment ago; runs to its end on its own.
+        Task {
+          await handler?.loginItem.asking?.value
+          show(mark.origin)
+          guide?.now.resume(mark)
+        }
       }
     case .setup:
-      setup?.show()
+      setup?.now.show()
     case .window:
       presentMain()
     case .menuBarOnly:
@@ -347,8 +366,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // main window.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
-    case .setup: setup?.show()
-    case .settings: settings?.show(section: .sharing)
+    case .setup: setup?.now.show()
+    case .settings: settings?.now.show(section: .sharing)
     case .main: presentMain()
     }
   }

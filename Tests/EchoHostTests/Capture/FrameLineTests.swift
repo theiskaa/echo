@@ -19,6 +19,7 @@ struct FrameLineTests {
     return Captured(
       picture: try #require(made),
       at: time,
+      came: time,
       changed: ChangedArea(nil, width: size.width, height: size.height)
     )
   }

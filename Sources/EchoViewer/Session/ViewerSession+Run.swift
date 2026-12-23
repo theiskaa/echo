@@ -167,7 +167,7 @@ extension ViewerSession {
   private nonisolated func tick() async {
     var ticks = 0
     while (try? await clock.sleep(for: Self.statsInterval)) != nil {
-      await publishStats()
+      await publishStats(closest: playback.closest)
       ticks += 1
       healthAsks.say(ticks.isMultiple(of: Self.healthEvery))
     }

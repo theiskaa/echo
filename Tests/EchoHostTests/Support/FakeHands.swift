@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Synchronization
@@ -33,7 +34,7 @@ final class FakeHands: Sendable {
   /// Runs as what is on the clipboard now is taken as seen, once `copies` is emptied.
   let skipping = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times files or a picture were handed back to go again.
-  let handedBack = Mutex(0)
+  let handedBack = Told<Void>()
   /// The files each posted drop carried, in turn.
   let drops = Mutex<[[URL]]>([])
   /// Whether the place under a posted drop takes it.
@@ -56,6 +57,8 @@ final class FakeHands: Sendable {
   let atNextLook = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
+  /// How many times what the drag pasteboard names was looked at.
+  let dragLooks = Mutex(0)
   /// The pointer's shape there now, and how many times it was read.
   let shape = Mutex((now: PointerShape.arrow, reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
@@ -175,6 +178,8 @@ final class FakeHands: Sendable {
   var posting: Posting {
     Posting(
       post: { message in
+        // Noted last, as a test waits for it before it changes what is read here: the drag's count, the lock.
+        defer { self.posted.withLock { $0.append(message) } }
         // The drag pasteboard's count is read as a press goes down and as a move first drags it, and an exit is handed
         // on with the press held, in turn, as the poster does.
         let count = Self.isPress(message) || self.dragsFirst(message) ? self.dragCount() : 0
@@ -200,8 +205,6 @@ final class FakeHands: Sendable {
           }
           return nil
         }
-        // Told once the press is noted: a test waiting for this message goes on to begin a drag under that press.
-        self.posted.withLock { $0.append(message) }
         if let exit {
           self.exited.yield(exit)
         }
@@ -232,7 +235,7 @@ final class FakeHands: Sendable {
         await Self.waitIfHeld(self.readsHeld)
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
-      again: { self.handedBack.withLock { $0 += 1 } },
+      again: { self.handedBack.record(()) },
       copyCount: {
         guard let reads = self.reads.withLock({ $0 }) else {
           return self.clipboardCount.withLock { $0 }
@@ -270,6 +273,7 @@ final class FakeHands: Sendable {
             return look
           }
           look?()
+          self.dragLooks.withLock { $0 += 1 }
           return self.drag.withLock { $0 }
         }
       ),

@@ -2,6 +2,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoLink
 import EchoTestSupport
+import EchoUI
 import Testing
 
 @testable import EchoHost
@@ -386,5 +387,41 @@ struct PairCodeControllerTests {
     bench.sheetEnded()
     #expect(bench.hidden.numbers.isEmpty)
     #expect(bench.controller.session == nil)
+  }
+
+  @Test("a code still being made as this Mac fills is not shown once it comes, and the sheet says why")
+  func fullWhileMaking() async throws {
+    let bench = try PairCodeBench()
+    bench.asInviteComes = { bench.sharing.isFull = true }
+    await bench.show()
+    await bench.drawn { $0?.trouble == .full }
+    // Not cancelled, its making would wait for good, as nothing here ends the half minute its code shows for.
+    try #require(bench.controller.showing?.isCancelled == true)
+    await bench.controller.showing?.value
+    #expect(bench.controller.session?.code == nil)
+    #expect(bench.controller.session?.trouble == .full)
+  }
+
+  @Test("a code made while another sheet took the place of the one left out is not drawn in it")
+  func anotherSheetWhileMaking() async throws {
+    let bench = try PairCodeBench()
+    bench.whileMakingCode = { bench.attached = PairCodeBench.sheet + 1 }
+    await bench.show()
+    let next = await bench.drawn { $0?.code != nil || $0?.trouble != nil }
+    #expect(next?.code == nil)
+    #expect(next?.trouble == .inPicture)
+  }
+
+  @Test("the code showing stays until the next one is made and takes its place, so the sheet never goes empty between")
+  func staysWhileMaking() async throws {
+    let (bench, first) = try await showingCode()
+    var meanwhile: QRModules?
+    bench.whileMakingCode = { meanwhile = bench.controller.session?.code }
+    await bench.pauses.asked(for: PairCodeRule.every)
+    bench.pauses.end(PairCodeRule.every)
+    let next = await bench.drawn { _ in true }
+    #expect(meanwhile == first?.code)
+    #expect(next?.shown == 2)
+    #expect(next?.code != nil)
   }
 }

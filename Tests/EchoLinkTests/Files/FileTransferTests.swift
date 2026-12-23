@@ -248,10 +248,11 @@ struct FileTransferTests {
     )
     _ = try await host.next()
     try await host.send(.accept)
-    // Never given credit back: the sender stops at the window's edge and waits.
+    // Never given credit back: the sender stops at the window's edge and waits. A stream that ends before it fails the
+    // test at once.
     var read = 0
     while read < FileCredit.window - FileData.longest {
-      guard case .data(let data) = try await host.next() else {
+      guard case .data(let data) = try #require(await host.next()) else {
         continue
       }
       read += SideCredit.cost(of: .data(data))
@@ -339,7 +340,8 @@ struct FileTransferTests {
     )
     _ = try await host.next()
     try await host.send(.accept)
-    while try await host.next() != .done {}
+    // A stream that ends before done fails the test at once.
+    while try #require(await host.next()) != .done {}
     try await host.send(.landed(FileLanding(outcome: .saved, name: "a")))
     // The receiver answers but never ends its side: the sender waits for it, then gives it up.
     var lingering = waits.makeAsyncIterator()

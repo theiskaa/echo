@@ -7,18 +7,18 @@ import Testing
 @MainActor
 struct QRModulesTests {
   @Test("a code is made at level Q: the longest invite is version 13, 69 modules a side, and a usual one version 8")
-  func size() throws {
+  func size() async throws {
     let longest = try #require(Invite.longestFixture)
     let usual = try #require(Invite.usualFixture)
     #expect(longest.text.utf8.count == Invite.longestText)
-    #expect(QRModules.make(longest.text)?.side == 69)
-    #expect(QRModules.make(usual.text)?.side == 49)
+    #expect(await QRModules.make(longest.text)?.side == 69)
+    #expect(await QRModules.make(usual.text)?.side == 49)
   }
 
   @Test("the code's three corner marks are at the top left, the top right and the bottom left, as a code's are")
-  func corners() throws {
+  func corners() async throws {
     let usual = try #require(Invite.usualFixture)
-    let code = try #require(QRModules.make(usual.text))
+    let code = try #require(await QRModules.make(usual.text))
     let side = code.side
     func isMark(row: Int, column: Int) -> Bool {
       // A corner mark's outer ring: seven dark modules along its top and its bottom.

@@ -9,25 +9,19 @@ import Testing
 
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
 extension OffersTests {
-  // Presses the primary button and, unless `moving` is false, drags it a step, then waits for both to be posted: the
-  // presses and moves alone are counted, as an exit sent before may still be on its way.
+  // Presses the primary button and, unless `moving` is false, drags it a step, then waits for the last of them to be
+  // posted: counted by itself, as a drag carried out just before may still be on its way.
   static func press(_ viewer: Link, hands: FakeHands, moving: Bool = true) async throws {
-    let posted = {
-      hands.posted.withLock { posted in
-        posted.count { message in
-          switch message {
-          case .click, .pointer: true
-          default: false
-          }
-        }
-      }
-    }
+    let down = InputMessage.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1)))
+    let move = InputMessage.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left])))
+    let last = moving ? move : down
+    let posted = { hands.posted.withLock { $0.count { $0 == last } } }
     let before = posted()
-    try await viewer.input.send(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
+    try await viewer.input.send(down)
     if moving {
-      try await viewer.input.send(.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left]))))
+      try await viewer.input.send(move)
     }
-    await eventually { posted() == before + (moving ? 2 : 1) }
+    await eventually { posted() > before }
   }
 
   // Whether the shared Mac offered no drag before the next one, of `next`, which it offers: exits are taken in turn,
@@ -86,7 +80,7 @@ extension OffersTests {
       while try await viewer.control.receive() != .notice(.locked) {}
       #expect(try await Self.fetch(drag.id, on: viewer) == .refused(.locked))
       // A drag is the person's act under their press, never offered again by itself.
-      #expect(hands.handedBack.withLock { $0 } == 0)
+      #expect(hands.handedBack.all.isEmpty)
     }
   }
 
@@ -151,6 +145,8 @@ extension OffersTests {
       hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
       try await viewer.input.send(.draggedOut(DraggedOut()))
       #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
+      // Of the two exits, only the next one's is looked at.
+      #expect(hands.dragLooks.withLock { $0 } == 1)
     }
   }
 
@@ -182,7 +178,7 @@ extension OffersTests {
       hands.drag.withLock { $0 = DragLook.Named(count: $0.count + 1, files: dragged, promises: 0) }
       hands.atNextLook.withLock { $0 = { hands.letGoOfPress() } }
       try await viewer.input.send(.draggedOut(DraggedOut()))
-      await eventually { hands.atNextLook.withLock { $0 == nil } }
+      await eventually { hands.dragLooks.withLock { $0 } == 1 }
       #expect(try await Self.offersNothing(viewer, hands: hands, next: URL(filePath: "/d/notes")))
     }
   }

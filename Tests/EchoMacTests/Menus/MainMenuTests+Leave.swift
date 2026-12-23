@@ -148,7 +148,7 @@ extension MainMenuTests {
   private func bound(_ main: MainController) -> MainMenuActions {
     MainMenuActions(
       main: main,
-      settings: .bare(.bare(main.preferences)),
+      settings: Later { .bare(.bare(main.preferences)) },
       mainIsKey: { true },
       checkUpdates: {},
       showWindow: {}
