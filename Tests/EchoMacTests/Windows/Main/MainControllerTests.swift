@@ -169,6 +169,24 @@ struct MainControllerTests {
     #expect(main.visit == nil)
   }
 
+  @Test("a Mac being opened is cancelled by Esc until it lets this one in, never after, nor once the visit ended")
+  func connecting() {
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let connecting = { (visit: VisitShown?) in
+      let main = MainController.bare(
+        Preferences(PreferenceStore.inMemory()),
+        thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+        visit: visit
+      )
+      return main.connecting
+    }
+    #expect(!connecting(nil))
+    #expect(connecting(.office(letIn: false)))
+    #expect(!connecting(.office(letIn: true, onStage: false)))
+    #expect(!connecting(.office(letIn: false, ended: true)))
+  }
+
   @Test("Stats, shown from the window or hidden from the menu, leaves Settings' Show stats saying the same")
   func statsAreTheSetting() async throws {
     let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)

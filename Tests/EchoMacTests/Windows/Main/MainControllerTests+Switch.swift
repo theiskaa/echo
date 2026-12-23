@@ -138,11 +138,11 @@ extension MainControllerTests {
     Answers(
       prompt: main.state.prompt?.title,
       covered: main.echo.viewer?.visit.covered == true,
-      escape: MainKeys.event(
-        keyCode: KeyCode.escape,
-        hasModifiers: false,
+      escape: MainKeys.escape(
         prompting: main.prompting,
-        overlayShown: main.overlayShown
+        overlayShown: main.overlayShown,
+        connecting: main.connecting,
+        isRepeat: false
       )
     )
   }

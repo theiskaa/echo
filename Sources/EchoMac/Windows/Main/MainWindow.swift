@@ -175,17 +175,17 @@ final class MainWindow: NSWindow, NSWindowDelegate {
 
   // What the window does with a key. Of the keys typed to a picture it asks only about Esc, so the rest go on at once.
   private func answer(to event: NSEvent) -> MainWindowEvent? {
-    let hasModifiers = !event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
-    if event.keyCode == KeyCode.escape {
-      return MainKeys.event(
-        keyCode: event.keyCode,
-        hasModifiers: hasModifiers,
+    let modifiers = Modifiers(event.modifierFlags)
+    if MainKeys.isEscape(event.keyCode, typing: event.characters, modifiers) {
+      return MainKeys.escape(
         prompting: controller.prompting,
-        overlayShown: controller.overlayShown
+        overlayShown: controller.overlayShown,
+        connecting: controller.connecting,
+        isRepeat: event.isARepeat
       )
       .map(MainWindowEvent.main)
     }
-    guard !hasModifiers, !controller.onStage else {
+    guard modifiers.isDisjoint(with: .chord), !controller.onStage else {
       return nil
     }
     return MainKeys.event(keyCode: event.keyCode, on: controller.state)

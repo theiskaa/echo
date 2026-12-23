@@ -118,6 +118,11 @@ final class MainController {
     visit?.onStage == true
   }
 
+  /// Whether a Mac is being opened that hasn't let this one in, which Cancel in the header, and Esc, call off.
+  var connecting: Bool {
+    visit.map { !$0.letIn && !$0.ended } ?? false
+  }
+
   /// Whether the sidebar shows over the card now, which Esc puts away.
   var overlayShown: Bool {
     session.sidebar.overlayShown(onStage: onStage)
