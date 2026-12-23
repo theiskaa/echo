@@ -12,7 +12,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var settings: SettingsController?
   private var approval: ApprovalController?
   private var banner: BannerController?
-  private var setup: SetupController?
   private var note: GuardNoteController?
   private var posted: PostedInputGuard?
   private var handler: SettingsHandler?
@@ -95,12 +94,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     } apply: { [weak self] mustShow in
       if mustShow { self?.presentMain() }
     }
-    let (handler, settings, setup) = makeSettings(container)
-    let controller = makeMain(container, handler: handler, settings: settings, setup: setup)
+    let (handler, settings) = makeSettings(container)
+    let controller = makeMain(container, handler: handler, settings: settings)
     guardInput(container, handler: handler)
     menuBar = MenuBarController(
       echo: container.echo,
-      router: router(container, handler: handler, settings: settings, setup: setup) { controller.open($0) }
+      router: router(container, handler: handler, settings: settings) { controller.open($0) }
     )
     open(container)
     // Unstructured: a copy an update opened says it is ready and takes over once the copy before it has gone, or quits;
@@ -131,8 +130,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     { [weak self] in self?.checkForUpdates() }
   }
 
-  // The permission guide, Settings and Setup, over what they share.
-  private func makeSettings(_ container: AppContainer) -> (SettingsHandler, SettingsController, SetupController) {
+  // The permission guide and Settings, over what they share.
+  private func makeSettings(_ container: AppContainer) -> (SettingsHandler, SettingsController) {
     let guide = GuideController(
       echo: container.echo,
       permissions: container.permissions,
@@ -156,32 +155,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.handler = handler
     let settings = SettingsController(handler: handler, hidden: container.hidden, presence: container.presence)
     self.settings = settings
-    let setup = SetupController(handler: handler) {
-      settings.showPairCode()
-    } finished: { [weak self] in
-      self?.presentMain()
-    }
-    self.setup = setup
-    return (handler, settings, setup)
+    return (handler, settings)
   }
 
   // The main window's controller and the main menu, which reads and drives it.
   private func makeMain(
     _ container: AppContainer,
     handler: SettingsHandler,
-    settings: SettingsController,
-    setup: SetupController
+    settings: SettingsController
   ) -> MainController {
     let echo = container.echo
     let controller = MainController(
       echo: echo,
       preferences: container.preferences,
       permissions: container.permissions,
+      configuration: container.configuration,
+      presence: container.presence,
+      clock: .live,
       pane: container.pane,
-      router: router(container, handler: handler, settings: settings, setup: setup) { echo.open($0) }
-    ) { [weak self] in
-      self?.main?.toggleFullScreen(nil)
-    }
+      router: router(container, handler: handler, settings: settings) { echo.open($0) },
+      settings: { handler.handle($0, from: .introduction) },
+      checkUpdates: { [updates = container.updates] in updates.checkWhenOpened() },
+      toggleFullScreen: { [weak self] in self?.main?.toggleFullScreen(nil) }
+    )
     mainController = controller
     var actions = MainMenuActions(
       main: controller,
@@ -216,7 +212,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     _ container: AppContainer,
     handler: SettingsHandler,
     settings: SettingsController,
-    setup: SetupController,
     open: @escaping (String) -> Void
   ) -> PanelRouter {
     PanelRouter(
@@ -224,8 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       checkUpdates: checkUpdates,
       open: open,
       openSettings: { settings.show(section: $0) },
-      openSetup: { setup.show() },
-      openEcho: { [weak self] in self?.openEcho() },
+      openSetup: { [weak self] in
+        self?.presentMain()
+        self?.mainController?.addMac()
+      },
+      openEcho: { [weak self] in self?.presentMain() },
       openPairCode: { settings.showPairCode() },
       settings: { handler.handle($0, from: .main) }
     )
@@ -249,23 +247,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Opening Echo again while it runs, from Spotlight, Finder or the Dock, brings the main window forward, or Setup
-  // while it isn't done. Echo answers it itself: the panel put away is always on screen, unseen.
+  // Opening Echo again while it runs, from Spotlight, Finder or the Dock, brings the main window forward, as Open Echo
+  // in the panel does. Echo answers it itself: the panel put away is always on screen, unseen.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    openEcho()
+    presentMain()
     return false
-  }
-
-  // Open Echo in the panel does what opening Echo again does.
-  private func openEcho() {
-    guard let container else {
-      return
-    }
-    if container.preferences.setupDone {
-      presentMain()
-    } else {
-      setup?.show()
-    }
   }
 
   // Right-clicking the Dock icon while controlling gives control back from there.
@@ -298,27 +284,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     guard let mainController, let container else {
       return
     }
-    let window =
-      main
-      ?? MainWindow(
-        controller: mainController,
-        pane: container.pane,
-        updates: container.updates,
-        splash: splash,
-        refreshes: .live,
-        reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-      )
+    let window = main ?? makeWindow(mainController, container, splash: splash)
     main = window
     window.present()
-    // Not as a visit brings the window forward: a card nobody asked for would sit over the other Mac's picture.
-    if container.echo.viewer?.visit.visiting == nil {
+    // Not as a visit brings the window forward, when a card nobody asked for would sit over the other Mac's picture,
+    // nor over the introduction, as whose end the controller checks.
+    if container.echo.viewer?.visit.visiting == nil, container.preferences.shared.introduction.isOver {
       container.updates.checkWhenOpened()
     }
   }
 
+  // The main window, with its own sheet for a code, which never shows while Settings' does.
+  private func makeWindow(_ controller: MainController, _ container: AppContainer, splash: Bool) -> MainWindow {
+    let window = MainWindow(
+      controller: controller,
+      pane: container.pane,
+      updates: container.updates,
+      splash: splash,
+      refreshes: .live,
+      reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    )
+    controller.makePairCode(
+      on: .over(window),
+      sharing: .live(container.echo, presence: container.presence),
+      hidden: container.hidden
+    )
+    if let settings = settings?.pairCode {
+      controller.pairCode?.takesTurns(with: settings)
+    }
+    return window
+  }
+
   // What opens as Echo starts: a guide cut short by Quit & Reopen picks up where the person was, with the window it
-  // came from, an older mark being dropped; else Setup until it is done; else the main window, unless macOS opened
-  // Echo at login, when only the menu bar item shows.
+  // came from, an older mark being dropped; else the main window, unless macOS opened Echo at login, when only the menu
+  // bar item shows. macOS's Quit & Reopen says nothing of itself to the copy it opens, so the guide's mark tells the
+  // introduction it is back as Echo's own Reopen does.
   private func open(_ container: AppContainer) {
     let preferences = container.preferences
     let mark = preferences.guideMark
@@ -328,18 +328,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let launch = Launch.opening(
       atLogin: LoginLaunch.now,
-      setupDone: preferences.setupDone,
       resumesGuide: resumes,
       reopened: container.configuration.isReopened
     )
+    if resumes || container.configuration.isReopened {
+      mainController?.cameBack()
+    }
     switch launch {
     case .guide:
       if let mark {
         show(mark.origin)
         guide?.resume(mark)
       }
-    case .setup:
-      setup?.show()
     case .window(let splash):
       presentMain(splash: splash)
     case .menuBarOnly:
@@ -347,13 +347,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Brings back the window the permission guide was opened from: Setup, even when finished, Settings on Sharing, or the
-  // main window.
+  // Brings back the window the permission guide was opened from: Settings on Sharing, or the main window, with the
+  // introduction's page if that shows. A mark an older Echo left in Setup is the main window's now.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
-    case .setup: setup?.show()
     case .settings: settings?.show(section: .sharing)
-    case .main: presentMain()
+    case .setup, .introduction, .main: presentMain()
     }
   }
 }

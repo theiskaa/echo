@@ -3,7 +3,7 @@ import EchoFront
 extension MainMenuActions {
   /// The main menu's items bound to the app: a visit's commands go through the main window's controller, as the menu
   /// gives them, the picture's own through its pane, and the sidebar's item to Settings or the main window, whichever
-  /// is key, and Settings' own items to Settings.
+  /// is key, and Settings' own items to Settings. The main window's sidebar rests while the introduction is over it.
   ///
   /// - Parameters:
   ///   - main: The main window's controller, with the app's state, the person's choices and the picture.
@@ -28,11 +28,13 @@ extension MainMenuActions {
       send: { main.handle($0, from: .menu) },
       sound: { echo.viewer?.visit.toggleSound() },
       zoom: { pane.step(in: $0) },
-      sidebarShown: { settings.sidebarShown ?? (mainIsKey() ? main.sidebarShown : nil) },
+      sidebarShown: {
+        settings.sidebarShown ?? (mainIsKey() && !main.preferences.isIntroducing ? main.sidebarShown : nil)
+      },
       toggleSidebar: {
         if settings.sidebarShown != nil {
           settings.toggleSidebar()
-        } else {
+        } else if !main.preferences.isIntroducing {
           main.toggleSidebar()
         }
       },

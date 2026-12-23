@@ -93,6 +93,19 @@ struct PreferencesTests {
     #expect(Preferences(defaults).looks == MacLooks())
   }
 
+  @Test("sharing reads as chosen only once the person said so, never by what an update wrote of it")
+  func sharingChosen() {
+    let defaults = PreferenceStore.inMemory()
+    defaults.set(true, forKey: "shareThisMac")
+    let updated = Preferences(defaults)
+    updated.readSharingAgain()
+    #expect(updated.shareThisMac)
+    #expect(!updated.sharingChosen)
+    EchoController.keyless(updated)
+      .send(.share(false))
+    #expect(Preferences(defaults).sharingChosen)
+  }
+
   @Test("choices the user defaults can't give back, as when macOS turns Echo away at launch, are read from their file")
   func unreadableDefaults() throws {
     let defaults = PreferenceStore.inMemory()

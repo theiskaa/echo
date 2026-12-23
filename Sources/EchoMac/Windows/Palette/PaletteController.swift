@@ -55,9 +55,10 @@ final class PaletteController {
     }
   }
 
-  /// Whether the palette's item applies: while the main window is key, or the palette is open, which its key closes.
+  /// Whether the palette's item applies: while the main window is key and no page of the introduction has it, or the
+  /// palette is open, which its key closes.
   var applies: Bool {
-    session.isOpen || host()?.isKeyWindow == true
+    session.isOpen || (host()?.isKeyWindow == true && !preferences.isIntroducing)
   }
 
   /// The palette's key now: ⌘K, or ⌃⌘K while the keys go to the other Mac. Read from the visit, so a menu following
@@ -66,13 +67,14 @@ final class PaletteController {
     PaletteShortcut.chord(showsKeys: showsKeys)
   }
 
-  /// Opens the palette over the main window while it is key, or closes it if it is open; not while it is leaving.
+  /// Opens the palette over the main window while it is key, or closes it if it is open; not while it is leaving, nor
+  /// over the introduction.
   func toggle() {
     if session.isOpen {
       answer(.close)
       return
     }
-    guard !session.holds, let host = host(), host.isKeyWindow else {
+    guard !session.holds, !preferences.isIntroducing, let host = host(), host.isKeyWindow else {
       return
     }
     session.toggle(heard: .zero)

@@ -8,6 +8,7 @@ import Observation
 final class Preferences {
   private enum Key {
     static let shareThisMac = "shareThisMac"
+    static let sharingChosen = "sharingChosen"
     static let newMacsControl = "newMacsControl"
     static let showStats = "showStats"
     static let systemShortcuts = "systemShortcuts"
@@ -45,6 +46,12 @@ final class Preferences {
   /// Whether this Mac is shared, as the person left it.
   var shareThisMac: Bool {
     didSet { defaults.set(shareThisMac, forKey: Key.shareThisMac) }
+  }
+
+  /// Whether the person ever said if this Mac is shared. Echo writes ``shareThisMac`` by itself after each update, so
+  /// that being kept says nothing.
+  var sharingChosen: Bool {
+    didSet { defaults.set(sharingChosen, forKey: Key.sharingChosen) }
   }
 
   /// Whether the prompt starts with "Let it control this Mac" on.
@@ -106,6 +113,11 @@ final class Preferences {
     didSet { defaults.set(sidebarHidden, forKey: Key.sidebarHidden) }
   }
 
+  /// Whether a page of the introduction has the main window, so what only its sidebar and pages answer to rests.
+  var isIntroducing: Bool {
+    shared.introduction.step != nil
+  }
+
   /// When each Mac was last opened from this one, by its paired key or else its address, which its page says.
   var lastOpened: [String: Date] {
     get { shared.lastOpened }
@@ -162,6 +174,7 @@ final class Preferences {
     let setupWasDone = defaults.bool(forKey: Key.setupDone)
     shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps, setupDone: setupWasDone))
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
+    sharingChosen = defaults.bool(forKey: Key.sharingChosen)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
@@ -174,6 +187,10 @@ final class Preferences {
     paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // A mark from another version that no longer reads is dropped, as an old one is.
     guideMark = defaults.kept(forKey: Key.guideMark)
+    // Someone who has used Echo for long would be welcomed as new.
+    if choicesUnread {
+      shared.introduction.setAside()
+    }
   }
 
   /// Reads the person's sharing choice again, as the copy of Echo an update replaced may have left it since launch.

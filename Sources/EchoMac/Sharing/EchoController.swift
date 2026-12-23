@@ -179,6 +179,8 @@ final class EchoController {
     case .failure(let error):
       self.thisMac = nil
       failure = .link(error)
+      // With no key there is nothing to pair with, and the window says why.
+      preferences.shared.introduction.setAside()
     }
     if handingOver {
       self.handingOver = true
@@ -203,6 +205,9 @@ final class EchoController {
         failure = nil
       }
       preferences.shareThisMac = on
+      if !preferences.sharingChosen {
+        preferences.sharingChosen = true
+      }
       lifetime.startOver()
       if !on {
         stopSharing()
