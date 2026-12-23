@@ -9,14 +9,25 @@ import Testing
 
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
 extension OffersTests {
-  // Presses the primary button and, unless `moving` is false, drags it a step, then waits for both to be posted.
+  // Presses the primary button and, unless `moving` is false, drags it a step, then waits for both to be posted: the
+  // presses and moves alone are counted, as an exit sent before may still be on its way.
   static func press(_ viewer: Link, hands: FakeHands, moving: Bool = true) async throws {
-    let posted = hands.posted.withLock { $0.count }
+    let posted = {
+      hands.posted.withLock { posted in
+        posted.count { message in
+          switch message {
+          case .click, .pointer: true
+          default: false
+          }
+        }
+      }
+    }
+    let before = posted()
     try await viewer.input.send(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))))
     if moving {
       try await viewer.input.send(.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left]))))
     }
-    await eventually { hands.posted.withLock { $0.count } >= posted + (moving ? 2 : 1) }
+    await eventually { posted() == before + (moving ? 2 : 1) }
   }
 
   // Whether the shared Mac offered no drag before the next one, of `next`, which it offers: exits are taken in turn,

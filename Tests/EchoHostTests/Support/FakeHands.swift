@@ -173,7 +173,6 @@ final class FakeHands: Sendable {
   var posting: Posting {
     Posting(
       post: { message in
-        self.posted.withLock { $0.append(message) }
         // The drag pasteboard's count is read as a press goes down and as a move first drags it, and an exit is handed
         // on with the press held, in turn, as the poster does.
         let count = Self.isPress(message) || self.dragsFirst(message) ? self.dragCount() : 0
@@ -199,6 +198,8 @@ final class FakeHands: Sendable {
           }
           return nil
         }
+        // Told once the press is noted: a test waiting for this message goes on to begin a drag under that press.
+        self.posted.withLock { $0.append(message) }
         if let exit {
           self.exited.yield(exit)
         }
