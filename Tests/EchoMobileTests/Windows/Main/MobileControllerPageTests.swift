@@ -1,0 +1,107 @@
+import EchoFrontTestSupport
+import EchoTestClock
+import EchoTestSupport
+import EchoUI
+import EchoViewer
+import Testing
+
+@testable import EchoFront
+@testable import EchoLink
+@testable import EchoMobile
+
+/// What the page shows as it slides in over the home and away from it, and what is in front as the window's width
+/// changes.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct MobileControllerPageTests {
+  private let choices = PreferenceStore.inMemory()
+  private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
+
+  // A window over Studio, paired, listed and asked by a look that ended, reached over `link`.
+  private func window(over link: EchoLink.Link) async throws -> MobileController {
+    let identity = Identity.sample("iPhone")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    try await store.remember(studio)
+    let controller = MobileController(
+      device: .success(ThisDevice(identity: identity, store: store)),
+      kind: .iPhone,
+      search: MacSearch(nearby: Nearby { [] }, tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in .noAnswer }),
+      preferences: MobilePreferences(choices, kind: .iPhone),
+      seams: .test(clock: ManualClock(), dial: { _, _, _, _, _ in link })
+    )
+    controller.enter(.active)
+    await untilObserved { controller.state.home.everyMac.count == 1 && !controller.search.isLooking }
+    return controller
+  }
+
+  private func isMacPage(_ stage: MobileStageState) -> Bool {
+    if case .mac = stage {
+      return true
+    }
+    return false
+  }
+
+  @Test("a Mac opened from its row comes connecting from the first, never as its page; on its page that stays a moment")
+  func opensConnecting() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    guard case .connecting = controller.state.stage else {
+      Issue.record("the page didn't come connecting")
+      return
+    }
+    controller.send(.main(.viewer(.leave)))
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(.open(id: "Studio.local")))
+    #expect(controller.stage?.visit.shown != nil)
+    #expect(isMacPage(controller.state.stage))
+  }
+
+  @Test("a picture left slides away as it was, over the home as it is now, until the page is out of sight")
+  func leavesAsItWas() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.pageInSight(true))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage && controller.state.home.openNow != nil }
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .list)
+    #expect(controller.state.home.openNow == nil)
+    #expect(controller.state.stage == .picture)
+    #expect(controller.state.bar?.name == "Studio")
+    #expect(controller.state.picture?.shape != nil)
+    controller.send(.pageInSight(false))
+    #expect(isMacPage(controller.state.stage))
+    #expect(controller.state.bar == nil)
+  }
+
+  @Test("with room for both the page stays in sight, so a visit left gives way at once")
+  func besideTheListGivesWay() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.oneColumn(false))
+    controller.send(.pageInSight(true))
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .list)
+    #expect(isMacPage(controller.state.stage))
+  }
+
+  @Test("a Mac forgotten on its page slides away as it was")
+  func forgottenSlidesAway() async throws {
+    let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.pageInSight(true))
+    let page = controller.state.stage
+    controller.send(.settings(.forgetOpened(studio.choiceID)))
+    await untilObserved { controller.state.home.empty != nil }
+    #expect(controller.state.front == .list)
+    #expect(controller.state.stage == page)
+  }
+}

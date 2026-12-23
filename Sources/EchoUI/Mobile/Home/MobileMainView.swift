@@ -81,6 +81,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     } detail: {
       page
     }
+    .onChange(of: oneColumn, initial: true) { _, oneColumn in
+      send(.oneColumn(oneColumn))
+    }
     // While a picture shows, no keyboard makes room here: iPadOS gives this room for any app's keyboard, another's
     // beside Echo too, and within the split view's page it is counted twice. The keys row stands on Echo's own keyboard
     // alone, by the room the scene says it takes (``EnvironmentValues/keyboardRoom``).
@@ -144,6 +147,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
     // end while a keyboard takes the page's foot, as one does going down as the device turns.
     .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity)
+    // A page that slides in over the home comes as it stands, with none of it still fading in from the page before.
+    .transaction(value: oneColumn ? state.front : nil) { change in
+      change.animation = nil
+      change.disablesAnimations = true
+    }
+    .onAppear { send(.pageInSight(true)) }
+    .onDisappear { send(.pageInSight(false)) }
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }

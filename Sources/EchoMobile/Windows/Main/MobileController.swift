@@ -39,6 +39,8 @@ final class MobileController {
       preferences.choice.front = newValue
       if newValue == .list {
         visit?.muteSound()
+      } else {
+        leaving = nil
       }
     }
   }
@@ -73,6 +75,11 @@ final class MobileController {
   private var aside: Int?
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
+  // Whether the page is in sight, and whether the window is one column wide, as the view last said.
+  private var pageInSight = false
+  private var oneColumn = true
+  // The window as it was before what its page showed was left, which the page goes on showing until it slid away.
+  private var leaving: MobileMainState?
 
   /// The stage's visits, while this device's key could be read.
   let stage: StageController?
@@ -296,6 +303,12 @@ final class MobileController {
 
   /// What the window draws.
   var state: MobileMainState {
+    let current = current
+    return leaving.map { current.slidingAway(as: $0) } ?? current
+  }
+
+  // The window as everything stands now.
+  private var current: MobileMainState {
     let paired = search.directory.paired
     // The Macs are listed once for the whole draw, which everything below that needs them reads.
     let listed = search.directory.listed
@@ -515,10 +528,12 @@ final class MobileController {
       // No look starts by itself as the visit is changed, so the Macs still read as they did before it; only a list of
       // a tailnet's Macs heard during it starts one.
       let wasShown = visit?.shown != nil
-      visit?.send(event)
-      if wasShown, visit?.shown == nil {
-        land()
-        lookForMacs(asked: false)
+      slidingAway {
+        visit?.send(event)
+        if wasShown, visit?.shown == nil {
+          land()
+          lookForMacs(asked: false)
+        }
       }
     case .main(.edit(.mac(let id), let place)) where place != .inPlace:
       editListed(id, at: place)
@@ -530,13 +545,23 @@ final class MobileController {
       showVisit()
     case .cardInSight(let inSight):
       cardInSight = inSight
-    case .goBack:
-      // Back is a page's way out, so it leaves a visit that ended, once its page said how. One nothing answered stays,
-      // as the home says what to check on its Mac.
-      if front == .page, let shown = visit?.shown, shown.ended, !shown.unanswered {
-        send(.main(.viewer(.leave)))
+    case .pageInSight(let inSight):
+      pageInSight = inSight
+      if !inSight {
+        leaving = nil
       }
-      front = .list
+    case .oneColumn(let one):
+      oneColumn = one
+      leaving = nil
+    case .goBack:
+      slidingAway {
+        // Back is a page's way out, so it leaves a visit that ended, once its page said how. One nothing answered
+        // stays, as the home says what to check on its Mac.
+        if front == .page, let shown = visit?.shown, shown.ended, !shown.unanswered {
+          send(.main(.viewer(.leave)))
+        }
+        front = .list
+      }
     case .columns(let made):
       keepColumns(made)
     case .openSettings:
@@ -880,8 +905,10 @@ final class MobileController {
 
   // A visit is asked for from `place`. Where it was opened is kept for when it is left, its Mac not yet having let
   // this device in, only if a new visit began: asked for the Mac already visited, that visit shows and keeps both.
+  // Opened from its Mac's own page, that page stays for the moment a quick connect takes; from anywhere else its page
+  // comes connecting from the first, never as the Mac's page before that shows.
   @discardableResult
-  private func begins(at place: LeaveLanding, _ connect: () -> Void) -> Bool {
+  private func begins(at place: LeaveLanding, onItsPage: Bool = false, _ connect: () -> Void) -> Bool {
     let serial = visit?.shown?.serial
     connect()
     visited = visit?.shown?.choiceID
@@ -891,7 +918,20 @@ final class MobileController {
     began = place
     letIn = false
     forgetFailed = nil
+    if !onItsPage {
+      visit?.showConnecting()
+    }
     return true
+  }
+
+  // Does what may bring the home in front of a page one column wide: what the page showed is gone from then on, and it
+  // slides away as it was.
+  private func slidingAway(_ step: () -> Void) {
+    let before = oneColumn && pageInSight && front == .page ? current : nil
+    step()
+    if front == .list, visit?.shown == nil, let before {
+      leaving = before
+    }
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
@@ -930,11 +970,13 @@ final class MobileController {
     guard let address = mac.address else {
       return
     }
-    chosen = .mac(choiceID: mac.choiceID)
+    let row = Chosen.mac(choiceID: mac.choiceID)
+    let onItsPage = chosen == row && (front == .page || !oneColumn)
+    chosen = row
     front = .page
     aside = nil
     let dial = search.directory.opening(address)
-    begins(at: place) {
+    begins(at: place, onItsPage: onItsPage) {
       stage?.open(address, called: dial.name, expecting: dial.expecting, at: scale, counting: first)
     }
   }
@@ -991,7 +1033,7 @@ final class MobileController {
     Task {
       do throws(LinkError) {
         try await device.store.stopOpening(mac.key)
-        forgot(mac, id: id)
+        slidingAway { forgot(mac, id: id) }
       } catch {
         couldNotForget(id, why: error.description)
       }

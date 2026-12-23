@@ -702,9 +702,12 @@ struct MobileControllerTests {
     controller.send(.main(.viewer(.codesDiffer)))
     #expect(controller.stage?.visit.shown?.ended == true)
     #expect(controller.state.front == .page)
+    controller.send(.pageInSight(true))
+    let ending = controller.state.stage
     controller.send(.goBack)
     #expect(controller.stage?.visit.shown == nil)
     #expect(controller.state.front == .list)
+    #expect(controller.state.stage == ending)
   }
 
   @Test("a Mac that didn't answer keeps saying so on the home after going back, and choosing it shows its own page")
