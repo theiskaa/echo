@@ -15,23 +15,31 @@ extension MacIntroductionState {
     return []
   }
 
-  /// What stands on the page that VoiceOver says once it comes, line by line: a permission that is on or still off, and
+  /// Whether its problem stands over the middle: on the last page, whose lists can leave no room in sight under them.
+  var problemLeads: Bool {
+    if case .devices = body {
+      return true
+    }
+    return false
+  }
+
+  /// What stands on the page that VoiceOver says once it comes, line by line: a permission that is on or asked for, and
   /// each device with where it stands.
   var news: [String] {
     switch body {
     case .nothing, .uses, .pairing:
       []
-    case .permissions(let rows, _):
-      rows.compactMap { row in
-        switch row.status {
-        case .on(let on): "\(row.title), \(on)"
-        case .reopening(let reopening): "\(row.title), \(reopening)"
-        case .allow, .reopen: row.isWarning ? "\(row.title), \(row.detail)" : nil
+    case .permissions(let permissions):
+      permissions.compactMap { permission in
+        switch permission.standing {
+        case .on(let allowed): "\(permission.title), \(allowed)"
+        case .asked: "\(permission.title), \(permission.detail)"
+        case .present, .next: nil
         }
       }
     case .devices(let devices):
-      devices.macs.map { "\($0.mac.name), \($0.mac.detail)" }
-        + [devices.joined].compactMap { $0.map { "\($0), \(devices.paired)" } }
+      devices.macs.map { "\($0.mac.name), \($0.end == .paired ? devices.paired : $0.mac.detail)" }
+        + [devices.phone?.joined].compactMap(\.self)
     }
   }
 }

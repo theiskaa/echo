@@ -53,13 +53,31 @@ struct MacIntroductionPresenterTests {
     return MacIntroductionPresenter.state(facts, in: window)
   }
 
-  private func permissions(
-    _ state: MacIntroductionState
-  ) throws -> (rows: [PermissionRowState], next: String?) {
-    guard case .permissions(let rows, let next) = state.body else {
+  private func permissions(_ state: MacIntroductionState) throws -> [MacPermissionState] {
+    guard case .permissions(let permissions) = state.body else {
       throw Unexpected.body
     }
-    return (rows, next)
+    return permissions
+  }
+
+  // The page of permissions with some on, some asked for on it, and some asked for at any time.
+  private func allowing(
+    on: Set<Permission> = [],
+    asked: Set<Permission> = [],
+    ever: Set<Permission> = [],
+    shares: Bool = true,
+    reopening: Bool = false
+  ) -> MacIntroductionState {
+    state(.allow, shares: shares) { facts, window in
+      facts.asked = asked
+      window.permissions = Dictionary(uniqueKeysWithValues: on.map { ($0, true) })
+      window.asked = asked.union(ever)
+      window.reopening = reopening
+    }
+  }
+
+  private func allow(_ permission: Permission) -> MainEvent {
+    .introduction(.settings(.allow(permission.rawValue)))
   }
 
   private func devices(_ state: MacIntroductionState) throws -> MacDevicesState {
@@ -144,15 +162,16 @@ struct MacIntroductionPresenterTests {
 
   @Test("a shared Mac asks for Accessibility, then Screen Recording, and one that only sees others for the first alone")
   func neededPermissions() throws {
-    let shared = try permissions(state(.allow)).rows
-    #expect(shared.map(\.id) == Permission.guideOrder.map(\.rawValue))
-    #expect(shared.map(\.detail) == Permission.guideOrder.map { $0.reason(sharing: true) })
-    #expect(state(.allow).frame.title == MacIntroductionWords.allowTitle)
+    let shared = allowing()
+    let two = try permissions(shared)
+    #expect(two.map(\.id) == Permission.guideOrder.map(\.rawValue))
+    #expect(two.first?.detail == Permission.accessibility.reason(sharing: true))
+    #expect(shared.frame.title == MacIntroductionWords.allowTitle)
 
-    let seeing = state(.allow, shares: false)
-    let rows = try permissions(seeing).rows
-    #expect(rows.map(\.id) == [Permission.accessibility.rawValue])
-    #expect(rows.map(\.detail) == [Permission.accessibility.reason(sharing: false)])
+    let seeing = allowing(shares: false)
+    let one = try permissions(seeing)
+    #expect(one.map(\.id) == [Permission.accessibility.rawValue])
+    #expect(one.first?.detail == Permission.accessibility.reason(sharing: false))
     #expect(seeing.frame.title == MacIntroductionWords.shortcutsTitle)
   }
 
@@ -162,54 +181,89 @@ struct MacIntroductionPresenterTests {
       facts.problem = .link(.cantListen)
       window.panel.isSharing = false
     }
-    #expect(try permissions(state(.allow, stopped)).rows.count == 2)
+    #expect(try permissions(state(.allow, stopped)).count == 2)
     #expect(try devices(state(.add, stopped)).phone?.isEnabled == false)
     #expect(try devices(state(.add)).phone?.isEnabled == true)
     #expect(try devices(state(.add) { _, window in window.panel.canShare = false }).phone?.isEnabled == false)
   }
 
-  @Test("with Accessibility refused, Screen Recording can still be allowed, and Accessibility stays the one to press")
-  func refusedAccessibility() throws {
-    let refused = try permissions(state(.allow) { _, window in window.asked = [.accessibility] })
-    #expect(refused.next == Permission.accessibility.rawValue)
-    #expect(refused.rows.map(\.status) == [.allow(SettingsWords.allow), .allow(SettingsWords.allow)])
-    #expect(refused.rows.map(\.detail) == [SettingsWords.off, Permission.screenRecording.reason(sharing: true)])
-    #expect(refused.rows.map(\.hint) == [SettingsWords.alreadyOn, MacIntroductionWords.closesAndOpens])
+  @Test("the main button asks for the first permission still off, never by Return, and is Continue once none is")
+  func mainButtonAllows() {
+    let none = allowing().frame.main
+    #expect(none?.event == allow(.accessibility))
+    #expect(none?.isProminent == true)
+    #expect(none?.takesReturn == false)
+    #expect(allowing(on: [.accessibility]).frame.main?.event == allow(.screenRecording))
+    #expect(allowing(on: [.screenRecording]).frame.main?.event == allow(.accessibility))
+    let onward = IntroductionPresenter.onward(IntroductionWords.next, ready: true)
+    #expect(allowing(on: [.accessibility, .screenRecording]).frame.main == onward)
+    #expect(allowing(on: [.accessibility], shares: false).frame.main == onward)
   }
 
-  @Test("while Echo reopens, a permission says what it is for, not to turn it on and reopen")
-  func reopening() throws {
-    let asked = { (reopening: Bool) in
-      try permissions(
-        state(.allow) { _, window in
-          window.asked = [.screenRecording]
-          window.reopening = reopening
-        }
-      )
-      .rows.last
+  @Test("before macOS 27 the button asks for Accessibility by that name, and from it by Device Control's")
+  func namesAccessibility() {
+    let asks = { (macOS: Int) in
+      let version = OperatingSystemVersion(majorVersion: macOS, minorVersion: 0, patchVersion: 0)
+      return state(.allow) { facts, _ in facts.macOS = version }.frame.main?.title
     }
-    #expect(try asked(false)?.detail == SettingsWords.offReopen)
-    #expect(try asked(true)?.detail == Permission.screenRecording.reason(sharing: true))
-    #expect(try asked(true)?.hint == nil)
-    #expect(try asked(true)?.isWarning == false)
+    #expect(asks(26) == MacIntroductionWords.allowAccessibility)
+    #expect(asks(27) == MacIntroductionWords.allowDeviceControl)
   }
 
-  @Test("Not Now becomes Continue once every permission is on, and Done once a device on the page is paired")
-  func notNow() {
-    #expect(state(.allow).frame.main == IntroductionPresenter.onward(IntroductionWords.notNow, ready: false))
-    let one = state(.allow) { _, window in window.permissions = [.accessibility: true] }
-    #expect(one.frame.main?.title == IntroductionWords.notNow)
-    let both = state(.allow) { _, window in window.permissions = [.accessibility: true, .screenRecording: true] }
-    #expect(both.frame.main == IntroductionPresenter.onward(IntroductionWords.next, ready: true))
+  @Test("one permission is the one to do, waiting for macOS once asked for, and those after it are next")
+  func standings() throws {
+    let words = MacIntroductionWords.self
+    let none = try permissions(allowing())
+    #expect(none.map(\.standing) == [.present, .next(words.nextUp)])
+    let before = try permissions(allowing(ever: [.accessibility]))
+    #expect(before.map(\.standing) == [.present, .next(words.nextUp)])
+    let asked = try permissions(allowing(asked: [.accessibility]))
+    #expect(asked.map(\.standing) == [.asked, .next(words.nextUp)])
+    #expect(asked.map(\.detail) == [words.waiting, words.othersSee])
+    let first = try permissions(allowing(on: [.accessibility]))
+    #expect(first.map(\.standing) == [.on(words.allowed), .present])
+    let last = try permissions(allowing(on: [.screenRecording]))
+    #expect(last.map(\.standing) == [.present, .on(words.allowed)])
+  }
 
-    #expect(state(.add).frame.main == IntroductionPresenter.onward(IntroductionWords.notNow, ready: false))
+  @Test("Screen Recording asked for on the page is reopened for, and one asked for before is asked for again")
+  func reopens() throws {
+    let before = allowing(on: [.accessibility], ever: [.screenRecording])
+    #expect(before.frame.main?.event == allow(.screenRecording))
+    let asked = allowing(on: [.accessibility], asked: [.screenRecording])
+    #expect(asked.frame.main?.title == SettingsWords.reopen)
+    #expect(asked.frame.main?.event == .introduction(.settings(.reopen)))
+    let reopening = allowing(on: [.accessibility], asked: [.screenRecording], reopening: true)
+    #expect(reopening.frame.main == nil)
+    #expect(try permissions(reopening).last?.standing == .asked)
+    #expect(try permissions(reopening).last?.detail == SettingsWords.reopening)
+  }
+
+  @Test("the page of permissions says how many are left, and Not Now goes once none is")
+  func permissionsLeft() {
+    let words = MacIntroductionWords.self
+    let notNow = IntroductionPresenter.onward(IntroductionWords.notNow, ready: false)
+    let shared = [allowing(), allowing(on: [.accessibility]), allowing(on: [.accessibility, .screenRecording])]
+    #expect(shared.map(\.frame.line) == [words.allowLine, words.oneToGo, words.bothOn])
+    #expect(shared.map(\.frame.quiet) == [notNow, notNow, nil])
+    let seeing = [allowing(shares: false), allowing(on: [.accessibility], shares: false)]
+    #expect(seeing.map(\.frame.line) == [words.shortcutsLine, words.shortcutsOn])
+    #expect(seeing.map(\.frame.quiet) == [notNow, nil])
+  }
+
+  @Test("the last page's button is Done whether or not anything is paired, and its line says once something is")
+  func done() {
+    let done = IntroductionPresenter.onward(IntroductionWords.done, ready: true)
+    #expect(state(.add).frame.main == done)
+    #expect(state(.add).frame.quiet == nil)
+    #expect(state(.add).frame.line == MacIntroductionWords.pairOne)
     for device in [phone, attic, work] {
       let paired = state(.add) { facts, _ in facts.directory.paired = [device] }
-      #expect(paired.frame.main == IntroductionPresenter.onward(IntroductionWords.done, ready: true))
+      #expect(paired.frame.main == done)
       #expect(paired.frame.line == MacIntroductionWords.addAnother)
     }
     let seeing = state(.add, shares: false) { facts, _ in facts.directory.paired = [phone] }
-    #expect(seeing.frame.main?.title == IntroductionWords.notNow)
+    #expect(seeing.frame.line == MacIntroductionWords.pairOne)
   }
 
   @Test("on the last page a shared Mac asks for devices, and one that only sees others for Macs, with no code to show")
@@ -218,16 +272,15 @@ struct MacIntroductionPresenterTests {
     #expect(try devices(state(.add)).phone != nil)
     let seeing = state(.add, shares: false)
     #expect(seeing.frame.title == MacIntroductionWords.addMacs)
-    #expect(seeing.frame.note == IntroductionWords.getEcho)
+    #expect(try devices(seeing).getEcho == IntroductionWords.getEcho)
     #expect(try devices(seeing).phone == nil)
   }
 
   @Test(
-    "sharing that couldn't start stands in the note's place, with its way forward",
+    "sharing that couldn't start is said with its way forward, in place of any note",
     arguments: [IntroductionStep.allow, .add]
   )
   func problem(step: IntroductionStep) {
-    #expect(state(step).frame.note != nil)
     #expect(state(step).problem == nil)
     let failed = state(step) { facts, _ in facts.problem = .link(.cantListen) }
     #expect(failed.problem?.action == RowAction(title: SettingsWords.tryAgain, event: .share(true)))
@@ -265,25 +318,25 @@ struct MacIntroductionPresenterTests {
     #expect(closed.map(\.canPair) == [false, false])
   }
 
-  @Test(
-    "those to pair with come first, one that may only open this Mac keeps Pair, one paired has a tick, and each is once"
-  )
+  @Test("those paired come first and say which way they open, one that may only open this Mac keeps Pair, each once")
   func order() throws {
     let admitted = PairedMac(name: "Studio", address: nil, key: .sample("studio"), mayConnectHere: true)
-    let directory = found("Studio", "iMac", "Work", paired: [work, attic, phone, admitted])
+    let loft = PairedMac(name: "Loft", address: "loft.local", key: .sample("loft"), mayConnectHere: true)
+    let directory = found("Studio", "iMac", "Work", paired: [work, loft, attic, phone, admitted])
     let macs = try devices(state(.add) { facts, _ in facts.directory = directory }).macs
-    #expect(macs.map(\.mac.name) == ["Studio", "iMac", "Attic", "Work"])
-    #expect(macs.map(\.end) == [.pair, .pair, .none, .paired])
+    #expect(macs.map(\.mac.name) == ["Work", "Loft", "Studio", "iMac", "Attic"])
+    #expect(macs.map(\.end) == [.paired, .paired, .pair, .pair, .none])
     let words = MacIntroductionWords.self
-    #expect(macs.map(\.mac.detail) == [words.canOpenThisMac, MacWords.sharing, words.canOpenThisMac, words.paired])
-    #expect(macs.map(\.mac.canPair) == [true, true, false, false])
+    let details = [words.opensHere, words.opensBoth, words.canOpenThisMac, MacWords.sharing, words.canOpenThisMac]
+    #expect(macs.map(\.mac.detail) == details)
+    #expect(macs.map(\.mac.canPair) == [false, false, true, true, false])
 
     let seeing = try devices(state(.add, shares: false) { facts, _ in facts.directory = directory }).macs
-    #expect(seeing.map(\.mac.name) == ["Studio", "iMac", "Work"])
-    #expect(seeing.map(\.mac.detail) == [MacWords.sharing, MacWords.sharing, words.paired])
+    #expect(seeing.map(\.mac.name) == ["Work", "Loft", "Studio", "iMac"])
+    #expect(seeing.map(\.mac.detail) == [words.opensHere, words.opensHere, MacWords.sharing, MacWords.sharing])
   }
 
-  @Test("the iPhone or iPad paired last is named on its card, by the name chosen for it, and never among the Macs")
+  @Test("the iPhone or iPad paired last is named on its row, by the name chosen for it, and never among the Macs")
   func joined() throws {
     var looks = MacLooks()
     looks.keep(MacLook(name: "Pocket"), for: phone.choiceID)
@@ -294,23 +347,27 @@ struct MacIntroductionPresenterTests {
         window.looks = looks
       }
     )
-    #expect(page.joined == "Pocket")
+    #expect(page.phone?.joined == MacIntroductionWords.joined("Pocket"))
     #expect(page.macs.map(\.mac.name) == ["Attic"])
-    #expect(try devices(state(.add)).joined == nil)
+    #expect(try devices(state(.add)).phone?.joined == nil)
   }
 
-  @Test("Looking for your Macs shows only with no row, and Not here? with Look Again only under one")
+  @Test("with no Mac it says it looks, between two looks too, and with one only during a look, else Look Again")
   func looking() throws {
-    let none = try devices(state(.add))
-    #expect(none.empty?.title == MacIntroductionWords.looking)
-    #expect(none.isLooking)
-    #expect(none.notHere == nil)
-    #expect(none.look == nil)
-    let some = try devices(state(.add) { facts, _ in facts.directory.paired = [work] })
-    #expect(some.empty == nil)
-    #expect(!some.isLooking)
-    #expect(some.notHere == MacIntroductionWords.notHere)
-    #expect(some.look?.press == .lookAgain)
+    let page = { (hasRow: Bool, looking: Bool) in
+      try devices(
+        state(.add) { facts, window in
+          facts.directory = hasRow ? found("Studio") : MacDirectory()
+          window.looking = looking
+        }
+      )
+    }
+    #expect(try page(false, false).notice?.title == MacIntroductionWords.looking)
+    #expect(try page(true, false).notice == nil)
+    #expect(try page(false, false).look?.isLooking == true)
+    #expect(try page(true, true).look?.isLooking == true)
+    #expect(try page(true, false).look?.isLooking == false)
+    #expect(try page(true, false).look?.press == .lookAgain)
   }
 
   @Test("Local Network off says so, with a row too, and of this network alone where Tailscale is asked as well")
@@ -324,18 +381,14 @@ struct MacIntroductionPresenterTests {
         }
       )
     }
-    let alone = try page(false, false)
-    #expect(alone.empty?.title == IntroductionWords.cantLook)
-    #expect(!alone.isLooking)
-    let row = try page(true, false)
-    #expect(row.notHere == MacIntroductionWords.cantLookInALine)
-    #expect(row.look == nil)
-    let tailscale = try page(false, true)
-    #expect(tailscale.empty?.title == MacIntroductionWords.cantLookHere)
-    #expect(tailscale.isLooking)
-    let both = try page(true, true)
-    #expect(both.notHere == MacIntroductionWords.cantLookHereInALine)
-    #expect(both.look != nil)
+    for hasRow in [true, false] {
+      let alone = try page(hasRow, false)
+      #expect(alone.notice?.title == IntroductionWords.cantLook)
+      #expect(alone.look == nil)
+      let tailscale = try page(hasRow, true)
+      #expect(tailscale.notice?.title == MacIntroductionWords.cantLookHere)
+      #expect(tailscale.look != nil)
+    }
   }
 
   @Test("Tailscale is offered only while it has a step: to get it, or, once a look found no Mac there, to open it")

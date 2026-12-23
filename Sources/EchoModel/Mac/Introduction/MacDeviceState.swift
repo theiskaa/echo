@@ -4,7 +4,7 @@ public struct MacDeviceState: Equatable, Sendable, Identifiable {
   public enum End: Equatable, Sendable {
     /// Pair, which rests while the Mac's ``NearbyMacState/canPair`` is false.
     case pair
-    /// A tick: this Mac opens it.
+    /// That it is paired, with a tick: this Mac opens it.
     case paired
     /// Nothing: it may open this Mac, but isn't there now to be paired with.
     case none
