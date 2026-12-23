@@ -27,7 +27,7 @@ package enum KeyRowCapPresenter {
   ///     is open.
   ///   - choice: Where the person's keys stand, and their own shortcuts.
   ///   - isEnabled: Whether its keys send.
-  ///   - tip: The tip over it, if one shows.
+  ///   - tip: The tip about its keys, if one shows.
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
   ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
@@ -140,8 +140,7 @@ package enum KeyRowCapPresenter {
     let modifiers = RowShortcutRules.modifiers.filter { chord.modifiers.contains($0.modifier) }
       .map { look($0.key).1 }
     let written = MacCommandKeys.written(command)
-    let key = chord.letter.map { $0.uppercased() } ?? KeyRowKeyWords.tab
-    let spoken = modifiers + [key]
+    let spoken = modifiers + [look(chord.key).1]
     return CommandPanelState.Item(
       command: command,
       name: KeyRowKeyWords.macCommand(command),

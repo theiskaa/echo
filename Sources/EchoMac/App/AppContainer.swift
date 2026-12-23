@@ -27,13 +27,15 @@ final class AppContainer {
   ///   - present: Brings the main window forward, where a visit shows.
   ///   - window: The main window, as the picture's pane needs it, once it is made.
   ///   - visit: The visit on the main window's card, which is made after the pane it shows on.
+  ///   - openPalette: Opens the command palette, which is made after the pane it is opened from.
   init(
     configuration: Configuration,
     handingOver: Bool,
     checkUpdates: @escaping () -> Void,
     present: @escaping () -> Void,
     window: PaneWindow,
-    visit: @escaping () -> Visit?
+    visit: @escaping () -> Visit?,
+    openPalette: @escaping () -> Void
   ) {
     self.configuration = configuration
     let hidden = HiddenWindows()
@@ -44,7 +46,7 @@ final class AppContainer {
     let pane = PicturePane(
       preferences: preferences,
       leftOut: hidden,
-      events: .telling(visit),
+      events: .telling(visit, choices: preferences.shared, openPalette: openPalette),
       window: window,
       heldFlags: PaneInput.heldHere(by:)
     )
@@ -78,8 +80,7 @@ final class AppContainer {
     )
     let echo = echo
     pane.thisMac = { echo.name }
-    // Locked, asleep or another user in front: the other Mac's sound stops here, and only a press brings it back.
-    presence.wentAway = { echo.viewer?.visit.muteSound() }
+    presence.mutesVisit(of: echo)
     updates = UpdateController(
       configuration: configuration,
       preferences: preferences,

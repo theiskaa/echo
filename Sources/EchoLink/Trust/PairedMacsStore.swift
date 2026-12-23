@@ -33,8 +33,8 @@ public actor PairedMacsStore {
   ///   - keeping: Where the list is kept.
   ///   - seal: Signs and checks the list.
   ///   - file: Where a copy is kept for older builds of Echo, which read only the file; nil for none.
-  ///   - lock: The lock every copy of Echo takes to change the list; none by default, for a list only a test reads.
-  public init(keeping: ListKeeping, seal: Seal, file: URL? = nil, lock: ListLock = ListLock(nil)) {
+  ///   - lock: The lock every copy of Echo takes to change the list.
+  public init(keeping: ListKeeping, seal: Seal, file: URL? = nil, lock: ListLock) {
     let copies = ListCopies(keeping: keeping, file: file.map(ListFile.init), seal: seal)
     self.copies = copies
     self.lock = lock

@@ -23,8 +23,8 @@ extension PicturePane {
     guard focusTold else {
       return
     }
-    guard placesInput() else {
-      if startedAsked() {
+    guard events.placesInput() else {
+      if events.startedAsked() {
         heldFocus = focus
       }
       return
@@ -44,7 +44,7 @@ extension PicturePane {
       self?.routed()
     }
     picture.onClick = { [weak self] place in
-      guard let self, placesInput() else {
+      guard let self, events.placesInput() else {
         return
       }
       typing.clicked(place, at: elapsed())
@@ -156,12 +156,12 @@ extension PicturePane {
       typing.focusStopped()
       heldFocus = nil
     }
-    focusWanted(wanted)
+    events.focusWanted(wanted)
   }
 
   /// The visit drew its chrome: the display's first picture may have drawn, so a focus kept meanwhile is heard now.
   func fenceMayHaveOpened() {
-    guard let held = heldFocus, placesInput() else {
+    guard let held = heldFocus, events.placesInput() else {
       return
     }
     heldFocus = nil
@@ -197,7 +197,7 @@ extension PicturePane {
   // A key that is the person typing went to the other Mac. The pointer is read only where a zoom to type stands about
   // it.
   private func typed() {
-    let step = typing.typed(at: elapsed(), in: typingRoom, fenced: !placesInput()) {
+    let step = typing.typed(at: elapsed(), in: typingRoom, fenced: !events.placesInput()) {
       fitValue
     } pointer: {
       picture.pointerPlace

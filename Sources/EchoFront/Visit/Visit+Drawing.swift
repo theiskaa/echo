@@ -70,14 +70,16 @@ extension Visit {
     }
     // Unstructured: says a wait has lasted, at each mark once; cancelled when the wait changes or the visit ends.
     waitLasts = Task { [weak self, clock] in
+      // A mark that came just as the wait was cancelled is never said of the wait that took its place.
       if let chip = wait.reconnectingAfter {
-        guard (try? await clock.sleep(for: chip)) != nil, let self else {
+        guard (try? await clock.sleep(for: chip)) != nil, !Task.isCancelled, let self else {
           return
         }
         self.state.reconnectingLasted()
         self.redraw()
       }
-      guard (try? await clock.sleep(for: wait.patience - (wait.reconnectingAfter ?? .zero))) != nil, let self else {
+      let rest = wait.patience - (wait.reconnectingAfter ?? .zero)
+      guard (try? await clock.sleep(for: rest)) != nil, !Task.isCancelled, let self else {
         return
       }
       self.state.waitLasted()
@@ -97,12 +99,7 @@ extension Visit {
   // Shows a note for a few seconds.
   func showNote(_ note: String) {
     state.show(note: note)
-    notePasses?.cancel()
-    // Unstructured: the note shows for a few seconds; cancelled with the visit.
-    notePasses = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Self.passingNote)) != nil else {
-        return
-      }
+    notePasses.start(for: Self.passingNote) { [weak self] in
       self?.state.notePassed()
       self?.redraw()
     }

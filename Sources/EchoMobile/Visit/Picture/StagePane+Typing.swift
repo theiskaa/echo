@@ -3,16 +3,6 @@ import EchoFront
 import EchoWire
 
 extension StagePane {
-  /// The zoom to type starts at `zoom`, the device's, and `keep` keeps a new one the person pinches to while typing.
-  ///
-  /// - Parameters:
-  ///   - zoom: The zoom to type, in screen points for each of the Mac's points.
-  ///   - keep: Keeps a new one.
-  func typeAt(_ zoom: CGFloat, keep: @escaping (CGFloat) -> Void) {
-    typingZoom = TypingZoom(zoom: zoom)
-    keepTypingZoom = keep
-  }
-
   /// The person moved the view by hand, zooming to a zoom or panning: the caret isn't followed until they type, and
   /// the zoom to type takes it in (``TypingZoom/personMoved(to:fit:typing:)``).
   ///
@@ -25,7 +15,7 @@ extension StagePane {
     let kept = typingZoom.zoom
     typingZoom.personMoved(to: value, fit: fit, typing: keyboardUp, caret: caretHeight)
     if typingZoom.zoom != kept {
-      keepTypingZoom(typingZoom.zoom)
+      events.keepTypingZoom(typingZoom.zoom)
     }
   }
 

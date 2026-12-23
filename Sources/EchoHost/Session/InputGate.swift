@@ -39,7 +39,7 @@ final class InputGate: Sendable {
   ///   - allowed: Whether the viewer may control this Mac to begin with.
   ///   - waiting: Whether input waits until ``open()``, as while the session replaced lets go.
   ///   - lock: The lock to begin with, as posting knows it at once, and the notice that told it.
-  init(_ allowed: Bool, waiting: Bool = false, lock: LockNotice = .none) {
+  init(_ allowed: Bool, waiting: Bool = false, lock: LockNotice) {
     state = Mutex(
       State(phase: waiting ? .waiting : .open, allowed: allowed, locked: lock.locked, lockNumber: lock.number)
     )

@@ -48,7 +48,8 @@ extension SettingsHandler {
           preferences: preferences,
           configuration: configuration,
           reopen: {},
-          bringBack: { _ in }
+          bringBack: { _ in },
+          openList: { _ in }
         )
       },
       shortcut: ShortcutRecorder(preferences: preferences) { [] }

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Where the signed list of paired Macs is kept: a Keychain item beside its serial, which an uninstaller that moves
 /// Echo's files away never reaches.
@@ -9,19 +8,16 @@ public struct ListKeeping: Sendable {
   /// Keeps new bytes in place of the old; throws ``LinkError/pairedMacsUnsaved`` when they can't be kept.
   let write: @Sendable (Data) throws(LinkError) -> Void
 
-  /// A place that lives only in memory, for tests; it starts empty.
+  /// Creates a place from how it is read and written.
   ///
-  /// - Returns: The place.
-  public static func unsaved() -> ListKeeping {
-    let kept = Mutex<Data?>(nil)
-    return ListKeeping(
-      read: {
-        guard let data = kept.withLock({ $0 }) else {
-          return .absent
-        }
-        return .found(data)
-      },
-      write: { data in kept.withLock { $0 = data } }
-    )
+  /// - Parameters:
+  ///   - read: What is kept now.
+  ///   - write: Keeps new bytes in place of the old; throws ``LinkError/pairedMacsUnsaved`` when they can't be kept.
+  package init(
+    read: @escaping @Sendable () -> KeychainRead,
+    write: @escaping @Sendable (Data) throws(LinkError) -> Void
+  ) {
+    self.read = read
+    self.write = write
   }
 }

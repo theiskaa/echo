@@ -299,13 +299,13 @@ struct PaneInputTests {
   func menuCommandGoesAlone() throws {
     let (routing, recorder, _) = try controlling()
     let sent = recorder.all.count
-    routing.send(letter: "h", code: KeyCode.tab, modifiers: .command)
-    let hide = ChordMessages.messages(letter: "h", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("h"), .command))
+    let hide = ChordMessages.messages((.character("h"), .command))
     #expect(Array(recorder.all.dropFirst(sent)) == hide)
     let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))
     routing.caught(shift, isPaste: false)
     let held = recorder.all.count
-    routing.send(letter: "q", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("q"), .command))
     #expect(recorder.all.count == held)
     routing.end()
   }
@@ -328,7 +328,7 @@ struct PaneInputTests {
     routing.caught(try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock)), isPaste: false)
     #expect(!routing.holdsKeys)
     let sent = recorder.all.count
-    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("z"), .command))
     let undo = Array(recorder.all.dropFirst(sent))
     #expect(undo.first == .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))))
     #expect(undo.contains(.text(try #require(TypedText("z")))))
@@ -343,7 +343,7 @@ struct PaneInputTests {
     let (routing, recorder, _) = try controlling()
     let on = try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock))
     routing.caught(on, isPaste: false)
-    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("z"), .command))
     var mac = InputState()
     for message in recorder.all {
       mac.note(message)

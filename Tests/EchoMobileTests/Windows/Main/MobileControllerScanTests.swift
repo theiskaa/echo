@@ -1,4 +1,3 @@
-import EchoFront
 import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
@@ -10,6 +9,7 @@ import SwiftUI
 import Synchronization
 import Testing
 
+@testable import EchoFront
 @testable import EchoLink
 @testable import EchoMobile
 
@@ -245,6 +245,22 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
+  }
+
+  @Test("a read just as the note before it ran out is said for its own moment", .timeLimit(.minutes(1)))
+  func readAsTheNoteRanOut() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(read("https://echotail.net/pair"))
+    await clock.until(asleep: Motion.scanNote)
+    let ran = controller.scan.noting.waiting
+    // The note's moment runs out, and the camera reads again before the wait that ran out takes its turn.
+    clock.advance(by: Motion.scanNote)
+    controller.send(read("https://echotail.net/pair"))
+    await ran?.value
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
+    await clock.until(asleep: Motion.scanNote)
+    clock.advance(by: Motion.scanNote)
+    await untilObserved { controller.state.scan?.note == nil }
   }
 
   @Test("a code naming a host or a route a dial may not go to is refused before any dial, and nothing is remembered")

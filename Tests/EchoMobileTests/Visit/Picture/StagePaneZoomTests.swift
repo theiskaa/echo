@@ -22,7 +22,7 @@ struct StagePaneZoomTests {
   @Test("a visit opens laid out at the zoom kept for the display the Mac shows, telling the visit 100% once")
   func opensAtKeptZoom() {
     let (pane, _, scales) = pane()
-    pane.keptZoom = { $0 == 1 ? kept : nil }
+    pane.events.keptZoom = { $0 == 1 ? kept : nil }
     showBuiltIn(on: pane)
     #expect(pane.zoom == .zoomed(1))
     #expect(pane.middle == kept.middle)
@@ -32,7 +32,7 @@ struct StagePaneZoomTests {
   @Test("a kept zoom for a display the Mac didn't list opens at Fit")
   func goneDisplayOpensAtFit() {
     let (pane, _, scales) = pane()
-    pane.keptZoom = { $0 == 2 ? kept : nil }
+    pane.events.keptZoom = { $0 == 2 ? kept : nil }
     showBuiltIn(on: pane)
     #expect(pane.zoom == .fit)
     #expect(scales.all.isEmpty)
@@ -113,7 +113,7 @@ struct StagePaneZoomTests {
   @Test("taking control at a zoom changes nothing that shows")
   func controlKeepsTheZoom() {
     let (pane, _, _) = pane()
-    pane.keptZoom = { _ in kept }
+    pane.events.keptZoom = { _ in kept }
     showBuiltIn(on: pane)
     pane.draw(.studio(.watching))
     pane.draw(.studio(.controlling))
@@ -200,7 +200,7 @@ struct StagePaneZoomTests {
   func keptAsItLeaves() {
     let (pane, _, _) = pane()
     let keeps = Recorder<String>()
-    pane.keepZoom = { display, zoom in keeps.record("\(display) \(zoom.map { "\($0.zoom)" } ?? "Fit")") }
+    pane.events.keepZoom = { display, zoom in keeps.record("\(display) \(zoom.map { "\($0.zoom)" } ?? "Fit")") }
     showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.5), middle: CGPoint(x: 0.5, y: 0.5))
     pane.show(display: second)
@@ -278,7 +278,7 @@ struct StagePaneZoomTests {
   @Test("a pause and a resume keep the zoom, which a new visit's first display would reload")
   func resumeKeepsTheZoom() {
     let (pane, _, _) = pane()
-    pane.keptZoom = { _ in nil }
+    pane.events.keptZoom = { _ in nil }
     showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.5), middle: kept.middle)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
@@ -289,7 +289,7 @@ struct StagePaneZoomTests {
   @Test("a kept zoom at or under Fit opens at Fit, and a turn to a room whose Fit passes the zoom goes to Fit")
   func keptUnderFit() {
     let (pane, _, _) = pane()
-    pane.keptZoom = { _ in KeptZoom(zoom: 0.1, middle: .zero) }
+    pane.events.keptZoom = { _ in KeptZoom(zoom: 0.1, middle: .zero) }
     showBuiltIn(on: pane)
     #expect(pane.zoom == .fit)
     pane.zoomed(to: .zoomed(0.3), middle: kept.middle)

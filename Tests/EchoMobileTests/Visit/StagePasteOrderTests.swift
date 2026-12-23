@@ -105,6 +105,7 @@ final class StagePasteOrderTests {
         copies: copies
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
     stage.enter(.active)

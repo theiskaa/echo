@@ -76,8 +76,8 @@ final class PaneInput {
   }
 
   /// Whether a key or a modifier key whose down went to the other Mac is still down there: a command sent meanwhile
-  /// would carry it, so none goes (``send(letter:code:modifiers:)``). Caps Lock switched on is no key held: it stays on
-  /// with nothing pressed, and a command goes with it on, as a Mac's own ⌘Z undoes with Caps Lock on and leaves it on.
+  /// would carry it, so none goes (``send(_:)``). Caps Lock switched on is no key held: it stays on with nothing
+  /// pressed, and a command goes with it on, as a Mac's own ⌘Z undoes with Caps Lock on and leaves it on.
   var holdsKeys: Bool {
     !sentDown.subtracting([KeyCode.capsLock])
       .isEmpty
@@ -194,18 +194,15 @@ final class PaneInput {
   /// One of the Mac's commands, chosen from the menu named for it: its keys go once, with its own modifiers alone,
   /// while control reaches the other Mac; never while a key that went there is still down, which would change it.
   ///
-  /// - Parameters:
-  ///   - letter: The command's letter, typed as the other Mac's layout types it; nil where it has none.
-  ///   - code: The key pressed where it has no letter.
-  ///   - modifiers: The modifiers it goes with.
-  func send(letter: Character?, code: UInt16, modifiers: Modifiers) {
+  /// - Parameter chord: The command's key and its modifiers.
+  func send(_ chord: MacCommandKeys.Chord) {
     guard controlling, let input, !holdsKeys else {
       return
     }
     repeater.stop()
     // Caps Lock switched on there stays on after the command.
     let staying: Modifiers = sentDown.contains(KeyCode.capsLock) ? .capsLock : []
-    for message in ChordMessages.messages(letter: letter, code: code, modifiers: modifiers, staying: staying) {
+    for message in ChordMessages.messages(chord, staying: staying) {
       input.input(message)
     }
   }

@@ -33,7 +33,7 @@ struct MacDirectoryKeptTests {
     let kept = numbers.map { Self.kept("kept\($0)", at: "100.64.1.\($0)") }
     let heard = FoundMac(name: "desk", address: "desk.local", online: true)
     let directory = MacDirectory(onTailnet: kept, onNetwork: [heard])
-    let asking = directory.toAsk()
+    let asking = directory.look()
     #expect(asking.first == "desk.local")
     #expect(asking.count == MacDirectory.othersAsked)
   }
@@ -79,7 +79,7 @@ struct MacDirectoryKeptTests {
     directory.answered("desk.local", with: nil)
     #expect(directory.listed.map(\.address) == ["desk.tail.ts.net"])
     #expect(directory.listed.first?.sharing == true)
-    let asking = directory.toAsk()
+    let asking = directory.look()
     #expect(asking.contains("desk.tail.ts.net"))
   }
 
@@ -114,7 +114,7 @@ struct MacDirectoryKeptTests {
     #expect(directory.expecting(at: "studio.example.ts.net") == Self.key)
     #expect(directory.expecting(at: "fd7a:115c:a1e0:0:0:0:0:4") == Self.key)
     #expect(directory.expecting(at: "::ffff:100.64.0.4") == Self.key)
-    #expect(directory.toAsk() == ["studio.local", "100.64.0.4", "fd7a:115c:a1e0::5"])
+    #expect(directory.look() == ["studio.local", "100.64.0.4", "fd7a:115c:a1e0::5"])
   }
 
   @Test("a kept address that answers with the paired Mac's key is where the paired Mac is")

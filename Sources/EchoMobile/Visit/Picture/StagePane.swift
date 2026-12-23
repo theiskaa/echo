@@ -47,16 +47,10 @@ final class StagePane {
   @ObservationIgnored let drawn: DrawnPicture
   /// The small still of the picture last drawn, which the home's card shows of the open visit.
   @ObservationIgnored let still: LiveStill
-  /// Reads the zoom kept for a display of the visit's Mac, by its number; set once its visits' runner attaches.
-  @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
-  /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
-  @ObservationIgnored var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
   @ObservationIgnored var restTimer: Task<Void, Never>?
   /// The zoom to type, and what it comes back to.
   @ObservationIgnored var typingZoom = TypingZoom()
-  /// Keeps the zoom to type for the device as the person pinches another while typing.
-  @ObservationIgnored var keepTypingZoom: (CGFloat) -> Void = { _ in }
   /// Whether the picture zooms to type and keeps the caret in sight, as Settings' Zoom to Type says: turned off, a zoom
   /// to type that holds ends (``zoomToTypeOff()``).
   @ObservationIgnored var zoomsToType = true {
@@ -125,20 +119,6 @@ final class StagePane {
   /// The Mac's pointer's shape, which Trackpad mode draws: handed to the stage as it changes, outside what the window
   /// observes, so a shape changing never draws the stage again.
   @ObservationIgnored private(set) var pointerShape = PointerShape.arrow
-  /// Reads the person's pick of how fingers point on the visit's Mac, if they made one, set once its visits' runner
-  /// attaches.
-  @ObservationIgnored var picked: () -> TouchMode? = { nil }
-  /// Reads how the person chose in Settings that fingers point on a Mac they picked no way for, if they chose; set
-  /// once its visits' runner attaches.
-  @ObservationIgnored var preferred: () -> TouchMode? = { nil }
-  /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
-  @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
-  /// Reads whether a drag on Trackpad mode's pad holds after its lift until a tap, as the person chose in Settings.
-  @ObservationIgnored var dragLock: () -> Bool = { false }
-  /// Reads the pad's corner as the person has it: on which side, and whether it was used.
-  @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
-  /// Tells that a place on the pad was used, which it then shows as nearly nothing.
-  @ObservationIgnored var usedPlace: (PadPlaces.Place) -> Void = { _ in }
   /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage shows it in all its room
   /// then, ahead of the zoom the window lays out, so the window stands nothing in the room under it at Fit.
   private(set) var zoomMoves = false
@@ -150,7 +130,7 @@ final class StagePane {
   @ObservationIgnored let input: StageInput
   /// The pinch moving the picture, which the pad under it follows at each refresh, ahead of the zoom it settles at.
   @ObservationIgnored let livePinch = LivePinch()
-  /// What the stage tells whoever runs its visits, set once they attach.
+  /// What the stage tells and asks whoever runs its visits, set once they attach.
   @ObservationIgnored var events = StageEvents.none {
     didSet { input.events = events }
   }
@@ -472,7 +452,7 @@ final class StagePane {
     }
     self.display = display.id
     if other {
-      let kept = keptZoom(display.id)
+      let kept = events.keptZoom(display.id)
       let zoom = kept.map { kept in fit.map { PictureZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
       take(zoom ?? .fit, middle: kept?.middle)
       // The part shown on the new display is known only once the stage lays out there, so only that is asked for.
@@ -648,7 +628,7 @@ final class StagePane {
     guard let room, room.whole.width > 0, room.whole.height > 0 else {
       return
     }
-    if let mode = pointing.mode(room: room, display: shape, picked: picked(), preferred: preferred()) {
+    if let mode = pointing.mode(room: room, display: shape, picked: events.picked(), preferred: events.preferred()) {
       pick(mode)
     }
   }

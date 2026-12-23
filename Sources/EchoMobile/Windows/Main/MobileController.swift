@@ -31,16 +31,10 @@ final class MobileController {
     set { preferences.choice.chosen = newValue }
   }
   // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
-  // and again once they go back. Kept with the row. Back to the list leaves the visit's picture: its sound is muted
-  // then and there, and only a press on its speaker brings it back.
+  // and again once they go back. Kept with the row.
   private var front: MobileFront {
     get { preferences.choice.front }
-    set {
-      preferences.choice.front = newValue
-      if newValue == .list {
-        visit?.muteSound()
-      }
-    }
+    set { preferences.choice.front = newValue }
   }
   // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
   // the window has room for both.
@@ -160,6 +154,7 @@ final class MobileController {
       preferences: preferences,
       seams: seams,
       uncover: { owner?.uncover() },
+      openPalette: { owner?.openPalette() },
       onChange: { [store = thisDevice.store] in
         let owner = owner
         // Taken now: a visit that ends during the read is gone from the stage after it.
@@ -176,8 +171,6 @@ final class MobileController {
     )
     owner = self
     scan.accepted = { owner?.open($0, of: $1) }
-    // ⌃⌘K caught on the stage while controlling, as the control shortcut is.
-    stage?.pane.events.palette = { owner?.openPalette() }
     let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
@@ -334,20 +327,22 @@ final class MobileController {
       overlays: OverlayFacts(
         settings: settings.isOpen
           ? MobileSettingsPresenter.state(
-            ownName: kind.defaultName,
-            look: looks.thisDevice,
-            editing: settings.editing,
-            keys: keysChoice,
-            pointing: preferences.pointingDefault,
-            tracking: preferences.trackingSpeed,
-            leftHanded: preferences.padPlaces.leftHanded,
-            dragLock: preferences.dragLock,
-            saveEnergy: preferences.saveEnergy,
-            sentFiles: preferences.sentFiles,
-            path: settings.path,
-            version: version,
-            here: kind.here,
-            menuBar: kind.menuBar
+            session: settings,
+            facts: MobileSettingsFacts(
+              ownName: kind.defaultName,
+              look: looks.thisDevice,
+              keys: keysChoice,
+              pointing: preferences.pointingDefault,
+              tracking: preferences.trackingSpeed,
+              leftHanded: preferences.padPlaces.leftHanded,
+              dragLock: preferences.dragLock,
+              saveEnergy: preferences.saveEnergy,
+              sentFiles: preferences.sentFiles,
+              version: version.number,
+              build: version.build,
+              here: kind.here,
+              menuBar: kind.menuBar
+            )
           ) : nil,
         gestures: gesturesOpen ? gestureList : nil,
         savingOpen: savingOpen,
@@ -451,9 +446,9 @@ final class MobileController {
       case .show:
         showVisit()
       case .add:
-        front = .list
+        backToList()
       case .home:
-        front = .list
+        backToList()
       case .page(let choiceID):
         select(choiceID: choiceID)
       case .open(let choiceID, let scale):
@@ -536,7 +531,7 @@ final class MobileController {
       if front == .page, let shown = visit?.shown, shown.ended, !shown.unanswered {
         send(.main(.viewer(.leave)))
       }
-      front = .list
+      backToList()
     case .columns(let made):
       keepColumns(made)
     case .openSettings:
@@ -863,6 +858,13 @@ final class MobileController {
     keepColumns(.page)
   }
 
+  // The list comes in front, which leaves the visit's picture: its sound is muted then and there, and only a press on
+  // its speaker brings it back.
+  private func backToList() {
+    front = .list
+    visit?.muteSound()
+  }
+
   // The visit just left gives the window, one column wide, to where ``LeaveLanding`` says. With room for both the
   // page beside the list stays the Mac's; a Mac added in the sheet that no look lists leaves nothing chosen.
   private func land() {
@@ -871,7 +873,7 @@ final class MobileController {
     }
     switch LeaveLanding.of(letIn: letIn, began: began) {
     case .home:
-      front = .list
+      backToList()
     case .page:
       front = .page
     }
@@ -1039,7 +1041,7 @@ final class MobileController {
       if let shown = visit?.shown, !shown.ended {
         showVisit()
       } else {
-        front = .list
+        backToList()
       }
     }
   }
@@ -1061,7 +1063,7 @@ final class MobileController {
         pairedRead = true
         if paired.isEmpty {
           // With no Mac to list, the first thing in front is the home, which says how to add one.
-          front = .list
+          backToList()
         }
         #if DEBUG
           leftWaits = !settleGlanceOnList()

@@ -69,7 +69,8 @@ final class GuideDock {
         } catch {
           return
         }
-        guard let self else {
+        // A look whose wait ended just as the guide closed must not show the card again.
+        guard let self, !Task.isCancelled else {
           return
         }
         if looks.passed(step) {

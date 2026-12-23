@@ -36,19 +36,17 @@ extension Visit {
       return
     }
     let asking = PaletteWords.asking(name)
-    notePasses?.cancel()
+    notePasses.stop()
     state.show(note: asking)
     redraw()
-    // Unstructured: the line waits as long as the Mac's answer may take, as a Mac from before never says nothing went;
-    // ended by that answer, the next bring or the visit's end, even once its time ran out, while its turn on the main
-    // actor still waits.
-    bringWaits = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: NothingNewRule.wait)) != nil, !Task.isCancelled, let self,
-        self.state.opened?.serial == serial
-      else {
+    // The line waits as long as the Mac's answer may take, as a Mac from before never says nothing went; ended by that
+    // answer, the next bring or the visit's end, even once its time ran out, while its turn on the main actor still
+    // waits.
+    bringWaits.start(for: NothingNewRule.wait) { [weak self] in
+      guard let self, state.opened?.serial == serial else {
         return
       }
-      self.bringOver(name)
+      bringOver(name)
     }
     bringNote = asking
     bringSince = since
@@ -57,7 +55,7 @@ extension Visit {
   /// The Mac said the let go sent nothing copied there: a bring waiting says at once what it would once its time ran
   /// out.
   func bringFoundNothing() {
-    guard bringWaits != nil, let name = shown?.chrome.name else {
+    guard bringWaits.isHolding, let name = shown?.chrome.name else {
       return
     }
     bringOver(name)
@@ -66,8 +64,7 @@ extension Visit {
   // A bring waiting is answered by nothing: that nothing new was copied on the Mac, unless a copy, an offer or a fetch
   // came since, which tells the rest; the line saying it is asked goes either way.
   private func bringOver(_ name: String) {
-    bringWaits?.cancel()
-    bringWaits = nil
+    bringWaits.stop()
     guard let asking = bringNote else {
       return
     }
@@ -82,19 +79,17 @@ extension Visit {
   /// The Mac answered a bring with a copy, an offer or a failure to read, or another bring takes its place: the line
   /// saying it is asked goes, the card, the clipboard or the note telling the rest.
   func bringAnswered() {
-    guard let waits = bringWaits, let asking = bringNote else {
+    guard bringWaits.isHolding, let asking = bringNote else {
       return
     }
-    waits.cancel()
-    bringWaits = nil
+    bringWaits.stop()
     stopAsking(asking)
   }
 
   // The visit's hold on the Mac ends, by itself or as it is left or paused: a bring still asked stops waiting, and its
   // line goes without a word, so neither is left for the visit opened again under the same serial.
   func bringEnds() {
-    bringWaits?.cancel()
-    bringWaits = nil
+    bringWaits.stop()
     if let asking = bringNote, state.passingNote == asking {
       state.notePassed()
     }

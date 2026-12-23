@@ -15,6 +15,7 @@ final class GuideController {
   private let configuration: Configuration
   private let reopen: @MainActor () -> Void
   private let bringBack: @MainActor (GuideMark.Origin) -> Void
+  private let openList: @MainActor (URL) -> Void
   private let clock: AppClock
   private let hosting: CardHostingView<GuideView<AppDragIcon>>
   private let window: CardWindow
@@ -36,7 +37,7 @@ final class GuideController {
   private var following: Following?
   // The quiet notices already counted, so only one that comes while this permission is guided marks an old entry.
   private var quietSeen = 0
-  private var moving: Task<Void, Never>?
+  private let moving: Hold
 
   /// Creates the guide, closed.
   ///
@@ -47,6 +48,7 @@ final class GuideController {
   ///   - configuration: This copy of Echo, and this Mac's macOS.
   ///   - reopen: Reopens Echo, as Settings' Reopen does.
   ///   - bringBack: Brings the window the guide was opened from back in front once everything is on.
+  ///   - openList: Opens a permission's list in System Settings.
   ///   - clock: The time, and waits on it; the real clock outside tests.
   init(
     echo: EchoController,
@@ -55,6 +57,7 @@ final class GuideController {
     configuration: Configuration,
     reopen: @escaping @MainActor () -> Void,
     bringBack: @escaping @MainActor (GuideMark.Origin) -> Void,
+    openList: @escaping @MainActor (URL) -> Void,
     clock: AppClock = .live
   ) {
     self.echo = echo
@@ -63,7 +66,9 @@ final class GuideController {
     self.configuration = configuration
     self.reopen = reopen
     self.bringBack = bringBack
+    self.openList = openList
     self.clock = clock
+    moving = Hold(pause: clock.pause)
     let ghost = DragGhost(now: clock.now)
     self.ghost = ghost
     // The first drawing's icon does nothing yet: each drawing after hands it the guide's own.
@@ -99,8 +104,7 @@ final class GuideController {
 
   /// Closes the guide; the rows go on saying what's left, and nothing else asks.
   func close() {
-    moving?.cancel()
-    moving = nil
+    moving.stop()
     dock.stop()
     // A card taken off the screen under the pointer never hears it leave the icon: the next guide's ghost isn't held.
     ghost.pause(false)
@@ -136,8 +140,7 @@ final class GuideController {
 
   // A permission to guide, asked for from here on: its list opens, the ghost starts over, and the card follows macOS.
   private func guide(_ next: GuideProgress) {
-    moving?.cancel()
-    moving = nil
+    moving.stop()
     progress = next
     quietSeen = permissions.quietNotices
     preferences.noteAsked(next.permission)
@@ -155,7 +158,7 @@ final class GuideController {
       draw()
     }
     if let list = next.permission.settingsURL {
-      NSWorkspace.shared.open(list)
+      openList(list)
     }
     if next.done {
       turnedOn()
@@ -219,13 +222,9 @@ final class GuideController {
     if case .on(let text) = state.status {
       announce(text)
     }
-    moving?.cancel()
-    // Unstructured: the tick's moment, owned by the guide and cancelled as it closes or guides another permission.
-    moving = Task { [weak self, pause = clock.pause] in
-      guard (try? await pause(Motion.guideTickShown)) != nil, let self else {
-        return
-      }
-      self.moveOn()
+    // The tick's moment, stopped as the guide closes or guides another permission.
+    moving.start(for: Motion.guideTickShown) { [weak self] in
+      self?.moveOn()
     }
   }
 

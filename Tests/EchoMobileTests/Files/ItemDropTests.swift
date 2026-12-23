@@ -87,6 +87,17 @@ final class ItemDropTests {
     #expect(stops.all == ["b"])
   }
 
+  @Test("items that all came just as the app's patience ran out are not said to have run out of it")
+  func cameAsThePatienceRanOut() async throws {
+    let handing = try #require(try ItemHandOver.start([.written("a")], in: base))
+    // A patience that ends without a word of its cancelling, as a sleep that finished just as it was cancelled does.
+    let never = AsyncStream<Void> { _ in }
+    let received = await handing.received(within: ItemDrop.patience) { _ in
+      for await _ in never {}
+    }
+    #expect(!received.ranOut)
+  }
+
   @Test("files handed over out of order go in the order they were chosen, so their names are given in that order")
   func selectionOrder() async throws {
     let handing = Told<HandedItem.Copied>()

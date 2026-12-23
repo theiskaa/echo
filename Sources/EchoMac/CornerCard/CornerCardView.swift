@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 import SwiftUI
 
@@ -8,8 +9,8 @@ import SwiftUI
 /// last has faded, so nothing of it is left over the picture to take the pointer. The card is measured by a
 /// controller, as only a controller measures SwiftUI in a given room.
 final class CornerCardView: NSView {
-  // How long after its card goes the empty corner hides: twice the fade, so its last frames are drawn first.
-  private static let faded = Duration.seconds(Motion.cardReshape * 2)
+  /// How long after its card goes the empty corner hides: twice the fade, so its last frames are drawn first.
+  static let faded = Duration.seconds(Motion.cardReshape * 2)
 
   private let card = NSHostingController(rootView: CornerCardCorner(state: nil, primary: {}, cancel: {}))
   // The card alone, measured apart: the corner on screen fills its room, so it can't say the card's size.
@@ -17,10 +18,9 @@ final class CornerCardView: NSView {
     rootView: CornerCard(state: CornerCardState(line: "", mark: .going), primary: {}, cancel: {})
   )
   private let hosted: NSView
-  private let pause: (Duration) async throws -> Void
+  private let hiding: Hold
   private var shown: CornerCardState?
   private var area = CGRect.zero
-  private var hiding: Task<Void, Never>?
 
   /// Whether a card shows.
   var isShown: Bool {
@@ -36,7 +36,7 @@ final class CornerCardView: NSView {
   /// - Parameter pause: Waits out a card's fade before the empty corner hides; the real clock unless given.
   init(pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
     hosted = card.view
-    self.pause = pause
+    hiding = Hold(pause: pause)
     super.init(frame: .zero)
     isHidden = true
     card.sizingOptions = []
@@ -80,15 +80,13 @@ final class CornerCardView: NSView {
     }
     shown = state
     measureCard()
-    hiding?.cancel()
     if state == nil {
-      let pause = pause
-      // Unstructured: hides the empty corner once its card has faded, unless a card shows first, which cancels it.
-      hiding = Task { [weak self] in
-        guard (try? await pause(Self.faded)) != nil else { return }
+      // The empty corner hides once its card has faded, unless a card shows first, which stops it.
+      hiding.start(for: Self.faded) { [weak self] in
         self?.isHidden = true
       }
     } else {
+      hiding.stop()
       isHidden = false
     }
   }

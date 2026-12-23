@@ -89,7 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       checkUpdates: checkUpdates,
       present: { [weak self] in self?.presentMain() },
       window: .main { [weak self] in self?.main },
-      visit: { [weak self] in self?.container?.echo.viewer?.visit }
+      visit: { [weak self] in self?.container?.echo.viewer?.visit },
+      openPalette: { [weak self] in self?.palette?.toggle() }
     )
     self.container = container
     HostService.switchOffWebTrees()
@@ -154,6 +155,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self?.handler?.reopen()
       } bringBack: {
         self?.show($0)
+      } openList: {
+        NSWorkspace.shared.open($0)
       }
     }
     self.guide = guide
@@ -219,7 +222,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     actions.palette = palette.toggle
     actions.paletteApplies = { palette.applies }
     actions.paletteChord = { palette.chord }
-    container.pane.openPalette = palette.toggle
     NSApplication.shared.mainMenu = MainMenu.make(actions)
     #if DEBUG
       NSApplication.shared.mainMenu?.addItem(DebugMenu.make { echo.viewer?.holdLink(for: $0) })

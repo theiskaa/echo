@@ -68,7 +68,7 @@ struct MacDirectoryTests {
   }
 
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
-  func toAsk() {
+  func pairedFirst() {
     let found = [
       FoundMac(name: "work", address: "work.ts.net", online: true),
       FoundMac(name: "studio", address: "studio.ts.net", online: true),
@@ -76,7 +76,7 @@ struct MacDirectoryTests {
     ]
     let paired = [Self.opened("studio", at: "studio.ts.net"), Self.opened("air", at: "air.local")]
     let directory = Self.directory(paired: paired, tailnet: found)
-    #expect(directory.toAsk() == ["studio.ts.net", "air.local", "work.ts.net"])
+    #expect(directory.look() == ["studio.ts.net", "air.local", "work.ts.net"])
   }
 
   @Test("a look asks only so many Macs that aren't paired, however many are left, so none holds a paired one back")
@@ -84,12 +84,12 @@ struct MacDirectoryTests {
     let numbers = 0..<100
     let many = numbers.map { FoundMac(name: "m\($0)", address: "m\($0).ts.net", online: true) }
     var directory = Self.directory(paired: [Self.opened("air", at: "air.local")], tailnet: many)
-    let first = directory.toAsk()
+    let first = directory.look()
     #expect(first.first == "air.local")
     #expect(first.count == MacDirectory.othersAsked + 1)
     directory.onNetwork = [FoundMac(name: "mini", address: "mini.local", online: true)]
-    #expect(directory.toAsk(besides: Set(first), othersLeft: 0).isEmpty)
-    #expect(directory.toAsk(besides: Set(first), othersLeft: 2) == ["m24.ts.net", "m25.ts.net"])
+    #expect(directory.look(besides: Set(first), othersLeft: 0).isEmpty)
+    #expect(directory.look(besides: Set(first), othersLeft: 2) == ["m24.ts.net", "m25.ts.net"])
     #expect(directory.asksPaired("air.local"))
     #expect(!directory.asksPaired("m0.ts.net"))
   }
@@ -99,8 +99,8 @@ struct MacDirectoryTests {
     let listed = [FoundMac(name: "desk", address: "100.64.0.2", online: nil)]
     var directory = Self.directory(paired: [], tailnet: listed)
     directory.onNetwork = [FoundMac(name: "mini", address: "mini.local", online: true)]
-    #expect(directory.toAsk(tailnetHeard: false) == ["mini.local"])
-    #expect(directory.toAsk() == ["mini.local", "100.64.0.2"])
+    #expect(directory.look(tailnetHeard: false) == ["mini.local"])
+    #expect(directory.look() == ["mini.local", "100.64.0.2"])
   }
 
   @Test("a Mac answering under its tailnet name and its local one is listed once, by the tailnet's")
@@ -321,7 +321,7 @@ struct MacDirectoryTests {
   @Test("a paired Mac nothing found is asked at its route")
   func askedAtRoute() throws {
     let directory = Self.directory(paired: [try Self.routed("air", at: "air.local")])
-    #expect(directory.toAsk() == ["air.local", "100.101.102.103"])
+    #expect(directory.look() == ["air.local", "100.101.102.103"])
   }
 
   @Test("a list naming a paired Mac never stands for it: the paired Mac is still asked where opened and at its route")
@@ -330,9 +330,9 @@ struct MacDirectoryTests {
       paired: [try Self.routed("studio", at: "studio.local")],
       tailnet: [FoundMac(name: "studio", address: "studio.ts.net", online: true)]
     )
-    #expect(directory.toAsk() == ["studio.local", "100.101.102.103", "studio.ts.net"])
+    #expect(directory.look() == ["studio.local", "100.101.102.103", "studio.ts.net"])
     #expect(!directory.asksPaired("studio.ts.net"))
-    #expect(directory.toAsk(othersLeft: 0) == ["studio.local", "100.101.102.103"])
+    #expect(directory.look(othersLeft: 0) == ["studio.local", "100.101.102.103"])
   }
 
   @Test("a list's Mac at a paired Mac's own route, or one heard nearby by its name, is the paired Mac's to ask")
@@ -342,7 +342,7 @@ struct MacDirectoryTests {
       tailnet: [FoundMac(name: "studio", address: "100.101.102.103", online: true)],
       network: [FoundMac(name: "studio", address: "studio.local", online: true)]
     )
-    #expect(directory.toAsk(othersLeft: 0) == ["100.101.102.103", "studio.local", "studio.lan"])
+    #expect(directory.look(othersLeft: 0) == ["100.101.102.103", "studio.local", "studio.lan"])
   }
 
   @Test("a paired Mac that answers only at its route is listed there")

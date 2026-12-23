@@ -147,9 +147,9 @@ public struct MacDirectory: Equatable, Sendable {
     }
   }
 
-  /// The addresses to ask whether they are sharing, each once, besides those already asked: the paired Macs first,
-  /// found on this network by name or anywhere at one of their own routes, and always where each was opened and at its
-  /// route, then the other Macs found and not offline, at most `othersLeft` of them, so a large tailnet or a busy
+  /// The address to ask next whether it is sharing, besides those already asked: the paired Macs first, found on this
+  /// network by name or anywhere at one of their own routes, and always where each was opened and at its route, then
+  /// the other Macs found and not offline, while `othersLeft` of them may still be asked, so a large tailnet or a busy
   /// network never holds a paired Mac back or sends this Mac's certificate to everything on it. A name on a tailnet's
   /// list alone never makes a Mac a paired one, so a list can't spend asks that aren't counted. Of the others, those
   /// known to be online come first, the tailnet's then the local network's, and those only kept from a list last, so a
@@ -162,26 +162,6 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - tailnetHeard: Whether the tailnet's list may be asked; when not, its Macs are left out as if none were found.
   ///   - networkHeard: Whether this network's browse may be asked; when not, its Macs, as a network left may have
   ///     given them, are left out as if none were found.
-  /// - Returns: Each address once, in the order to ask them.
-  public func toAsk(
-    besides asked: Set<String> = [],
-    othersLeft: Int = othersAsked,
-    tailnetHeard: Bool = true,
-    networkHeard: Bool = true
-  ) -> [String] {
-    let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
-    let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
-    let othersFresh = others.filter(fresh)
-    return mine.filter(fresh) + othersFresh.prefix(max(othersLeft, 0))
-  }
-
-  /// The address to ask next: the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives.
-  ///
-  /// - Parameters:
-  ///   - asked: Addresses already asked.
-  ///   - othersLeft: How many more Macs that aren't paired may be asked.
-  ///   - tailnetHeard: Whether the tailnet's list may be asked.
-  ///   - networkHeard: Whether this network's browse may be asked.
   /// - Returns: The address, or nil when nothing is left to ask.
   public func nextAddress(
     besides asked: Set<String> = [],

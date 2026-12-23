@@ -95,11 +95,11 @@
           made.zoomsToType = sample.zoomsToType
           let side = PadPlacesState(leftHanded: sample.left)
           places = side
-          made.padPlaces = { side }
-          made.usedPlace = { [weak made] place in
+          made.events.padPlaces = { side }
+          made.events.usedPlace = { [weak made] place in
             let used = places.using(place)
             places = used
-            made?.padPlaces = { used }
+            made?.events.padPlaces = { used }
           }
           if sample.lesson {
             made.input.startLesson()

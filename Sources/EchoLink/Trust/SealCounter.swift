@@ -1,5 +1,3 @@
-import Synchronization
-
 /// The newest serial the list of paired Macs was saved under, kept where no other program can lower it, so an older
 /// signed copy of the list, such as the one from before a Mac was forgotten, can't be put back.
 public struct SealCounter: Sendable {
@@ -12,11 +10,13 @@ public struct SealCounter: Sendable {
     SealCounter(read: read, write: { _ in })
   }
 
-  /// A counter that lives only in memory, for tests and previews; it starts at zero.
+  /// Creates a counter from how it is read and written.
   ///
-  /// - Returns: The counter.
-  public static func unsaved() -> SealCounter {
-    let value = Mutex<UInt64>(0)
-    return SealCounter(read: { value.withLock { $0 } }, write: { new in value.withLock { $0 = new } })
+  /// - Parameters:
+  ///   - read: The newest serial; zero when none was kept yet, nil when the Keychain can't be read now.
+  ///   - write: Keeps a newer serial.
+  package init(read: @escaping @Sendable () -> UInt64?, write: @escaping @Sendable (UInt64) -> Void) {
+    self.read = read
+    self.write = write
   }
 }

@@ -6,6 +6,7 @@ import Testing
 @testable import EchoMac
 
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct CornerCardViewTests {
   @Test("the card fills its bounds exactly after its frame is set to fractional sizes, and takes no click while empty")
   func resizing() throws {
@@ -35,5 +36,26 @@ struct CornerCardViewTests {
     corner.show(CornerCardState(line: "Echo 1.2.0", mark: .offered), primary: {}, cancel: {})
     #expect(!corner.isHidden)
     fade.finish()
+  }
+
+  @Test("a card shown just as the empty corner's fade ran out stays in sight")
+  func shownAsTheFadeRanOut() async {
+    let pauses = HeldPauses()
+    // Each fade whose time passed, told in the turn the corner takes it up again.
+    let faded = Told<Duration>()
+    let corner = CornerCardView { [pauses, faded] time in
+      try await pauses.pause(time)
+      faded.record(time)
+    }
+    defer { pauses.cancelAll() }
+    let card = CornerCardState(line: "Echo 1.2.0", mark: .offered)
+    corner.show(card, primary: {}, cancel: {})
+    corner.show(nil, primary: {}, cancel: {})
+    await pauses.asked(for: CornerCardView.faded)
+    // The fade's time runs out, and a card shows before the wait that ran out takes its turn.
+    pauses.end(CornerCardView.faded)
+    corner.show(card, primary: {}, cancel: {})
+    await faded.until { [faded] in !faded.all.isEmpty }
+    #expect(!corner.isHidden)
   }
 }

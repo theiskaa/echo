@@ -29,7 +29,7 @@ final class SoundGrant: Sendable {
   ///   - hearing: Told when the viewer starts or stops hearing this Mac.
   init(
     leave: Bool?,
-    paired: Bool = true,
+    paired: Bool,
     ask: @escaping @Sendable (Bool) async -> Void = { _ in },
     hearing: @escaping @Sendable (Bool) async -> Void = { _ in }
   ) {
