@@ -9,8 +9,8 @@ extension HostService {
     let posting: @Sendable () async -> Posting
     /// Where one session's dropped files arrive, and go.
     let landing: @Sendable () -> Landing
-    /// Whether the screen is locked: now, then on every change.
-    let locks: @Sendable () -> AsyncStream<Bool>
+    /// How the screen stands: now, then on every change.
+    let locks: @Sendable () -> AsyncStream<ScreenLock>
     /// This Mac's sound; none unless said, as for a test that never hears it.
     var sounding = Sounding.none
 

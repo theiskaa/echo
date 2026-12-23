@@ -105,21 +105,27 @@ extension EchoController {
   }
 
   /// This copy, opened by an update, takes over once the copy it replaces has gone: its switch, its Macs and its visits
-  /// open, with the person's sharing read again as that copy left it.
+  /// open, with the person's sharing and lists read again as that copy left them.
   func takeOver() {
-    preferences.readSharingAgain()
+    preferences.readAgain()
     handingOver = false
     shutForUpdate(false)
     if preferences.shareThisMac {
-      tell { await $0.hold(false) }
+      tell {
+        // Before any Mac is let in, as the copy before may have been given another name for this one.
+        await $0.rename(self.name)
+        await $0.hold(false)
+      }
     } else {
       stopSharing()
     }
     resumeSharing()
   }
 
-  /// An update that closed Echo didn't install: sessions open again, and sharing comes back as the person left it.
+  /// An update that closed Echo didn't install: sessions open again, sharing comes back as the person left it, and the
+  /// lists are read again, as the new copy that went may have changed them.
   func resumeAfterUpdate() {
+    preferences.shared.readListsAgain()
     handingOver = false
     shutForUpdate(false)
     resumeSharing()

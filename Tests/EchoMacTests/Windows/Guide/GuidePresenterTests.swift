@@ -160,6 +160,12 @@ struct GuidePresenterTests {
     #expect(!guide.showsGhost)
   }
 
+  @Test("advice to move Echo to Applications says to quit it first: a copy opened beside a running one gives way to it")
+  func quitsBeforeMoving() {
+    #expect(GuideWords.moveFirst.hasPrefix("Quit Echo"))
+    #expect(SettingsWords.needsApplications.hasPrefix("Quit Echo"))
+  }
+
   @Test("every step reads as one sentence to VoiceOver, with the other way to do it, and the drag step names Echo")
   func spoken() {
     let guide = state(GuideProgress(permission: .accessibility, dropped: true))

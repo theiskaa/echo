@@ -57,6 +57,14 @@ struct ScrollCoastTests {
     #expect(rule.step(at: .seconds(1)) == nil)
   }
 
+  @Test("a lift at a speed without end doesn't coast")
+  func endlessLift() {
+    var rule = ScrollCoast()
+    let coasts = rule.lift(CGPoint(x: 0, y: CGFloat.infinity), at: .zero)
+    #expect(!coasts)
+    #expect(!rule.isCoasting)
+  }
+
   @Test("a new scroll ends the coast first, and nothing coasts after it")
   func newScrollEnds() throws {
     var rule = ScrollCoast()

@@ -1,4 +1,5 @@
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Testing
@@ -36,6 +37,47 @@ extension ViewerSessionTests {
       await session.redraw()
       await reports.until { reports.all.contains(where: Self.shown) }
     }
+  }
+
+  @Test(
+    "the stats' data is what this link brought, over the time since it started",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func dataSinceLink() async throws {
+    let reports = Told<ViewerState>()
+    let clock = ManualClock()
+    let session = try makeSession(clock: clock) { reports.record($0) }
+    session.showStats(true)
+    let draws = Told<Bool>()
+    let sink = PictureSink { _, _, landed in
+      landed(HostTime.now(), true)
+      draws.record(true)
+      return true
+    }
+    await session.show(with: sink)
+    try await withSession(session) { host in
+      host.answer()
+      try await host.startPicture()
+      await reports.until { Self.watched(reports.last)?.roundTrip != nil }
+      // A picture a second, until one has been drawn and timed before the second's stats are worked out.
+      while Self.watched(reports.last)?.stats == nil {
+        let drawn = draws.all.count
+        try await host.video.send(.picture())
+        await draws.until { draws.all.count > drawn }
+        await advance(clock, quarters: 4)
+        await loopsAsleep(on: clock)
+      }
+      // The rate is timed by the Mac's own clock, not the test's: within this suite's minute it is never less.
+      let bytes = FrameRecord(.picture(), received: 0).bytes
+      #expect(try #require(Self.watched(reports.last)?.stats).bytesPerSecond > bytes / 60)
+    }
+  }
+
+  private static func watched(_ state: ViewerState?) -> Watching? {
+    guard case .connected(let watching) = state else {
+      return nil
+    }
+    return watching
   }
 
   // Whether a report says the picture is shown.

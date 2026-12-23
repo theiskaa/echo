@@ -20,6 +20,8 @@ final class PictureView: NSView {
   var onKey: (Key, _ isPaste: Bool) -> Void = { _, _ in }
   /// Receives the code of each key up the view drops as its down never went, as the control shortcut's.
   var onLift: (UInt16) -> Void = { _ in }
+  /// Whether a drag over the picture may be dropped there, by its number: not one a viewer of this Mac holds.
+  var mayTake: (Int) -> Bool = { _ in true }
   /// Told on ⌃⌘K while input is taken, which opens the command palette rather than going to the other Mac.
   var onPalette: () -> Void = {}
   /// Receives where the person pressed the primary button on the picture, as shares of the display, once the press
@@ -370,7 +372,7 @@ final class PictureView: NSView {
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     let point = onPicture(sender.draggingLocation)
-    guard sender.draggingSource == nil, area.contains(point), events.dragging(true) else {
+    guard takes(sender), area.contains(point), events.dragging(true) else {
       return false
     }
     let (x, y) = InputMapping.position(point, in: area)
@@ -378,9 +380,14 @@ final class PictureView: NSView {
     return true
   }
 
-  // A drag Echo itself began, as the drop it posts for a Mac viewing this one, never goes on to a third Mac.
+  // A drag Echo itself began, as the drop it posts for a Mac viewing this one, never goes on to a third Mac, and nor
+  // does one that Mac holds by the pointer.
+  private func takes(_ sender: any NSDraggingInfo) -> Bool {
+    sender.draggingSource == nil && mayTake(sender.draggingSequenceNumber)
+  }
+
   private func dragged(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    guard sender.draggingSource == nil else {
+    guard takes(sender) else {
       return []
     }
     return events.dragging(area.contains(onPicture(sender.draggingLocation))) ? .copy : []

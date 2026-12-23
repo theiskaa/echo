@@ -19,12 +19,6 @@ final class EchoController {
     lifetime.stopsUnderway
   }
 
-  /// Whether Echo's own windows must drop posted input: while sharing, and until every session of a service switched
-  /// off has withdrawn its input.
-  var guarding: Bool {
-    Self.guarding(sharing: sharing, stopsUnderway: stopsUnderway)
-  }
-
   /// The session this Mac shares, and the Mac asking for one, as the service last said.
   private(set) var host = HostState()
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.
@@ -265,9 +259,12 @@ final class EchoController {
       failure = nil
       forgetOpened(id)
     case .keepLook(let look, let id):
+      // As an update hands over two copies run, each with its window up, and the other may have changed the lists.
+      preferences.shared.readListsAgain()
       preferences.looks.keep(look, for: id)
     case .keepThisMacLook(let look):
       let was = name
+      preferences.shared.readListsAgain()
       preferences.looks.thisDevice = look
       if name != was {
         // The name read as the call is made, so of two quick renames the last always wins.

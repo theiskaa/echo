@@ -53,6 +53,7 @@ extension ViewerSession {
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
     let standbysWanted = Newest<Void>()
     measure.begin()
+    stats.begin(at: HostTime.now(), arrived: bytesArrived.load(ordering: .relaxed))
     // The run's last moments are logged however the lanes end.
     defer {
       if let line = measure.last(at: HostTime.now()) {

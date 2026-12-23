@@ -21,6 +21,7 @@ extension ViewerSession {
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
       framesArrived.add(1, ordering: .relaxed)
       let record = FrameRecord(frame, received: received)
+      bytesArrived.add(record.bytes, ordering: .relaxed)
       measure.arrived(record)
       if frame.flags.contains(.keyFrame) {
         skipping = false
@@ -191,7 +192,7 @@ extension ViewerSession {
   // overlay is on. While sound plays its counts are logged every few ticks, so a run that never stops cleanly still
   // leaves them. Whether the screen should stay awake is judged on the same tick, and published when it flips.
   func publishStats() {
-    let summary = stats.summary(at: HostTime.now())
+    let summary = stats.summary(at: HostTime.now(), arrived: bytesArrived.load(ordering: .relaxed))
     if let summary, summary.framesPerSecond > 0 {
       Log.picture.notice("Shown: \(summary.logLine, privacy: .public)")
     }

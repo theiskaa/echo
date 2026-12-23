@@ -60,6 +60,28 @@ extension HostServiceTests {
     #expect(states.all.allSatisfy { $0.viewer != nil || !$0.controlBlocked })
   }
 
+  @Test("the state says how this Mac's screen stands with the Mac that came in, and until its session ends")
+  func screenStands() async throws {
+    let told: [ScreenLock] = [.away, .unlocked, .locked]
+    let asked = Mutex(0)
+    // The next is asked for only once the one before it has been taken in.
+    let locks = AsyncStream<ScreenLock> {
+      asked.withLock {
+        $0 += 1
+        return $0 > told.count ? nil : told[$0 - 1]
+      }
+    }
+    let (service, store, _, states) = try make(locks: locks)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await visiting(service) { _ in
+      await eventually { asked.withLock { $0 } > told.count }
+      let visited = states.all.drop { $0.viewer == nil }
+      #expect(visited.map(\.lock) == told)
+      await service.endSession()
+      #expect(states.last?.lock == .unlocked)
+    }
+  }
+
   @Test("this Mac's routes go to every viewer once a session, each from an ask made after it was let in")
   func routes() async throws {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))

@@ -50,8 +50,11 @@ final class PaneInput {
     }
   }
   private let catchesKeys: () -> Bool
-  private let heldFlags: () -> NSEvent.ModifierFlags
+  private let heldFlags: (CGEventSourceStateID) -> NSEvent.ModifierFlags
 
+  /// Follows this Mac's own person at the window: while a viewer controls this Mac, input goes to the other Mac only
+  /// from them (``ThirdMacRule``).
+  let person: PersonWatch
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
   /// Told as a key that is the person typing goes to the other Mac, held or repeated: a character, or a key that moves
@@ -90,8 +93,10 @@ final class PaneInput {
   ///   - controlChanged: Called as control starts or stops reaching the other Mac.
   ///   - clock: What held keys' repeats are timed on.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on.
-  ///   - heldFlags: The modifier flags held on this Mac now, with their device-dependent bits: ``heldHere()`` in the
-  ///     app; a test gives its own, so the keyboard of the Mac it runs on never reaches it.
+  ///   - heldFlags: The modifier flags held on this Mac now, with their device-dependent bits, by its own keyboard
+  ///     alone or by anything that posts keys here too: ``heldHere(by:)`` in the app; a test gives its own, so the
+  ///     keyboard of the Mac it runs on never reaches it.
+  ///   - holdsButton: Whether this Mac's own mouse holds its button down, as what Echo posts for a viewer never does.
   init(
     picture: PictureView,
     preferences: Preferences,
@@ -100,7 +105,8 @@ final class PaneInput {
     controlChanged: @escaping () -> Void,
     clock: any Clock<Duration> = ContinuousClock(),
     catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() },
-    heldFlags: @escaping () -> NSEvent.ModifierFlags
+    heldFlags: @escaping (CGEventSourceStateID) -> NSEvent.ModifierFlags,
+    holdsButton: @escaping () -> Bool = { CGEventSource.buttonState(.hidSystemState, button: .left) }
   ) {
     self.catchesKeys = catchesKeys
     self.heldFlags = heldFlags
@@ -110,6 +116,7 @@ final class PaneInput {
     self.onToggle = onToggle
     self.controlChanged = controlChanged
     repeater = KeyRepeater(clock: clock)
+    person = PersonWatch(window: window, elapsed: clock.elapsed(), holdsButton: holdsButton)
     repeater.send = { [weak self] in
       self?.repeated($0)
     }
@@ -119,13 +126,23 @@ final class PaneInput {
     picture.onLift = { [weak self] in
       self?.repeater.lifted($0)
     }
+    picture.mayTake = { [person] in
+      person.mayTake(drag: $0)
+    }
+    person.isAway = { [weak self] in
+      self?.away.isAway == true
+    }
+    person.changed = { [weak self] in
+      self?.route()
+    }
   }
 
-  /// The modifier flags held on this Mac's keyboard now, with their device-dependent bits.
+  /// The modifier flags held on this Mac now, with their device-dependent bits.
   ///
+  /// - Parameter source: By what: this Mac's own keyboard, or anything that posts keys here too.
   /// - Returns: The flags.
-  static func heldHere() -> NSEvent.ModifierFlags {
-    NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.combinedSessionState).rawValue))
+  static func heldHere(by source: CGEventSourceStateID) -> NSEvent.ModifierFlags {
+    NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(source).rawValue))
   }
 
   /// Whether a held key repeats now, on the clock its repeats are timed on.
@@ -271,6 +288,7 @@ final class PaneInput {
   /// Routes input again, as the window became key or stopped being key, or another Space came on screen. Without a
   /// visit nothing goes and nothing is caught.
   func route() {
+    person.keysMoved()
     let wanted = InputRoute.isControlling(focus, chrome, covered: covered || held)
     defer { catchKeys() }
     guard wanted != controlling else {
@@ -291,7 +309,8 @@ final class PaneInput {
       // The control shortcut taking control, its key still down, keeps its own modifiers here, so the way in sends
       // nothing of it, until a key they modify goes.
       let own = keys.holdsShortcut || picture.holdsShortcut ? preferences.controlShortcut.modifiers : []
-      let held = InputMapping.held(heldFlags())
+      // A viewer controlling this Mac holds modifiers here too, which are none of this Mac's own person's.
+      let held = InputMapping.held(heldFlags(person.rule.isViewed ? .hidSystemState : .combinedSessionState))
       let kept = held.filter { key in
         let modifier = InputMapping.modifiers(of: [key.code])
         return !modifier.isDisjoint(with: own)
@@ -335,7 +354,8 @@ final class PaneInput {
     return WindowFocus(
       isKey: window?.isKeyWindow == true,
       isOnActiveSpace: window?.isOnActiveSpace == true,
-      isAway: away.isAway
+      isAway: away.isAway,
+      rule: person.rule
     )
   }
 

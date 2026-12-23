@@ -24,6 +24,7 @@ extension NSEvent {
     flags: ModifierFlags = [],
     plain: String? = nil,
     isARepeat: Bool = false,
+    window: Int = .zero,
     sourceLocation: SourceLocation = #_sourceLocation
   ) throws -> NSEvent {
     try #require(
@@ -32,7 +33,7 @@ extension NSEvent {
         location: .zero,
         modifierFlags: flags,
         timestamp: .zero,
-        windowNumber: .zero,
+        windowNumber: window,
         context: nil,
         characters: key,
         charactersIgnoringModifiers: plain ?? key,

@@ -45,7 +45,7 @@ enum HandoffLaunch {
     ready: ((NSRunningApplication) async -> Bool)? = nil,
     pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) async throws(UpdateFailure) {
-    let arguments = transaction.map { [Configuration.updateArgument, $0.id.uuidString] } ?? []
+    let arguments = transaction.map { [Configuration.updateArgument, $0.id.uuidString] } ?? Reopen.inThisPlace
     var opened: NSRunningApplication?
     var failure = UpdateFailure.launch
     let opening: @Sendable () async throws(UpdateFailure) -> NSRunningApplication = { () throws(UpdateFailure) in

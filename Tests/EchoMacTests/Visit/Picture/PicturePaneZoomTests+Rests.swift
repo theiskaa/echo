@@ -480,7 +480,7 @@ extension PicturePaneZoomTests {
     // The pointer rests at the edge of what shows, so the picture glides.
     let shown = pane.picture.visibleRect
     let edge = pane.picture.convert(CGPoint(x: shown.maxX - 1, y: shown.midY), to: nil)
-    let move = try mouse(.mouseMoved, at: edge, in: window)
+    let move = try NSEvent.mouse(.mouseMoved, at: edge, in: window)
     pane.picture.mouseMoved(with: move)
     #expect(pane.zooms.glides == display.id)
     // The other display shows, which stops the glide on the first.

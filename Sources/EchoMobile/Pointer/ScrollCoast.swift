@@ -41,7 +41,8 @@ nonisolated struct ScrollCoast: Equatable {
     lifted != nil
   }
 
-  /// The fingers lifted at the end of a scroll: it coasts from their speed, if they were fast enough.
+  /// The fingers lifted at the end of a scroll: it coasts from their speed, if they were fast enough. A speed without
+  /// end coasts nowhere, as no scroll could carry its first step.
   ///
   /// - Parameters:
   ///   - velocity: Their speed, in points a second, in the scroll's direction.
@@ -49,7 +50,8 @@ nonisolated struct ScrollCoast: Equatable {
   /// - Returns: Whether it coasts.
   mutating func lift(_ velocity: CGPoint, at now: Duration) -> Bool {
     stop()
-    guard Self.speed(velocity) >= Self.slowest else {
+    let speed = Self.speed(velocity)
+    guard speed.isFinite, speed >= Self.slowest else {
       return false
     }
     self.velocity = velocity

@@ -39,6 +39,22 @@ struct HandoffLaunchTests {
     }
   }
 
+  @Test("the previous Echo put back is opened in this copy's place, so it starts rather than give way to it")
+  func opensInPlace() async throws {
+    let signer = try UpdateSource.fixture()
+      .signer
+    try await InstallFixture.withInstall { staged in
+      try await HandoffLaunch.open(staged.installed, signer: signer) { _, arguments in
+        #expect(arguments == [Configuration.reopenArgument, String(getpid())])
+        return .current
+      } ready: { _ in
+        true
+      } pause: { duration in
+        try await ManualClock.never(duration)
+      }
+    }
+  }
+
   @Test("a copy that opens but never says it is ready is withdrawn and the previous Echo put back")
   func neverReady() async throws {
     let signer = try UpdateSource.fixture()

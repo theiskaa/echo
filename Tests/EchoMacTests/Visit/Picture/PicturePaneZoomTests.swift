@@ -56,7 +56,7 @@ final class PicturePaneZoomTests {
       clock: clock,
       reduceMotion: { reduceMotion },
       catchesKeys: { false },
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     pane.picture.setScale = scale

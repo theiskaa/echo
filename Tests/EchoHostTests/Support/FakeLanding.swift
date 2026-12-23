@@ -23,6 +23,8 @@ final class FakeLanding: Sendable {
   let keeping = Mutex<@Sendable () -> Void>({})
   /// The names of items that can't be moved to be kept, which stay where they arrived.
   let stays = Mutex<Set<String>>([])
+  /// The names of items that can't be saved into the folder under a drop, which stay where they were kept.
+  let saveStays = Mutex<Set<String>>([])
   /// The names of items sent to be kept that can't be saved, which stay where they were kept.
   let sentStays = Mutex<Set<String>>([])
   /// The names of items sent to be kept that are saved where it can't be told for sure, as in a folder renamed
@@ -44,7 +46,7 @@ final class FakeLanding: Sendable {
       spot: { _ in self.under.withLock { $0 } },
       save: { items, folder in
         self.saved.withLock { $0.append((items, folder)) }
-        return items.first?.lastPathComponent
+        return Self.moved(items, to: folder, but: self.saveStays.withLock { $0 })
       },
       saveSent: { items in
         self.sentSaved.withLock { $0.append(items) }

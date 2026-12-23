@@ -136,6 +136,18 @@ struct ArrivalsTests {
     #expect(landing.saved.withLock { $0.map(\.folder) } == [folder])
   }
 
+  @Test("a save that fails part-way names a file that is shown, never one already saved")
+  func savedPartWay() async throws {
+    landing.under.withLock { $0 = DropSpot(window: 3, folder: URL(filePath: "/Users/x/Desktop")) }
+    landing.saveStays.withLock { $0 = ["b.txt"] }
+    let tree = FileTree([
+      "/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false), "/d/b.txt": .file(Data("b".utf8), runs: false),
+    ])
+    let end = try await drop(["/d/a.txt", "/d/b.txt"], from: tree.source)
+    #expect(end == .landed(FileLanding(outcome: .shown, name: "b.txt")))
+    #expect(landing.revealed.withLock { $0 } == [[URL(filePath: "/kept/b.txt")]])
+  }
+
   @Test("a drop not taken anywhere else is shown in Finder where it is kept, and never put in Downloads")
   func shown() async throws {
     let end = try await drop()

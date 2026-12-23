@@ -357,12 +357,13 @@ struct Arrivals {
     let sent = landing.saveSent(items)
     guard sent.isWhole else {
       await landing.folder.reveal(sent.left)
-      return (.shown, first)
+      return (.shown, sent.left.first?.lastPathComponent ?? first)
     }
     return (.saved, sent.moved.first?.lastPathComponent ?? first)
   }
 
-  // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived.
+  // Dropped where the viewer let go, else saved into the folder there, else shown where it arrived. Of a save that
+  // failed part-way only what is left is shown, and one of those is named.
   private func place(_ items: [URL], _ first: String, spot: DropSpot?, point: CGPoint?) async -> (FileOutcome, String) {
     await gate.released()
     let controlling = gate.allows(.placing)
@@ -381,10 +382,15 @@ struct Arrivals {
       }
       placement = Placement.instead(of: spot)
     }
-    if case .save(let folder) = placement, let saved = landing.save(items, folder) {
-      return (.saved, saved)
+    var left = items
+    if case .save(let folder) = placement {
+      let saved = landing.save(items, folder)
+      guard !saved.isWhole else {
+        return (.saved, saved.moved.first?.lastPathComponent ?? first)
+      }
+      left = saved.left
     }
-    await landing.folder.reveal(items)
-    return (.shown, first)
+    await landing.folder.reveal(left)
+    return (.shown, left.first?.lastPathComponent ?? first)
   }
 }

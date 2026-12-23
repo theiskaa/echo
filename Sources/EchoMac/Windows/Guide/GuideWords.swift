@@ -89,12 +89,12 @@ enum GuideWords {
   static let allSet = String(localized: "All set.", comment: "Permission guide: every permission is on")
   static let close = String(localized: "Close", comment: "Permission guide: closes it")
   static let moveFirst = String(
-    localized: "Move Echo to Applications first",
+    localized: "Quit Echo and move it to Applications",
     comment: "Permission guide: the title while Echo runs from where macOS moves a downloaded app"
   )
   static let thenOpen = String(
     localized: "Then open it from there.",
-    comment: "Permission guide: under Move Echo to Applications first"
+    comment: "Permission guide: under Quit Echo and move it to Applications"
   )
 
   static func step(_ number: Int, _ state: String, _ text: String) -> String {

@@ -39,6 +39,8 @@ final class PicturePane: NSView {
   var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
   /// Opens the command palette, as ⌃⌘K does while input goes to the other Mac, by the tap or the picture.
   var openPalette: () -> Void = {}
+  /// This Mac's name, as other Macs see it, for the words over a picture covered from a viewer.
+  var thisMac: () -> String = { "" }
   /// What the pane's waits are timed on.
   let clock: any Clock<Duration>
   /// Whether the person asked for less motion, so the picture moves at once.
@@ -57,8 +59,14 @@ final class PicturePane: NSView {
   var scale: ViewerScale {
     zooms.zoom.scale
   }
-  // What was drawn last, so an update that changes nothing draws nothing.
-  private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
+  /// Whether macOS draws the window itself now: in the Dock while it is minimised, and on its way there and back.
+  var isDrawnByMacOS = false {
+    didSet {
+      coverFromViewer()
+    }
+  }
+  /// What was drawn last, so an update that changes nothing draws nothing.
+  private(set) var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
   /// How far the stats stand lower than their own place, clear of the map.
   private(set) var statsDrop: CGFloat = .zero
   // The control note, which holds a moment and fades: the pane then draws again without it.
@@ -166,8 +174,8 @@ final class PicturePane: NSView {
   ///   - reduceMotion: Whether the person asked for less motion; the system's setting unless a test says otherwise.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on,
   ///     unless a test says otherwise.
-  ///   - heldFlags: The modifier flags held on this Mac now: ``PaneInput/heldHere()`` in the app, a test's own in a
-  ///     test.
+  ///   - heldFlags: The modifier flags held on this Mac now, by its own keyboard or by anything that posts keys here
+  ///     too: ``PaneInput/heldHere(by:)`` in the app, a test's own in a test.
   init(
     preferences: Preferences,
     leftOut: HiddenWindows,
@@ -177,7 +185,7 @@ final class PicturePane: NSView {
     clock: any Clock<Duration> = ContinuousClock(),
     reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
     catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() },
-    heldFlags: @escaping () -> NSEvent.ModifierFlags
+    heldFlags: @escaping (CGEventSourceStateID) -> NSEvent.ModifierFlags
   ) {
     self.leftOut = LeftOutWindow(leftOut)
     self.events = events
@@ -244,6 +252,9 @@ final class PicturePane: NSView {
     }
     input.palette = { [weak self] in
       self?.openPalette()
+    }
+    input.person.moved = { [weak self] in
+      self?.coverFromViewer()
     }
     followTyping()
     followZoom()
@@ -351,6 +362,20 @@ final class PicturePane: NSView {
     if let chrome {
       input.route(chrome, covered: covered)
     }
+  }
+
+  // Covers the picture from a viewer controlling this Mac, or shows it again, as the rule has it (``ThirdMacRule``):
+  // off the screen before this returns, so whatever macOS draws of the window next is without it.
+  private func coverFromViewer() {
+    let covered = !input.person.rule.mayShow(drawnBySystem: isDrawnByMacOS)
+    guard covered || placing.isCovered else {
+      return
+    }
+    placing.isCovered = covered
+    if let chrome {
+      apply(chrome)
+    }
+    CATransaction.flush()
   }
 
   /// Whether the stage takes the screen, where the picture stands on black with square corners, at Fit and at 100%.
@@ -543,6 +568,11 @@ final class PicturePane: NSView {
     tellFocus()
     comeBackToFit()
     fenceMayHaveOpened()
+    var chrome = chrome
+    // Said to whoever finds the picture gone, not to the person who sent the window into the Dock.
+    if placing.isCovered, !input.person.rule.hasPerson, chrome.hasPicture {
+      chrome.note = GuardNoteWords.hidden(thisMac())
+    }
     if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner, drawn.drop == statsDrop {
       return
     }

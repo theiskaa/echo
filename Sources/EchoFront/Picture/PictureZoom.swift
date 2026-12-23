@@ -83,7 +83,7 @@ package enum PictureZoom: Equatable {
   ///
   /// - Parameters:
   ///   - value: Where it was let go.
-  ///   - speed: Its speed in log zoom a second, as a pinch's velocity over its scale; zero for none.
+  ///   - speed: Its speed in log zoom a second, as ``shownSpeed(_:shown:fit:)`` gives a pinch's; zero for none.
   ///   - fit: The room's Fit, as a size.
   /// - Returns: The zoom it comes to rest at.
   package static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> PictureZoom {
@@ -96,7 +96,9 @@ package enum PictureZoom: Equatable {
 
   /// How fast a pinch's zoom shows moving as the fingers move it at `speed`, showing `shown`: as fast between Fit and
   /// the most; past either end slower, as its give takes less of each step the farther past it is
-  /// (``shown(_:fit:gives:)``), so a zoom let go there starts back at the speed it showed.
+  /// (``shown(_:fit:gives:)``), so a zoom let go there starts back at the speed it showed. A speed that is not finite
+  /// is none: carried on by one, a zoom could rest at no size, which can be neither laid out nor asked of the other
+  /// Mac.
   ///
   /// - Parameters:
   ///   - speed: How fast the fingers move the zoom, in log zoom a second.
@@ -104,6 +106,9 @@ package enum PictureZoom: Equatable {
   ///   - fit: The room's Fit, as a size.
   /// - Returns: How fast the zoom shown moves, in log zoom a second.
   package static func shownSpeed(_ speed: CGFloat, shown: CGFloat, fit: CGFloat) -> CGFloat {
+    guard speed.isFinite else {
+      return .zero
+    }
     let limit = min(max(shown, fit), top(fit: fit))
     guard shown != limit, shown > 0, limit > 0 else {
       return speed

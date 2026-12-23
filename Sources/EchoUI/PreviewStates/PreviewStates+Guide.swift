@@ -118,7 +118,7 @@
     /// Echo run from outside Applications.
     static let guideMoveFirst = GuideState(
       label: nil,
-      title: "Move Echo to Applications first",
+      title: "Quit Echo and move it to Applications",
       line: "Then open it from there.",
       steps: [],
       status: .waiting("Waiting for you…"),
