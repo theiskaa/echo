@@ -48,10 +48,10 @@ struct ControlShortcutMacTests {
     #expect(defaults.ownKeys.contains(MenuKeys.zoomInTyped))
   }
 
-  @Test("⌘ on the keys of N and O can't be the control shortcut, whatever a layout types there, and one kept is ⌘Esc")
+  @Test("⌘ on the keys of N, O and R can't be the control shortcut whatever a layout types there, and one kept is ⌘Esc")
   @MainActor
   func menuKeysByPlace() {
-    for (code, letter) in [(KeyCode.n, "т"), (KeyCode.o, "щ")] {
+    for (code, letter) in [(KeyCode.n, "т"), (KeyCode.o, "щ"), (KeyCode.r, "к")] {
       let typed = shortcut(code, letter, .command)
       #expect(typed.refusal(kept: [], ownKeys: MenuKeys.macChords, ownChords: MenuKeys.byPlace) == .echoUses)
       let store = PreferenceStore.inMemory()

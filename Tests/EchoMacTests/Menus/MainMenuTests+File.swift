@@ -63,12 +63,37 @@ extension MainMenuTests {
     main.echo.viewer?.visit.disconnect()
   }
 
-  // The main window's controller with Studio paired, whose page it shows.
-  private func home() async throws -> MainController {
+  @Test("⌘R looks for the Macs once, and Look Again in View is greyed while a look runs or a picture is in front")
+  func looksAgain() async throws {
+    // With no Mac paired, a look here asks nothing of the network.
+    let main = try await home(paired: [])
+    let menu = MainMenu.make(bound(main))
+    let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
+    let look = try #require(view.items.first { $0.title == MacWords.lookAgain })
+    #expect(applies(look))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.command("r", shift: false, code: KeyCode.r)))
+    #expect(main.echo.isLooking)
+    #expect(!applies(look))
+    await main.echo.search.lookEnds()
+    #expect(applies(look))
+    main.echo.viewer?.visit.shown = .office()
+    #expect(!applies(look))
+  }
+
+  private static let studio = PairedMac(
+    name: "Studio",
+    address: "Studio.local",
+    key: .sample("Studio"),
+    mayConnectHere: false
+  )
+
+  // The main window's controller with Studio paired, whose page it shows, or with `paired`.
+  private func home(paired: [PairedMac] = [Self.studio]) async throws -> MainController {
     let identity = Identity.sample("Home")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
-    try await store.remember(studio)
+    for mac in paired {
+      try await store.remember(mac)
+    }
     let main = MainController.bare(
       Preferences(PreferenceStore.inMemory()),
       thisMac: .success(ThisMac(name: "Home", identity: identity, store: store))

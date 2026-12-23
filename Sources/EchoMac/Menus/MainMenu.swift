@@ -4,9 +4,9 @@ import EchoUI
 
 /// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, File with Pair… and
 /// Open, Edit, the command palette, a visit's control, stats, sound and scale, or Settings' sections while it is key,
-/// the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and Window with the main window in
-/// it. Each of Echo's own items says whether it applies and is on as its menu opens. While controlling, the picture
-/// takes every shortcut but the control shortcut before the menus see it, ⌘N and ⌃⌘S too.
+/// Look Again, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and Window with the main
+/// window in it. Each of Echo's own items says whether it applies and is on as its menu opens. While controlling, the
+/// picture takes every shortcut but the control shortcut before the menus see it, ⌘N and ⌃⌘S too.
 enum MainMenu {
   /// Builds the menus, and makes Window the menu AppKit lists the windows in.
   ///
@@ -232,8 +232,16 @@ enum MainMenu {
     view.addItem(twin)
   }
 
-  // The window's own items in View: the sidebar and full screen.
+  // The window's own items in View: Look Again, the sidebar and full screen.
   private static func fillWindowView(_ view: NSMenu, _ actions: MainMenuActions) {
+    view.addItem(
+      MenuAction.item(
+        MacWords.lookAgain,
+        chord: MenuKeys.lookAgain,
+        look: { MenuAction.Look(enabled: actions.lookAgainApplies()) },
+        action: actions.lookAgain
+      )
+    )
     // For the main window or Settings while it is key: Hide while the sidebar shows, beside the card or over it.
     view.addItem(
       MenuAction.item(

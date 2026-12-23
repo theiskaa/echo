@@ -55,7 +55,9 @@ extension MainMenuActions {
           main.send(open)
         }
       },
-      openApplies: { mainIsKey() && main.state.open != nil }
+      openApplies: { mainIsKey() && main.state.open != nil },
+      lookAgain: { main.send(.lookAgain) },
+      lookAgainApplies: { mainIsKey() && !main.onStage && echo.canLook && !echo.isLooking }
     )
   }
 }

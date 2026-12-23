@@ -51,4 +51,8 @@ struct MainMenuActions {
   var open: () -> Void = {}
   /// Whether Open applies now: while the main window is key and its Mac can be opened.
   var openApplies: () -> Bool = { false }
+  /// Looks for the other Macs once more.
+  var lookAgain: () -> Void = {}
+  /// Whether Look Again applies now: while the main window is key with no picture on it, and no look is under way.
+  var lookAgainApplies: () -> Bool = { false }
 }
