@@ -9,6 +9,8 @@ struct Sidebar: View {
   let state: SidebarState
   let send: (MainWindowEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // Forget… once chosen in a row's menu, while its question is up.
+  @State private var forgetting: MacForgetState?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -51,6 +53,10 @@ struct Sidebar: View {
     .padding(.top, state.topBand)
     .frame(width: MainLayout.sidebarWidth)
     .frame(maxHeight: .infinity, alignment: .top)
+    .forgetQuestion($forgetting) { sendMain(.forget($0)) }
+    // ⌘N chooses Pair… with the question still up, which then goes rather than stand over that page. The Mac chosen
+    // answering at another address changes the choice too, and leaves the question up.
+    .onChange(of: state.selected == .add) { forgetting = nil }
   }
 
   // What comes, goes or grows takes what stands under it along on this, as in the panel; a choice shows at once, and
@@ -86,7 +92,6 @@ struct Sidebar: View {
       PairRow(title: state.pair, isSelected: state.selected == .add) {
         sendMain(.select(.add))
       }
-      .disabled(!state.canPair)
       .id(SidebarItem.add)
       if !state.nearby.isEmpty {
         heading(state.nearbyHeading)
@@ -96,9 +101,10 @@ struct Sidebar: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, MainLayout.sidebarInset)
+    // Not on the Macs themselves: one that answers at another address would fade out and in where it stands.
     .animation(rowsMove, value: state.isLooking)
-    .animation(rowsMove, value: state.macs)
-    .animation(rowsMove, value: state.nearby)
+    .animation(rowsMove, value: state.macs.count)
+    .animation(rowsMove, value: state.nearby.count)
   }
 
   private func row(_ mac: PanelMac, pair: String? = nil) -> some View {
@@ -112,6 +118,7 @@ struct Sidebar: View {
       opensOnReturn: state.returnOpens == mac.id,
       forget: state.forgets[mac.id],
       press: { send(.press(row: mac.id)) },
+      ask: { forgetting = $0 },
       send: sendMain
     )
     .id(SidebarItem.mac(mac.id))

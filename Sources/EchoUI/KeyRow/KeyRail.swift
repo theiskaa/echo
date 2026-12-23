@@ -18,8 +18,9 @@ struct KeyRail: View {
   let side: StageStand.Side
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
-  /// How far down the rails' room the files card's place at the picture's foot begins, which the tip ends over.
-  let filesTop: CGFloat
+  /// How far down the rails' room the files card's place at the picture's foot begins, which the tip ends over; nil
+  /// while that place is at the picture's top.
+  let filesTop: CGFloat?
   /// Whether a finger holds the arrows' joystick, on the tools' rail.
   let arrowsHeld: Bool
   let send: (KeyRowEvent) -> Void
@@ -46,6 +47,7 @@ struct KeyRail: View {
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
+    .animation(Motion.strong(Motion.crossFade), value: filesTop)
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
   }
 
@@ -135,7 +137,7 @@ struct KeyRail: View {
           Spacer(minLength: .zero)
             .frame(maxHeight: RailLayout.tipRaise(card: foot, files: filesTop))
         }
-        .frame(width: panelWidth / 2, height: foot, alignment: .bottom)
+        .frame(width: RailLayout.tipWidth(panel: panelWidth, key: scaled), height: foot, alignment: .bottom)
         .transition(AnyTransition(OpacityTransition()))
       }
     }

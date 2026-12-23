@@ -370,6 +370,7 @@ struct MainControllerIntroductionTests {
         preferences: preferences,
         actions: actions,
         showDisplay: { _ in },
+        covered: { false },
         host: { window },
         holdInput: { _ in }
       )

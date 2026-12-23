@@ -157,7 +157,7 @@ extension PictureView {
   /// Whether `event` is ⌘Z, ⇧⌘Z or ⌘X typed at a picture that is only watched, which asks Control to bounce as any key
   /// typed at it does: the Edit menu, asked next, would take it and do nothing.
   func editsWatched(_ event: NSEvent) -> Bool {
-    guard hostWindow()?.firstResponder === self, let key = event.charactersIgnoringModifiers?.first,
+    guard hostWindow()?.firstResponder === self, let key = event.characters(byApplyingModifiers: .command)?.first,
       [MenuKeys.undo, MenuKeys.redo, MenuKeys.cut].contains(MenuChord(key, Modifiers(event.modifierFlags)))
     else {
       return false

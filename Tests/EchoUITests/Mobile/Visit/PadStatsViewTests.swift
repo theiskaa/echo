@@ -53,6 +53,15 @@
       #expect(Self.size(stats, in: CGSize(width: 343, height: grid - 1)).height == numbers)
     }
 
+    @Test("on the lowest pad that holds them the stats' numbers end clear of the mark in its corner")
+    func clearOfTheMark() {
+      let least = CGRect(x: 0, y: 0, width: 377, height: PadStatsLayout.leastPad(brief: true))
+      let room = CGSize(width: least.width - CornerCardLayout.padInset * 2, height: least.height)
+      let numbers = Self.size(PreviewStates.padStats, brief: true, in: room)
+      let mark = PadPlaces(pad: least, leftHanded: false).cornerMark
+      #expect(CornerCardLayout.padInset + numbers.height <= mark.minY)
+    }
+
     @Test("the card's text grows no larger than its three numbers have room for side by side")
     func largestText() {
       let tall = CGSize(width: 343, height: 1000)

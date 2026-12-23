@@ -228,6 +228,10 @@ final class StageInput {
   var controlReturns: Bool {
     chrome?.controlReturns == true
   }
+  /// Whether every key is the Mac's, over a paused picture too (``InputRoute/keysAreTheirs(_:covered:)``).
+  var keysAreTheirs: Bool {
+    InputRoute.keysAreTheirs(chrome, covered: covered)
+  }
   /// The visit's chrome as it last settled the picture's room (``SettledChrome``), kept through a reconnect and
   /// dropped as the visit ends.
   private(set) var settled: ViewerChromeState?
@@ -400,7 +404,11 @@ final class StageInput {
       events.watchingPaste()
       return true
     }
-    return outcome == .passOn
+    guard outcome == .passOn else {
+      return false
+    }
+    // Over a paused picture a key with ⌘ goes nowhere: passed on, ⌘[ would leave the Mac's page.
+    return controlling || !keysAreTheirs || !ModifierKeys.modifiers(press.flags).contains(.command)
   }
 
   /// A key came up on a view taking the keys, or its press was cancelled.

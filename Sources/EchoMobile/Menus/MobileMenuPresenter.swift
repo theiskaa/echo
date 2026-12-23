@@ -13,6 +13,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
+  ///   - addsMac: Whether the sheet for adding a Mac can go up: neither it nor a picker is up.
   ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
   ///   - introducing: Whether the introduction is over the window.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
@@ -27,11 +28,11 @@ nonisolated enum MobileMenuPresenter {
     between: Bool,
     pointing: TouchMode?,
     covered: Bool = false,
+    addsMac: Bool = false,
     keysDown: Set<UInt16> = [],
     introducing: Bool = false
   ) -> MobileMenuState {
-    // The keys go to the Mac only while it is controlled with nothing over its picture.
-    let quiet = (viewer?.controlling == true && !covered) || keys.recording
+    let quiet = InputRoute.keysAreTheirs(visit?.chrome, covered: covered) || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
     let pictureOn = viewer?.connected == true && !keys.recording
     var state = MobileMenuState(
@@ -40,6 +41,7 @@ nonisolated enum MobileMenuPresenter {
       shortcut: keys.keyboard.shortcut,
       toggles: toggles,
       settingsOn: !keys.recording,
+      addsMac: addsMac && !keys.recording && keys.shortcut == nil,
       statsOn: pictureOn,
       scaleOn: pictureOn,
       showsKeys: !quiet

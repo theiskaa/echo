@@ -2,6 +2,8 @@ import Foundation
 
 /// The main menu's words.
 enum MainMenuWords {
+  static let file = String(localized: "File", comment: "Main menu")
+  static let close = String(localized: "Close", comment: "Main menu: File")
   static let edit = String(localized: "Edit", comment: "Main menu")
   static let undo = String(localized: "Undo", comment: "Main menu: Edit")
   static let redo = String(localized: "Redo", comment: "Main menu: Edit")
@@ -15,12 +17,7 @@ enum MainMenuWords {
   static let showAll = String(localized: "Show All", comment: "Main menu: Echo")
   static let window = String(localized: "Window", comment: "Main menu")
   static let minimize = String(localized: "Minimize", comment: "Main menu: Window")
-  static let close = String(localized: "Close", comment: "Main menu: Window")
   static let zoom = String(localized: "Zoom", comment: "Main menu: Window")
   static let bringAllToFront = String(localized: "Bring All to Front", comment: "Main menu: Window")
   static let enterFullScreen = String(localized: "Enter Full Screen", comment: "Main menu: View, ⌃⌘F")
-  static let palette = String(
-    localized: "Command Palette…",
-    comment: "Main menu: View, opens the command palette over the main window, ⌘K"
-  )
 }

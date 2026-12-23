@@ -250,6 +250,7 @@ final class PaneInput {
     input = nil
     picture.input = nil
     picture.controlChosen = false
+    picture.keysAreTheirs = false
     if wasControlling {
       controlChanged()
       routed()
@@ -265,6 +266,7 @@ final class PaneInput {
     self.chrome = chrome
     self.covered = covered
     picture.controlChosen = chrome.chosen == .controlling
+    picture.keysAreTheirs = InputRoute.keysAreTheirs(chrome, covered: covered)
     route()
   }
 

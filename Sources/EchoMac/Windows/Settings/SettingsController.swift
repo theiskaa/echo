@@ -11,8 +11,8 @@ import SwiftUI
 final class SettingsController: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private let hosting: NSHostingView<SettingsView>
-  // What the window draws now, which the countdown on the sheet writes its time into.
-  private var drawn: SettingsState
+  // What the window draws now, once it has been drawn, which the countdown on the sheet writes its time into.
+  private var drawn: SettingsState?
   private let handler: SettingsHandler
   // Only for its title band, which places the window buttons as the main window's.
   private let bar = NSToolbar()
@@ -41,7 +41,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
     hear = HearPress(echo: handler.echo)
     unlock = UnlockPress(echo: handler.echo)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
-    drawn = state
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
@@ -105,8 +104,11 @@ final class SettingsController: NSObject, NSWindowDelegate {
           pairCode: self?.pairCode?.session,
           left: self?.pairCode?.left ?? .zero
         )
-      } apply: { [weak self] in
-        self?.draw($0)
+      } apply: { [weak self] state in
+        // What it follows changes more often than what it shows, as an open Mac's stats do.
+        if let self, state != drawn {
+          draw(state)
+        }
       }
       handler.permissions.begin()
       handler.loginItem.refresh()
@@ -172,7 +174,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   private func drawCountdown() {
-    draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
+    if let drawn {
+      draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
+    }
   }
 
   // Keeps this Mac's name and icon as the session ended changing them, then lets a shortcut being recorded go.

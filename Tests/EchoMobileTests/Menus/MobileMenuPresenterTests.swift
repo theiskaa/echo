@@ -30,8 +30,14 @@ struct MobileMenuPresenterTests {
     return controlling
   }
 
-  private func visit(_ phase: VisitPhase, ended: Bool = false) -> VisitShown {
-    var chrome = ViewerChromeState.studioChrome(phase, device: MobileWords.iPad, scale: .actual, stats: true)
+  private func visit(_ phase: VisitPhase, mode: ViewerMode = .watching, ended: Bool = false) -> VisitShown {
+    var chrome = ViewerChromeState.studioChrome(
+      phase,
+      device: MobileWords.iPad,
+      mode: mode,
+      scale: .actual,
+      stats: true
+    )
     chrome.displays = ["Built-in Retina Display", "Studio Display"]
     chrome.shownDisplay = 1
     return VisitShown(
@@ -55,6 +61,7 @@ struct MobileMenuPresenterTests {
     keyboard: String? = nil,
     pointing: TouchMode? = nil,
     covered: Bool = false,
+    addsMac: Bool = false,
     keysDown: Set<UInt16> = []
   ) -> MobileMenuState {
     MobileMenuPresenter.state(
@@ -65,6 +72,7 @@ struct MobileMenuPresenterTests {
       between: false,
       pointing: pointing,
       covered: covered,
+      addsMac: addsMac,
       keysDown: keysDown
     )
   }
@@ -87,7 +95,7 @@ struct MobileMenuPresenterTests {
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
-    let state = menu(viewer: controlling, visit: nil)
+    let state = menu(viewer: controlling, visit: visit(.connected(.studio), mode: .controlling))
     #expect(state.settingsOn)
     #expect(state.statsOn)
     #expect(state.scaleOn)
@@ -103,6 +111,19 @@ struct MobileMenuPresenterTests {
     #expect(!watching.toggles)
     #expect(viewer.controlTitle == MenuBarWords.takeControl)
     #expect(viewer.statsTitle == MenuBarWords.hideStats)
+  }
+
+  @Test("⌘N is Echo's while watching and the Mac's while controlling, and off while a shortcut is recorded or made")
+  func addMac() {
+    let watching = menu(viewer: viewer, visit: visit(.connected(.studio)), addsMac: true)
+    #expect(watching.addsMac)
+    #expect(watching.showsKeys)
+    let controlling = menu(viewer: sending, visit: visit(.connected(.studio), mode: .controlling), addsMac: true)
+    #expect(controlling.addsMac)
+    #expect(!controlling.showsKeys)
+    for keys in [MobileKeysChoice(recording: true), MobileKeysChoice(shortcut: ShortcutDraft(new: "a"))] {
+      #expect(!menu(viewer: nil, visit: nil, keys: keys, addsMac: true).addsMac)
+    }
   }
 
   @Test("Show Keys applies while a visit is under way, controlling too, and says Hide Keys once asked for")

@@ -68,7 +68,7 @@ struct ControlShortcutMobileTests {
         modifiers: modifiers,
         kept: ControlShortcut.iOSKept,
         ownKeys: MobileMenuKeys.chords,
-        ownChords: PaletteShortcut.chords
+        ownChords: MenuKeys.byPlace
       )
       #expect(typed == .refused(shortcut, .echoUses))
     }

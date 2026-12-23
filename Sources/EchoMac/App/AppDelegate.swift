@@ -192,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       preferences: container.preferences,
       actions: actions,
       showDisplay: { controller.send(.viewer(.showDisplay($0))) },
+      covered: { controller.overlayShown || controller.prompting },
       host: { [weak self] in self?.main },
       holdInput: { [pane = container.pane] in pane.input.held = $0 }
     )
@@ -287,6 +288,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let window = main ?? makeWindow(mainController, container, splash: splash)
     main = window
+    // ⌘N brings the window forward from the panel too, where no click closes it.
+    menuBar?.close()
     window.present()
     // Not as a visit brings the window forward, when a card nobody asked for would sit over the other Mac's picture,
     // nor over the introduction, as whose end the controller checks.

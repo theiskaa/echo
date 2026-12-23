@@ -62,9 +62,9 @@
       }
     }
 
-    /// ⌘= while watching zooms in a step, beside the menu's ⌘+; while controlling it is the Mac's.
+    /// ⌘= zooms in a step, beside the menu's ⌘+, but while every key is the Mac's.
     override var keyCommands: [UIKeyCommand]? {
-      guard pane?.input.controlling == false else {
+      guard pane?.input.keysAreTheirs == false else {
         return nil
       }
       let key = MenuKeys.zoomInEqual.character

@@ -73,7 +73,7 @@ struct MainControllerTests {
     main.send(.editor(.name("Desk")))
     main.send(.stay)
     #expect(preferences.looks.thisDevice == MacLook(name: "Desk"))
-    main.session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    main.session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     main.send(.edit(.thisMac, .inPlace))
     #expect(main.session.editing == nil)
   }

@@ -40,7 +40,6 @@ enum MainPresenter {
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,
         pair: MainWords.pair,
-        canPair: SwitchChoice.of(.add, isVisited: false, visit: facts.visit) != .stay,
         pairMac: MainWords.pairMac,
         finishing: facts.offersFinishing
           ? IntroductionLine(title: MacIntroductionWords.finish, detail: MacIntroductionWords.notShared) : nil,
@@ -139,24 +138,29 @@ enum MainPresenter {
     return Dictionary(each, uniquingKeysWith: { first, _ in first })
   }
 
-  // The question before leaving the Mac open for the one picked, while it shows (``SwitchAsk/prompting(over:in:)``).
+  // The question before leaving the Mac open for the row picked, while it shows (``SwitchAsk/prompting(over:in:)``).
   private static func prompt(
     _ ask: SwitchAsk?,
     visit: VisitShown?,
     macs: [ListedMac],
     looks: MacLooks
   ) -> SwitchPromptState? {
-    guard let visit, let other = ask?.prompting(over: visit, in: macs) else {
+    guard let visit, let destination = ask?.prompting(over: visit, in: macs) else {
       return nil
     }
     let open = visit.chrome.name
-    let look = looks.look(of: other)
-    return SwitchPromptState(
-      title: MainWords.leave(open, for: look.shownName(own: other.name)),
+    var prompt = SwitchPromptState(
+      title: MainWords.leaveToPair(open),
       line: MainWords.oneAtATime(open),
       stay: MainWords.stay,
-      confirm: MainWords.switchMacs
+      confirm: MainWords.leaveMac
     )
+    if case .mac(let other) = destination {
+      let look = looks.look(of: other)
+      prompt.title = MainWords.leave(open, for: look.shownName(own: other.name))
+      prompt.confirm = MainWords.switchMacs
+    }
+    return prompt
   }
 
   // The Mac open here says in its row what the header says of it, with the blue dot, or the orange one while it waits.

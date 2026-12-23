@@ -139,12 +139,12 @@ final class MainController {
     return MainPresenter.state(facts, session: session)
   }
 
-  // Whether the Mac picked to switch to, if one is, is still listed.
+  // Whether a Mac picked to switch to, if one is, is still listed.
   private var destinationListed: Bool {
     session.switching.map { $0.destination(in: echo.directory.listed) != nil } ?? true
   }
 
-  /// Whether the window asks before leaving the Mac open for another.
+  /// Whether the window asks before leaving the Mac open for the row picked.
   var prompting: Bool {
     session.switching?.prompting(over: visit, in: echo.directory.listed) != nil
   }
@@ -265,12 +265,12 @@ final class MainController {
     if !keepingSidebar {
       next.sidebar = next.sidebar.dismissed()
     }
-    switch SwitchChoice.of(picked, isVisited: mac.map { visit?.visits($0) == true } ?? false, visit: visit) {
+    switch SwitchChoice.of(isVisited: mac.map { visit?.visits($0) == true } ?? false, visit: visit) {
     case .stay:
       break
     case .ask:
-      if case .mac(let id) = picked, let visit {
-        next.switching = SwitchAsk(choiceID: id, visit: visit.serial)
+      if let visit {
+        next.switching = SwitchAsk(picked: picked, visit: visit.serial)
       }
     case .leaveAndChoose:
       echo.viewer?.visit.disconnect()
@@ -314,13 +314,14 @@ final class MainController {
     }
   }
 
-  // Switch opens the Mac picked, while the question is still over the visit it was asked during.
+  // Switch opens the Mac picked, and Leave shows the pair page, while the question is still over the visit it was asked
+  // during.
   private func confirmSwitch() {
-    guard let mac = session.switching?.confirming(over: visit, in: echo.directory.listed) else {
-      session.switching = nil
-      return
+    switch session.switching?.confirming(over: visit, in: echo.directory.listed) {
+    case .mac(let mac): open(mac.id)
+    case .pair: leaveToPair()
+    case nil: session.switching = nil
     }
-    open(mac.id)
   }
 
   // A row's choice, kept by what stays the same wherever a look finds the Mac.

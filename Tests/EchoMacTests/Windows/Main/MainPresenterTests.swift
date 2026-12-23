@@ -507,7 +507,7 @@ struct MainPresenterTests {
   @Test("another Mac picked while this one is on the card is asked about, and nothing is asked once it ended")
   func prompt() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
-    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     let macs = [listed("Office"), listed("Studio")]
     let asked = state(macs: macs, visiting: "Office", visit: shown(onStage: true), session: session)
     #expect(asked.prompt?.title == MainWords.leave("Office", for: "Studio"))
@@ -528,7 +528,7 @@ struct MainPresenterTests {
       return
     }
     #expect(macPage.name == "Desk")
-    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     let macs = [listed("Office"), listed("Studio")]
     let asked = state(macs: macs, visiting: "Office", visit: shown(onStage: true), looks: looks, session: session)
     #expect(asked.prompt?.title == MainWords.leave("Office", for: "Desk"))
@@ -546,7 +546,7 @@ struct MainPresenterTests {
   @Test("a question never answered stays with its visit and never comes back over a later one")
   func promptOfItsVisit() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
-    session.switching = SwitchAsk(choiceID: "Studio", visit: 0)
+    session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 0)
     let macs = [listed("Office"), listed("Studio")]
     #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true), session: session).prompt == nil)
   }
@@ -554,7 +554,7 @@ struct MainPresenterTests {
   @Test("the question hides while the Mac picked is gone from the list, and shows again once it is back")
   func promptOfAListedMac() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
-    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     let visit = shown(onStage: true)
     #expect(state(macs: [listed("Office")], visiting: "Office", visit: visit, session: session).prompt == nil)
     let back = state(macs: [listed("Office"), listed("Studio")], visiting: "Office", visit: visit, session: session)
@@ -579,6 +579,18 @@ struct MainPresenterTests {
     #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true)).sidebar.returnOpens == nil)
   }
 
+  @Test("Open in File opens the Mac chosen, again where its visit ended, and not with none, one offline or one open")
+  func menuOpens() {
+    let macs = [listed("Office"), listed("Studio")]
+    #expect(state(macs: macs).open == .open(id: "Office"))
+    #expect(state(macs: macs, visit: shown(.ended(.stopped), onStage: false)).open == .viewer(.again))
+    var pairing = MainSession(sidebar: SidebarFit(hidden: false))
+    pairing.chosen = .add
+    #expect(state(macs: macs, session: pairing).open == nil)
+    #expect(state(macs: [listed("Office", online: false)]).open == nil)
+    #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true)).open == nil)
+  }
+
   @Test("a double-click on the Mac of a visit that ended opens it again, also where the message offers only Close")
   func pressAfterEnding() {
     let press = { (ending: ViewerEnding) in
@@ -589,19 +601,21 @@ struct MainPresenterTests {
     #expect(press(.otherVersion(newer: true)) == .open(id: "Office"))
   }
 
-  @Test("Pair… rests while a Mac that let this one in is open, as its page never takes that Mac's place")
-  func pairRests() {
-    let macs = [listed("Office"), listed("Studio")]
-    #expect(state(macs: macs).sidebar.canPair)
-    #expect(!state(macs: macs, visiting: "Office", visit: shown(onStage: true)).sidebar.canPair)
-    #expect(state(macs: macs, visit: shown(.ended(.stopped), onStage: false)).sidebar.canPair)
+  @Test("Pair… picked while a Mac is on the card asks to leave it, with Leave where a Mac picked has Switch")
+  func pairPrompt() {
+    var session = MainSession(sidebar: SidebarFit(hidden: false))
+    session.switching = SwitchAsk(picked: .add, visit: 1)
+    let visit = shown(onStage: true)
+    let asked = state(macs: [listed("Office")], visiting: "Office", visit: visit, session: session)
+    #expect(asked.prompt?.title == MainWords.leaveToPair("Office"))
+    #expect(asked.prompt?.confirm == MainWords.leaveMac)
   }
 
   @Test("the question follows the Mac picked to another address by the key it was paired with")
   func promptOfAMovedMac() {
     let key = KeyHash.sample("Studio")
     var session = MainSession(sidebar: SidebarFit(hidden: false))
-    session.switching = SwitchAsk(choiceID: ListedMac.choiceID(key: key), visit: 1)
+    session.switching = SwitchAsk(picked: .mac(choiceID: ListedMac.choiceID(key: key)), visit: 1)
     let moved = [listed("Office"), listed("Studio", at: "Studio-2.local", key: key)]
     let asked = state(macs: moved, visiting: "Office", visit: shown(onStage: true), session: session)
     #expect(asked.prompt?.title == MainWords.leave("Office", for: "Studio"))
@@ -610,7 +624,7 @@ struct MainPresenterTests {
   @Test("the question stands before the visit's first picture once the Mac let this one in, and never before that")
   func promptBeforeThePicture() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
-    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     let macs = [listed("Office"), listed("Studio")]
     let letIn = state(macs: macs, visiting: "Office", visit: shown(onStage: false), session: session)
     #expect(letIn.prompt?.title == MainWords.leave("Office", for: "Studio"))

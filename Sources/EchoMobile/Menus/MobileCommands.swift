@@ -2,13 +2,13 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Actions, which opens the
-/// command palette with ⌘K, or ⌃⌘K while the keys go to the Mac, then Take Control, Show Keys or
+/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Add a Mac in File; Actions,
+/// which opens the command palette with ⌘K, or ⌃⌘K while the keys go to the Mac, then Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
 /// Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu
 /// named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out under the
 /// reason while they can't reach it, and the way out. What Echo has no
-/// use for, new items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is
+/// use for, new windows, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is
 /// the system's while the person controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so
 /// those keys go there too, and stay a click away; while a shortcut is recorded they are off. Help has Gestures, the
 /// gestures on the Mac's picture, which has no key; like Actions, it rests while the introduction is over the window.
@@ -22,7 +22,11 @@ struct MobileCommands: Commands {
         .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.settings) : nil)
         .disabled(menu?.state.settingsOn != true)
     }
-    CommandGroup(replacing: .newItem) {}
+    CommandGroup(replacing: .newItem) {
+      Button(MacWords.addMac) { menu?.send(.main(.select(.add))) }
+        .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.addMac) : nil)
+        .disabled(menu?.state.addsMac != true)
+    }
     CommandGroup(replacing: .saveItem) {}
     CommandGroup(replacing: .importExport) {}
     CommandGroup(replacing: .printItem) {}

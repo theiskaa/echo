@@ -23,7 +23,8 @@ If Echo offers to **Reopen**, click it to apply the change.
 
 ## From another Mac
 
-1. In Echo's sidebar, click **Pair** beside the shared Mac.
+1. In Echo's sidebar, click **Pair** beside the shared Mac. If you don't see it, choose **Pair…**
+   there or press **⌘ N** to find out what to check.
 2. Compare all six digits on both screens. If they differ, choose **They Don't Match** and
    decline the request. If they're the same, click **They Match**.
 3. On the shared Mac, [choose what to allow](#choose-what-a-device-can-do) and click **Allow**.
@@ -31,6 +32,9 @@ If Echo offers to **Reopen**, click it to apply the change.
 Next time, double-click the Mac in the sidebar, or select it and choose **Open**. You start out
 watching. Press **⌘ Esc** to take control, then press it again to go back to watching. You can
 change the shortcut in Settings.
+
+You can have one Mac open at a time. If you pick another in the sidebar, or choose **Pair…**, Echo
+asks before leaving the one that's open.
 
 ## From an iPhone or iPad
 
@@ -59,6 +63,9 @@ to put files you send or paste into the document or field you're using. To keep 
 on the Mac, choose **Save to Downloads/Echo**. When you drag a file onto the picture, it goes
 where you drop it.
 
+To pick files or photos while a Mac is open, open **Actions** and choose **Send Files…** or
+**Send Photos…**.
+
 ## Choose what a device can do
 
 If you let a MacBook open your iMac, the iMac still needs your approval to open the MacBook.
@@ -83,10 +90,33 @@ keystrokes won't go through until you unlock the Mac. You can do that at the Mac
 | --- | --- |
 | See the whole display | Choose **View → Fit** |
 | See text at its original size | Choose **View → Actual Size** |
-| Paste text into the other Mac | Take control, click where you want the text and press **⌘ V** |
+| Paste text or files into the other Mac | Take control, click where you want them and press **⌘ V** |
 | Send a file to a folder | Take control and drag the file from Finder onto the folder in the picture |
-| Choose files to send | Press **⌘ K** and choose **Send Files…** |
 | Check how long the picture takes to arrive | Choose **View → Show Stats** or press **⌘ I** |
+
+## Use the keyboard
+
+These keys work in Echo on a Mac, and on an iPad with a keyboard. You'll also find them in the
+menus.
+
+| To do this | Press |
+| --- | --- |
+| Pair another Mac | **⌘ N** |
+| Open the Mac you picked | **⌘ O** or **Return** |
+| Look for your Macs again | **⌘ R** |
+| Take control or give it back | **⌘ Esc** on a Mac, **⌘ /** on an iPad |
+| Open **Actions**, a list of what you can do | **⌘ K**, or **⌃ ⌘ K** while you control a Mac |
+| Fit the picture or see it at its actual size | **⌘ 0** or **⌘ 1** |
+| Zoom in or out | **⌘ +** or **⌘ -** |
+| Show or hide the stats | **⌘ I** |
+| Open Settings | **⌘ ,** |
+| Show or hide the sidebar on a Mac | **⌃ ⌘ S** |
+| Enter or leave full screen on a Mac | **⌃ ⌘ F** |
+| Go back to the list on an iPad | **⌘ [** |
+
+While you control a Mac, these keys go to that Mac, so **⌘ N** opens a new window there. If the
+picture pauses, they do nothing until it's back. Only the key for taking control and
+**⌃ ⌘ K** always work in Echo.
 
 ## Disconnect or remove access
 

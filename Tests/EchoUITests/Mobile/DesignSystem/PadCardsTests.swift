@@ -42,18 +42,30 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(259), state: watching, at: .large).files)
   }
 
-  @Test("the stats' numbers stay on the pad as Echo's keyboard shortens it, and go only where they'd hide its corner")
+  @Test("the stats' numbers stay on an iPhone's pad as Echo's keyboard shortens it, where the whole card goes")
   func numbersStay() {
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
-    // An iPhone's pad between a MacBook's screen and the keys over Echo's keyboard.
+    // Between a MacBook's screen and the keys over the keyboard, and 393 points across under a 16:10 display.
     #expect(PadCards.on(pad(116), state: stats, at: .large).stats)
-    let numbers = PadStatsLayout.room(brief: true) - CornerCardLayout.noteGap
-    #expect(PadStatsLayout.leastPad(brief: true) - numbers >= TouchLayout.padCornerMark.height)
+    #expect(PadCards.on(pad(103), state: stats, at: .large).stats)
     let watching = picture {
       $0.chrome.padStats = PreviewStates.padStats
       $0.chrome.mode = .watching
     }
     #expect(!PadCards.on(pad(116), state: watching, at: .large).stats)
+  }
+
+  @Test("on a pad too low for both the stats' numbers make way for the lock's words, and don't go to the picture")
+  func numbersMakeWay() {
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    var locked = stats
+    locked.padNote = "Dragging · Tap to drop"
+    #expect(!PadCards.on(pad(116), state: stats, at: .large).statsAway)
+    #expect(PadCards.on(pad(116), state: locked, at: .large) == PadCards(stats: true, statsAway: true))
+    // Under a 16:9 display there is room for both, but not once zoomed, when the map's buttons stand at the pad's foot.
+    #expect(!PadCards.on(pad(149), state: locked, at: .large).statsAway)
+    locked.zoomedPad = ZoomedPad(display: PreviewStates.displayShape, zoom: 2)
+    #expect(PadCards.on(pad(149), state: locked, at: .large).statsAway)
   }
 
   @Test("no card stands on a pad that isn't there, isn't the trackpad's or holds the lesson")
@@ -85,10 +97,21 @@ struct PadCardsTests {
     )
   }
 
-  @Test("the notes leave the pad where the stats and the files card there leave a finger no room under them")
+  @Test("no note moves off the pad or back as a files card comes or goes")
+  func notesStay() {
+    let sending = picture { $0.chrome.transfer = PreviewStates.sendingOne }
+    for height in stride(from: NoteCardLayout.leastPad, to: 390, by: 1) {
+      #expect(
+        PadCards.on(pad(height), state: picture(), at: .large).notes
+          == PadCards.on(pad(height), state: sending, at: .large).notes
+      )
+    }
+  }
+
+  @Test("the notes leave the pad where the stats and a files card there leave a finger no room under them")
   func notesGiveWay() {
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
-    let least = NoteCardLayout.leastPad
+    let least = NoteCardLayout.leastPad + CornerCardLayout.padRoom
     #expect(PadCards.on(pad(least), state: picture(), at: .large).notes)
     #expect(!PadCards.on(pad(least), state: stats, at: .large).notes)
     let room = PadStatsLayout.room(brief: true)

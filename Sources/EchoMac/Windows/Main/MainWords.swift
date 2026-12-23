@@ -61,7 +61,7 @@ enum MainWords {
   )
   static let pair = String(
     localized: "Pair…",
-    comment: "Main window: the sidebar's row after Your Macs, which opens the pair page"
+    comment: "Main window: the sidebar's row after Your Macs, and File's item, ⌘N, which open the pair page"
   )
   static let nearbyNotPaired = String(
     localized: "Nearby, not paired",
@@ -83,11 +83,22 @@ enum MainWords {
     localized: "Switch",
     comment: "Main window: leaves the Mac open for the one picked, from the switch prompt"
   )
+  static let leaveMac = String(
+    localized: "Leave",
+    comment: "Main window: leaves the Mac open for the pair page, from the switch prompt"
+  )
 
   static func leave(_ open: String, for picked: String) -> String {
     String(
       localized: "Leave \(open) for \(picked)?",
       comment: "Main window: the switch prompt's question; the Mac open, then the one picked"
+    )
+  }
+
+  static func leaveToPair(_ open: String) -> String {
+    String(
+      localized: "Leave \(open) to pair another Mac?",
+      comment: "Main window: the switch prompt's question once Pair… is chosen; the name is the Mac open"
     )
   }
 

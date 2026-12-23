@@ -27,7 +27,7 @@ public struct MainState: Equatable, Sendable {
   /// The picture's room, which never has the sidebar in it
   /// (``MainLayout/pictureRoom(window:isFullScreen:band:chromeShare:)``).
   public var pictureRoom: CGSize
-  /// The question asked before leaving the Mac shown for another, if any.
+  /// The question asked before leaving the Mac shown for another, or for the pair page, if any.
   public var prompt: SwitchPromptState?
   /// The control hint while a visit's first picture arrives, if any.
   public var hint: ControlHintState?

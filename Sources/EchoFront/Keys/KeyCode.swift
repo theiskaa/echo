@@ -36,6 +36,12 @@ package enum KeyCode {
   package static let h: UInt16 = 4
   /// K, which opens the command palette with ⌘, or with ⌃⌘ while controlling.
   package static let k: UInt16 = 40
+  /// N, which adds a Mac with ⌘.
+  package static let n: UInt16 = 45
+  /// O, which opens the Mac chosen with ⌘.
+  package static let o: UInt16 = 31
+  /// R, which looks for the Macs again with ⌘.
+  package static let r: UInt16 = 15
   package static let q: UInt16 = 12
   /// V, which pastes with ⌘.
   package static let v: UInt16 = 9

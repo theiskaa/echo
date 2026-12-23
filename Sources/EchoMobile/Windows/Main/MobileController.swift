@@ -444,6 +444,7 @@ final class MobileController {
       between: stage?.pane.between ?? false,
       pointing: stage?.pane.input.touchMode,
       covered: covered || savingOpen || picking != nil,
+      addsMac: stage != nil && !scan.isUp && picking == nil,
       keysDown: stage?.pane.input.commandKeysDown ?? [],
       introducing: introducing
     )
@@ -555,7 +556,10 @@ final class MobileController {
     }
     switch event {
     case .main(.select(.add)):
-      addMac()
+      // Asked again with the sheet up, a Mac it waits on or a name typed in it stays.
+      if !scan.isUp {
+        addMac()
+      }
     case .main(.select(.mac(let id))):
       select(id)
     case .main(.lookAgain):
@@ -760,9 +764,14 @@ final class MobileController {
     }
   }
 
-  // Adding a Mac, in its sheet: one look begins, after any look under way ends, so a Mac that turned sharing on since
-  // the last one is found nearby, and the sheet goes up, to scan or with the other ways alone.
+  // Adding a Mac, in its sheet: whatever is over the window gives way, one look begins, after any look under way ends,
+  // so a Mac that turned sharing on since the last one is found nearby, and the sheet goes up, to scan or with the
+  // other ways alone.
   private func addMac(otherWays: Bool = false) {
+    closeSettings()
+    gesturesOpen = false
+    savingOpen = false
+    answer(.close)
     lookForMacs(asked: true, afresh: true)
     if otherWays {
       scan.openOtherWays()

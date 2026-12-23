@@ -13,18 +13,18 @@ enum NoteCardLayout {
   static let largestText = ControlLayout.noteLargestText
   /// The least height of a pad it stands on: a title, two lines and a button, and under them room for a finger.
   static let leastPad: CGFloat = 220
-  /// The least height of the ground under the keys row it stands on: a title, two lines and a button, as tall as the
-  /// tips about pasting measured 359 pt across, an iPhone's narrowest row.
+  /// The least height of the ground under the keys row it stands on: a title, two lines, or three in larger text, and
+  /// a button, as tall as the tallest tip about the keys measured 359 pt across, an iPhone's narrowest row.
   ///
   /// - Parameter size: The text's size.
   /// - Returns: The height.
   static func leastUnder(at size: DynamicTypeSize) -> CGFloat {
     switch size {
     case ...DynamicTypeSize.large: 136
-    case .xLarge: 143
-    case .xxLarge: 174
-    case .xxxLarge: 183
-    default: 222
+    case .xLarge: 165
+    case .xxLarge: 179
+    case .xxxLarge: 194
+    default: 233
     }
   }
 

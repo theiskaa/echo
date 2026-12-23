@@ -52,7 +52,8 @@ public enum TypedAddress {
   ///   - dialled: The address dialled.
   /// - Returns: Whether it is.
   public static func names(_ text: String, dialled: String) -> Bool {
-    address(text).map { [$0, $0 + MacRoute.localSuffix].contains(dialled.lowercased()) } ?? false
+    address(text)
+      .map { [$0, $0 + MacRoute.localSuffix].contains(dialled.lowercased()) } ?? false
   }
 
   // The label of a Mac that shows this name, as macOS makes it for the local network (mDNSResponder's

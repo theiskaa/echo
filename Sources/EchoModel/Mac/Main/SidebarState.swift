@@ -29,8 +29,6 @@ public struct SidebarState: Equatable, Sendable {
   public var lookingTitle: String
   /// "Pair…".
   public var pair: String
-  /// Whether "Pair…" can be pressed: not while a Mac that let this one in has the card.
-  public var canPair: Bool
   /// "Pair", on each nearby Mac's row.
   public var pairMac: String
   /// "Finish setting up", over the sidebar's foot after Skip for now; nil otherwise.
@@ -64,7 +62,6 @@ public struct SidebarState: Equatable, Sendable {
     isLooking: Bool,
     lookingTitle: String,
     pair: String,
-    canPair: Bool = true,
     pairMac: String,
     finishing: IntroductionLine? = nil,
     settings: String,
@@ -87,7 +84,6 @@ public struct SidebarState: Equatable, Sendable {
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
     self.pair = pair
-    self.canPair = canPair
     self.pairMac = pairMac
     self.finishing = finishing
     self.settings = settings

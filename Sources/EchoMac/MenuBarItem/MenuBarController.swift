@@ -185,8 +185,8 @@ final class MenuBarController: NSObject {
     panel.orderFrontRegardless()
   }
 
-  // Fades out; an opening during the fade keeps the panel.
-  private func close() {
+  /// Closes the panel if it is open, fading it out; an opening during the fade keeps it.
+  func close() {
     guard isOpen else {
       return
     }

@@ -43,4 +43,16 @@ struct MainMenuActions {
   var paletteApplies: () -> Bool = { false }
   /// The palette's key now: ⌘K, or ⌃⌘K while the keys go to the other Mac.
   var paletteChord: @MainActor () -> MenuChord = { PaletteShortcut.menu }
+  /// Brings the main window forward on the pair page.
+  var addMac: () -> Void = {}
+  /// Whether Pair… applies now: not with the pair page, or the question before it, in front.
+  var addMacApplies: () -> Bool = { false }
+  /// Opens the Mac chosen in the main window.
+  var open: () -> Void = {}
+  /// Whether Open applies now: while the main window is key and its Mac can be opened.
+  var openApplies: () -> Bool = { false }
+  /// Looks for the other Macs once more.
+  var lookAgain: () -> Void = {}
+  /// Whether Look Again applies now: while the main window is key with no picture on it, and no look is under way.
+  var lookAgainApplies: () -> Bool = { false }
 }

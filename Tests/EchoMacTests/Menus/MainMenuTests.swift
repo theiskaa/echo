@@ -367,7 +367,7 @@ struct MainMenuTests {
   }
 
   // Whether an item applies, as its target says when the menu opens.
-  private func applies(_ item: NSMenuItem) -> Bool {
+  func applies(_ item: NSMenuItem) -> Bool {
     guard let validation = item.target as? NSMenuItemValidation else {
       return false
     }

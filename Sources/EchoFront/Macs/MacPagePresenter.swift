@@ -46,6 +46,7 @@ package enum MacPagePresenter {
       }
     var page = MacPageState(
       id: mac.id,
+      choiceID: mac.choiceID,
       symbol: row.symbol,
       badge: badge,
       name: row.name,

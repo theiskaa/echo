@@ -7,6 +7,8 @@ import SwiftUI
 struct PadCards: Equatable, Sendable {
   /// Whether the stats stand there while they show, rather than on the picture.
   var stats = false
+  /// Whether the stats there are away for now, as the pad says its lock holds a drag and is too low for both.
+  var statsAway = false
   /// Whether the visit's notes do, rather than on the picture and over the keys row.
   var notes = false
   /// Whether the files card does, rather than on the page's ground or the picture.
@@ -15,7 +17,8 @@ struct PadCards: Equatable, Sendable {
   var search = false
 
   /// Which cards the pad holds: none without a trackpad under the picture. The notes stand there only where the stats
-  /// and the files card there now leave a finger its room under them.
+  /// there now, and the files card whether or not one shows, leave a finger its room under them, so no tip moves as a
+  /// files card comes or goes.
   ///
   /// - Parameters:
   ///   - pad: The pad as it is drawn; nil while none is.
@@ -30,18 +33,19 @@ struct PadCards: Equatable, Sendable {
     let brief = state.chrome.chosen == .controlling
     let stats = PadStatsLayout.onPad(pad, brief: brief, lesson: lesson)
     let showsStats = stats && state.chrome.padStats != nil
+    let locked = state.marksPad && state.padNote != nil
+    let statsAway = showsStats && locked && pad.height < PadStatsLayout.leastOverNote(zoomed: state.zoomedPad != nil)
     let files = CornerCardLayout.onPad(
       pad,
       taken: showsStats ? PadStatsLayout.room(brief: true) : .zero,
       lesson: lesson,
       at: size
     )
-    let taken = [
-      showsStats ? PadStatsLayout.room(brief: brief) : .zero,
-      files && state.chrome.transfer != nil ? CornerCardLayout.padRoom : .zero,
-    ]
-    let notes = NoteCardLayout.onPad(pad, taken: taken.reduce(.zero, +), lesson: lesson)
-    let search = !lesson && pad.height - taken.reduce(.zero, +) >= PadSearchLayout.leastPad
-    return PadCards(stats: stats, notes: notes, files: files, search: search)
+    let numbers = showsStats ? PadStatsLayout.room(brief: brief) : .zero
+    let card = files ? CornerCardLayout.padRoom : .zero
+    let notes = NoteCardLayout.onPad(pad, taken: numbers + card, lesson: lesson)
+    let shown = state.chrome.transfer == nil ? .zero : card
+    let search = !lesson && pad.height - numbers - shown >= PadSearchLayout.leastPad
+    return PadCards(stats: stats, statsAway: statsAway, notes: notes, files: files, search: search)
   }
 }
