@@ -16,14 +16,14 @@ nonisolated enum ShowKeys: Int, Sendable {
     self == .always || self == .automatically && helping
   }
 
-  /// What Show Keys or Hide Keys in the menu makes it. Show Keys, while the row is away, asks for it with Always. Hide
-  /// Keys goes back to When I touch, or to Never where When I touch would still show the row.
+  /// What Show Keys or Hide Keys in the menu makes it. Either goes back to When I touch where that shows or hides the
+  /// row as asked; elsewhere Show Keys asks for it with Always, and Hide Keys hides it with Never.
   ///
   /// - Parameter helping: Whether the row helps now (``KeyRowShown/helps(keyboardUp:last:hardwareKeyboard:)``).
   /// - Returns: The new choice.
   func toggled(helping: Bool) -> ShowKeys {
     guard shows(helping: helping) else {
-      return .always
+      return helping ? .automatically : .always
     }
     return helping ? .never : .automatically
   }
