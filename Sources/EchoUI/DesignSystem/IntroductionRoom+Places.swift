@@ -89,11 +89,12 @@ extension IntroductionRoom {
     )
   }
 
-  // A low room on iOS: the mark and the words in its leading half, the middle over the foot in the other, both in the
-  // middle of its height.
+  // A low room on iOS: the mark and the words in the middle of its leading half, and in the other the foot, where every
+  // page has it, under the middle, in the middle of what the foot leaves.
   private func beside(_ parts: IntroductionParts) -> IntroductionPlaces {
     let top = max(insets.top, measures.side)
-    let down = top...max(top, size.height - footInset(hasQuiet: parts.hasQuiet))
+    let foot = foot(parts)
+    let down = top...max(top, foot.maxY)
     let group = group(
       parts,
       in: min(self.top(hasBack: parts.hasBack), down.upperBound)...down.upperBound,
@@ -101,17 +102,17 @@ extension IntroductionRoom {
       gap: measures.line,
       centre: down.middle
     )
-    let gap = parts.middle > 0 ? IntroductionLayout.clear : 0
-    let middle = min(parts.middle, max(0, down.length - gap - parts.foot))
-    let start = down.middle - (middle + gap + parts.foot) / 2
+    let over = top...max(top, foot.minY - IntroductionLayout.clear)
+    let middle = min(parts.middle, over.length)
     let words = parts.title + measures.line + parts.line + self.top(hasBack: parts.hasBack)
+    let gap = parts.middle > 0 ? IntroductionLayout.clear : 0
     let others = top + min(parts.middle, IntroductionLayout.leastMiddle) + gap + parts.foot
     return IntroductionPlaces(
       mark: group.mark,
       title: group.title,
       line: group.line,
-      middle: across(column, top: start, height: middle),
-      foot: across(column, top: start + middle + gap, height: parts.foot),
+      middle: across(column, top: over.middle - middle / 2, height: middle),
+      foot: foot,
       least: max(words, others) + size.height - down.upperBound
     )
   }

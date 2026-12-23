@@ -14,9 +14,9 @@ extension IntroductionRoom {
   }
 
   /// Whether the foot keeps the place of the words under its main button, so that button stays where it is from page
-  /// to page: always, but in a low room without them.
+  /// to page: always, but in a low window on the Mac without them.
   func keepsQuiet(_ hasQuiet: Bool) -> Bool {
-    hasQuiet || !isLow
+    rules.pick(mac: hasQuiet || !isLow, mobile: true)
   }
 
   /// The lowest a page's first words may start as they give way to what is under them: under the window's buttons, or
