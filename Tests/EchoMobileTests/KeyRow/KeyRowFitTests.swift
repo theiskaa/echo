@@ -45,6 +45,14 @@ struct KeyRowFitTests {
     #expect(layout(CGFloat(width), hardware: true).scrolls == scrolls)
   }
 
+  @Test("the least width the standard row fits is Actions' circle, eleven of the narrowest cells and its three cards")
+  func leastWidth() {
+    let keys = KeyRowLayout.key + CGFloat(11) * KeyRowLayout.cellLeast
+    let least = keys + KeyRowLayout.padding * 6 + KeyRowLayout.cardGap * 2
+    #expect(least == 431)
+    #expect(layout(least, hardware: false).span(in: least) == least)
+  }
+
   @Test("the middle takes room for its longer page, the eight shortcut keys, and More stands fixed at its end")
   func slots() {
     for hardware in [false, true] {
