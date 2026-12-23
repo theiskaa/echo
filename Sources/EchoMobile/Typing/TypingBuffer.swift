@@ -5,10 +5,10 @@ import EchoFront
 /// a word, the double-space period, a syllable built by replacing its letter), then what waits here: an input method's
 /// marked text, and text held in the strip. Committed text goes at once unless text waits, the buffer holds, or it is
 /// several characters with a line break, a tab or a character that can't go inside, which waits to be looked at; a fix
-/// that reaches the tail goes as one Delete for each character it takes there, then the new text. What is dictated in
-/// Live is changed again and again by iOS, which looks for all it wrote: the tail is never cut meanwhile, and the Mac
-/// is made to match it (``DictatedText``). For a password field nothing is kept: no tail, and nothing waits, so what is
-/// typed while it holds goes nowhere. Pure.
+/// that reaches the tail goes as the Deletes that take what it changes there (``MacDelete``), then the new text. What
+/// is dictated in Live is changed again and again by iOS, which looks for all it wrote: the tail is never cut
+/// meanwhile, and the Mac is made to match it (``DictatedText``). For a password field nothing is kept: no tail, and
+/// nothing waits, so what is typed while it holds goes nowhere. Pure.
 nonisolated struct TypingBuffer: Equatable {
   /// What goes to the Mac, in order.
   enum Sent: Equatable {
@@ -18,7 +18,7 @@ nonisolated struct TypingBuffer: Equatable {
     case text(String)
     /// Delete, pressed by the person.
     case delete
-    /// A fix of what was sent: one Delete for each character it takes there, then the text in its place, with nothing
+    /// A fix of what was sent: the Deletes that take what it changes there, then the text in its place, with nothing
     /// held.
     case fix(deletes: Int, text: String)
   }
@@ -146,16 +146,13 @@ nonisolated struct TypingBuffer: Equatable {
     guard unsent.isEmpty else {
       return owed
     }
-    if let last = tail.popLast() {
-      shift(by: -last.utf16.count)
-      settle()
-    }
+    deleteTail()
     return owed + [.delete]
   }
 
   /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, it is a
-  /// fix of what was sent, exactly what it changes: one Delete goes for each character from the range's start to the
-  /// tail's end, then the new text and the rest of the tail after the range, as the Mac's caret is at the tail's end.
+  /// fix of what was sent, exactly what it changes: the Deletes go that take all from the range's start to the tail's
+  /// end, then the new text and the rest of the tail after the range, as the Mac's caret is at the tail's end.
   /// While text waits here or it holds, or the new text has a line break, a tab or a character that can't go inside,
   /// the Deletes go and the new text waits, ahead of what waits already. While the keyboard's Delete is held, a
   /// deletion reaching the tail, as one taking a whole word, is one more step of that Delete instead: one Delete for
@@ -187,10 +184,7 @@ nonisolated struct TypingBuffer: Equatable {
       )
       // One Delete at the Mac's caret, the tail's end; what waits here, as a composition, stays as it is.
       dictated = nil
-      if let last = tail.popLast() {
-        shift(by: -last.utf16.count)
-        settle()
-      }
+      deleteTail()
       changedItself = text != wanted
       return [.delete]
     }
@@ -214,7 +208,7 @@ nonisolated struct TypingBuffer: Equatable {
       return dictate(String(decoding: changed, as: UTF16.self))
     }
     let start = characterStart(at: range.lowerBound, in: tail)
-    let deletes = String(decoding: units[start...], as: UTF16.self).count
+    let deletes = MacDelete.count(String(decoding: units[start...], as: UTF16.self))
     let fixed = string + String(decoding: units[min(range.upperBound, units.count)...], as: UTF16.self)
     tail = String(decoding: units[..<start], as: UTF16.self)
     shift(by: start - units.count)
@@ -482,6 +476,14 @@ nonisolated struct TypingBuffer: Equatable {
       self.marked = (marked.lowerBound + units)..<(marked.upperBound + units)
     }
     selection = max(0, selection.lowerBound + units)..<max(0, selection.upperBound + units)
+  }
+
+  // One Delete went to the Mac.
+  private mutating func deleteTail() {
+    let left = MacDelete.left(of: tail, after: 1)
+    shift(by: left.utf16.count - tailLength)
+    tail = left
+    settle()
   }
 
   private mutating func settle() {

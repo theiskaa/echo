@@ -179,6 +179,15 @@ struct TypingBufferTests {
     #expect(buffer.text == "ok ")
   }
 
+  @Test("a replacement of Thai takes each mark there, and Delete takes only the last of them")
+  func replaceMarks() {
+    var buffer = typed(sent: "ที่นี่")
+    #expect(buffer.replace(3..<6, with: "นั่น") == [.fix(deletes: 3, text: "นั่น")])
+    _ = buffer.replace(3..<7, with: "นี่")
+    #expect(buffer.deleteBackward() == [.delete])
+    #expect(buffer.text == "ที่นี")
+  }
+
   @Test("a click, a row key, Return or a let go empties the tail")
   func forgets() {
     var buffer = typed(sent: "ls")

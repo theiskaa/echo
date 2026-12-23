@@ -39,7 +39,7 @@ extension TypingBufferTests {
     }
 
     private mutating func fix(_ count: Int, _ typed: String) {
-      text = String(text.dropLast(count))
+      text = MacDelete.left(of: text, after: count)
       deletes += count
       shortest = min(shortest, text.count)
       text += typed
@@ -108,6 +108,12 @@ extension TypingBufferTests {
       ],
       words: " Dear Anna,\n\nHow are you? ",
       deletes: 0
+    ),
+    Way(
+      testDescription: "Thai, where Delete takes one mark at a time",
+      calls: [.insert(" สวัสดีครับ"), .replace(0..<11, with: " สวัสดีค่ะ")],
+      words: " สวัสดีค่ะ",
+      deletes: 4
     ),
     Way(
       testDescription: "the final words once the dictation is over",

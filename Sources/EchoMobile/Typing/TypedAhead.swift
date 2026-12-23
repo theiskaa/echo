@@ -20,9 +20,10 @@ nonisolated struct TypedAhead: Equatable {
     add(sent)
   }
 
-  /// Text with each character as a dot, as a password field shows it, but for its line breaks.
+  /// Text as dots, as a password field shows it, one for each Delete that takes it, but for its line breaks.
   static func dots(_ text: String) -> String {
-    String(text.map { $0.isNewline ? $0 : "•" })
+    text.map { $0.isNewline ? String($0) : String(repeating: "•", count: MacDelete.count(String($0))) }
+      .joined()
   }
 
   /// Whether there is anything to go.
@@ -78,7 +79,7 @@ nonisolated struct TypedAhead: Equatable {
     var step = (deletes: deletes, text: text)
     if case .text(let before, let typed)? = steps.last {
       steps.removeLast()
-      step = (before + max(.zero, deletes - typed.count), typed.dropLast(deletes) + text)
+      step = (before + max(.zero, deletes - MacDelete.count(typed)), MacDelete.left(of: typed, after: deletes) + text)
     }
     if step != (.zero, "") {
       steps.append(.text(deletes: step.deletes, step.text))

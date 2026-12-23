@@ -44,8 +44,8 @@ nonisolated struct DictatedText: Equatable {
     !text.hasPrefix(kept)
   }
 
-  /// The Mac gets what differs from the keyboard's text: one Delete for each character from the first that does, then
-  /// the text from there on.
+  /// The Mac gets what differs from the keyboard's text: the Deletes that take all from the first character that does
+  /// (``MacDelete``), then the text from there on.
   ///
   /// - Parameter text: The keyboard's text.
   /// - Returns: What goes to the Mac.
@@ -60,7 +60,7 @@ nonisolated struct DictatedText: Equatable {
     let same = zip(onMac, rest)
       .prefix { $0 == $1 }
       .count
-    let deletes = onMac.count - same
+    let deletes = MacDelete.count(onMac.dropFirst(same))
     let added = rest.dropFirst(same)
       .prefix { TextSending.problem(String($0)) == nil }
     onMac = String(rest.prefix(same) + added)
