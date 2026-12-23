@@ -76,17 +76,6 @@ struct IntroductionPresenterTests {
     }
   }
 
-  @Test("the mark stays small over every message of pairing, a code and how it ended too, as on the page it began on")
-  func mark() throws {
-    let phases = [
-      VisitPhase.connecting, .waiting(SampleCode.code, matched: false), .waiting(SampleCode.code, matched: true),
-      .ended(.notApproved),
-    ]
-    for phase in phases {
-      #expect(try Self.pairing(phase).frame.mark == .small)
-    }
-  }
-
   @Test("the page keeps the step it began on, and its words are the message's")
   func words() throws {
     let (frame, message) = try Self.pairing(.waiting(SampleCode.code, matched: false))

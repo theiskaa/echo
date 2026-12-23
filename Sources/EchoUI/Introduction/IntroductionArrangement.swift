@@ -16,7 +16,6 @@ struct IntroductionArrangement: Layout {
   /// Whether the page is the welcome.
   let isWelcome: Bool
   let hasBack: Bool
-  let inHalves: Bool
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let foot = proposal.height.map(self.foot) ?? IntroductionLayout.leastFoot
@@ -56,11 +55,10 @@ struct IntroductionArrangement: Layout {
     }
     return IntroductionParts(
       isWelcome: isWelcome,
-      inHalves: inHalves,
       hasBack: hasBack,
       title: height(.title, room.titleWidth(hasBack: hasBack)),
       line: height(.line, lineWidth),
-      middle: height(.middle, room.middle(inHalves: inHalves, showsPicture: true).room.width),
+      middle: height(.middle, room.column.length),
       foot: foot
     )
   }

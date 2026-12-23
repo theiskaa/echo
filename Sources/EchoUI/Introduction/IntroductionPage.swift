@@ -12,7 +12,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   let frame: IntroductionFrameState
   let steps: [IntroductionStep]
   let isPairing: Bool
-  let inHalves: Bool
   let rows: [String]
   let hasOpened: Bool
   let send: (MainEvent) -> Void
@@ -37,7 +36,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///   - steps: Every page there is, in order, which says from which side this one comes.
   ///   - isPairing: Whether the middle is a Mac being paired (``IntroductionPairing``), a page of its own over the
   ///     step it began on.
-  ///   - inHalves: Whether the middle is two cards, to stand beside each other in a wide room. The Mac's always may.
   ///   - rows: The Macs listed in the middle, from the top: as they change, no press counts for a moment.
   ///   - hasOpened: Whether nothing plays over the page any more: until then it takes no press.
   ///   - send: Takes what the person does.
@@ -48,7 +46,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     frame: IntroductionFrameState,
     steps: [IntroductionStep],
     isPairing: Bool = false,
-    inHalves: Bool = false,
     rows: [String],
     hasOpened: Bool = true,
     send: @escaping (MainEvent) -> Void,
@@ -58,7 +55,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     self.frame = frame
     self.steps = steps
     self.isPairing = isPairing
-    self.inHalves = inHalves
     self.rows = rows
     self.hasOpened = hasOpened
     self.send = send
@@ -127,13 +123,8 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   }
 
   private func arranged(in room: IntroductionRoom) -> some View {
-    IntroductionArrangement(
-      room: room,
-      isWelcome: isWelcome,
-      hasBack: frame.back != nil,
-      inHalves: inHalves
-    ) {
-      IntroductionMark(mark: frame.mark, largest: room.measures.welcome.side)
+    IntroductionArrangement(room: room, isWelcome: isWelcome, hasBack: frame.back != nil) {
+      IntroductionMark(largest: room.measures.welcome.side)
         // One mark that moves; with Reduce Motion one that fades from place to place.
         .id(reduceMotion ? stop : nil)
         .transition(Motion.introductionSwap)
@@ -154,12 +145,12 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   @ViewBuilder private func middle(in room: IntroductionRoom) -> some View {
     if isPairing {
       ViewThatFits(in: .vertical) {
-        told(in: middle(of: room, showsPicture: true))
-        told(in: middle(of: room, showsPicture: false))
-        scrolled(told(in: middle(of: room, showsPicture: false)))
+        told(in: room.middle(showsPicture: true))
+        told(in: room.middle(showsPicture: false))
+        scrolled(told(in: room.middle(showsPicture: false)))
       }
     } else {
-      scrolled(told(in: middle(of: room, showsPicture: true)))
+      scrolled(told(in: room.middle(showsPicture: true)))
     }
   }
 
@@ -270,10 +261,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     }
   }
 
-  private func middle(of room: IntroductionRoom, showsPicture: Bool) -> IntroductionMiddle {
-    room.middle(inHalves: inHalves, showsPicture: showsPicture).room
-  }
-
   private var move: Animation {
     Motion.introductionMove(still: reduceMotion)
   }
@@ -341,7 +328,6 @@ extension IntroductionPage where Problem == EmptyView {
   ///   - frame: What it says, and its buttons.
   ///   - steps: Every page there is, in order.
   ///   - isPairing: Whether the middle is a Mac being paired.
-  ///   - inHalves: Whether the middle is two cards, to stand beside each other in a wide room.
   ///   - rows: The Macs listed in the middle, from the top.
   ///   - hasOpened: Whether nothing plays over the page any more.
   ///   - send: Takes what the person does.
@@ -350,7 +336,6 @@ extension IntroductionPage where Problem == EmptyView {
     frame: IntroductionFrameState,
     steps: [IntroductionStep],
     isPairing: Bool = false,
-    inHalves: Bool = false,
     rows: [String],
     hasOpened: Bool = true,
     send: @escaping (MainEvent) -> Void,
@@ -360,7 +345,6 @@ extension IntroductionPage where Problem == EmptyView {
       frame: frame,
       steps: steps,
       isPairing: isPairing,
-      inHalves: inHalves,
       rows: rows,
       hasOpened: hasOpened,
       send: send,

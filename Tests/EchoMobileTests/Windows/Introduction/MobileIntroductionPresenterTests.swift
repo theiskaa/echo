@@ -95,19 +95,17 @@ struct MobileIntroductionPresenterTests {
     }
   }
 
-  @Test("the foot, Back and the mark are the same while the page looks, once none is found and once one is")
+  @Test("the foot and Back are the same while the page looks, once none is found and once one is")
   func sameFoot() throws {
     let looking = try page(finding(last: nil)).frame
     #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.scan)))
     #expect(looking.quiet == IntroductionButton(title: "Not Now", event: .introduction(.next)))
     #expect(looking.back?.event == .introduction(.back))
-    #expect(looking.mark == .small)
     for facts in [finding(last: heard), finding([mac("Studio")], last: heard)] {
       let frame = try page(facts).frame
       #expect(frame.main == looking.main)
       #expect(frame.quiet == looking.quiet)
       #expect(frame.back == looking.back)
-      #expect(frame.mark == looking.mark)
     }
   }
 
@@ -119,7 +117,6 @@ struct MobileIntroductionPresenterTests {
         == IntroductionButton(title: "Open Settings", event: .introduction(.openSystemSettings), isProminent: true)
     )
     #expect(shown.frame.quiet?.event == .introduction(.next))
-    #expect(shown.frame.mark == .small)
     #expect(shown.body == .nothing)
   }
 

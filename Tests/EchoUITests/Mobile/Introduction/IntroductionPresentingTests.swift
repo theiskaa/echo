@@ -6,9 +6,9 @@
 
   @MainActor
   struct IntroductionPresentingTests {
-    // Where the splash would land over a window with a live Mac's dot, with a page over it that has no mark, or none.
+    // Where the splash would land over a window with a live Mac's dot, too low for a page over it to have a mark.
     private func landing(under page: MobileIntroductionState?) -> SplashLanding? {
-      let room = CGSize(width: 402, height: 874)
+      let room = PreviewStates.introductionRooms[0].size
       let landings = SplashLandings()
       let window = StateDot(color: Colors.live)
         .environment(\.splashLandsOnDot, true)
@@ -25,8 +25,7 @@
     @Test("under the introduction nothing offers the splash a place to land, as none of it can be seen")
     func offersNothing() throws {
       let looking = try #require(PreviewStates.mobileIntroductions.first { $0.name == "intro-looking" })
-      let bare = PreviewStates.variant(looking.state) { $0.frame.mark = .hidden }
-      #expect(landing(under: bare) == nil)
+      #expect(landing(under: looking.state) == nil)
       #expect(landing(under: nil)?.kind == .live)
     }
   }

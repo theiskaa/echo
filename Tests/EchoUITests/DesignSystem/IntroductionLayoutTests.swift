@@ -37,15 +37,13 @@ struct IntroductionLayoutTests {
     rows: Int = 1,
     lines: Int = 1,
     middle: CGFloat = 0,
-    hasBack: Bool = true,
-    inHalves: Bool = false
+    hasBack: Bool = true
   ) -> IntroductionParts {
     let isMac = room.rules.pick(mac: true, mobile: false)
     let title: CGFloat = isMac ? (isWelcome ? 57 : 41) : (isWelcome ? 41 : 34)
     let line: CGFloat = isMac ? (isWelcome ? 26 : 19) : 22
     return IntroductionParts(
       isWelcome: isWelcome,
-      inHalves: inHalves,
       hasBack: hasBack && !isWelcome,
       title: title * CGFloat(rows),
       line: line * CGFloat(lines),
@@ -309,7 +307,7 @@ struct IntroductionLayoutTests {
     #expect(long.middle.minY > short.middle.minY)
   }
 
-  @Test("either side of a fold down iPhone Duo stand its two cards, and nothing lies on it")
+  @Test("a page keeps to one side of a fold down iPhone Duo, and nothing lies on it")
   func foldDown() {
     let fold = CGRect(x: 463, y: 0, width: 25, height: 669)
     let room = IntroductionRoom(size: CGSize(width: 951, height: 669), folds: [fold], rules: .mobile)
@@ -320,10 +318,6 @@ struct IntroductionLayoutTests {
         #expect(part.maxX <= fold.minX || part.minX >= fold.maxX, "\(parts)")
       }
     }
-    let (halves, centre) = room.middle(inHalves: true, showsPicture: true)
-    #expect(halves.isSplit)
-    #expect(centre - halves.gap / 2 <= fold.minX && centre + halves.gap / 2 >= fold.maxX)
-    #expect(centre - halves.width / 2 >= 0 && centre + halves.width / 2 <= 951)
   }
 
   @Test("over or under a fold across iPhone Duo stands a page's middle, and no button lies on it")

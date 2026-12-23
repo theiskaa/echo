@@ -8,7 +8,6 @@
 
     static let introductionWelcome = IntroductionFrameState(
       step: .welcome,
-      mark: .welcome,
       title: "Welcome to Echo",
       line: "See and use your other Macs from this one, and this one from your iPhone, iPad and other Macs.",
       main: IntroductionButton(
@@ -23,7 +22,6 @@
     /// A page with a way back, and its two cards.
     static let introductionPage = IntroductionFrameState(
       step: .use,
-      mark: .small,
       title: "How will you use it?",
       line: "You can change this later in Settings.",
       main: IntroductionButton(title: "Continue", event: .introduction(.next), isProminent: true, takesReturn: true),
@@ -72,7 +70,6 @@
       let cancel = IntroductionButton(title: "Cancel", event: .viewer(.leave))
       return IntroductionFrameState(
         step: .add,
-        mark: .small,
         title: message.title,
         line: message.body,
         main: message.action.map {
@@ -90,7 +87,7 @@
     }
 
     /// The room a page's middle has on a phone.
-    static let introductionPhone = introductionRooms[3].middle(inHalves: false, showsPicture: true).room
+    static let introductionPhone = introductionRooms[3].middle(showsPicture: true)
 
     /// The rooms the introduction is looked at in: the Mac's least window, a small one and the first; an iPhone,
     /// upright and on its side; an iPad; and iPhone Duo's cover and inside.

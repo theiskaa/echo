@@ -36,7 +36,7 @@ struct MobileMainStateTests {
     let home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
     var introduced = home
     introduced.introduction = MobileIntroductionState(
-      frame: IntroductionFrameState(step: .welcome, mark: .welcome, title: "Welcome", line: "")
+      frame: IntroductionFrameState(step: .welcome, title: "Welcome", line: "")
     )
     var reading = home
     reading.stage = .ground

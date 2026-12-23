@@ -3,10 +3,6 @@ import Foundation
 
 /// The introduction's words that only the Mac says.
 enum MacIntroductionWords {
-  static let welcome = String(
-    localized: "Welcome to Echo",
-    comment: "The introduction on the Mac: the first page's title"
-  )
   static let welcomeLine = String(
     localized: "See and use your Macs from wherever you are.",
     comment: "The introduction on the Mac: under Welcome to Echo"

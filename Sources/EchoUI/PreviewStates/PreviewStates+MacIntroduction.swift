@@ -4,7 +4,7 @@
   /// The Mac's introduction pages, in the words the app uses.
   extension PreviewStates {
     /// The middle of a page in its box.
-    static let introductionBox = introductionRooms[2].middle(inHalves: true, showsPicture: true).room
+    static let introductionBox = introductionRooms[2].middle(showsPicture: true)
 
     static let finishing = IntroductionLine(title: "Finish setting up", detail: "This Mac isn't shared yet")
 
@@ -143,11 +143,7 @@
     ]
 
     static let macWelcome = MacIntroductionState(
-      frame: variant(introductionWelcome) { frame in
-        frame.title = "Welcome to Echo"
-        frame.line = "See and use your Macs from wherever you are."
-        frame.quiet?.title = "Not Now"
-      }
+      frame: variant(introductionWelcome) { $0.line = "See and use your Macs from wherever you are." }
     )
 
     static let macUse = MacIntroductionState(

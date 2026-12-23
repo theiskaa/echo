@@ -44,20 +44,14 @@ enum MacIntroductionPresenter {
     var state =
       switch facts.step {
       // The last is iOS's, never among the Mac's pages.
-      case .welcome, .find: welcome
+      case .welcome, .find:
+        MacIntroductionState(frame: IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine))
       case .use: use(facts, in: window)
       case .allow: allow(facts, in: window)
       case .add: add(facts, in: window)
       }
     state.frame.steps = steps(at: facts.step)
     return state
-  }
-
-  private static var welcome: MacIntroductionState {
-    var frame = IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine)
-    frame.title = MacIntroductionWords.welcome
-    frame.quiet?.title = IntroductionWords.notNow
-    return MacIntroductionState(frame: frame)
   }
 
   // While an update hands sharing over a choice would be dropped, so neither can be made, and Continue waits.

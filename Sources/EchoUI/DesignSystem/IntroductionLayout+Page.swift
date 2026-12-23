@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension IntroductionLayout {
-  /// Between two halves beside each other: a page's two cards, or a low room's two halves.
+  /// Between a low room's two halves: the words, and the middle over the foot.
   static let halvesGap = Spacing.l
   /// The least left between the words or the middle and what is under them.
   static let clear = Spacing.l

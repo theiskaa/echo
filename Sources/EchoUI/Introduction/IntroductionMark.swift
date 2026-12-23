@@ -2,10 +2,9 @@ import SwiftUI
 
 /// Echo's one mark for the whole introduction, which goes from page to page and is never swapped for another: it
 /// fills the square it is given (``IntroductionArrangement``), drawn once at its largest and scaled down, as a canvas
-/// drawn anew at every size on its way blurs. It fades where a page has none of it, or no room for it. The splash's
-/// disc may land on its own.
+/// drawn anew at every size on its way blurs. It fades where a page has no room for it. The splash's disc may land on
+/// its own.
 struct IntroductionMark: View {
-  let mark: IntroductionFrameState.Mark
   /// The side of the largest square it is given in this room.
   let largest: CGFloat
   @Environment(\.splashLandings) private var landings
@@ -13,7 +12,7 @@ struct IntroductionMark: View {
   var body: some View {
     GeometryReader { square in
       // The offer is inside the scale, so the disc's place is measured as it is drawn.
-      SplashOffer(kind: mark == .hidden ? nil : .label, landings: landings, disc: EchoLayout.disc) { showsDisc in
+      SplashOffer(kind: .label, landings: landings, disc: EchoLayout.disc) { showsDisc in
         EchoMark(active: false, showsDisc: showsDisc)
           .frame(width: largest, height: largest)
       }
@@ -21,7 +20,7 @@ struct IntroductionMark: View {
       .foregroundStyle(Colors.label)
       .position(x: square.size.width / 2, y: square.size.height / 2)
       .animation(Motion.introductionFade) { drawn in
-        drawn.opacity(mark == .hidden || square.size.width == 0 ? 0 : 1)
+        drawn.opacity(square.size.width == 0 ? 0 : 1)
       }
     }
     .allowsHitTesting(false)
@@ -34,7 +33,7 @@ struct IntroductionMark: View {
     LightAndDark {
       HStack(spacing: Spacing.xl) {
         ForEach([PreviewStates.introductionRooms[3].measures.small, .init(middle: 0, scale: 1)], id: \.scale) { place in
-          IntroductionMark(mark: .small, largest: EchoMark.square)
+          IntroductionMark(largest: EchoMark.square)
             .frame(width: place.side, height: place.side)
         }
       }

@@ -49,17 +49,15 @@ extension IntroductionRoom {
     let end = foot.minY - IntroductionLayout.clear
     let line = measures.title + parts.title + measures.line
     let start = max(measures.middle, line + parts.line + IntroductionLayout.clear)
-    let lane = middle(inHalves: parts.inHalves, showsPicture: true)
     let hasMark = rules.pick(mac: !isLow, mobile: true)
     return IntroductionPlaces(
       mark: hasMark ? mark(measures.small.middle, side: measures.small.side) : nil,
       title: across(
-        words.middle,
-        titleWidth(hasBack: parts.hasBack),
+        words.centred(titleWidth(hasBack: parts.hasBack)),
         down: measures.title...measures.title + parts.title
       ),
       line: across(words, top: line, height: parts.line),
-      middle: across(lane.centre, lane.room.width, down: clearOfFold(start...max(start, end), needs: parts.middle)),
+      middle: across(column, down: clearOfFold(start...max(start, end), needs: parts.middle)),
       foot: foot,
       least: start + min(parts.middle, IntroductionLayout.leastMiddle) + size.height - end
     )
@@ -127,8 +125,8 @@ extension IntroductionRoom {
     CGRect(x: lane.lowerBound, y: top, width: lane.length, height: height)
   }
 
-  private func across(_ centre: CGFloat, _ width: CGFloat, down: ClosedRange<CGFloat>) -> CGRect {
-    CGRect(x: centre - width / 2, y: down.lowerBound, width: width, height: down.length)
+  private func across(_ lane: ClosedRange<CGFloat>, down: ClosedRange<CGFloat>) -> CGRect {
+    across(lane, top: down.lowerBound, height: down.length)
   }
 
   // The part of a stretch on the side of a fold across the room with more of it, where the fold would cut what stands

@@ -63,8 +63,9 @@ extension IntroductionLayout {
   /// Under this height a room is low, as an iPhone's on its side: the words stand in its leading half, the middle and
   /// the foot in the other.
   static let lowUnder: CGFloat = 500
-  /// The one column of a wide room, a card's width; two stand beside each other where a page has two.
+  /// The one column of a wide room, a card's width; and of a page that scrolls as a whole, whose words are larger.
   static let column: CGFloat = 440
+  static let scrolledColumn: CGFloat = 896
   /// The buttons at its foot.
   static let footColumn: CGFloat = 360
   /// The column at its widest in a room that isn't wide.
@@ -72,6 +73,6 @@ extension IntroductionLayout {
   /// The line under a title at its widest, in a wide room and in any other.
   static let wideWords: CGFloat = 460
   static let words: CGFloat = 330
-  /// Between the two halves of a page's middle where they stand one under the other.
+  /// Between two cards of a page's middle, one under the other.
   static let stackedGap = Spacing.m
 }

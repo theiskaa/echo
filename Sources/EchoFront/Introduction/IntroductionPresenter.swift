@@ -10,7 +10,6 @@ package enum IntroductionPresenter {
   package static func welcome(line: String) -> IntroductionFrameState {
     IntroductionFrameState(
       step: .welcome,
-      mark: .welcome,
       title: IntroductionWords.welcome,
       line: line,
       main: IntroductionButton(
@@ -23,7 +22,7 @@ package enum IntroductionPresenter {
     )
   }
 
-  /// A page after the first: the mark small over its title, and Back at its corner, which Esc presses too.
+  /// A page after the first, with Back, which Esc presses too.
   ///
   /// - Parameters:
   ///   - step: Which page.
@@ -43,7 +42,6 @@ package enum IntroductionPresenter {
   ) -> IntroductionFrameState {
     IntroductionFrameState(
       step: step,
-      mark: .small,
       title: title,
       line: line,
       note: note,
@@ -67,10 +65,10 @@ package enum IntroductionPresenter {
   /// The frame while a Mac is paired from a page, and the message its middle draws; nil until the visit has a message,
   /// and for its picture.
   ///
-  /// The title, the line and the buttons are the message's own, under the mark, which stays where a page has it. One
-  /// with no button gets the visit's way out, Cancel or Disconnect, which the app has in the header the page covers. An
-  /// answer to a code is never pressed by Return, and only a code has Back: without it, someone who pressed Pair on a
-  /// stranger's Mac could only leave by saying the codes differ.
+  /// The title, the line and the buttons are the message's own. One with no button gets the visit's way out, Cancel or
+  /// Disconnect, which the app has in the header the page covers. An answer to a code is never pressed by Return, and
+  /// only a code has Back: without it, someone who pressed Pair on a stranger's Mac could only leave by saying the
+  /// codes differ.
   ///
   /// - Parameters:
   ///   - visit: The visit as shown.
@@ -96,7 +94,6 @@ package enum IntroductionPresenter {
     let quiet = message.secondary.map { IntroductionButton(title: $0.title, event: .viewer($0.event)) }
     let frame = IntroductionFrameState(
       step: step,
-      mark: .small,
       title: message.title,
       line: message.body,
       main: main,

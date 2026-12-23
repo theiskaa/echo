@@ -1,20 +1,8 @@
-/// What every page of the introduction has, whatever is in its middle: Echo's mark, the title and the line under it,
-/// a small note, the buttons at its foot, the way back, and which step it is.
+/// What every page of the introduction has under Echo's mark, whatever is in its middle: the title and the line under
+/// it, a small note, the buttons at its foot, the way back, and which step it is.
 public struct IntroductionFrameState: Equatable, Sendable {
-  /// Where Echo's mark stands. It moves there from where it was.
-  public enum Mark: Equatable, Sendable {
-    /// Large, over the welcome.
-    case welcome
-    /// Small, over a page's title.
-    case small
-    /// Not on the page.
-    case hidden
-  }
-
   /// Which page it is, so a change of it slides and any other change only fades.
   public var step: IntroductionStep
-  /// Where the mark stands.
-  public var mark: Mark
   /// The page's title, whatever state the page is in.
   public var title: String
   /// The line under the title.
@@ -35,7 +23,6 @@ public struct IntroductionFrameState: Equatable, Sendable {
   /// Creates the frame.
   public init(
     step: IntroductionStep,
-    mark: Mark,
     title: String,
     line: String,
     note: String? = nil,
@@ -46,7 +33,6 @@ public struct IntroductionFrameState: Equatable, Sendable {
     steps: IntroductionSteps? = nil
   ) {
     self.step = step
-    self.mark = mark
     self.title = title
     self.line = line
     self.note = note

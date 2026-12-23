@@ -4,8 +4,6 @@ import SwiftUI
 struct IntroductionParts: Equatable, Sendable {
   /// Whether it is the welcome, whose title is larger and which has nothing between its words and the foot.
   var isWelcome: Bool
-  /// Whether its middle is two cards, which stand beside each other where the room is wide.
-  var inHalves: Bool
   /// Whether Back stands in its corner.
   var hasBack: Bool
   /// How tall the title is, and the line under it.

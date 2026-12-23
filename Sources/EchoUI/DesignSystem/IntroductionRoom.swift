@@ -50,7 +50,7 @@ struct IntroductionRoom: Equatable, Sendable {
     )
   }
 
-  /// Whether two cards may stand beside each other.
+  /// Whether it is wide, as an iPad's and an open iPhone Duo's: its middle is then a column narrower than the room.
   var isWide: Bool {
     size.width >= IntroductionLayout.wideFrom
   }

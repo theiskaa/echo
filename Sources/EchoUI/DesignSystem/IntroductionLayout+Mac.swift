@@ -24,8 +24,6 @@ extension IntroductionLayout {
   static let macLowFoot = Spacing.m
   /// The main button's width, whatever its words.
   static let macMain: CGFloat = 240
-  /// The two halves of a page's middle beside each other: as tall as this, and more where their words need it.
-  static let macHalfHeight: CGFloat = 280
   /// The welcome's line at its widest.
   static let macWelcomeWords: CGFloat = 420
 }
