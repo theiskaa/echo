@@ -601,6 +601,29 @@ struct MobileControllerTests {
     #expect(told.withLock { $0 } == 1)
   }
 
+  @Test("a change in what the visit shows draws the window once")
+  func visitChangeDrawsOnce() async throws {
+    let controller = try await twoPaired()
+    await untilObserved { !controller.search.isLooking }
+    let visit = try #require(controller.stage?.visit)
+    visit.shown = .studio(.connected(.studio), choiceID: pairedStudio.choiceID)
+    await MainActor.turn()
+    let told = Mutex(0)
+    func draw() {
+      withObservationTracking {
+        _ = controller.state
+      } onChange: {
+        told.withLock { $0 += 1 }
+      }
+    }
+    draw()
+    visit.shown?.chrome.note = "Report.pdf was sent"
+    draw()
+    // What follows the visit takes its turn once the window was drawn for the change.
+    await MainActor.turn()
+    #expect(told.withLock { $0 } == 1)
+  }
+
   @Test(
     "Try Again's next picture has the window to itself, with the list brought over the last one put away",
     .enabled(if: Frame.pictureDecodes)

@@ -203,7 +203,13 @@ final class ScanController {
   ///
   /// - Parameter visit: The visit as the sheet follows it; nil with none.
   func wait(on visit: ScanVisit?) {
-    sheet.visit(visit)
+    // Told with every change of what the visit shows, so a sheet that stays as it was is not written again and the
+    // window isn't drawn for it.
+    var moved = sheet
+    moved.visit(visit)
+    if moved != sheet {
+      sheet = moved
+    }
   }
 
   // A code was read and taken: it is felt and said, and handed to the window.

@@ -25,11 +25,17 @@ import SwiftUI
 /// Nothing of a code is logged.
 @Observable
 final class MobileController {
-  // Where the window stands. The choice is written to the preferences only as it changes.
+  // Where the window stands. A step is taken on a copy and written back, and an equal value is told to nobody, so one
+  // that changes nothing doesn't draw the window.
   private var navigation: MobileNavigation {
+    get { standing }
+    set { standing = newValue }
+  }
+  // The choice is written to the preferences only as it changes.
+  private var standing: MobileNavigation {
     didSet {
-      if navigation.choice != oldValue.choice {
-        preferences.choice = navigation.choice
+      if standing.choice != oldValue.choice {
+        preferences.choice = standing.choice
       }
     }
   }
@@ -116,7 +122,7 @@ final class MobileController {
     self.kind = kind
     self.search = search
     self.preferences = preferences
-    navigation = MobileNavigation(preferences.choice)
+    standing = MobileNavigation(preferences.choice)
     playsHaptics = seams.playsHaptics
     openSettings = seams.openSettings
     version = seams.version
@@ -769,13 +775,9 @@ final class MobileController {
   }
 
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page. What the system only
-  // says back is not written again, so the window isn't drawn for it.
+  // says back changes nothing, so the window isn't drawn for it.
   func keepColumns(_ made: MobileColumns) {
-    var kept = navigation
-    kept.keep(made, onStage: onStage)
-    if kept != navigation {
-      navigation = kept
-    }
+    navigation.keep(made, onStage: onStage)
   }
 
   // A press on the picture while the list of Macs covers it puts the list away, as a click beside a sidebar over a
