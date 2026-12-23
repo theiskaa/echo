@@ -120,9 +120,10 @@ extension StageInput {
 
   /// A click begins. While the list of Macs covers the picture, the click only asks for it to go, as a click beside a
   /// sidebar over a page does. While watching, Control bounces. While the trackpad's lesson is practised a finger's or
-  /// the Pencil's is practice: the keys row is left as it is, Switch Apps open and a latched key unused. While Switch
-  /// Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes up,
-  /// and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  /// the Pencil's is practice: the keys row is left as it is, Switch Apps open and a latched key unused; a trackpad's
+  /// or a mouse's ends a lesson that began by itself. While Switch Apps from the keys row holds ⌘, a click picks the
+  /// app under the pointer: the pointer goes there and ⌘ comes up, and no click goes, which would land as a ⌘-click on
+  /// whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -143,6 +144,9 @@ extension StageInput {
     }
     guard !practises(input) else {
       return .goes
+    }
+    if input == .keyOrClick {
+      leaveLesson()
     }
     guard !fence.awaits else {
       return .watching

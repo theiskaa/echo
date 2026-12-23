@@ -47,6 +47,15 @@ struct PracticeGateTests {
     }
   }
 
+  @Test("a drag begun for real goes on to its drop as practice starts, and the next move is practice")
+  func realDragGoesOn() throws {
+    var gate = PracticeGate()
+    let pressed = gate.passes(try click(down: true), practising: false)
+    let rest = [try move(held: .left), try click(down: false), try move()].map { gate.passes($0, practising: true) }
+    #expect(pressed)
+    #expect(rest == [true, true, false])
+  }
+
   @Test("a scroll practised holds back its end and its coast after the lesson, and a new one goes")
   func scrollOutlivesTheLesson() {
     var gate = PracticeGate()

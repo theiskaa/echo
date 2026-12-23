@@ -75,6 +75,7 @@ struct StageInputTouchTests {
   @Test("while the lesson is practised a mouse's pointer moves, clicks and drags on the Mac, and passes no step")
   func mouseReachesTheMac() throws {
     let (input, sent) = lesson()
+    input.lessonAgain()
     clock.advance(by: TrackpadLesson.seen)
     let dragged = CGPoint(x: 800, y: 400)
     input.move(to: landed, in: picture)
@@ -91,6 +92,20 @@ struct StageInputTouchTests {
     )
     #expect(input.lastClick == CGPoint(x: 0.1, y: 0.2))
     #expect(input.lesson?.step == .move)
+  }
+
+  @Test("a mouse's click ends a lesson that began by itself, which isn't done, and leaves one the person asked for")
+  func clickLeavesTheLesson() {
+    let (input, _) = lesson()
+    for asked in [false, true] {
+      if asked {
+        input.lessonAgain()
+      }
+      input.press(Click.primary, at: landed, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+      input.release(Click.primary, at: landed, in: picture)
+      #expect(input.practising == asked)
+      #expect(!input.lessonEnded)
+    }
   }
 
   @Test("while the lesson is practised a trackpad's scroll, a wheel and a swipe with the key held reach the Mac")

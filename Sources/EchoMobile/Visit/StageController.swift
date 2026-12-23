@@ -45,6 +45,8 @@ final class StageController {
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
   // Whether a visit was under way when the visit last moved on.
   @ObservationIgnored private var wasUnderWay = false
+  // Whether the trackpad's lesson was wanted as last looked at, so its note shows as it comes and not at each step.
+  @ObservationIgnored private var lessonWasWanted = false
   // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
   // and not again as a reconnect hides and brings back why.
   @ObservationIgnored private var taken: (serial: Int, switches: Int)?
@@ -256,8 +258,9 @@ final class StageController {
         preferences?.gestureTipShown = true
       }
     }
-    // The trackpad's lesson begins the first time the trackpad takes fingers on this device, unless the person last used
-    // a key or a click, and again once they ask for it; it is kept as done only once it ran to its end or was skipped.
+    // The trackpad's lesson begins the first time the trackpad takes fingers on this device, or, after a key or a
+    // click, as a finger next uses it, and again once the person asks for it; it is kept as done only once it ran to
+    // its end or was skipped.
     let lesson = follow { [weak self] in
       self?.lessonWanted ?? false
     } apply: { [weak self] _ in
@@ -690,15 +693,19 @@ final class StageController {
       .post()
   }
 
-  // Whether the trackpad's lesson is still to be done, on a trackpad that takes fingers now.
+  // Whether the trackpad's lesson belongs on a trackpad that takes fingers now: one under way, or one still to be done.
+  // It is for fingers, so after a key or a click none begins until a finger uses the trackpad.
   private var lessonWanted: Bool {
-    pane.input.padIsLive && !preferences.trackpadLessonDone
+    let input = pane.input
+    return input.padIsLive && !preferences.trackpadLessonDone
+      && (input.lessonStep != nil || input.lastInput != .keyOrClick)
   }
 
-  // The trackpad's lesson begins, or goes on, where it is wanted, under the note that says it is only practice. It is
-  // for fingers, so by itself none begins while the person last used a keyboard, a trackpad or a mouse.
+  // The trackpad's lesson begins, or goes on, as it comes to be wanted, under the note that says it is only practice.
   private func startLesson() {
-    guard lessonWanted, pane.input.lessonStep != nil || pane.input.lastInput != .keyOrClick else {
+    let wanted = lessonWanted
+    defer { lessonWasWanted = wanted }
+    guard wanted, !lessonWasWanted else {
       return
     }
     pane.input.startLesson()

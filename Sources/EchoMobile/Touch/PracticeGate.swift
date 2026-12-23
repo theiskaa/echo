@@ -55,10 +55,12 @@ nonisolated struct PracticeGate {
       down.remove(click.button)
       return pressed.remove(click.button) == nil
     case .pointer(let pointer):
-      if practising {
+      // A drag that began for real, before the lesson did, goes on to its drop.
+      guard !practising || !down.isEmpty else {
         movedHere = true
+        return false
       }
-      return !practising && (pointer.buttons.isEmpty || pressed.isEmpty)
+      return pointer.buttons.isEmpty || pressed.isEmpty
     case .scroll(let scroll):
       return scrolls(scroll, practising: practising)
     case .letGo:

@@ -831,17 +831,21 @@ final class StageInput {
     keys.run(command)
   }
 
-  /// The trackpad's lesson begins at its first step, unless it runs already.
+  /// The trackpad's lesson begins by itself at its first step, unless one runs already.
   func startLesson() {
     if lesson == nil {
-      lessonAgain()
+      beginLesson(asked: false)
     }
   }
 
   /// The trackpad's lesson from its first step, from Play the Trackpad Lesson: one under way starts over, and with none
   /// one begins, whatever the person last used, which shows as the trackpad next takes fingers.
   func lessonAgain() {
-    lesson = TrackpadLesson(at: elapsed())
+    beginLesson(asked: true)
+  }
+
+  private func beginLesson(asked: Bool) {
+    lesson = TrackpadLesson(at: elapsed(), asked: asked)
     lessonEnded = false
   }
 
@@ -852,6 +856,16 @@ final class StageInput {
     }
     lesson = nil
     lessonOver()
+  }
+
+  /// A trackpad or a mouse clicked: a lesson that began by itself goes, as it is for fingers, and isn't done, so it
+  /// begins again as a finger next uses the trackpad. One the person asked for stays.
+  func leaveLesson() {
+    guard lesson?.asked == false else {
+      return
+    }
+    lesson = nil
+    practiceEnded()
   }
 
   /// Whether the lesson is practised now: while it runs and the trackpad takes fingers, where it shows.
@@ -900,11 +914,16 @@ final class StageInput {
   // A picture one point each way, in which a place on it is its own share of the display.
   private static let unit = CGSize(width: 1, height: 1)
 
-  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms the next drag,
-  // and where practice moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised
-  // press still held sends it there as it comes up.
+  // The lesson ended, done or skipped.
   private func lessonOver() {
     lessonEnded = true
+    practiceEnded()
+  }
+
+  // No lesson runs any more: no press or tap it practised counts with the next click or arms the next drag, and where
+  // practice moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised press still
+  // held sends it there as it comes up.
+  private func practiceEnded() {
     pointer.startOver()
     padDrag.disarm()
     if practice.pointerToTell() {

@@ -25,6 +25,7 @@ struct StageControllerTests {
     mayConnectHere: false
   )
   private let clock = ManualClock()
+  private let picture = CGSize(width: 100, height: 100)
 
   @Test("the button on the page of a Mac whose Echo is newer opens the app Echo is updated in")
   func downloadOpensUpdates() async throws {
@@ -631,25 +632,56 @@ struct StageControllerTests {
   }
 
   @Test(
-    "the trackpad's lesson begins by itself only for fingers, not after a click, and once asked for after one too",
+    "after a click the trackpad's lesson begins as a finger uses the pad, each time until it is done",
     .timeLimit(.minutes(1))
   )
-  func lessonIsForFingers() async throws {
+  func lessonWaitsForAFinger() async throws {
+    let (stage, preferences) = try await makeStage()
+    let input = stage.pane.input
+    _ = controlling(stage)
+    input.touchMode = .trackpad
+    for _ in 0..<2 {
+      input.press(Click.primary, at: .zero, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+      input.release(Click.primary, at: .zero, in: picture)
+      await MainActor.turn()
+      #expect(!input.practising)
+      input.tap(Click.primary, at: .zero, in: picture, time: .zero)
+      await untilObserved { input.practising }
+    }
+    #expect(!preferences.trackpadLessonDone)
+  }
+
+  @Test("once asked for the trackpad's lesson begins after a click too", .timeLimit(.minutes(1)))
+  func lessonAskedFor() async throws {
     let (stage, _) = try await makeStage()
     let input = stage.pane.input
     _ = controlling(stage)
-    let picture = CGSize(width: 100, height: 100)
     input.press(Click.primary, at: .zero, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
     input.release(Click.primary, at: .zero, in: picture)
-    input.touchMode = .trackpad
-    await MainActor.turn()
-    #expect(input.lesson == nil)
-    #expect(!stage.pane.lines.noteShown)
-    input.cover(true)
     input.lessonAgain()
-    input.cover(false)
+    input.touchMode = .trackpad
     await untilObserved { stage.pane.lines.noteShown }
     #expect(input.practising)
+  }
+
+  @Test("the lesson's note shows as the lesson comes, and not again as a step passes", .timeLimit(.minutes(1)))
+  func lessonNoteOnce() async throws {
+    let (stage, _) = try await makeStage()
+    let input = stage.pane.input
+    _ = controlling(stage)
+    input.touchMode = .trackpad
+    await untilObserved { stage.pane.lines.noteShown }
+    await clock.until(asleep: Motion.noteHold)
+    clock.advance(by: Motion.noteHold)
+    await untilObserved { !stage.pane.lines.noteShown }
+    let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)
+    input.pointerMoved(
+      FingerMove(travel: slide, speed: 50, time: .zero, display: picture, room: picture.width),
+      in: picture
+    )
+    #expect(input.lessonStep == .click)
+    await MainActor.turn()
+    #expect(!stage.pane.lines.noteShown)
   }
 
   @Test("the picture's facts carry the lesson's step only while the pad practises it, and the room as laid out")
