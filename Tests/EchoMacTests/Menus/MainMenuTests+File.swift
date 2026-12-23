@@ -49,6 +49,20 @@ extension MainMenuTests {
     #expect(!applies(pair))
   }
 
+  @Test("⌘O opens the Mac chosen while the window is in front, and Open in File is greyed behind another window")
+  func opens() async throws {
+    let main = try await home()
+    var isKey = false
+    let menu = MainMenu.make(bound(main, mainIsKey: { isKey }))
+    let open = try #require(menu.items[1].submenu?.items.first { $0.title == MacWords.open })
+    #expect(!applies(open))
+    isKey = true
+    #expect(applies(open))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.command("o", shift: false, code: KeyCode.o)))
+    #expect(main.echo.viewer?.visit.visiting == "Studio.local")
+    main.echo.viewer?.visit.disconnect()
+  }
+
   // The main window's controller with Studio paired, whose page it shows.
   private func home() async throws -> MainController {
     let identity = Identity.sample("Home")

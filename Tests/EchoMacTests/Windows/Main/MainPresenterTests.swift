@@ -539,6 +539,18 @@ struct MainPresenterTests {
     #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true)).sidebar.returnOpens == nil)
   }
 
+  @Test("Open in File opens the Mac chosen, again where its visit ended, and not with none, one offline or one open")
+  func menuOpens() {
+    let macs = [listed("Office"), listed("Studio")]
+    #expect(state(macs: macs).open == .open(id: "Office"))
+    #expect(state(macs: macs, visit: shown(.ended(.stopped), onStage: false)).open == .viewer(.again))
+    var pairing = MainSession(sidebar: SidebarFit(hidden: false))
+    pairing.chosen = .add
+    #expect(state(macs: macs, session: pairing).open == nil)
+    #expect(state(macs: [listed("Office", online: false)]).open == nil)
+    #expect(state(macs: macs, visiting: "Office", visit: shown(onStage: true)).open == nil)
+  }
+
   @Test("a double-click on the Mac of a visit that ended opens it again, also where the message offers only Close")
   func pressAfterEnding() {
     let press = { (ending: ViewerEnding) in

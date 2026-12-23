@@ -47,4 +47,8 @@ struct MainMenuActions {
   var addMac: () -> Void = {}
   /// Whether Pair… applies now: not with the pair page in front, nor while a Mac that let this one in is open.
   var addMacApplies: () -> Bool = { false }
+  /// Opens the Mac chosen in the main window.
+  var open: () -> Void = {}
+  /// Whether Open applies now: while the main window is key and its Mac can be opened.
+  var openApplies: () -> Bool = { false }
 }

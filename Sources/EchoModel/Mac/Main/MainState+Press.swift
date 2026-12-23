@@ -11,4 +11,13 @@ extension MainState {
     }
     return stage.press ?? (stage.hasEnded ? .open(id: row) : nil)
   }
+
+  /// What Open in the menus does: opens the Mac chosen, or opens it again where its visit ended. Nil with none chosen,
+  /// one that can't be opened now, and while one is open.
+  package var open: MainEvent? {
+    guard case .mac(let row) = sidebar.selected, let press = press(row: row), press != .lookAgain else {
+      return nil
+    }
+    return press
+  }
 }

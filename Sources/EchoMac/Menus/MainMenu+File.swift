@@ -2,7 +2,8 @@ import AppKit
 import EchoFront
 
 extension MainMenu {
-  /// File's items: Pair…, which brings the main window forward on the pair page; then Close, for the window in front.
+  /// File's items: Pair…, which brings the main window forward on the pair page; Open, for the Mac chosen there; then
+  /// Close, for the window in front.
   static func fillFile(_ file: NSMenu, _ actions: MainMenuActions) {
     file.addItem(
       MenuAction.item(
@@ -10,6 +11,14 @@ extension MainMenu {
         chord: MenuKeys.addMac,
         look: { MenuAction.Look(enabled: actions.addMacApplies()) },
         action: actions.addMac
+      )
+    )
+    file.addItem(
+      MenuAction.item(
+        MacWords.open,
+        chord: MenuKeys.open,
+        look: { MenuAction.Look(enabled: actions.openApplies()) },
+        action: actions.open
       )
     )
     file.addItem(.separator())

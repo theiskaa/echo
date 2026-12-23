@@ -23,7 +23,10 @@ package enum MacWords {
     localized: "Open here",
     comment: "A Mac's row: the Mac open in Echo on this device"
   )
-  package static let open = String(localized: "Open", comment: "A Mac's row, and its page on the Mac: opens a Mac here")
+  package static let open = String(
+    localized: "Open",
+    comment: "A Mac's row, its page on the Mac, and File's item, ⌘O: opens a Mac here"
+  )
   package static let switchTo = String(
     localized: "Switch",
     comment: "A Mac's row, and its page on the Mac: leaves the Mac open here and opens this one instead"
