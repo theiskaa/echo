@@ -20,7 +20,7 @@ struct Jiggle: ViewModifier {
       .animation(Motion.jiggleRest) {
         $0.rotationEffect(shakes ? Motion.jiggle * -lean : .zero)
       }
-      .animation(shakes ? .easeInOut(duration: swing).repeatForever() : Motion.jiggleRest) {
+      .animation(shakes ? toAndFro : Motion.jiggleRest) {
         $0.rotationEffect(shakes ? Motion.jiggle * lean * 2 : .zero)
       }
       .onAppear { hasAppeared = true }
@@ -28,6 +28,11 @@ struct Jiggle: ViewModifier {
 
   private var shakes: Bool {
     isOn && isHeld && hasAppeared && !reduceMotion
+  }
+
+  private var toAndFro: Animation {
+    .easeInOut(duration: swing)
+      .repeatForever()
   }
 }
 

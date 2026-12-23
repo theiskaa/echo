@@ -16,14 +16,16 @@ struct KeyRowEditorPage: View {
   @State private var drag: KeyRowEditorState.Drag?
   @State private var isHeld = false
   @State private var rowFrame = CGRect.zero
+  // How often a KeyDrop has told of the key over it, which is let go once none does.
+  @State private var heard = 0
 
   var body: some View {
     // Anywhere on the page but the keys' own group is out of the row.
-    KeyDrop(drop: dropOut) { _ in
+    KeyDrop(drop: state.droppedOut, hold: hold, send: send) { _ in
       SheetPage(title: state.title) {
-        // A key let go on its own group but on no part stays where it was: the group takes it, so it never reaches
-        // the page under it, which would take it off the row.
-        KeyDrop(drop: { state.droppedOut($0) != nil }) { _ in
+        // A key let go on its own group but on no part goes back where it was, and never reaches the page under it,
+        // which would take it off the row.
+        KeyDrop(drop: { _ in nil }, hold: hold, send: send) { _ in
           placedKeys
             .onGeometryChange(for: CGRect.self) {
               $0.frame(in: .named(KeyReorder.page))
@@ -35,6 +37,7 @@ struct KeyRowEditorPage: View {
           title: state.addTitle,
           groups: state.groups,
           newShortcut: state.newShortcut,
+          held: drag?.key,
           canMove: { state.makesRoom($0, for: drag) },
           add: { send(.move($0.key, to: .middle, before: nil)) },
           new: { send(.newShortcut) },
@@ -46,7 +49,7 @@ struct KeyRowEditorPage: View {
         }
       }
     }
-    .modifier(KeyReorder(state: state, drag: $drag, isHeld: $isHeld, row: $rowFrame, send: send))
+    .modifier(KeyReorder(state: state, drag: $drag, isHeld: $isHeld, row: $rowFrame, heard: $heard, send: send))
     .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
       Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
       Button(state.resetQuestion.cancel, role: .cancel) {}
@@ -61,7 +64,7 @@ struct KeyRowEditorPage: View {
   private var placedKeys: some View {
     FormGroup(title: state.yourKeys, footnote: state.dragHint, look: .sheet, rowsLead: .nothing) {
       ForEach(state.parts, id: \.part) { part in
-        KeyDrop(drop: { drop($0, on: part.part, over: nil) }) { over in
+        KeyDrop(drop: { state.dropped($0, on: part.part, over: nil) }, hold: hold, send: send) { over in
           KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
             ForEach(part.slots) { slot in
               switch slot {
@@ -90,9 +93,15 @@ struct KeyRowEditorPage: View {
   // A key's tile, which is dragged, held shows its menu, shakes while a key is dragged that its part makes room for,
   // and which VoiceOver moves up and down its part.
   private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
-    KeyDrop(reach: KeyRowLayout.editorReach, drop: { drop($0, on: part.part, over: row.key) }) { over in
+    KeyDrop(
+      reach: KeyRowLayout.editorReach,
+      drop: { state.dropped($0, on: part.part, over: row.key) },
+      hold: hold,
+      send: send
+    ) { over in
       KeyTile(cap: row.cap, isTarget: over)
         .modifier(Jiggle(isOn: state.shakes(part, during: drag), isHeld: $isHeld))
+        .modifier(KeyHeld(isHeld: drag?.key == row.key))
     }
     .keyLift(row)
     .contextMenu {
@@ -144,22 +153,10 @@ struct KeyRowEditorPage: View {
     }
   }
 
-  // A key of this page is taken wherever in the group it is let go, also where that changes nothing, as on itself or
-  // on a part with no room.
-  private func drop(_ dragged: String, on part: KeyRowPart, over: KeyRowKey?) -> Bool {
-    take(state.dropped(dragged, on: part, over: over))
-  }
-
-  private func dropOut(_ dragged: String) -> Bool {
-    take(state.droppedOut(dragged))
-  }
-
-  private func take(_ change: KeyRowEditorEvent?) -> Bool {
-    guard let change else {
-      return false
-    }
-    send(change)
-    return true
+  private func hold(_ dragged: String) {
+    heard += 1
+    drag = state.lifted(dragged: dragged)
+    isHeld = drag != nil
   }
 }
 

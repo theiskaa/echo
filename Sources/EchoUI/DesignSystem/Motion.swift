@@ -88,6 +88,10 @@ public enum Motion {
   static let jiggleSwing = 0.12...0.14
   /// A jiggling key coming to rest upright.
   static let jiggleRest = strong(0.25)
+  /// Before iOS 27, how long nothing is heard of a dragged key, which what it is over hears of on every frame, before
+  /// it counts as let go, and as long again before its place fills. By then the system has taken it back there, in
+  /// 0.38 s, and its copy covers the place until 1.28 s, as measured on iOS 26.5.
+  static let dragSilence = Duration.milliseconds(200)
 
   /// A number changing in place, as the prompt's countdown: its digits roll to the new one.
   static let numberChange = strong(0.25)

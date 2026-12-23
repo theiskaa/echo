@@ -26,6 +26,14 @@ struct KeyRowEditorStateDropTests {
     #expect(editor.dropped(dragged(.space), on: .more, over: .home) == .move(.space, to: .more, before: .home))
   }
 
+  @Test("a key let go where it stands, on a part with no room for it, or off a row it isn't on does nothing")
+  func staysWhereNothingChanges() {
+    #expect(editor.dropped(dragged(.control), on: .middle, over: .control) == nil)
+    #expect(editor.dropped(dragged(.command), on: .middle, over: nil) == nil)
+    #expect(KeyRowEditorState.sample(leftTakes: false).dropped(dragged(.home), on: .left, over: .tab) == nil)
+    #expect(editor.droppedOut(dragged(.space)) == nil)
+  }
+
   @Test("only a key of this page is dropped, not one of the right card, which stays, nor other text")
   func otherTextIsNoKey() {
     #expect(editor.droppedOut(dragged(.control)) == .remove(.control))

@@ -127,8 +127,9 @@ struct KeyRowEditorPresenterTests {
       let editor = state(choice)
       let rows = editor.parts.flatMap(\.rows) + editor.groups.flatMap(\.rows)
       let dragged = try #require(rows.first { $0.key == key })
-      let change = try #require(editor.dropped(dragged.dragged, on: part, over: over))
-      choice = KeyRowEditing.apply(change, to: choice)
+      if let change = editor.dropped(dragged.dragged, on: part, over: over) {
+        choice = KeyRowEditing.apply(change, to: choice)
+      }
     }
     try drop(.command, .middle, .escape)
     #expect(choice.row.middle == [.command, .escape, .control])

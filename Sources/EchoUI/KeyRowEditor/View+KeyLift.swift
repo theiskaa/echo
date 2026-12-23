@@ -13,7 +13,12 @@ extension View {
       lifting
     } else {
       lifting
-        .draggable(row.dragged)
+        .onDrag {
+          let text = NSItemProvider(object: row.dragged as NSString)
+          // Read at once where the key is, while the text itself comes only later.
+          text.suggestedName = row.dragged
+          return text
+        }
     }
   }
 }

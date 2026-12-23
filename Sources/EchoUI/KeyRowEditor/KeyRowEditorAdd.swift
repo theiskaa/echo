@@ -8,6 +8,8 @@ struct KeyRowEditorAdd<Places: View>: View {
   let groups: [KeyRowEditorState.Group]
   /// "New Shortcut…".
   let newShortcut: String
+  /// The key being dragged; nil while none is.
+  var held: KeyRowKey?
   /// Whether a group's keys can be lifted now, and make room for one dragged over them.
   var canMove: (KeyRowEditorState.Group) -> Bool = { _ in true }
   /// Adds a key to the middle's end.
@@ -57,6 +59,7 @@ struct KeyRowEditorAdd<Places: View>: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .modifier(KeyHeld(isHeld: held == row.key))
     .keyLift(row)
     .contextMenu {
       places(row)
