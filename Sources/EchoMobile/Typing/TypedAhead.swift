@@ -26,11 +26,6 @@ nonisolated struct TypedAhead: Equatable {
       .joined()
   }
 
-  /// Whether there is anything to go.
-  var isEmpty: Bool {
-    steps.isEmpty
-  }
-
   /// What goes to the Mac, in order, a Return or Tab as text too, so no modifier held as it goes joins it.
   var sent: [TypingBuffer.Sent] {
     steps.map { step in

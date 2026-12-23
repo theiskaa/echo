@@ -338,6 +338,117 @@ struct HeldTextTests {
     #expect(!hold.holds)
   }
 
+  @Test("what is typed as the picture is back is the rest of what was kept apart, until a second goes without any")
+  func rest() {
+    var hold = named
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hello wor")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    var time = Duration.seconds(12)
+    for character in "ld\nhunter2" {
+      time += HeldText.restWithin - .milliseconds(1)
+      let over = hold.typesOn(at: time)
+      #expect(!over)
+      hold.typed([.typed(character)], at: time)
+    }
+    #expect(
+      hold.attempts == [
+        .init(text: "hello world", returned: true), .init(text: "hunter2", returned: false, shown: "•••••••"),
+      ]
+    )
+    time += HeldText.restWithin
+    #expect(!hold.keepsRest(at: time))
+    let told = [hold.typesOn(at: time), hold.typesOn(at: time)]
+    #expect(told == [true, false])
+  }
+
+  @Test("a click, a key, an Insert or the line let go ends the rest of it, and a modifier or an older line doesn't")
+  func endsRest() {
+    let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
+      ({ $0.mayMove(at: .seconds(12)) }, false),
+      ({ $0.pressed(KeyCode.left, at: .seconds(12)) }, false),
+      ({ $0.pressed(KeyCode.leftShift, at: .seconds(12)) }, true),
+      ({ $0.sent("make", returned: false, at: .seconds(12)) }, false),
+      ({ $0.dropAttempt(1) }, false),
+      ({ $0.dropAttempt(0) }, true),
+    ]
+    for (act, still) in acts {
+      var hold = named
+      hold.refuse("a\nb")
+      hold.pause(at: .seconds(10))
+      hold.typed([.text("hello wor")], at: .seconds(11))
+      hold.aheadMoves()
+      _ = hold.resume(at: .seconds(12))
+      act(&hold)
+      #expect(hold.keepsRest(at: .seconds(12)) == still)
+    }
+  }
+
+  @Test("the rest of what a pause kept apart, typed over the next pause, doesn't go without its start")
+  func restOverNextPause() {
+    var hold = named
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hello wor")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.pause(at: .milliseconds(12_500))
+    hold.typed([.text("ld")], at: .seconds(13))
+    #expect(hold.resume(at: .seconds(14)).isEmpty)
+    #expect(hold.attempts.map(\.text) == ["hello wor", "ld"])
+  }
+
+  @Test("what is typed after a pause that kept nothing from the Mac is no rest, though where it goes may have changed")
+  func noRest() {
+    var hold = named
+    hold.pause(at: .seconds(10))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    #expect(!hold.keepsRest(at: .seconds(12)))
+  }
+
+  @Test("a password field takes what may be the password, though an older line was let go meanwhile")
+  func olderLineLetGo() {
+    var hold = named
+    hold.refuse("a\nb")
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hunter2")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.dropAttempt(0)
+    hold.fieldHeard(.secret, turned: true, at: .seconds(12))
+    #expect(hold.attempts.isEmpty)
+  }
+
+  @Test("a password field clicked into after a pause takes nothing kept apart, as that was typed for the field before")
+  func clickedIntoPassword() {
+    var hold = named
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hello")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.mayMove(at: .seconds(12))
+    hold.fieldHeard(.secret, turned: true, at: .seconds(12))
+    #expect(hold.attempts.map(\.text) == ["hello"])
+  }
+
+  @Test("a line that makes way for another, and a word chosen late, stand after what was typed before them")
+  func laterStandAfter() {
+    let later: [(inout HeldText) -> Void] = [
+      { $0.putAside("make") },
+      { $0.wordChosen([.text("make")]) },
+    ]
+    for add in later {
+      var hold = named
+      hold.pause(at: .seconds(10))
+      hold.typed([.text("ls")], at: .seconds(11))
+      hold.aheadMoves()
+      _ = hold.resume(at: .seconds(12))
+      add(&hold)
+      #expect(hold.attempts.map(\.text) == ["ls", "make"])
+    }
+  }
+
   @Test("what went exactly at the cutoff before a pause may be lost, and what went just before that arrived")
   func cutoff() {
     var hold = named

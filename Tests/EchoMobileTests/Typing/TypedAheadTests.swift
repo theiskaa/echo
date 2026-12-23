@@ -59,6 +59,6 @@ struct TypedAheadTests {
 
   @Test("what is typed and deleted again leaves nothing to go")
   func nothingLeft() {
-    #expect(typed([.typed("a")], [.delete]).isEmpty)
+    #expect(typed([.typed("a")], [.delete]).sent.isEmpty)
   }
 }

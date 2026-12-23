@@ -211,7 +211,7 @@ struct StageInputDictationTests {
     #expect(try sent.all.dropFirst(before) == [text(" they are")])
   }
 
-  @Test("what is said over a pause the Mac's focus moves in is kept apart as one text, and none of it goes after")
+  @Test("what is said over a pause the Mac's focus moves in is kept apart as one text, with what iOS adds to it after")
   func focusMovedOverPause() throws {
     let (input, sent) = dictating("Send it to")
     focus(on: .text, turn: 1, in: input)
@@ -222,12 +222,13 @@ struct StageInputDictationTests {
     let before = sent.all.count
     input.draw(.studio(.controlling))
     #expect(input.typed.attempts.map(\.text) == ["Send it to Anna now"])
-    change("Send it to Anna now", to: "Send it to Anna now, please.", in: input)
+    change("Send it to Anna now", to: "Send it to Anna now please.", in: input)
     #expect(sent.all.count == before)
+    #expect(input.typed.attempts.map(\.text) == ["Send it to Anna now please."])
   }
 
-  @Test("words kept apart after a pause, as dots where the field has no name, never go as iOS changes them")
-  func keptApartAfterPause() throws {
+  @Test("words kept apart after a pause, as dots where the field has no name, never go as iOS adds to them")
+  func keptApartAfterPause() {
     let (input, sent) = dictating("Hello", typesLate: false)
     input.draw(.studio(.controlling) { .reconnecting($0) })
     input.typeReplacing(0..<5, with: "Hello there")
@@ -236,7 +237,8 @@ struct StageInputDictationTests {
     let dots = String(repeating: "•", count: 11)
     #expect(input.typed.attempts == [.init(text: "Hello there", returned: false, shown: dots)])
     change("Hello there", to: "Hello, there you are", in: input)
-    #expect(try sent.all.dropFirst(before) == [text(" you are")])
+    #expect(sent.all.count == before)
+    #expect(input.typed.attempts.map(\.text) == ["Hello there you are"])
   }
 
   @Test("words dictated in Line wait on the line until Insert, as iOS last gave them")

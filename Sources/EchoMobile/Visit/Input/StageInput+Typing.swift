@@ -76,14 +76,20 @@ extension StageInput {
     emptiedWaiting = waited && buffer.unsent.isEmpty
   }
 
-  /// A hardware key went down over a picture paused with control to come back: what it writes waits as what the
-  /// on-screen keyboard types does. While that keyboard's text input is up it writes the key itself.
+  /// Whether what a key writes stays here, as what the on-screen keyboard types does, rather than going to the Mac as a
+  /// key: over a picture paused with control to come back, and as the rest of what a pause kept from the Mac.
+  var writesHere: Bool {
+    controlReturns || typesRest
+  }
+
+  /// A hardware key went down where what it writes stays here (``writesHere``). While the on-screen keyboard's text
+  /// input is up it writes the key itself.
   ///
   /// - Parameters:
   ///   - written: What the key writes.
   ///   - usage: The key's HID usage.
   /// - Returns: Whether the key goes on to the system.
-  func typeOverPause(_ written: WrittenPress, by usage: Int) -> Bool {
+  func writeHere(_ written: WrittenPress, by usage: Int) -> Bool {
     guard !typing else {
       lineKeys.insert(usage)
       return true
@@ -116,6 +122,10 @@ extension StageInput {
   ///   - text: The composition; empty when it ends with nothing written.
   ///   - selected: The selection inside it.
   func compose(_ text: String, selected: Range<Int>) {
+    // Once the rest is over the keyboard forgets it as the word is chosen: told so now, it could drop the word.
+    if typesRest {
+      typesOn()
+    }
     buffer.mark(text, selected: selected)
     forgetMoveOnceEmpty()
     showTyped()
@@ -267,7 +277,8 @@ extension StageInput {
 
   /// The picture paused or came back. What is typed in Live over it goes as it is back, in order, unless where it goes
   /// may have changed, control didn't come back with it, or the Mac lost what went just before the pause: then it is
-  /// kept apart, with that. What waits in the strip stays there, and says so if where it goes may have changed.
+  /// kept apart, with that and the rest of it still to be typed. What waits in the strip stays there, and says so if
+  /// where it goes may have changed.
   func pauseTyping(_ paused: Bool) {
     guard paused != hold.paused else {
       return
@@ -290,7 +301,7 @@ extension StageInput {
     }
     let ahead = hold.resume(at: elapsed())
     if ahead.isEmpty {
-      forgetTail(elsewhere: moved)
+      forgetTail(elsewhere: moved && !typesRest)
     }
     send(ahead)
   }
@@ -307,6 +318,7 @@ extension StageInput {
   /// - Parameter index: Which, oldest first.
   func discardAttempt(_ index: Int) {
     hold.dropAttempt(index)
+    _ = buffer.forgetTail()
     tellTyped()
   }
 
@@ -326,6 +338,7 @@ extension StageInput {
     guard let attempt = hold.bring(index) else {
       return
     }
+    _ = buffer.forgetTail()
     buffer.putBack(attempt.text)
     dropsDictation = hold.dictating
     tellTyped()
@@ -349,12 +362,17 @@ extension StageInput {
   // pressed by themselves go as keys with the row's latches, each using up a once; Delete goes as one held Delete for a
   // run of calls, or alone with a once. Longer text and a fix of what was sent go with nothing held there, so no piece
   // of them becomes a shortcut, and leave the latches as they were. Over a paused picture all of it waits for it to be
-  // back, but for a password. A word chosen where the Mac's focus may have moved from goes nowhere, kept apart, and so
-  // does text that can't go as it is: in Live it never waits in the field, where all that is typed next would join it.
+  // back, but for a password, and the rest of what a pause kept from the Mac is kept from it too, but for a Delete in a
+  // password field, which clears what a pause left there. A word chosen where the Mac's focus may have moved from goes
+  // nowhere, kept apart, and so does text that can't go as it is: in Live it never waits in the field, where all that
+  // is typed next would join it.
   private func go(_ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
+    typesOn()
     let waited = !buffer.waiting.isEmpty
     let sent = change(&buffer)
-    guard !hold.wordMoved || buffer.marked != nil else {
+    let isRest = typesRest && !(secret && sent == [.delete])
+    let stays = hold.paused || isRest
+    guard !hold.wordMoved || buffer.marked != nil || isRest else {
       wordChosen(sent)
       return
     }
@@ -364,9 +382,9 @@ extension StageInput {
       buffer.clear()
     }
     forgetMoveOnceEmpty()
-    if secret, hold.paused {
+    if secret, stays {
       hold.cutsPassword()
-    } else if !secret, hold.paused || controlling && !commands {
+    } else if !secret, stays || controlling && !commands {
       hold.typed(sent, at: elapsed())
     }
     if refused || buffer.changedItself {
@@ -374,11 +392,24 @@ extension StageInput {
     } else {
       showTyped()
     }
-    if controlling, !hold.paused {
+    if controlling, !stays {
       send(sent)
     }
     if buffer.owes {
       settleLater()
+    }
+  }
+
+  // Whether what is typed now is the rest of what a pause kept from the Mac.
+  private var typesRest: Bool {
+    hold.keepsRest(at: elapsed())
+  }
+
+  // Something is typed or composed. Once the rest of what a pause kept from the Mac is over, the keyboard forgets it: a
+  // fix of it would delete something else there.
+  private func typesOn() {
+    if hold.typesOn(at: elapsed()) {
+      forgetTail(moved: true)
     }
   }
 

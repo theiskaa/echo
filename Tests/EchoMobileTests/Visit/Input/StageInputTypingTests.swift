@@ -489,9 +489,90 @@ struct StageInputTypingTests {
     input.draw(.studio(.controlling))
     #expect(sent.all.count == before)
     #expect(input.typed.attempts.map(\.text) == [lost == .commandWasLocked ? "s" : "ls"])
+    clock.advance(by: HeldText.restWithin)
     input.type("x")
     #expect(try sent.all.last == text("x"))
     #expect(!input.typed.drafts)
+  }
+
+  @Test("the rest of what a pause kept apart is kept with it, its Return too, from any keyboard, and typing goes on")
+  func restKeptApart() throws {
+    let ways: [(StageInput) -> Void] = [
+      { input in
+        input.type("ld")
+        input.type("\n")
+      },
+      { input in
+        for press in [KeyPress.test(0x0F, 0, "l"), .test(0x07, 0, "d"), .test(0x28)] {
+          _ = input.began(press)
+          _ = input.ended(press)
+        }
+      },
+      { input in
+        input.tapRow(.space)
+        input.tapRow(.delete)
+        input.type("ld")
+        input.tapRow(.returnKey)
+      },
+    ]
+    for write in ways {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.draw(paused)
+      input.type("wor")
+      beginAgain(input)
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      let before = sent.all.count
+      write(input)
+      #expect(sent.all.count == before)
+      #expect(input.typed.attempts == [.init(text: "world", returned: true)])
+      #expect(!input.typed.drafts)
+      try click(input)
+      input.type("x")
+      #expect(try sent.all.last == text("x"))
+    }
+  }
+
+  @Test("a word composed as the picture is back joins what the pause kept apart, however long it takes to choose")
+  func composedRest() {
+    let clock = ManualClock()
+    let (input, sent) = settled(clock: clock)
+    input.draw(paused)
+    input.type("今日は")
+    beginAgain(input)
+    let before = sent.all.count
+    for word in ["い", "いい"] {
+      clock.advance(by: HeldText.restWithin / 2)
+      input.compose(word, selected: 0..<0)
+    }
+    clock.advance(by: HeldText.restWithin / 2)
+    input.commitComposing()
+    #expect(sent.all.count == before)
+    #expect(input.typed.attempts.map(\.text) == ["今日はいい"])
+  }
+
+  @Test("the keyboard fixing what a pause kept apart deletes nothing on the Mac, once its rest is over or it is let go")
+  func keptIsNotFixed() throws {
+    let clock = ManualClock()
+    let ends: [(StageInput) -> Void] = [
+      { _ in clock.advance(by: HeldText.restWithin) },
+      { $0.discardAttempt(0) },
+      { input in
+        input.editAttempt(0)
+        input.clearTyped()
+      },
+    ]
+    let delete = try InputMessage.key(KeyCode.delete, true)
+    for end in ends {
+      let (input, sent) = settled(clock: clock)
+      input.draw(paused)
+      input.type("t")
+      beginAgain(input)
+      input.type("eh")
+      end(input)
+      input.typeReplacing(0..<2, with: "he")
+      #expect(!sent.all.contains(delete))
+    }
   }
 
   @Test("a hardware keyboard's keys over a pause wait as the on-screen keyboard's do, each once, and none comes up")
@@ -574,6 +655,19 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("what is typed right after a word composed over a pause was kept apart is kept with it")
+  func restOfComposed() {
+    let (input, sent) = settled()
+    input.draw(paused)
+    let before = sent.all.count
+    input.compose("にほん", selected: 3..<3)
+    beginAgain(input)
+    input.commitComposing()
+    input.type("ご")
+    #expect(sent.all.count == before)
+    #expect(input.typed.attempts.map(\.text) == ["にほんご"])
+  }
+
   @Test("once a password field dropped a letter over a pause, what is typed after it in the next field is kept apart")
   func droppedLetterKeepsTheRest() {
     for letter in ["", "l"] {
@@ -595,9 +689,29 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("the rest of a password a pause cut short goes nowhere either, nor its Return and Tab, and Delete goes")
+  func passwordRest() throws {
+    let (input, sent) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.draw(paused)
+    input.type("correct")
+    input.draw(.studio(.controlling))
+    let before = sent.all.count
+    input.type("horse")
+    input.tapRow(.tab)
+    _ = input.began(.test(0x28))
+    #expect(sent.all.count == before)
+    #expect(input.typed.passwordCut)
+    input.typeDelete()
+    input.type("c")
+    let deleted: [InputMessage] = try [.key(KeyCode.delete, true), .key(KeyCode.delete, false)]
+    #expect(try Array(sent.all.dropFirst(before)) == deleted + [text("c")])
+  }
+
   @Test("a letter a password field dropped over a pause is said, until Return goes or the field is none")
   func passwordCutShows() {
-    let (input, _) = settled()
+    let clock = ManualClock()
+    let (input, _) = settled(clock: clock)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
     input.type("h")
     input.draw(paused)
@@ -609,6 +723,7 @@ struct StageInputTypingTests {
     input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
     #expect(!input.typed.passwordCut)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    clock.advance(by: HeldText.restWithin)
     input.type("\n")
     #expect(!input.typed.passwordCut)
   }

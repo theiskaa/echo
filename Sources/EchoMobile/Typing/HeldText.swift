@@ -6,13 +6,13 @@ import EchoWire
 /// unless where it goes may have changed meanwhile: the Mac's focus moved with no Tab, Return or Esc on its way that
 /// took it, the visit began again on a new link, or a click or a shortcut went just before the pause, which may not
 /// have arrived. Then it is kept apart with what went just before the pause, to look at, edit again or discard; none of
-/// it ever goes again by itself, and what is typed next goes as typed. So is a word an input method composes in Live as
-/// that happens, once it is chosen, and text typed in Live that can't go as it is, as with a line break inside: in Live
-/// nothing typed waits in the field. The line being written as one comes back to edit waits among them for its turn,
-/// and is back once that one is sent or discarded. What is typed in Live may be a password until the Mac names the
-/// field it goes into as an ordinary text one, and again once anything may have left that field: it shows as dots then.
-/// A pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of it is kept on
-/// disk. Pure.
+/// it ever goes again by itself, nor does the rest of it, typed as the picture is back (``restWithin``), and then
+/// typing goes as typed. Kept apart too are a word an input method composes in Live as that happens, once it is chosen,
+/// and text typed in Live that can't go as it is, as with a line break inside: in Live nothing typed waits in the
+/// field. The line being written as one comes back to edit waits among them for its turn, and is back once that one is
+/// sent or discarded. What is typed in Live may be a password until the Mac names the field it goes into as an ordinary
+/// text one, and again once anything may have left that field: it shows as dots then. A pause never empties the strip;
+/// only Clear, a discard and the end of the visit do, and nothing of it is kept on disk. Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
   enum Note: Equatable {
@@ -61,7 +61,7 @@ nonisolated struct HeldText {
     let sent: TypingBuffer.Sent
     // When it was typed, or went as the picture was back.
     var at: Duration
-    // Whether it waits for the picture to be back, rather than having gone.
+    // Whether it waits for the picture to be back, or is kept apart since, rather than having gone.
     var waits: Bool
     // Whether it may be a password's.
     var hidden: Bool
@@ -72,6 +72,10 @@ nonisolated struct HeldText {
   /// How long before a pause is seen what went may still have been lost there: a pause is seen a second to a second and
   /// a quarter after the last reply, and a slow link takes a quarter of a second more. Worked out so, not measured.
   static let late = Duration.milliseconds(1500)
+
+  /// How soon after a pause that kept typing from the Mac, or after the last typed since, the rest of it comes; what is
+  /// typed later is something new. A starting value, not measured.
+  static let restWithin = Duration.seconds(1)
 
   // The keys that may leave the Mac's field for another by themselves.
   private static let leavesField: Set<UInt16> = [KeyCode.tab, KeyCode.returnKey, KeyCode.enter, KeyCode.escape]
@@ -94,8 +98,8 @@ nonisolated struct HeldText {
   /// Whether the word composed in Live, where nothing else waits, was begun where the Mac's focus may have moved from:
   /// it is kept apart once chosen, and typing goes on live.
   var wordMoved = false
-  /// The lines kept apart.
-  private(set) var attempts: [Attempt] = []
+  // The lines kept apart, but for those typed in Live last, which more may still join.
+  private var apart: [Attempt] = []
   // The send in the field that may not have reached the Mac, as it was brought back; nil while it holds none.
   private var editing: Attempt?
   // When a line last came back to the field by itself.
@@ -103,12 +107,13 @@ nonisolated struct HeldText {
   // When Discard last emptied the field.
   private var discarded: Duration?
   // What went, from the strip and as typed in Live, with when, as long as a pause could still find it on its way; and
-  // after what was typed so, what is typed in Live over the paused picture.
+  // with what was typed so, what is typed in Live over the paused picture, or was and is kept apart since, until
+  // nothing joins it and a password field heard of next isn't the one it was typed for (``gathers()``).
   private var sent: [(attempt: Attempt, at: Duration)] = []
   private var typed: [Typed] = []
-  // How many of the last lines kept apart were typed in Live since the Mac's field was last heard of and since anything
-  // may have left it.
-  private var justKept = 0
+  // When the picture came back and what was typed over it couldn't go, or more of that was typed since; nil once
+  // something went to the Mac.
+  private var restAt: Duration?
   // When something last went that may move the Mac's focus.
   private var lastMove: Duration?
   // When a key other than a modifier last went, as long as a pause could still find it on its way.
@@ -127,9 +132,15 @@ nonisolated struct HeldText {
   /// or Tab goes, the person clicks or the focus there moves.
   private(set) var passwordCut = false
 
-  /// What was typed in Live over the paused picture, which goes as it is back; nil for nothing to read.
+  /// What was typed in Live over the paused picture, which goes as it is back or is kept apart then; nil for nothing to
+  /// read.
   var ahead: Attempt? {
     Self.line(typed.filter(\.waits))
+  }
+
+  /// The lines kept apart.
+  var attempts: [Attempt] {
+    paused ? apart : apart + Self.lines(ahead)
   }
 
   /// Whether committed text waits in the strip instead of going.
@@ -143,19 +154,46 @@ nonisolated struct HeldText {
     paused || dictating
   }
 
+  /// Whether what is typed at `time` is the rest of what a pause kept from the Mac, which is kept from it too: half a
+  /// line or half a password never goes without its start, the Return after it least of all.
+  func keepsRest(at time: Duration) -> Bool {
+    restAt.map { time - $0 < Self.restWithin } ?? false
+  }
+
+  // Whether what is typed at `time` is kept from the Mac.
+  private func keeps(at time: Duration) -> Bool {
+    paused || keepsRest(at: time)
+  }
+
+  /// Something is typed or composed at `time`: as the rest of what a pause kept from the Mac, more of it may follow.
+  ///
+  /// - Parameter time: When.
+  /// - Returns: Whether the last of that came before, told once: the keyboard may still have it to fix, and none of it
+  ///   is on the Mac.
+  mutating func typesOn(at time: Duration) -> Bool {
+    guard restAt != nil else {
+      return false
+    }
+    restAt = keepsRest(at: time) ? time : nil
+    return restAt == nil
+  }
+
   /// The strip sent `text`, at `time`, with Return after it or not.
   mutating func sent(_ text: String, returned: Bool, at time: Duration) {
+    restAt = nil
     passes(to: time)
     sent.append((Attempt(text: text, returned: returned), time))
   }
 
-  /// Typed in Live at `time`: over a paused picture it waits for it to be back, and otherwise it went.
+  /// Typed in Live at `time`: over a paused picture it waits for it to be back, as the rest of what a pause kept apart
+  /// it joins that, and otherwise it went.
   mutating func typed(_ sent: [TypingBuffer.Sent], at time: Duration) {
     passes(to: time)
+    let waits = keeps(at: time)
     for item in sent {
-      typed.append(Typed(sent: item, at: time, waits: paused, hidden: !named || left != nil))
+      typed.append(Typed(sent: item, at: time, waits: waits, hidden: !named || left != nil))
       // A Return or Tab that waits is to leave the field before what is typed after it goes.
-      if paused, case .typed(let character) = item, CommittedText.key(character) != nil {
+      if waits, case .typed(let character) = item, CommittedText.key(character) != nil {
         mayLeave(at: time)
       }
     }
@@ -165,6 +203,7 @@ nonisolated struct HeldText {
   mutating func pressed(_ code: UInt16, at time: Duration) {
     if !KeyCode.isModifier(code) {
       lastKey = time
+      restAt = nil
     }
     if Self.leavesField.contains(code) {
       unanswered.append(time)
@@ -176,6 +215,7 @@ nonisolated struct HeldText {
   /// that may, as ⌘ held for the next key.
   mutating func mayMove(at time: Duration) {
     lastMove = time
+    restAt = nil
     mayLeave(at: time)
   }
 
@@ -209,12 +249,15 @@ nonisolated struct HeldText {
   }
 
   /// The visit was seen to pause at `time`: what went within ``late`` before is on its way or lost, and what is typed
-  /// next waits.
+  /// next waits. As the rest of what the last pause kept apart it doesn't go either.
   ///
   /// - Parameters:
   ///   - time: When.
   ///   - leaving: Whether it paused as the person left Echo, when all that went before is first seen to the Mac.
   mutating func pause(at time: Duration, leaving: Bool = false) {
+    let keepsRest = keepsRest(at: time)
+    restAt = nil
+    gathers()
     passes(to: time)
     paused = true
     if leaving {
@@ -222,12 +265,12 @@ nonisolated struct HeldText {
       typed = []
       lastKey = nil
     }
-    aheadMoved = !leaving && lastMove.map { time - $0 <= Self.late } ?? false
+    aheadMoved = !leaving && (keepsRest || lastMove.map { time - $0 <= Self.late } ?? false)
   }
 
   /// The picture is back at `time`: what was typed over it goes, after what went just before, which a link that only
   /// fell silent still brings; or, where any of it may go elsewhere now, all of it is kept apart, each send and each
-  /// line typed as its own.
+  /// line typed as its own, and so is the rest of it, typed from there on.
   ///
   /// - Returns: What goes to the Mac now, in order.
   mutating func resume(at time: Duration) -> [TypingBuffer.Sent] {
@@ -238,9 +281,11 @@ nonisolated struct HeldText {
       sent = []
     }
     guard !aheadMoved else {
-      attempts += sent.map(\.attempt) + Self.lines(Self.line(typed))
-      justKept = Self.lines(Self.line(typed.filter { !$0.heard })).count
-      typed = []
+      restAt = passwordCut || wordMoved || !sent.isEmpty || !typed.isEmpty ? time : nil
+      apart += sent.map(\.attempt)
+      for index in typed.indices {
+        typed[index].waits = true
+      }
       return []
     }
     typed.removeAll { !$0.waits }
@@ -253,16 +298,15 @@ nonisolated struct HeldText {
 
   /// The word composed where the Mac's focus may have moved from is chosen: it is kept apart, and typing goes on live.
   mutating func wordChosen(_ word: [TypingBuffer.Sent]) {
-    attempts += Self.lines(Attempt(text: TypedAhead(word).text, returned: false))
-    // Begun for the field before, it is no password of the next.
-    justKept = 0
+    gathers()
+    apart += Self.lines(Attempt(text: TypedAhead(word).text, returned: false))
     cleared()
   }
 
   /// Text typed in Live can't go as it is, as with a line break inside: it is kept apart, and typing goes on live. It
-  /// is no password, so it goes before the lines a password field heard of next takes from the end.
+  /// is no password, so no password field heard of next takes it.
   mutating func refuse(_ text: String) {
-    attempts.insert(Attempt(text: text, returned: false, reason: .refused), at: attempts.count - justKept)
+    apart.append(Attempt(text: text, returned: false, reason: .refused))
   }
 
   /// The Mac's field was heard of at `time`. Focus newly placed over a pause is where a Tab, Return or Esc sent just
@@ -291,11 +335,10 @@ nonisolated struct HeldText {
     if field == .secret {
       let waited = typed.count(where: \.waits)
       typed.removeAll { $0.hidden || !$0.heard }
-      if justKept > 0 || typed.count(where: \.waits) < waited {
+      if typed.count(where: \.waits) < waited {
         cutsPassword()
       }
-      attempts.removeLast(justKept)
-      attempts.removeAll(where: \.hides)
+      apart.removeAll(where: \.hides)
     } else if named, left == nil {
       if answers {
         uncovers()
@@ -306,7 +349,9 @@ nonisolated struct HeldText {
     } else {
       return
     }
-    justKept = 0
+    if !keepsRest(at: time) {
+      gathers()
+    }
   }
 
   /// What was typed over the paused picture is let go, sent nowhere.
@@ -339,8 +384,8 @@ nonisolated struct HeldText {
   mutating func putAside(_ text: String) {
     let reason = editing == nil ? Attempt.Reason.waits : .uncertain
     let shown = editing?.hides == true ? TypedAhead.dots(text) : text
-    attempts.append(Attempt(text: text, returned: editing?.returned ?? false, reason: reason, shown: shown))
-    justKept = 0
+    gathers()
+    apart.append(Attempt(text: text, returned: editing?.returned ?? false, reason: reason, shown: shown))
   }
 
   /// A line kept apart is brought back to the field: where it goes on the Mac is checked again, and what was said of a
@@ -376,7 +421,8 @@ nonisolated struct HeldText {
     cameBack.map { time - $0 < Self.settling } ?? false
   }
 
-  /// A line kept apart is let go, as the person discarded it or took its text to edit.
+  /// A line kept apart is let go, as the person discarded it or took its text to edit, and what is typed next is no
+  /// rest of it.
   ///
   /// - Parameter index: Which, oldest first.
   /// - Returns: It; nil for none there.
@@ -385,34 +431,50 @@ nonisolated struct HeldText {
     guard attempts.indices.contains(index) else {
       return nil
     }
-    justKept = 0
-    return attempts.remove(at: index)
+    if !apart.indices.contains(index) {
+      restAt = nil
+      gathers()
+    }
+    return apart.remove(at: index)
   }
 
   // Something went at `time`, or is to over the pause, that may leave the Mac's field: what is typed next may be a
   // password, until the Mac names the field it went to.
   private mutating func mayLeave(at time: Duration) {
     passes(to: time)
-    left = (time, !paused && left == nil && !typed.contains(where: \.hidden))
-    passwordCut = passwordCut && paused
-    justKept = 0
+    let keeps = keeps(at: time)
+    if !keeps {
+      gathers()
+    }
+    left = (time, !keeps && left == nil && !typed.contains(where: \.hidden))
+    passwordCut = passwordCut && keeps
   }
 
-  // While the picture isn't paused, what went longer than ``late`` ago arrived, and what may have left the Mac's field
-  // that long ago left it for none, or the Mac would have said so.
-  private mutating func passes(to time: Duration) {
+  // The lines typed in Live last and kept apart are whole: nothing joins them, and a field heard of next isn't the one
+  // they were typed for.
+  private mutating func gathers() {
     guard !paused else {
       return
     }
+    apart = attempts
+    typed.removeAll(where: \.waits)
+  }
+
+  // While typing goes to the Mac, what went longer than ``late`` ago arrived, and what may have left the Mac's field
+  // that long ago left it for none, or the Mac would have said so.
+  private mutating func passes(to time: Duration) {
+    guard !keeps(at: time) else {
+      return
+    }
     sent.removeAll { time - $0.at > Self.late }
-    typed.removeAll { time - $0.at > Self.late }
+    typed.removeAll { !$0.waits && time - $0.at > Self.late }
     lastKey = lastKey.flatMap { time - $0 > Self.late ? nil : $0 }
     unanswered.removeAll { time - $0 > Self.late }
     guard let left, time - left.at > Self.late else {
       return
     }
     self.left = nil
-    justKept = 0
+    gathers()
     if named {
       uncovers()
     }
@@ -422,9 +484,6 @@ nonisolated struct HeldText {
   private mutating func uncovers() {
     for index in typed.indices {
       typed[index].hidden = false
-    }
-    for index in attempts.indices.suffix(justKept) {
-      attempts[index].shown = attempts[index].text
     }
   }
 

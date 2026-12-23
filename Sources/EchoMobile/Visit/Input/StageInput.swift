@@ -91,11 +91,11 @@ final class StageInput {
   @ObservationIgnored private var wasInFront = false
   /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
   @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
-  // The hardware keys that went down into the line, or into what is typed over a pause, rather than to the Mac, so each
-  // comes up there too.
+  // The hardware keys that went down into the line, or into what else they write here (``writesHere``), rather than to
+  // the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
-  // The hardware keys taken here, as the line's ⌘Return and what is typed over a pause, which neither the system nor
-  // the Mac saw go down.
+  // The hardware keys taken here, as the line's ⌘Return and what is written here with no text input up, which neither
+  // the system nor the Mac saw go down.
   @ObservationIgnored var lineTaken: Set<Int> = []
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
@@ -385,8 +385,8 @@ final class StageInput {
       insertAndReturn()
       return false
     }
-    if controlReturns, let written = WrittenPress(press, shortcut: choice().shortcut) {
-      return typeOverPause(written, by: press.usage)
+    if writesHere, let written = WrittenPress(press, shortcut: choice().shortcut) {
+      return writeHere(written, by: press.usage)
     }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
     let code = HIDKeyCodes.code(press.usage)
