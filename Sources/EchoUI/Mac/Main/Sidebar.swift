@@ -29,7 +29,7 @@ struct Sidebar: View {
             }
           }
         }
-        .onChange(of: state.selected) { _, chosen in
+        .onChange(of: state.chosenRow) { _, chosen in
           if let chosen {
             scroll.scrollTo(chosen)
           }
@@ -83,7 +83,7 @@ struct Sidebar: View {
       if state.isLooking {
         LookingRow(title: state.lookingTitle)
       }
-      ForEach(state.macs) { row($0) }
+      ForEach(state.macs, id: \.choiceID) { row($0) }
       PairRow(title: state.pair, isSelected: state.selected == .add) {
         sendMain(.select(.add))
       }
@@ -91,15 +91,14 @@ struct Sidebar: View {
       if !state.nearby.isEmpty {
         heading(state.nearbyHeading)
           .padding(.top, MainLayout.sectionGap - MainLayout.headingInset.top)
-        ForEach(state.nearby) { row($0, pair: state.pairMac) }
+        ForEach(state.nearby, id: \.choiceID) { row($0, pair: state.pairMac) }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, MainLayout.sidebarInset)
-    // Not on the Macs themselves: one that answers at another address would fade out and in where it stands.
     .animation(rowsMove, value: state.isLooking)
-    .animation(rowsMove, value: state.macs.count)
-    .animation(rowsMove, value: state.nearby.count)
+    .animation(rowsMove, value: state.macs)
+    .animation(rowsMove, value: state.nearby)
   }
 
   private func row(_ mac: PanelMac, pair: String? = nil) -> some View {
@@ -116,7 +115,7 @@ struct Sidebar: View {
       ask: { forgetting = $0 },
       send: sendMain
     )
-    .id(SidebarItem.mac(mac.id))
+    .id(SidebarItem.mac(mac.choiceID))
   }
 
   // Scrolls where its content doesn't fit, a row fading out at each edge rather than being cut there, and the row

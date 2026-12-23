@@ -15,6 +15,7 @@ package enum MacRowPresenter {
     let name = look.shownName(own: mac.name)
     var row = PanelMac(
       id: mac.id,
+      choiceID: mac.choiceID,
       name: name,
       detail: MacWords.looking,
       symbol: look.shownIcon(own: mac.name, device: mac.device).symbol,

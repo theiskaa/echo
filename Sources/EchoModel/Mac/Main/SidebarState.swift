@@ -96,6 +96,17 @@ public struct SidebarState: Equatable, Sendable {
     macs.map { .mac($0.id) } + [.add] + nearby.map { .mac($0.id) }
   }
 
+  /// The row chosen, a Mac's by its `choiceID`, as the list tells its rows apart: it changes as another is chosen, not
+  /// as the Mac chosen answers at another address.
+  package var chosenRow: SidebarItem? {
+    guard case .mac(let id) = selected else {
+      return selected
+    }
+    let listed = macs + nearby
+    return listed.first { $0.id == id }
+      .map { .mac($0.choiceID) }
+  }
+
   /// Whether it shows, beside the card or over it.
   package var isShown: Bool {
     overlay || mode == .shown

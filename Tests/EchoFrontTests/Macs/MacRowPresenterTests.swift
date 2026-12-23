@@ -20,6 +20,19 @@ struct MacRowPresenterTests {
     ListedMac(id: address, name: name, address: address, online: online, sharing: sharing, otherKey: otherKey)
   }
 
+  @Test("a paired Mac's row goes by its key, so it is the same row as a look finds the Mac at another address")
+  func sameRow() {
+    let addresses = ["studio.local", "studio.example.ts.net"]
+    let macs = addresses.map { address in
+      var mac = listed("Studio", at: address)
+      mac.pairedKey = KeyHash(bytes: Data("Studio".utf8))
+      return mac
+    }
+    let shown = rows(macs)
+    #expect(shown.map(\.id) == addresses)
+    #expect(Set(shown.map(\.choiceID)).count == 1)
+  }
+
   @Test("the Mac being opened shows Connecting with a spinner until its picture shows")
   func opening() {
     let mac = listed("work", at: "work.ts.net")

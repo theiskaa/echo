@@ -20,8 +20,10 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
     case open
   }
 
-  /// Its identity in lists.
+  /// Its id, which a click sends: the address it answers at now.
   public var id: String
+  /// What stays the same as a look finds it at another address, so its row stays the same row.
+  public var choiceID: String
   /// Its name.
   public var name: String
   /// "Sharing", "Not sharing", "Offline", "Can't reach", "Connecting…", "Open here".
@@ -49,9 +51,10 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
     reach == .opening
   }
 
-  /// Creates the row.
+  /// Creates the row, its `choiceID` its id unless given.
   public init(
     id: String,
+    choiceID: String? = nil,
     name: String,
     detail: String,
     symbol: String,
@@ -62,6 +65,7 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
     open: String
   ) {
     self.id = id
+    self.choiceID = choiceID ?? id
     self.name = name
     self.detail = detail
     self.symbol = symbol
