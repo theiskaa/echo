@@ -291,6 +291,8 @@
           followFinger(at)
         case .drop:
           endHold()
+        case .letGo:
+          holdMark.fade()
         }
       }
     }
