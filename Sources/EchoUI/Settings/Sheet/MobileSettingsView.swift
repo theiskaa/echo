@@ -38,8 +38,7 @@ struct MobileSettingsView<Recorder: View>: View {
     case .section(.sharing), .section(.macs), .section(.picture), .section(.about):
       EmptyView()
     case .gestures:
-      GestureList(state: state.gestures, look: .sheet, again: { send(.showLesson) }, close: nil)
-        .sheetPageTitle(state.gestures.title)
+      GestureList(state: state.gestures, again: { send(.showLesson) }, close: nil)
     case .controlShortcut:
       MobileShortcutPage(state: state.keyboard.shortcut, title: state.keyboard.shortcutPage, send: send) {
         recorder
