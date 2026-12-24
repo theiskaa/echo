@@ -389,9 +389,10 @@ struct StageInputTypingTests {
     #expect(!input.typed.holds)
   }
 
-  @Test("a name, ⇥ and a password typed over a pause show the password as dots, and so once it is kept apart")
+  @Test("a name, ⇥ and a password typed over a pause show the password as dots, and for good once it is kept apart")
   func pausedNameAndPassword() {
-    let (input, _) = settled()
+    let clock = ManualClock()
+    let (input, _) = settled(clock: clock)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
     input.draw(paused)
     input.type("theis")
@@ -400,6 +401,10 @@ struct StageInputTypingTests {
     #expect(input.hold.ahead?.shown == "theis\t•••••••")
     input.focusStartsOver()
     input.draw(.studio(.controlling))
+    // An app that names its fields late names the name's, which the ⇥ never left.
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .unknown, turn: 0))
+    clock.advance(by: .milliseconds(2500))
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
     #expect(input.typed.attempts.map(\.shown) == ["theis\t•••••••"])
   }
 
@@ -423,19 +428,6 @@ struct StageInputTypingTests {
       input.type("hunter2")
       #expect(input.hold.ahead?.hides == (code != KeyCode.k))
     }
-  }
-
-  @Test("what a click just before a pause left as dots shows as the Mac names the text field it went to")
-  func dotsShowOnceNamed() throws {
-    let (input, _) = settled()
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
-    try click(input)
-    input.draw(paused)
-    input.type("hello")
-    input.draw(.studio(.controlling))
-    #expect(input.typed.attempts.first?.hides == true)
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
-    #expect(input.typed.attempts == [.init(text: "hello", returned: false)])
   }
 
   // What may leave text typed over a pause with nowhere known to go.

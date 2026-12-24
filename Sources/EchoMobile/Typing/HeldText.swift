@@ -12,9 +12,9 @@ import EchoWire
 /// line break inside: in Live nothing typed waits in the field. The line being written as one comes back to edit waits
 /// among them for its turn, and is back once that one is sent or discarded. What is typed in Live may be a password
 /// until the Mac names the field it goes into as an ordinary text one, and again once anything may have left that
-/// field: it shows as dots then. A password never waits, and once some of it went nowhere only Deletes go until the
-/// person clears its field (``keepsPassword(_:at:)``). A pause never empties the strip; only Clear, a discard and the
-/// end of the visit do, and nothing of it is kept on disk. Pure.
+/// field: it shows as dots then, which never turn into letters again. A password never waits, and once some of it went
+/// nowhere only Deletes go until the person clears its field (``keepsPassword(_:at:)``). A pause never empties the
+/// strip; only Clear, a discard and the end of the visit do, and nothing of it is kept on disk. Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
   enum Note: Equatable {
@@ -226,7 +226,9 @@ nonisolated struct HeldText {
     passes(to: time)
     let waits = paused || keepsRest(sent, at: time)
     for item in sent {
-      typed.append(Typed(sent: item, at: time, waits: waits, hidden: !named || left != nil))
+      // What goes on after dots is dots too.
+      let hidden = !named || left != nil || waits && typed.contains(where: \.hidden)
+      typed.append(Typed(sent: item, at: time, waits: waits, hidden: hidden))
       // A Return or Tab that waits is to leave the field before what is typed after it goes.
       if waits, case .typed(let character) = item, let key = CommittedText.key(character) {
         mayLeave(at: time, submits: key == KeyCode.returnKey)
@@ -321,6 +323,10 @@ nonisolated struct HeldText {
   mutating func aheadMoves(loses: Bool = true) {
     aheadMoved = aheadMoved || paused
     lost = lost || loses && paused
+    if loses {
+      // No field the Mac names from here on is where a lost Tab or click went.
+      left?.alone = false
+    }
   }
 
   /// The Mac posts nothing that came late, as one from before (``VisitInput/typesLate``): what went just before the
@@ -413,9 +419,10 @@ nonisolated struct HeldText {
 
   /// The Mac's field was heard of at `time`. Focus newly placed over a pause, or just before one is seen, is where a
   /// Tab, Return or Esc sent before that took it, one for each, and else may be anywhere. An ordinary text field newly
-  /// placed is where the one thing that may have left the last one went, so what was typed after it shows; the same one
-  /// again may have been told before that arrived, and says nothing of it. In a password field what was typed since the
-  /// last one was heard of may be the password, and so may any line that shows dots, so none of it is kept.
+  /// placed is where the one thing that may have left the last one went, so what was typed after it is no password; the
+  /// same one again may have been told before that arrived, and says nothing of it. What was typed over a pause, or is
+  /// kept apart since, may show as dots by then, and stays so. In a password field what was typed since the last one
+  /// was heard of may be the password, and so may any line that shows dots, so none of it is kept.
   ///
   /// - Parameters:
   ///   - field: What the focus is in.
@@ -445,7 +452,7 @@ nonisolated struct HeldText {
     } else if named, left == nil {
       for index in typed.indices {
         typed[index].heard = true
-        typed[index].hidden = typed[index].hidden && !answers
+        typed[index].hidden = typed[index].hidden && (!answers || paused || joins)
       }
     }
   }

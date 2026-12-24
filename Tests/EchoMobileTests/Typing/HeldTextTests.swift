@@ -222,19 +222,47 @@ struct HeldTextTests {
     #expect(hold.ahead == .init(text: before + "hunter2", returned: false, shown: before + "•••••••"))
   }
 
-  @Test("the text field the Mac's focus goes to after one click shows what was typed for it, even once kept apart")
+  @Test("text typed for the text field the Mac names after a click shows as text if it was named before the pause")
   func answered() {
-    var hold = named
-    hold.mayMove(at: .milliseconds(9500))
-    hold.pause(at: .seconds(10))
-    hold.typed([.text("hello")], at: .seconds(11))
-    var early = hold
-    early.fieldHeard(.text, turned: true, at: .seconds(11))
-    #expect(early.ahead?.hides == false)
-    _ = hold.resume(at: .seconds(12))
-    #expect(hold.attempts.first?.hides == true)
-    hold.fieldHeard(.text, turned: true, at: .seconds(13))
-    #expect(hold.attempts == [.init(text: "hello", returned: false)])
+    for (heard, shown) in [(9500, "hi"), (11_000, "••"), (13_000, "••")] {
+      var hold = named
+      hold.mayMove(at: .seconds(9))
+      hold.typed([.typed("h")], at: .milliseconds(9200))
+      let steps: [(at: Int, act: (inout HeldText) -> Void)] = [
+        (10_000, { $0.pause(at: .seconds(10)) }),
+        (10_500, { $0.typed([.typed("i")], at: .milliseconds(10_500)) }),
+        (12_000, { _ = $0.resume(at: .seconds(12)) }),
+        (heard, { $0.fieldHeard(.text, turned: true, at: .milliseconds(heard)) }),
+      ]
+      for step in steps.sorted(by: { $0.at < $1.at }) {
+        step.act(&hold)
+      }
+      #expect(hold.attempts.map(\.shown) == [shown])
+    }
+  }
+
+  @Test("dots never turn into letters, whatever text field the Mac names, and what is typed on after them is dots")
+  func dotsForGood() {
+    // Whether a Tab went before the pause, lost with the link, and when the Mac names a text field on the new one.
+    for (tab, heard) in [(true, 10_500), (true, 15_000), (false, 11_500), (false, 12_500)] {
+      var hold = tab ? named : HeldText()
+      if tab {
+        hold.pressed(KeyCode.tab, at: .milliseconds(9500))
+      }
+      hold.pause(at: .seconds(10))
+      hold.aheadMoves()
+      hold.fieldHeard(.unknown, turned: false, at: .seconds(10))
+      let steps: [(at: Int, act: (inout HeldText) -> Void)] = [
+        (11_000, { $0.typed([.text("hunter")], at: .seconds(11)) }),
+        (12_000, { _ = $0.resume(at: .seconds(12)) }),
+        (12_900, { $0.typed([.typed("2")], at: .milliseconds(12_900)) }),
+        (heard, { $0.fieldHeard(.text, turned: true, at: .milliseconds(heard)) }),
+      ]
+      for step in steps.sorted(by: { $0.at < $1.at }) {
+        step.act(&hold)
+      }
+      #expect(hold.attempts.map(\.shown) == ["•••••••"])
+    }
   }
 
   // Why the Mac naming a text field says nothing of what was typed over a pause.
@@ -246,7 +274,7 @@ struct HeldTextTests {
   }
 
   @Test(
-    "dots stay where the text field the Mac names may be another than the one typed for",
+    "what is typed over a pause shows as dots where the text field the Mac names may not be the one it is for",
     arguments: Unanswered.allCases
   )
   func unanswered(why: Unanswered) {
@@ -264,8 +292,8 @@ struct HeldTextTests {
     if why == .tappedThePause {
       hold.acts(at: .seconds(10))
     }
-    hold.typed([.typed("2")], at: .seconds(11))
     hold.fieldHeard(.text, turned: why != .sameField, at: .seconds(11))
+    hold.typed([.typed("2")], at: .seconds(11))
     #expect(hold.ahead?.shown == "•")
     _ = hold.resume(at: .seconds(12))
     hold.fieldHeard(.text, turned: why != .sameField, at: .seconds(13))
