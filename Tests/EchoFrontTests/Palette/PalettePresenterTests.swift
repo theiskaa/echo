@@ -5,7 +5,12 @@ import Testing
 
 struct PalettePresenterTests {
   private static let shortcut = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
-  private static let items = WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…", palette: "Actions")
+  private static let items = WindowItemsState(
+    keysMenu: "Keys",
+    keys: "Hide Keys",
+    customize: "Customize Keys…",
+    palette: "Actions"
+  )
   private static let needsControl: [PaletteAction] = [.sendFiles, .sendPhotos, .bringCopied, .toggleControl]
 
   @Test("with no visit only Send Files… and Send Photos… are listed under Files, greyed with the way to open a Mac")
@@ -242,7 +247,7 @@ struct PalettePresenterTests {
     let state = PalettePresenter.state(facts)
     #expect(state.sections.map(\.title) == [PaletteWords.recent, PaletteWords.visit, PaletteWords.echo])
     let listed: [PaletteAction] = [
-      .toggleStats, .toggleControl, .showDisplay(2), .actualSize, .toggleSound, .disconnect, .settings,
+      .toggleStats, .toggleControl, .showDisplay(2), .actualSize, .toggleSound, .disconnect, .settings, .addMac,
     ]
     #expect(state.rows.map(\.action) == listed)
     #expect(Self.row(.toggleControl, state)?.keys == Self.shortcut.shown)
@@ -250,7 +255,7 @@ struct PalettePresenterTests {
     #expect(Self.row(.settings, state)?.keys == MenuKeys.settings.shown)
     facts.visit = nil
     let home = PalettePresenter.state(facts)
-    #expect(home.rows.map(\.action) == [.settings])
+    #expect(home.rows.map(\.action) == [.settings, .addMac, .lookAgain])
   }
 
   @Test("Files, Gestures and the way to another Mac are listed on an iPad and an iPhone, never on a Mac")
@@ -263,6 +268,44 @@ struct PalettePresenterTests {
       return held.filter { action in rows.contains { $0.action == action } }
     }
     #expect(listed == [[], held, held])
+  }
+
+  @Test("Add a Mac… is listed on every device with ⌘N, and Look Again only with no Mac open, greyed while a look runs")
+  func addingAndLooking() {
+    for here in [Here.mac, .iPad, .iPhone] {
+      var facts = Self.facts(Self.visit(.controlling))
+      facts.here = here
+      let open = PalettePresenter.state(facts)
+      #expect(Self.row(.addMac, open)?.keys == MenuKeys.addMac.shown)
+      #expect(Self.row(.lookAgain, open) == nil)
+      facts.visit = nil
+      #expect(Self.row(.lookAgain, PalettePresenter.state(facts))?.runs == true)
+      facts.looking = true
+      #expect(Self.reason(.lookAgain, PalettePresenter.state(facts)) == MacWords.lookingAgain)
+    }
+  }
+
+  @Test("the way to add a Mac wears the link of the sidebar's row on a Mac, and the home button's sign elsewhere")
+  func addingWears() {
+    let worn = [Here.mac, .iPad, .iPhone].map { here in
+      var facts = Self.facts(nil)
+      facts.here = here
+      return Self.row(.addMac, PalettePresenter.state(facts))?.symbol
+    }
+    #expect(worn == ["link", "qrcode.viewfinder", "qrcode.viewfinder"])
+  }
+
+  @Test("where this device's key can't be read, only a Mac lists the way to add one, and none looks again")
+  func keyUnread() {
+    let adds = [Here.mac, .iPad, .iPhone].map { here in
+      var facts = Self.facts(nil)
+      facts.here = here
+      facts.looking = nil
+      let state = PalettePresenter.state(facts)
+      #expect(Self.row(.lookAgain, state) == nil)
+      return Self.row(.addMac, state) != nil
+    }
+    #expect(adds == [true, false, false])
   }
 
   @Test("on a palette just opened with Disconnect the first row that runs, Return lights the next, unless searched for")

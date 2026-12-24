@@ -2,11 +2,12 @@ import EchoFront
 import EchoUI
 
 /// Touch in Settings on iOS: Pointing, how fingers point on a Mac the person picked no way for, as tiles, Trackpad
-/// first, then Touch and Automatically, each with its way to point drawn on it, Automatically with both; and the row
-/// that opens the gestures; and Tracking Speed, a slider of five steps from the slowest. A paired Mac's page has the
-/// same choice for that Mac alone, as a menu, its first choice Default, which follows this one, then Trackpad and
-/// Touch. Under Tracking Speed, Left Hand stands the pad's corner on its left, and Dragging says when a drag drops:
-/// shortly after the lift, or only at a tap.
+/// first, then Touch and Automatically, each with its way to point drawn on it, Automatically with both, and under
+/// them what the chosen one does; Trackpad mode's settings, Speed, a slider of five steps from the slowest, Left Hand,
+/// which stands the pad's corner on its left, and Dragging, which says when a drag drops: shortly after the lift, or
+/// only at a tap; and Help, the row that opens the gestures and the one that plays the trackpad's lesson again. A
+/// paired Mac's page has Pointing's choice for that Mac alone, as a menu, its first choice Default, which follows this
+/// one, then Trackpad and Touch.
 extension MobileSettingsPresenter {
   /// Pointing's choices in Settings › Touch, in their order: Trackpad, Touch, and Automatically, which leaves it to
   /// the window.
@@ -17,8 +18,8 @@ extension MobileSettingsPresenter {
   /// Dragging's choices, in their order: a drag drops shortly after the lift, or holds until a tap.
   private static let dragLocks = [false, true]
 
-  /// Settings' Touch, with a line under the choices for each: what Automatically picks on this device, what Touch and
-  /// Trackpad do, and where one Mac's way is set; Tracking Speed's slider, and Left Hand.
+  /// Settings' Touch, with one line under the choices, for the chosen one: what Trackpad or Touch does, or what
+  /// Automatically picks on this device; where one Mac's way is set; Trackpad mode's settings; and Help.
   ///
   /// - Parameters:
   ///   - pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
@@ -41,50 +42,41 @@ extension MobileSettingsPresenter {
         choices: pointings.map { PointingTilesState.Choice(ways: ways($0), title: pointingWord($0)) },
         chosen: pointings.firstIndex(of: pointing) ?? .zero
       ),
-      pointingFootnote: [
-        MobileSettingsWords.pointingTrackpadLine,
-        MobileSettingsWords.pointingTouchLine,
-        MobileSettingsWords.pointingAutomaticallyLine(here),
-        MobileSettingsWords.pointingForOneMac,
-      ]
-      .joined(separator: "\n"),
-      trackingSpeedTitle: MobileSettingsWords.trackingSpeed,
+      pointingLine: pointingLine(pointing, here: here),
+      pointingFootnote: MobileSettingsWords.pointingForOneMac,
+      trackpadTitle: MobileSettingsWords.trackpadSettings,
       trackingSpeed: SliderRowState(
         title: MobileSettingsWords.trackingSpeed,
         steps: TrackingSpeed.allCases.count,
         step: tracking.rawValue,
-        spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count),
-        symbol: SettingsRowSymbols.trackingSpeed
+        spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count)
       ),
       leftHanded: SwitchRowState(
         title: MobileSettingsWords.leftHanded,
         detail: MobileSettingsWords.leftHandedDetail,
-        isOn: leftHanded,
-        symbol: SettingsRowSymbols.leftHand
+        isOn: leftHanded
       ),
       dragging: MenuRowState(
         title: MobileSettingsWords.dragging,
         choices: [MobileSettingsWords.dragDropsAfterLift, MobileSettingsWords.dragDropsOnTap],
-        chosen: dragLocks.firstIndex(of: dragLock) ?? .zero,
-        symbol: SettingsRowSymbols.dragging
+        chosen: dragLocks.firstIndex(of: dragLock) ?? .zero
       ),
+      helpTitle: MobileSettingsWords.help,
       gestures: MobileSettingsWords.gestures,
-      lesson: GestureListPresenter.lessonAgain
+      playLesson: GestureWords.playLesson,
+      lessonFootnote: GestureWords.lessonFootnote
     )
   }
 
   /// Pointing's menu on a paired Mac's page.
   ///
-  /// - Parameters:
-  ///   - picked: The person's pick for the Mac; nil for Default.
-  ///   - symbol: The row's symbol, in Settings, whose rows each have one; nil on the Mac's page beside the list.
+  /// - Parameter picked: The person's pick for the Mac; nil for Default.
   /// - Returns: What it draws.
-  static func pointingMenu(picked: TouchMode?, symbol: String? = nil) -> MenuRowState {
+  static func pointingMenu(picked: TouchMode?) -> MenuRowState {
     MenuRowState(
       title: MobileSettingsWords.pointing,
       choices: macPointings.map { $0.map(pointingWord) ?? MobileSettingsWords.pointingDefault },
-      chosen: macPointings.firstIndex(of: picked) ?? .zero,
-      symbol: symbol
+      chosen: macPointings.firstIndex(of: picked) ?? .zero
     )
   }
 
@@ -121,6 +113,15 @@ extension MobileSettingsPresenter {
     case .trackpad: MobileSettingsWords.pointingTrackpad
     case .touch: MobileSettingsWords.pointingTouch
     case nil: MobileSettingsWords.pointingAutomatically
+    }
+  }
+
+  // What stands under Pointing's choices: what the chosen way does, or what Automatically picks on this device.
+  private static func pointingLine(_ pointing: TouchMode?, here: Here) -> String {
+    switch pointing {
+    case .trackpad: MobileSettingsWords.pointingTrackpadLine
+    case .touch: MobileSettingsWords.pointingTouchLine
+    case nil: MobileSettingsWords.pointingAutomaticallyLine(here)
     }
   }
 

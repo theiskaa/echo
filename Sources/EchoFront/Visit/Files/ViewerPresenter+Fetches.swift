@@ -20,13 +20,7 @@ extension ViewerPresenter {
     let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: report.bytes), countStyle: .file)
     switch report.stage {
     case .asking:
-      return CornerCardState(
-        line: asks(report, from: name, here: here),
-        detail: ViewerWords.offeredSize(size, on: name),
-        action: ViewerWords.bring,
-        cancel: ViewerWords.putAway(here: here),
-        mark: .offered
-      )
+      return offered(report, from: name, here: here, size: size)
     case .tooBig:
       return problem(ViewerWords.pictureTooBigToBring)
     case .leftOffClipboard:
@@ -137,15 +131,22 @@ extension ViewerPresenter {
     }
   }
 
-  // What the card waiting for Bring asks: an iPhone or iPad asks about a picture as it is copied on the Mac; a Mac
-  // names it, as it does files.
-  private static func asks(_ report: FetchReport, from name: String, here: Here) -> String {
-    let named = ViewerWords.bringHere(report.name, items: report.items)
-    switch here {
-    case .mac:
-      return named
-    case .iPad, .iPhone:
-      return report.purpose == .pastedPicture ? ViewerWords.bringWhatCopied(name) : named
+  // The card waiting for Bring: a Mac asks by the files' names; an iPhone or iPad, whose bar names the Mac, says what
+  // was copied, with where and how much under it, which VoiceOver says too.
+  private static func offered(_ report: FetchReport, from name: String, here: Here, size: String) -> CornerCardState {
+    let detail = ViewerWords.offeredSize(size, on: name)
+    var card = CornerCardState(
+      line: ViewerWords.bringHere(report.name, items: report.items),
+      detail: detail,
+      action: ViewerWords.bring,
+      cancel: ViewerWords.putAway(here: here),
+      mark: .offered
+    )
+    if here.isTapped {
+      let picture = report.purpose == .pastedPicture
+      card.line = picture ? ViewerWords.pictureCopied : ViewerWords.copied(report.name, items: report.items)
+      card.alsoSaid = detail
     }
+    return card
   }
 }

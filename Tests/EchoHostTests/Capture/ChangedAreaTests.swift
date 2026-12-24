@@ -46,4 +46,24 @@ struct ChangedAreaTests {
     let large = ChangedArea([CGRect(x: 0, y: 0, width: 32, height: 32)], width: 200, height: 100)
     #expect(small.union(large).pixels == 5_000)
   }
+
+  @Test(
+    "a change in the picture's last tile counts, once over two captures, however its sides divide into tiles",
+    arguments: [(1_024, 1_024), (2_000, 1_000), (3_024, 1_964), (6_016, 3_384)]
+  )
+  func lastTile(width: Int, height: Int) {
+    let last = ChangedArea(
+      [CGRect(x: width - 1, y: height - 1, width: 1, height: 1)],
+      width: width,
+      height: height
+    )
+    #expect(last.pixels == 32 * 32)
+    #expect(last.union(last).pixels == 32 * 32)
+  }
+
+  @Test("a change right across a 6K picture counts every tile it touches")
+  func across() {
+    let band = ChangedArea([CGRect(x: 0, y: 64, width: 6_016, height: 32)], width: 6_016, height: 3_384)
+    #expect(band.pixels == 188 * 32 * 32)
+  }
 }

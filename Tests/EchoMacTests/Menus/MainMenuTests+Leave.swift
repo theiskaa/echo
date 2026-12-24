@@ -112,7 +112,7 @@ extension MainMenuTests {
 
   // The main window's controller over a visit to Studio, let in and its picture on the card, the window at `place`,
   // full screen counted in `toggles`; with Studio's end of the link, and what ends the link.
-  private func onStage(at place: Place, toggles: Toggles) async throws -> (MainController, Link, () -> Void) {
+  func onStage(at place: Place, toggles: Toggles) async throws -> (MainController, Link, () -> Void) {
     let homeKey = KeyHash.sample("Home")
     let studioKey = KeyHash.sample("Studio")
     let (link, host, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
@@ -144,14 +144,24 @@ extension MainMenuTests {
     return (main, host, close)
   }
 
-  // The main menu's own items, bound to the main window's controller as the app binds them.
-  private func bound(_ main: MainController) -> MainMenuActions {
-    MainMenuActions(
+  // The main menu's own items, bound to the main window's controller as the app binds them, the window key as
+  // `mainIsKey` says, and the palette's item with it, its sheet as `sheetIsKey` does, and brought forward as
+  // `showWindow` does.
+  func bound(
+    _ main: MainController,
+    mainIsKey: @escaping () -> Bool = { true },
+    sheetIsKey: @escaping () -> Bool = { false },
+    showWindow: @escaping () -> Void = {}
+  ) -> MainMenuActions {
+    var actions = MainMenuActions(
       main: main,
-      settings: .bare(.bare(main.preferences)),
-      mainIsKey: { true },
+      settings: Later { .bare(.bare(main.preferences)) },
+      mainIsKey: mainIsKey,
+      sheetIsKey: sheetIsKey,
       checkUpdates: {},
-      showWindow: {}
+      showWindow: showWindow
     )
+    actions.paletteApplies = mainIsKey
+    return actions
   }
 }

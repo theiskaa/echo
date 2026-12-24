@@ -9,7 +9,7 @@ extension ChromeFacts {
   static let here = MacIcon.iMac.symbol
 
   /// What the chrome is drawn from as "home iMac" visits "work": watching, fitted, with each wait already said to have
-  /// lasted long enough to show, and a newer Echo to get only on a Mac.
+  /// lasted long enough to show.
   ///
   /// - Parameters:
   ///   - phase: Where the visit has got to.
@@ -32,8 +32,7 @@ extension ChromeFacts {
       pairAgainFailed: nil,
       routed: false,
       keys: "⌘Esc",
-      keysCapped: "⌘ Esc",
-      canDownload: here == .mac
+      keysCapped: "⌘ Esc"
     )
   }
 
@@ -54,5 +53,25 @@ extension ChromeFacts {
     var facts = sample(phase, here: here, named: name)
     change(&facts)
     return ViewerPresenter.chrome(facts)
+  }
+
+  static func window(_ phase: VisitPhase, macs: VisitMacs, mode: ViewerMode) -> ViewerChromeState {
+    ViewerPresenter.chrome(
+      ChromeFacts(
+        macs: macs,
+        phase: phase,
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘Esc",
+        keysCapped: "⌘ Esc"
+      )
+    )
   }
 }

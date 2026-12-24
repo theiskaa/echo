@@ -9,11 +9,13 @@ extension HostSession {
   private static let dragLookAgain = Duration.milliseconds(100)
 
   /// Acknowledgements are stamped here, as they arrive, and input is handed to the poster without waiting on it, only
-  /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way. When
-  /// the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
-  /// task so a long copy never holds input back; input of its own makes an iPhone or iPad hold this Mac, which looks
-  /// for copies as they are made (``watchCopies(_:)``). A drag the pointer carries out is the poster's to hand on, in
-  /// turn (``drags(_:_:)``). What is posted goes on to the look at the focus it may bring, while the focus is
+  /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way, but for
+  /// what lets go of something, Caps Lock, and typing that still goes where it was typed for; a modifier too late to be
+  /// posted is held all the same (``InputFreshness``). When the viewer lets go, the person is leaving for their own
+  /// Mac, so what was copied here goes with them, on its own task so a long copy never holds input back; input of its
+  /// own makes an iPhone or iPad hold this Mac, which looks for copies as they are made (``watchCopies(_:)``). A drag
+  /// the pointer carries out is the poster's to hand on, in turn (``drags(_:_:)``). What is posted has the pointer's
+  /// shape read often again (``pointer(_:_:)``) and goes on to the look at the focus it may bring, while the focus is
   /// followed, and the first key down after every key was up has this Mac's key repeat read again. Input is posted
   /// under the gate's lock (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
   ///
@@ -33,12 +35,16 @@ extension HostSession {
       // A let go ends every paste offered before it, whether it is posted or not.
       if case .letGo = message {
         wires.gate.viewerLetGo()
+        freshness.letGo()
         letGoes &+= 1
       }
       var went = message
       var lock = (locked: false, locks: 0)
       let posted = wires.gate.admit {
-        guard freshness.admits(message, arrived: arrived) else {
+        guard freshness.admits(message, arrived: arrived, placed: posting.focusPlaced()) else {
+          if case .key(let key) = message, InputFreshness.holds(key) {
+            posting.hold(key.modifiers)
+          }
           // A late paste leaves its text on the clipboard, as its ⌘V, late, isn't posted.
           guard case .paste(let paste) = message else {
             return false
@@ -53,6 +59,7 @@ extension HostSession {
       guard let stops = posted else {
         continue
       }
+      wires.cuePointer.yield(.input)
       // Input posting dropped, as the screen locked before the gate heard of it, moved no focus to look at.
       if !lock.locked, wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
         wires.look.yield((found, stops, lock.locks))
@@ -132,6 +139,7 @@ extension HostSession {
       wires.gate.set(now) {
         post(.letGo(LetGo()), wires)
       }
+      changeDoor(wires) { $0.controls = now }
       if now != said {
         said = now
         wires.follow.yield(.gate)
@@ -159,31 +167,95 @@ extension HostSession {
   /// - Parameter wires: What the session's tasks share.
   func locks(_ wires: Wires) async {
     var last: Bool?
-    let follow = { (locked: Bool) in
-      wires.follow.yield(.gate)
-      wires.soundGuard.lock(locked)
-      // An unlocked screen at the start is the usual case, and says nothing.
-      if last != nil || locked {
-        wires.noticeLock.yield(locked)
+    let follow = { (locked: Bool, atLockScreen: Bool) in
+      if locked != last {
+        wires.follow.yield(.gate)
+        wires.soundGuard.lock(locked)
+      }
+      changeDoor(wires) { door in
+        // An unlocked screen at the start is the usual case, and says nothing.
+        if locked != last, last != nil || locked {
+          wires.noticeLock.yield(.notice(locked ? .locked : .unlocked))
+        }
+        door.locked = locked
+        door.atLockScreen = atLockScreen
       }
       last = locked
     }
-    // The lock the gate started from, when posting had been told one, is followed first.
-    if wires.gate.lockNumber > 0 {
-      follow(wires.gate.isLocked)
+    // The lock the gate started from, when posting had been told one, is followed first: at this account's own lock
+    // screen only as that same notice says, so a newer one, still on its way, never opens the door early.
+    let start = wires.gate.lockNumber
+    if start > 0 {
+      let notice = posting.lockNotice()
+      follow(wires.gate.isLocked, notice.number == start && notice.atLockScreen)
     }
-    for await notice in posting.locks where wires.gate.lock(notice) && notice.locked != last {
-      follow(notice.locked)
+    // The lock screen giving way to another account, or back, while the screen stays locked, only moves the door.
+    for await notice in posting.locks where wires.gate.lock(notice) {
+      follow(notice.locked, notice.atLockScreen)
     }
   }
 
-  /// Tells the viewer as the screen locks and unlocks, in order.
+  /// Follows the person here letting this viewer unlock this Mac, or not, for the session's life.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func followUnlockGrant(_ wires: Wires) {
+    ties.unlockGrant.follow { [posting] allowed in
+      Self.changeDoor(wires, posting) { $0.granted = allowed }
+    }
+  }
+
+  /// Follows this Mac's lid for the session's life: the door to the lock screen shuts while it is closed with nothing
+  /// keeping the Mac awake, and the viewer hears in order with the lock's notices, from the first time it is.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func followLid(_ wires: Wires) async {
+    var told = false
+    var read = false
+    for await closed in posting.lids {
+      read = true
+      changeDoor(wires) { $0.lidClosed = closed }
+      if closed != told {
+        told = closed
+        wires.noticeLock.yield(.lid(Lid(closed: closed)))
+      }
+    }
+    // A posting that never reads a lid has none to keep the door shut.
+    if !read {
+      changeDoor(wires) { $0.lidClosed = false }
+    }
+  }
+
+  /// Tells the viewer as the screen locks and unlocks, whether it may unlock it, and whether the lid is closed, in
+  /// order.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func sayLocks(_ wires: Wires) async throws(LinkError) {
-    for await locked in wires.lockNotices {
-      try await say(locked ? .locked : .unlocked)
+    for await message in wires.lockNotices {
+      if case .notice(let notice) = message {
+        try await say(notice)
+      } else {
+        try await link.control.send(message)
+      }
+    }
+  }
+
+  // Changes the door to the lock screen: posting hears at once as it opens or closes, and the viewer hears whether it
+  // may unlock this Mac in order with the lock's notices, all under the door's lock.
+  func changeDoor(_ wires: Wires, _ change: (inout UnlockDoor) -> Void) {
+    Self.changeDoor(wires, posting, change)
+  }
+
+  private static func changeDoor(_ wires: Wires, _ posting: Posting, _ change: (inout UnlockDoor) -> Void) {
+    wires.unlockDoor.withLock { door in
+      let was = door.isOpen
+      change(&door)
+      if door.isOpen != was {
+        posting.unlocks(door.isOpen)
+      }
+      if let open = door.news() {
+        wires.noticeLock.yield(.mayUnlock(MayUnlock(allowed: open)))
+      }
     }
   }
 }

@@ -20,22 +20,29 @@ public enum ViewerEvent: Equatable, Sendable {
   case close
   /// Forgets the Mac this one pairs with at that address and pairs again, comparing a code.
   case pairAgain
-  /// Opens the page where Echo's update is downloaded.
+  /// Gets the newer Echo the other Mac asked for.
   case download
   /// Scans the Mac's code again after the visit a scan began ended: Scan Again.
   case scanAgain
+  /// Opens Echo's page in the system's Settings, where Local Network is turned on: Open Settings.
+  case openSystemSettings
   /// The code here isn't the one the other Mac shows.
   case codesDiffer
   /// The code here matches the one the other Mac shows.
   case codesMatch
   /// Asks the other Mac for the picture again after it stopped.
   case retryPicture
-  /// Cancels the files going to the other Mac or coming from it, or puts away files waiting to be asked for.
+  /// Cancels the files going to the other Mac or coming from it, or puts away files waiting to be asked for
+  /// or to be sent again.
   case cancelTransfer
+  /// Sends the files that failed again, from the card that says so.
+  case sendAgain
   /// Asks for the files waiting, copied on the other Mac.
   case bringFiles
   /// Opens the system's share sheet with the files brought here and saved, from the card that says where they are.
   case shareFiles
   /// Plays the other Mac's sound here (true), or mutes it (false), as the speaker pressed offered.
   case wantSound(Bool)
+  /// Types this password at the other Mac's lock screen and presses Return, once; it is never kept.
+  case unlock(String)
 }

@@ -16,6 +16,9 @@ struct Posting: Sendable {
   /// how many times it had locked, as posting knew them as the message was queued: a lock or an unlock right after it
   /// never shows as the one it was posted under.
   let post: @Sendable (InputMessage) -> (locked: Bool, locks: Int)
+  /// Holds modifiers from now on, in turn with ``post``, with none of their keys pressed, so a click, a scroll or text
+  /// posted after goes with them; nothing unless said.
+  var hold: @Sendable (Modifiers) -> Void = { _ in }
   /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
   /// place lands nowhere.
   let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void
@@ -61,6 +64,9 @@ struct Posting: Sendable {
   var settled: @Sendable () async -> Void = {}
   /// The focus while followed, the newest only, so one that waits is replaced.
   let focuses: AsyncStream<Focus>
+  /// When the focus followed was last newly placed, or began to be followed, in nanoseconds of this Mac's host time,
+  /// read at once, ahead of ``focuses``; nil while none is followed.
+  var focusPlaced: @Sendable () -> UInt64? = { nil }
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
   let refusals: AsyncStream<SystemAction>
@@ -76,6 +82,11 @@ struct Posting: Sendable {
   var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
   /// The newest notice of the lock told so far, read at once, in the order of ``locks``.
   var lockNotice: @Sendable () -> LockNotice = { .none }
+  /// Whether this viewer's password, its one message a locked Mac takes, reaches this account's own lock screen, from
+  /// the input queued after this: only while the person here let it unlock this Mac and it may control it.
+  var unlocks: @Sendable (Bool) -> Void = { _ in }
+  /// Whether this Mac's lid is closed with nothing keeping it awake (``LidState``): now, then on every change.
+  var lids = AsyncStream<Bool> { $0.finish() }
   /// Drops everything still waiting to be posted, keys, clicks, text and drops alike, at once, as the session ends,
   /// before it waits for anything.
   var cut: @Sendable () -> Void = {}

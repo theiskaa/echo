@@ -8,6 +8,10 @@ struct SidePaceTests {
   private static let millisecond: UInt64 = 1_000_000
   private static let second: UInt64 = 1_000_000_000
 
+  private static func compare(_ link: SideLink, from: UInt64 = 0) -> (SideLink.Run, SideLink.Run) {
+    (link.run(sending: false, from: from), link.run(sending: true, from: from))
+  }
+
   // Probes every 50 ms, as the viewer sends them, each with the round trip `trip` gives, while side bytes go at the
   // rate when `sending`; the rate after each probe.
   @discardableResult
@@ -211,8 +215,7 @@ struct SidePaceTests {
   )
   func wifi(seed: UInt64) {
     let link = SideLink.wifi(seed: seed)
-    let quiet = link.run(sending: false)
-    let loaded = link.run(sending: true)
+    let (quiet, loaded) = Self.compare(link)
     // 740–800 KB/s of the 900 KB/s left beside the picture, the median 29–49 ms higher; 609–743 KB/s and 6–16 ms with
     // the base the least of ten seconds' probes.
     #expect(loaded.median <= quiet.median + 50 * Self.millisecond)
@@ -226,8 +229,7 @@ struct SidePaceTests {
   func fasterWifi() {
     for seed in UInt64(0)..<4 {
       let link = SideLink.wifi(6_000_000, seed: seed)
-      let quiet = link.run(sending: false)
-      let loaded = link.run(sending: true)
+      let (quiet, loaded) = Self.compare(link)
       // 1.4–1.7 MB/s: the credit window, 256 KiB, comes back a round trip of this Wi-Fi's own later.
       #expect(loaded.median <= quiet.median + 15 * Self.millisecond)
       #expect(loaded.rate >= 1_400_000)
@@ -240,8 +242,7 @@ struct SidePaceTests {
   )
   func internet(seed: UInt64) {
     let link = SideLink.internet(seed: seed)
-    let quiet = link.run(sending: false)
-    let loaded = link.run(sending: true)
+    let (quiet, loaded) = Self.compare(link)
     // 680–830 KB/s of the 970 KB/s the picture leaves, the median 15–39 ms higher; 73–198 KB/s with the base the least
     // of ten seconds' probes, cut 149–191 times in 30 s, as the real path's 214 KB/s was cut 287 times in 166 s.
     #expect(loaded.median <= quiet.median + 50 * Self.millisecond)
@@ -253,8 +254,7 @@ struct SidePaceTests {
     for seed in UInt64(0)..<4 {
       var link = SideLink.internet(seed: seed)
       link.picture = 300_000
-      let quiet = link.run(sending: false)
-      let loaded = link.run(sending: true)
+      let (quiet, loaded) = Self.compare(link)
       // 570–620 KB/s of the 700 KB/s left; 76–251 KB/s before.
       #expect(loaded.median <= quiet.median + 50 * Self.millisecond)
       #expect(loaded.rate >= 500_000)
@@ -266,8 +266,7 @@ struct SidePaceTests {
     for seed in UInt64(0)..<4 {
       var link = SideLink.internet(seed: seed)
       link.idleFirst = 0
-      let quiet = link.run(sending: false)
-      let loaded = link.run(sending: true)
+      let (quiet, loaded) = Self.compare(link)
       // Nothing read while idle: the base is the least of the probes until the first dip reads it.
       #expect(loaded.median <= quiet.median + 50 * Self.millisecond)
       #expect(loaded.rate >= 650_000)
@@ -280,8 +279,7 @@ struct SidePaceTests {
       var link = SideLink.wifi(1_300_000, seed: seed)
       link.jitter = 50
       link.picture = 30_000
-      let quiet = link.run(sending: false)
-      let loaded = link.run(sending: true)
+      let (quiet, loaded) = Self.compare(link)
       // 870–990 KB/s, the median 6–27 ms higher; 126–315 KB/s before. The credit window holds it there: 384 KiB gave
       // 920–1,090 KB/s, a fallen link's queue twice as long, and the 1.2 MB/s Wi-Fi's median 10–20 ms higher.
       #expect(loaded.median <= quiet.median + 50 * Self.millisecond)
@@ -292,8 +290,7 @@ struct SidePaceTests {
   @Test("on a clean wired network files go at tens of MB/s and the round trip barely moves")
   func cleanWired() {
     let link = SideLink.steady(50_000_000, least: 2 * Self.millisecond, jitter: 0.2)
-    let quiet = link.run(sending: false)
-    let loaded = link.run(sending: true)
+    let (quiet, loaded) = Self.compare(link)
     #expect(loaded.median <= quiet.median + 5 * Self.millisecond)
     #expect(loaded.rate >= 40_000_000)
   }
@@ -301,8 +298,7 @@ struct SidePaceTests {
   @Test("on a steady path with room the queue files add stays near the least target")
   func steadyPath() {
     let link = SideLink.steady(3_000_000, least: 20 * Self.millisecond, jitter: 2)
-    let quiet = link.run(sending: false)
-    let loaded = link.run(sending: true)
+    let (quiet, loaded) = Self.compare(link)
     // A fixed 20 ms target held this path's median 30 ms higher.
     #expect(loaded.median <= quiet.median + 10 * Self.millisecond)
     #expect(loaded.rate >= 2_200_000)
@@ -323,8 +319,7 @@ struct SidePaceTests {
     for seed in UInt64(0)..<4 {
       var link = SideLink.wifi(6_000_000, seed: seed)
       link.falls = (after: 15, bytesPerSecond: 600_000)
-      let quiet = link.run(sending: false, from: 18)
-      let loaded = link.run(sending: true, from: 18)
+      let (quiet, loaded) = Self.compare(link, from: 18)
       // 16–62 ms higher, where it was 3–8 ms with the base the least of ten seconds' probes; the first two seconds
       // after the fall 0.3–0.5 s.
       #expect(loaded.median <= quiet.median + 70 * Self.millisecond)

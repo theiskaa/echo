@@ -46,29 +46,25 @@ final class InputPosterTests {
   @Test("an action that can't be carried out is refused every time, its shortcuts read afresh, Apps reading none")
   func refused() async throws {
     let off = SymbolicHotKey(code: UInt16(kVK_ANSI_N), modifiers: .function, enabled: false)
-    let poster = try poster([nil, [off], [off]])
-    async let working: Void = poster.work()
-    poster.post(Self.ask(.notificationCenter))
-    poster.post(Self.ask(.notificationCenter))
-    poster.post(Self.ask(.apps))
-    poster.post(Self.ask(.lookUp))
-    // The end cuts what is still queued, so each is carried out before it.
-    await eventually { self.refusals.all.count == 4 }
-    poster.finish()
-    await working
+    try await InputPoster.exercise(poster([nil, [off], [off]])) { poster in
+      poster.post(Self.ask(.notificationCenter))
+      poster.post(Self.ask(.notificationCenter))
+      poster.post(Self.ask(.apps))
+      poster.post(Self.ask(.lookUp))
+      // The end cuts what is still queued, so each is carried out before it.
+      await eventually { self.refusals.all.count == 4 }
+    }
     #expect(refusals.all == [.notificationCenter, .notificationCenter, .apps, .lookUp])
     #expect(reads.all.count == 3)
   }
 
   @Test("while the screen is locked an action is neither carried out nor refused, nor are the shortcuts read")
   func locked() async throws {
-    let poster = try poster([])
-    async let working: Void = poster.work()
-    poster.lock(true)
-    poster.post(Self.ask(.notificationCenter))
-    poster.post(Self.ask(.apps))
-    poster.finish()
-    await working
+    try await InputPoster.exercise(poster([])) { poster in
+      poster.lock(true)
+      poster.post(Self.ask(.notificationCenter))
+      poster.post(Self.ask(.apps))
+    }
     #expect(refusals.all.isEmpty)
     #expect(reads.all.isEmpty)
   }

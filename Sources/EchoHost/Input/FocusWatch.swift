@@ -15,6 +15,7 @@ import EchoWire
 @MainActor
 final class FocusWatch {
   private let source: FocusSource
+  private let placed: @Sendable (Bool) -> Void
   private let report: @Sendable (Focus) -> Void
   // The display followed, in global points.
   private var display: CGRect?
@@ -41,9 +42,16 @@ final class FocusWatch {
   ///
   /// - Parameters:
   ///   - source: Where the app in front and its focus are read.
+  ///   - placed: Called with true as focus is newly placed, and as it begins to be followed; with false as it no
+  ///     longer is. An app that names no focus is one place, for as long as it stays in front.
   ///   - report: Called with each focus.
-  init(source: FocusSource, report: @escaping @Sendable (Focus) -> Void) {
+  init(
+    source: FocusSource,
+    placed: @escaping @Sendable (Bool) -> Void,
+    report: @escaping @Sendable (Focus) -> Void
+  ) {
     self.source = source
+    self.placed = placed
     self.report = report
   }
 
@@ -99,6 +107,7 @@ final class FocusWatch {
     element = nil
     timedOut = false
     told = false
+    placed(false)
   }
 
   private func frontChanged(_ front: pid_t?) {
@@ -160,8 +169,9 @@ final class FocusWatch {
     let read = observed || look != nil ? source.read(app) : nil
     timedOut = read?.timedOut ?? false
     let clickedOn = look?.raises(read?.frame, on: display) ?? false
-    if told, raising || clickedOn || read?.element != element {
-      turn &+= 1
+    if raising || clickedOn || read?.element != element {
+      placed(true)
+      turn &+= told ? 1 : 0
     }
     element = read?.element
     let focus: Focus

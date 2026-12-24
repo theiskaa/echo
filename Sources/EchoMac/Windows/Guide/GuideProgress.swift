@@ -1,5 +1,6 @@
-/// How far the person is with one permission in the guide, from what Echo can see: a drag of Echo that System
-/// Settings took, macOS saying the list changed while Echo stays off, and the permission on.
+/// How far the person is with one permission in the guide, from what Echo can see (a drag of Echo that System Settings
+/// took, macOS saying the list changed while Echo stays off, and the permission on) and from what the person says: that
+/// Echo is in the list already.
 struct GuideProgress: Equatable {
   /// The permission guided.
   var permission: Permission
@@ -29,6 +30,15 @@ struct GuideProgress: Equatable {
     stale = false
   }
 
+  /// The person says Echo is in the list already: its entry is taken as an old one, unless the permission is on by now.
+  mutating func saidListed() {
+    guard !done else {
+      return
+    }
+    stale = true
+    dropped = false
+  }
+
   /// What Echo reads now: on is done. A notice of macOS's that Accessibility's list changed, settled with nothing
   /// changed, means an entry that no longer counts while Accessibility is guided and still off; it says nothing of
   /// Screen Recording, nor of a permission already on.
@@ -50,7 +60,7 @@ struct GuideProgress: Equatable {
 
   /// The guide picked up after Echo reopened: on is done. Screen Recording still off after a drag landed means an old
   /// entry, as reopening is what makes it count; Accessibility, which Echo sees without reopening, goes on where it
-  /// was. With no drag, it starts over.
+  /// was. An old entry is one still. With neither, it starts over.
   ///
   /// - Parameters:
   ///   - mark: Where the guide was.
@@ -61,7 +71,7 @@ struct GuideProgress: Equatable {
     return GuideProgress(
       permission: mark.permission,
       dropped: !on && !reopens && mark.dropped,
-      stale: !on && reopens && mark.dropped,
+      stale: !on && (mark.stale || reopens && mark.dropped),
       done: on
     )
   }

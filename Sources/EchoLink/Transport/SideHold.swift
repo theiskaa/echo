@@ -1,18 +1,16 @@
 import Synchronization
 
-/// A side stream's QUIC stream while a send or a receive runs on it, then settled once, by the rule of the Mac holding
-/// it, as soon as its owner is done and nothing runs on it.
+/// A side stream's QUIC stream while a send or a receive runs on it, then settled once, as soon as its owner is done
+/// and nothing runs on it.
 ///
-/// On macOS 26.2 a QUIC stream's last reference going cancels it, and the cancel reads the stream's own metadata, which
-/// traps when the stream itself is no longer connected, whatever its connection's state: a viewer that reset its
-/// streams mid-drop, 4 ms before its connection closed, crashed the shared Mac that let one of them go (2026-12-05).
-/// So below macOS 27 (`EndedConnections`) the shared Mac, which can't tell when the viewer resets a stream, keeps every
-/// stream the viewer opens from the moment it arrives (``accepted(_:keptBy:grant:)``); Network grants the viewer a new
-/// stream only as an earlier one is let go, so the shared Mac grants the next itself as each transfer ends. The viewer,
-/// whose own streams have never trapped, lets one go only while the stream and its connection are both still up, and
-/// keeps it for good otherwise (``opened(_:keptBy:alive:)``). A class, as its `Mutex` can't be copied and its going
-/// settles too, and not an actor, as its going can't wait and a stream given back must be settled before anything else
-/// runs. Generic over the stream so the rules are tested without a connection.
+/// Letting go of a stream that is no longer connected stops the process below macOS 27, and nothing here can tell which
+/// is (`EndedConnections`): a viewer that reset its streams mid-drop, 4 ms before its connection closed, crashed the
+/// shared Mac that let one of them go (2026-12-05). So there both Macs keep every side stream from the moment it opens
+/// (``opened(_:keptBy:)``) or arrives (``accepted(_:keptBy:grant:)``). Network grants the viewer a new stream only as
+/// the shared Mac lets an earlier one go, so the shared Mac grants the next itself as each transfer ends. A class, as
+/// its `Mutex` can't be copied and its going settles too, and not an actor, as its going can't wait and a stream given
+/// back must be settled before anything else runs. Generic over the stream, so the rules are tested without a
+/// connection.
 final class SideHold<Stream: Sendable>: Sendable {
   private struct State {
     var stream: Stream?
@@ -27,16 +25,16 @@ final class SideHold<Stream: Sendable>: Sendable {
   }
 
   private let state: Mutex<State>
-  private let settle: @Sendable (Stream) -> Void
+  private let settle: @Sendable () -> Void
   /// Fires once the stream has been settled.
   let released = Ending()
 
-  /// Holds a stream, to be settled by `settle` once.
+  /// Holds a stream, settled once.
   ///
   /// - Parameters:
   ///   - stream: The stream, past its lane byte.
-  ///   - settle: What becomes of the stream once nothing runs on it: kept, or let go as it returns.
-  init(_ stream: Stream, settle: @escaping @Sendable (Stream) -> Void) {
+  ///   - settle: Told once it is settled: nothing runs on it any more, and this holds it no longer.
+  init(_ stream: Stream, settle: @escaping @Sendable () -> Void) {
     state = Mutex(State(stream: stream))
     self.settle = settle
   }
@@ -55,27 +53,19 @@ final class SideHold<Stream: Sendable>: Sendable {
   /// - Returns: The hold.
   static func accepted(_ stream: Stream, keptBy kept: KeptParts, grant: @escaping @Sendable () -> Void) -> SideHold {
     kept.keep(stream, weighing: EndedConnections.unread)
-    return SideHold(stream) { _ in grant() }
+    return SideHold(stream, settle: grant)
   }
 
-  /// Holds a stream this Mac opened, on the viewer: let go as it is settled while it is still up, and kept for good
-  /// otherwise, where `kept` keeps.
+  /// Holds a stream this Mac opened, on the viewer: kept for good from now where `kept` keeps, weighing nothing, as
+  /// only this Mac's person makes it.
   ///
   /// - Parameters:
   ///   - stream: The stream.
   ///   - kept: What keeps it.
-  ///   - alive: Whether the stream and its connection are both still up, asked of the stream as it is settled.
   /// - Returns: The hold.
-  static func opened(
-    _ stream: Stream,
-    keptBy kept: KeptParts,
-    alive: @escaping @Sendable (Stream) -> Bool
-  ) -> SideHold {
-    SideHold(stream) { stream in
-      if !alive(stream) {
-        kept.keep(stream)
-      }
-    }
+  static func opened(_ stream: Stream, keptBy kept: KeptParts) -> SideHold {
+    kept.keep(stream)
+    return SideHold(stream) {}
   }
 
   /// Whether this Mac ended its direction.
@@ -148,10 +138,10 @@ final class SideHold<Stream: Sendable>: Sendable {
   }
 
   private func settled(_ stream: Stream?) {
-    guard let stream else {
+    guard stream != nil else {
       return
     }
-    settle(stream)
+    settle()
     released.finish()
   }
 }

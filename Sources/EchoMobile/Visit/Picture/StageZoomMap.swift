@@ -3,13 +3,13 @@
   import EchoUI
   import UIKit
 
-  /// The map of the Mac's display as the stage draws it while zoomed past Fit, without SwiftUI, so following a zoom or
-  /// a pan each frame changes only two frames: the display's outline in its shape with the part that shows outlined in
-  /// it (``ZoomMap``), on the overlay chips' ground, in the top trailing corner of what shows of the picture. It comes
-  /// and goes on a short fade. A tap on it goes back to Fit, and a drag in it moves the view to the point under the
-  /// finger, which the Mac is asked for as it lifts. While Trackpad mode's pointer pushes the view along, the edge it
-  /// pushes toward is lined in the accent. It is hidden from VoiceOver, as the stage's value says what shows and its
-  /// actions go to Fit.
+  /// The map of the Mac's display as the stage draws it while the person moves a picture zoomed past Fit, without
+  /// SwiftUI, so following a zoom or a pan each frame changes only two frames: the display's outline in its shape with
+  /// the part that shows outlined in it (``ZoomMap``), on the overlay chips' ground, in the top trailing corner of what
+  /// shows of the picture. It comes and goes on a short fade. A tap on it goes back to Fit, and a drag in it moves the
+  /// view to the point under the finger, which the Mac is asked for as it lifts. While Trackpad mode's pointer pushes
+  /// the view along, the edge it pushes toward is lined in the accent. It is hidden from VoiceOver, as the stage's
+  /// value says what shows and its actions go to Fit.
   final class StageZoomMap: UIView {
     /// The person tapped it.
     var tapped: () -> Void = {}
@@ -115,6 +115,11 @@
       return (shows || drawn.opacity > .zero) && reach.contains(point)
     }
 
+    // Its own, as a view fading out is clear to UIKit's from the start of its fade, though it still shows.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+      isUserInteractionEnabled && self.point(inside: point, with: event) ? self : nil
+    }
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       let room = superview.map { convert($0.bounds, from: $0) }
       let reach = OverlayReach.frame(bounds, in: room)
@@ -158,7 +163,10 @@
       tapped()
     }
 
-    @objc private func drag(_ pan: UIPanGestureRecognizer) {
+    /// A finger drags in it: the view follows, and the drag's end is told.
+    ///
+    /// - Parameter pan: The drag.
+    @objc func drag(_ pan: UIPanGestureRecognizer) {
       switch pan.state {
       case .began, .changed:
         dragging = true

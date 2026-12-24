@@ -122,7 +122,20 @@ package enum KeyRowKeyWords {
     comment: "Keys row, All Keys: a key's menu, takes it off the keys More swaps into the row"
   )
 
-  package static let done = String(localized: "Done", comment: "Keys row, All Keys: closes the list of every key")
+  package static let addKeys = String(
+    localized: "Add",
+    comment: "Keys row, All Keys: after the favorites, opens Customize Keys, where the person chooses them"
+  )
+
+  package static let addKeysHint = String(
+    localized: "Opens Customize Keys",
+    comment: "Keys row, All Keys, VoiceOver: what Add after the favorites does"
+  )
+
+  package static let closeAllKeys = String(
+    localized: "Close",
+    comment: "Keys row, All Keys: closes the list of every key"
+  )
 
   package static let paste = String(
     localized: "Paste",
@@ -229,6 +242,23 @@ package enum KeyRowKeyWords {
       )
     default:
       nil
+    }
+  }
+
+  /// One of the Mac's commands under its key: its name in the Mac's menus, shorter where that is too long for a tile.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Its name.
+  package static func macCommand(_ command: MacCommand) -> String {
+    switch command {
+    case .closeWindow:
+      String(localized: "Close Window", comment: "Keys row: the Mac's command, ⌘W, under its symbol on a narrow tile")
+    case .screenshotToolbar:
+      String(
+        localized: "Capture Tools",
+        comment: "Keys row: the Mac's command that opens its toolbar for screenshots, ⇧⌘5, on a narrow tile"
+      )
+    default: MacMenuWords.command(command)
     }
   }
 

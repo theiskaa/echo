@@ -13,10 +13,12 @@ final class MenuAction: NSObject, NSMenuItemValidation {
 
   private let run: () -> Void
   private let look: () -> Look
+  private let isRepeat: () -> Bool
 
-  private init(_ run: @escaping () -> Void, look: @escaping () -> Look) {
+  private init(_ run: @escaping () -> Void, look: @escaping () -> Look, isRepeat: @escaping () -> Bool) {
     self.run = run
     self.look = look
+    self.isRepeat = isRepeat
   }
 
   /// A menu item that runs `action`.
@@ -24,16 +26,19 @@ final class MenuAction: NSObject, NSMenuItemValidation {
   /// - Parameters:
   ///   - title: Its title.
   ///   - chord: Its key with its modifiers, if it has one.
+  ///   - isRepeat: Whether its key repeats, held down, for an item that key runs once: a Mac opened again and again
+  ///     would never leave what it says on screen.
   ///   - look: Whether it applies now, whether it shows a checkmark, and its title now, if that changes.
   ///   - action: What it does.
   /// - Returns: The item.
   static func item(
     _ title: String,
     chord: MenuChord?,
+    isRepeat: @escaping () -> Bool = { false },
     look: @escaping () -> Look = { Look() },
     action: @escaping () -> Void
   ) -> NSMenuItem {
-    let handler = MenuAction(action, look: look)
+    let handler = MenuAction(action, look: look, isRepeat: isRepeat)
     let item = NSMenuItem(title: title, action: #selector(fire), chord: chord)
     item.target = handler
     item.representedObject = handler
@@ -41,7 +46,9 @@ final class MenuAction: NSObject, NSMenuItemValidation {
   }
 
   @objc private func fire() {
-    run()
+    if !isRepeat() {
+      run()
+    }
   }
 
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -50,6 +57,7 @@ final class MenuAction: NSObject, NSMenuItemValidation {
     if let title = now.title {
       item.title = title
     }
-    return now.enabled
+    // A repeat is answered though it does nothing, greyed or not: one that no item answers beeps.
+    return now.enabled || isRepeat()
   }
 }

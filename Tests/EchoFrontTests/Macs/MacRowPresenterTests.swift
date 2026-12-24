@@ -20,6 +20,19 @@ struct MacRowPresenterTests {
     ListedMac(id: address, name: name, address: address, online: online, sharing: sharing, otherKey: otherKey)
   }
 
+  @Test("a paired Mac's row goes by its key, so it is the same row as a look finds the Mac at another address")
+  func sameRow() {
+    let addresses = ["studio.local", "studio.example.ts.net"]
+    let macs = addresses.map { address in
+      var mac = listed("Studio", at: address)
+      mac.pairedKey = KeyHash(bytes: Data("Studio".utf8))
+      return mac
+    }
+    let shown = rows(macs)
+    #expect(shown.map(\.id) == addresses)
+    #expect(Set(shown.map(\.choiceID)).count == 1)
+  }
+
   @Test("the Mac being opened shows Connecting with a spinner until its picture shows")
   func opening() {
     let mac = listed("work", at: "work.ts.net")
@@ -48,7 +61,7 @@ struct MacRowPresenterTests {
       listed("Studio", at: "studio", sharing: false),
       listed("mini", at: "mini"),
     ])
-    let hints = [MacWords.offlineHint, MacWords.turnOnSharing("Studio"), MacWords.sharing]
+    let hints = [MacWords.offlineHint, MacWords.turnOnSharing, MacWords.sharing]
     #expect(shown.map { $0.detail(hovering: true) } == hints)
     #expect(shown.map { $0.detail(hovering: false) } == [MacWords.offline, MacWords.notSharing, MacWords.sharing])
     #expect(shown.map(\.canOpen) == [false, false, true])
@@ -63,9 +76,9 @@ struct MacRowPresenterTests {
     #expect(row.canOpen)
     #expect(!row.isDimmed)
     let facts = PageFacts(here: .mac)
-    let page = MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, visiting: nil, edit: nil)
+    let page = MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, edit: nil)
     #expect(page.line == MacWords.cantReach)
-    #expect(page.open == MacWords.open("Studio"))
+    #expect(page.open == MacWords.open)
     #expect(page.canOpen)
   }
 
@@ -101,13 +114,12 @@ struct MacRowPresenterTests {
     #expect(connecting?.reach == .opening)
   }
 
-  @Test("a Mac's row shows the name and icon chosen for it, and says what to turn on by that name")
+  @Test("a Mac's row shows the name and icon chosen for it")
   func chosenLook() {
-    let mac = listed("Office", at: "office.local", sharing: false)
+    let mac = listed("Office", at: "office.local")
     let row = MacRowPresenter.row(mac, look: MacLook(name: "Desk", icon: .iMac), opening: nil, visiting: nil)
     #expect(row.name == "Desk")
     #expect(row.symbol == MacIcon.iMac.symbol)
-    #expect(row.hint == MacWords.turnOnSharing("Desk"))
   }
 
   @Test("where facts conflict, the row takes being opened, open here, another key, offline, out of reach, then sharing")
@@ -136,19 +148,17 @@ struct MacRowPresenterTests {
     }
     #expect(
       shown.map(\.detail) == [
-        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.notSharing,
+        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.cantReach,
         MacWords.connecting, MacWords.openHere, MacWords.connecting,
       ]
     )
     #expect(shown.map(\.dot) == [.caution, nil, nil, nil, nil, nil, .open, nil])
-    #expect(
-      shown.map(\.hint) == [nil, nil, MacWords.offlineHint, nil, MacWords.turnOnSharing("work"), nil, nil, nil]
-    )
-    #expect(shown.map(\.reach) == [.open, .open, .closed, .open, .closed, .opening, .open, .opening])
+    #expect(shown.map(\.hint) == [nil, nil, MacWords.offlineHint, nil, nil, nil, nil, nil])
+    #expect(shown.map(\.reach) == [.open, .open, .closed, .open, .open, .opening, .open, .opening])
     #expect(
       shown.map(\.open) == [
         MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.show,
-        MacWords.switchTo,
+        MacWords.open,
       ]
     )
     #expect(shown.map(\.isDimmed) == [true, false, true, false, false, true, true, true])

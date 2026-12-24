@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Settings, as System Settings stands, in the main window's own parts: on a white pane, the sections in a sidebar
-/// floating at its side that folds away with the toggle beside the window buttons, and the chosen section's page
-/// beside it under the previous and next section's buttons and the section's name. A section turns at once, with no
-/// motion.
+/// Settings, in the main window's own parts: the sections in a sidebar on the window's ground, which folds away with
+/// the toggle beside the window buttons, and the chosen section's page on the card beside it, under the previous and
+/// next section's buttons and the section's name. A section turns at once, with no motion.
 public struct SettingsView: View {
   let state: SettingsState
   let send: (SettingsEvent) -> Void
@@ -30,23 +29,27 @@ public struct SettingsView: View {
     } card: { slide in
       SettingsPane(state: state, slide: slide, send: send)
     }
-    .background(Colors.settingsPane)
+    .background(Colors.groundRecessed)
     .ignoresSafeArea()
     .sheet(isPresented: pairCodeShown) {
       if let pairCode = state.pairCode {
         PairCodeSheet(state: pairCode, send: send)
+          #if os(macOS)
+            // A sheet keeps its app from quitting unless it says otherwise, and Reopen quits with this one up.
+            .presentationPreventsAppTermination(false)
+          #endif
       }
     }
   }
 
-  // The sheet goes away only when the window says so: Esc and Done ask, and what they end is the window's to end.
+  // The sheet goes away only when the window says so: Esc and Close ask, and what they end is the window's to end.
   private var pairCodeShown: Binding<Bool> {
     Binding(get: { state.showsPairCode }, set: { if !$0 { send(.closePairCode) } })
   }
 }
 
 #if DEBUG
-  #Preview("Every section") {
+  @MainActor private func settingsSections() -> some View {
     ScrollView {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.settingsSections, id: \.name) { sample in
@@ -58,17 +61,13 @@ public struct SettingsView: View {
     .frame(height: SettingsLayout.size.height)
   }
 
+  #Preview("Every section") {
+    settingsSections()
+  }
+
   #Preview("Every section, dark") {
-    ScrollView {
-      VStack(spacing: Spacing.l) {
-        ForEach(PreviewStates.settingsSections, id: \.name) { sample in
-          SettingsView(state: sample.state) { _ in }
-            .frame(width: SettingsLayout.size.width, height: SettingsLayout.size.height)
-        }
-      }
-    }
-    .frame(height: SettingsLayout.size.height)
-    .preferredColorScheme(.dark)
+    settingsSections()
+      .preferredColorScheme(.dark)
   }
 
   #Preview("The sidebar folded away") {

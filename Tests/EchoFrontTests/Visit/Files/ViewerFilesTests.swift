@@ -8,38 +8,11 @@ import Testing
 
 @MainActor
 struct ViewerFilesTests {
-  private let display = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-
   private func chrome(_ mode: ViewerMode, control: Notice? = nil) -> ViewerChromeState {
-    var watching = Watching(name: "work")
-    watching.display = display
-    watching.pictureShown = true
-    if let control {
-      watching.note(control)
-    }
-    return ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: .mac),
-        phase: .connected(watching),
-        mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
+    ChromeFacts.window(
+      .connected(.sample(control)),
+      macs: VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: .mac),
+      mode: mode
     )
   }
 
@@ -116,6 +89,46 @@ struct ViewerFilesTests {
     #expect(Set(words).count == 3)
   }
 
+  // The card of `count` files that ended so, on `here`.
+  private func failed(
+    _ end: FileEnd,
+    count: Int = 1,
+    purpose: FilePurpose = .dropped,
+    sendsAgain: Bool = false,
+    here: Here = .iPhone
+  ) -> CornerCardState {
+    var report = TransferReport(name: "report.pdf", count: count, stage: .ended(end), purpose: purpose)
+    report.sendsAgain = sendsAgain
+    return ViewerPresenter.transfer(report, to: "work", control: .allowed, here: here)
+  }
+
+  @Test("on an iPhone or iPad a file that didn't go is named first, then why, with Send Again where it may go again")
+  func notSentOnADevice() {
+    for here in [Here.iPhone, .iPad] {
+      let card = failed(.dropped, sendsAgain: true, here: here)
+      #expect(card.line == "report.pdf not sent")
+      #expect(card.detail == "The connection dropped")
+      #expect(card.action == "Send Again")
+      #expect(card.cancel == "Close")
+      #expect(card.announcement == "report.pdf not sent. The connection dropped")
+    }
+    #expect(failed(.notOpened, count: 3, sendsAgain: true).line == "3 items not sent")
+    let pasted = failed(.dropped, purpose: .pastedFiles)
+    #expect(pasted.line == "report.pdf not sent")
+    #expect(pasted.action == nil)
+    #expect(pasted.cancel == nil)
+    #expect(failed(.refused(.noRoom), purpose: .pastedPicture).line == ViewerWords.pictureTooBig("work"))
+  }
+
+  @Test("on a Mac a file that didn't go is said in one sentence, with nothing to press")
+  func notSentOnAMac() {
+    #expect(!Here.mac.sendsAgain)
+    let card = failed(.dropped, here: .mac)
+    #expect(card.line == ViewerWords.linkDropped("report.pdf"))
+    #expect(card.detail == nil)
+    #expect(card.action == nil)
+  }
+
   @Test("a drag over a Mac that lets this one only watch isn't taken, and says why")
   func dragOverWatchOnly() {
     let watchOnly = chrome(.controlling, control: .watchOnly)
@@ -136,6 +149,17 @@ struct ViewerFilesTests {
     let several = ViewerPresenter.transfer(many, to: "work", control: .allowed)
     #expect(several.line == ViewerWords.sending("a", count: 12, to: "work"))
     #expect(several.detail == ViewerWords.moreAfter(1))
+  }
+
+  @Test("on iOS, where the bar names the Mac right above, a transfer going there names only what goes")
+  func sendingWithoutTheName() {
+    let one = TransferReport(name: "report.pdf", count: 1, stage: .sending(sent: 40, of: 100), waiting: 2)
+    for here in [Here.iPad, .iPhone] {
+      let shown = ViewerPresenter.transfer(one, to: "work", control: .allowed, here: here)
+      #expect(shown.line == "Sending report.pdf")
+      #expect(shown.detail == "2 more after it")
+      #expect(ViewerWords.sending("report.pdf", count: 3, to: "work", here: here) == "Sending 3 items")
+    }
   }
 
   @Test("a transfer waiting for the connection says so, holds its bar where it stood, and may be cancelled")
@@ -184,6 +208,8 @@ struct ViewerFilesTests {
     #expect(ended(.saved, links: 3).detail == ViewerWords.linksLeftOut(3))
     #expect(ended(.shown, count: 2).line == ViewerWords.shown(on: "work"))
     #expect(ended(.shown, count: 2).detail == ViewerWords.keepShown("report 2.pdf", count: 2))
+    // One of the two may be saved: Finder shows only what isn't.
+    #expect(ended(.shown, count: 2).detail?.contains("2") == false)
     #expect(ended(.shown).mark == .problem)
     let saved = ended(.saved).line
     #expect(!saved.contains("Downloads"))

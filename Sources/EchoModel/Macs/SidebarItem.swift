@@ -1,7 +1,7 @@
-/// A row of the sidebar that can be chosen: one of the other Macs, by its id, or "Add a Mac…".
+/// What can be chosen in the sidebar: one of the other Macs, by its id, or what adds one.
 public enum SidebarItem: Hashable, Sendable {
   /// One of the other Macs.
   case mac(String)
-  /// "Add a Mac…".
+  /// "Pair…" on the Mac, and the page for adding a Mac on iOS.
   case add
 }

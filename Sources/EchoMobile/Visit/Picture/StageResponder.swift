@@ -52,23 +52,27 @@
       }
     }
 
-    // While controlling, only the paste is the stage's, so nothing of the system's answers a press meant for the Mac;
-    // while watching, the paste isn't, as nothing here takes it.
+    // While the keys are the Mac's, only the paste is the stage's, and that only while controlling, so nothing of the
+    // system's answers a press meant for the Mac, over a paused picture too; while watching, the paste isn't, as
+    // nothing here takes it.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-      let controlling = pane?.input.controlling == true
-      let isPaste = action == #selector(UIResponderStandardEditActions.paste(_:))
-      guard !ResponderActions.refuses(isPaste: isPaste, controlling: controlling) else {
+      let refuses = ResponderActions.refuses(
+        isPaste: action == #selector(UIResponderStandardEditActions.paste(_:)),
+        controlling: pane?.input.controlling == true,
+        keysAreTheirs: pane?.input.keysAreTheirs == true
+      )
+      guard !refuses else {
         return false
       }
       return super.canPerformAction(action, withSender: sender)
     }
 
-    // While controlling, every one of the system's actions but the paste stops here, so nothing above the stage, the
-    // hosting controller, the scene or the app, performs the system's Quit, Copy or Undo for a key meant for the Mac,
-    // and the key reaches the stage. While watching, the search goes on as ever.
+    // While the keys are the Mac's, every one of the system's actions but the paste stops here, so nothing above the
+    // stage, the hosting controller, the scene or the app, performs the system's Quit, Copy or Undo for a key meant for
+    // the Mac, and the key reaches the stage. While watching, the search goes on as ever.
     override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
-      let controlling = pane?.input.controlling == true
-      guard !ResponderActions.stops(action: NSStringFromSelector(action), controlling: controlling) else {
+      let keysAreTheirs = pane?.input.keysAreTheirs == true
+      guard !ResponderActions.stops(action: NSStringFromSelector(action), keysAreTheirs: keysAreTheirs) else {
         return nil
       }
       return super.target(forAction: action, withSender: sender)

@@ -15,7 +15,11 @@ struct SheetPage<Content: View>: View {
       .padding(SettingsLayout.columnInset)
     }
     .scrollBounceBehavior(.basedOnSize)
-    .background(Colors.listGround)
+    .background {
+      // Under the keyboard too: its corners show what stands behind it, which is the sheet's own white otherwise.
+      Colors.listGround
+        .ignoresSafeArea()
+    }
     .sheetPageTitle(title)
   }
 }

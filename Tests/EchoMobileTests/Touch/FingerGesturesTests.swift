@@ -14,6 +14,14 @@ struct FingerGesturesTests {
     .seconds(51_081) + .milliseconds(milliseconds)
   }
 
+  private func landed(at times: Int...) -> FingerGestures {
+    var gestures = FingerGestures()
+    for time in times {
+      _ = gestures.landed(at: after(time))
+    }
+    return gestures
+  }
+
   // The system actions the steps' swipes send, as the stage's swipe reads them.
   private func actions(of steps: [Step]) -> [SystemAction] {
     var swipe = SystemSwipe()
@@ -37,14 +45,8 @@ struct FingerGesturesTests {
     return actions
   }
 
-  // The scrolls among the steps.
-  private func scrolls(of steps: [Step]) -> [Step] {
-    steps.filter {
-      if case .two(.scroll) = $0 {
-        return true
-      }
-      return false
-    }
+  private func scrolls(_ steps: [Step]) -> Bool {
+    steps.contains { if case .two(.scroll) = $0 { true } else { false } }
   }
 
   // Two fingers land moving and a third `stagger` later, as the iPad logged a three-finger swipe that failed; all
@@ -80,7 +82,7 @@ struct FingerGesturesTests {
   @Test("two fingers landing moving and a third 17 ms later, as the iPad logged, scroll nothing and swipe once")
   func loggedSwipe() {
     let steps = staggeredSwipe(by: left, stagger: 17)
-    #expect(scrolls(of: steps).isEmpty)
+    #expect(!scrolls(steps))
     #expect(steps.filter { $0 == .swipeBegan }.count == 1)
     #expect(steps.last == .swipeEnded)
     #expect(actions(of: steps) == [.desktopRight])
@@ -98,15 +100,13 @@ struct FingerGesturesTests {
   )
   func directions(swipe: (step: CGPoint, action: SystemAction), stagger: Int) {
     let steps = staggeredSwipe(by: swipe.step, stagger: stagger)
-    #expect(scrolls(of: steps).isEmpty)
+    #expect(!scrolls(steps))
     #expect(actions(of: steps) == [swipe.action])
   }
 
   @Test("three fingers' swipe is measured from where they were as the third landed, not from the first two")
   func measuredFromTheThird() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0, 0)
     gestures.travelled(by: CGPoint(x: -40, y: 0), at: after(10))
     _ = gestures.landed(at: after(17))
     gestures.travelled(by: CGPoint(x: -30, y: 0), at: after(70))
@@ -115,9 +115,8 @@ struct FingerGesturesTests {
 
   @Test("two fingers alone scroll once the count has settled, half what they moved meanwhile going first")
   func twoScrollAfterTheSettle() {
-    var gestures = FingerGestures()
     let down = CGPoint(x: 0, y: 14)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     #expect(gestures.landed(at: after(10)).isEmpty)
     gestures.paired(middle: .zero, spread: 100, at: after(10), scrolls: true)
     gestures.twoBegan(rightEdge: false)
@@ -138,10 +137,7 @@ struct FingerGesturesTests {
 
   @Test("three fingers landing together swipe once the count has settled")
   func threeTogether() {
-    var gestures = FingerGestures()
-    for _ in 1...3 {
-      _ = gestures.landed(at: after(0))
-    }
+    var gestures = landed(at: 0, 0, 0)
     gestures.travelled(by: CGPoint(x: 0, y: -40), at: after(33))
     #expect(gestures.threeMoved().isEmpty)
     gestures.travelled(by: CGPoint(x: 0, y: -40), at: after(50))
@@ -152,10 +148,7 @@ struct FingerGesturesTests {
 
   @Test("three fingers that swipe and lift before the count settled swipe as they lift")
   func quickSwipe() {
-    var gestures = FingerGestures()
-    for _ in 1...3 {
-      _ = gestures.landed(at: after(0))
-    }
+    var gestures = landed(at: 0, 0, 0)
     gestures.travelled(by: CGPoint(x: 90, y: 0), at: after(30))
     #expect(gestures.threeMoved().isEmpty)
     for _ in 1...3 {
@@ -168,10 +161,8 @@ struct FingerGesturesTests {
 
   @Test("a third finger landing 200 ms into a scroll ends it there, to coast nowhere, and the three swipe from then")
   func thirdFingerLate() {
-    var gestures = FingerGestures()
     let down = CGPoint(x: 0, y: 20)
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(5))
+    var gestures = landed(at: 0, 5)
     gestures.paired(middle: .zero, spread: 100, at: after(5), scrolls: true)
     gestures.twoBegan(rightEdge: false)
     gestures.travelled(by: down, at: after(60))
@@ -191,10 +182,7 @@ struct FingerGesturesTests {
 
   @Test("a finger lifting early from three fingers' swipe scrolls, coasts, pinches and moves nothing")
   func liftsEarly() {
-    var gestures = FingerGestures()
-    for _ in 1...3 {
-      _ = gestures.landed(at: after(0))
-    }
+    var gestures = landed(at: 0, 0, 0)
     gestures.travelled(by: CGPoint(x: -80, y: 0), at: after(80))
     #expect(actions(of: gestures.threeMoved()) == [.desktopRight])
     gestures.lifted(at: after(120))
@@ -216,9 +204,8 @@ struct FingerGesturesTests {
 
   @Test("a second finger landing ends the first's slide, and the two scroll")
   func pointerThenScroll() {
-    var gestures = FingerGestures()
     let down = CGPoint(x: 0, y: 12)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: down, at: after(20))
     #expect(gestures.slid(by: down, at: after(20)).isEmpty)
     gestures.travelled(by: down, at: after(52))
@@ -240,10 +227,9 @@ struct FingerGesturesTests {
 
   @Test("a stroke whose last callback carries movement ends where the finger lifted")
   func liftCarriesMovement() {
-    var gestures = FingerGestures()
     let far = CGPoint(x: 30, y: 0)
     let last = CGPoint(x: 7, y: -2)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: far, at: after(60))
     #expect(
       gestures.slid(by: far, at: after(60)) == [.slideBegan(CGPoint(x: 30 - StageGesture.tapSlack, y: 0))]
@@ -257,8 +243,7 @@ struct FingerGesturesTests {
 
   @Test("a second finger landing inside the settle time drops what the first slid, so nothing slides")
   func pointerDropped() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: left, at: after(10))
     #expect(gestures.slid(by: left, at: after(10)).isEmpty)
     #expect(gestures.landed(at: after(17)).isEmpty)
@@ -271,8 +256,7 @@ struct FingerGesturesTests {
 
   @Test("one finger that slid and lifted before the count settled slides by all it went past the slack")
   func quickPointerMove() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: left, at: after(16))
     #expect(gestures.slid(by: left, at: after(16)).isEmpty)
     gestures.lifted(at: after(30))
@@ -284,9 +268,8 @@ struct FingerGesturesTests {
 
   @Test("a finger that slid less than a tap's slack never slides, and lifting soon taps")
   func slidTap() {
-    var gestures = FingerGestures()
     let nudge = CGPoint(x: 4, y: 3)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: nudge, at: after(60))
     #expect(gestures.slid(by: nudge, at: after(60)).isEmpty)
     #expect(gestures.slid(by: nudge, at: after(60)).isEmpty)
@@ -296,9 +279,8 @@ struct FingerGesturesTests {
 
   @Test("a short slide slower than a tap goes by all it travelled as it lifts, and clicks nothing")
   func slowNudge() {
-    var gestures = FingerGestures()
     let nudge = CGPoint(x: 6, y: 0)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: nudge, at: after(60))
     #expect(gestures.slid(by: nudge, at: after(60)).isEmpty)
     gestures.lifted(at: after(300))
@@ -309,9 +291,8 @@ struct FingerGesturesTests {
 
   @Test("a finger still short of the slack once a tap's time has passed slides by all it travelled")
   func slowNudgeMoves() {
-    var gestures = FingerGestures()
     let nudge = CGPoint(x: 3, y: 0)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     gestures.travelled(by: nudge, at: after(100))
     #expect(gestures.slid(by: nudge, at: after(100)).isEmpty)
     gestures.travelled(by: nudge, at: after(260))
@@ -322,9 +303,8 @@ struct FingerGesturesTests {
   @Test("once a tap's time has passed a finger's first move slides by all of it, however far it went")
   func lateMoveIsWhole() {
     for length in stride(from: 1 as CGFloat, through: 30, by: 1) {
-      var gestures = FingerGestures()
       let move = CGPoint(x: length, y: 0)
-      _ = gestures.landed(at: after(0))
+      var gestures = landed(at: 0)
       gestures.travelled(by: move, at: after(300))
       #expect(gestures.slid(by: move, at: after(300)) == [.slideBegan(move)])
     }
@@ -332,9 +312,8 @@ struct FingerGesturesTests {
 
   @Test("a swipe in from an edge waits for the count to settle at one finger, and a second finger drops it")
   func edgeSwipe() {
-    var gestures = FingerGestures()
     let edge = CGPoint(x: 400, y: 848)
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     #expect(gestures.edgeSwiped(to: edge).isEmpty)
     gestures.travelled(by: left, at: after(60))
     #expect(gestures.edgeSwipeMoved(cancelled: false) == [.edge(edge)])
@@ -357,9 +336,7 @@ struct FingerGesturesTests {
 
   @Test("two fingers that pan the picture before they spread zoom nothing until every finger lifts")
   func picturePanNeverPinches() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0, 0)
     gestures.paired(middle: .zero, spread: 100, at: after(0), scrolls: true)
     gestures.travelled(by: left, at: after(80))
     gestures.picturePanned()
@@ -379,8 +356,7 @@ struct FingerGesturesTests {
 
   @Test("a finger landing beside a hold's drag lets its button up, and a hold of fewer than were down never presses")
   func holds() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0)
     let pressed = gestures.holdPressed(1)
     #expect(pressed)
     #expect(gestures.landed(at: after(600)) == [.holdEnded])
@@ -410,10 +386,8 @@ struct FingerGesturesTests {
 
   @Test("two fingers from the right edge swipe for Notification Center once the count has settled")
   func notificationCenter() {
-    var gestures = FingerGestures()
     let far = CGPoint(x: -70, y: 0)
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(8))
+    var gestures = landed(at: 0, 8)
     gestures.twoBegan(rightEdge: true)
     gestures.travelled(by: far, at: after(30))
     #expect(gestures.twoMoved(by: far).isEmpty)
@@ -425,9 +399,7 @@ struct FingerGesturesTests {
 
   @Test("while watching a pinch zooms from the fingers' first spread, with no wait for their count")
   func watchingPinchAtOnce() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(8))
+    var gestures = landed(at: 0, 8)
     gestures.twoBegan(rightEdge: false)
     let pinches = gestures.pinches(controlling: false)
     #expect(pinches)
@@ -435,9 +407,7 @@ struct FingerGesturesTests {
 
   @Test("while controlling the picture zooms once the fingers lean to a pinch, before their count has settled")
   func controllingPinchLeans() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(8))
+    var gestures = landed(at: 0, 8)
     gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
     gestures.twoBegan(rightEdge: false)
     gestures.paired(middle: .zero, spread: 102, at: after(16), scrolls: true)
@@ -453,9 +423,7 @@ struct FingerGesturesTests {
 
   @Test("while controlling, fingers that travel first zoom nothing, and a lean told a scroll gives it back")
   func controllingScrollGivesBack() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(8))
+    var gestures = landed(at: 0, 8)
     gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
     gestures.paired(middle: CGPoint(x: 0, y: 2), spread: 104, at: after(16), scrolls: true)
     let leans = gestures.pinches(controlling: true)
@@ -467,14 +435,27 @@ struct FingerGesturesTests {
     #expect(givesBack)
   }
 
-  @Test("a pinch told one keeps its zoom as a third finger joins, and a pinch while watching is never given back")
-  func toldPinchKept() {
+  @Test("while controlling, a zoom the fingers leaned to but never told a pinch is given back as they lift")
+  func undecidedLiftGivesBack() {
     var gestures = FingerGestures()
     _ = gestures.landed(at: after(0))
     _ = gestures.landed(at: after(8))
     gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
-    gestures.paired(middle: .zero, spread: 120, at: after(16), scrolls: true)
-    _ = gestures.landed(at: after(30))
+    gestures.paired(middle: .zero, spread: 112, at: after(30), scrolls: true)
+    let follows = gestures.pinchFollows(controlling: true, ends: false)
+    #expect(follows)
+    let kept = gestures.pinchFollows(controlling: true, ends: true)
+    #expect(!kept)
+    let watching = gestures.pinchFollows(controlling: false, ends: true)
+    #expect(watching)
+  }
+
+  @Test("a pinch told one keeps its zoom as a third finger joins, and a pinch while watching is never given back")
+  func toldPinchKept() {
+    var gestures = landed(at: 0, 8)
+    gestures.paired(middle: .zero, spread: 100, at: after(8), scrolls: true)
+    gestures.paired(middle: .zero, spread: 120, at: after(60), scrolls: true)
+    _ = gestures.landed(at: after(70))
     let controlling = gestures.givesBackPinch(controlling: true)
     #expect(!controlling)
     let watcher = FingerGestures()
@@ -484,9 +465,7 @@ struct FingerGesturesTests {
 
   @Test("a gentle pinch while controlling zooms the picture within 70 ms of the fingers first moving")
   func gentlePinchStartsSoon() throws {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(8))
+    var gestures = landed(at: 0, 8)
     gestures.paired(middle: .zero, spread: 200, at: after(8), scrolls: true)
     gestures.twoBegan(rightEdge: false)
     // Spreading half its first distance a second, the middle drifting 20 points a second, sampled at 120 a second.
@@ -507,9 +486,7 @@ struct FingerGesturesTests {
 
   @Test("where two fingers scroll nothing, fingers that travel and then spread still zoom")
   func touchModePinchAfterTravel() {
-    var gestures = FingerGestures()
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0, 0)
     gestures.paired(middle: .zero, spread: 100, at: after(0), scrolls: false)
     gestures.paired(middle: CGPoint(x: 0, y: 12), spread: 100, at: after(30), scrolls: false)
     gestures.paired(middle: CGPoint(x: 0, y: 12), spread: 130, at: after(60), scrolls: false)
@@ -520,10 +497,8 @@ struct FingerGesturesTests {
 
   @Test("two fingers that flick and lift before their pan ends scroll what they moved, at their own lift's speed")
   func flickLiftsBeforeThePanEnds() throws {
-    var gestures = FingerGestures()
     let down = CGPoint(x: 0, y: 20)
-    _ = gestures.landed(at: after(0))
-    _ = gestures.landed(at: after(0))
+    var gestures = landed(at: 0, 0)
     gestures.paired(middle: .zero, spread: 100, at: after(0), scrolls: true)
     gestures.twoBegan(rightEdge: false)
     gestures.travelled(by: down, at: after(20))
@@ -540,10 +515,7 @@ struct FingerGesturesTests {
 
   @Test("a third finger stops a pinch from zooming while watching too")
   func thirdFingerStopsWatchingPinch() {
-    var gestures = FingerGestures()
-    for time in [0, 8, 16] {
-      _ = gestures.landed(at: after(time))
-    }
+    let gestures = landed(at: 0, 8, 16)
     let pinches = gestures.pinches(controlling: false)
     #expect(!pinches)
   }

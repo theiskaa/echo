@@ -1,7 +1,9 @@
+import Foundation
+
 /// What fills the window while there is no picture: the Mac, what happened and what to do, and sometimes a code, a
 /// help line, a wait or the buttons that lead on.
 public struct ViewerMessage: Equatable, Sendable {
-  /// Whether Echo's mark swaps its parts, while connecting.
+  /// Whether Echo's mark stands in the Mac's place with its rings, while connecting.
   public var isBusy: Bool
   /// The Mac drawn, as an SF Symbol of its kind; nil draws no Mac.
   public var device: String?
@@ -11,8 +13,8 @@ public struct ViewerMessage: Equatable, Sendable {
   public var title: String
   /// What to do.
   public var body: String
-  /// What the code is, such as "This Mac shows", over it.
-  public var codeLabel: String?
+  /// What to do on the other Mac, in order, before what the action does can work; empty for nothing.
+  public var steps: [AttributedString]
   /// The code to compare, while waiting for approval.
   public var code: String?
   /// The safe choice, drawn first and plain, such as Close.
@@ -23,10 +25,15 @@ public struct ViewerMessage: Equatable, Sendable {
   public var help: String?
   /// The path after the help line's lead, drawn stronger.
   public var helpPath: String?
+  /// What is done already, as that the codes matched: a quiet line beside a tick, drawn instead of buttons while
+  /// waiting on someone.
+  public var done: String?
   /// The quiet line beside a spinner, drawn instead of buttons while waiting on someone.
   public var waiting: String?
   /// What Esc sends, or nil when Esc does nothing.
   public var escape: ViewerEvent?
+  /// Where the other Mac's password is typed, while it is locked and lets this device unlock it; nil for none.
+  public var unlock: UnlockEntry?
 
   /// Creates the message.
   public init(
@@ -35,27 +42,31 @@ public struct ViewerMessage: Equatable, Sendable {
     badge: ViewerBadge? = nil,
     title: String,
     body: String,
-    codeLabel: String? = nil,
+    steps: [AttributedString] = [],
     code: String? = nil,
     secondary: ViewerAction? = nil,
     action: ViewerAction? = nil,
     help: String? = nil,
     helpPath: String? = nil,
+    done: String? = nil,
     waiting: String? = nil,
-    escape: ViewerEvent? = nil
+    escape: ViewerEvent? = nil,
+    unlock: UnlockEntry? = nil
   ) {
     self.isBusy = isBusy
     self.device = device
     self.badge = badge
     self.title = title
     self.body = body
-    self.codeLabel = codeLabel
+    self.steps = steps
     self.code = code
     self.secondary = secondary
     self.action = action
     self.help = help
     self.helpPath = helpPath
+    self.done = done
     self.waiting = waiting
     self.escape = escape
+    self.unlock = unlock
   }
 }

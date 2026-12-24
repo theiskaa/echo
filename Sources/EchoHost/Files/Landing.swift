@@ -10,9 +10,9 @@ struct Landing: Sendable {
   var folder: ArrivalFolder
   /// What is under a point on this Mac's screen, in global points from the top left.
   var spot: @Sendable (CGPoint) -> DropSpot
-  /// Moves items into a folder, each under a free name, never replacing anything: the first one's name as it was
-  /// saved, or nil when it couldn't be.
-  var save: @Sendable (_ items: [URL], _ folder: URL) -> String?
+  /// Moves items into a folder, each under a free name, never replacing anything, up to the first that can't be moved:
+  /// those saved there, and those left where they were.
+  var save: @Sendable (_ items: [URL], _ folder: URL) -> KeptItems
   /// Moves items sent to be kept into the folder they go to, made first when it isn't there, each under a free name,
   /// never replacing anything: those saved there, and those left where they were.
   var saveSent: @Sendable (_ items: [URL]) -> KeptItems

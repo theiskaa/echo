@@ -12,46 +12,30 @@ import Testing
 /// A viewer and a shared Mac against each other in one process, through the in-memory link.
 struct ViewerAndSharedMacTests {
   let seal = TestSeal.make()
-  @Test(
-    "every frame the shared Mac sends is acknowledged as it arrives, even one that can't be decoded, and a copy made there reaches the viewer when it lets go"
-  )
-  func acknowledged() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
-    let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
-    let capturing = Capturing.still(
-      frames: frames,
-      acknowledged: { _, _ in acknowledged.withLock { $0 += 1 } }
-    )
-    let copied = Recorder<ClipboardText>()
-    let text = try #require(ClipboardText("copied on work"))
-    let copies = Mutex<[ClipboardCopy]>([.text(text)])
-    let session = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { copied.record($0) },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
+  static func transfers(from source: FileTree) -> Transfers {
+    Transfers(
+      source: source.source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      elapsed: { .zero },
       report: { _ in }
     )
-    let posting = Posting.still(copying: { copies.withLock { $0.popLast() } })
-    async let shared: Void? = try? HostSession.run(
-      host,
-      capturing: capturing,
-      posting: posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
-    async let watching: Void? = try? session.run(viewer, name: "work")
-    for count in 1...3 {
-      frames.put(
+  }
+
+  struct Frames {
+    let capturing: Capturing
+    let acknowledged: @Sendable () -> Int
+
+    init() {
+      let count = Mutex(0)
+      capturing = .still(acknowledged: { _, _ in count.withLock { $0 += 1 } })
+      acknowledged = { count.withLock { $0 } }
+    }
+
+    func send(_ id: Int) {
+      capturing.frames.put(
         EncodedFrame(
-          id: UInt32(count),
+          id: UInt32(id),
           generation: 1,
           qp: 30,
           isKey: true,
@@ -62,14 +46,53 @@ struct ViewerAndSharedMacTests {
           encodedAt: 2
         )
       )
-      await eventually { acknowledged.withLock { $0 } >= count }
+    }
+  }
+
+  static func folder(in target: FileTree) -> ArrivalFolder {
+    ArrivalFolder(
+      room: { 1 << 40 },
+      arrival: { (target.store(at: "/in"), URL(filePath: "/in")) },
+      keep: { KeptItems(moved: $0) },
+      reveal: { _ in },
+      clear: {}
+    )
+  }
+
+  static func landing(in target: FileTree) -> Landing {
+    Landing(
+      folder: folder(in: target),
+      spot: { _ in DropSpot() },
+      save: { items, _ in KeptItems(moved: [], left: items) },
+      saveSent: { KeptItems(moved: $0) },
+      hold: { _ in nil },
+      adopt: { _ in nil }
+    )
+  }
+
+  @Test(
+    "every frame the shared Mac sends is acknowledged as it arrives, even one that can't be decoded, and a copy made there reaches the viewer when it lets go"
+  )
+  func acknowledged() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
+    let frames = Frames()
+    let copied = Recorder<ClipboardText>()
+    let text = try #require(ClipboardText("copied on work"))
+    let copies = Mutex<[ClipboardCopy]>([.text(text)])
+    let session = ViewerSession.sample(seal: seal, copied: { copied.record($0) })
+    let posting = Posting.still(copying: { copies.withLock { $0.popLast() } })
+    async let shared: Void? = try? HostSession.run(host, capturing: frames.capturing, posting: posting)
+    async let watching: Void? = try? session.run(viewer, name: "work")
+    for count in 1...3 {
+      frames.send(count)
+      await eventually { frames.acknowledged() >= count }
     }
     session.send(.letGo(LetGo()))
     await eventually { copied.last == text }
     close()
     _ = await shared
     _ = await watching
-    #expect(acknowledged.withLock { $0 } == 3)
+    #expect(frames.acknowledged() == 3)
   }
 
   @Test(
@@ -132,12 +155,7 @@ struct ViewerAndSharedMacTests {
   @Test("a dropped folder of text arrives whole while frames go on arriving")
   func droppedFolder() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
-    let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
-    let capturing = Capturing.still(
-      frames: frames,
-      acknowledged: { _, _ in acknowledged.withLock { $0 += 1 } }
-    )
+    let frames = Frames()
     var nodes: [String: FileTree.Node] = ["/d": .folder, "/d/src": .folder, "/d/src/inner": .folder]
     for index in 0..<30 {
       nodes["/d/src/file\(index).swift"] = .file(.prose(4_000 + index * 100), runs: false)
@@ -145,81 +163,29 @@ struct ViewerAndSharedMacTests {
     }
     let source = FileTree(nodes)
     let target = FileTree()
-    let folder = ArrivalFolder(
-      room: { 1 << 40 },
-      arrival: { (target.store(at: "/in"), URL(filePath: "/in")) },
-      keep: { KeptItems(moved: $0) },
-      reveal: { _ in },
-      clear: {}
-    )
-    let landing = Landing(
-      folder: folder,
-      spot: { _ in DropSpot() },
-      save: { _, _ in nil },
-      saveSent: { KeptItems(moved: $0) },
-      hold: { _ in nil },
-      adopt: { _ in nil }
-    )
+    let landing = Self.landing(in: target)
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
-    let transfers = Transfers(
-      source: source.source,
-      pause: { _ in },
-      quiet: ManualClock.never,
-      elapsed: { .zero },
-      report: { _ in }
-    )
-    let session = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      transfers: transfers,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
+    let transfers = Self.transfers(from: source)
+    let session = ViewerSession.sample(seal: seal, transfers: transfers)
     let posting = Posting.still
     async let shared: Void? = try? HostSession.run(
       host,
-      capturing: capturing,
+      capturing: frames.capturing,
       posting: posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       landing: landing,
       arrived: { name, _ in arrived.yield(name) }
     )
     async let watching: Void? = try? session.run(viewer, name: "work")
-    var sent = 0
-    func frame() {
-      sent += 1
-      frames.put(
-        EncodedFrame(
-          id: UInt32(sent),
-          generation: 1,
-          qp: 30,
-          isKey: true,
-          isSharpening: false,
-          parameterSets: [],
-          units: Data([0, 0, 0, 1, 2]),
-          capturedAt: 1,
-          encodedAt: 2
-        )
-      )
-    }
-    frame()
-    await eventually { acknowledged.withLock { $0 } >= 1 }
+    frames.send(1)
+    await eventually { frames.acknowledged() >= 1 }
     transfers.add(FileDrop(files: [URL(filePath: "/d/src")], x: 1, y: 2))
-    for _ in 0..<3 {
-      frame()
+    for id in 2...4 {
+      frames.send(id)
     }
     var landed = arrivals.makeAsyncIterator()
     #expect(await landed.next() == "src")
-    frame()
-    await eventually { acknowledged.withLock { $0 } >= sent }
+    frames.send(5)
+    await eventually { frames.acknowledged() >= 5 }
     for (path, node) in nodes where path.hasPrefix("/d/src/") {
       #expect(target.node("/in" + path.dropFirst(2)) == node)
     }
@@ -231,12 +197,7 @@ struct ViewerAndSharedMacTests {
   @Test("files copied on the shared Mac are on the viewer's clipboard after it lets go, while frames go on arriving")
   func copiedThere() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
-    let acknowledged = Mutex(0)
-    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
-    let capturing = Capturing.still(
-      frames: frames,
-      acknowledged: { _, _ in acknowledged.withLock { $0 += 1 } }
-    )
+    let frames = Frames()
     let copiedThere = FileTree([
       "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false), "/d/notes": .folder,
       "/d/notes/a.txt": .file(.prose(40_000), runs: false),
@@ -244,72 +205,33 @@ struct ViewerAndSharedMacTests {
     let copies = Mutex<[ClipboardCopy]>([.files([URL(filePath: "/d/report.pdf"), URL(filePath: "/d/notes")])])
     let target = FileTree()
     let pasted = Recorder<ClipboardFiles>()
-    let folder = ArrivalFolder(
-      room: { 1 << 40 },
-      arrival: { (target.store(at: "/in"), URL(filePath: "/in")) },
-      keep: { KeptItems(moved: $0) },
-      reveal: { _ in },
-      clear: {}
-    )
+    let folder = Self.folder(in: target)
     let bringing = Bringing(folder: folder, alone: .anything) { files, _, _ in
       pasted.record(files)
       return .placed
     }
     let fetches = Fetches(bringing: bringing, pause: ManualClock.never, elapsed: { .zero }, report: { _ in })
-    let session = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      offered: { fetches.offer($0, from: $1, writes: true) },
-      fetches: fetches,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
+    let session = ViewerSession.sample(seal: seal, fetches: fetches)
     let posting = Posting.still(copying: { copies.withLock { $0.popLast() } })
     async let shared: Void? = try? HostSession.run(
       host,
-      capturing: capturing,
+      capturing: frames.capturing,
       posting: posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       files: copiedThere.source,
       paceWait: { _ in }
     )
     async let watching: Void? = try? session.run(viewer, name: "work")
-    var sent = 0
-    func frame() {
-      sent += 1
-      frames.put(
-        EncodedFrame(
-          id: UInt32(sent),
-          generation: 1,
-          qp: 30,
-          isKey: true,
-          isSharpening: false,
-          parameterSets: [],
-          units: Data([0, 0, 0, 1, 2]),
-          capturedAt: 1,
-          encodedAt: 2
-        )
-      )
-    }
-    frame()
-    await eventually { acknowledged.withLock { $0 } >= 1 }
+    frames.send(1)
+    await eventually { frames.acknowledged() >= 1 }
     fetches.letGo(since: 0)
     session.send(.letGo(LetGo()))
-    for _ in 0..<3 {
-      frame()
+    for id in 2...4 {
+      frames.send(id)
     }
     await eventually { pasted.last != nil }
     #expect(pasted.last == .files([URL(filePath: "/in/report.pdf"), URL(filePath: "/in/notes")]))
     #expect(target.node("/in/notes/a.txt") == copiedThere.node("/d/notes/a.txt"))
-    await eventually { acknowledged.withLock { $0 } >= sent }
+    await eventually { frames.acknowledged() >= 4 }
     close()
     _ = await shared
     _ = await watching
@@ -353,21 +275,11 @@ struct ViewerAndSharedMacTests {
       }
       return store
     }
-    let folder = ArrivalFolder(
-      room: { 1 << 40 },
-      arrival: { (counted(target.store(at: "/in")), URL(filePath: "/in")) },
-      keep: { KeptItems(moved: $0) },
-      reveal: { _ in },
-      clear: {}
-    )
-    return Landing(
-      folder: folder,
-      spot: { _ in DropSpot() },
-      save: { _, _ in nil },
-      saveSent: { KeptItems(moved: $0) },
-      hold: { move($0, "/held") },
-      adopt: { move($0, "/in") }
-    )
+    var landing = landing(in: target)
+    landing.folder.arrival = { (counted(target.store(at: "/in")), URL(filePath: "/in")) }
+    landing.hold = { move($0, "/held") }
+    landing.adopt = { move($0, "/in") }
+    return landing
   }
 
   @Test("a file dropped across a dropped link lands once, whole, and only the rest crosses the second link")
@@ -380,13 +292,7 @@ struct ViewerAndSharedMacTests {
     let source = FileTree(["/d": .folder, "/d/big": .file(big, runs: false)])
     let target = FileTree()
     let drops = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
-    let transfers = Transfers(
-      source: source.source,
-      pause: { _ in },
-      quiet: ManualClock.never,
-      elapsed: { .zero },
-      report: { _ in }
-    )
+    let transfers = Self.transfers(from: source)
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()
     let written = Mutex(0)
@@ -401,26 +307,9 @@ struct ViewerAndSharedMacTests {
     for leg in 0..<2 {
       let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
       cut.withLock { $0 = leg == 0 ? close : nil }
-      let session = ViewerSession(
-        identity: Identity.sample("Home"),
-        name: "Home",
-        device: .mac,
-        store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-        clock: ManualClock(),
-        copied: { _ in },
-        transfers: transfers,
-        dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-        awake: .activities,
-        report: { _ in }
-      )
+      let session = ViewerSession.sample(seal: seal, transfers: transfers)
       async let shared: Void? = try? HostSession.run(
         host,
-        capturing: .still,
-        posting: .still,
-        mayControl: true,
-        pause: ManualClock.never,
-        ended: AsyncStream { _ in },
-        told: { _ in },
         landing: landing,
         arrived: { name, _ in arrived.yield(name) },
         drops: drops
@@ -456,13 +345,7 @@ struct ViewerAndSharedMacTests {
     let source = FileTree(["/d": .folder, "/d/big": .file(big, runs: false)])
     let target = FileTree()
     let drops = HeldTransfers<HeldDrop>(pause: ManualClock.never, discard: { $0.discard() })
-    let transfers = Transfers(
-      source: source.source,
-      pause: { _ in },
-      quiet: ManualClock.never,
-      elapsed: { .zero },
-      report: { _ in }
-    )
+    let transfers = Self.transfers(from: source)
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     var landed = arrivals.makeAsyncIterator()
     let written = Mutex(0)
@@ -486,27 +369,10 @@ struct ViewerAndSharedMacTests {
       }
     }
     let reports = Recorder<ViewerState>()
-    let first = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: clock,
-      copied: { _ in },
-      transfers: transfers,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { reports.record($0) }
-    )
+    let first = ViewerSession.sample(seal: seal, clock: clock, transfers: transfers, report: { reports.record($0) })
     first.showStats(true)
     async let sharedFirst: Void? = try? HostSession.run(
       silentHost,
-      capturing: .still,
-      posting: .still,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       landing: landing,
       arrived: { name, _ in arrived.yield(name) },
       drops: drops
@@ -532,26 +398,9 @@ struct ViewerAndSharedMacTests {
     closeSilent()
     fault.release()
     _ = await sharedFirst
-    let second = ViewerSession(
-      identity: Identity.sample("Home"),
-      name: "Home",
-      device: .mac,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
-      transfers: transfers,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
-      report: { _ in }
-    )
+    let second = ViewerSession.sample(seal: seal, transfers: transfers)
     async let sharedSecond: Void? = try? HostSession.run(
       standbyHost,
-      capturing: .still,
-      posting: .still,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
       landing: landing,
       arrived: { name, _ in arrived.yield(name) },
       drops: drops

@@ -14,41 +14,44 @@ struct PanelPresenterTests {
 
   private func panel(
     macs: [ListedMac] = [],
+    most: Int = .max,
     host: HostState = HostState(),
     connection: Connection = .idle,
     problem: Problem? = nil,
     looking: Bool = false,
-    visiting: String? = nil
+    visiting: String? = nil,
+    visit: VisitShown? = nil,
+    sharing: Bool = true,
+    since: Date? = nil,
+    looks: MacLooks = MacLooks(),
+    handingOver: Bool = false,
+    permissions: [Permission: Bool] = [:],
+    macOS: OperatingSystemVersion = .tahoe
   ) -> PanelState {
-    PanelPresenter.state(
-      PanelFacts(
-        sharing: true,
-        host: host,
-        since: nil,
-        macs: macs,
-        connection: connection,
-        problem: problem,
-        looking: looking,
-        visiting: visiting,
-        now: .now
-      )
+    var facts = PanelFacts(
+      sharing: sharing,
+      host: host,
+      since: since,
+      macs: macs,
+      most: most,
+      connection: connection,
+      problem: problem,
+      looking: looking,
+      visiting: visiting,
+      visit: visit,
+      looks: looks,
+      now: .now,
+      macOS: macOS
     )
+    facts.handingOver = handingOver
+    facts.permissions = permissions
+    return PanelPresenter.state(facts)
   }
 
   @Test("while an install hands sharing over, its switch can't be changed and says Echo is updating")
   func handingOver() {
     #expect(panel().canShare)
-    var facts = PanelFacts(
-      sharing: true,
-      host: HostState(),
-      since: nil,
-      macs: [],
-      connection: .idle,
-      problem: nil,
-      now: .now
-    )
-    facts.handingOver = true
-    let state = PanelPresenter.state(facts)
+    let state = panel(handingOver: true)
     #expect(!state.canShare)
     #expect(state.isSharing)
     #expect(state.shareDetail == UpdateWords.reopening)
@@ -57,17 +60,7 @@ struct PanelPresenterTests {
   @Test("the row that pairs an iPhone or iPad shows only while this Mac is shared, as only then is there a code")
   func pairsWhileShared() {
     #expect(panel().pairCode == PairCodeWords.menu)
-    let notShared = PanelPresenter.state(
-      PanelFacts(
-        sharing: false,
-        host: HostState(),
-        since: nil,
-        macs: [],
-        connection: .idle,
-        problem: nil,
-        now: .now
-      )
-    )
+    let notShared = panel(sharing: false)
     #expect(notShared.pairCode == nil)
   }
 
@@ -76,9 +69,60 @@ struct PanelPresenterTests {
     at address: String,
     online: Bool? = true,
     sharing: Bool? = true,
-    otherKey: Bool = false
+    otherKey: Bool = false,
+    key: KeyHash? = nil
   ) -> ListedMac {
-    ListedMac(id: address, name: name, address: address, online: online, sharing: sharing, otherKey: otherKey)
+    ListedMac(
+      id: address,
+      name: name,
+      address: address,
+      online: online,
+      sharing: sharing,
+      otherKey: otherKey,
+      pairedKey: key
+    )
+  }
+
+  @Test(
+    "past the most it lists, the panel keeps the Mac open here, then the person's own, those that open first",
+    arguments: [
+      (1, ["Desk"], "6 more are in Echo"),
+      (3, ["Desk", "Garage", "Studio"], "4 more are in Echo"),
+      (5, ["Desk", "Attic", "Archive", "Garage", "Studio"], "2 more are in Echo"),
+      (6, ["Shed", "Desk", "Attic", "Archive", "Garage", "Studio"], "1 more is in Echo"),
+      (7, ["Shed", "Desk", "Attic", "Archive", "Garage", "Studio", "Kiosk"], nil),
+    ]
+  )
+  func most(_ most: Int, names: [String], more: String?) {
+    let macs = [
+      listed("Shed", at: "shed", online: false, key: .sample("Shed")),
+      listed("Desk", at: "desk", sharing: false, key: .sample("Desk")),
+      listed("Attic", at: "attic", online: nil, sharing: false, key: .sample("Attic")),
+      listed("Archive", at: "archive", otherKey: true, key: .sample("Archive")),
+      listed("Garage", at: "garage", sharing: nil, key: .sample("Garage")),
+      listed("Studio", at: "studio", key: .sample("Studio")),
+      listed("Kiosk", at: "kiosk"),
+    ]
+    for state in [
+      panel(macs: macs, most: most, visiting: "desk"), panel(macs: macs, most: most, connection: .opening("desk")),
+    ] {
+      #expect(state.macs.map(\.name) == names)
+      #expect(state.more == more)
+    }
+  }
+
+  @Test("the Mac open here keeps its row, and the others say Switch, when a look lists it at another address")
+  func visitMoved() {
+    let moved = listed("Office", at: "office.local", key: .sample("Office"))
+    let visit = VisitShown.office(address: "office.ts.net", choiceID: moved.choiceID)
+    let macs = [listed("Studio", at: "studio.local"), moved]
+    let open = panel(macs: macs, visiting: "office.ts.net", visit: visit).macs
+    #expect(open.map(\.detail) == [MacWords.sharing, MacWords.openHere])
+    #expect(open.map(\.open) == [MacWords.switchTo, MacWords.show])
+    let opening = panel(macs: macs, connection: .opening("office.ts.net"), visit: visit).macs
+    #expect(opening.map(\.detail) == [MacWords.sharing, MacWords.connecting])
+    let only = panel(macs: macs, most: 1, visiting: "office.ts.net", visit: visit).macs
+    #expect(only.map(\.name) == ["Office"])
   }
 
   @Test("an empty list says Looking while a look is under way, and what to do once it ends")
@@ -90,7 +134,7 @@ struct PanelPresenterTests {
     #expect(!ended.isLooking)
     #expect(ended.isEmpty)
     #expect(ended.emptyTitle == MenuWords.noMacsTitle)
-    #expect(ended.openSetup == MenuWords.openSetup)
+    #expect(ended.addMac == MacWords.pair)
     let found = panel(macs: [listed("work", at: "work.ts.net", sharing: nil)], looking: true)
     #expect(!found.isLooking)
     #expect(!found.isEmpty)
@@ -103,32 +147,12 @@ struct PanelPresenterTests {
     var host = HostState()
     host.viewer = "work"
     host.viewerMayControl = false
-    let watching = PanelPresenter.state(
-      PanelFacts(
-        sharing: true,
-        host: host,
-        since: since,
-        macs: [],
-        connection: .idle,
-        problem: nil,
-        now: .now
-      )
-    )
+    let watching = panel(host: host, since: since)
     #expect(watching.person?.name == "work")
     #expect(watching.person?.stop == MenuWords.stop)
     #expect(watching.person?.detail == MenuWords.watching(since: time))
     host.viewerMayControl = true
-    let controlling = PanelPresenter.state(
-      PanelFacts(
-        sharing: true,
-        host: host,
-        since: since,
-        macs: [],
-        connection: .idle,
-        problem: nil,
-        now: .now
-      )
-    )
+    let controlling = panel(host: host, since: since)
     #expect(controlling.person?.detail == MenuWords.controlling(since: time))
   }
 
@@ -140,19 +164,7 @@ struct PanelPresenterTests {
     var host = HostState()
     host.viewer = "work"
     host.viewerKey = key
-    let person = PanelPresenter.state(
-      PanelFacts(
-        sharing: true,
-        host: host,
-        since: nil,
-        macs: [],
-        connection: .idle,
-        problem: nil,
-        looks: looks,
-        now: .now
-      )
-    )
-    .person
+    let person = panel(host: host, looks: looks).person
     #expect(person?.name == "Desk")
     #expect(person?.symbol == MacIcon.macMini.symbol)
   }
@@ -163,59 +175,30 @@ struct PanelPresenterTests {
       var host = HostState()
       host.viewer = name
       host.viewerDevice = device
-      return PanelPresenter.state(
-        PanelFacts(
-          sharing: true,
-          host: host,
-          since: nil,
-          macs: [],
-          connection: .idle,
-          problem: nil,
-          looks: MacLooks(),
-          now: .now
-        )
-      )
-      .person?
-      .symbol
+      return panel(host: host).person?.symbol
     }
     #expect(symbol("Studio", .iPad) == MacIcon.iPad.symbol)
     #expect(symbol("Maya’s iPad", .mac) == MacIcon.laptop.symbol)
     #expect(symbol("Maya’s MacBook", .iPhone) == MacIcon.iPhone.symbol)
   }
 
-  @Test("the person row carries the banner's fix line")
-  func personFix() {
-    let since = Date(timeIntervalSinceReferenceDate: 0)
-    let time = since.formatted(date: .omitted, time: .shortened)
-    var host = HostState()
-    host.viewer = "work"
-    host.viewerMayControl = true
-    func person() -> PanelPerson? {
-      let panel = PanelPresenter.state(
-        PanelFacts(
-          sharing: true,
-          host: host,
-          since: since,
-          macs: [],
-          connection: .idle,
-          problem: nil,
-          now: .now
-        )
-      )
-      return panel.person
-    }
-    #expect(person()?.fix == nil)
-    host.controlBlocked = true
-    #expect(person()?.detail == SharingWords.watchingOnly(since: time))
-    #expect(person()?.fix == SharingWords.needsAccessibility)
-    host.pictureBlocked = true
-    #expect(person()?.detail == SharingWords.connected(since: time))
-    #expect(person()?.fix == SharingWords.needsScreenRecording)
-    // A Mac only allowed to watch misses nothing without Accessibility.
-    host.pictureBlocked = false
-    host.viewerMayControl = false
-    #expect(person()?.detail == MenuWords.watching(since: time))
-    #expect(person()?.fix == nil)
+  @Test("a permission that is off stands over a problem, with Allow…, and the line over both says only sharing is on")
+  func need() {
+    let off: [Permission: Bool] = [.screenRecording: false]
+    let shared = panel(problem: .pairAgain, permissions: off)
+    #expect(shared.callouts.map(\.title) == [MainWords.screenRecordingOff, MenuWords.pairAgainTitle])
+    #expect(shared.need?.actions.map(\.event) == [.allow(Permission.screenRecording.rawValue)])
+    #expect(shared.shareDetail == MainWords.thisMacShared)
+    #expect(panel().shareDetail == MenuWords.sharingOn)
+    let notShared = panel(sharing: false, permissions: off)
+    #expect(notShared.need == nil)
+  }
+
+  @Test("Accessibility off is said by the name this Mac's own System Settings has for it")
+  func needsByName() {
+    let titles = [OperatingSystemVersion.tahoe, .macOS27]
+      .map { panel(permissions: [.accessibility: false], macOS: $0).need?.title }
+    #expect(titles == ["Accessibility is off", "Device Control and Data Access is off"])
   }
 
   @Test("the person row says the Mac sees nothing, else that it only watches, else whether it controls, never a drop")
@@ -223,38 +206,34 @@ struct PanelPresenterTests {
     let since = Date(timeIntervalSinceReferenceDate: 0)
     let time = since.formatted(date: .omitted, time: .shortened)
     let dropped = Transferred(name: "report.pdf", count: 1, way: .arrived, number: 1)
-    let screenRecording = "Echo needs Screen Recording to share it."
-    let accessibility = "To let it control this Mac, turn on Accessibility for Echo."
-    let cases: [(HostState, MacLooks, String, String, String?, String?)] = [
-      (.using(controls: false), MacLooks(), "work", "Watching · since \(time)", nil, nil),
-      (.using(controls: true), MacLooks(), "work", "Controlling · since \(time)", nil, nil),
-      (
-        .using(controls: true, noControl: true), MacLooks(), "work", "Watching only · since \(time)", accessibility, nil
-      ),
-      (.using(controls: false, noControl: true), MacLooks(), "work", "Watching · since \(time)", nil, nil),
-      (.using(controls: false, noPicture: true), MacLooks(), "work", "Connected · since \(time)", screenRecording, nil),
+    let cases: [(HostState, MacLooks, String, String, String?)] = [
+      (.using(controls: false), MacLooks(), "work", "Watching · since \(time)", nil),
+      (.using(controls: true), MacLooks(), "work", "Controlling · since \(time)", nil),
+      (.using(controls: true, noControl: true), MacLooks(), "work", "Watching only · since \(time)", nil),
+      (.using(controls: false, noControl: true), MacLooks(), "work", "Watching · since \(time)", nil),
+      (.using(controls: false, noPicture: true), MacLooks(), "work", "Connected · since \(time)", nil),
       (
         .using(controls: true, noPicture: true, noControl: true, hears: true, transferred: dropped), HostState.renamed,
-        "Desk", "Connected · since \(time)", screenRecording, "Hears this Mac's sound"
+        "Desk", "Connected · since \(time)", "Hears this Mac's sound"
       ),
-      (
-        .using(controls: true, transferred: dropped), HostState.renamed, "Desk", "Controlling · since \(time)", nil, nil
-      ),
-      (
-        .using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", nil,
-        "Hears this Mac's sound"
-      ),
+      (.using(controls: true, transferred: dropped), HostState.renamed, "Desk", "Controlling · since \(time)", nil),
+      (.using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", "Hears this Mac's sound"),
     ]
-    for (host, looks, name, detail, fix, hearing) in cases {
-      let person = PanelPresenter.state(
-        PanelFacts(sharing: true, host: host, since: since, macs: [], connection: .idle, looks: looks, now: .now)
-      )
-      .person
+    for (host, looks, name, detail, hearing) in cases {
+      let person = panel(host: host, since: since, looks: looks).person
       #expect(person?.name == name)
       #expect(person?.detail == detail)
-      #expect(person?.fix == fix)
       #expect(person?.hearing == hearing)
     }
+  }
+
+  @Test("the sidebar's one word for the Mac here says it controls this Mac only while it can")
+  func doing() {
+    let doing = { (host: HostState) in panel(host: host).person?.doing }
+    #expect(doing(.using(controls: true)) == "Controlling")
+    #expect(doing(.using(controls: false)) == "Watching")
+    #expect(doing(.using(controls: true, noControl: true)) == "Watching")
+    #expect(doing(.using(controls: true, noPicture: true)) == "Connected")
   }
 
   @Test("the glyph is in use while a Mac is on this one, breathing while one asks or opens, dim when wanted but off")
@@ -300,7 +279,7 @@ struct PanelPresenterTests {
     let state = panel(problem: .link(.cantListen))
     #expect(state.callout?.title == MenuWords.sharingCouldntStart)
     #expect(state.callout?.detail == MenuWords.anotherCopy)
-    #expect(state.callout?.actions == [.init(title: MenuWords.tryAgain, event: .share(true), isPrimary: true)])
+    #expect(state.callout?.actions == [.init(title: MenuWords.tryAgain, event: .share(true))])
     #expect(state.problemLine == nil)
   }
 
@@ -313,7 +292,7 @@ struct PanelPresenterTests {
       #expect(state.callout?.detail == why)
       #expect(
         state.callout?.actions == [
-          .init(title: MenuWords.showMacs, event: .showMacs), .init(title: MenuWords.done, event: .pairAgainSeen),
+          .init(title: MenuWords.showMacs, event: .openEcho), .init(title: MenuWords.done, event: .pairAgainSeen),
         ]
       )
     }

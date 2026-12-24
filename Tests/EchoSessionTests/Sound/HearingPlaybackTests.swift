@@ -127,7 +127,7 @@ struct HearingPlaybackTests {
     await hearing.stop()
   }
 
-  @Test("a packet missing just as the link pauses is given up 20 ms on, though no later packet comes to do it")
+  @Test("a packet missing just as the link pauses is given up 20 ms on, and nothing is waited for after it")
   func givesUpWhilePaused() async throws {
     let (setup, datagrams) = try Self.packets(40, profile: .tailnet)
     let speaker = Speaker()
@@ -144,43 +144,51 @@ struct HearingPlaybackTests {
       clock.withLock { $0 = .milliseconds(millisecond) }
       hearing.due(7)
     }
+    #expect(hearing.due(7) == nil)
     let counts = try #require(hearing.counts)
     #expect(counts.concealed == 20)
     await hearing.stop()
   }
 
-  @Test("the setup's own ticking gives up a packet missing as the link pauses at its deadline, and not before")
-  func ticksAtTheDeadline() async throws {
-    let (setup, datagrams) = try Self.packets(40, profile: .tailnet)
+  @Test("the setup's own wait gives up each packet missing as the link pauses at its deadline, and not before")
+  func givesUpAtTheDeadline() async throws {
+    let (setup, datagrams) = try Self.packets(40)
     let speaker = Speaker()
-    let now = Mutex(Duration.zero)
-    let ticks = ManualClock()
+    let clock = ManualClock()
+    let start = clock.now
     let hearing = Hearing(
       output: speaker.output,
-      now: { now.withLock { $0 } },
-      tick: { try await ticks.sleep(for: $0) }
+      now: { start.duration(to: clock.now) },
+      tick: { try await clock.sleep(for: $0) }
     )
     #expect(await hearing.prepare(setup) {})
     #expect(hearing.play(7))
-    // The eleventh is lost and the twelfth arrives at 220 ms, so the eleventh is given up at 240 ms.
-    for index in 0..<12 where index != 10 {
-      now.withLock { $0 = .milliseconds(index * 20) }
-      hearing.take(datagrams[index])
+    // The first ten arrive on time, a packet each 10 ms.
+    for datagram in datagrams[..<10] {
+      hearing.take(datagram)
+      clock.advance(by: .milliseconds(10))
     }
+    // The eleventh is only late: the twelfth, at 118 ms, starts the wait for it, and it comes at 122 ms.
+    clock.advance(by: .milliseconds(18))
+    hearing.take(datagrams[11])
+    await clock.until(asleep: .milliseconds(20))
+    clock.advance(by: .milliseconds(4))
+    hearing.take(datagrams[10])
+    // The thirteenth and the fifteenth are lost: the one after each comes at 125 and at 130 ms, then nothing.
+    clock.advance(by: .milliseconds(3))
+    hearing.take(datagrams[13])
+    clock.advance(by: .milliseconds(5))
+    hearing.take(datagrams[15])
+    clock.advance(by: .milliseconds(8))
+    await clock.until(asleep: .milliseconds(7))
+    clock.advance(by: .milliseconds(6))
+    #expect(clock.sleeping == 1)
     #expect(try #require(hearing.counts).concealed == 0)
-    for millisecond in [230, 239] {
-      await ticks.until(asleep: .milliseconds(10))
-      now.withLock { $0 = .milliseconds(millisecond) }
-      ticks.advance(by: .milliseconds(10))
-    }
-    await ticks.until(asleep: .milliseconds(10))
-    #expect(try #require(hearing.counts).concealed == 0)
-    now.withLock { $0 = .milliseconds(240) }
-    ticks.advance(by: .milliseconds(10))
-    await ticks.until(asleep: .milliseconds(10))
-    #expect(try #require(hearing.counts).concealed == 20)
+    clock.advance(by: .milliseconds(1))
+    await clock.until(asleep: .milliseconds(5))
+    #expect(try #require(hearing.counts).concealed == 10)
     hearing.silence()
-    #expect(ticks.sleeping == 0)
+    #expect(clock.sleeping == 0)
     await hearing.stop()
     #expect(speaker.stopped.withLock { $0 } == 1)
   }

@@ -1,0 +1,48 @@
+import SwiftUI
+
+/// The picture's controls folded into one menu on iOS's bar: the display, Fit · 100% and the stats, with the same
+/// events as the controls themselves, what the window puts first, and whatever it adds after them, as Show Keys.
+/// Where the bar is one column wide and has room for it, Watch and Control stand before the menu as one round button
+/// (``ModeButton``); on a narrower one they are in the menu; and more than one column wide the bar has them as two
+/// segments of its own (``ModeSegments``), so the menu leaves them out.
+struct FoldedControls<Lead: View, More: View>: View {
+  let state: ViewerChromeState
+  /// Bumped when the person clicks the picture while watching: Control bounces once.
+  let pulse: Int
+  /// How the bar shows Watch and Control.
+  let modeSwitch: ModeSwitch
+  let send: (MainEvent) -> Void
+  /// What the menu holds before the controls.
+  @ViewBuilder let lead: Lead
+  /// What the menu holds after the controls.
+  @ViewBuilder let more: More
+
+  var body: some View {
+    if modeSwitch == .button {
+      ModeButton(state: state, pulse: pulse, send: send)
+    }
+    ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
+      lead
+      ControlsMenuItems(state: state, modes: modeSwitch == .menu, send: send)
+      more
+    }
+  }
+}
+
+#if DEBUG
+  #Preview("With Watch and Control inside, beside one button, and beside the bar's own segments") {
+    HStack(spacing: Spacing.l) {
+      ForEach([ModeSwitch.menu, .button, .segments], id: \.self) { modeSwitch in
+        HStack(spacing: ViewerLayout.barButtonGap) {
+          FoldedControls(state: PreviewStates.controlling, pulse: 0, modeSwitch: modeSwitch) { _ in
+          } lead: {
+            PaletteMenuItem(title: PreviewStates.palette.title) {}
+          } more: {
+            Button(PreviewStates.showKeys) {}
+          }
+        }
+      }
+    }
+    .padding()
+  }
+#endif

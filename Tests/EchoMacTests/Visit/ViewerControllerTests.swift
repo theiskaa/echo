@@ -2,6 +2,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoHost
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoViewer
 import EchoWire
@@ -48,6 +49,16 @@ final class ViewerControllerTests {
     preferences.controlShortcut = ControlShortcut(keyCode: 8, character: "c", modifiers: [.control, .option])
     let keys = preferences.controlShortcut.capped
     await eventually { controller.visit.shown?.chrome.controlNote.keys == keys }
+  }
+
+  @Test("Show stats, turned on in Settings, shows them on the Mac that is open at once", .timeLimit(.minutes(1)))
+  func followsShowStats() async {
+    let preferences = Preferences(choices)
+    let controller = unreachable(preferences)
+    controller.visit.connect(to: "work", called: "work", expecting: nil)
+    #expect(controller.visit.shown?.chrome.showsStats == false)
+    preferences.showStats = true
+    await untilObserved { controller.visit.shown?.chrome.showsStats == true }
   }
 
   @Test(
@@ -97,6 +108,7 @@ final class ViewerControllerTests {
       pane: .bare(preferences),
       dial: dial,
       signals: .coolMac,
+      clock: ManualClock(),
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
   }

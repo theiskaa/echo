@@ -3,14 +3,17 @@ import EchoUI
 import Foundation
 import Observation
 
-/// The person's choices in Settings and Setup, kept in the app's user defaults across launches and updates.
+/// The person's choices in Settings and the introduction, kept in the app's user defaults across launches and updates.
 @Observable
 final class Preferences {
   private enum Key {
     static let shareThisMac = "shareThisMac"
+    static let sharingChosen = "sharingChosen"
+    static let hasShared = "hasShared"
     static let newMacsControl = "newMacsControl"
     static let showStats = "showStats"
     static let systemShortcuts = "systemShortcuts"
+    // Only read: an Echo from before the introduction kept it once its first window was finished.
     static let setupDone = "setupDone"
     static let pairAgain = "pairAgain"
     static let listLost = "listLost"
@@ -47,12 +50,24 @@ final class Preferences {
     didSet { defaults.set(shareThisMac, forKey: Key.shareThisMac) }
   }
 
+  /// Whether the person ever said if this Mac is shared. Echo writes ``shareThisMac`` by itself after each update, so
+  /// that being kept says nothing.
+  var sharingChosen: Bool {
+    didSet { defaults.set(sharingChosen, forKey: Key.sharingChosen) }
+  }
+
+  /// Whether this Mac was ever shared, so macOS has asked what it asks the first time.
+  var hasShared: Bool {
+    didSet { defaults.set(hasShared, forKey: Key.hasShared) }
+  }
+
   /// Whether the prompt starts with "Let it control this Mac" on.
   var newMacsControl: Bool {
     didSet { defaults.set(newMacsControl, forKey: Key.newMacsControl) }
   }
 
-  /// Whether a visit opens with the stats showing.
+  /// Whether the stats show over the other Mac's picture: Show stats in Settings and Stats on the window are this one
+  /// choice.
   var showStats: Bool {
     didSet { defaults.set(showStats, forKey: Key.showStats) }
   }
@@ -85,11 +100,6 @@ final class Preferences {
   /// The permissions the person asked to allow, so a row still off says so in one line.
   private(set) var asked: Set<Permission>
 
-  /// Whether the person finished Setup.
-  var setupDone: Bool {
-    didSet { defaults.set(setupDone, forKey: Key.setupDone) }
-  }
-
   /// Whether this Mac's key was made anew, so the Macs paired before must pair again: said until one is paired.
   var pairAgain: Bool {
     didSet { defaults.set(pairAgain, forKey: Key.pairAgain) }
@@ -104,6 +114,11 @@ final class Preferences {
   /// Whether the person hid the main window's sidebar, which the next launch remembers.
   var sidebarHidden: Bool {
     didSet { defaults.set(sidebarHidden, forKey: Key.sidebarHidden) }
+  }
+
+  /// Whether a page of the introduction has the main window, so what only its sidebar and pages answer to rests.
+  var isIntroducing: Bool {
+    shared.introduction.step != nil
   }
 
   /// When each Mac was last opened from this one, by its paired key or else its address, which its page says.
@@ -159,13 +174,15 @@ final class Preferences {
       Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
       choicesUnread = true
     }
-    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps))
+    let setupDone = defaults.bool(forKey: Key.setupDone)
+    shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps, setupDone: setupDone))
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
+    sharingChosen = defaults.bool(forKey: Key.sharingChosen)
+    hasShared = defaults.bool(forKey: Key.hasShared)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
-    setupDone = defaults.bool(forKey: Key.setupDone)
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)
@@ -173,11 +190,20 @@ final class Preferences {
     paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // A mark from another version that no longer reads is dropped, as an old one is.
     guideMark = defaults.kept(forKey: Key.guideMark)
+    // Someone who has used Echo for long would be welcomed as new.
+    if choicesUnread {
+      shared.introduction.setAside()
+    }
   }
 
-  /// Reads the person's sharing choice again, as the copy of Echo an update replaced may have left it since launch.
-  func readSharingAgain() {
+  /// Reads the person's sharing choice and the lists again, as the copy of Echo an update replaced may have left them
+  /// since launch.
+  func readAgain() {
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
+    if let kept = defaults.stringArray(forKey: Key.paletteRecents) {
+      paletteRecents = PaletteRecents.read(kept)
+    }
+    shared.readListsAgain()
   }
 
   /// Keeps `on` as the person's sharing choice for the copy of Echo that opens next: what an install undone after a

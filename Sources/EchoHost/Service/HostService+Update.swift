@@ -56,7 +56,7 @@ extension HostService {
   // again, as after a drop, until the new copy lets it in.
   func turnAway(_ link: Link) async {
     if closedForUpdate {
-      link.letGo(endedHere: true)
+      link.discard()
     } else {
       await HostSession.sayGoodbye(on: link, pause: pause)
     }
@@ -66,7 +66,7 @@ extension HostService {
   // once sharing closed for an app update, which sends none.
   func sendAway(_ link: Link) async {
     if closedForUpdate {
-      link.letGo(endedHere: true)
+      link.discard()
     } else {
       await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
     }

@@ -42,96 +42,89 @@ final class InputPosterDragTests {
 
   @Test("an exit carries no press for none, one refused, or one let go of here; one posted it carries once it went")
   func exitsInTurn() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(1)
-    poster.post(.draggedOut(DraggedOut()))
-    poster.post(try Self.press(down: true, at: 5))
-    poster.post(.draggedOut(DraggedOut()))
-    poster.post(try Self.press(down: true, at: 0))
-    poster.post(.draggedOut(DraggedOut()))
-    poster.show(2)
-    poster.post(.draggedOut(DraggedOut()))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(1)
+      poster.post(.draggedOut(DraggedOut()))
+      poster.post(try Self.press(down: true, at: 5))
+      poster.post(.draggedOut(DraggedOut()))
+      poster.post(try Self.press(down: true, at: 0))
+      poster.post(.draggedOut(DraggedOut()))
+      poster.show(2)
+      poster.post(.draggedOut(DraggedOut()))
+      await settle(poster)
+    }
     let count = pasteboard.changeCount
     #expect(exits.all == [nil, nil, HeldPress(number: 2, count: count), nil])
   }
 
   @Test("a press counts as dragged only once a move of its own drags it, with the count as it went down until then")
   func draggedByItsOwnMove() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(1)
-    poster.post(try Self.press(down: true, at: 0))
-    poster.post(.draggedOut(DraggedOut()))
-    poster.post(try Self.drag())
-    poster.post(.draggedOut(DraggedOut()))
-    poster.post(try Self.press(down: false, at: 0))
-    poster.post(try Self.press(down: true, at: 0))
-    // A drag that began between the press and its first move was never begun by it.
-    poster.post(.clipboard(try #require(ClipboardText("copied meanwhile"))))
-    poster.post(try Self.drag())
-    poster.post(.draggedOut(DraggedOut()))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(1)
+      poster.post(try Self.press(down: true, at: 0))
+      poster.post(.draggedOut(DraggedOut()))
+      poster.post(try Self.drag())
+      poster.post(.draggedOut(DraggedOut()))
+      poster.post(try Self.press(down: false, at: 0))
+      poster.post(try Self.press(down: true, at: 0))
+      // A drag that began between the press and its first move was never begun by it.
+      poster.post(.clipboard(try #require(ClipboardText("copied meanwhile"))))
+      poster.post(try Self.drag())
+      poster.post(.draggedOut(DraggedOut()))
+      await settle(poster)
+    }
     let first = try #require(exits.all.first ?? nil)
     #expect(!first.dragged)
     #expect(exits.all == [first, HeldPress(number: 1, count: first.count, dragged: true), nil])
   }
 
-  @Test("a press is no longer the viewer's from the moment everything queued is cut, before its release has its turn")
+  @Test("a press is no longer the viewer's once a cut or a let go is queued, before its release has its turn")
   func cutEndsThePress() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(1)
-    poster.post(try Self.press(down: true, at: 0))
-    await settle(poster)
-    #expect(poster.pressed?.number == 1)
-    poster.cut()
-    #expect(poster.pressed == nil)
-    poster.finish()
-    await working
+    let ends: [(InputPoster) -> Void] = [{ $0.cut() }, { $0.post(.letGo(LetGo())) }]
+    for end in ends {
+      try await InputPoster.exercise(makePoster()) { poster in
+        poster.show(1)
+        poster.post(try Self.press(down: true, at: 0))
+        await settle(poster)
+        #expect(poster.pressed?.number == 1)
+        end(poster)
+        #expect(poster.pressed == nil)
+      }
+    }
   }
 
   @Test("a press someone at this Mac pressed too, or let go of, is never the viewer's again")
   func pressedHereToo() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(1)
-    poster.post(try Self.press(down: true, at: 0))
-    await settle(poster)
-    #expect(poster.pressed?.number == 1)
-    button.record((session: false, hardware: false))
-    #expect(poster.pressed == nil)
-    button.record((session: true, hardware: false))
-    #expect(poster.pressed == nil)
-    poster.post(try Self.press(down: false, at: 0))
-    poster.post(try Self.press(down: true, at: 0))
-    await settle(poster)
-    #expect(poster.pressed?.number == 2)
-    button.record((session: true, hardware: true))
-    #expect(poster.pressed == nil)
-    button.record((session: true, hardware: false))
-    #expect(poster.pressed == nil)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(1)
+      poster.post(try Self.press(down: true, at: 0))
+      await settle(poster)
+      #expect(poster.pressed?.number == 1)
+      button.record((session: false, hardware: false))
+      #expect(poster.pressed == nil)
+      button.record((session: true, hardware: false))
+      #expect(poster.pressed == nil)
+      poster.post(try Self.press(down: false, at: 0))
+      poster.post(try Self.press(down: true, at: 0))
+      await settle(poster)
+      #expect(poster.pressed?.number == 2)
+      button.record((session: true, hardware: true))
+      #expect(poster.pressed == nil)
+      button.record((session: true, hardware: false))
+      #expect(poster.pressed == nil)
+    }
   }
 
   @Test("a second press refused ends what the first could begin, though the first is still down")
   func refusedPressEndsTheLast() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(1)
-    poster.post(try Self.press(down: true, at: 0))
-    poster.post(try Self.drag())
-    poster.post(try Self.press(down: true, at: 5))
-    poster.post(.draggedOut(DraggedOut()))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(1)
+      poster.post(try Self.press(down: true, at: 0))
+      poster.post(try Self.drag())
+      poster.post(try Self.press(down: true, at: 5))
+      poster.post(.draggedOut(DraggedOut()))
+      await settle(poster)
+    }
     #expect(exits.all == [nil])
   }
 

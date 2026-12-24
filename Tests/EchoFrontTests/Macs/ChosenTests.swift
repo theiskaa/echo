@@ -7,15 +7,7 @@ import Testing
 struct ChosenTests {
   private func listed(_ name: String, at address: String? = nil, key: KeyHash? = nil) -> ListedMac {
     let address = address ?? name
-    return ListedMac(
-      id: address,
-      name: name,
-      address: address,
-      online: true,
-      sharing: true,
-      otherKey: false,
-      pairedKey: key
-    )
+    return ListedMac.sharing(name, at: address, key: key)
   }
 
   @Test("the first Mac is chosen until the person chooses another, and again once theirs is gone")
@@ -35,5 +27,17 @@ struct ChosenTests {
     let after = listed("Studio", at: "Studio.local", key: key)
     let choice = Chosen.mac(choiceID: before.choiceID)
     #expect(Chosen.row(choice, in: [listed("Office"), after]) == .mac("Studio.local"))
+  }
+
+  @Test("the choice goes on with a visit to its Mac, under its key once paired or its address again, and no other does")
+  func followsVisit() {
+    let (address, key) = ("Studio.local", ListedMac.choiceID(key: .sample("Studio")))
+    let (byAddress, byKey) = (Chosen.mac(choiceID: address), Chosen.mac(choiceID: key))
+    let office = Chosen.mac(choiceID: "Office")
+    #expect(byAddress.following(address, to: key) == byKey)
+    #expect(byKey.following(key, to: address) == byAddress)
+    #expect(office.following(address, to: key) == office)
+    #expect(Chosen.add.following(address, to: key) == .add)
+    #expect(office.following(nil, to: key) == office)
   }
 }

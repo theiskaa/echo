@@ -15,10 +15,6 @@ struct SwitcherRemapTests {
   private let leftCommand = KeyCode.leftCommand
   private let leftShift = KeyCode.leftShift
 
-  private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
-    try #require(Key(code: code, down: down, modifiers: modifiers))
-  }
-
   @Test("⌥Tab sends ⌘Tab, and ⌥ held keeps the Mac's switcher open until ⌥ comes up")
   func optionTab() throws {
     var remaps = SwitcherRemap(isOn: true)

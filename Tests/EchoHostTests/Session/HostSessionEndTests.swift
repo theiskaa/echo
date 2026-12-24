@@ -76,10 +76,7 @@ struct HostSessionEndTests {
       host,
       capturing: screen.capturing,
       posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
       ended: ended,
-      told: { _ in },
       retire: { _ in retired.withLock { $0 += 1 } }
     )
     end.yield(.handOver)

@@ -5,6 +5,7 @@ import Testing
 
 @testable import EchoViewer
 
+@Suite(.enabled(if: Frame.pictureDecodes))
 struct PlaybackTests {
   private static let start: UInt64 = 1_000_000_000
 
@@ -23,10 +24,7 @@ struct PlaybackTests {
     return (playback, draws.makeAsyncIterator())
   }
 
-  @Test(
-    "a picture that comes within a refresh of the last waits, and is drawn when its time comes on the clock",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture that comes within a refresh of the last waits, and is drawn when its time comes on the clock")
   func waitsForItsTime() async {
     let clock = ManualClock()
     let host = Recorder<UInt64>()
@@ -42,7 +40,7 @@ struct PlaybackTests {
     #expect(clock.sleeping == 0)
   }
 
-  @Test("a picture that isn't drawn is kept, and drawn again when asked", .enabled(if: Frame.pictureDecodes))
+  @Test("a picture that isn't drawn is kept, and drawn again when asked")
   func keptForRedraw() async {
     let clock = ManualClock()
     let host = Recorder<UInt64>()
@@ -54,10 +52,7 @@ struct PlaybackTests {
     await draws.next()
   }
 
-  @Test(
-    "a picture the sink takes is told drawn once drawn, and one it doesn't take is not",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture the sink takes is told drawn once drawn, and one it doesn't take is not")
   func drawnOnlyWhenTaken() async {
     let playback = Playback(clock: ManualClock(), now: { Self.start })
     let takes = Recorder<Bool>()
@@ -84,10 +79,7 @@ struct PlaybackTests {
     #expect(drawn.all == [2])
   }
 
-  @Test(
-    "a picture the GPU failed is never told drawn, and is drawn once more while it is the newest",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture the GPU failed is never told drawn, and is drawn once more while it is the newest")
   func failedNotDrawn() async {
     let playback = Playback(clock: ManualClock(), now: { Self.start })
     let draws = Recorder<Bool>()

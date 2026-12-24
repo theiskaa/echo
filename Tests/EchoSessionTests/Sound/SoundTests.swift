@@ -45,6 +45,20 @@ struct SoundTests {
       )
     }
 
+    func holdOpening() -> (AsyncStream<Void>, AsyncStream<Void>.Continuation) {
+      let (held, release) = AsyncStream<Void>.makeStream()
+      let (entered, enter) = AsyncStream<Void>.makeStream()
+      opening.withLock {
+        $0 = {
+          enter.yield()
+          for await _ in held {
+            break
+          }
+        }
+      }
+      return (entered, release)
+    }
+
     // The headphones taken out: the speaker beside them takes over.
     func headphonesOut() {
       outputs.withLock { $0 = ([2], 2) }
@@ -120,32 +134,13 @@ struct SoundTests {
   }
 
   func session(_ speaker: Speaker, states: Recorder<ViewerState>) -> ViewerSession {
-    ViewerSession(
-      identity: Identity.sample("iPhone"),
+    ViewerSession.sample(
+      seal: seal,
       name: "iPhone",
       device: .iPhone,
-      store: PairedMacsStore(keeping: .unsaved(), seal: seal),
-      clock: ManualClock(),
-      copied: { _ in },
       soundOutput: speaker.output,
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
-      awake: .activities,
       report: { states.record($0) }
     )
-  }
-
-  static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) {
-    _ = try await Admission.enter(
-      link,
-      calling: "work",
-      as: "iPhone",
-      device: .iPhone,
-      knowsMac: true,
-      pause: ManualClock.never
-    ) { _ in
-      true
-    }
-    try await session.run(link, name: "work")
   }
 
   static func serve(_ link: Link, sounding: Sounding, ended: AsyncStream<Closing>) async throws(LinkError) {
@@ -156,10 +151,7 @@ struct SoundTests {
       capturing: .still(listing: [Capturing.shownDisplay]),
       posting: .unlocked,
       sounding: sounding,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in }
+      ended: ended
     )
   }
 
@@ -187,31 +179,43 @@ struct SoundTests {
     }
   }
 
-  @Test("a press plays what the shared Mac plays on the speaker, and a second press stops it and closes the speaker")
-  func pressPlays() async throws {
+  func withSoundSession<Result>(
+    _ session: ViewerSession,
+    from mac: Mac,
+    states: Recorder<ViewerState>,
+    _ test: () async -> Result
+  ) async -> Result {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
-    let (speaker, mac, states) = (Speaker(), Mac(), Recorder<ViewerState>())
-    let session = session(speaker, states: states)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Void? = try? Self.visit(viewer, with: session)
+    async let watching: Void? = try? session.visitWork(on: viewer)
     async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
     await eventually { Self.sound(states) == .off && Self.picturing(states) }
-    #expect(speaker.counts.withLock { $0.opened } == 0)
-    session.wantSound(true)
-    await eventually { Self.sound(states) == .on }
-    for _ in 0..<20 where speaker.counts.withLock({ $0.frames }) == 0 {
-      mac.play(Self.tone(packets: 5))
-      await settle()
-      speaker.playChunk()
-    }
-    #expect(speaker.counts.withLock { $0.frames } > 0)
-    session.wantSound(false)
-    await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } > 0 }
-    #expect(speaker.counts.withLock { $0.opened } == 1)
+    let result = await test()
     end.yield(.goodbye)
     _ = await watching
     close()
     _ = await shared
+    return result
+  }
+
+  @Test("a press plays what the shared Mac plays on the speaker, and a second press stops it and closes the speaker")
+  func pressPlays() async throws {
+    let (speaker, mac, states) = (Speaker(), Mac(), Recorder<ViewerState>())
+    let session = session(speaker, states: states)
+    await withSoundSession(session, from: mac, states: states) {
+      #expect(speaker.counts.withLock { $0.opened } == 0)
+      session.wantSound(true)
+      await eventually { Self.sound(states) == .on }
+      for _ in 0..<20 where speaker.counts.withLock({ $0.frames }) == 0 {
+        mac.play(Self.tone(packets: 5))
+        await settle()
+        speaker.playChunk()
+      }
+      #expect(speaker.counts.withLock { $0.frames } > 0)
+      session.wantSound(false)
+      await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } > 0 }
+      #expect(speaker.counts.withLock { $0.opened } == 1)
+    }
   }
 
   @Test("a press while no link runs is dropped, so the next link starts silent")
@@ -219,88 +223,49 @@ struct SoundTests {
     let (speaker, states) = (Speaker(), Recorder<ViewerState>())
     let session = session(speaker, states: states)
     session.wantSound(true)
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
-    let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Void? = try? Self.visit(viewer, with: session)
-    async let shared: Void? = try? Self.serve(host, sounding: Mac().sounding, ended: ended)
-    await eventually { Self.sound(states) == .off && Self.picturing(states) }
-    await settle()
-    #expect(Self.sound(states) == .off)
-    #expect(speaker.counts.withLock { $0.opened } == 0)
-    end.yield(.goodbye)
-    _ = await watching
-    close()
-    _ = await shared
+    await withSoundSession(session, from: Mac(), states: states) {
+      await settle()
+      #expect(Self.sound(states) == .off)
+      #expect(speaker.counts.withLock { $0.opened } == 0)
+    }
   }
 
   @Test("a mute while the speaker opens is never followed by a ready, so the Mac never starts")
   func muteWhileOpening() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
     let (speaker, mac, states) = (Speaker(), Mac(), Recorder<ViewerState>())
-    let (held, release) = AsyncStream<Void>.makeStream()
-    let (entered, enter) = AsyncStream<Void>.makeStream()
-    speaker.opening.withLock {
-      $0 = {
-        enter.yield()
-        for await _ in held {
-          break
-        }
-      }
-    }
+    let (entered, release) = speaker.holdOpening()
     let session = session(speaker, states: states)
-    let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Void? = try? Self.visit(viewer, with: session)
-    async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
-    await eventually { Self.sound(states) == .off && Self.picturing(states) }
-    session.wantSound(true)
-    for await _ in entered {
-      break
+    await withSoundSession(session, from: mac, states: states) {
+      session.wantSound(true)
+      for await _ in entered {
+        break
+      }
+      session.wantSound(false)
+      release.yield()
+      await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } > 0 }
+      await settle()
+      #expect(mac.started.withLock { $0 } == 0)
     }
-    session.wantSound(false)
-    release.yield()
-    await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } > 0 }
-    await settle()
-    #expect(mac.started.withLock { $0 } == 0)
-    end.yield(.goodbye)
-    _ = await watching
-    close()
-    _ = await shared
   }
 
   @Test("headphones out while a change of network moves the sound to a new speaker stop the press there")
   func outputLostWhileRerouted() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: KeyHash.sample("work"))
     let (speaker, mac, states) = (Speaker(), Mac(), Recorder<ViewerState>())
     let session = session(speaker, states: states)
-    let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Void? = try? Self.visit(viewer, with: session)
-    async let shared: Void? = try? Self.serve(host, sounding: mac.sounding, ended: ended)
-    await eventually { Self.sound(states) == .off && Self.picturing(states) }
-    session.wantSound(true)
-    await eventually { Self.sound(states) == .on }
-    // The new speaker is held as it opens, and the output goes away meanwhile, with no speaker open to hear of it.
-    let (held, release) = AsyncStream<Void>.makeStream()
-    let (entered, enter) = AsyncStream<Void>.makeStream()
-    speaker.opening.withLock {
-      $0 = {
-        enter.yield()
-        for await _ in held {
-          break
-        }
+    await withSoundSession(session, from: mac, states: states) {
+      session.wantSound(true)
+      await eventually { Self.sound(states) == .on }
+      // The new speaker is held as it opens, and the output goes away meanwhile, with no speaker open to hear of it.
+      let (entered, release) = speaker.holdOpening()
+      session.soundNetwork(SoundNetwork(metered: true))
+      for await _ in entered {
+        break
       }
+      speaker.headphonesOut()
+      release.finish()
+      await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } == 2 }
+      #expect(Self.sound(states) == .off)
+      #expect(speaker.counts.withLock { $0.opened } == 2)
     }
-    session.soundNetwork(SoundNetwork(metered: true))
-    for await _ in entered {
-      break
-    }
-    speaker.headphonesOut()
-    release.finish()
-    await eventually { Self.sound(states) == .off && speaker.counts.withLock { $0.stopped } == 2 }
-    #expect(Self.sound(states) == .off)
-    #expect(speaker.counts.withLock { $0.opened } == 2)
-    end.yield(.goodbye)
-    _ = await watching
-    close()
-    _ = await shared
   }
 }

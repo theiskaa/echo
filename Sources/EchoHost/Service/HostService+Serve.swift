@@ -37,9 +37,13 @@ extension HostService {
     let revocations: Int
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
+    // How this Mac's screen stands from the moment it was seated.
+    let locks: AsyncStream<ScreenLock>
     let ended: AsyncStream<Closing>
     // Whether it may hear this Mac.
     let soundGrant: SoundGrant
+    // Whether it may unlock this Mac from its lock screen.
+    let unlockGrant: UnlockGrant
     // The session this one took the place of.
     let previous: Current?
     let lettingGo: LettingGo
@@ -145,8 +149,8 @@ extension HostService {
     )
   }
 
-  /// The log's line for a device that wasn't let in: one that left first, as a look's probe does, told apart from one
-  /// turned away, and either by the way it came, judged from its address's range, never the address.
+  /// The log's line for a device that wasn't let in: one that left first, as a look by an Echo up to 0.3.0 does, told
+  /// apart from one turned away, and either by the way it came, judged from its address's range, never the address.
   ///
   /// - Parameters:
   ///   - error: Why it wasn't let in.
@@ -168,8 +172,9 @@ extension HostService {
       stopped[guest.link.peer] = nil
     }
     let control = guest.known?.mayControl ?? guest.choice?.control ?? false
-    // A Mac renamed in Echo there is listed here by its new name, so what names it here, as "on …, forget …" there,
-    // finds its row, drawn as the device it said it is. One that can't be saved leaves the old; the Mac still gets in.
+    // A Mac renamed in Echo there is listed here by its new name, so a message there that sends the person to its card
+    // here names it as the card does, unless another name was chosen for it here; and drawn as the device it said it
+    // is. One that can't be saved leaves the old; the Mac still gets in.
     if let known = guest.known, known.name != guest.viewer.name || known.device != guest.viewer.device {
       try? await store.heard(known.key, guest.viewer)
     }
@@ -183,6 +188,8 @@ extension HostService {
   // session reach it from then on.
   private func seat(_ guest: Guest, control chosen: Bool, posting: Posting) async -> Seat? {
     let link = guest.link
+    let locks = machine.locks()
+    let lock = await locks.first { _ in true }
     // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, and
     // may control only if the list still says so, as Forget or a change may have come since. A Forget here since it
     // said hello turns it away, whatever the list says by now.
@@ -215,11 +222,13 @@ extension HostService {
     // haven't; one let in once never may.
     let number = guest.number
     let soundGrant = SoundGrant(
-      leave: (still ?? guest.known)?.mayHear,
+      leave: still?.mayHear,
       paired: guest.paired,
       ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
+    // Only a paired viewer that may control this Mac may unlock it, as the person here allowed, while no off is saving.
+    let unlockGrant = UnlockGrant(mayUnlock(link.peer, saved: still), possible: guest.paired && control)
     var posting = posting
     let releasing = posting.release
     posting.release = {
@@ -232,9 +241,10 @@ extension HostService {
       showingPointer: showingPointer,
       end: end,
       soundGrant: soundGrant,
+      unlockGrant: unlockGrant,
       done: done
     )
-    // Said at once, so no one hears of the viewer before what it may do.
+    // Said at once, so no one hears of the viewer before what it may do, or before whether anyone here can see it.
     var seated = state
     seated.viewer = guest.viewer.name
     seated.viewerDevice = guest.viewer.device
@@ -242,6 +252,7 @@ extension HostService {
     seated.viewerMayControl = control
     seated.askingToHear = nil
     seated.viewerHears = false
+    seated.lock = lock ?? .unlocked
     state = seated
     return Seat(
       number: guest.number,
@@ -253,8 +264,10 @@ extension HostService {
       asksBefore: tailnetAsks,
       revocations: guest.revocations,
       posting: posting,
+      locks: locks,
       ended: ended,
       soundGrant: soundGrant,
+      unlockGrant: unlockGrant,
       previous: previous,
       lettingGo: lettingGo,
       finished: finished
@@ -285,6 +298,7 @@ extension HostService {
       files: HostSession.Files(landing: machine.landing(), drops: drops, fetches: fetches, source: .disk)
     )
     session.device = seat.device
+    async let _: Void = follow(seat.locks, seat.number)
     do throws(LinkError) {
       try await session.run()
     } catch {
@@ -317,7 +331,8 @@ extension HostService {
       tailnetMacs: tailnet == nil
         ? nil
         : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) },
-      soundGrant: seat.soundGrant
+      soundGrant: seat.soundGrant,
+      unlockGrant: seat.unlockGrant
     )
   }
 }

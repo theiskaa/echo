@@ -4,28 +4,22 @@ import SwiftUI
 /// the icons to choose from where there are any (an iPhone's or iPad's own name has none), and Reset, Cancel and Save,
 /// one under another where text grows past their room. The name's field takes the keys as it opens; Return saves, Esc
 /// cancels. Where text grows, as on iOS, it is as wide as its icons at most and scrolls where it is taller than its
-/// room, as in a sheet with the keyboard up; one that fits stands in the room's middle.
+/// room, as with the keyboard up; one that fits stands in the room's middle.
 struct MacEditor: View {
   let editor: MacEditorState
   let send: (MacEditorEvent) -> Void
   @FocusState private var nameFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // The height of the room it scrolls in, where it scrolls.
-  @State private var room: CGFloat = 0
 
   var body: some View {
     if ControlLayout.growsWithText {
       ScrollView {
         form
-          .frame(maxWidth: EditorLayout.width)
-          .frame(maxWidth: .infinity, minHeight: room)
+          .frame(idealWidth: EditorLayout.width, maxWidth: EditorLayout.width)
+          .frame(maxWidth: .infinity)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.size.height
-      } action: { height in
-        room = height
-      }
+      .defaultScrollAnchor(.center, for: .alignment)
     } else {
       form
         .frame(width: EditorLayout.width)
@@ -151,8 +145,7 @@ struct MacEditor: View {
         MacEditor(editor: PreviewStates.editorOwnName) { _ in }
       }
       .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.panel))
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

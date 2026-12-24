@@ -31,6 +31,21 @@ struct MobileMainStateTests {
     #expect(!home.listInSight(oneColumn: false))
   }
 
+  @Test("the list is never in sight under the introduction, nor before the paired Macs are read")
+  func listCovered() throws {
+    let home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
+    var introduced = home
+    introduced.introduction = MobileIntroductionState(
+      frame: IntroductionFrameState(step: .welcome, title: "Welcome", line: "")
+    )
+    var reading = home
+    reading.stage = .ground
+    for oneColumn in [true, false] {
+      #expect(!introduced.listInSight(oneColumn: oneColumn))
+      #expect(!reading.listInSight(oneColumn: oneColumn))
+    }
+  }
+
   @Test("a sample's card holds a still while its visit shows a picture, and the icon alone under a message")
   func sampleCardPicture() throws {
     let open = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
@@ -47,6 +62,23 @@ struct MobileMainStateTests {
     let locked = try #require(PreviewStates.mobileMains.first { $0.name == "locked" }?.state)
     #expect(locked.stage != .picture)
     #expect(locked.visitInSight(oneColumn: false))
+  }
+
+  @Test("a page has the home to go back to, but the one that says why Echo can't start, and any under the introduction")
+  func homeBehind() throws {
+    let behind = try ["mac", "code", "cant-reach", "cant-start", "intro-connecting"].map { name in
+      try #require(PreviewStates.mobileMains.first { $0.name == name }?.state).hasHomeBehind
+    }
+    #expect(behind == [true, true, true, false, false])
+  }
+
+  @Test("the page has the welcome beside the list, and the list alone has it one column wide or in a low room")
+  func welcome() throws {
+    let first = try #require(PreviewStates.mobileMains.first { $0.name == "home-empty" }?.state)
+    let places = [(true, false), (true, true), (false, true), (false, false)]
+    #expect(places.map { first.pageWelcomes(oneColumn: $0.0, lowRoom: $0.1) } == [false, false, false, true])
+    #expect(places.map { first.listHome(oneColumn: $0.0, lowRoom: $0.1).empty != nil } == [true, true, true, false])
+    #expect(places.map { first.listHome(oneColumn: $0.0, lowRoom: $0.1).waits != nil } == [false, false, false, true])
   }
 
   @Test("one column wide no row is drawn chosen, as choosing one pushes its page; beside the page the chosen one is")

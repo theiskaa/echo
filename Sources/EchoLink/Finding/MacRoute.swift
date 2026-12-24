@@ -4,4 +4,7 @@ public enum MacRoute: Equatable, Sendable {
   case tailnet
   /// On this Mac's local network.
   case network
+
+  /// How every name of a Mac on the local network ends, as "studio.local", which no other way reaches.
+  public static let localSuffix = ".local"
 }

@@ -84,10 +84,8 @@ struct OffersTests {
       host,
       capturing: screen.capturing,
       posting: hands.posting,
-      mayControl: true,
       pause: pause,
       ended: ended,
-      told: { _ in },
       landing: landing,
       sent: sent,
       fetches: fetches,
@@ -324,7 +322,8 @@ struct OffersTests {
       while try await viewer.control.receive() != .notice(.locked) {}
       #expect(try await Self.fetch(offered.id, on: viewer) == .refused(.locked))
       // Handed back to the clipboard, to be offered again once the screen is unlocked.
-      #expect(hands.handedBack.withLock { $0 } == 1)
+      await hands.handedBack.until { !hands.handedBack.all.isEmpty }
+      #expect(hands.handedBack.all.count == 1)
     }
   }
 
@@ -359,7 +358,7 @@ struct OffersTests {
     #expect(arrival == .failed(.cancelled))
     // Ending this side lets the sender's transfer end.
     await stream.end()
-    await eventually { hands.handedBack.withLock { $0 } == 1 }
+    await hands.handedBack.until { !hands.handedBack.all.isEmpty }
     close()
     _ = await session
   }
@@ -386,7 +385,7 @@ struct OffersTests {
     }
     #expect(last == .failed(.cancelled))
     await stream.end()
-    await eventually { hands.handedBack.withLock { $0 } == 1 }
+    await hands.handedBack.until { !hands.handedBack.all.isEmpty }
     close()
     _ = await session
   }
@@ -417,8 +416,8 @@ struct OffersTests {
     let (stream, offer) = try await Self.fetchAccepted(on: viewer)
     // Read, but never given credit back, so the sender comes to wait for it: the cost of each message read, and the
     // stream's end.
-    let costs = Recorder<Int>()
-    let ends = Recorder<Bool>()
+    let costs = Told<Int>()
+    let ends = Told<Bool>()
     async let reading: Void = {
       while let message = try? await stream.next() {
         costs.record(SideCredit.cost(of: message))
@@ -428,13 +427,13 @@ struct OffersTests {
     // Credit runs out once the next piece at the starting pace wouldn't fit in what may sit unread.
     let pace = SidePace()
     let unread = min(pace.unread, FileCredit.window)
-    await eventually { costs.all.reduce(0, +) + Framing.headerSize + pace.piece > unread }
+    await costs.until { costs.all.reduce(0, +) + Framing.headerSize + pace.piece > unread }
     let held = costs.all.reduce(0, +)
     // The watch looks six times in each quiet limit, and tells a wait quiet once it heard nothing for all six: five
     // looks on, nothing more came and the stream still stands.
     let look = FileSending.quietLimit / 6
     for _ in 0..<5 {
-      await eventually { quiet.sleeping > 0 }
+      await quiet.untilSleeping()
       quiet.advance(by: look)
     }
     await settle()
@@ -445,7 +444,7 @@ struct OffersTests {
       await eventually { quiet.sleeping > 0 || !ends.all.isEmpty }
       quiet.advance(by: look)
     }
-    await eventually { !ends.all.isEmpty }
+    await ends.until { !ends.all.isEmpty }
     if ends.all.isEmpty {
       close()
     }

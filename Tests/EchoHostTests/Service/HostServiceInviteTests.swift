@@ -177,16 +177,16 @@ struct HostServiceInviteTests {
 
   @Test("locking the screen ends every invite, and a device waiting for Allow is told no")
   func locking() async throws {
-    let (locks, lock) = AsyncStream<Bool>.makeStream()
+    let (locks, lock) = AsyncStream<ScreenLock>.makeStream()
     let (service, _, _, states, _) = try make(locks: locks)
-    lock.yield(false)
+    lock.yield(.unlocked)
     let invite = try #require(await service.newInvite())
     let spare = try #require(await service.newInvite())
     let (viewer, host, close) = Link.memoryPair(viewer: phone, host: invite.keyHash)
     async let served: Void = service.serve(host)
     async let entered = Result { () async throws(LinkError) in try await Self.enter(viewer, with: invite) }
     _ = try await waitForRequest(states)
-    lock.yield(true)
+    lock.yield(.locked)
     let outcome = await entered
     #expect(throws: LinkError.declined("work")) { try outcome.get() }
     close()
@@ -251,7 +251,7 @@ struct HostServiceInviteTests {
   private func make(
     advert: Advert? = Advert(name: "work", host: "work.local"),
     tailnet: Tailnet? = nil,
-    locks: AsyncStream<Bool> = AsyncStream { $0.finish() },
+    locks: AsyncStream<ScreenLock> = AsyncStream { $0.finish() },
     full: Ending = Ending()
   ) throws -> (
     service: HostService, store: PairedMacsStore, clock: ManualClock, states: Recorder<HostState>, identity: Identity

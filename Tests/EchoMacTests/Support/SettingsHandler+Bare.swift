@@ -7,8 +7,8 @@ import Foundation
 @testable import EchoMac
 
 extension SettingsHandler {
-  /// The handler Setup and Settings use, over `preferences`, with no Mac of its own to share, no login item, and a
-  /// guide that never opens: what a choice does to the person's choices is the app's own.
+  /// The handler Settings and the introduction use, over `preferences`, with no Mac of its own to share, no login item,
+  /// and a guide that never opens: what a choice does to the person's choices is the app's own.
   ///
   /// - Parameter preferences: The person's choices.
   /// - Returns: The handler.
@@ -39,16 +39,19 @@ extension SettingsHandler {
       echo: echo,
       preferences: preferences,
       permissions: permissions,
-      loginItem: LoginItemState(LoginItem(isOn: { false }, set: { _ in false }, waits: { false }, openApproval: {})),
+      loginItem: LoginItemState(LoginItem(status: { (false, false) }, set: { _ in false }, openApproval: {})),
       configuration: configuration,
-      guide: GuideController(
-        echo: echo,
-        permissions: permissions,
-        preferences: preferences,
-        configuration: configuration,
-        reopen: {},
-        bringBack: { _ in }
-      ),
+      guide: Later {
+        GuideController(
+          echo: echo,
+          permissions: permissions,
+          preferences: preferences,
+          configuration: configuration,
+          reopen: {},
+          bringBack: { _ in },
+          openList: { _ in }
+        )
+      },
       shortcut: ShortcutRecorder(preferences: preferences) { [] }
     )
   }

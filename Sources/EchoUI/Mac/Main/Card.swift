@@ -19,7 +19,7 @@ struct Card<Picture: View>: View {
       if !state.layout.headerRidesInBar {
         // On the window's ground, never the card's, so it keeps its ink as the card darkens; over a message that takes
         // the screen, on the message's dark ground.
-        CardHeader(header: state.header, leading: headerLeading, hold: headerHold, onStage: takesScreen, send: sendMain)
+        CardHeader(header: state.header, leading: headerLeading, hold: headerHold, onStage: takesScreen, send: send)
           // Its last control as far from the window's edge with no card's inset beside it.
           .padding(.trailing, takesScreen ? WindowChrome.cardInset : .zero)
           // On the way out of full screen its band opens and its words come in with the window's move.
@@ -103,14 +103,11 @@ struct Card<Picture: View>: View {
     case .pair(let page):
       PairPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .connecting(let message):
-      ConnectingPage(message: message) { sendMain(.viewer($0)) }
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .message(let message):
+    case .connecting(let message), .message(let message):
       ViewerMessageView(message: message, ground: messageGround) { sendMain(.viewer($0)) }
         .darkOnStage(state.isOnStage)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .picture:
+    case .reading, .picture:
       EmptyView()
     }
   }

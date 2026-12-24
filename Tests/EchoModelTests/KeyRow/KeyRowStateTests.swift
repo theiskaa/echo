@@ -24,6 +24,16 @@ struct KeyRowStateTests {
     #expect(!state.marksMore)
   }
 
+  @Test("the tip over the row gives way while the panel of commands is open, and stays the state's for the pad")
+  func tipGivesWay() {
+    let tip = KeyRowTip(NoteCardState(words: "Paste again in a moment."))
+    var state = KeyRowState(caps: [], left: [], middle: [], right: [], tip: tip)
+    #expect(state.rowTip == tip)
+    state.panel = CommandPanelState(title: "Commands", groups: [], close: "Close")
+    #expect(state.rowTip == nil)
+    #expect(state.tip == tip)
+  }
+
   @Test("Its caps come in the order the keys are asked for, and a key with no cap is left out")
   func capsInOrder() {
     let option = KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option")

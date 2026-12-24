@@ -1,11 +1,12 @@
 import AppKit
 import CoreMedia
+import EchoLink
 import EchoWire
 import ScreenCaptureKit
 
 /// ScreenCaptureKit's stream of one display in sRGB, without Echo's windows showing another Mac, and with the pointer
 /// only for a viewer that watches. Each new picture goes to `deliver` on the capture queue, with the host time it was
-/// on screen and what changed in it; a still screen delivers nothing.
+/// on screen, when it came here and what changed in it; a still screen delivers nothing.
 final class ScreenStream: NSObject, SCStreamOutput {
   // Sixty a second: what a desktop's changes need, and more than the link carries anyway, as frames are paced to it;
   // faster, on a 120 Hz display, would only spend power.
@@ -20,7 +21,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
 
   private let stream: SCStream
   private let stops: StreamStops
-  private let deliver: (CVPixelBuffer, UInt64, ChangedArea) -> Void
+  private let deliver: (Captured) -> Void
   private var reportedNoRects = false
   private let showingPointer: Bool
   // The display, whose size in points the part captured is measured in, read as each part is asked for: its mode may
@@ -48,7 +49,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
     _ plan: Streaming.Plan,
     of display: SCDisplay,
     queue: DispatchQueue,
-    deliver: @escaping (CVPixelBuffer, UInt64, ChangedArea) -> Void,
+    deliver: @escaping (Captured) -> Void,
     stopped: @escaping @Sendable (HostError) -> Void
   ) {
     let (hidden, showingPointer) = (plan.hiding.screen.hidden, plan.showingPointer)
@@ -169,6 +170,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
   }
 
   func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+    let came = HostTime.now()
     guard type == .screen, Self.isNew(sample), let picture = sample.imageBuffer else {
       return
     }
@@ -178,7 +180,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
       width: CVPixelBufferGetWidth(picture),
       height: CVPixelBufferGetHeight(picture)
     )
-    deliver(picture, UInt64(max(0, time.value)), changed)
+    deliver(Captured(picture: picture, at: UInt64(max(0, time.value)), came: came, changed: changed))
   }
 
   // ScreenCaptureKit also sends idle and blank samples; only these hold a new picture.

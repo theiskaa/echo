@@ -14,6 +14,16 @@ struct RowShortcutRulesTests {
     #expect(RowShortcutRules.keys(RowShortcut(id: "d", name: "", modifiers: .command, key: .escape)) == "⌘Esc")
   }
 
+  @Test("a key's symbol is drawn as text on an iPad or iPhone, never as a picture")
+  func symbolsAreText() {
+    for symbol in RowShortcutRules.keys.map(RowShortcutRules.face) + KeyCharacters.names.values {
+      let scalars = Array(symbol.unicodeScalars)
+      for (place, scalar) in scalars.enumerated() where scalar.properties.isEmoji && !scalar.isASCII {
+        #expect(scalars.dropFirst(place + 1).first == "\u{FE0E}", "\(symbol) would be a picture")
+      }
+    }
+  }
+
   @Test("a shortcut with no name typed is named after its keys")
   func name() {
     #expect(RowShortcutRules.name(RowShortcut(id: "a", name: "  ", modifiers: .option, key: .right)) == "⌥→")

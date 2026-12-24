@@ -10,16 +10,7 @@ import Testing
 
 @MainActor
 struct SettingsPresenterTests {
-  private let preferences = PreferenceValues(
-    newMacsControl: true,
-    showStats: false,
-    saveEnergy: true,
-    systemShortcuts: true,
-    zoomsToType: false,
-    checksForUpdates: true,
-    controlShortcut: .standard,
-    asked: []
-  )
+  private let preferences = PreferenceValues.standard
 
   private let macOS = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
 
@@ -52,7 +43,9 @@ struct SettingsPresenterTests {
     problem: Problem? = nil,
     openAtLoginFailed: Bool = false,
     openAtLoginWaits: Bool = false,
-    handingOver: Bool = false
+    handingOver: Bool = false,
+    reopening: Bool = false,
+    canLook: Bool = true
   ) -> SharingPageState {
     var facts = SettingsFacts(
       sharing: true,
@@ -69,6 +62,8 @@ struct SettingsPresenterTests {
       macOS: macOS
     )
     facts.handingOver = handingOver
+    facts.reopening = reopening
+    facts.canLook = canLook
     return SettingsPresenter.sharingPage(facts, editing: nil)
   }
 
@@ -90,10 +85,16 @@ struct SettingsPresenterTests {
     )
   }
 
-  @Test("while an install hands sharing over, Settings' switch can't be changed and says Echo is updating")
+  @Test(
+    "while an install hands sharing over, Settings' switch can't be changed and says Echo is updating, nor a code asked"
+  )
   func handingOver() {
     #expect(sharing().share.isEnabled)
-    let share = sharing(handingOver: true).share
+    #expect(sharing().pairCode?.isEnabled == true)
+    let page = sharing(handingOver: true)
+    #expect(page.pairCode?.isEnabled == false)
+    #expect(sharing(canLook: false).pairCode?.isEnabled == false)
+    let share = page.share
     #expect(!share.isEnabled)
     #expect(share.isOn)
     #expect(share.detail == UpdateWords.reopening)
@@ -202,17 +203,10 @@ struct SettingsPresenterTests {
     #expect(!last.hasNext)
   }
 
-  @Test("the Macs' lists, their Forget questions and this Mac's panel use the names and icons chosen")
-  func chosenLooks() {
-    let key = KeyHash(bytes: Data("work".utf8))
-    let work = PairedMac(name: "work", address: "work.local", key: key, mayConnectHere: true)
+  @Test("this Mac's panel uses the name chosen for it, and the icon that name suggests")
+  func chosenLook() {
     var looks = MacLooks()
-    looks.keep(MacLook(name: "Desk", icon: .iMac), for: ListedMac.choiceID(key: work.key))
     looks.thisDevice = MacLook(name: "Studio")
-    let macs = SettingsPresenter.macsPage(macs: [work], others: [], looks: looks)
-    #expect(macs.allowed.macs.map(\.name) == ["Desk"])
-    #expect(macs.opened.macs.map(\.symbol) == [MacIcon.iMac.symbol])
-    #expect(macs.allowed.macs.first?.forgetQuestion == MacWords.forgetQuestion("Desk"))
     guard case .sharing(let page) = state(.sharing, looks: looks).pages.first?.content else {
       Issue.record("Sharing shows another section's page")
       return
@@ -222,7 +216,7 @@ struct SettingsPresenterTests {
   }
 
   private func row(_ permission: Permission, on: Bool, asked: Bool, reopening: Bool = false) -> PermissionRowState {
-    SettingsPresenter.row(permission, on: on, asked: asked, reopening: reopening, macOS: macOS)
+    SettingsPresenter.row(permission, on: on, asked: asked, pictureBlocked: false, reopening: reopening, macOS: macOS)
   }
 
   @Test("a permission off offers Allow…, asked before or not, with Reopen beside it for Screen Recording once asked")
@@ -235,6 +229,31 @@ struct SettingsPresenterTests {
     #expect(recording.status == .reopen(SettingsWords.reopen, allow: SettingsWords.allow))
     let reopening = row(.screenRecording, on: false, asked: true, reopening: true)
     #expect(reopening.status == .reopening(SettingsWords.reopening))
+  }
+
+  @Test("Screen Recording on, yet refused until Echo reopens, says what the sidebar says, with Reopen alone")
+  func refusedPicture() {
+    let rows = { (reopening: Bool) in
+      var facts = SettingsFacts(
+        sharing: true,
+        name: "Home",
+        macs: [],
+        preferences: preferences,
+        permissions: [.screenRecording: true, .accessibility: true],
+        openAtLogin: false,
+        version: ("1.0", "1"),
+        updates: false,
+        macOS: macOS
+      )
+      facts.pictureBlocked = true
+      facts.reopening = reopening
+      return SettingsPresenter.sharingPage(facts, editing: nil).permissions
+    }
+    let refused = rows(false)
+    #expect(refused.map(\.status) == [.reopen(SettingsWords.reopen, allow: nil), .on(SettingsWords.on)])
+    #expect(refused.first?.detail == "\(MainWords.cantBeSeen). \(MainWords.reopenToFix)")
+    #expect(refused.map(\.isWarning) == [true, false])
+    #expect(rows(true).first?.status == .reopening(SettingsWords.reopening))
   }
 
   @Test("a permission turned down says Off in one line, with the rare fix as a hint")
@@ -253,7 +272,9 @@ struct SettingsPresenterTests {
     #expect(row(.accessibility, on: true, asked: true).hint == nil)
   }
 
-  @Test("sharing that couldn't start is its own row under the switch, with Try Again; another problem has no action")
+  @Test(
+    "sharing that couldn't start is its own row under the switch, with Try Again, or Reopen where only that lets it; another problem has no action"
+  )
   func shareProblem() {
     #expect(sharing().shareProblem == nil)
     let cantListen = sharing(problem: .link(.cantListen))
@@ -265,6 +286,10 @@ struct SettingsPresenterTests {
           action: RowAction(title: SettingsWords.tryAgain, event: .share(true))
         )
     )
+    let reopen = RowAction(title: SettingsWords.reopen, event: .reopen)
+    #expect(sharing(problem: .link(.overfull)).shareProblem?.action == reopen)
+    let reopening = sharing(problem: .link(.overfull), reopening: true).shareProblem
+    #expect(reopening == WarningRowState(text: SettingsWords.reopening, action: nil))
     let unsaved = sharing(problem: .link(.pairedMacsUnsaved))
     #expect(unsaved.shareProblem == WarningRowState(text: Problem.link(.pairedMacsUnsaved).description, action: nil))
   }
@@ -286,7 +311,7 @@ struct SettingsPresenterTests {
     #expect(both.openAtLoginProblem?.text == SettingsWords.needsApplications)
   }
 
-  @Test("Open at login that failed says Echo needs to be in Applications, with Show in Finder")
+  @Test("Open at login that failed says to move Echo to Applications, with Show in Finder")
   func openAtLoginFailed() {
     #expect(sharing().openAtLoginProblem == nil)
     let failed = sharing(openAtLoginFailed: true)
@@ -350,123 +375,6 @@ struct SettingsPresenterTests {
     let refused = keyboard(recording: true, typed: .refused(tab, .systemKeeps)).shortcut
     #expect(refused.detail == ShortcutWords.refused(.systemKeeps, keys: "⌘⇥", here: .mac))
     #expect(keyboard(recording: true, typed: .typesNothing).shortcut.detail == ShortcutWords.typesNothing)
-  }
-
-  @Test("Macs that may open this one and Macs this one opens are listed apart, each with its own Forget")
-  func remembered() {
-    let key = KeyHash(bytes: Data(repeating: 2, count: 32))
-    let macs = [
-      PairedMac(name: "work", address: nil, key: key, mayConnectHere: true, mayControl: false),
-      PairedMac(name: "studio", address: "studio", key: key, mayConnectHere: false),
-    ]
-    let page = SettingsPresenter.macsPage(macs: macs, others: [], looks: MacLooks())
-    #expect(page.allowed.macs.map(\.name) == ["work"])
-    #expect(page.allowed.macs.first?.detail == SettingsWords.canWatch)
-    #expect(page.allowed.macs.first?.forgetEvent == .forget(macs[0].rowID))
-    #expect(page.opened.macs.map(\.name) == ["studio"])
-    #expect(page.opened.macs.first?.forgetEvent == .forgetOpened(macs[1].rowID))
-  }
-
-  @Test("a Mac paired both ways is drawn alike in both lists, as the kind it said it is, whatever its name says")
-  func bothWaysAlike() {
-    let mac = PairedMac(
-      name: "Studio’s iPad",
-      address: "studio.local",
-      key: KeyHash.sample("Studio"),
-      mayConnectHere: true,
-      device: .mac
-    )
-    let page = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
-    #expect(page.allowed.macs.map(\.symbol) == [MacIcon.macStudio.symbol])
-    #expect(page.opened.macs.map(\.symbol) == [MacIcon.macStudio.symbol])
-  }
-
-  @Test("a device allowed here is drawn as what it said it is when it came in, whatever its name says")
-  func allowedDevice() {
-    let macs = [
-      PairedMac(name: "Studio", address: nil, key: KeyHash.sample("Studio"), mayConnectHere: true, device: .iPad),
-      PairedMac(name: "Maya’s iPad", address: nil, key: KeyHash.sample("Maya"), mayConnectHere: true, device: .mac),
-      PairedMac(name: "Kaan’s iPhone", address: nil, key: KeyHash.sample("Kaan"), mayConnectHere: true),
-    ]
-    let page = SettingsPresenter.macsPage(macs: macs, others: [], looks: MacLooks())
-    #expect(page.allowed.macs.map(\.symbol) == [MacIcon.iPad.symbol, MacIcon.laptop.symbol, MacIcon.iPhone.symbol])
-  }
-
-  @Test("each Mac that may open this one has Sound, off until the person let it hear; a Mac only opened has none")
-  func sound() {
-    let key = KeyHash(bytes: Data(repeating: 2, count: 32))
-    var mac = PairedMac(name: "Home", address: "home.ts.net", key: key, mayConnectHere: true)
-    let off = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
-    #expect(off.allowed.macs.first?.sound?.isOn == false)
-    #expect(off.allowed.macs.first?.sound?.row == mac.rowID)
-    #expect(off.allowed.macs.first?.sound?.label == SettingsWords.letHear("Home"))
-    #expect(off.opened.macs.first?.sound == nil)
-    mac.mayHear = true
-    let on = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
-    #expect(on.allowed.macs.first?.sound?.isOn == true)
-    let names = SettingsContent.macs(on).names
-    #expect(names.contains(SettingsWords.sound))
-  }
-
-  @Test("a Mac paired both ways is in both lists, under a different row identity in each")
-  func bothWays() {
-    let key = KeyHash(bytes: Data(repeating: 2, count: 32))
-    let mac = PairedMac(name: "Home", address: "home.ts.net", key: key, mayConnectHere: true)
-    let page = SettingsPresenter.macsPage(macs: [mac], others: [], looks: MacLooks())
-    #expect(page.allowed.macs.first?.id != page.opened.macs.first?.id)
-    #expect(page.allowed.macs.first?.forgetEvent == .forget(mac.rowID))
-    #expect(page.opened.macs.first?.forgetEvent == .forgetOpened(mac.rowID))
-  }
-
-  @Test("Settings keeps a Mac paired both ways by its key alone, written apart in each list, and by its chosen name")
-  func rowIdentities() {
-    let key = KeyHash(bytes: Data(repeating: 2, count: 32))
-    let bare = key.bytes.base64EncodedString()
-    let mac = PairedMac(name: "Home", address: "home.ts.net", key: key, mayConnectHere: true, mayControl: true)
-    var looks = MacLooks()
-    looks.keep(MacLook(name: "Desk", icon: .iMac), for: "key " + bare)
-    let page = SettingsPresenter.macsPage(macs: [mac], others: [], looks: looks)
-    #expect(page.allowed.macs.map(\.id) == ["allowed " + bare])
-    #expect(page.allowed.macs.first?.forgetEvent == .forget(bare))
-    #expect(page.allowed.macs.first?.sound?.row == bare)
-    #expect(page.allowed.macs.first?.detail == SettingsWords.canControl)
-    #expect(
-      page.opened.macs == [
-        RememberedMac(
-          id: "opened " + bare,
-          name: "Desk",
-          detail: "home.ts.net",
-          symbol: MacIcon.iMac.symbol,
-          forgetQuestion: MacWords.forgetQuestion("Desk"),
-          forgetDetail: SettingsWords.forgetOpenedDetail,
-          forgetEvent: .forgetOpened(bare)
-        )
-      ]
-    )
-    let moved = PairedMac(name: "Home", address: "home.local", key: key, mayConnectHere: false)
-    let after = SettingsPresenter.macsPage(macs: [moved], others: [], looks: looks)
-    #expect(after.allowed.macs.isEmpty)
-    #expect(after.opened.macs.map(\.id) == ["opened " + bare])
-    #expect(after.opened.macs.map(\.detail) == ["home.local"])
-  }
-
-  @Test("Other Macs lists the Macs found that are shared, in Settings' own words, with nothing to forget")
-  func others() {
-    let found = [
-      ListedMac(
-        id: "studio.tail1234.ts.net",
-        name: "studio",
-        address: "studio.tail1234.ts.net",
-        online: true,
-        sharing: true,
-        otherKey: false
-      )
-    ]
-    let page = SettingsPresenter.macsPage(macs: [], others: found, looks: MacLooks())
-    #expect(page.others.macs.map(\.id) == ["studio.tail1234.ts.net"])
-    #expect(page.others.macs.map(\.detail) == [SettingsWords.otherSharing])
-    #expect(page.others.macs.map(\.symbol) == ["macstudio"])
-    #expect(page.others.macs.allSatisfy { $0.forgetEvent == nil })
   }
 
   @Test("About offers the switch for checking for updates only in a build that can update itself")

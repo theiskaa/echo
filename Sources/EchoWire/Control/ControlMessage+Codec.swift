@@ -48,6 +48,9 @@ extension ControlMessage: LaneMessage {
     case KeepsSentFiles.kind: .keepsSentFiles(try Framing.decode(KeepsSentFiles.self, from: body))
     case KeepsSentFilesWanted.kind: .keepsSentFilesWanted(try Framing.decode(KeepsSentFilesWanted.self, from: body))
     case NothingCopied.kind: .nothingCopied(try Framing.decode(NothingCopied.self, from: body))
+    case MayUnlock.kind: .mayUnlock(try Framing.decode(MayUnlock.self, from: body))
+    case Lid.kind: .lid(try Framing.decode(Lid.self, from: body))
+    case TypesLate.kind: .typesLate(try Framing.decode(TypesLate.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -90,6 +93,9 @@ extension ControlMessage: LaneMessage {
     case .keepsSentFiles(let message): Framing.encode(message)
     case .keepsSentFilesWanted(let message): Framing.encode(message)
     case .nothingCopied(let message): Framing.encode(message)
+    case .mayUnlock(let message): Framing.encode(message)
+    case .lid(let message): Framing.encode(message)
+    case .typesLate(let message): Framing.encode(message)
     }
   }
 
@@ -101,7 +107,7 @@ extension ControlMessage: LaneMessage {
       .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
       .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace, .sound,
-      .keepsSentFiles, .nothingCopied:
+      .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

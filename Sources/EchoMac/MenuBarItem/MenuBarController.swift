@@ -8,12 +8,19 @@ final class MenuBarController: NSObject {
   private static let breathing = "breathe"
 
   private let echo: EchoController
+  private let permissions: PermissionWatch
+  private let macOS: OperatingSystemVersion
   private let router: PanelRouter
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let hosting: CardHostingView<PanelView>
   private let panel: CardWindow
   private var glyph: GlyphState?
   private var clicks: [Any] = []
+  private let refused: (CGPoint) -> Void
+  // The last click that went to another app, looked for only while a viewer may control this Mac.
+  private var glyphClick: GlyphClick?
+  private var glyphClicks: Any?
+  private var viewed: Following?
   private var resigning: (any NSObjectProtocol)?
   private var openings = 0
   // Open from the person's view: false from the moment it starts fading out, so a click then opens it again.
@@ -28,11 +35,24 @@ final class MenuBarController: NSObject {
   ///
   /// - Parameters:
   ///   - echo: The app's state.
+  ///   - permissions: Whether each permission is on, watched while the panel is open.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   ///   - router: What the panel's buttons do.
-  init(echo: EchoController, router: PanelRouter) {
+  ///   - refused: Told where a viewer clicked the glyph, which opens nothing.
+  init(
+    echo: EchoController,
+    permissions: PermissionWatch,
+    macOS: OperatingSystemVersion,
+    router: PanelRouter,
+    refused: @escaping (CGPoint) -> Void
+  ) {
     self.echo = echo
+    self.permissions = permissions
+    self.macOS = macOS
     self.router = router
-    hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0) { _ in })
+    self.refused = refused
+    let first = echo.panel(permissions: permissions.states, macOS: macOS)
+    hosting = CardHostingView(rootView: PanelView(state: first, opening: 0, isOpen: false) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
     super.init()
@@ -48,6 +68,11 @@ final class MenuBarController: NSObject {
       echo.glyph
     } apply: { [weak self] in
       self?.show($0)
+    }
+    viewed = follow { [echo] in
+      echo.host.viewerMayControl
+    } apply: { [weak self] in
+      self?.watchGlyph($0)
     }
     // Reduce Motion is followed live: the glyph breathes, or holds still, as the setting is now.
     motion = NSWorkspace.shared.notificationCenter.addObserver(
@@ -65,10 +90,29 @@ final class MenuBarController: NSObject {
   }
 
   @objc private func toggle() {
-    if isOpen {
-      close()
-    } else {
-      open()
+    switch GlyphClick.answer(isOpen: isOpen, last: glyphClick, at: ProcessInfo.processInfo.systemUptime) {
+    case .open: open()
+    case .close: close()
+    case .refuse(let place): refused(place)
+    }
+  }
+
+  // Both a click's press and its release are looked at, as a viewer may hold the button down for as long as it likes.
+  // Before macOS 27 no click is: the glyph's come to Echo, which drops a viewer's, and the person's own, unseen here,
+  // would pass for the click a viewer made elsewhere just before it.
+  private func watchGlyph(_ watches: Bool) {
+    if let glyphClicks {
+      NSEvent.removeMonitor(glyphClicks)
+    }
+    glyphClicks = nil
+    guard watches, #available(macOS 27, *) else {
+      return
+    }
+    glyphClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+      guard let click = GlyphClick(event, at: ProcessInfo.processInfo.systemUptime) else {
+        return
+      }
+      MainActor.assumeIsolated { self?.glyphClick = click }
     }
   }
 
@@ -83,8 +127,9 @@ final class MenuBarController: NSObject {
     }
     openings += 1
     isOpen = true
-    contents = follow { [echo] in
-      echo.panel
+    permissions.begin()
+    contents = follow { [echo, permissions, macOS] in
+      echo.panel(permissions: permissions.states, macOS: macOS)
     } apply: { [weak self] in
       self?.draw($0)
     }
@@ -174,8 +219,10 @@ final class MenuBarController: NSObject {
 
   // The closed panel stays on the screen unseen, taking no clicks, so an opening only shows it. Liquid Glass plays its
   // appearing spring each time its window comes on screen: the card grew in, overshot a pixel and settled back as
-  // every opening's first quarter second. Here it plays unseen, as Echo starts and after each closing.
+  // every opening's first quarter second. Here it plays unseen, as Echo starts and after each closing. The mark of a
+  // look still under way then holds still: swapping on unseen, it took 8.7% of a core until the next opening.
   private func putAway() {
+    draw(echo.panel(permissions: permissions.states, macOS: macOS))
     if panel.frame.isEmpty {
       // A size, so the glass draws now: one coming in at its first opening would still play its spring then.
       panel.setCard(NSRect(origin: .zero, size: hosting.fittingSize), display: false)
@@ -185,14 +232,15 @@ final class MenuBarController: NSObject {
     panel.orderFrontRegardless()
   }
 
-  // Fades out; an opening during the fade keeps the panel.
-  private func close() {
+  /// Closes the panel if it is open, fading it out; an opening during the fade keeps it.
+  func close() {
     guard isOpen else {
       return
     }
     isOpen = false
     contents?.stop()
     contents = nil
+    permissions.end()
     clicks.forEach(NSEvent.removeMonitor)
     clicks = []
     if let resigning {
@@ -224,13 +272,17 @@ final class MenuBarController: NSObject {
 
   private func handle(_ event: PanelEvent) {
     if PanelRouter.closesPanel(event) {
+      if case .allow = event {
+        // System Settings comes for it, so Echo hands the keyboard back to no other app over it.
+        previous = nil
+      }
       close()
     }
     router.handle(event)
   }
 
   private func draw(_ state: PanelState) {
-    hosting.rootView = PanelView(state: state, opening: openings) { [weak self] in self?.handle($0) }
+    hosting.rootView = PanelView(state: state, opening: openings, isOpen: isOpen) { [weak self] in self?.handle($0) }
   }
 
   // The card's height follows its rows in step with them, its top kept under the glyph.

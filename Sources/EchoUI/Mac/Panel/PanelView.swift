@@ -6,6 +6,8 @@ public struct PanelView: View {
   let state: PanelState
   /// Counts the panel's openings: each one starts with nothing lit.
   let opening: Int
+  /// Whether the panel is open: put away, its looking mark holds still.
+  let isOpen: Bool
   let send: (PanelEvent) -> Void
   @State private var highlighted: PanelRow?
   // The Mac row the pointer is on, lit or not: a row that can't be opened says under it what would open it. Kept here,
@@ -19,10 +21,12 @@ public struct PanelView: View {
   /// - Parameters:
   ///   - state: What it draws.
   ///   - opening: Which opening this is.
+  ///   - isOpen: Whether it is open, or put away where nobody sees it.
   ///   - send: Receives what the person does.
-  public init(state: PanelState, opening: Int, send: @escaping (PanelEvent) -> Void) {
+  public init(state: PanelState, opening: Int, isOpen: Bool, send: @escaping (PanelEvent) -> Void) {
     self.state = state
     self.opening = opening
+    self.isOpen = isOpen
     self.send = send
   }
 
@@ -87,16 +91,13 @@ public struct PanelView: View {
     ) {
       send(.share($0))
     }
-    if let callout = state.callout {
+    ForEach(state.callouts, id: \.title) { callout in
       PanelCalloutView(callout: callout, send: send)
         .padding(PanelLayout.calloutMargin)
         .transition(entrance)
     }
     if let problem = state.problemLine {
-      Label(problem, systemImage: "exclamationmark.triangle.fill")
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .symbolRenderingMode(.multicolor)
+      WarningLabel(text: problem)
         .padding(.horizontal, PanelLayout.rowPadding)
         .padding(.bottom, Spacing.s)
         .transition(entrance)
@@ -107,7 +108,7 @@ public struct PanelView: View {
     }
   }
 
-  // The Macs nearby under their heading: looking, none, or a row each.
+  // The other Macs under their heading: looking, none, or a row each, and how many more there are.
   @ViewBuilder private var macs: some View {
     Text(state.section)
       .font(Typography.section)
@@ -116,25 +117,34 @@ public struct PanelView: View {
         EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
       )
     if state.isLooking {
-      LookingRow(title: state.lookingTitle)
+      LookingRow(title: state.lookingTitle, moves: isOpen)
         .transition(.opacity)
     }
     if state.isEmpty {
-      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, openSetup: state.openSetup) {
-        send(.openSetup)
+      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, addMac: state.addMac) {
+        send(.addMac)
       }
       .transition(.opacity)
     }
-    ForEach(state.macs) { mac in
+    ForEach(state.macs, id: \.choiceID) { mac in
       PanelMacRow(
         mac: mac,
-        isHighlighted: highlighted == .mac(mac.id),
-        isPointed: pointed == mac.id,
+        isHighlighted: highlighted == .mac(mac.choiceID),
+        isPointed: pointed == mac.choiceID,
         hover: point(mac)
       ) {
         send(.open(id: mac.id))
       }
       .transition(entrance)
+    }
+    if let more = state.more {
+      Text(more)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .padding(
+          EdgeInsets(top: Spacing.xs, leading: PanelLayout.rowPadding, bottom: Spacing.s, trailing: 0)
+        )
+        .transition(.opacity)
     }
   }
 
@@ -179,12 +189,12 @@ public struct PanelView: View {
 
   // The pointer on a Mac's row: the row says its hint while the pointer stays, and is lit when it can be opened.
   private func point(_ mac: PanelMac) -> (Bool) -> Void {
-    let lights = light(.mac(mac.id), if: mac.canOpen)
+    let lights = light(.mac(mac.choiceID), if: mac.canOpen)
     return { hovering in
       withAnimation(Motion.strong(hovering ? Motion.lightIn : Motion.lightOut)) {
         if hovering {
-          pointed = mac.id
-        } else if pointed == mac.id {
+          pointed = mac.choiceID
+        } else if pointed == mac.choiceID {
           pointed = nil
         }
       }
@@ -206,90 +216,92 @@ public struct PanelView: View {
 }
 
 #if DEBUG
-  #Preview("Someone is using this Mac") {
-    PanelView(state: PreviewStates.panelInUse, opening: 0) { _ in }
+  @MainActor private func samplePanel(_ state: PanelState) -> some View {
+    PanelView(state: state, opening: 0, isOpen: true) { _ in }
       .padding()
   }
 
+  #Preview("Someone is using this Mac") {
+    samplePanel(PreviewStates.panelInUse)
+  }
+
   #Preview("Someone is using this Mac, dark") {
-    PanelView(state: PreviewStates.panelInUse, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelInUse)
       .preferredColorScheme(.dark)
   }
 
   #Preview("A shared Mac, with the row that pairs an iPhone or iPad") {
-    PanelView(state: PreviewStates.panelPairs, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelPairs)
+  }
+
+  #Preview("More Macs than it lists") {
+    samplePanel(PreviewStates.panelMany)
+  }
+
+  #Preview("More Macs than it lists, dark") {
+    samplePanel(PreviewStates.panelMany)
+      .preferredColorScheme(.dark)
   }
 
   #Preview("Opening a Mac") {
-    PanelView(state: PreviewStates.panelOpening, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelOpening)
   }
 
   #Preview("No other Macs yet") {
-    PanelView(state: PreviewStates.panelEmpty, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelEmpty)
   }
 
   #Preview("No other Macs yet, dark") {
-    PanelView(state: PreviewStates.panelEmpty, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelEmpty)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Looking for your Macs") {
-    PanelView(state: PreviewStates.panelLooking, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelLooking)
   }
 
   #Preview("Looking for your Macs, dark") {
-    PanelView(state: PreviewStates.panelLooking, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelLooking)
       .preferredColorScheme(.dark)
   }
 
+  #Preview("Accessibility is off, with a Mac here that would control") {
+    samplePanel(PreviewStates.panelWatchingOnly)
+  }
+
   #Preview("Sharing couldn't start") {
-    PanelView(state: PreviewStates.panelCantListen, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelCantListen)
   }
 
   #Preview("Sharing couldn't start, dark") {
-    PanelView(state: PreviewStates.panelCantListen, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelCantListen)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Pair your Macs again") {
-    PanelView(state: PreviewStates.panelPairAgain, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelPairAgain)
   }
 
   #Preview("Pair your Macs again, dark") {
-    PanelView(state: PreviewStates.panelPairAgain, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelPairAgain)
       .preferredColorScheme(.dark)
   }
 
   #Preview("Echo couldn't reopen") {
-    PanelView(state: PreviewStates.panelReopenFailed, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelReopenFailed)
   }
 
   #Preview("Echo couldn't reopen, dark") {
-    PanelView(state: PreviewStates.panelReopenFailed, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelReopenFailed)
       .preferredColorScheme(.dark)
   }
 
   #Preview("A Mac open here") {
-    PanelView(state: PreviewStates.panelVisiting, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelVisiting)
   }
 
   #Preview("A Mac open here, dark") {
-    PanelView(state: PreviewStates.panelVisiting, opening: 0) { _ in }
-      .padding()
+    samplePanel(PreviewStates.panelVisiting)
       .preferredColorScheme(.dark)
   }
 #endif

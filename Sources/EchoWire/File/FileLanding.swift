@@ -4,14 +4,15 @@ public struct FileLanding: WireMessage {
 
   /// What became of it.
   public let outcome: FileOutcome
-  /// The first item's name as it was saved, which may differ from the one sent when that was taken.
+  /// The first item's name as it was saved, which may differ from the one sent when that was taken; of items saved only
+  /// in part, the first one left.
   public let name: String
 
   /// Creates a landing.
   ///
   /// - Parameters:
   ///   - outcome: What became of it.
-  ///   - name: The first item's name as saved.
+  ///   - name: The first item's name as saved, or that of the first one left.
   public init(outcome: FileOutcome, name: String) {
     self.outcome = outcome
     self.name = WireText.fitted(name)

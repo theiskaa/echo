@@ -12,11 +12,16 @@ enum ControlLayout {
   /// don't both fit, and the name would break inside a word, so there the control goes under the name where the two
   /// don't fit whole on one line, and a control wider than the row shrinks to it. At other sizes, and on the Mac,
   /// where text keeps its size, the control stays beside at its own width, and a long name wraps between its words.
+  /// A control as wide as its words may go under at every size text grows to: a menu shows its choice, often longer
+  /// than the row's name, and from one step over the standard size the name beside it breaks inside a word, and three
+  /// steps over is gone; a value can be a sentence.
   ///
-  /// - Parameter textSize: The person's text size.
+  /// - Parameters:
+  ///   - textSize: The person's text size.
+  ///   - wide: Whether the control is as wide as its words: a menu that shows its choice, or a value.
   /// - Returns: Whether it may.
-  static func controlMayGoUnder(at textSize: DynamicTypeSize) -> Bool {
-    growsWithText && textSize.isAccessibilitySize
+  static func controlMayGoUnder(at textSize: DynamicTypeSize, wide: Bool = false) -> Bool {
+    growsWithText && (wide || textSize.isAccessibilitySize)
   }
 
   static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
@@ -28,7 +33,8 @@ enum ControlLayout {
   static let macRowIcon: CGFloat = Platform.pick(mac: 15, mobile: 18)
   static let tileIcon: CGFloat = Platform.pick(mac: 15, mobile: 18)
   static let formTileIcon: CGFloat = Platform.pick(mac: 16, mobile: 18)
-  static let rowHeight: CGFloat = 56
+  /// A row's symbol on no tile, beside the row's words.
+  static let rowSymbol: CGFloat = Platform.pick(mac: 13, mobile: 17)
   /// A warning row's symbol, drawn 16 pt wide.
   static let warningSymbol: CGFloat = 13
   static let hairline: CGFloat = 0.5
@@ -39,6 +45,8 @@ enum ControlLayout {
   /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.
   static let touchRoom: CGFloat = Platform.pick(mac: 0, mobile: 4)
   static let largeButton: CGFloat = Platform.pick(mac: 28, mobile: 44)
+  /// The round button that closes a sheet on iOS, a finger wide.
+  static let closeButton: CGFloat = 44
   static let largeButtonPadding: CGFloat = Platform.pick(mac: 18, mobile: 20)
   /// The least a large button spreads, where it has a least.
   static let largeButtonMinWidth: CGFloat? = Platform.pick(mac: nil, mobile: 128)
@@ -46,6 +54,9 @@ enum ControlLayout {
   static let pageButton: CGFloat = Platform.pick(mac: 38, mobile: 50)
   static let pageButtonPadding: CGFloat = Platform.pick(mac: 24, mobile: 32)
   static let pageButtonMinWidth: CGFloat = Platform.pick(mac: 180, mobile: 280)
+  /// The main button at the foot of an introduction page: taller than a page's, as it is the one thing to press in a
+  /// whole window.
+  static let introductionButton: CGFloat = Platform.pick(mac: 46, mobile: 52)
   static let buttonShadow = 0.06
   static let buttonShadowRadius: CGFloat = 0.75
   /// How far a control's shadow falls.
@@ -54,7 +65,6 @@ enum ControlLayout {
   static let disabled = 0.4
   static let onIcon: CGFloat = 12
   static let dot: CGFloat = Platform.pick(mac: 6, mobile: 7)
-  static let statusDot: CGFloat = 7
   static let dotGap: CGFloat = Platform.pick(mac: 5, mobile: 6)
   static let segmentGap: CGFloat = 6
   /// A segment in a header control, and the round buttons beside it: the capsule less its inner inset.
@@ -68,6 +78,8 @@ enum ControlLayout {
   static let notesWrap = Platform.pick(mac: false, mobile: true)
   /// The corners of a note that runs on to more lines: those of a one-line note's capsule.
   static let wrappedNoteCorner = noteChip / 2
+  /// Over and under its words then.
+  static let wrappedNotePadding = Spacing.s
   /// The largest text size a note over the picture takes once it runs on to more lines, and the control hint takes:
   /// past it a phone's picture has no room for their lines and their words are cut.
   static let noteLargestText = DynamicTypeSize.accessibility1
@@ -76,6 +88,4 @@ enum ControlLayout {
   static let keyCapPadding: CGFloat = 6
   static let keyCapRadius: CGFloat = 5
   static let keyTracking: CGFloat = 0.6
-  /// A count's badge at a row's end: its words' inset in its capsule.
-  static let badgeInset = EdgeInsets(top: Spacing.xxs, leading: Spacing.s, bottom: Spacing.xxs, trailing: Spacing.s)
 }

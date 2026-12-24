@@ -1,5 +1,5 @@
-/// The panel of the Mac's commands over the pad while ⌘ is held: its title, the person's commands in their order, each
-/// with its words, keys and symbol, the one under the finger that opened it, and its Close button's words.
+/// The panel of the Mac's commands over the pad while ⌘ is held: its title, the person's commands in their
+/// groups, each with its words, keys and symbol, the one under the finger that opened it, and its Close button's words.
 public struct CommandPanelState: Equatable, Sendable {
   /// One command on the panel.
   public struct Item: Equatable, Sendable, Identifiable {
@@ -31,17 +31,20 @@ public struct CommandPanelState: Equatable, Sendable {
 
   /// "Commands".
   public var title: String
-  /// Its commands, in the person's order.
-  public var items: [Item]
+  /// Its commands, group by group: those that edit, then all the rest but the last.
+  public var groups: [[Item]]
+  /// The command on a line of its own at its foot, away from the rest: Quit App; nil where the person has it off.
+  public var last: Item?
   /// The command under the finger that opened it, which its lift picks; nil while none is.
   public var under: MacCommand?
   /// "Close".
   public var close: String
 
   /// Creates the panel.
-  public init(title: String, items: [Item], under: MacCommand? = nil, close: String) {
+  public init(title: String, groups: [[Item]], last: Item? = nil, under: MacCommand? = nil, close: String) {
     self.title = title
-    self.items = items
+    self.groups = groups
+    self.last = last
     self.under = under
     self.close = close
   }

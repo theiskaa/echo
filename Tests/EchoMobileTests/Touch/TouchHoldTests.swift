@@ -28,11 +28,11 @@ struct TouchHoldTests {
     #expect(hold.lifted() == [.drop])
   }
 
-  @Test("another finger or a cut right-clicks nothing, and drops a drag under way")
+  @Test("another finger or a cut right-clicks nothing: a still hold's mark goes, and a drag under way drops")
   func endedRightClicksNothing() {
     var still = TouchHold()
     still.held(at: rest)
-    #expect(still.ended().isEmpty)
+    #expect(still.ended() == [.letGo])
     #expect(still.lifted().isEmpty)
     var dragging = TouchHold()
     dragging.held(at: rest)

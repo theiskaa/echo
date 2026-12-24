@@ -13,16 +13,16 @@ struct PicturePinchTests {
   private let room = PictureRoom(whole: CGSize(width: 804, height: 1096), row: 48)
   private let nativeScale: CGFloat = 2
 
-  // Where the picture stands at Fit, centred with its row, and past Fit, the whole room less the row at its foot.
+  // Where the picture stands at Fit, centred with its row, and past Fit, all the room above the row.
   private var fitted: CGRect {
     room.fitted(display: display)
   }
   private var whole: (frame: CGRect, shown: CGSize) {
-    (CGRect(origin: .zero, size: room.whole), CGSize(width: room.whole.width, height: room.whole.height - room.foot))
+    (CGRect(origin: .zero, size: room.fitting), room.fitting)
   }
 
   // Where the pinch's anchor shows on the stage at a zoom, as the stage stands the picture for it: in its frame at
-  // Fit and under it, the whole room past it.
+  // Fit and under it, all the room above the row past it.
   private func anchorShows(_ pinch: PicturePinch, at zoom: CGFloat, fit: CGFloat) -> CGPoint {
     let stands: (frame: CGRect, shown: CGSize) = zoom > fit ? whole : (fitted, fitted.size)
     let scale = pinch.scale(for: zoom)
@@ -33,7 +33,7 @@ struct PicturePinchTests {
     )
   }
 
-  @Test("a pinch from Fit keeps the picture under the fingers as it leaves Fit's frame for the whole room, and at rest")
+  @Test("a pinch from Fit keeps the picture under the fingers as it leaves Fit's frame for all its room, and at rest")
   func anchorHoldsThroughFit() {
     let fit = fitted.width / points.width
     let at = CGPoint(x: fitted.midX, y: fitted.midY)

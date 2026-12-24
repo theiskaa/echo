@@ -1,4 +1,5 @@
 import EchoFront
+import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
@@ -43,14 +44,7 @@ struct PaneNoteTests {
   // A visit's chrome in `mode`, its picture drawn.
   private func chrome(_ mode: ViewerMode) -> ViewerChromeState {
     var watching = Watching(name: "Studio")
-    watching.display = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 3456,
-      pixelHeight: 2234,
-      pointWidth: 1728,
-      pointHeight: 1117
-    )
+    watching.display = DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
     watching.pictureShown = true
     return ViewerPresenter.chrome(
       ChromeFacts(

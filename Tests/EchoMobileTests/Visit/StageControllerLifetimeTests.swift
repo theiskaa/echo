@@ -28,6 +28,22 @@ struct StageControllerLifetimeTests {
     #expect(signals == nil)
   }
 
+  @Test("Save Energy turned off after its stage went changes nothing for a visit that outlasts the stage")
+  func choiceAfterTheStage() async {
+    let visit = makeStage(signals: .cool).visit
+    // Told in the turn that would have brought the change to what the stage saved.
+    let told = Told<Bool>()
+    let choice = follow { [preferences] in
+      preferences.saveEnergy
+    } apply: {
+      told.record($0)
+    }
+    defer { choice.stop() }
+    preferences.saveEnergy = false
+    await told.until { told.last == false }
+    #expect(visit.front.facts().saving?.saveEnergy == true)
+  }
+
   @Test("a stage let go while it keeps the screen lit lets the screen sleep")
   func screenSleepsWithTheStage() async {
     let lit = Told<Bool>()
@@ -106,6 +122,7 @@ struct StageControllerLifetimeTests {
         signals: signals
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
   }

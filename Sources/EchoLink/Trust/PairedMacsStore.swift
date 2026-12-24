@@ -33,8 +33,8 @@ public actor PairedMacsStore {
   ///   - keeping: Where the list is kept.
   ///   - seal: Signs and checks the list.
   ///   - file: Where a copy is kept for older builds of Echo, which read only the file; nil for none.
-  ///   - lock: The lock every copy of Echo takes to change the list; none by default, for a list only a test reads.
-  public init(keeping: ListKeeping, seal: Seal, file: URL? = nil, lock: ListLock = ListLock(nil)) {
+  ///   - lock: The lock every copy of Echo takes to change the list.
+  public init(keeping: ListKeeping, seal: Seal, file: URL? = nil, lock: ListLock) {
     let copies = ListCopies(keeping: keeping, file: file.map(ListFile.init), seal: seal)
     self.copies = copies
     self.lock = lock
@@ -196,6 +196,16 @@ public actor PairedMacsStore {
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
   public func letHear(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
     try await change { $0.letHear(key, allows) }
+  }
+
+  /// The person here chose whether the Mac with this key may unlock this Mac from its lock screen; saves the list.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
+  public func letUnlock(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
+    try await change { $0.letUnlock(key, allows) }
   }
 
   /// This Mac no longer opens the Mac with this key as paired; saves the list.

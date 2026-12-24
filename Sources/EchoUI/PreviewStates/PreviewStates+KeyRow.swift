@@ -1,5 +1,24 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
+    static func phoneLayout(_ row: KeyRowState) -> KeyRowFit.Layout {
+      KeyRowFit.layout(
+        width: phoneWidth,
+        key: KeyRowLayout.key,
+        left: row.left,
+        middle: row.middle,
+        right: row.right,
+        shortcuts: row.shortcuts
+      )
+    }
+
+    /// A room for the row's cards with a fold 40 points wide down its middle: its width, the span the fold takes of it,
+    /// and how many keys the middle card holds.
+    static let rowFoldRoom: CGFloat = 800
+    static let rowFold: ClosedRange<CGFloat>? = 380...420
+    static let rowFoldKeys = 8
+
     /// The keys row as iOS shows it while the person controls the Mac: nothing latched, the person's keys in the
     /// middle.
     static var keyRow: KeyRowState {
@@ -19,16 +38,12 @@
 
     /// The shortcut keys swapped in and the list of every key open from All Keys at their end.
     static var keyRowAllKeys: KeyRowState {
-      var row = keyRowSwapped
-      row.allKeys = allKeys
-      return row
+      variant(keyRowSwapped) { $0.allKeys = allKeys }
     }
 
     /// ⌃ held for the next key, which a phone's middle scrolls out of view: it pins to the middle's edge.
     static var keyRowPinned: KeyRowState {
-      var row = keyRow(latches: [.control: .once], swapped: false)
-      row.middleStart = .option
-      return row
+      variant(keyRow(latches: [.control: .once], swapped: false)) { $0.middleStart = .option }
     }
 
     /// The person's own arrangement, with a shortcut of theirs in the middle and the arrows hidden.
@@ -36,9 +51,9 @@
       var row = keyRow
       let shortcut = KeyRowKey.shortcut("preview")
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
-      row.left = [.escape]
+      row.left = [.palette, .escape]
       row.middle = [.command, .shift, shortcut, .tab, .paste]
-      row.right = [.more] + actions + [.keyboard]
+      row.right = [.more, .keyboard]
       return row
     }
 
@@ -53,10 +68,13 @@
     }
 
     /// With a hardware keyboard attached: no on-screen keyboard, so no Keyboard key, and the arrows alone in a circle.
+    /// The rows the rails' previews draw: the person's keys, the shortcut keys, and with a hardware keyboard.
+    static var railRows: [KeyRowState] {
+      [keyRow, keyRowSwapped, keyRowHardware]
+    }
+
     static var keyRowHardware: KeyRowState {
-      var row = keyRow
-      row.right = [.more] + actions + [.arrows]
-      return row
+      variant(keyRow) { $0.right = [.more, .arrows] }
     }
 
     /// The row with Echo's keyboard up: the Keyboard key beside the arrows puts it away.
@@ -69,25 +87,14 @@
       return row
     }
 
-    /// The tip over the row the first time its Paste is used.
+    /// The tip the first time the row's Paste is used.
     static var keyRowPasteTip: KeyRowState {
-      var row = keyRow
-      row.tip = KeyRowTip(
-        words: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
-        open: "Open Settings"
-      )
-      return row
+      variant(keyRow) { $0.tip = pasteTip }
     }
 
-    /// The tip over the row when its Paste sent nothing, whose button pastes the Mac's own copy instead.
+    /// The tip when the row's Paste sent nothing.
     static var keyRowPasteMissed: KeyRowState {
-      var row = keyRow
-      row.tip = KeyRowTip(
-        words: "Its app marked the copy on this \(SampleDevice.current.name) private, so Echo doesn't send it.",
-        open: "Paste from Studio",
-        action: .pasteMacCopy
-      )
-      return row
+      variant(keyRow) { $0.tip = pasteMissedTip }
     }
 
     /// ⌃ and ⌘ held once, ⌥ and ⇧ locked, so each modifier's look can be measured against the other's.
@@ -121,9 +128,7 @@
 
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
     static var keyRowPaused: KeyRowState {
-      var row = keyRow
-      row.isEnabled = false
-      return row
+      variant(keyRow) { $0.isEnabled = false }
     }
 
     /// A key of the row as it comes, by its key.
@@ -138,7 +143,6 @@
       PreviewSample(name: "a hardware keyboard", state: keyRowHardware),
       PreviewSample(name: "⌃ pinned", state: keyRowPinned),
       PreviewSample(name: "paused", state: keyRowPaused),
-      PreviewSample(name: "watching, after a tap", state: keyRowWatchingTip),
     ]
 
     /// The row with every key, in the words iOS shows in English.
@@ -197,17 +201,12 @@
       ]
       return KeyRowState(
         caps: first + functions + more + favorites,
-        left: actions,
-        middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+        left: [.palette],
+        middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
         right: [.more, .arrows, .keyboard],
         shortcuts: favorites.map(\.key),
         swapped: swapped
       )
-    }
-
-    // Actions alone on the left, on the device whose row holds it.
-    private static var actions: [KeyRowKey] {
-      SampleDevice.current.actionsKey ? [.palette] : []
     }
 
     /// The favorites as they come, and All Keys after them, in the words iOS shows in English.
@@ -225,26 +224,26 @@
     /// The list of every key, as All Keys opens it.
     static var allKeys: AllKeysState {
       let row = keyRow
-      let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+      let mac: [KeyRowKey] = [
+        .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+      ]
       let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
       let functions = (1...12)
         .map(KeyRowKey.function)
-      let commands = [
-        command(.undo, "Undo", "⌘Z"),
-        command(.redo, "Redo", "⇧⌘Z"),
-        command(.cut, "Cut", "⌘X"),
-        command(.copy, "Copy", "⌘C"),
-        command(.paste, "Paste", "⌘V"),
-        command(.selectAll, "Select All", "⌘A"),
-        command(.find, "Find", "⌘F"),
-        command(.save, "Save", "⌘S"),
-        command(.screenshot, "Screenshot", "⇧⌘4"),
-      ]
+      let commands = allCommandItems.map { item in
+        KeyRowCap(
+          key: .macCommand(item.command),
+          face: .symbol(item.symbol),
+          name: item.name,
+          value: item.spoken,
+          keys: item.keys
+        )
+      }
       let favored = favorites.filter { $0.key != .allKeys }
       return AllKeysState(
         title: "All Keys",
         sections: [
-          AllKeysSection(title: "Favorites", keys: favored),
+          AllKeysSection(title: "Favorites", keys: favored, add: "Add"),
           AllKeysSection(title: "Commands", keys: commands),
           AllKeysSection(title: "Mac", keys: row.caps(mac)),
           AllKeysSection(title: "Moving", keys: row.caps(moving)),
@@ -253,8 +252,8 @@
         favorites: favored.map(\.key),
         addFavorite: "Add to Favorites",
         removeFavorite: "Remove from Favorites",
-        customize: "Customize Keys…",
-        done: "Done"
+        addHint: "Opens Customize Keys",
+        close: "Close"
       )
     }
 

@@ -1,5 +1,18 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
+    static func officeEditor(at place: EditPlace) -> MacEditorState {
+      editor(
+        .mac("Office"),
+        place: place,
+        name: "Desk",
+        own: "Office",
+        icon: .macMini,
+        note: "Only this \(SampleDevice.current.name) uses this name."
+      )
+    }
+
     static var mobileHome: MobileMainState {
       MobileMainState(
         home: home(homeMacs),
@@ -14,9 +27,9 @@
       )
     }
 
-    /// A Mac's page as iOS draws it, from the page the Mac's window draws: no badge on its corner and no pencil, its
-    /// line saying its state after its row's dot, a note only where there is something to do, and, for a paired Mac,
-    /// its facts and the links that rename and forget it.
+    /// A Mac's page as iOS draws it, from the page the Mac's window draws: no badge on its corner, no pencil and no
+    /// Look Again, its line saying its state after its row's dot, a note only where there is something to do, and, for
+    /// a paired Mac, its facts and the rows that rename and forget it.
     static func mobileMacPage(
       _ page: MacPageState,
       line: String,
@@ -26,34 +39,34 @@
     ) -> MobileMacPageState {
       var page = page
       (page.badge, page.edit, page.line, page.dot, page.note) = (nil, nil, line, dot, note)
-      (page.facts, page.forget) = (nil, nil)
-      let known = pairedMac(page.name, "\(page.id).example.ts.net", page.symbol)
+      (page.facts, page.forget, page.look) = (nil, nil, nil)
+      page.open = "Open \(page.name)"
       return MobileMacPageState(
         page: page,
-        facts: paired ? macFacts(known) : nil,
-        links: paired ? MacLinksState(rename: "Rename…", forget: "Forget", mac: known) : nil
+        facts: paired ? macFacts(page.name, at: "\(page.id).example.ts.net") : nil,
+        links: paired ? links(for: page.name) : nil
       )
     }
 
     /// A paired Mac's facts: opened today, its Tailscale name, and fingers pointing as Settings says.
-    static func macFacts(_ mac: RememberedMac) -> MacFactsState {
+    static func macFacts(_ name: String, at address: String) -> MacFactsState {
       MacFactsState(
-        id: mac.id,
+        id: name,
         lastOpened: "Last opened",
         opened: "Today at 15:39",
         address: "Address",
-        reachedAt: mac.detail,
+        reachedAt: address,
         pointing: MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 0)
       )
     }
 
-    /// Rename… and Forget for Office.
+    /// Rename and Forget This Mac for Office.
     static var macLinks: MacLinksState {
-      MacLinksState(
-        rename: "Rename…",
-        forget: "Forget",
-        mac: pairedMac("Office", "office.example.ts.net", "laptopcomputer")
-      )
+      links(for: "Office")
+    }
+
+    private static func links(for name: String) -> MacLinksState {
+      MacLinksState(rename: "Rename", forget: mobileForget(name, title: "Forget This Mac"))
     }
 
     /// Office's page: sharing, reached over Tailscale.
@@ -77,56 +90,57 @@
       var state = mobileOpening
       var page = addMacNone
       page.scan = addMacScanOffer
+      state.home = mobileHomeNone(looking: true).home
       state.selected = .add
-      state.home.looking = "Looking for your Macs…"
       state.stage = .add(page)
       return state
     }
 
     static var mobileUnpaired: MobileMainState {
-      var state = mobileHome
-      var page = mobileMacPage(
-        sharingPage,
-        line: "Sharing · on this network",
-        dot: .live,
-        note: "Opening it asks Office to allow this \(SampleDevice.current.name).",
-        paired: false
-      )
-      page.naming = nameFieldTyped
-      state.stage = .mac(page)
-      return state
+      mobileUnpaired("Sharing · on this network")
     }
 
-    /// The page of a Mac never paired that was found on Tailscale, which says Allow is clicked there.
     static var mobileUnpairedOnTailscale: MobileMainState {
-      var state = mobileHome
-      let device = SampleDevice.current.name
-      var page = mobileMacPage(
-        sharingPage,
-        line: "Sharing · Tailscale",
-        dot: .live,
-        note: "Opening it asks Office to allow this \(device). Click Allow on Office when you're there.",
-        paired: false
-      )
+      mobileUnpaired("Sharing · Tailscale")
+    }
+
+    /// The page of a Mac this device has not paired with, which asks the name the Mac will see it by.
+    static var mobileUnpairedPage: MobileMacPageState {
+      mobileUnpairedPage("Sharing · on this network")
+    }
+
+    private static func mobileUnpaired(_ line: String) -> MobileMainState {
+      variant(mobileHome) { $0.stage = .mac(mobileUnpairedPage(line)) }
+    }
+
+    private static func mobileUnpairedPage(_ line: String) -> MobileMacPageState {
+      let note = "It will ask someone there to allow this \(SampleDevice.current.name)."
+      var page = mobileMacPage(sharingPage, line: line, dot: .live, note: note, paired: false)
       page.naming = nameFieldTyped
-      state.stage = .mac(page)
-      return state
+      return page
     }
 
     static let awayNote = AwayNoteState(
-      text: """
-        Away from its network, Echo reaches Office only over Tailscale. Turn on Tailscale on Office, then open it \
-        once from its network, or add it by its Tailscale name.
-        """,
+      title: "Away from home?",
+      detail: "Needs Tailscale on both",
       addByName: "Add by Name"
     )
 
     static var mobileNoRouteAway: MobileMainState {
       var state = mobileHome
-      var page = mobileMacPage(cantReachPage, line: "Can't reach")
+      var page = mobileCantReachPage
       page.away = awayNote
       state.stage = .mac(page)
       return choosing("Office", saying: "Can't reach", in: state)
+    }
+
+    /// The page of a paired Mac out of reach with Local Network off for Echo.
+    static var mobileLocalNetworkOffPage: MobileMacPageState {
+      variant(mobileCantReachPage) { ($0.localNetwork, $0.away) = (localNetworkOff, awayNote) }
+    }
+
+    static var mobileLocalNetworkOff: MobileMainState {
+      choosing("Office", saying: "Can't reach", in: mobileMac(mobileLocalNetworkOffPage))
     }
 
     /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does:
@@ -134,6 +148,7 @@
     static func choosing(
       _ id: String,
       saying line: String,
+      dot: PanelMac.Dot? = nil,
       action: HomeRowAction = .page,
       in state: MobileMainState
     ) -> MobileMainState {
@@ -141,11 +156,18 @@
       state.selected = .mac(id)
       if let row = state.home.macs.firstIndex(where: { $0.id == id }) {
         let mac = state.home.macs[row]
-        state.home.macs[row] = homeMac(mac.id, mac.summary.name, mac.summary.symbol, line: line, action: action)
+        state.home.macs[row] = homeMac(
+          mac.id,
+          mac.summary.name,
+          mac.summary.symbol,
+          line: line,
+          dot: dot,
+          action: action
+        )
       }
       if let last = state.home.last, last.id == id {
         state.home.last = self.last(
-          homeMac(last.id, last.summary.name, last.summary.symbol, line: line, action: action)
+          homeMac(last.id, last.summary.name, last.summary.symbol, line: line, dot: dot, action: action)
         )
       }
       return state
@@ -156,7 +178,13 @@
     static func visiting(_ line: String, isDimmed: Bool = false, in state: MobileMainState) -> MobileMainState {
       var state = state
       state.selected = .mac("studio")
-      state.home = home(state.home, open: openNow(line, showsPicture: state.picture != nil, isDimmed: isDimmed))
+      let card = openNow(
+        line,
+        dot: state.bar?.dot ?? .live,
+        showsPicture: state.picture != nil,
+        isDimmed: isDimmed
+      )
+      state.home = home(state.home, open: card)
       return state
     }
 
@@ -170,25 +198,39 @@
     }
 
     static var mobileNotSharingPage: MobileMacPageState {
-      mobileMacPage(notSharingPage, line: "Not sharing", note: notSharingPage.note)
+      var shown = mobileMacPage(notSharingPage, line: "Sharing is off")
+      (shown.page.open, shown.page.canOpen) = ("Try Again", true)
+      shown.steps = [
+        AttributedString(localized: "On \("Work MacBook".inSentence), open **Echo's menu** in the menu bar."),
+        AttributedString(localized: "Turn on **\("Share this Mac".inSentence)**."),
+      ]
+      return shown
     }
 
     static var mobileOtherKeyPage: MobileMacPageState {
-      mobileMacPage(notPairedPage, line: "Not the Mac you paired", dot: .caution)
+      variant(mobileMacPage(notPairedPage, line: "May not be the Mac you paired", dot: .caution)) {
+        $0.otherKey = otherKeyNote
+      }
     }
+
+    static let otherKeyNote = OtherKeyNoteState(
+      title: "It answered with a different key",
+      detail: "That happens when Echo is installed again, or when another Mac has its address. "
+        + "Pair again only if you know Echo was installed again.",
+      pairAgain: "Pair Again…"
+    )
 
     /// The page of the Mac whose row says it was opened yesterday, so its facts say so too.
     static var mobileOfflinePage: MobileMacPageState {
-      var shown = mobileMacPage(offlinePage, line: "Offline", note: offlinePage.note)
+      var shown = mobileMacPage(offlinePage, line: "Offline. Wake it, or check Tailscale.")
+      (shown.page.open, shown.page.canOpen) = ("Try Again", true)
       shown.facts?.opened = "Yesterday"
       return shown
     }
 
     /// The page of the Mac open here, as it stands for the visit's first moments: its button shows the visit.
     static var mobileOpenHerePage: MobileMacPageState {
-      var shown = mobileMacPage(sharingPage, line: "Open here", dot: .open)
-      shown.page.open = "Show Office"
-      return shown
+      variant(mobileMacPage(sharingPage, line: "Open here", dot: .open)) { $0.page.open = "Show Office" }
     }
 
     /// Office's page before a look says how it is reached.
@@ -199,7 +241,11 @@
 
     /// Office's page while it is out of reach, with a route kept to it.
     static var mobileCantReach: MobileMainState {
-      choosing("Office", saying: "Can't reach", in: mobileMac(mobileMacPage(cantReachPage, line: "Can't reach")))
+      choosing("Office", saying: "Can't reach", in: mobileMac(mobileCantReachPage))
+    }
+
+    private static var mobileCantReachPage: MobileMacPageState {
+      variant(mobileMacPage(cantReachPage, line: "Can't reach it from here")) { $0.page.open = "Try Again" }
     }
 
     /// The page for adding a Mac, chosen, beside the Macs a look found.
@@ -212,6 +258,9 @@
         }
       }
       state.home.nearbyHeading = state.home.nearby.isEmpty ? nil : "Nearby"
+      state.home.empty = homeEmpty
+      state.home.add = homeScanCode
+      state.home.addLabelled = true
       state.selected = .add
       state.stage = .add(page)
       return state
@@ -219,14 +268,11 @@
 
     /// The page for adding a Mac once a look found only Macs already paired, which stay in the sidebar.
     static var mobileAddOnlyPaired: MobileMainState {
-      var state = mobileAdd(addMacOnlyPaired)
-      state.home = mobileHome.home
-      return state
+      variant(mobileAdd(addMacOnlyPaired)) { $0.home = mobileHome.home }
     }
 
     static var mobileCantStart: MobileMainState {
-      var state = mobileFirstLaunch
-      state.home.looking = nil
+      var state = mobileOpening
       state.stage = .message(
         ViewerMessage(
           title: "Echo can't start",
@@ -254,30 +300,25 @@
 
     /// Office's row with the editor of its name and icon open beside it, from the row's menu.
     static var mobileRowEditing: MobileMainState {
-      var state = mobileRenaming
-      state.home.editor = editor(
-        .mac("Office"),
-        place: .onRow,
-        name: "Desk",
-        own: "Office",
-        icon: .macMini,
-        note: "Only this \(SampleDevice.current.name) uses this name."
-      )
-      return state
+      variant(mobileRenaming) { $0.home.editor = officeEditor(at: .onRow) }
     }
 
-    /// Office's page with the editor of its name and icon open, from Rename… at its foot.
+    /// Office's page with the editor of its name and icon open, from Rename at its foot.
     static var mobilePageEditing: MobileMainState {
       var state = mobileRenaming
       if case .mac(var shown) = state.stage {
-        shown.page.editor = editor(
-          .mac("Office"),
-          place: .onPage,
-          name: "Desk",
-          own: "Office",
-          icon: .macMini,
-          note: "Only this \(SampleDevice.current.name) uses this name."
-        )
+        shown.page.editor = officeEditor(at: .onPage)
+        shown.page.editor?.target = .mac(shown.page.id)
+        state.stage = .mac(shown)
+      }
+      return state
+    }
+
+    /// Office's page after a Forget that failed, which says why under Forget This Mac.
+    static var mobileForgetFailed: MobileMainState {
+      var state = mobileHome
+      if case .mac(var shown) = state.stage {
+        shown.links?.failure = "Echo couldn't save the paired Mac. Check there's free space and try again."
         state.stage = .mac(shown)
       }
       return state

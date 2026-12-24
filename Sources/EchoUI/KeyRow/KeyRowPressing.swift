@@ -1,31 +1,38 @@
 import SwiftUI
 
 /// A key of the keys row pressed as a finger touches it, by way of the device's watch of every finger
-/// (``KeyRowPressFeed``): the key says where it stands while it shows and hears what a finger on it did, its points
-/// turned into the row's room. Where the device brings no feed the key hears nothing.
+/// (``KeyRowPressFeed``); with no feed, as on a Mac, it hears nothing. The row's two pages of keys stand in one place
+/// and the feed finds keys by where they stand, so a key is in it only while its page shows and it is enabled, and not
+/// while the keys settle in Take Control's place (``KeysSettle``).
 struct KeyRowPressing: ViewModifier {
   let feed: KeyRowPressFeed?
+  // The key it presses: a cell that changes key in place tells the feed again, so its changes reach the new key.
+  let cap: KeyRowCap
+  /// Whether a finger that slides off the key takes its press back.
+  let takesBack: Bool
   let tell: (KeyRowPressChange) -> Void
-  // The key, to the feed, while it shows.
+  @Environment(\.keysHome) private var home
+  @Environment(\.keysPageHidden) private var pageHidden
+  @Environment(\.keysSettle) private var settles
+  @Environment(\.isEnabled) private var isEnabled
   @State private var id = UUID()
-  // Where the key stands, in the window and in the row's room.
-  @State private var inWindow = CGRect.zero
-  @State private var inRow = CGRect.zero
+  @State private var place: KeyRowKeyPlace?
 
   func body(content: Content) -> some View {
     if let feed {
       content
-        .onGeometryChange(for: CGRect.self) { proxy in
-          proxy.frame(in: .global)
-        } action: { frame in
-          inWindow = frame
-          show(on: feed)
+        .onGeometryChange(for: KeyRowKeyPlace.self, of: KeyRowKeyPlace.init) { place in
+          self.place = place
+          update(on: feed)
         }
-        .onGeometryChange(for: CGRect.self) { proxy in
-          proxy.frame(in: KeyRowLayout.rowSpace)
-        } action: { frame in
-          inRow = frame
-          show(on: feed)
+        .onChange(of: touchable) {
+          update(on: feed)
+        }
+        .onChange(of: cap) {
+          update(on: feed)
+        }
+        .onChange(of: takesBack) {
+          update(on: feed)
         }
         .onDisappear { feed.hide(id) }
     } else {
@@ -33,17 +40,20 @@ struct KeyRowPressing: ViewModifier {
     }
   }
 
-  // The key where it stands now, its changes' points turned from the window's into the row's.
-  private func show(on feed: KeyRowPressFeed) {
-    let dx = inRow.minX - inWindow.minX
-    let dy = inRow.minY - inWindow.minY
-    let row = { (point: CGPoint) in CGPoint(x: point.x + dx, y: point.y + dy) }
-    feed.show(id, at: inWindow) { change in
+  private var touchable: Bool {
+    !pageHidden && !settles && isEnabled
+  }
+
+  private func update(on feed: KeyRowPressFeed) {
+    guard touchable, let place else {
+      feed.hide(id)
+      return
+    }
+    feed.show(id, in: home, at: place.inWindow, takesBack: takesBack) { change in
       switch change {
-      case .landed(let point): tell(.landed(row(point)))
-      case .moved(let point, let translation): tell(.moved(row(point), translation))
-      case .lifted: tell(.lifted)
-      case .taken: tell(.taken)
+      case .landed(let point): tell(.landed(place.row(point)))
+      case .moved(let point, let translation): tell(.moved(place.row(point), translation))
+      case .lifted, .taken: tell(change)
       }
     }
   }

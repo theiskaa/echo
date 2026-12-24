@@ -28,7 +28,7 @@ struct MobileControllerMacsTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(choices, kind: .iPad)
+    let preferences = MobilePreferences.introduced(choices, kind: .iPad)
     before(preferences)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
@@ -94,7 +94,7 @@ struct MobileControllerMacsTests {
     #expect(preferences.macLooks == kept.macLooks)
   }
 
-  @Test("Rename… from a Mac's row or its Settings page starts from its own name and the name and icon chosen for it")
+  @Test("Rename from a Mac's row or its page starts from its own name and the name and icon chosen for it")
   func renameStarts() async throws {
     let (controller, _) = try await window([studio]) {
       $0.macLooks.keep(MacLook(name: "Desk", icon: .iMac), for: studio.choiceID)
@@ -105,9 +105,13 @@ struct MobileControllerMacsTests {
     #expect(row.placeholder == "Studio")
     #expect(row.icon == .iMac)
     controller.send(.main(.editor(.cancel)))
-    controller.send(.openSettings)
-    controller.send(.editMac(studio.choiceID))
-    let page = try #require(controller.state.settings?.macs.editor)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(.edit(.mac("Studio.local"), .onPage)))
+    guard case .mac(let shown) = controller.state.stage else {
+      Issue.record("Studio's page didn't show")
+      return
+    }
+    let page = try #require(shown.page.editor)
     #expect(page.name == "Desk")
     #expect(page.placeholder == "Studio")
     #expect(page.icon == .iMac)

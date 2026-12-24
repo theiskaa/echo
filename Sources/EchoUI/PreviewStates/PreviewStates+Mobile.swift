@@ -24,11 +24,13 @@
         PreviewSample(name: "mac", state: mobileHome),
         PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
         PreviewSample(name: "mac-page-editing", state: mobilePageEditing),
+        PreviewSample(name: "mac-forget-failed", state: mobileForgetFailed),
         PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
         PreviewSample(name: "mac-unpaired-tailscale", state: mobileUnpairedOnTailscale),
         PreviewSample(name: "mac-looking", state: mobileLooking),
         PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
         PreviewSample(name: "mac-away", state: mobileNoRouteAway),
+        PreviewSample(name: "mac-local-network-off", state: mobileLocalNetworkOff),
         PreviewSample(name: "mac-not-sharing", state: mobileMac(mobileNotSharingPage, in: withWork(homeNotSharing))),
         PreviewSample(name: "mac-other-key", state: mobileMac(mobileOtherKeyPage, in: withWork(homeOtherKey))),
         PreviewSample(
@@ -43,6 +45,7 @@
         PreviewSample(name: "add-none", state: mobileAdd(addMacNone)),
         PreviewSample(name: "add-local-network-off", state: mobileAdd(addMacLocalNetworkOff)),
         PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
+        PreviewSample(name: "add-typed-wrong", state: mobileAdd(addMacTypedWrong)),
         PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
         PreviewSample(name: "add-scan", state: mobileAdd(addMacScan)),
         PreviewSample(name: "add-scan-denied", state: mobileAdd(addMacScanDenied)),
@@ -52,6 +55,8 @@
         PreviewSample(name: "scan-not-echo", state: mobileScanning(scanSheets[1].state)),
         PreviewSample(name: "scan-newer", state: mobileScanning(scanSheets[2].state)),
         PreviewSample(name: "scan-denied", state: mobileScanning(scanSheetDenied)),
+        PreviewSample(name: "scan-other-ways", state: mobileScanning(scanSheetOtherWays)),
+        PreviewSample(name: "scan-name", state: mobileScanning(scanSheetName)),
         PreviewSample(name: "scanned-connecting", state: mobileScanning(scanWaits[0].state)),
         PreviewSample(name: "scanned-allow", state: mobileScanning(scanWaits[1].state)),
         PreviewSample(name: "scan-connecting", state: mobileScannedConnecting),
@@ -60,9 +65,8 @@
         PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
         PreviewSample(name: connectFails, state: mobileConnecting(connecting)),
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
-        PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
+        PreviewSample(name: "waiting-for-allow", state: mobilePairing(mobileMatched)),
         PreviewSample(name: "watching", state: mobileWatching),
-        PreviewSample(name: "watching-row-tip", state: mobileWatchingRowTip),
         PreviewSample(name: "watching-reconnecting", state: mobileWatchingReconnecting),
         PreviewSample(name: "controlling", state: mobileControlling),
         PreviewSample(name: "lesson-move", state: mobileTrackpadLesson(0)),
@@ -92,10 +96,14 @@
         PreviewSample(name: "keys-paste-missed", state: mobileKeys(keyRowPasteMissed)),
         PreviewSample(name: "keys-strip", state: mobileKeysStrip(stripWaiting)),
         PreviewSample(name: "keys-strip-composing", state: mobileKeysStrip(stripComposing)),
+        PreviewSample(name: "keys-strip-paused", state: mobileKeysStrip(stripPaused)),
+        PreviewSample(name: "keys-strip-ahead", state: mobileKeysStrip(stripAhead)),
         PreviewSample(name: "keys-strip-line-break", state: mobileKeysStrip(stripLineBreak)),
         PreviewSample(name: "keys-strip-moved", state: mobileKeysStrip(stripMoved)),
         PreviewSample(name: "keys-strip-hidden", state: mobileKeysStrip(stripHidden)),
         PreviewSample(name: "keys-strip-attempts", state: mobileKeysStrip(stripAttempts)),
+        PreviewSample(name: "keys-strip-refused", state: mobileKeysStrip(stripRefused)),
+        PreviewSample(name: "keys-strip-attempt-edited", state: mobileKeysStrip(stripAttemptEdited)),
         PreviewSample(name: "keys-strip-attempts-swapped", state: mobileKeysStrip(stripAttempts, row: keyRowSwapped)),
         PreviewSample(name: "keys-strip-live", state: mobileKeysStrip(stripLive)),
         PreviewSample(name: "keys-strip-line", state: mobileKeysStrip(stripLine)),
@@ -106,13 +114,11 @@
         PreviewSample(name: "strip-line-longer-alone", state: mobileStripAlone(stripLineLonger)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
         PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
-        PreviewSample(name: "keys-paused", state: mobileKeysPaused),
         PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
         PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
         PreviewSample(name: "keys-never-keyboard", state: mobileNeverKeyboard),
         PreviewSample(name: "paste-missed-note", state: mobilePasteMissedNote),
         PreviewSample(name: "touch-hint", state: mobileTouchHint),
-        PreviewSample(name: "touch-note", state: mobileTouchNote),
         PreviewSample(name: "gesture-tip", state: mobileGestureTip),
         PreviewSample(name: "action-off", state: mobileActionOff),
         PreviewSample(name: "gestures", state: mobileWithGestures),
@@ -120,17 +126,21 @@
         PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
         PreviewSample(name: "watching-actual", state: mobileActualSize),
         PreviewSample(name: "watching-stats", state: mobileStats),
+        PreviewSample(name: "controlling-stats", state: mobileStatsControlled),
         PreviewSample(name: "watching-one-display", state: mobileOneDisplay),
-        PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
+        PreviewSample(name: "reconnecting", state: mobileKeysPaused),
         PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),
+        PreviewSample(name: "unlock", state: mobileMidVisit(lockedUnlock, "Locked", dot: .waiting)),
+        PreviewSample(name: "unlock-sending", state: mobileMidVisit(lockedUnlockSending, "Locked", dot: .waiting)),
+        PreviewSample(name: "unlock-still", state: mobileMidVisit(lockedUnlockStill, "Locked", dot: .waiting)),
         PreviewSample(
           name: "recording-off",
-          state: mobileMidVisit(screenRecordingOff, "Waiting for Studio", dot: .waiting)
+          state: mobileMidVisit(mobileRecordingOff, "Waiting", dot: .waiting)
         ),
-        PreviewSample(name: "reopening", state: mobileMidVisit(reopening, "Reconnecting", dot: .waiting)),
-        PreviewSample(name: "picture-stopped", state: mobileMidVisit(pictureStopped, "No picture")),
+        PreviewSample(name: "reopening", state: mobileMidVisit(mobileReopening, "Reconnecting", dot: .waiting)),
+        PreviewSample(name: "picture-stopped", state: mobileMidVisit(mobilePictureStopped, "No picture")),
         PreviewSample(name: "cant-decode", state: mobileMidVisit(mobileCantDecode, "No picture")),
-        PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
+        PreviewSample(name: "ended", state: mobileEnded(mobileStopped, "Ended")),
         PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
         PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
         PreviewSample(name: "not-allowed", state: mobileEnded(mobileNotAllowed, "Not allowed")),
@@ -143,13 +153,6 @@
         PreviewSample(name: "cant-start", state: mobileCantStart),
         PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
         PreviewSample(name: "settings-device", state: mobileWithSettings(mobileSettingsDeviceEditing)),
-        PreviewSample(name: "settings-macs", state: mobileWithSettings(mobileSettings(at: [.section(.macs)]))),
-        PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
-        PreviewSample(
-          name: "settings-mac",
-          state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("Office")]))
-        ),
-        PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
         PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
         PreviewSample(
           name: "settings-customize-keys",
@@ -165,7 +168,6 @@
           name: "settings-gestures",
           state: mobileWithSettings(mobileSettings(at: [.section(.touch), .gestures]))
         ),
-        PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
         PreviewSample(name: "saving-leaf", state: mobileSaving(savingMarks[0].state)),
         PreviewSample(name: "saving-warm", state: mobileSaving(savingMarks[1].state)),
         PreviewSample(name: "saving-hot", state: mobileSaving(savingMarks[2].state, note: savingHotNote)),
@@ -178,18 +180,16 @@
         PreviewSample(name: "saving-card-warm", state: mobileSaving(savingMarks[1].state, card: savingWarm)),
         PreviewSample(
           name: "saving-card-hot",
-          state: mobileSaving(savingMarks[2].state, note: savingHotNote, card: savingHot)
-        ),
-        PreviewSample(
-          name: "saving-card-warm-off",
-          state: mobileSaving(savingMarks[1].state, note: savingWarmNote, card: savingWarmOff)
+          state: mobileSaving(savingMarks[2].state, card: savingHot)
         ),
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
-        PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
-        PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
+        PreviewSample(name: "settings-save-energy-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
         + mobileDropWindows
         + mobilePalettes
+        + mobileIntroductions.map { page in
+          PreviewSample(name: page.name, state: mobileIntroducing(page.state))
+        }
     }
   }
 #endif

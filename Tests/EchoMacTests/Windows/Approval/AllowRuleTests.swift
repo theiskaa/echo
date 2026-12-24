@@ -46,6 +46,14 @@ struct AllowRuleTests {
     #expect(!AllowRule.counts(id: "599397", asking: "599397", choice: changed, confirmedFor: asked))
   }
 
+  @Test("a confirmed Allow lets nothing in once Unlock was chosen after the owner was asked")
+  func confirmedWithoutUnlock() {
+    let asked = PromptChoice()
+    var unlocking = asked
+    unlocking.unlock = true
+    #expect(!AllowRule.counts(id: "599397", asking: "599397", choice: unlocking, confirmedFor: asked))
+  }
+
   @Test("a request that went in its last second unanswered ran out; one answered here or withdrawn earlier didn't")
   func ranOut() {
     #expect(AllowRule.ranOut(upFor: .seconds(59), answered: false))

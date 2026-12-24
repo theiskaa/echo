@@ -68,12 +68,10 @@ extension VisitState {
   ///
   /// - Parameters:
   ///   - facts: This device's name and the person's choices, as they are now.
-  ///   - canDownload: Whether a newer Echo can be got here.
   ///   - carried: Reads what the visit's links have carried, only where the stats card shows it.
   /// - Returns: The facts, the visit's data among them only where the device saves, as a Mac shows none of it.
   func chromeFacts(
     _ facts: VisitFacts,
-    canDownload: Bool,
     carried: @escaping () -> DataCount
   ) -> ChromeFacts {
     let isNew = opened?.key == nil
@@ -93,11 +91,11 @@ extension VisitState {
       code: opened?.scanned == true ? ScannedCode(isNew: isNew, isGood: opened?.invite != nil) : nil,
       keys: facts.shortcut.shown,
       keysCapped: facts.shortcut.capped,
-      canDownload: canDownload,
       saving: facts.saving,
       carried: facts.saving == nil ? nil : carried
     )
     made.between = zoom.between
+    made.unlockTry = unlockTry
     return made
   }
 
@@ -117,7 +115,8 @@ extension VisitState {
         chrome: chrome,
         letIn: isLetIn,
         ended: isEnded,
-        unanswered: phase == .ended(.cantReach(afterDrop: false)),
+        unanswered: phase.isUnanswered,
+        pairing: phase.isPairing,
         onStage: onStage,
         pulse: pulse,
         switches: switches,

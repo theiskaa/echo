@@ -1,18 +1,9 @@
 import CoreGraphics
 import EchoFront
+import EchoUI
 import EchoWire
 
 extension StagePane {
-  /// The zoom to type starts at `zoom`, the device's, and `keep` keeps a new one the person pinches to while typing.
-  ///
-  /// - Parameters:
-  ///   - zoom: The zoom to type, in screen points for each of the Mac's points.
-  ///   - keep: Keeps a new one.
-  func typeAt(_ zoom: CGFloat, keep: @escaping (CGFloat) -> Void) {
-    typingZoom = TypingZoom(zoom: zoom)
-    keepTypingZoom = keep
-  }
-
   /// The person moved the view by hand, zooming to a zoom or panning: the caret isn't followed until they type, and
   /// the zoom to type takes it in (``TypingZoom/personMoved(to:fit:typing:)``).
   ///
@@ -25,7 +16,7 @@ extension StagePane {
     let kept = typingZoom.zoom
     typingZoom.personMoved(to: value, fit: fit, typing: keyboardUp, caret: caretHeight)
     if typingZoom.zoom != kept {
-      keepTypingZoom(typingZoom.zoom)
+      events.keepTypingZoom(typingZoom.zoom)
     }
   }
 
@@ -48,12 +39,12 @@ extension StagePane {
   }
 
   /// Follows the input for the zoom to type and the caret: Echo's keyboard coming or going over the picture while
-  /// controlling, and each key typed.
+  /// controlling, and what goes to the Mac.
   func followTyping() {
     let follower = StageFollower(
       controlChanged: { [weak self] _ in self?.keyboardChanged() },
       keysChanged: { [weak self] in self?.keyboardChanged() },
-      typed: { [weak self] in self?.keyTyped() }
+      sent: { [weak self] message, held in self?.sent(message, held: held) }
     )
     input.follow(for: self, follower)
   }
@@ -72,15 +63,15 @@ extension StagePane {
 
   /// The caret the view keeps in sight now: the last the Mac told, else, for an app that tells none, the field-sized
   /// box about the last click once typing started soon after it (``ClickAim``), while zoomed and the person types
-  /// without their hand pausing it (``CaretFollow``); nil otherwise, as for a caret off its field's window, typing
-  /// long after a click, or with Zoom to Type off.
+  /// without their hand pausing it (``CaretFollow``); nil otherwise, as for a caret off its field's window, one the app
+  /// moves by itself, typing long after a click, or with Zoom to Type off.
   var followedCaret: CGRect? {
-    guard zoomsToType, let caret = aimedCaret, zoom != .fit,
-      caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp)
-    else {
-      return nil
-    }
-    return caret
+    caretFollow.follows(at: input.elapsed()) ? zoomedCaret : nil
+  }
+
+  // What a zoomed view would keep in sight; nil at Fit, with Zoom to Type off, or with nothing to aim at.
+  private var zoomedCaret: CGRect? {
+    zoomsToType && zoom != .fit ? aimedCaret : nil
   }
 
   /// How tall the caret the Mac told is, in its points, which the zoom to type reads the text's size by; nil where the
@@ -100,8 +91,18 @@ extension StagePane {
     TypingZoom.roomComing(keyboardUp: keyboardUp, keyboard: room?.keyboard ?? .zero, floating: floating != nil)
   }
 
-  /// The caret followed is looked at again, as the room it shows in changed or a zoom to type came to rest: the view
-  /// moves the least that keeps it in sight, and nothing where it shows already.
+  /// The room the picture shows in changed, or Echo's keyboard floats elsewhere over it: with the keyboard up the caret
+  /// is kept in sight, however long ago the person typed, unless they moved the view or the app moves it by itself.
+  func roomChangedAtCaret() {
+    if keyboardUp, caretFollow.allows(at: input.elapsed()), let caret = zoomedCaret {
+      stage.followCaret(caret)
+    } else {
+      lookAgainAtCaret()
+    }
+  }
+
+  /// The caret followed is looked at again, as the Mac told it or a zoom to type came to rest: the view moves the least
+  /// that keeps it in sight, and nothing where it shows already.
   func lookAgainAtCaret() {
     if let caret = followedCaret {
       stage.followCaret(caret)
@@ -115,7 +116,17 @@ extension StagePane {
   func keyboard(moves duration: Double) {
     if duration > 0 {
       keyboardTime = duration
+      keyboardRests = elapsed() + .seconds(duration)
     }
+  }
+
+  /// How much longer Echo's keyboard, and the pad that rides it, take to come to rest, in seconds; a whole rise while
+  /// the keyboard is still to tell its room.
+  var keyboardSettles: Double {
+    guard !keyboardRoomComing else {
+      return TypingZoom.roomWait + (keyboardTime ?? Motion.zoomSettle)
+    }
+    return max(.zero, (keyboardRests - elapsed()) / .seconds(1))
   }
 
   /// Echo's keyboard floats over the window there, or no longer does: a caret followed is looked at again, so a
@@ -128,7 +139,7 @@ extension StagePane {
     }
     floating = frame
     if frame != nil {
-      lookAgainAtCaret()
+      roomChangedAtCaret()
     }
   }
 
@@ -151,9 +162,9 @@ extension StagePane {
   }
 
   // Echo's keyboard came over the picture while controlling, and the zoom to type begins unless Zoom to Type is off,
-  // or went by the person.
+  // or went by the person. A pause control comes back from leaves both, as the keyboard stays up over it.
   private func keyboardChanged() {
-    guard input.typing, input.controlling else {
+    guard input.typing, input.controlling || input.controlReturns else {
       keyboardWent(byPerson: true)
       return
     }
@@ -161,12 +172,14 @@ extension StagePane {
       return
     }
     keyboardUp = true
+    caretFollow.keyboardCame(at: input.elapsed())
     input.clickAim.typed(at: input.elapsed())
     guard zoomsToType, let fit else {
       return
     }
     let click = input.clickAim.place ?? place
-    let anchor = TypingZoom.anchor(caret: caret, click: click, pointer: input.pointerPoint(in: Self.unit))
+    let steady = caretFollow.strays(at: input.elapsed()) ? nil : caret
+    let anchor = TypingZoom.anchor(caret: steady, click: click, pointer: input.pointerPoint(in: Self.unit))
     if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit, caret: caretHeight) {
       zoomTyping(target, about: anchor, middle: anchor)
     }
@@ -180,10 +193,13 @@ extension StagePane {
     answered(stage.zoom(target, anchor, .typing), target, middle: middle)
   }
 
-  // A key or text went to the Mac: the caret is followed again, and where the Mac names none, the place clicked just
-  // before is kept in sight, as no caret heard moves the view there.
-  private func keyTyped() {
-    caretFollow.typed(at: input.elapsed())
+  // Something went to the Mac, which the caret's rule hears of. As the person typed, where the Mac names no caret, the
+  // place clicked just before is kept in sight, as no caret heard moves the view there.
+  private func sent(_ message: InputMessage, held: Modifiers) {
+    caretFollow.sent(message, held: held, at: input.elapsed())
+    guard CaretFollow.isTyping(message, held: held) else {
+      return
+    }
     input.clickAim.typed(at: input.elapsed())
     if caret == nil {
       lookAgainAtCaret()

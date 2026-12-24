@@ -33,12 +33,8 @@ final class PicturePane: NSView {
   var resizes = false
   /// The wait for the zoom hint to go.
   var hintTimer: Task<Void, Never>?
-  /// The zoom kept for one of the shown Mac's displays, by its number; nil for none.
-  var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
-  /// Keeps the zoom for one of the shown Mac's displays, by its number, or forgets it at Fit.
-  var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
-  /// Opens the command palette, as ⌃⌘K does while input goes to the other Mac, by the tap or the picture.
-  var openPalette: () -> Void = {}
+  /// This Mac's name, as other Macs see it, for the words over a picture covered from a viewer.
+  var thisMac: () -> String = { "" }
   /// What the pane's waits are timed on.
   let clock: any Clock<Duration>
   /// Whether the person asked for less motion, so the picture moves at once.
@@ -57,8 +53,14 @@ final class PicturePane: NSView {
   var scale: ViewerScale {
     zooms.zoom.scale
   }
-  // What was drawn last, so an update that changes nothing draws nothing.
-  private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
+  /// Whether macOS draws the window itself now: in the Dock while it is minimised, and on its way there and back.
+  var isDrawnByMacOS = false {
+    didSet {
+      coverFromViewer()
+    }
+  }
+  /// What was drawn last, so an update that changes nothing draws nothing.
+  private(set) var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
   /// How far the stats stand lower than their own place, clear of the map.
   private(set) var statsDrop: CGFloat = .zero
   // The control note, which holds a moment and fades: the pane then draws again without it.
@@ -83,14 +85,6 @@ final class PicturePane: NSView {
   var choosingAbout: CGPoint?
   /// Time on the pane's clock, which typing is timed by.
   let elapsed: () -> Duration
-  /// Tells the visit whether the other Mac's focus is wanted, set once a visit runs here.
-  var focusWanted: (Bool) -> Void = { _ in }
-  /// Whether input that lands at a place goes to the other Mac now: false while another display is on its way, whose
-  /// caret may still be of the one before; set once a visit runs here.
-  var placesInput: () -> Bool = { true }
-  /// Whether the other Mac started the picture of the display asked for, drawn or not, so the focus it tells from now
-  /// is of that display; set once a visit runs here.
-  var startedAsked: () -> Bool = { true }
   /// The newest focus heard while another display was on its way, once the other Mac started it: heard as its first
   /// picture draws.
   var heldFocus: Focus?
@@ -166,8 +160,8 @@ final class PicturePane: NSView {
   ///   - reduceMotion: Whether the person asked for less motion; the system's setting unless a test says otherwise.
   ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on,
   ///     unless a test says otherwise.
-  ///   - heldFlags: The modifier flags held on this Mac now: ``PaneInput/heldHere()`` in the app, a test's own in a
-  ///     test.
+  ///   - heldFlags: The modifier flags held on this Mac now, by its own keyboard or by anything that posts keys here
+  ///     too: ``PaneInput/heldHere(by:)`` in the app, a test's own in a test.
   init(
     preferences: Preferences,
     leftOut: HiddenWindows,
@@ -177,7 +171,7 @@ final class PicturePane: NSView {
     clock: any Clock<Duration> = ContinuousClock(),
     reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
     catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() },
-    heldFlags: @escaping () -> NSEvent.ModifierFlags
+    heldFlags: @escaping (CGEventSourceStateID) -> NSEvent.ModifierFlags
   ) {
     self.leftOut = LeftOutWindow(leftOut)
     self.events = events
@@ -239,11 +233,10 @@ final class PicturePane: NSView {
     picture.isZooming = { [weak self] in
       self?.zooms.phase.isIdle == false
     }
-    picture.onPalette = { [weak self] in
-      self?.openPalette()
-    }
-    input.palette = { [weak self] in
-      self?.openPalette()
+    picture.onPalette = events.openPalette
+    input.palette = events.openPalette
+    input.person.moved = { [weak self] in
+      self?.coverFromViewer()
     }
     followTyping()
     followZoom()
@@ -290,9 +283,9 @@ final class PicturePane: NSView {
 
   /// The visit here ended: input stops, the pane hides, and only once the screen shows it hidden is the window back in
   /// the picture this Mac shares (``LeftOutWindow``). The stills, the picture kept for them and every wait for a
-  /// picture go with it, as do the map and the hint. Its last picture stays in the layer, hidden: the next visit's
-  /// picture shows only once it has drawn its own (``ViewerPresenter``). The layer's contents are never set here, as a
-  /// Metal layer whose contents were set by hand shows no drawable presented to it after.
+  /// picture go with it, as do the map, the hint and the speaker. Its last picture stays in the layer, hidden: the next
+  /// visit's picture shows only once it has drawn its own (``ViewerPresenter``). The layer's contents are never set
+  /// here, as a Metal layer whose contents were set by hand shows no drawable presented to it after.
   func end() {
     input.end()
     picture.pointerShape = .arrow
@@ -303,6 +296,7 @@ final class PicturePane: NSView {
     hintTimer = nil
     hint.hide()
     map.hide()
+    speaker.startOver()
     if typingDisplayChanged() {
       zooms.zoom = .fit
       zooms.laidOut = nil
@@ -351,6 +345,20 @@ final class PicturePane: NSView {
     if let chrome {
       input.route(chrome, covered: covered)
     }
+  }
+
+  // Covers the picture from a viewer controlling this Mac, or shows it again, as the rule has it (``ThirdMacRule``):
+  // off the screen before this returns, so whatever macOS draws of the window next is without it.
+  private func coverFromViewer() {
+    let covered = !input.person.rule.mayShow(drawnBySystem: isDrawnByMacOS)
+    guard covered || placing.isCovered else {
+      return
+    }
+    placing.isCovered = covered
+    if let chrome {
+      apply(chrome)
+    }
+    CATransaction.flush()
   }
 
   /// Whether the stage takes the screen, where the picture stands on black with square corners, at Fit and at 100%.
@@ -483,13 +491,12 @@ final class PicturePane: NSView {
   ///
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
-    let chord = MacCommandKeys.chord(command)
-    input.send(letter: chord.letter, code: KeyCode.tab, modifiers: chord.modifiers)
+    input.send(MacCommandKeys.chord(command))
   }
 
   /// Opens the other Mac's Spotlight, as ⌘Space does there, from the menu named for it, while control reaches it.
   func spotlight() {
-    input.send(letter: nil, code: KeyCode.space, modifiers: .command)
+    input.send(MacCommandKeys.spotlight)
   }
 
   /// The shared Mac offered what its drag carries, as the press left the picture: a drag of it begins here, if the
@@ -543,6 +550,11 @@ final class PicturePane: NSView {
     tellFocus()
     comeBackToFit()
     fenceMayHaveOpened()
+    var chrome = chrome
+    // Said to whoever finds the picture gone, not to the person who sent the window into the Dock.
+    if placing.isCovered, !input.person.rule.hasPerson, chrome.hasPicture {
+      chrome.note = GuardNoteWords.hidden(thisMac())
+    }
     if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner, drawn.drop == statsDrop {
       return
     }

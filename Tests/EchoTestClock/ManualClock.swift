@@ -6,7 +6,11 @@ import Testing
 public final class ManualClock: Clock, Sendable {
   /// A moment on the clock.
   public struct Instant: InstantProtocol {
-    let offset: Duration
+    package let offset: Duration
+
+    package init(offset: Duration) {
+      self.offset = offset
+    }
 
     /// The moment `duration` later.
     public func advanced(by duration: Duration) -> Instant {

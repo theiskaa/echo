@@ -52,6 +52,21 @@ package enum InputRoute {
     chrome.mode == .controlling && chrome.hasPicture && chrome.reconnecting == nil && chrome.message == nil
   }
 
+  /// Whether every key is the other Mac's: while Control is chosen and its picture is in front with nothing of Echo's
+  /// over it, a paused one too, over which a key goes nowhere. Only the control shortcut and ⌃⌘K are Echo's then; at
+  /// any other moment its own keys are.
+  ///
+  /// - Parameters:
+  ///   - chrome: What the window shows of the visit; nil while there is none.
+  ///   - covered: Whether something covers the picture.
+  /// - Returns: Whether they are.
+  package static func keysAreTheirs(_ chrome: ViewerChromeState?, covered: Bool) -> Bool {
+    guard let chrome, !covered else {
+      return false
+    }
+    return chrome.chosen == .controlling && chrome.hasPicture && chrome.message == nil
+  }
+
   /// Which keys are caught first: the control shortcut while the window is in front with a Mac that can be controlled,
   /// watching or controlling, and every key while controlling when the person lets Echo take macOS's shortcuts too.
   /// The shortcut is caught too while a paused picture would bring control back, so it can be given back, and while

@@ -11,15 +11,19 @@ public struct EchoMark: View {
 
   let active: Bool
   let swap: Double
+  let showsDisc: Bool
 
   /// Creates the mark.
   ///
   /// - Parameters:
   ///   - active: Whether another Mac is watching this one, which fills the ring in.
   ///   - swap: How far the disc and the ring have traded places: 0 at rest, 1 swapped.
-  public init(active: Bool, swap: Double = 0) {
+  ///   - showsDisc: Whether the disc is drawn; without it the ring keeps its gap, as while the splash's disc is on its
+  ///     way there.
+  public init(active: Bool, swap: Double = 0, showsDisc: Bool = true) {
     self.active = active
     self.swap = swap
+    self.showsDisc = showsDisc
   }
 
   /// The mark, scaled to fill its frame.
@@ -45,7 +49,9 @@ public struct EchoMark: View {
         layer.blendMode = .clear
         layer.fill(Self.circle(centres.front, EchoLayout.gap), with: .foreground)
       }
-      context.fill(Self.circle(centres.front, EchoLayout.disc), with: .foreground)
+      if showsDisc {
+        context.fill(Self.circle(centres.front, EchoLayout.disc), with: .foreground)
+      }
     }
   }
 

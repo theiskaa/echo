@@ -1,4 +1,4 @@
-/// What the person does in Setup or Settings.
+/// What the person does in Settings, and in its rows where the introduction shows them.
 public enum SettingsEvent: Equatable, Sendable {
   /// Turns Settings to a section.
   case choose(SettingsSection)
@@ -16,7 +16,7 @@ public enum SettingsEvent: Equatable, Sendable {
   case newMacsControl(Bool)
   /// Opens the guide to allow a permission, by its row's id.
   case allow(String)
-  /// Reopens Echo, so it sees a permission turned on.
+  /// Reopens Echo, so it sees a permission turned on, or can share again.
   case reopen
   /// Turns Open at Login on or off.
   case openAtLogin(Bool)
@@ -26,7 +26,9 @@ public enum SettingsEvent: Equatable, Sendable {
   case forgetOpened(String)
   /// Whether a remembered Mac may hear this one, by its row's id.
   case letHear(String, Bool)
-  /// A switch on the Picture page turned on or off.
+  /// Whether a remembered Mac may unlock this one from its lock screen, by its row's id.
+  case letUnlock(String, Bool)
+  /// A switch of how a Mac's picture shows turned on or off.
   case picture(PictureEvent)
   /// Turns checking for updates by itself on or off.
   case checksForUpdates(Bool)
@@ -50,10 +52,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case showPairCode
   /// Closes that sheet, which ends its codes.
   case closePairCode
-  /// Allows the device that scanned the code.
-  case allowScan
-  /// Doesn't allow it.
-  case denyScan
+  /// Something the person does with that sheet's question whether to allow the device that scanned the code.
+  case answerScan(ApprovalEvent)
   /// Opens the editor of this Mac's name and icon.
   case editThisMac
   /// Something the person does in that editor.

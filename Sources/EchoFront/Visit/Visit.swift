@@ -18,6 +18,9 @@ package final class Visit {
   private static let letGoGoes = Duration.milliseconds(100)
   /// How long a passing note in the viewer holds, such as that the Mac's clipboard can't be read.
   package nonisolated static let passingNote = Duration.seconds(6)
+  /// How long a password typed at the other Mac's lock screen is given to unlock it before the box says it is still
+  /// locked. Not measured: macOS takes about a second to check a password and longer to show the desktop after.
+  package nonisolated static let unlockWaits = Duration.seconds(8)
   /// How long connecting waits before it shows, so a quick connect never flashes it.
   nonisolated static let connectingDelay = Duration.milliseconds(300)
 
@@ -36,7 +39,7 @@ package final class Visit {
   /// What VoiceOver reads of the files card now (``CardAnnouncing``); a front end reads each as it comes.
   package internal(set) var announcement: CardAnnouncement?
   /// Whether the screen should stay lit for the picture: only under ``AwakeRule/screen(quietAfter:)``, while the
-  /// picture can be seen and frames keep coming.
+  /// picture can be seen, nothing is over it and frames keep coming.
   package internal(set) var screenAwake = false
 
   /// What the front end gives every visit: this device, the person's choices, and where the picture shows.
@@ -83,9 +86,11 @@ package final class Visit {
   @ObservationIgnored var pictureAsked: Task<Void, Never>?
   /// What says the visit's waits have lasted, and takes a passing note away: each cancelled by the next of its kind,
   /// and all as the visit lets go of the Mac.
-  @ObservationIgnored var connectingLasts: Task<Void, Never>?
-  @ObservationIgnored var notePasses: Task<Void, Never>?
+  @ObservationIgnored let connectingLasts: Hold
+  @ObservationIgnored let notePasses: Hold
   @ObservationIgnored var waitLasts: Task<Void, Never>?
+  /// The wait for the other Mac to unlock after its password was typed here.
+  @ObservationIgnored let unlockWait: Hold
   @ObservationIgnored let question = CodeQuestion()
   @ObservationIgnored var renderer: PictureRenderer?
   /// The visit's files: dropped, pasted and how each transfer goes.
@@ -99,7 +104,7 @@ package final class Visit {
   /// couldn't read what was copied, so a bring the person asked for can tell whether it was answered since a moment.
   @ObservationIgnored package internal(set) var copiesHeard = 0
   /// What says nothing new was copied on the Mac, once its answer to a bring the person asked for could no longer come.
-  @ObservationIgnored var bringWaits: Task<Void, Never>?
+  @ObservationIgnored let bringWaits: Hold
   /// The line saying the Mac is asked for what was copied there, while a bring waits for its answer.
   @ObservationIgnored var bringNote: String?
   /// ``copiesHeard`` as the palette of the bring waiting opened.
@@ -113,6 +118,10 @@ package final class Visit {
   package init(front: VisitFront, clock: any Clock<Duration> = ContinuousClock()) {
     self.front = front
     self.clock = clock
+    connectingLasts = Hold(on: clock)
+    notePasses = Hold(on: clock)
+    unlockWait = Hold(on: clock)
+    bringWaits = Hold(on: clock)
     // The visit reads the person's choices afresh each time it draws, so a name or shortcut chosen meanwhile is drawn,
     // and keys routed by it, at once. Once the visit is gone it reads nothing, and the following ends.
     follow { [weak self] in
@@ -167,16 +176,21 @@ package final class Visit {
     renderer = front.surface.renderer()
     beginPicture()
     redraw()
-    // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
-    connectingLasts = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Self.connectingDelay)) != nil, let self else {
-        return
-      }
-      self.state.connectingLasted()
-      self.redraw()
+    // Connecting shows only after 300 ms, so a quick connect never flashes it; stopped with the visit.
+    connectingLasts.start(for: Self.connectingDelay) { [weak self] in
+      self?.state.connectingLasted()
+      self?.redraw()
     }
     count(first)
     start()
+  }
+
+  /// Connecting shows now, however soon the Mac answers: for a front end that slides the visit's page in as it opens,
+  /// where whatever the page showed before would slide in first.
+  package func showConnecting() {
+    connectingLasts.stop()
+    state.connectingLasted()
+    redraw()
   }
 
   /// Pauses the visit as this device leaves it for a while. The let go goes first, and the session lasts a moment
@@ -221,6 +235,10 @@ package final class Visit {
   /// Ends the visit, and the main window shows the Mac's page again. The let go goes first, and the session lasts a
   /// moment longer, so a copy made there still arrives.
   package func disconnect() {
+    if state.isSilent {
+      // While it still says which Mac nobody answers at, as nothing of the visit stays after.
+      front.changed()
+    }
     guard let leaving = state.leave() else {
       return
     }
@@ -266,9 +284,11 @@ package final class Visit {
     question.answer(false)
     let drained = drain(files, sessions: sessions, left: leaving.left)
     sessions = nil
-    connectingLasts?.cancel()
-    notePasses?.cancel()
+    connectingLasts.stop()
+    notePasses.stop()
     waitLasts?.cancel()
+    unlockWait.stop()
+    state.unlockTry = .ready
     bringEnds()
     files?.end()
     files = nil
@@ -298,6 +318,8 @@ package final class Visit {
   func end(_ ending: ViewerEnding) {
     files?.close()
     bringEnds()
+    unlockWait.stop()
+    state.unlockTry = .ready
     endPicture()
     state.end(ending)
     visiting = state.visiting

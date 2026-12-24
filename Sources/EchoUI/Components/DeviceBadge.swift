@@ -18,7 +18,7 @@ struct DeviceBadge: View {
   ///   - badge: What happened, or nil for no badge.
   ///   - figure: The sizes it is drawn at.
   ///   - ground: What it stands on, which the badge's ring is drawn in.
-  ///   - faded: Whether a Mac on a tile is drawn faded, as a row's for a Mac out of reach.
+  ///   - faded: Whether the Mac is drawn faded, as a row's for a Mac out of reach; its badge never is.
   init(device: String, badge: ViewerBadge?, figure: DeviceFigure, ground: Color, faded: Bool = false) {
     self.device = device
     self.badge = badge
@@ -65,6 +65,7 @@ struct DeviceBadge: View {
         .scaledToFit()
         .fontWeight(.thin)
         .foregroundStyle(.secondary)
+        .opacity(faded ? MainLayout.dimmed : 1)
         .frame(width: figure.device.width, height: figure.device.height)
     }
   }
@@ -76,19 +77,19 @@ struct DeviceBadge: View {
 }
 
 #if DEBUG
-  #Preview("Ended, waiting and ready") {
+  @MainActor private func badgeSamples(on ground: Color) -> some View {
     HStack(spacing: Spacing.xxxl) {
       DeviceBadge(
         device: "macstudio",
         badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
         figure: .message,
-        ground: Colors.card
+        ground: ground
       )
       DeviceBadge(
         device: "laptopcomputer",
         badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
         figure: .message,
-        ground: Colors.card
+        ground: ground
       )
       DeviceBadge(
         device: "laptopcomputer",
@@ -98,32 +99,15 @@ struct DeviceBadge: View {
       )
     }
     .padding(Spacing.xxxl)
-    .background(Colors.card)
+    .background(ground)
+  }
+
+  #Preview("Ended, waiting and ready") {
+    badgeSamples(on: Colors.card)
   }
 
   #Preview("Ended, waiting and ready, dark") {
-    HStack(spacing: Spacing.xxxl) {
-      DeviceBadge(
-        device: "macstudio",
-        badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
-        figure: .message,
-        ground: Colors.cardOnStage
-      )
-      DeviceBadge(
-        device: "laptopcomputer",
-        badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
-        figure: .message,
-        ground: Colors.cardOnStage
-      )
-      DeviceBadge(
-        device: "laptopcomputer",
-        badge: ViewerBadge(symbol: "checkmark", tone: .ready),
-        figure: .page,
-        ground: Colors.card
-      )
-    }
-    .padding(Spacing.xxxl)
-    .background(Colors.cardOnStage)
-    .preferredColorScheme(.dark)
+    badgeSamples(on: Colors.cardOnStage)
+      .preferredColorScheme(.dark)
   }
 #endif

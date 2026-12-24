@@ -2,6 +2,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoLink
 import EchoTestSupport
+import EchoUI
 import Testing
 
 @testable import EchoHost
@@ -10,6 +11,12 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct PairCodeControllerTests {
+  private func showingCode() async throws -> (PairCodeBench, PairCodeSession?) {
+    let bench = try PairCodeBench()
+    await bench.show()
+    return (bench, await bench.code())
+  }
+
   @Test("no code is asked for or drawn before the picture this Mac shares has left the sheet's window out")
   func nothingBeforeLeftOut() async throws {
     let bench = try PairCodeBench()
@@ -100,11 +107,24 @@ struct PairCodeControllerTests {
     #expect(bench.invites == PairCodeRule.most)
   }
 
+  @Test("sharing turned on with the sheet's own button starts a sheet that couldn't show a code over, and opens none")
+  func startsOver() async throws {
+    let bench = try PairCodeBench()
+    bench.controller.startOver()
+    #expect(bench.controller.session == nil)
+    bench.hasInvite = false
+    await bench.show()
+    await bench.drawn { $0?.trouble == .nowhere }
+    bench.sharing.isOn = false
+    bench.hasInvite = true
+    bench.sharing.isOn = true
+    bench.controller.startOver()
+    #expect(await bench.code()?.trouble == nil)
+  }
+
   @Test("a sheet that is no longer the one left out draws no new code")
   func anotherSheet() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     await bench.pauses.asked(for: PairCodeRule.every)
     bench.attached = PairCodeBench.sheet + 1
     bench.pauses.end(PairCodeRule.every)
@@ -136,9 +156,7 @@ struct PairCodeControllerTests {
 
   @Test("a code showing as this Mac fills goes at once, and the sheet says why")
   func fullTakesCodeDown() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.sharing.isFull = true
     let failed = await bench.drawn { $0?.trouble != nil }
     #expect(failed?.trouble == .full)
@@ -147,9 +165,7 @@ struct PairCodeControllerTests {
 
   @Test("closing ends every invite and the code at once, and the window is back in the picture once the sheet ended")
   func close() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     #expect(bench.endings == 1)
     #expect(bench.controller.session?.isShown == false)
@@ -163,9 +179,7 @@ struct PairCodeControllerTests {
 
   @Test("a sheet whose end macOS never told is back in the picture two seconds after it closed")
   func endNeverTold() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     await bench.pauses.asked(for: PairCodeController.goneWithin)
     #expect(bench.hidden.numbers == [UInt32(PairCodeBench.sheet)])
@@ -176,9 +190,7 @@ struct PairCodeControllerTests {
 
   @Test("asked for while the last sheet still goes away, the sheet comes up only once that one has gone")
   func askedWhileGoing() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     bench.controller.show()
     #expect(bench.controller.session?.isShown == false)
@@ -192,11 +204,27 @@ struct PairCodeControllerTests {
     #expect(bench.hidden.numbers == [UInt32(PairCodeBench.sheet + 1)])
   }
 
+  @Test("asked for again while a sheet whose end macOS never told goes away, a Mac that filled meanwhile says so")
+  func fullWhileGoing() async throws {
+    let (bench, _) = try await showingCode()
+    bench.controller.close()
+    await bench.pauses.asked(for: PairCodeController.goneWithin)
+    bench.controller.show()
+    bench.hasInvite = false
+    bench.sharing.isFull = true
+    // The last sheet has gone, and only the time given to it says so.
+    bench.attached = nil
+    bench.pauses.end(PairCodeController.goneWithin)
+    await bench.pauses.asked(for: PairCodeController.lookEvery)
+    bench.attached = PairCodeBench.sheet + 1
+    bench.pauses.end(PairCodeController.lookEvery)
+    let failed = await bench.drawn { $0?.trouble != nil }
+    #expect(failed?.trouble == .full)
+  }
+
   @Test("the person leaving this Mac closes the sheet and ends every invite")
   func away() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.sharing.isAway = true
     let closed = await bench.drawn { $0?.isShown == false }
     #expect(closed?.code == nil)
@@ -205,9 +233,7 @@ struct PairCodeControllerTests {
 
   @Test("sharing switched off takes the code away, and a new one shows once it is on again")
   func sharingOff() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    let first = await bench.code()
+    let (bench, first) = try await showingCode()
     bench.sharing.isOn = false
     await bench.drawn { $0?.code == nil }
     #expect(bench.pauses.holding(PairCodeRule.every) == 0)
@@ -218,9 +244,7 @@ struct PairCodeControllerTests {
 
   @Test("echo closing for an update takes the code away, and an update that failed shows a new one as echo opens")
   func closedForUpdate() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    let first = await bench.code()
+    let (bench, first) = try await showingCode()
     bench.sharing.isClosed = true
     await bench.drawn { $0?.code == nil }
     #expect(bench.pauses.holding(PairCodeRule.every) == 0)
@@ -236,18 +260,28 @@ struct PairCodeControllerTests {
     #expect(!sharing.isClosed())
     echo.shutForUpdate(true)
     #expect(sharing.isClosed())
-    #expect(!sharing.takesCodes)
+  }
+
+  @Test("the app's sheet waits with a code until sharing listens, as while the last Stop still holds")
+  func liveListens() async {
+    await EchoController.withSharing { echo, _, _ in
+      let sharing = PairCodeSharing.live(echo, presence: Presence(from: .at(locked: false, onConsole: true)))
+      #expect(echo.sharing)
+      #expect(!sharing.takesCodes)
+      var listening = HostState()
+      listening.isListening = true
+      await echo.heard(listening)
+      #expect(sharing.takesCodes)
+    }
   }
 
   @Test("a device that scanned takes the code away while it waits, is said aloud, and its countdown draws each second")
   func scanned() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    let first = await bench.code()
+    let (bench, first) = try await showingCode()
     bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     let asking = await bench.drawn { $0?.asking != nil }
     #expect(asking?.code == nil)
-    #expect(bench.announced == [PairCodeWords.allow("Maya’s iPhone")])
+    #expect(bench.announced == [ApprovalWords.title("Maya’s iPhone")])
     await bench.pauses.asked(for: PairCodeController.tick)
     bench.pauses.end(PairCodeController.tick)
     await bench.countedDown()
@@ -260,9 +294,7 @@ struct PairCodeControllerTests {
 
   @Test("each second a device waits only the countdown is drawn again, until the device goes or the sheet closes")
   func countdownOnly() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     await bench.drawn { $0?.asking != nil }
     let changes = bench.changes
@@ -284,17 +316,43 @@ struct PairCodeControllerTests {
     #expect(bench.countdowns == 3)
   }
 
+  @Test("a switch in the question changes its own choice for the device asking, and nothing while none asks")
+  func choices() throws {
+    let bench = try PairCodeBench()
+    bench.controller.answer(.letHear(true))
+    #expect(bench.chosen.isEmpty)
+    bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .iPhone)
+    bench.controller.answer(.letHear(true))
+    bench.controller.answer(.letUnlock(true))
+    bench.controller.answer(.letHear(false))
+    #expect(bench.chosen == [.letHear(true), .letUnlock(true), .letHear(false)])
+  }
+
   @Test("Settings closing takes the sheet with it, and one asked for meanwhile doesn't come back")
   func windowClosed() async throws {
-    let bench = try PairCodeBench()
-    await bench.show()
-    await bench.code()
+    let (bench, _) = try await showingCode()
     bench.controller.close()
     bench.controller.show()
     bench.controller.windowClosed()
     bench.sheetEnded()
     #expect(bench.controller.session == nil)
     #expect(bench.hidden.numbers.isEmpty)
+  }
+
+  @Test("of two windows' sheets only one is up: each closes the other as it comes up")
+  func takesTurns() async throws {
+    let settings = try PairCodeBench()
+    let introduction = try PairCodeBench()
+    introduction.controller.takesTurns(with: settings.controller)
+    await settings.show()
+    await settings.code()
+    introduction.controller.ask()
+    #expect(settings.controller.session?.isShown == false)
+    #expect(introduction.controller.session?.isShown == true)
+    settings.sheetEnded()
+    settings.controller.ask()
+    #expect(introduction.controller.session?.isShown != true)
+    #expect(settings.controller.session?.isShown == true)
   }
 
   @Test("closed while it looks for the sheet's window, the sheet stops looking, and nothing is left out or drawn")
@@ -363,5 +421,41 @@ struct PairCodeControllerTests {
     bench.sheetEnded()
     #expect(bench.hidden.numbers.isEmpty)
     #expect(bench.controller.session == nil)
+  }
+
+  @Test("a code still being made as this Mac fills is not shown once it comes, and the sheet says why")
+  func fullWhileMaking() async throws {
+    let bench = try PairCodeBench()
+    bench.asInviteComes = { bench.sharing.isFull = true }
+    await bench.show()
+    await bench.drawn { $0?.trouble == .full }
+    // Not cancelled, its making would wait for good, as nothing here ends the half minute its code shows for.
+    try #require(bench.controller.showing?.isCancelled == true)
+    await bench.controller.showing?.value
+    #expect(bench.controller.session?.code == nil)
+    #expect(bench.controller.session?.trouble == .full)
+  }
+
+  @Test("a code made while another sheet took the place of the one left out is not drawn in it")
+  func anotherSheetWhileMaking() async throws {
+    let bench = try PairCodeBench()
+    bench.whileMakingCode = { bench.attached = PairCodeBench.sheet + 1 }
+    await bench.show()
+    let next = await bench.drawn { $0?.code != nil || $0?.trouble != nil }
+    #expect(next?.code == nil)
+    #expect(next?.trouble == .inPicture)
+  }
+
+  @Test("the code showing stays until the next one is made and takes its place, so the sheet never goes empty between")
+  func staysWhileMaking() async throws {
+    let (bench, first) = try await showingCode()
+    var meanwhile: QRModules?
+    bench.whileMakingCode = { meanwhile = bench.controller.session?.code }
+    await bench.pauses.asked(for: PairCodeRule.every)
+    bench.pauses.end(PairCodeRule.every)
+    let next = await bench.drawn { _ in true }
+    #expect(meanwhile == first?.code)
+    #expect(next?.shown == 2)
+    #expect(next?.code != nil)
   }
 }

@@ -111,8 +111,7 @@ struct IconTile: View {
           }
         }
       }
-      .padding(Spacing.l)
-      .background(Colors.groundRecessed)
+      .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

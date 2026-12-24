@@ -10,12 +10,6 @@ import Testing
 /// A receiver that says nothing holds a sender no longer than the quiet limit.
 @Suite(.timeLimit(.minutes(1)))
 struct FileQuietTests {
-  private static func offer(_ walk: FileWalk) throws -> FileOffer {
-    try #require(
-      FileOffer(purpose: .dropped, items: UInt32(walk.items.count), bytes: walk.bytes, name: walk.roots.first ?? "")
-    )
-  }
-
   // Pieces as large as they come, with no wait between them, and the quiet limit waited out on `clock`.
   private static func pace(on clock: ManualClock) -> FileSending.Pace {
     FileSending.Pace(
@@ -25,6 +19,34 @@ struct FileQuietTests {
       now: { .zero },
       quiet: { try await clock.sleep(for: $0) }
     )
+  }
+
+  private static func file(_ data: Data = Data("a".utf8)) -> (FileSource, FileWalk) {
+    let source = FileTree(["/d": .folder, "/d/a": .file(data, runs: false)]).source
+    return (source, FileWalk([URL(filePath: "/d/a")], source: source))
+  }
+
+  private static func start(
+    _ opening: FileSending.Opening,
+    _ walk: FileWalk,
+    on viewer: SideStream<FileMessage>,
+    from source: FileSource,
+    clock: ManualClock
+  ) -> (Task<Void, Never>, Recorder<FileEnd>) {
+    let ended = Recorder<FileEnd>()
+    // Unstructured: the test advances the clock while the send runs and awaits it before closing both ends.
+    let sending = Task {
+      let end = await walk.send(opening, on: viewer, from: source, pace: pace(on: clock), lingering: {})
+      ended.record(end)
+    }
+    return (sending, ended)
+  }
+
+  private static func waitForQuiet(on clock: ManualClock, ended: Recorder<FileEnd>) async {
+    await pass(QuietWatch.looks, on: clock)
+    #expect(ended.last == nil)
+    await pass(QuietWatch.looks / 2, on: clock) { ended.last != nil }
+    await eventually { ended.last != nil }
   }
 
   // One look of the watch on the receiver.
@@ -40,20 +62,16 @@ struct FileQuietTests {
 
   @Test("an offer the receiver never answers still waits a moment before the quiet limit, and is dropped exactly at it")
   func offerNeverAnswered() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
-    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let (source, walk) = Self.file()
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let clock = ManualClock()
-    async let sent = FileSending.send(
-      walk,
-      as: offer,
+    async let sent = walk.send(
+      .offer(offer),
       on: viewer,
-      source: source.source,
+      from: source,
       pace: Self.pace(on: clock),
-      cancelling: { _ in },
-      lingering: {},
-      progress: { _ in }
+      lingering: {}
     )
     guard case .offer = try await host.next() else {
       Issue.record("no offer came")
@@ -70,117 +88,69 @@ struct FileQuietTests {
 
   @Test("a resume waits as long as the receiver waits for one under way, and a large transfer's read, then is dropped")
   func largeResumeWaitsToBeRead() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
-    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
+    let (source, walk) = Self.file()
     let large = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 120_000_000_000, name: "a"))
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let clock = ManualClock()
-    let ended = Mutex<FileEnd?>(nil)
-    let resuming = Task {
-      let end = await FileSending.resume(
-        walk,
-        as: FileResume(offer: large),
-        on: viewer,
-        source: source.source,
-        pace: Self.pace(on: clock),
-        cancelling: { _ in },
-        lingering: {},
-        progress: { _ in }
-      )
-      ended.withLock { $0 = end }
-    }
+    let (resuming, ended) = Self.start(.resume(FileResume(offer: large)), walk, on: viewer, from: source, clock: clock)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: ComeBack.tries + FileSending.quietLimit)
     await eventually { clock.sleeping == 1 }
-    #expect(ended.withLock { $0 } == nil)
+    #expect(ended.last == nil)
     clock.advance(by: FileSending.quietLimit(for: large.bytes) - FileSending.quietLimit)
     await resuming.value
-    #expect(ended.withLock { $0 } == .dropped)
+    #expect(ended.last == .dropped)
     await host.end()
     await viewer.end()
   }
 
   @Test("a receiver that gives no credit back for the quiet limit cuts the transfer, to be taken up again")
   func creditNeverComes() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(.noise(300_000), runs: false)])
-    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let (source, walk) = Self.file(.noise(300_000))
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let clock = ManualClock()
-    let ended = Mutex<FileEnd?>(nil)
-    let sending = Task {
-      let end = await FileSending.send(
-        walk,
-        as: offer,
-        on: viewer,
-        source: source.source,
-        pace: Self.pace(on: clock),
-        cancelling: { _ in },
-        lingering: {},
-        progress: { _ in }
-      )
-      ended.withLock { $0 = end }
-    }
+    let (sending, ended) = Self.start(.offer(offer), walk, on: viewer, from: source, clock: clock)
     _ = try await host.next()
     try await host.send(.accept)
     var read = 0
+    // A stream that ends before it gave them all fails the test at once.
     while read < FileCredit.window - FileData.longest {
-      guard case .data(let data) = try await host.next() else {
+      guard case .data(let data) = try #require(await host.next()) else {
         continue
       }
       read += SideCredit.cost(of: .data(data))
     }
     // Silent for the whole limit is not yet quiet; a few looks after, it is, never a second limit later.
-    await Self.pass(QuietWatch.looks, on: clock)
-    #expect(ended.withLock { $0 } == nil)
-    await Self.pass(QuietWatch.looks / 2, on: clock) { ended.withLock { $0 } != nil }
-    await eventually { ended.withLock { $0 } != nil }
+    await Self.waitForQuiet(on: clock, ended: ended)
     await sending.value
-    #expect(ended.withLock { $0 } == .cut)
+    #expect(ended.last == .cut)
     await host.end()
     await viewer.end()
   }
 
   @Test("a receiver that never says what became of a transfer sent whole leaves it unanswered once its time passes")
   func lastWordNeverComes() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
-    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let (source, walk) = Self.file()
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let clock = ManualClock()
-    let ended = Mutex<FileEnd?>(nil)
-    let sending = Task {
-      let end = await FileSending.send(
-        walk,
-        as: offer,
-        on: viewer,
-        source: source.source,
-        pace: Self.pace(on: clock),
-        cancelling: { _ in },
-        lingering: {},
-        progress: { _ in }
-      )
-      ended.withLock { $0 = end }
-    }
+    let (sending, ended) = Self.start(.offer(offer), walk, on: viewer, from: source, clock: clock)
     _ = try await host.next()
     try await host.send(.accept)
     while let message = try await host.next(), message != .done {}
     // The limit and the time to place the file's byte are not yet quiet; a few looks after, it is.
-    await Self.pass(QuietWatch.looks, on: clock)
-    #expect(ended.withLock { $0 } == nil)
-    await Self.pass(QuietWatch.looks / 2, on: clock) { ended.withLock { $0 } != nil }
-    await eventually { ended.withLock { $0 } != nil }
+    await Self.waitForQuiet(on: clock, ended: ended)
     await sending.value
-    #expect(ended.withLock { $0 } == .unanswered)
+    #expect(ended.last == .unanswered)
     await host.end()
     await viewer.end()
   }
 
   @Test("a receiver's last word read while the sender gives up on it, the quiet limit past, still says how it ended")
   func lastWordWhileGivingUp() async throws {
-    let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
-    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let offer = try Self.offer(walk)
+    let (source, walk) = Self.file()
+    let offer = try walk.dropOffer()
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let clock = ManualClock()
     let lingering = Recorder<Void>()
@@ -188,7 +158,7 @@ struct FileQuietTests {
       walk,
       as: offer,
       on: viewer,
-      source: source.source,
+      source: source,
       pace: Self.pace(on: clock),
       cancelling: { _ in },
       lingering: {

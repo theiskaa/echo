@@ -19,8 +19,9 @@ extension StageInput {
       if ArrowSlide.atRim(translation), let arrow = beat.lit {
         haptics.feel(.joystickRim(arrow))
       }
-    case .activate, .middleStart, .laidOut, .nudged, .openSystemSettings, .pasteMacCopy, .moved, .commandsLaidOut,
-      .command, .showCommands, .closeCommands, .closeAllKeys, .favorite, .watchingPress, .takeControl:
+    case .activate, .middleStart, .laidOut, .nudged, .closeTip, .openSystemSettings, .pasteMacCopy, .moved,
+      .commandsLaidOut,
+      .command, .showCommands, .closeCommands, .closeAllKeys, .favorite, .touchedDimmed:
       break
     }
   }

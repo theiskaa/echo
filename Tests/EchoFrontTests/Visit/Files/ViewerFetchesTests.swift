@@ -100,12 +100,14 @@ struct ViewerFetchesTests {
     #expect(card.cancel == ViewerWords.cancelTransfer)
   }
 
-  @Test("files offered to an iPhone or iPad wait for Bring with their size, as on a Mac, with Not Now to put them away")
+  @Test("files offered to an iPhone or iPad are said to be copied, with their size read out too, Bring and Not Now")
   func filesBroughtHere() throws {
     for here in [Here.iPhone, .iPad] {
       let card = Self.card(try Self.report(.asking), here: here)
-      #expect(card.line == ViewerWords.bringHere("a.mov", items: 1), "\(here)")
-      #expect(card.detail == ViewerWords.offeredSize(Self.size, on: "work"))
+      let size = ViewerWords.offeredSize(Self.size, on: "work")
+      #expect(card.line == ViewerWords.copied("a.mov", items: 1), "\(here)")
+      #expect(card.detail == size)
+      #expect(card.announcement == "\(card.line). \(size)")
       #expect(card.action == ViewerWords.bring)
       #expect(card.cancel == ViewerWords.notNow)
     }
@@ -117,10 +119,10 @@ struct ViewerFetchesTests {
     #expect(card.line == ViewerWords.bringHere("Picture.png", items: 1))
   }
 
-  @Test("a picture waiting for Bring on an iPhone asks to bring what the Mac copied, with Bring")
+  @Test("a picture waiting for Bring on an iPhone is said to be copied, not named, with Bring")
   func pictureStillBrought() throws {
     let card = Self.card(try Self.report(.asking, picture: true), here: .iPhone)
-    #expect(card.line == ViewerWords.bringWhatCopied("work"))
+    #expect(card.line == ViewerWords.pictureCopied)
     #expect(card.action == ViewerWords.bring)
   }
 
@@ -146,28 +148,20 @@ struct ViewerFetchesTests {
     #expect(needsAccessibility.line == ViewerWords.needsAccessibility("work"))
   }
 
-  @Test("the one card shows whichever of a transfer and a fetch began last")
-  func oneCard() throws {
+  static func controlled(here: Here) -> ViewerChromeState {
     var watching = Watching(name: "work")
     watching.display = DisplayInfo(id: 1, name: "", pixelWidth: 1, pixelHeight: 1, pointWidth: 1, pointHeight: 1)
     watching.pictureShown = true
-    let chrome = ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: .mac),
-        phase: .connected(watching),
-        mode: .controlling,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
+    return ChromeFacts.window(
+      .connected(watching),
+      macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: here),
+      mode: .controlling
     )
+  }
+
+  @Test("the one card shows whichever of a transfer and a fetch began last")
+  func oneCard() throws {
+    let chrome = Self.controlled(here: .mac)
     let transfer = TransferReport(name: "b.txt", count: 1, stage: .reading)
     let fetch = try Self.report(.asking)
     func shown(fetchFirst: Bool) -> String? {

@@ -14,6 +14,30 @@
     /// (``FingerGestures``): the stage only tells it what its gestures see and carries out its steps. In Trackpad mode
     /// one finger's stroke is no gesture's: its own samples decide it (``OneFinger``).
     func addFingers() {
+      gestures.know(picturePan: scroller.panGestureRecognizer)
+      gestures.edge = { [weak self] in self?.edgePoint($0) }
+      gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
+      gestures.landed = { [weak self] in self?.fingerLanded($0) }
+      gestures.fingersCut = { [weak self] in self?.cutPad() }
+      gestures.renewed = { [weak self] in self?.guardSwipeBack() }
+      let watch = FingerWatch(target: nil, action: nil)
+      watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
+      watch.sampled = { [weak self] in self?.padSampled($0, $1) }
+      watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
+      watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
+      watch.paired = { [weak self] middle, spread, time in
+        self?.fingersPaired(middle: middle, spread: spread, at: time)
+      }
+      watch.lifted = { [weak self, weak watch] time in
+        self?.fingers.gestures.lifted(at: time)
+        if watch?.isEmpty == true {
+          self?.gestures.fingersLifted()
+          self?.allLifted()
+        }
+      }
+      watch.placed = { [weak self] in self?.light($0) }
+      gestures.watch(watch, on: self)
+      fingerWatch = watch
       let made: [(StageGesture, Selector)] = [
         (.tap, #selector(fingersTapped(_:))),
         (.doubleTap, #selector(doubleTapped(_:))),
@@ -28,32 +52,20 @@
         (.threeFingerSwipe, #selector(threeFingersSwiped(_:))),
       ]
       for (kind, action) in made {
-        gestures.fingers(kind, on: self, target: self, action: action)
+        gestures.fingers(kind, on: self, action: action)
       }
-      gestures.know(picturePan: scroller.panGestureRecognizer)
-      gestures.edge = { [weak self] in self?.edgePoint($0) }
-      gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
-      gestures.landed = { [weak self] in self?.fingerLanded($0) }
-      gestures.fingersCut = { [weak self] in self?.cutPad() }
-      let watch = FingerWatch(target: nil, action: nil)
-      watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
-      watch.sampled = { [weak self] in self?.padSampled($0, $1) }
-      watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
-      watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
-      watch.paired = { [weak self] middle, spread, time in
-        let scrolls = GestureOrder.twoFingersScroll(self?.pane?.input.touchMode ?? .touch)
-        self?.fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
+    }
+
+    // Two fingers alone are down: their samples decide whether they scroll or pinch, which a debug build measures.
+    private func fingersPaired(middle: CGPoint, spread: CGFloat, at time: Duration) {
+      let input = pane?.input
+      let scrolls = GestureOrder.twoFingersScroll(input?.touchMode ?? .touch)
+      let undecided = fingers.gestures.twoPinch == nil
+      fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
+      input?.measure { $0.paired(apart: spread) }
+      if undecided, let pinches = fingers.gestures.twoPinch {
+        input?.decided(pinches ? .pinch : .scroll, at: time)
       }
-      watch.lifted = { [weak self, weak watch] time in
-        self?.fingers.gestures.lifted(at: time)
-        if watch?.isEmpty == true {
-          self?.gestures.fingersLifted()
-          self?.allLifted()
-        }
-      }
-      watch.placed = { [weak self] in self?.light($0) }
-      gestures.watch(watch, on: self)
-      fingerWatch = watch
     }
 
     /// The fingers' places are followed only while the room is a trackpad whose pad shows, as its lights show them;
@@ -123,9 +135,9 @@
       )
     }
 
-    // The places on the pad as the person has them, on the stage.
+    // The places on the pad as the person has them, on the stage, over a strip of typed text at its foot.
     func padPlaces(_ pad: CGRect) -> PadPlaces {
-      PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
+      PadPlaces(pad: pane?.room?.overStrip(pad) ?? pad, leftHanded: pane?.events.padPlaces().leftHanded == true)
     }
 
     // A finger on the picture over a pad in an upright roomy room puts Trackpad mode's pointer under it, felt once a
@@ -279,6 +291,8 @@
           followFinger(at)
         case .drop:
           endHold()
+        case .letGo:
+          holdMark.fade()
         }
       }
     }
@@ -347,7 +361,7 @@
       let controlling = pane?.input.controlling == true
       let givesBack = fingers.gestures.givesBackPinch(controlling: controlling)
       let ends = [.ended, .cancelled, .failed].contains(pinch.state)
-      if fingers.gestures.pinches(controlling: controlling) || ends && !givesBack {
+      if fingers.gestures.pinchFollows(controlling: controlling, ends: ends) {
         zoom(pinch, about: pinch.location(in: self), since: fingers.gestures.pinchSince)
       } else if givesBack {
         giveBackZoom()
@@ -508,13 +522,14 @@
     }
 
     // Each finger on the pad shows a soft press and a short trail as it moves, the press in the accent while a hold
-    // drags; off the pad, over the picture or where no pad shows, none.
+    // drags; off the pad, over the picture, on the map's buttons or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
       guard let input = pane?.input, input.padIsLive, let pad else {
         marks.pad.light([:], on: nil, dragging: false)
         return
       }
-      marks.pad.light(fingers.filter { pad.contains($0.value) }, on: pad, dragging: self.fingers.held != nil)
+      let onPad = fingers.filter { pad.contains($0.value) && !mapButtons.reaches($0.value) }
+      marks.pad.light(onPad, on: pad, dragging: self.fingers.held != nil)
     }
 
     // The pad as the room under the picture draws it, on the stage: under the picture at Fit, and where a zoom past
@@ -530,15 +545,20 @@
       if let pane, let zoomed = pane.zoomed, let split = pane.padSplit(at: zoomed) {
         return split.pad
       }
-      let deck = DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+      let deck = DeckRule.frame(
+        in: bounds.size,
+        picture: picture,
+        cover: pane?.room?.cover,
+        halves: pane?.room?.halves
+      )
       guard pane?.input.roomIsTrackpad == true, PicturePad.holds(room: bounds.size, deck: deck) else {
         return deck
       }
       return scroller.frame.intersection(bounds)
     }
 
-    // Whether the picture stands beside the rail, where it is Trackpad mode's pad.
-    private var besideRail: Bool {
+    // Whether the picture stands beside the rail, where it is Trackpad mode's pad and the page's bar is hidden.
+    var besideRail: Bool {
       pane?.room?.rail != nil
     }
 
@@ -643,7 +663,7 @@
         time: time,
         display: display,
         room: pad?.width ?? bounds.width,
-        tracking: pane?.trackingSpeed() ?? .standard
+        tracking: pane?.events.trackingSpeed() ?? .standard
       )
     }
 

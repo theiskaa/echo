@@ -28,6 +28,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var control: String
   /// "Stats", the stats button's name.
   public var stats: String
+  /// "Show Stats", or "Hide Stats" while they show, among a menu's items on the Mac.
+  public var statsItem = ""
   /// "Fit".
   public var fit: String
   /// "100%".
@@ -59,6 +61,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var fullScreenSymbol: String
   /// The other Mac's displays by name, when it has more than one.
   public var displays: [String]
+  /// "Display", which names the list of them in the menu the controls fold into.
+  public var displayMenu = ""
   /// The shown display's name, when there is a choice.
   public var shownDisplayName: String?
   /// Which of `displays` shows, by place, as two displays may share a name.
@@ -80,13 +84,18 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var reconnectingDetail: String?
   /// A note at the bottom of the picture, such as why Control is greyed out.
   public var note: String?
+  /// Whether ``note`` says the device is warm or hot, which the card its mark opens says too.
+  public var noteSaysHeat = false
   /// The control note, shown as control begins.
   public var controlNote: ControlNote
   /// The stats card's rows; none while the card is hidden.
   public var statsLines: [StatsLine]
+  /// The same stats for the pad under an iOS picture; nil on a Mac, and while they are hidden.
+  public var padStats: PadStatsState?
   /// Files going to the other Mac, or just gone; nil for none.
   public var transfer: CornerCardState?
-  /// What the card's action sends: Bring for files waiting, Share… for files saved here.
+  /// What the card's action sends: Bring for files waiting, Share… for files saved here, Send Again
+  /// for files that failed.
   public var transferAction = ViewerEvent.bringFiles
   /// Whether files dragged over the picture would go there if let go: the picture's edge lights.
   public var dropping = false

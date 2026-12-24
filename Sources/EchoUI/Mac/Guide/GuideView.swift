@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The permission guide: a card beside System Settings with which permission and what to do, Echo's icon to drag
-/// into the list, a checklist with the step to do now lit, the rarer fix, and where it stands. Nothing on it is
-/// primary: the next step is in System Settings. The app hands in the icon, which it makes draggable.
+/// The permission guide: a card beside System Settings with which permission to turn on and what it is for, a checklist
+/// with the step to do now lit and Echo's icon in the step that drags it, what to do when Echo is listed already, and
+/// where it stands. No button on it is primary: the next step is in System Settings. The app hands in the icon, which
+/// it makes draggable.
 public struct GuideView<DragIcon: View>: View {
   let state: GuideState
   let icon: DragIcon
@@ -24,42 +25,34 @@ public struct GuideView<DragIcon: View>: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: Spacing.m) {
       VStack(alignment: .leading, spacing: Spacing.xs) {
-        Text(state.label)
-          .font(Typography.section)
-          .foregroundStyle(.secondary)
-        if let title = state.title {
-          Text(title)
-            .font(Typography.stateTitle)
-            .accessibilityAddTraits(.isHeader)
-        }
-        if let line = state.line {
-          Text(line)
-            .font(Typography.small)
+        if let label = state.label {
+          Text(label)
+            .font(Typography.section)
             .foregroundStyle(.secondary)
         }
+        Text(state.title)
+          .font(Typography.stateTitle)
+          .accessibilityAddTraits(.isHeader)
+        Text(state.line)
+          .font(Typography.small)
+          .foregroundStyle(.secondary)
       }
       .fixedSize(horizontal: false, vertical: true)
-      if let caption = state.wellCaption {
-        DragWell(icon: icon, caption: caption)
-      }
-      if let move = state.moveFirst {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-          Text(move.text)
-            .font(Typography.body)
-            .fixedSize(horizontal: false, vertical: true)
-          Button(move.action) { send(.showInFinder) }
-            .buttonStyle(.capsule)
-        }
+      if let show = state.showInFinder {
+        Button(show) { send(.showInFinder) }
+          .buttonStyle(.capsule)
       } else {
         VStack(spacing: Spacing.xxs) {
-          ForEach(state.steps) { GuideStepRow(step: $0) }
+          ForEach(state.steps) { GuideStepRow(step: $0, icon: icon) }
         }
       }
-      if let hint = state.hint {
-        Text(hint)
-          .font(Typography.caption)
-          .foregroundStyle(.tertiary)
-          .fixedSize(horizontal: false, vertical: true)
+      if let listed = state.listed {
+        Divider()
+        Button(listed) { send(.alreadyListed) }
+          .buttonStyle(.plain)
+          .font(Typography.small)
+          .foregroundStyle(Colors.acting)
+          .disabled(!state.isWaiting)
       }
       HStack(spacing: Spacing.s) {
         status
@@ -75,8 +68,8 @@ public struct GuideView<DragIcon: View>: View {
     .padding(Spacing.l)
     .frame(width: GuideLayout.width)
     .glassCard(radius: Radius.panel)
-    // A step ticking, a permission moving on and the status changing come in one soft step; under Reduce Motion it
-    // is the same fade, which moves nothing.
+    // A step ticking, a permission moving on and the status changing come in one soft fade, also under Reduce Motion:
+    // the most that moves is a step making room for another.
     .animation(Motion.strong(Motion.crossFade), value: state)
     .topOfWindow()
   }
@@ -94,13 +87,7 @@ public struct GuideView<DragIcon: View>: View {
     case .on(let text):
       OnStatus(text: text)
     case .reopening(let text):
-      HStack(spacing: Spacing.s) {
-        ProgressView()
-          .controlSize(.small)
-        Text(text)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-      }
+      WorkingStatus(text: text)
     }
   }
 }

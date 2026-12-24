@@ -32,6 +32,9 @@ extension HostSession {
         wires.beat.withLock { $0 = said }
       case .focusWanted(let said):
         wires.follow.yield(.wanted(said.wanted))
+        if said.wanted {
+          try await link.control.send(.typesLate(TypesLate()))
+        }
       case .tailnetWanted:
         wires.wantTailnet.yield()
       case .keyRepeatWanted:
@@ -47,7 +50,7 @@ extension HostSession {
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
-        .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles, .nothingCopied:
+        .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate:
         throw .garbled
       }
     }

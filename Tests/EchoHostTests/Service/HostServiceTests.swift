@@ -34,15 +34,13 @@ struct HostServiceTests {
   @Test("a Mac allowed without being remembered gets in this once and is asked again next time")
   func allowedOnce() async throws {
     let (service, store, _, states) = try make()
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    async let entered = Self.enter(viewer, knowsMac: false)
-    let code = try await waitForRequest(states)
-    await service.decide(true, id: code, control: true, remember: false)
-    #expect(try await entered == "work")
-    #expect(await store.mac(with: viewerKey) == nil)
-    close()
-    await served
+    try await serving(service) { (viewer: Link) async throws in
+      async let entered = Self.enter(viewer, knowsMac: false)
+      let code = try await waitForRequest(states)
+      await service.decide(true, id: code, control: true, remember: false)
+      #expect(try await entered == "work")
+      #expect(await store.mac(with: viewerKey) == nil)
+    }
   }
 
   @Test("a Mac stopped, then allowed again at the prompt, gets in: the person here chose that")
@@ -139,16 +137,37 @@ struct HostServiceTests {
   @Test("a request nobody answers is withdrawn after a minute")
   func expires() async throws {
     let (service, _, clock, states) = try make()
+    try await serving(service) { viewer in
+      async let entered = try? Self.enter(viewer, knowsMac: false)
+      _ = try await waitForRequest(states)
+      await eventually { clock.sleeping >= 1 }
+      clock.advance(by: Admission.decisionWindow)
+      await eventually { states.last?.request == nil }
+      #expect(await entered == nil)
+    }
+  }
+
+  func serving<Result>(_ service: HostService, _ test: (Link) async throws -> Result) async throws -> Result {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    async let entered = try? Self.enter(viewer, knowsMac: false)
-    _ = try await waitForRequest(states)
-    await eventually { clock.sleeping >= 1 }
-    clock.advance(by: Admission.decisionWindow)
-    await eventually { states.last?.request == nil }
-    #expect(await entered == nil)
+    let result = try await test(viewer)
     close()
     await served
+    return result
+  }
+
+  func visiting<Result>(
+    _ service: HostService,
+    waitingFor states: Recorder<HostState>? = nil,
+    _ test: (Link) async throws -> Result
+  ) async throws -> Result {
+    try await serving(service) { viewer in
+      _ = try await Self.enter(viewer)
+      if let states {
+        await eventually { states.last?.viewer != nil }
+      }
+      return try await test(viewer)
+    }
   }
 
   // Each session gets a screen of its own, unless the test hands one in.
@@ -157,6 +176,7 @@ struct HostServiceTests {
     screen: FakeScreen? = nil,
     screens: Recorder<FakeScreen>? = nil,
     sounding: Sounding = .none,
+    locks: AsyncStream<ScreenLock> = AsyncStream { $0.finish() },
     tailnet: Tailnet? = nil,
     full: Ending = Ending(),
     keeping: ListKeeping = .unsaved(),
@@ -191,7 +211,7 @@ struct HostServiceTests {
           return hands.posting
         },
         landing: { .refusing },
-        locks: { AsyncStream { $0.finish() } },
+        locks: { locks },
         sounding: sounding
       ),
       listen: listen,
@@ -216,6 +236,14 @@ struct HostServiceTests {
       knowsMac: knowsMac,
       pause: ManualClock.never
     ) { _ in true }
+  }
+
+  static func toldEnded(_ viewer: Link) async throws(LinkError) -> Bool {
+    while true {
+      if case .notice(let notice) = try await viewer.control.receive(), notice == .ended {
+        return true
+      }
+    }
   }
 
   func waitForRequest(_ states: Recorder<HostState>) async throws -> String {

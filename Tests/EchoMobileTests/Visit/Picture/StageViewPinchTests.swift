@@ -55,6 +55,26 @@
       }
     }
 
+    @Test("a pinch let go at a speed that is no number lands where it showed")
+    func noNumberLandsWhereItShowed() throws {
+      let clock = ManualClock()
+      try ControlledStage(room: room, clock: clock)
+        .run { stage, pane in
+          let fit = try #require(pane.fit)
+          let (held, landed) = pinch(1.3, on: stage)
+          stage.zoom(held, about: landed, since: (landed, 1.3))
+          clock.advance(by: .milliseconds(300))
+          held.phase = .changed
+          stage.zoom(held, about: landed, since: (landed, 1.3))
+          held.phase = .ended
+          // Not NaN, which the same rule takes as none: without the rule, NaN would end the whole test run.
+          held.pace = .infinity
+          stage.zoom(held, about: landed, since: (landed, 1.3))
+          let zoom = try #require(pane.zoomed)
+          #expect(abs(zoom / fit - 1.3) < 0.01)
+        }
+    }
+
     @Test("a scroll with ⌘ whose one notch came all as it began still zooms by it")
     func scrollZoomTakesItsFirstMove() throws {
       try controlled.run { stage, pane in

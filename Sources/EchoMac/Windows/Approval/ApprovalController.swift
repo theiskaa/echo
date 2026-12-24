@@ -5,8 +5,9 @@ import EchoUI
 import SwiftUI
 
 /// The prompt near the top of the screen while an unknown Mac asks. It never takes the keyboard from the person's
-/// work, so a Return typed elsewhere can't allow a Mac: once the person clicks the card, Return allows and Esc doesn't.
-/// It counts down the time left, and when nobody answered in time it says so for a moment, taking no clicks.
+/// work: once the person clicks the card, Esc doesn't allow, and Return does nothing, so one meant for something else
+/// never lets a Mac in. It counts down the time left, and when nobody answered in time it says so for a moment, taking
+/// no clicks.
 final class ApprovalController {
   // The countdown shows whole seconds.
   private static let tick = Duration.seconds(1)
@@ -69,18 +70,19 @@ final class ApprovalController {
     let state = ApprovalPresenter.prompt(request, choice: choice, left: left)
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
     // Each request is seen before it can be allowed, also one that replaced another on the same prompt, and never
-    // inherits the keyboard from the last: Return allows only a request the person clicked.
+    // inherits the keyboard from the last: Esc answers only a request the person clicked.
     if press.shows(request), window.isKeyWindow {
       fade.drop()
     }
     // A prompt already counting down is only redrawn, and placed again once its size changed; one taken off for a new
-    // request comes back without the keyboard.
+    // request is placed for it, as it hears of no size while it is off, and comes back without the keyboard.
+    if ticking == nil || !window.isVisible {
+      place(hosting.fittingSize)
+    }
+    fade.show()
     guard ticking == nil else {
-      fade.show()
       return
     }
-    place(hosting.fittingSize)
-    fade.show()
     // Unstructured: the countdown redraws once a second while the prompt is up.
     ticking = Task { [weak self, pause] in
       while (try? await pause(Self.tick)) != nil {
@@ -143,11 +145,12 @@ final class ApprovalController {
     guard window.isVisible else {
       return
     }
-    place(size)
+    place(size, on: window.screen)
   }
 
-  private func place(_ size: NSSize) {
-    guard let screen = NSScreen.main else {
+  // On the display with the keyboard as it comes up, and from then on the one it is on, wherever the keyboard goes.
+  private func place(_ size: NSSize, on shown: NSScreen? = nil) {
+    guard let screen = shown ?? NSScreen.main else {
       return
     }
     let frame = screen.frame
@@ -172,6 +175,12 @@ final class ApprovalController {
     case .remember(let on):
       press.choiceChanged(by: origin)
       echo.send(.remember(on))
+    case .letHear(let on):
+      press.choiceChanged(by: origin)
+      echo.send(.promptHear(on))
+    case .letUnlock(let on):
+      press.choiceChanged(by: origin)
+      echo.send(.promptUnlock(on))
     case .allow:
       press.allow(request, from: origin)
     case .deny:

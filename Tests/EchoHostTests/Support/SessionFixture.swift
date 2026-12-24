@@ -15,10 +15,15 @@ enum SessionFixture {
     host: KeyHash.sample("host")
   )
 
-  /// A key as a viewer sends it now: stamped, so it arrives fresh whatever the clock reads.
+  /// A message as a viewer sends it now: stamped, so it arrives fresh whatever the clock reads. Left unstamped, one
+  /// sent over a second after the test's first would be dropped as late.
+  static func fresh(_ message: InputMessage) -> InputMessage {
+    message.stamped(HostTime.now())
+  }
+
+  /// A key as a viewer sends it now.
   static func fresh(_ key: Key) -> InputMessage {
-    let message = InputMessage.key(key)
-    return message.stamped(HostTime.now())
+    fresh(.key(key))
   }
 
   /// A session on `host` for a Mac viewer that may control unless told, on fakes, with no sound unless given, which it
@@ -29,6 +34,7 @@ enum SessionFixture {
     hands: FakeHands = FakeHands(),
     sounding: Sounding = .none,
     soundGrant: SoundGrant = SoundGrant(leave: true),
+    unlockGrant: UnlockGrant = UnlockGrant(false),
     mayControl: Bool = true,
     on clock: ManualClock = ManualClock(),
     ended: AsyncStream<Closing> = AsyncStream { _ in },
@@ -40,12 +46,37 @@ enum SessionFixture {
       posting: hands.posting,
       sounding: sounding,
       soundGrant: soundGrant,
+      unlockGrant: unlockGrant,
       mayControl: mayControl,
       pause: { try await clock.sleep(for: $0) },
       ended: ended,
-      told: { _ in },
       device: device
     )
+  }
+
+  /// Run one visit over an in-memory link, closing it before waiting for the shared Mac.
+  static func visit(
+    screen: FakeScreen = FakeScreen(),
+    hands: FakeHands = FakeHands(),
+    sounding: Sounding = .none,
+    soundGrant: SoundGrant = SoundGrant(leave: true),
+    mayControl: Bool = true,
+    on clock: ManualClock = ManualClock(),
+    _ test: (Link) async throws -> Void
+  ) async rethrows {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    async let session: Void = run(
+      host,
+      screen: screen,
+      hands: hands,
+      sounding: sounding,
+      soundGrant: soundGrant,
+      mayControl: mayControl,
+      on: clock
+    )
+    try await test(viewer)
+    close()
+    await session
   }
 
   /// A session on `host` posting through `hands`, never run, for a test that calls its tasks one at a time: its

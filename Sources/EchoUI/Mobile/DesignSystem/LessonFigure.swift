@@ -7,6 +7,13 @@ import SwiftUI
 enum LessonFigure {
   /// How long one loop of a gesture takes, in seconds.
   static let loop = 2.6
+  /// How many times a gesture nobody does plays before it stands still: on an untouched visit with a still picture, an
+  /// iPhone Air's simulator, drawing 60 times a second, spent 18% of a core while it played and 0.35% once it stood.
+  /// How many times is unmeasured.
+  static let plays = 8.0
+  /// How far before the moment it stands at a gesture begins to slow, of a loop, so it never halts in full flight.
+  /// Unmeasured.
+  static let slowing = 0.15
   /// A finger's size.
   static let finger: CGFloat = 40
   /// How much smaller a finger draws at its deepest press, of its size.
@@ -24,15 +31,35 @@ enum LessonFigure {
   // The two fingers' places across, of the figure's width.
   private static let pair = (0.4, 0.6)
 
-  /// Where in its loop a gesture is at a moment.
+  /// Where in its loop a gesture is: it plays a while, then slows to a stand at the moment that says it best
+  /// (``still(_:)``).
   ///
-  /// - Parameter date: The moment.
+  /// - Parameters:
+  ///   - gesture: The gesture.
+  ///   - time: How long it has been in sight, in seconds.
   /// - Returns: 0 at the loop's start, up to 1 at its end.
-  static func phase(of date: Date) -> Double {
-    date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: loop) / loop
+  static func phase(_ gesture: PadGesture, after time: TimeInterval) -> Double {
+    let loops = max(.zero, time) / loop
+    let slowed = loops - (plays + still(gesture) - slowing)
+    guard slowed > 0 else {
+      return loops.truncatingRemainder(dividingBy: 1)
+    }
+    // Slowing evenly, it takes twice as long for its last way as at full speed.
+    let left = max(0, 1 - slowed / (2 * slowing))
+    return still(gesture) - slowing * left * left
   }
 
-  /// The moment of the loop that says the gesture best, held while Reduce Motion is on.
+  /// Whether a gesture has played its times and stands still.
+  ///
+  /// - Parameters:
+  ///   - gesture: The gesture.
+  ///   - time: How long it has been in sight, in seconds.
+  /// - Returns: Whether it has.
+  static func hasPlayed(_ gesture: PadGesture, after time: TimeInterval) -> Bool {
+    time >= (plays + still(gesture) + slowing) * loop
+  }
+
+  /// The moment of the loop that says the gesture best, held while Reduce Motion is on, and once it has played.
   ///
   /// - Parameter gesture: The gesture.
   /// - Returns: Its phase.

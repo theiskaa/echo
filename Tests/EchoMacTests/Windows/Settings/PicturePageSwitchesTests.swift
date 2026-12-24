@@ -16,9 +16,9 @@ struct PicturePageSwitchesTests {
 
   // Draws the page in a window never shown, clicks each of its switches once in the order they stand, and returns how
   // many it showed and what they sent.
-  private func clickEach(_ state: PicturePageState, look: FormLook = .card) -> (switches: Int, sent: [PictureEvent]) {
+  private func clickEach(_ state: PicturePageState) -> (switches: Int, sent: [PictureEvent]) {
     var sent: [PictureEvent] = []
-    let host = NSHostingView(rootView: PicturePage(state: state, look: look) { sent.append($0) })
+    let host = NSHostingView(rootView: PicturePage(state: state) { sent.append($0) })
     let window = NSWindow(
       contentRect: NSRect(origin: .zero, size: CGSize(width: SettingsLayout.column, height: SettingsLayout.column)),
       styleMask: [.titled],
@@ -61,9 +61,9 @@ struct PicturePageSwitchesTests {
     #expect(clicked.sent == [.showStats(true)])
   }
 
-  @Test("with Save Energy alone, as on an iPad, only Save Energy sends, once")
+  @Test("with Save Energy alone, only Save Energy sends, once")
   func energyOnly() {
-    let clicked = clickEach(PicturePagePresenter.page(stats: nil, saveEnergy: (energy, "Saves")), look: .sheet)
+    let clicked = clickEach(PicturePagePresenter.page(stats: nil, saveEnergy: (energy, "Saves")))
     #expect(clicked.switches == 1)
     #expect(clicked.sent == [.saveEnergy(false)])
   }

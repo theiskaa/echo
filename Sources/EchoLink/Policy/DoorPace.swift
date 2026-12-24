@@ -3,11 +3,11 @@
 /// Below macOS 27 what such a connection leaves is kept for as long as Echo runs, as `EndedConnections` says and
 /// weighs: the connection, and the streams it opened, at most `LinkParameters.streams`, each read to its end first.
 /// Where nothing is kept, it may still open no more than those before it is let in (`DoorVisit`). So each address has
-/// places for them: one whose handshake proved it came from there and that leaves without being let
-/// in, or is turned away, takes one, and they come back one each ``every``. With none free, the address's next
-/// connection that shows no paired key is turned away as its first stream comes, and owes nothing more. A paired key
-/// never takes a place and is never turned away, and a connection whose handshake never finished proved no address,
-/// so it charges none.
+/// places for them: one whose handshake proved it came from there and that leaves without being let in, or is turned
+/// away, takes one, and they come back one each ``every``. With none free, the address's next connection that shows no
+/// paired key is turned away as its first stream comes, and owes nothing more. A paired key shown by a stream never
+/// takes a place and is never turned away; a look opens none here, so it shows no key and takes a place whoever looks.
+/// A connection whose handshake never finished proved no address, so it charges none.
 ///
 /// Generic over the address, so the rules are tested without Network.
 struct DoorPace<Address: Hashable & Sendable>: Sendable {
@@ -17,11 +17,11 @@ struct DoorPace<Address: Hashable & Sendable>: Sendable {
     var since = Duration.zero
   }
 
-  /// The places of each address. Only a connection whose handshake proved its address and that showed no paired key
-  /// takes one, so a Mac not yet paired spends them: its panel asks each Mac once, or twice with its route, and its
-  /// dial to pair races two routes, a handful at once; a pairing that a person takes a minute to allow keeps it
-  /// dialling no faster than one a second. Thirty-two holds four panels' worth of those at once with half the places
-  /// to spare.
+  /// The places of each address. Only a connection whose handshake proved its address takes one: one that showed a key
+  /// not paired, and one that showed none, as every look does. A panel asks each Mac once, or twice with its route, and
+  /// a dial to pair races two routes, a handful at once; a pairing that a person takes a minute to allow keeps it
+  /// dialling no faster than one a second. Thirty-two holds four panels' worth of those at once with half the places to
+  /// spare.
   static var room: Int {
     32
   }

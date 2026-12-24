@@ -10,63 +10,28 @@ import Testing
 @testable import EchoFront
 
 /// Files dragged and dropped on a visit's picture: taken only where input reaches the Mac, and read only once taken.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
 @MainActor
 struct VisitDropTests {
   // The visits' waits, which pass only as a test moves it.
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
-  private let studioKey = KeyHash.sample("Studio")
-
-  private var studio: PairedMac {
-    PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-  }
-
-  // A dial nobody answers, until its visit gives it up.
-  private let unanswered: ViewerSession.Dial = { _, name, _, _, limit throws(LinkError) in
-    try? await ManualClock.never(limit)
-    throw .unreachable(name)
-  }
 
   // A visit to Studio showing its picture, controlled, with its files, and the way to close its link; a dial after the
   // first is never answered, so a closed link leaves it reconnecting.
   private func controlling() async throws -> (Visit, VisitFiles, close: @Sendable () -> Void) {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let dials = Recorder<Int>()
-    let dial: ViewerSession.Dial = { [unanswered] address, name, identity, key, limit throws(LinkError) in
-      dials.record(1)
-      guard dials.all.count > 1 else {
-        return link
-      }
-      return try await unanswered(address, name, identity, key, limit)
-    }
-    let front = try await RecordedFront.home(paired: [studio], dial: dial)
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
+    let front = try await RecordedFront.pairedOnce(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.letInWithPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     return (visit, try #require(visit.files), close)
   }
 
-  // Whether a drop on the picture now was read, as a drop the picture takes is; it reads nothing to send.
-  private func readsDrop(_ files: VisitFiles) -> Bool {
-    var read = false
-    files.drop(x: 10, y: 10) {
-      read = true
-      return nil
-    }
-    return read
-  }
-
   // A folder holding one file, as an app hands promised files over into one.
   private func handedOver() throws -> HandedOver {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let file = folder.appending(path: "Notes.txt")
-    let notes = Data("notes".utf8)
-    try notes.write(to: file)
-    return HandedOver(files: [file], folder: folder, missed: 0)
+    let file = try VisitFiles.sampleFile()
+    return HandedOver(files: [file], folder: file.deletingLastPathComponent(), missed: 0)
   }
 
   // Drops a promised file on the picture, which the app hands over only as `hand` yields.
@@ -83,24 +48,11 @@ struct VisitDropTests {
     return hand
   }
 
-  // A file named `name` on this device, in a folder of its own.
-  private func file(_ name: String) throws -> URL {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let file = folder.appending(path: name)
-    try Data("notes".utf8)
-      .write(to: file)
-    return file
-  }
-
   private func exists(_ folder: URL) -> Bool {
     FileManager.default.fileExists(atPath: folder.path(percentEncoded: false))
   }
 
-  @Test(
-    "files dropped on a picture being controlled are taken, read and sent, though the window isn't key",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files dropped on a picture being controlled are taken, read and sent, though the window isn't key")
   func takenWhereInputReaches() async throws {
     let (visit, files, close) = try await controlling()
     defer { close() }
@@ -120,30 +72,24 @@ struct VisitDropTests {
     visit.disconnect()
   }
 
-  @Test(
-    "files dropped while only watching, or while something covers the picture, are refused before anything is read",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files dropped while only watching, or while something covers the picture, are refused before anything is read")
   func refusedWatchingOrCovered() async throws {
     let (visit, files, close) = try await controlling()
     defer { close() }
     visit.send(.watch)
     #expect(!files.drag(over: true))
-    #expect(!readsDrop(files))
+    #expect(!files.readsDrop())
     visit.send(.control)
     visit.cover(true)
     #expect(!files.drag(over: true))
-    #expect(!readsDrop(files))
+    #expect(!files.readsDrop())
     visit.cover(false)
     #expect(files.drag(over: true))
-    #expect(readsDrop(files))
+    #expect(files.readsDrop())
     visit.disconnect()
   }
 
-  @Test(
-    "files dropped while the picture is paused, or reconnecting, are refused before anything is read",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files dropped while the picture is paused, or reconnecting, are refused before anything is read")
   func refusedPausedOrReconnecting() async throws {
     let (visit, files, close) = try await controlling()
     close()
@@ -151,19 +97,16 @@ struct VisitDropTests {
     #expect(visit.shown?.chrome.reconnecting == nil)
     #expect(visit.shown?.chrome.controlReturns == true)
     #expect(!files.drag(over: true))
-    #expect(!readsDrop(files))
+    #expect(!files.readsDrop())
     await eventually { clock.sleeping == 2 }
     clock.advance(by: VisitWait.reconnectingChip)
     await eventually { visit.shown?.chrome.reconnecting == ViewerWords.reconnecting }
     #expect(!files.drag(over: true))
-    #expect(!readsDrop(files))
+    #expect(!files.readsDrop())
     visit.disconnect()
   }
 
-  @Test(
-    "promised files handed over once control was given back, or the picture covered, are let go and never sent",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("promised files handed over once control was given back, or the picture covered, are let go and never sent")
   func promisedRefusedAfterAChange() async throws {
     let (visit, files, close) = try await controlling()
     defer { close() }
@@ -191,10 +134,7 @@ struct VisitDropTests {
     visit.disconnect()
   }
 
-  @Test(
-    "promised files still being handed over as the visit ends are no longer waited for",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("promised files still being handed over as the visit ends are no longer waited for")
   func promisedStopAsTheVisitEnds() async throws {
     let (visit, files, close) = try await controlling()
     defer { close() }
@@ -216,18 +156,16 @@ struct VisitDropTests {
   }
 
   @Test(
-    "promised files handed over once another display came on screen are let go, and the card says to drop them again",
-    .enabled(if: Frame.pictureDecodes)
+    "promised files handed over once another display came on screen are let go, and the card says to drop them again"
   )
   func promisedRefusedOnAnotherDisplay() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.welcome()
     let displays = [1, 2].map { id in
-      DisplayInfo(id: id, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+      DisplayInfo.retina(id: id, name: "", width: 32, height: 32)
     }
     try await mac.control.send(.displays(Displays(firstOf: displays)))
     try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
@@ -250,23 +188,21 @@ struct VisitDropTests {
   }
 
   @Test(
-    "files dropped while controlling that wait their turn never go once the person chose Watch, even with Control again",
-    .enabled(if: Frame.pictureDecodes)
+    "files dropped while controlling that wait their turn never go once the person chose Watch, even with Control again"
   )
   func waitingDropStopsAtWatch() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
     try await mac.letInWithPicture()
     await untilObserved { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     let files = try #require(visit.files)
     var streams = mac.fileStreams()
       .makeAsyncIterator()
-    let first = try file("One.txt")
-    let second = try file("Two.txt")
+    let first = try VisitFiles.sampleFile("One.txt")
+    let second = try VisitFiles.sampleFile("Two.txt")
     defer {
       try? FileManager.default.removeItem(at: first.deletingLastPathComponent())
       try? FileManager.default.removeItem(at: second.deletingLastPathComponent())

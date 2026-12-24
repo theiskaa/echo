@@ -57,34 +57,34 @@ extension Landing {
   }
 
   // Each item under the first free name in the folder: moved, as it is Echo's own copy; those a link in them names at
-  // the top together, in one folder (``SavedFolder/together(_:)``).
-  private static func save(_ items: [URL], into folder: URL) -> String? {
-    var first: String?
+  // the top together, in one folder (``SavedFolder/together(_:)``). The first that can't be moved ends it.
+  private static func save(_ items: [URL], into folder: URL) -> KeptItems {
     let items = SavedFolder.together(items)
-    for (index, item) in items.enumerated() {
-      let name = item.lastPathComponent
-      let numbered = (2...FreeName.most).lazy
-        .map { FreeName.numbered(name, $0) }
-      let names = [name] + numbered
-      var saved: String?
-      for candidate in names {
-        do {
-          try FileManager.default.moveItem(at: item, to: folder.appending(path: candidate))
-          saved = candidate
-          break
-        } catch CocoaError.fileWriteFileExists {
-          continue
-        } catch {
-          break
-        }
+    var moved: [URL] = []
+    for item in items {
+      guard let place = saved(item, into: folder) else {
+        break
       }
-      guard let saved else {
+      moved.append(place)
+    }
+    return KeptItems(moved: moved, left: Array(items.dropFirst(moved.count)))
+  }
+
+  private static func saved(_ item: URL, into folder: URL) -> URL? {
+    let name = item.lastPathComponent
+    let numbered = (2...FreeName.most).lazy
+      .map { FreeName.numbered(name, $0) }
+    for candidate in [name] + numbered {
+      let place = folder.appending(path: candidate)
+      do {
+        try FileManager.default.moveItem(at: item, to: place)
+        return place
+      } catch CocoaError.fileWriteFileExists {
+        continue
+      } catch {
         return nil
       }
-      if index == 0 {
-        first = saved
-      }
     }
-    return first
+    return nil
   }
 }

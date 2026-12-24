@@ -39,47 +39,43 @@ struct HostSessionSoundEndsTests {
 
   @Test("a lock and an unlock while the capture starts end the ask for good, and only a new ask is heard")
   func lockSeenThrough() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let (hands, sound) = (FakeHands(), FakeSound())
     let (entered, release) = Self.holdStarts(sound)
     hands.lock(false)
-    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await SoundViewer.listen(1, epoch: 1, on: viewer)
-    await Self.first(entered)
-    hands.lock(true)
-    try await SoundViewer.notice(.locked, on: viewer)
-    hands.lock(false)
-    try await SoundViewer.notice(.unlocked, on: viewer)
-    release.yield()
-    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
-    #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
-    sound.play(.sound([0xFC], at: 1))
-    sound.starting.withLock { $0 = nil }
-    try await SoundViewer.listen(2, epoch: 2, on: viewer)
-    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .listening))
-    sound.play(.sound([0xFD], at: 2))
-    // Datagrams arrive in order here: had the one of the first ask gone, it would be read first.
-    #expect(try SoundPacket(datagram: try await viewer.datagrams.receive()).epoch == 2)
-    close()
-    _ = await session
+    try await SessionFixture.visit(hands: hands, sounding: sound.sounding) { viewer in
+      try await SoundViewer.listen(1, epoch: 1, on: viewer)
+      await Self.first(entered)
+      hands.lock(true)
+      try await SoundViewer.notice(.locked, on: viewer)
+      hands.lock(false)
+      try await SoundViewer.notice(.unlocked, on: viewer)
+      release.yield()
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+      #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
+      sound.play(.sound([0xFC], at: 1))
+      sound.starting.withLock { $0 = nil }
+      try await SoundViewer.listen(2, epoch: 2, on: viewer)
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .listening))
+      sound.play(.sound([0xFD], at: 2))
+      // Datagrams arrive in order here: had the one of the first ask gone, it would be read first.
+      #expect(try SoundPacket(datagram: try await viewer.datagrams.receive()).epoch == 2)
+    }
   }
 
   @Test("the grant withdrawn stops what plays at once, and every ask after is denied")
   func withdrawn() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let (hands, sound, grant) = (FakeHands(), FakeSound(), SoundGrant(leave: true))
     hands.lock(false)
-    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding, soundGrant: grant)
-    try await SoundViewer.listen(1, epoch: 1, on: viewer)
-    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
-    grant.withdraw()
-    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
-    #expect(sound.counts.withLock { $0.stopped } == 1)
-    try await SoundViewer.want(2, .local, on: viewer)
-    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .denied))
-    #expect(sound.counts.withLock { $0.prepared } == 1)
-    close()
-    _ = await session
+    try await SessionFixture.visit(hands: hands, sounding: sound.sounding, soundGrant: grant) { viewer in
+      try await SoundViewer.listen(1, epoch: 1, on: viewer)
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .listening))
+      grant.withdraw()
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .stopped))
+      #expect(sound.counts.withLock { $0.stopped } == 1)
+      try await SoundViewer.want(2, .local, on: viewer)
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 2, answer: .denied))
+      #expect(sound.counts.withLock { $0.prepared } == 1)
+    }
   }
 
   @Test("a datagram already chosen when the lock comes is held back at the moment it would go")
@@ -178,22 +174,20 @@ struct HostSessionSoundEndsTests {
 
   @Test("asks that a newer one replaced while the capture started are never set up or answered")
   func staleAsksCoalesce() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let (hands, sound) = (FakeHands(), FakeSound())
     let (entered, release) = Self.holdStarts(sound)
     hands.lock(false)
-    async let session: Void = SessionFixture.run(host, hands: hands, sounding: sound.sounding)
-    try await SoundViewer.listen(1, epoch: 1, on: viewer)
-    await Self.first(entered)
-    try await SoundViewer.want(2, .local, on: viewer)
-    try await SoundViewer.want(3, .tailnet, on: viewer)
-    try await SoundViewer.want(4, nil, on: viewer)
-    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
-    release.yield()
-    #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 4, answer: .off))
-    #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
-    close()
-    _ = await session
+    try await SessionFixture.visit(hands: hands, sounding: sound.sounding) { viewer in
+      try await SoundViewer.listen(1, epoch: 1, on: viewer)
+      await Self.first(entered)
+      try await SoundViewer.want(2, .local, on: viewer)
+      try await SoundViewer.want(3, .tailnet, on: viewer)
+      try await SoundViewer.want(4, nil, on: viewer)
+      #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+      release.yield()
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 4, answer: .off))
+      #expect(sound.counts.withLock { $0 } == (prepared: 1, started: 1, stopped: 1))
+    }
   }
 
   @Test("a connection that keeps refusing the sound leaves it unavailable, the capture stopped and the session on")

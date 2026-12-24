@@ -7,7 +7,7 @@ package enum SettingLabelWords {
   package static let saveEnergy = String(
     localized: "Save Energy",
     comment: """
-      Settings › Picture, and the card the saving mark opens: the switch that lets Echo save while Low Power Mode or \
+      Settings, and the card the saving mark opens: the switch that lets Echo save while Low Power Mode or \
       Low Data Mode is on
       """
   )

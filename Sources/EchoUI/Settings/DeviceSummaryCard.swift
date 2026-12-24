@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The device the person is at, heading Settings: its icon, its name, and the line on where it stands, after a green
-/// dot where it says whether the device is shared; and Edit… at its end where it has one. It draws no ground of its
-/// own: iOS's first page and the Mac's Sharing set it in a group of its own, and its round tile and words line up with
-/// a row's. The editor Edit… opens hangs from the button (``editor``).
+/// This Mac, heading its Settings: its icon, its name, and the line on where it stands, after a green dot where it
+/// says whether the Mac is shared; and Edit… at its end where it has one. It draws no ground of its own: Sharing sets
+/// it in a group of its own, and its round tile and words line up with a row's. The editor Edit… opens hangs from the
+/// button (``editor``).
 struct DeviceSummaryCard<Editor: ViewModifier>: View {
   let summary: DeviceSummary
   /// Its inset, a group's row's.
@@ -39,7 +39,7 @@ struct DeviceSummaryCard<Editor: ViewModifier>: View {
       Spacer(minLength: 0)
       if let title = summary.edit {
         Button(title, action: edit)
-          .formButton(.quiet)
+          .buttonStyle(.capsule(.quiet, .small))
           .modifier(editor)
       }
     }
@@ -49,27 +49,19 @@ struct DeviceSummaryCard<Editor: ViewModifier>: View {
   }
 }
 
-extension DeviceSummaryCard where Editor == EmptyModifier {
-  /// A card with nothing hanging from Edit…, as iOS's, whose Edit… opens a page.
-  ///
-  /// - Parameters:
-  ///   - summary: The device.
-  ///   - inset: Its inset, a group's row's.
-  ///   - edit: Receives Edit…, where the card has it.
-  init(summary: DeviceSummary, inset: EdgeInsets, edit: @escaping () -> Void = {}) {
-    self.init(summary: summary, inset: inset, edit: edit, editor: EmptyModifier())
-  }
-}
-
 #if DEBUG
-  #Preview("This iPhone at the top of Settings on iOS, light and dark") {
+  #Preview("This Mac at the top of its Settings, light and dark") {
     LightAndDark(alignment: .top) {
-      FormGroup(look: .sheet) {
-        DeviceSummaryCard(summary: PreviewStates.mobileSettings.device, inset: FormLook.sheet.rowInset)
+      FormGroup(look: .card) {
+        DeviceSummaryCard(
+          summary: PreviewStates.settingsSharing.summary,
+          inset: FormLook.card.rowInset,
+          editor: EmptyModifier()
+        )
       }
-      .padding(SettingsLayout.columnInset)
+      .padding()
       .frame(width: SettingsLayout.column)
-      .background(Colors.listGround)
+      .background(Colors.card)
     }
   }
 #endif

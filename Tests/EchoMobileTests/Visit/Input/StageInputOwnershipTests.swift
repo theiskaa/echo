@@ -11,6 +11,7 @@ import Testing
 /// What holds each key down on the Mac, modifiers among them, so every key that went down there comes up once.
 @MainActor
 struct StageInputOwnershipTests {
+  private let clock = ManualClock()
   // `UIKeyModifierFlags`' bits, and HID usages, as UIKit gives them.
   private let capsLock = 1 << 16
   private let shift = 1 << 17
@@ -84,7 +85,6 @@ struct StageInputOwnershipTests {
     "text typed on screen stops the row's Delete repeating, and a fix lets go of it first, its lift sending nothing"
   )
   func textStopsRowDelete() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.row(.press(.delete), at: .zero)
     await eventually { clock.sleeping == 1 }
@@ -99,7 +99,6 @@ struct StageInputOwnershipTests {
 
   @Test("hardware Return let go while the row's Return holds it stops its repeats, as the row's never repeats")
   func repeatsOnlyWhileARepeatingHolderHolds() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     _ = input.began(.test(hardwareReturn))
     input.row(.press(.returnKey), at: .zero)
@@ -113,7 +112,6 @@ struct StageInputOwnershipTests {
 
   @Test("hardware Return pressed while the row's Return holds it repeats, as the hardware's does")
   func laterRepeatingHolderRepeats() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.row(.press(.returnKey), at: .zero)
     _ = input.began(.test(hardwareReturn))
@@ -186,7 +184,7 @@ struct StageInputOwnershipTests {
   @Test("a row key that went into the line and lost its touch to a resign comes up on the Mac when it is pressed there")
   func lineRowKeyForgotten() {
     let (input, sent) = StageInput.controlling()
-    input.lineKept = { true }
+    input.events.lineKept = { true }
     input.toggleKeyboard()
     input.type("a")
     input.row(.press(.delete), at: .zero)

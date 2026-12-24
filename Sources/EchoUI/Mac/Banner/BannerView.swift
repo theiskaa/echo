@@ -82,7 +82,7 @@ public struct BannerView: View {
     HStack(spacing: Spacing.s) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: ControlLayout.warningSymbol))
-        .symbolRenderingMode(.multicolor)
+        .foregroundStyle(Colors.waiting)
         .accessibilityHidden(true)
       Text(fix.line)
         .font(Typography.help)

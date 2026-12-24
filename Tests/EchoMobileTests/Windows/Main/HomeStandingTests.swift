@@ -38,7 +38,7 @@ struct HomeStandingTests {
     return HomeStanding.of(mac, row: row, visit: visit)
   }
 
-  @Test("where facts conflict, a visit comes first, then never paired, then the order every list of Macs takes")
+  @Test("where facts conflict, a visit comes first, then never paired but there, then the order of every list of Macs")
   func conflicts() {
     let unanswered = VisitShown.studio(.ended(.cantReach(afterDrop: false)), choiceID: "Studio.local")
     let connecting = VisitShown.studio(.connecting, choiceID: "Studio.local")
@@ -54,21 +54,22 @@ struct HomeStandingTests {
       standing(studio(online: nil, sharing: nil)),
       standing(studio()),
       standing(studio(online: false), opening: true),
+      standing(studio(online: nil, sharing: false, paired: false)),
     ]
     #expect(
       shown.map(\.kind) == [
         .unanswered, .visit, .opening, .found, .otherKey, .offline, .cantReach, .notSharing, .unknown, .ready,
-        .offline,
+        .offline, .cantReach,
       ]
     )
     #expect(
       shown.map(\.state) == [
         HomeWords.didntAnswer, connecting.chrome.status, connecting.chrome.status, HomeWords.notPaired,
         MacWords.otherKey, MacWords.offline, MacWords.cantReach, HomeWords.sharingOff, MacWords.looking,
-        HomeWords.ready, MacWords.offline,
+        HomeWords.ready, MacWords.offline, MacWords.cantReach,
       ]
     )
-    #expect(shown.map(\.dot) == [nil, nil, nil, nil, .caution, nil, nil, nil, nil, .live, nil])
-    #expect(shown.map(\.away) == [true, false, false, false, false, true, true, false, false, false, true])
+    #expect(shown.map(\.dot) == [nil, nil, nil, nil, .caution, nil, nil, nil, nil, .live, nil, nil])
+    #expect(shown.map(\.away) == [true, false, false, false, false, true, true, false, false, false, true, true])
   }
 }

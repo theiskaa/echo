@@ -1,7 +1,7 @@
-/// The typing row over the keys row while this device holds typed text, or the keyboard is up: Live · Line, or Discard
-/// for words waiting outside Line, then the field with what waits, an input method's composition after it and the
-/// caret, and Insert and Insert and Return as two circles in the field; above it, the sends that may not have reached
-/// the Mac and the note.
+/// The typing row over the keys row while this device holds typed text, or the keyboard is up: Live · Line
+/// while nothing is written, then the field with Discard, what waits, an input method's composition after it and the
+/// caret, and Insert and Insert and Return as two circles; above it, the sends that may not have reached
+/// the Mac, what was typed over a paused picture, and the note.
 public struct TypingStripState: Equatable, Sendable {
   /// The text waiting to be sent, or of it, the part before an input method's composition.
   public var waiting: String
@@ -17,14 +17,16 @@ public struct TypingStripState: Equatable, Sendable {
   public var sendAndReturn: String
   /// Whether Insert and Insert and Return send now: text waits and the picture isn't paused.
   public var canSend: Bool
-  /// The sends that may not have reached the Mac, oldest first, each to look at, edit again or discard.
+  /// The sends that may not have reached the Mac, then the text that can't go as it is, then the lines that wait their
+  /// turn, each to bring back or discard.
   public var attempts: [TypingStripAttempt]
-  /// "Edit", which brings an attempt's text back to send again, without its Return.
-  public var edit: String
+  /// What was typed in Live over a paused picture, under "Not sent yet", which goes by itself as the picture is back,
+  /// to discard before then; nil for none.
+  public var ahead: TypingStripAttempt?
+  /// "Brings it back to edit.", what VoiceOver says a tap on one of the sends does.
+  public var bringsBack: String
   /// "Discard", which lets an attempt go, or what waits in the field, sent nowhere.
   public var discard: String
-  /// Whether Edit brings an attempt back now: nothing else is typed.
-  public var canEdit: Bool
   /// Live or Line, while the keyboard is up; nil while it isn't.
   public var modes: TypingStripModes?
   /// What the line says while nothing is written in it, as "Line for Studio"; empty outside Line.
@@ -46,14 +48,21 @@ public struct TypingStripState: Equatable, Sendable {
     line || hasText
   }
 
-  /// Whether Live · Line leads the row: while the keyboard is up, in Line, or in Live with nothing waiting.
+  /// Whether Live · Line leads the row: while the keyboard is up and nothing is written, as it can't change under
+  /// words.
   public var leadsWithSwitch: Bool {
-    modes != nil && (line || !hasText)
+    modes != nil && !hasText
   }
 
-  /// Whether Discard leads the row in the switch's place: text waits outside Line, as spoken words do.
-  public var leadsWithDiscard: Bool {
-    !line && hasText
+  /// Whether anything shows above the row: a line kept apart, what was typed over a paused picture, or the note.
+  public var showsNotes: Bool {
+    !attempts.isEmpty || ahead != nil || note != nil
+  }
+
+  /// What VoiceOver says as it comes, as nothing else would draw it there: the note, or with none what is said over the
+  /// lines kept apart.
+  public var announced: String? {
+    note ?? ahead?.heading ?? attempts.first?.heading
   }
 
   /// Whether the row shows: a field or the switch. A note alone shows without it.
@@ -76,9 +85,9 @@ public struct TypingStripState: Equatable, Sendable {
     sendAndReturn: String,
     canSend: Bool,
     attempts: [TypingStripAttempt] = [],
-    edit: String = "",
+    ahead: TypingStripAttempt? = nil,
+    bringsBack: String = "",
     discard: String = "",
-    canEdit: Bool = false,
     modes: TypingStripModes? = nil,
     placeholder: String = "",
     caret: Int? = nil
@@ -91,9 +100,9 @@ public struct TypingStripState: Equatable, Sendable {
     self.sendAndReturn = sendAndReturn
     self.canSend = canSend
     self.attempts = attempts
-    self.edit = edit
+    self.ahead = ahead
+    self.bringsBack = bringsBack
     self.discard = discard
-    self.canEdit = canEdit
     self.modes = modes
     self.placeholder = placeholder
     self.caret = caret

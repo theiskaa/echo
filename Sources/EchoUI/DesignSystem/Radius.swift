@@ -12,7 +12,7 @@ enum Radius {
   static let menuRow = panel - PanelLayout.inset
   static let tile: CGFloat = 7
   /// A name's field, in place in its row or in the editor.
-  static let field: CGFloat = 5
+  static let field: CGFloat = Platform.pick(mac: 5, mobile: 12)
   static let stats: CGFloat = 10
   /// The corner card: a capsule at one line, its corners following the close button 8 pt in at two.
   static let cornerCard: CGFloat = 20

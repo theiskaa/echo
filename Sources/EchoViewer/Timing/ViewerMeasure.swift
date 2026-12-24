@@ -5,10 +5,12 @@ import Synchronization
 /// What the frames of one session went through on this device, a second at a time, for the log: each frame's transit
 /// from the end of its encode on the shared Mac to its arrival here and its age as it arrived, its wait in the queue to
 /// the decoder and how many waited behind it, the decode, and for those drawn the time to the screen and the whole way
-/// from the shared Mac's screen to this one's; besides, the clock probes' round trips and the age of the input this
-/// device sent. Each stage is a ``Spread``, so a script adds the lines of a run up and reads its median and p95 from
-/// every frame. A debug build also logs each gap in what reached the screen that the shared Mac's screen didn't make
-/// (``GapWatch``) and each new picture's way to the screen (``CropWatch``).
+/// from the shared Mac's screen to this one's; besides, the clock probes' round trips, the age of the input this device
+/// sent, and how close together two pictures lately landed (`closest`), as ``PresentPacing`` believes it: the screen's
+/// refresh, or a multiple of it where the pictures came no oftener. Each stage is a ``Spread``, so a script adds the
+/// lines of a run up and reads its median and p95 from every frame. A debug build also logs each gap in what reached
+/// the screen that the shared Mac's screen didn't make (``GapWatch``) and each new picture's way to the screen
+/// (``CropWatch``).
 ///
 /// A run is named by the session's first frame (``RunName``), which the shared Mac names its own log's run by, so the
 /// two logs of one run are joined without anything more on the wire. Times across the two clocks wait for the
@@ -40,6 +42,8 @@ final class ViewerMeasure: Sendable {
     var roundTrip = Spread(.time)
     // From input being queued here to its going on the link.
     var input = Spread(.time)
+    // The last told, so the line as the session ends says it too.
+    var closest: UInt64?
     #if DEBUG
       // Gaps and new pictures, followed across lines.
       var gaps = GapWatch()
@@ -182,10 +186,14 @@ final class ViewerMeasure: Sendable {
   /// The line for the second just ended, once a second has passed since the last line or, after a still spell, its
   /// first frame; nil until then, and while nothing came.
   ///
-  /// - Parameter now: Host time.
+  /// - Parameters:
+  ///   - now: Host time.
+  ///   - closest: The shortest recent gap between two landings, in nanoseconds (``Playback/closest``); nil for none
+  ///     learned yet, or none within the range the pacing takes for a refresh, which the line says as "-".
   /// - Returns: The line, after which the counts start over.
-  func line(at now: UInt64) -> String? {
+  func line(at now: UInt64, closest: UInt64?) -> String? {
     counts.withLock { counts in
+      counts.closest = closest
       guard let since = counts.since, now >= since + Self.every else {
         return nil
       }
@@ -213,8 +221,9 @@ final class ViewerMeasure: Sendable {
     let stages =
       "transit=\(counts.transit.line) age=\(counts.age.line) queued=\(counts.queued.line) "
       + "behind=\(counts.behind.line) decode=\(counts.decode.line) present=\(counts.present.line) "
-      + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line) input=\(counts.input.line)"
-    let kept = (offset: counts.offset, dropped: counts.dropped, clumps: counts.clumps)
+      + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line) input=\(counts.input.line) "
+      + "closest=\(milliseconds(counts.closest))"
+    let kept = (offset: counts.offset, dropped: counts.dropped, clumps: counts.clumps, closest: counts.closest)
     #if DEBUG
       let watches = (gaps: counts.gaps, crops: counts.crops)
     #endif
@@ -228,9 +237,19 @@ final class ViewerMeasure: Sendable {
     // The next line goes on from this one, so a frame shown after it is counted, and lines stay a second long.
     counts.since = now
     counts.offset = kept.offset
+    counts.closest = kept.closest
     counts.dropped = kept.dropped
     counts.droppedBefore = kept.dropped
     return "run=\(run) side=viewer span=\(span) \(tally) \(stages)"
+  }
+
+  // To a tenth, which tells one refresh at 120 Hz (8.3), 100 (10.0) and 60 (16.7) apart; two at 120 Hz read as one at
+  // 60.
+  private static func milliseconds(_ ns: UInt64?) -> String {
+    ns.map { ns in
+      let tenths = (ns + 50_000) / 100_000
+      return "\(tenths / 10).\(tenths % 10)"
+    } ?? "-"
   }
 
   // From a time on the shared Mac's clock to a later one on this device's; none when the clocks' small error makes it

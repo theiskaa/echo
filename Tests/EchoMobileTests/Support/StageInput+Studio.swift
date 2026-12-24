@@ -16,13 +16,17 @@ extension StageInput {
   ///   - clock: The clock keys repeat by.
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
+  ///   - typesLate: Whether Studio types what came late, as it does unless told.
+  ///   - repliesLate: Whether its replies come late now; never unless given.
   /// - Returns: The input and what it sent.
   static func kept(
     clipboard: MobileClipboard = MobileClipboard(.empty),
     choice: KeyboardChoice = KeyboardChoice(),
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
-    playsHaptics: @escaping () -> Bool = { false }
+    playsHaptics: @escaping () -> Bool = { false },
+    typesLate: Bool = true,
+    repliesLate: @escaping () -> Bool = { false }
   ) -> (StageInput, Recorder<InputMessage>) {
     let input = StageInput(
       clipboard: clipboard,
@@ -32,24 +36,46 @@ extension StageInput {
       playsHaptics: playsHaptics
     )
     let sent = Recorder<InputMessage>()
-    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
+    input.begin(
+      VisitInput(
+        clipboard: clipboard.reader(),
+        typesLate: { typesLate },
+        repliesLate: repliesLate,
+        send: { sent.record($0) }
+      )
+    )
     return (input, sent)
   }
 
   /// Input over a visit controlling Studio, whose messages are kept.
   ///
   /// - Parameters:
+  ///   - trackpad: Switch to Trackpad after control starts.
   ///   - clock: The clock keys repeat by, and a held Delete waits on.
   ///   - haptics: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether it plays now; never unless given.
+  ///   - typesLate: Whether Studio types what came late, as it does unless told.
+  ///   - repliesLate: Whether its replies come late now; never unless given.
   /// - Returns: The input and what it sent.
   static func controlling(
+    trackpad: Bool = false,
     clock: ManualClock = ManualClock(),
     haptics: HapticPlayer = .none,
-    playsHaptics: @escaping () -> Bool = { false }
+    playsHaptics: @escaping () -> Bool = { false },
+    typesLate: Bool = true,
+    repliesLate: @escaping () -> Bool = { false }
   ) -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = kept(clock: clock, haptics: haptics, playsHaptics: playsHaptics)
+    let (input, sent) = kept(
+      clock: clock,
+      haptics: haptics,
+      playsHaptics: playsHaptics,
+      typesLate: typesLate,
+      repliesLate: repliesLate
+    )
     input.show(.controlling)
+    if trackpad {
+      input.touchMode = .trackpad
+    }
     return (input, sent)
   }
 
@@ -70,6 +96,16 @@ extension StageInput {
     draw(.studio(mode))
     keyChanged(true, for: self)
     activeChanged(true)
+  }
+
+  /// Words written in Line, which wait in the strip, Live or Line then as it was.
+  ///
+  /// - Parameter words: The words.
+  func draft(_ words: String) {
+    let wasLine = line
+    line = true
+    type(words)
+    line = wasLine
   }
 
   /// The stage's window stops being the one in front, as a menu's or a sheet's window of its own scene, or another app

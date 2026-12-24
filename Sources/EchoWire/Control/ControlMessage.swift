@@ -70,4 +70,10 @@ public enum ControlMessage: Sendable, Equatable {
   case keepsSentFilesWanted(KeepsSentFilesWanted)
   /// Nothing copied on the shared Mac went as the viewer let go.
   case nothingCopied(NothingCopied)
+  /// Whether the viewer may unlock the shared Mac from its lock screen now.
+  case mayUnlock(MayUnlock)
+  /// Whether the shared Mac's lid is closed with nothing keeping it awake.
+  case lid(Lid)
+  /// The shared Mac posts typing that waited out a stall where only the viewer's own input moved its focus since.
+  case typesLate(TypesLate)
 }

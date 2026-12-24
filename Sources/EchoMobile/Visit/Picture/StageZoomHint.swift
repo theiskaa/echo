@@ -127,6 +127,11 @@
       return (shows || drawn.opacity > .zero) && reach.contains(point)
     }
 
+    // Its own, as a view fading out is clear to UIKit's from the start of its fade, though it still shows.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+      isUserInteractionEnabled && self.point(inside: point, with: event) ? self : nil
+    }
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       let room = superview.map { convert($0.bounds, from: $0) }
       let reach = OverlayReach.frame(bounds, in: room)

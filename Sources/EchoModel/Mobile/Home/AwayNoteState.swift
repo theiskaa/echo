@@ -1,14 +1,17 @@
 /// What a Mac's page says under its button while the Mac is out of reach and no way to it away from its network is
-/// kept: how to get one, over the button that shows the page for adding a Mac.
+/// kept: what it takes, beside the button that adds it by a name typed.
 public struct AwayNoteState: Equatable, Sendable {
-  /// How the Mac is reached away from its network, and what to do so it can be.
-  public var text: String
-  /// "Add by Name", which shows the page for adding a Mac.
+  /// "Away from home?".
+  public var title: String
+  /// "Needs Tailscale on both".
+  public var detail: String
+  /// "Add by Name", which opens the field for its name.
   public var addByName: String
 
   /// Creates the note.
-  public init(text: String, addByName: String) {
-    self.text = text
+  public init(title: String, detail: String, addByName: String) {
+    self.title = title
+    self.detail = detail
     self.addByName = addByName
   }
 }

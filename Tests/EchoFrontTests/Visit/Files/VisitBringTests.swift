@@ -9,12 +9,10 @@ import Testing
 
 /// What the person asks for of the Mac's copy, through a whole visit to a Mac played on the other end of a link in
 /// memory.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
 @MainActor
 struct VisitBringTests {
   private let clock = ManualClock()
-  private let homeKey = KeyHash.sample("Home")
-  private let studioKey = KeyHash.sample("Studio")
 
   // Files over what comes by itself.
   private static func big(_ id: UInt32 = 1) throws -> FilesOffered {
@@ -22,34 +20,21 @@ struct VisitBringTests {
   }
 
   @Test(
-    "asking for what the Mac copied lets go of it, and files it offers then come at once, over what comes by itself",
-    .enabled(if: Frame.pictureDecodes)
+    "asking for what the Mac copied lets go of it, and files it offers then come at once, over what comes by itself"
   )
   func bringCopiedFetchesAtOnce() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    front.arrives = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letInWithPicture()
+    let (_, visit) = try await RecordedFront.studioForFiles(link, mac: mac, clock: clock)
     await eventually { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     var streams = mac.fileStreams()
       .makeAsyncIterator()
     visit.bringCopied()
-    while true {
-      if case .letGo = try await mac.input.receive() {
-        break
-      }
-    }
+    try await mac.awaitRelease()
     try await mac.control.send(.filesOffered(try Self.big()))
     let stream = try #require(await streams.next())
-    guard case .fetch(let fetch) = try await stream.next() else {
-      Issue.record("the Mac was asked for nothing")
-      return
-    }
+    let fetch = try await stream.nextFetch()
     #expect(fetch.id == 1)
     #expect(visit.shown?.chrome.transfer?.action == nil)
     await stream.end()
@@ -57,18 +42,12 @@ struct VisitBringTests {
   }
 
   @Test(
-    "asking for what the Mac copied while watching again after control lets go of nothing: only what is asked for once controlling comes",
-    .enabled(if: Frame.pictureDecodes)
+    "asking for what the Mac copied while watching again after control lets go of nothing: only what is asked for once controlling comes"
   )
   func bringWhileWatching() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    front.arrives = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letInWithPicture()
+    let (front, visit) = try await RecordedFront.studioForFiles(link, mac: mac, clock: clock)
     await eventually { visit.shown?.chrome.hasPicture == true }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
@@ -79,16 +58,13 @@ struct VisitBringTests {
     // The visit takes in what its session heard in a turn of its own, in order: the pace told after the offer reaches
     // the front only once the visit took the offer, which is left, as nothing was let go, before the ask below.
     try await mac.control.send(.keyRepeatPace(.off))
-    try await mac.untilHeard()
+    _ = try await mac.saidUntilAnswered()
     await eventually { front.paces.last == .off }
     visit.send(.control)
     visit.bringCopied()
     try await mac.control.send(.filesOffered(try Self.big(2)))
     let stream = try #require(await streams.next())
-    guard case .fetch(let fetch) = try await stream.next() else {
-      Issue.record("the Mac was asked for nothing")
-      return
-    }
+    let fetch = try await stream.nextFetch()
     #expect(fetch.id == 2)
     await stream.end()
     visit.disconnect()
@@ -96,26 +72,16 @@ struct VisitBringTests {
 
   @Test(
     "a bring the Mac couldn't read what was copied for leaves nothing asked, so files copied there after it wait for Bring",
-    .enabled(if: Frame.pictureDecodes),
     arguments: [Notice.clipboardNotAllowed, .filesUnreadable]
   )
   func bringUnreadAsksNothingMore(_ notice: Notice) async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
-    front.arrives = true
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letInWithPicture()
+    let (_, visit) = try await RecordedFront.studioForFiles(link, mac: mac, clock: clock)
     await untilObserved { visit.shown?.chrome.hasPicture == true }
     visit.send(.control)
     visit.bringCopied()
-    while true {
-      if case .letGo = try await mac.input.receive() {
-        break
-      }
-    }
+    try await mac.awaitRelease()
     try await mac.control.send(.notice(notice))
     try await mac.control.send(.filesOffered(try Self.big()))
     await untilObserved { visit.shown != nil && visit.files?.shown.fetch?.stage == .asking }

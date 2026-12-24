@@ -1,3 +1,4 @@
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Testing
@@ -8,9 +9,9 @@ import Testing
 /// Mac's start that answers it, and a start the Mac has since gone on from never changes what is asked.
 @MainActor
 struct VisitStateSwitchTests {
-  private let first = DisplayInfo(id: 1, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-  private let second = DisplayInfo(id: 2, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-  private let third = DisplayInfo(id: 3, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+  private let first = DisplayInfo.retina(id: 1, name: "", width: 32, height: 32)
+  private let second = DisplayInfo.retina(id: 2, name: "", width: 32, height: 32)
+  private let third = DisplayInfo.retina(id: 3, name: "", width: 32, height: 32)
 
   @Test("a display chosen that goes and comes back before the start of the one in its place never takes a press there")
   func goneAndBack() {

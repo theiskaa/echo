@@ -10,8 +10,8 @@ public struct KeyRowCap: Equatable, Sendable {
   /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More shows the shortcut keys,
   /// "Shown".
   public var value: String?
-  /// A command's keys as a Mac's menu writes them, "⌘Z", shown after its name in its callout and the list of every
-  /// key; nil for a key that is its own keys.
+  /// A command's keys as a Mac's menu writes them, "⌘Z", shown after its name in its callout; nil for a key that is its
+  /// own keys.
   public var keys: String?
   /// What VoiceOver reads after a pause: what it does, or the gesture that does the same, "Or swipe up with three
   /// fingers on the screen".
@@ -25,8 +25,8 @@ public struct KeyRowCap: Equatable, Sendable {
   /// On ⌘, which shows the Mac's commands when held: the name of its action that shows them, "Show Commands", and
   /// its finger is told as it moves; nil on any other key.
   public var commands: String?
-  /// Whether its face is drawn quiet, as a key that acts on the Mac and not on the line written in Line, or one that
-  /// waits for control as the person watches. It still presses.
+  /// Whether its face is drawn quiet, as a key that acts on the Mac and not on the line written in Line. It still
+  /// presses.
   public var quiet: Bool
 
   /// Creates a key.

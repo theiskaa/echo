@@ -8,7 +8,7 @@
   extension MobileSeams {
     /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock,
     /// the device's own date and time, Echo's port at each Mac's address, the device's own signals, its own haptics,
-    /// as its hardware tells, played by UIKit, Echo's page in the system's Settings, the hardware keyboards
+    /// as its hardware tells, played by UIKit, Echo's page in the system's Settings, TestFlight, the hardware keyboards
     /// GameController sees come and go, the device's camera, the version and build the app read, the path's
     /// interfaces as Network first gives them, where a tunnel shows as one of type `other`, and the device's speaker.
     ///
@@ -40,6 +40,18 @@
         openSettings: {
           if let page = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(page)
+          }
+        },
+        openUpdates: {
+          // TestFlight itself, or its page, which offers it, where it isn't on the device. Until Echo is on the App
+          // Store, which it then opens instead.
+          guard let app = URL(string: "itms-beta://"), let page = URL(string: "https://testflight.apple.com") else {
+            return
+          }
+          UIApplication.shared.open(app) { opened in
+            if !opened {
+              UIApplication.shared.open(page)
+            }
           }
         },
         hardwareKeyboard: { GCKeyboard.coalesced != nil },

@@ -11,8 +11,8 @@ import SwiftUI
 final class SettingsController: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private let hosting: NSHostingView<SettingsView>
-  // What the window draws now, which the countdown on the sheet writes its time into.
-  private var drawn: SettingsState
+  // What the window draws now, once it has been drawn, which the countdown on the sheet writes its time into.
+  private var drawn: SettingsState?
   private let handler: SettingsHandler
   // Only for its title band, which places the window buttons as the main window's.
   private let bar = NSToolbar()
@@ -25,20 +25,22 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private(set) var pairCode: PairCodeController?
   // What Sound on a remembered Mac does, by the rule the banner's answer follows too.
   private let hear: HearPress
+  // What Unlock on a remembered device does: on only by the person's own press, or with the owner's confirmation.
+  private let unlock: UnlockPress
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
 
   /// Creates Settings' window, not yet shown.
   ///
   /// - Parameters:
-  ///   - handler: What Settings does with the person's choices, as Setup and the banner do.
+  ///   - handler: What Settings does with the person's choices, as the introduction and the banner do.
   ///   - hidden: Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
   ///   - presence: Whether the person is at this Mac.
   init(handler: SettingsHandler, hidden: HiddenWindows, presence: Presence) {
     self.handler = handler
     hear = HearPress(echo: handler.echo)
+    unlock = UnlockPress(echo: handler.echo)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
-    drawn = state
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
@@ -56,6 +58,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
     window.toolbarStyle = .unified
     // The window keeps its width and grows taller, as System Settings'; the content fills it.
     hosting.sizingOptions = []
+    // As the main window's: a page that scrolls would reach up over the title band and take its buttons' clicks.
+    hosting.safeAreaRegions = []
     window.contentMinSize = CGSize(width: SettingsLayout.size.width, height: SettingsLayout.leastHeight)
     window.contentMaxSize = CGSize(width: SettingsLayout.size.width, height: .greatestFiniteMagnitude)
     window.contentView = hosting
@@ -91,7 +95,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
   ///
   /// - Parameter section: The section to turn to; nil keeps the one the person left it on.
   func show(section: SettingsSection? = nil) {
-    handler.echo.lookForMacs()
     if let section {
       apply(session.turn(to: section))
     }
@@ -103,8 +106,11 @@ final class SettingsController: NSObject, NSWindowDelegate {
           pairCode: self?.pairCode?.session,
           left: self?.pairCode?.left ?? .zero
         )
-      } apply: { [weak self] in
-        self?.draw($0)
+      } apply: { [weak self] state in
+        // What it follows changes more often than what it shows, as an open Mac's stats do.
+        if let self, state != drawn {
+          draw(state)
+        }
       }
       handler.permissions.begin()
       handler.loginItem.refresh()
@@ -170,7 +176,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   private func drawCountdown() {
-    draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
+    if let drawn {
+      draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
+    }
   }
 
   // Keeps this Mac's name and icon as the session ended changing them, then lets a shortcut being recorded go.
@@ -186,7 +194,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
   /// section, the previous and next one, the search, the sidebar and this Mac's name and icon are the session's; the
   /// sheet that pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest
-  /// are the app's, as from Setup and the banner.
+  /// are the app's, as from the introduction and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {
@@ -214,13 +222,18 @@ final class SettingsController: NSObject, NSWindowDelegate {
       pairCode?.ask()
     case .closePairCode:
       pairCode?.close()
-    case .allowScan:
-      pairCode?.allow()
-    case .denyScan:
-      pairCode?.deny()
+    case .answerScan(let answer):
+      pairCode?.answer(answer)
     case .letHear(let row, let allows):
       letHear(row, allows: allows)
-    case .share, .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
+    case .letUnlock(let row, let allows):
+      letUnlock(row, allows: allows)
+    case .share(let on):
+      handler.handle(event, from: .settings)
+      if on {
+        pairCode?.startOver()
+      }
+    case .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
       .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale, .openTailscale, .showInFinder,
       .openLoginItems:
       handler.handle(event, from: .settings)
@@ -238,6 +251,19 @@ final class SettingsController: NSObject, NSWindowDelegate {
     let name = echo.looks.look(of: mac)
       .shownName(own: mac.name)
     hear.answer(mac.key, name: name, allows: allows, from: origin)
+  }
+
+  // Unlock on a remembered device: the press is read first, while AppKit is still handling the click or key that ran
+  // the switch, if one did.
+  private func letUnlock(_ row: String, allows: Bool) {
+    let origin = PressOrigin.now(in: window)
+    let echo = handler.echo
+    guard let mac = echo.macs.mac(row: row) else {
+      return
+    }
+    let name = echo.looks.look(of: mac)
+      .shownName(own: mac.name)
+    unlock.answer(mac.key, name: name, allows: allows, from: origin)
   }
 
   // Where the window buttons end (``NSWindow/buttonsEnd``), which the toggle and the title band's words keep clear of.
@@ -278,6 +304,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     pairCode?.windowClosed()
     hear.stop()
+    unlock.stop()
     apply(session.keepEdit())
     following?.stop()
     following = nil
@@ -303,15 +330,17 @@ final class SettingsController: NSObject, NSWindowDelegate {
       sharing: echo.sharing,
       name: echo.ownName,
       macs: echo.macs,
-      others: echo.otherMacs,
+      openHere: echo.macs.first { echo.leaves(row: $0.rowID) }?.rowID,
       looks: session.editing?.shown(over: echo.looks) ?? echo.looks,
       preferences: handler.preferences.values,
       recording: handler.shortcut.isRecording,
       typed: handler.shortcut.last,
       permissions: handler.permissions.states,
+      pictureBlocked: echo.host.pictureBlocked,
       openAtLogin: handler.loginItem.isOn,
       openAtLoginFailed: handler.loginItem.failed,
       openAtLoginWaits: handler.loginItem.waits,
+      canLook: echo.canLook,
       problem: echo.problem,
       reopening: echo.reopening,
       handingOver: echo.handingOver,
@@ -320,6 +349,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       macOS: handler.configuration.macOS,
       pairCode: pairCode,
       request: echo.host.request,
+      choice: echo.prompt,
       left: left
     )
     return SettingsPresenter.state(session: session, facts: facts)

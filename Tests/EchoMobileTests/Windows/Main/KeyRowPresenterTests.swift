@@ -16,37 +16,29 @@ struct KeyRowPresenterTests {
   @Test("a Paste that sent nothing says why, naming this device, and offers the Mac's own copy by name")
   func pasteMissedTip() {
     let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")
-    #expect(phone.words == "Its app marked the copy on this iPhone private, so Echo doesn't send it.")
-    #expect(phone.open == "Paste from Studio")
+    #expect(phone.note.title == "Not pasted")
+    #expect(phone.note.words == "The app you copied from keeps this private, so Echo doesn't send it.")
+    #expect(phone.note.action == "Paste What Studio Copied")
     #expect(phone.action == .pasteMacCopy)
     let pad = KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: "Studio")
-    #expect(pad.words == "Nothing copied on this iPad to paste.")
+    #expect(pad.note.words == "Nothing is copied on this iPad.")
     #expect(pad.action == .pasteMacCopy)
-  }
-
-  @Test("a key tapped while watching says keys go once control is taken, with Take Control unless reconnecting")
-  func watchingTip() {
-    let tip = KeyRowPresenter.watchingTip(mac: "Studio", canTake: true)
-    #expect(tip.words == KeyRowWords.keysGoOnceTaken("Studio"))
-    #expect(tip.open == MenuBarWords.takeControl)
-    #expect(tip.action == .takeControl)
-    #expect(KeyRowPresenter.watchingTip(mac: "Studio", canTake: false).open == nil)
   }
 
   @Test("a Paste whose read wasn't allowed points to Settings instead")
   func pasteUnreadableTip() {
     let tip = KeyRowPresenter.pasteMissedTip(.unreadable, here: .iPhone, mac: "Studio")
-    #expect(tip.open == "Open Settings")
+    #expect(tip.note.action == "Open Settings")
     #expect(tip.action == .openSystemSettings)
   }
 
   @Test("a Paste whose files weren't ready, or couldn't be kept here, says so and to paste again, not to open Settings")
   func pasteNotReadyTip() {
     let late = KeyRowPresenter.pasteMissedTip(.notReady, here: .iPad, mac: "Studio")
-    #expect(late.words == "Your copy wasn't ready on this iPad yet, so nothing was pasted. Paste again in a moment.")
+    #expect(late.note.words == "Your copy wasn't ready yet. Paste again in a moment.")
     #expect(late.action == .pasteMacCopy)
     let full = KeyRowPresenter.pasteMissedTip(.notCopied, here: .iPhone, mac: "Studio")
-    #expect(full.words == "Echo couldn't keep your copy on this iPhone, so nothing was pasted. Paste again.")
+    #expect(full.note.words == "Echo couldn't keep your copy on this iPhone. Paste again.")
     #expect(full.action == .pasteMacCopy)
     let onMac = ViewerWords.pasteMissed(.notReady, here: .mac, mac: "Studio")
     #expect(!onMac.contains("Settings"))
@@ -56,16 +48,18 @@ struct KeyRowPresenterTests {
   func pasteTip() {
     #expect(KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true).tip == nil)
     let tip = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, tip: KeyRowPresenter.pasteTip).tip
-    #expect(tip?.words == "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.")
-    #expect(tip?.open == "Open Settings")
+    #expect(tip?.note.title == "Paste without being asked")
+    #expect(tip?.note.words == "Set Paste from Other Apps to Allow in Settings › Echo.")
+    #expect(tip?.note.action == "Open Settings")
   }
 
   @Test("the tip for a refused q names the modifiers on, as macOS writes them, and the Mac")
   func cutOffTip() {
     let lock = KeyRowPresenter.cutOffTip(.locks, modifiers: [.command, .control, .capsLock], mac: "Studio")
-    #expect(lock.words == "With ⌃⌘ on, this would lock Studio's screen.")
+    #expect(lock.note.title == "Not sent")
+    #expect(lock.note.words == "With ⌃⌘ on, this would lock Studio's screen.")
     let out = KeyRowPresenter.cutOffTip(.logsOut, modifiers: [.shift, .command], mac: "Studio")
-    #expect(out.words == "With ⇧⌘ on, this would log out of Studio.")
+    #expect(out.note.words == "With ⇧⌘ on, this would log out of Studio.")
   }
 
   @Test("the strip shows only while text is held")
@@ -89,26 +83,48 @@ struct KeyRowPresenterTests {
 
   @Test("while paused what is typed waits and Send waits, with the note that says so")
   func notes() {
-    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", sending: true, offersLine: true)
+    var typed = shown("hi", note: .paused)
+    typed.paused = true
+    let paused = KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)
     #expect(paused?.note == "The picture is paused. What you type waits here.")
     #expect(paused?.canSend == false)
   }
 
-  @Test("sends that may not have reached the Mac show apart from what is typed, from their start, with their Return")
+  @Test("lines kept apart are said once: sends that may not have arrived, text that can't go, lines that wait")
   func attempts() {
     var typed = shown("C")
-    typed.attempts = [.init(text: "rm -rf build", returned: true), .init(text: "B", returned: false)]
+    typed.attempts = [
+      .init(text: "D", returned: false, reason: .waits),
+      .init(text: "a\nb", returned: false, reason: .refused),
+      .init(text: "rm -rf build", returned: true),
+      .init(text: "B", returned: false),
+      .init(text: "E", returned: false, reason: .waits),
+      .init(text: "c\nd", returned: false, reason: .refused),
+      .init(text: "e\tf", returned: false, reason: .refused),
+    ]
     let strip = KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)
     #expect(strip?.waiting == "C")
     #expect(
       strip?.attempts == [
-        TypingStripAttempt(text: "rm -rf build", detail: "May not have reached Studio. Return was asked for too."),
-        TypingStripAttempt(text: "B", detail: "May not have reached Studio."),
+        TypingStripAttempt(
+          id: 2,
+          text: "rm -rf build",
+          heading: "May not have reached Studio",
+          returned: "Return was asked for too."
+        ),
+        TypingStripAttempt(id: 3, text: "B"),
+        TypingStripAttempt(
+          id: 1,
+          text: "a↵b",
+          heading: "Remove the line break ↵ to send. It would press Return partway."
+        ),
+        TypingStripAttempt(id: 5, text: "c↵d"),
+        TypingStripAttempt(id: 6, text: "e⇥f", heading: "Remove the tab ⇥ to send. It would press Tab partway."),
+        TypingStripAttempt(id: 4, text: "E", heading: "Comes back next"),
+        TypingStripAttempt(id: 0, text: "D"),
       ]
     )
-    #expect(strip?.canEdit == false)
     typed.waiting = ""
-    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)?.canEdit == true)
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)?.hasText == false)
   }
 
@@ -118,6 +134,48 @@ struct KeyRowPresenterTests {
     typed.attempts = [.init(text: "my notes", returned: false)]
     typed.secret = true
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)?.attempts.isEmpty == true)
+  }
+
+  @Test("what is typed in Live over a paused picture is said to be unsent, apart from any field, a Return shown as ↵")
+  func aheadShowsApart() throws {
+    var typed = shown("")
+    typed.keyboardUp = true
+    typed.ahead = .init(text: "git push\n", returned: false)
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: false, offersLine: false))
+    #expect(strip.ahead == TypingStripAttempt(id: 0, text: "git push↵", heading: "Not sent yet"))
+    #expect(!strip.showsRow)
+  }
+
+  @Test("what may be a password shows as dots, unsent or kept apart, and VoiceOver hears that it is hidden")
+  func dots() throws {
+    var typed = shown("")
+    typed.ahead = .init(text: "theis\thunter2", returned: false, shown: "theis\t•••••••")
+    typed.attempts = [.init(text: "hunter2", returned: true, shown: "•••••••")]
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(strip.ahead?.text == "theis⇥•••••••")
+    #expect(strip.ahead?.spoken == "theis⇥, the rest hidden, as it may be a password")
+    #expect(strip.attempts.first?.text == "•••••••")
+    #expect(strip.attempts.first?.spoken == "Hidden, as it may be a password. Return was asked for too.")
+  }
+
+  @Test("keys alone show as their signs, which VoiceOver names and no tap brings back to edit")
+  func keysAlone() throws {
+    var typed = shown("")
+    typed.ahead = .init(text: "\u{8}", returned: false)
+    typed.attempts = [
+      .init(text: "\n\t ", returned: false),
+      .init(text: " ", returned: false, shown: "•"),
+      .init(text: "ls", returned: true),
+    ]
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(strip.ahead?.text == "⌫")
+    #expect(strip.ahead?.keys == "Delete")
+    #expect(strip.attempts.map(\.text) == ["↵⇥␣", "•", "ls"])
+    #expect(strip.attempts.map { $0.keys == nil } == [false, false, true])
+    let hidden = "Hidden, as it may be a password"
+    #expect(
+      strip.attempts.map(\.spoken) == ["Return, Tab, Space", hidden, "ls. Return was asked for too."]
+    )
   }
 
   @Test("an input method's composition alone shows the strip, with nothing to send")
@@ -143,13 +201,13 @@ struct KeyRowPresenterTests {
     #expect(empty.send == KeyRowWords.insert)
     #expect(empty.sendAndReturn == KeyRowWords.insertAndReturn)
     #expect(!empty.canSend)
-    #expect(empty.modes?.canSwitch == true)
+    #expect(empty.leadsWithSwitch)
     typed.waiting = "hello"
     typed.note = .moved
     let moved = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(moved.send == KeyRowWords.insertHere)
     #expect(moved.sendAndReturn == KeyRowWords.insertHereAndReturn)
-    #expect(moved.modes?.canSwitch == false)
+    #expect(!moved.leadsWithSwitch)
   }
 
   @Test("with the keyboard down nothing offers Live or Line, and the strip shows only for what waits")
@@ -160,12 +218,11 @@ struct KeyRowPresenterTests {
     #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", sending: true, offersLine: true)?.modes == nil)
   }
 
-  @Test("spoken words waiting outside Line take the field with Discard leading, named as Line's two circles are")
+  @Test("spoken words waiting outside Line take the whole row as a line does, their two circles named as Line's are")
   func spokenWordsShareLineWords() throws {
     let words = try #require(
       KeyRowPresenter.strip(shown("and push it"), mac: "Studio", sending: true, offersLine: true)
     )
-    #expect(words.leadsWithDiscard)
     #expect(!words.leadsWithSwitch)
     #expect(words.showsField)
     #expect(words.discard == KeyRowWords.discard)
@@ -178,8 +235,17 @@ struct KeyRowPresenterTests {
     let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(line.send == words.send)
     #expect(line.sendAndReturn == words.sendAndReturn)
-    #expect(line.leadsWithSwitch)
-    #expect(!line.leadsWithDiscard)
+    #expect(!line.leadsWithSwitch)
+  }
+
+  @Test("the switch steps aside for spoken words in Live and for a word still being composed", arguments: ["hi", ""])
+  func switchStepsAside(waiting: String) throws {
+    var typed = shown(waiting, composing: waiting.isEmpty ? "한" : "")
+    typed.keyboardUp = true
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(strip.modes != nil)
+    #expect(!strip.leadsWithSwitch)
+    #expect(strip.showsField)
   }
 
   @Test("in Live with the keyboard up and nothing waiting only the switch shows, with no field")
@@ -202,7 +268,6 @@ struct KeyRowPresenterTests {
     let words = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: false))
     #expect(words.modes == nil)
     #expect(!words.line)
-    #expect(words.leadsWithDiscard)
     #expect(words.placeholder.isEmpty)
   }
 
@@ -212,7 +277,7 @@ struct KeyRowPresenterTests {
     typed.keyboardUp = true
     let live = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(live.modes?.lineOn == false)
-    #expect(live.modes?.canSwitch == true)
+    #expect(live.leadsWithSwitch)
     typed.line = true
     let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(line.modes?.lineOn == true)
@@ -226,7 +291,7 @@ struct KeyRowPresenterTests {
     typed.keyboardUp = true
     let held = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: false))
     #expect(held.line)
-    #expect(held.modes?.canSwitch == false)
+    #expect(!held.leadsWithSwitch)
     #expect(held.canSend)
     #expect(!typed.leavesLine)
     typed.waiting = ""
@@ -250,14 +315,19 @@ struct KeyRowPresenterTests {
     #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true)).caret == 5)
   }
 
-  @Test("a password field hides the field and the switch, leaving its note")
-  func passwordFieldLeavesTheNote() throws {
-    var typed = shown("")
+  @Test("a password field hides what waits, as its note says, and with nothing waiting says only that a pause cut it")
+  func passwordFieldHidesWhatWaits() throws {
+    var typed = shown("my notes")
     typed.secret = true
     typed.keyboardUp = true
     let hidden = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(!hidden.showsRow)
-    #expect(hidden.note != nil)
+    #expect(hidden.note == KeyRowWords.typedHidden("Studio"))
+    typed.waiting = ""
+    typed.line = true
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true) == nil)
+    typed.passwordCut = true
+    let cut = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(cut.note == KeyRowWords.passwordCut("Studio"))
   }
-
 }

@@ -9,7 +9,8 @@ Four things decide every change, in this order when they conflict:
 1. **Fast.** Latency first, then frame rate. A change on the frame or input path comes with numbers.
 2. **Sharp.** Full Retina pixels, 4:4:4 colour, and a still screen always ends sharp.
 3. **Light.** No dependency outside this repository. No timer, socket or polling while nothing is
-   shared or connected. No video bytes while the screen is still.
+   shared or connected, but for one: while the last page of the introduction is open and in front, Echo looks for
+   Macs again 3 s after each look, until one is found (`IntroductionLook`). No video bytes while the screen is still.
 4. **Clean.** The smallest design that does it well. Add a file, type, setting or message only when the
    work needs it, and say in the change what you left out.
 
@@ -41,11 +42,12 @@ Four things decide every change, in this order when they conflict:
 - Each front end is its own level-4 target over the same levels below it: `EchoMac`, the Mac app with its window and
   menu bar item, an executable whose plist and icon are in `Apps/Mac/`; `EchoMobile`, the iPad and iPhone app, a library
   that the Xcode project in `Apps/Mobile/` runs from a shell holding only `@main`, the one read of which device it runs
-  on, its plist, its privacy manifest and its icon; a terminal viewer joins as `EchoTerminal`. Everything a front end
-  shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session, decoding and pacing in
-  `EchoViewer`; the presenters, the words, the look and the visit's values in `EchoFront`. What a front end owns stays
-  in it: its input, its picture's view, its windows and its platform's calls. A front end draws through `EchoViewer`'s
-  `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4 knows which one it serves.
+  on, its plist, its privacy manifest, its launch colour and its icon; a terminal viewer joins as `EchoTerminal`.
+  Everything a front end shares lives below level 4: the wire, the link, trust and identity in `EchoLink`; the session,
+  decoding and pacing in `EchoViewer`; the presenters, the words, the look and the visit's values in `EchoFront`. What a
+  front end owns stays in it: its input, its picture's view, its windows and its platform's calls. A front end draws
+  through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4 knows which one
+  it serves.
 - `EchoWire` is pure: no IO, no framework but Foundation. A change to a message's bytes raises the
   version, writes its fixtures into `Tests/EchoWireTests/Fixtures/` (by `internal/fixtures/wire/make-v3.py` or
   its successor, from `internal/docs/wire.md` alone), and updates `internal/docs/wire.md`, in the same change. What
@@ -78,10 +80,10 @@ Four things decide every change, in this order when they conflict:
   reason. One that lives with something is cancelled by its owner; a short one that runs to its end on its
   own, such as a hop to the main actor or a timer that only acts while what it serves still stands, says so
   in that comment. Four are left running on purpose because waiting for them is the bug: `ShieldedSend`'s
-  send (Network traps on a send from a cancelled task), `ShieldedReceive`'s receive (a cancelled receive on the
-  shared Mac traps below macOS 27 once Network is ending its connection), the loser of `withDeadline` (a dial
-  slow to stop must not hold the deadline), and `Nearby.live`'s browse (a browse waiting on Local Network
-  consent is slow to stop). Clocks are injected; no sleeps on the wall clock in tests.
+  send (Network traps on a send from a cancelled task), `ShieldedReceive`'s receive (a cancelled receive traps
+  below macOS 27 once Network is ending its connection), the loser of `withDeadline` (a dial slow to stop must
+  not hold the deadline), and `Nearby.live`'s browse (a browse waiting on Local Network consent is slow to
+  stop). Clocks are injected; no sleeps on the wall clock in tests.
 - Shipped targets build with strict memory safety, so the compiler makes every unsafe expression say
   `unsafe`. That, `@unchecked Sendable` and `nonisolated(unsafe)` appear only in the files listed in
   `internal/scripts/unsafe-allowlist.txt`, each with a comment saying why it is safe.
@@ -96,9 +98,10 @@ Four things decide every change, in this order when they conflict:
 ## The frame and input paths
 
 - Never cancel a pending receive on a lane that stays in use: on QUIC it ends the stream. Each lane has one
-  reader for the session's life; `Link.untilClosed()` notices the other Mac leaving without reading. The shared
-  Mac reads every stream through `ShieldedReceive`: where it keeps streams no cancellation reaches a receive, and
-  one whose reader gave up reads its stream to its end.
+  reader for the session's life; `Link.untilClosed()` notices the other Mac leaving without reading. Both Macs
+  read every stream through `ShieldedReceive`: where streams are kept no cancellation reaches a receive, and one
+  whose reader gave up reads its stream to its end. Each stream and datagram channel opens through its connection's
+  `Openings`, as an opening cut short stops the process, and so does a receive begun in a cancelled task: none is.
 - A frame stays on one serial queue from capture to encode, and on one from decode to draw. It never
   touches the main actor.
 - Pixels are never copied in our code: they move as `CVPixelBuffer` and `CMSampleBuffer`. Compressed
@@ -109,8 +112,14 @@ Four things decide every change, in this order when they conflict:
   and posting it.
 - Keys go with exactly the modifiers that were sent, but for two: an arrow's press also carries the fn and keypad
   flags a keyboard's arrow does, and one character typed while a modifier is held goes as the key that types it on the
-  shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only.
+  shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only, but for the
+  password at the lock screen below.
   Everything held is let go when the window stops being key, the session ends, or the Mac locks.
+- A locked Mac takes nothing from a viewer but one message: the password, from a device the person there allowed to
+  unlock it, typed at that account's own lock screen with Return in one turn, through the HID event tap, the only one
+  the lock screen takes (measured on macOS 27.0.1). Each key it presses goes only while that lock screen is still in
+  front, read just before it, so none lands on a Mac unlocked meanwhile; what it pressed always comes up. Echo never
+  keeps the password.
 - A session can never click or type into Echo's own windows. Echo's window is left out of the picture while it shows
   another Mac, so no third Mac's screen goes on; the banner and the prompt are in it.
 

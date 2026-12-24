@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Pair…", the last of the sidebar's rows: a link in a dashed ring where a Mac's tile stands.
+/// "Pair…", the row after the person's own Macs: a link in a dashed ring where a Mac's tile stands.
 struct PairRow: View {
   let title: String
   let isSelected: Bool
@@ -29,24 +29,13 @@ struct PairRow: View {
 }
 
 #if DEBUG
-  #Preview("At rest and selected") {
-    VStack(spacing: MainLayout.rowGap) {
-      PairRow(title: "Pair…", isSelected: false) {}
-      PairRow(title: "Pair…", isSelected: true) {}
+  #Preview("At rest and selected, light and dark") {
+    LightAndDark {
+      VStack(spacing: MainLayout.rowGap) {
+        PairRow(title: "Pair…", isSelected: false) {}
+        PairRow(title: "Pair…", isSelected: true) {}
+      }
+      .sampleSidebar()
     }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
-  }
-
-  #Preview("At rest and selected, dark") {
-    VStack(spacing: MainLayout.rowGap) {
-      PairRow(title: "Pair…", isSelected: false) {}
-      PairRow(title: "Pair…", isSelected: true) {}
-    }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Colors.groundRecessed)
-    .preferredColorScheme(.dark)
   }
 #endif

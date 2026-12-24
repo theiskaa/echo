@@ -3,24 +3,25 @@ import CoreGraphics
 
 /// Tells whether this Mac's screen is locked: at once, and on every change, from the distributed notifications macOS
 /// posts for it. They are taken even while Echo isn't the active app, which AppKit would otherwise hold back. Another
-/// account coming in front counts as locked too, from the moment this one's session gives way, or from the start when
-/// it already had, whether or not the screen locked first, until it is back in front.
+/// account coming in front counts as away, from the moment this one's session gives way, or from the start when it
+/// already had, whether or not the screen locked first, until it is back in front; only this account's own lock screen
+/// in front counts as locked.
 public final class LockWatch: NSObject, Sendable {
   /// This account's session as read now: whether its screen is locked, and whether it is the one in front.
   typealias Session = (locked: Bool, inFront: Bool)
 
   // Set once; the notification center calls in on its own thread.
-  private let changed: @Sendable (Bool) -> Void
+  private let changed: @Sendable (ScreenLock) -> Void
   private let read: @Sendable () -> Session
 
   /// Starts watching; `changed` is called with the current state first.
   ///
   /// - Parameters:
   ///   - read: Reads this account's session now.
-  ///   - changed: Called with true when the screen is locked, false when it isn't, on no particular thread.
+  ///   - changed: Called with how the screen stands, on no particular thread.
   init(
     reading read: @escaping @Sendable () -> Session = { LockWatch.now },
-    _ changed: @escaping @Sendable (Bool) -> Void
+    _ changed: @escaping @Sendable (ScreenLock) -> Void
   ) {
     self.changed = changed
     self.read = read
@@ -50,8 +51,7 @@ public final class LockWatch: NSObject, Sendable {
       name: NSWorkspace.sessionDidBecomeActiveNotification,
       object: nil
     )
-    let now = read()
-    changed(now.locked || !now.inFront)
+    changed(.reading(read()))
   }
 
   /// Stops watching.
@@ -63,25 +63,28 @@ public final class LockWatch: NSObject, Sendable {
   }
 
   @objc func sessionLeft() {
-    changed(true)
+    changed(.away)
   }
 
+  // Back in front, as the session says it is now; a read that says otherwise stays away.
   @objc func sessionBack() {
-    changed(read().locked)
+    changed(.reading(read()))
   }
 
+  // Locked at once, as the session read may not say so yet: at this account's own lock screen only while it is in
+  // front.
   @objc func screenLocked() {
-    changed(true)
+    changed(read().inFront ? .locked : .away)
   }
 
-  // An unlock while another account is in front leaves this one locked: its session coming back says when it isn't.
+  // An unlock while another account is in front leaves this one away: its session coming back says when it isn't.
   @objc func screenUnlocked() {
-    changed(!read().inFront)
+    changed(read().inFront ? .unlocked : .away)
   }
 
-  /// Whether this Mac's screen is locked: now, then on every change, for as long as it is read.
-  static var changes: AsyncStream<Bool> {
-    let (changes, report) = AsyncStream<Bool>.makeStream()
+  /// How this Mac's screen stands: now, then on every change, for as long as it is read.
+  static var changes: AsyncStream<ScreenLock> {
+    let (changes, report) = AsyncStream<ScreenLock>.makeStream()
     let watch = LockWatch { report.yield($0) }
     report.onTermination = { _ in watch.stop() }
     return changes

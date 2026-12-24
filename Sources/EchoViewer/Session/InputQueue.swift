@@ -118,11 +118,13 @@ struct InputQueue<Reader> {
     return .wait
   }
 
-  /// Ends the queue: nothing is taken from now.
+  /// Ends the queue: nothing is taken from now, and nothing that waited is kept, so a password waiting behind a send
+  /// that failed never outlives its session.
   ///
   /// - Returns: The reader that waited, to be told nothing more comes.
   mutating func close() -> Reader? {
     closed = true
+    waiting = []
     return take()
   }
 

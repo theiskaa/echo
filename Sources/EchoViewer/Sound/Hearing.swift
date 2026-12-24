@@ -7,15 +7,13 @@ import Synchronization
 /// committed, so nothing reaches the speaker before the person's ask is sure. The session's one datagram reader hands
 /// it each datagram, which is decoded there, and the speaker pulls decoded sound on its own clock, never waiting on a
 /// decoder or the queue: what waits to play has a lock of its own, held only to put sound in or take it out. A missing
-/// packet is given up ``reorderWait`` after a later one came, checked as packets arrive and every ``tickEvery`` between
-/// them. A missing packet, one that can't be decoded and one the decoder fails on each cost their time in
-/// silence, faded. How much waits to play follows how unevenly the packets arrive (``SoundJitter``) and how much the
-/// speaker plays at once.
+/// packet is given up ``reorderWait`` after a later one came, as another arrives or, when none does, by the setup's own
+/// task, which wakes only while one is missing. A missing packet, one that can't be decoded and one the decoder fails
+/// on each cost their time in silence, faded. How much waits to play follows how unevenly the packets arrive
+/// (``SoundJitter``) and how much the speaker plays at once.
 final class Hearing: Sendable {
   /// How long a packet waits for an earlier one before that one is given up: two of 10 ms.
   static let reorderWait = Duration.milliseconds(20)
-  /// How often a missing packet is checked for while none arrive: half the wait, 10 ms.
-  static let tickEvery = reorderWait / 2
 
   // What the datagram reader works with: the queue, the decoder and the measure of the network.
   private struct Playing {
@@ -27,6 +25,9 @@ final class Hearing: Sendable {
     var queue: SoundQueue
     let decoder: SoundDecoder
     var jitter: SoundJitter
+    // Gives up a missing packet in its time though no other arrives to do it, and what tells it that one is missing.
+    let givingUp: Task<Void, Never>
+    let gap: AsyncStream<Void>.Continuation
     var plays = false
     var tally = HearingTally()
   }
@@ -51,16 +52,14 @@ final class Hearing: Sendable {
   // Locked before ``waiting`` when both are; the speaker only ever locks ``waiting``.
   private let playing = Mutex<Playing?>(nil)
   private let waiting = Mutex<Waiting?>(nil)
-  // Gives up missing packets while none arrive.
-  private let ticking = Mutex<Task<Void, Never>?>(nil)
   private let woken: AsyncStream<Void>
   private let wake: AsyncStream<Void>.Continuation
   private let sink = Mutex<SoundSink?>(nil)
   // The stop of a speaker silenced at once, which ``stop()`` still waits for.
   private let stopping = Mutex<Task<Void, Never>?>(nil)
 
-  /// Hearing through an output, timing what arrives by `now`, and waiting on `tick` between checks for a missing
-  /// packet while none arrive.
+  /// Hearing through an output, timing what arrives by `now`, and waiting on `tick` until a missing packet is given up
+  /// while none arrive.
   ///
   /// - Parameters:
   ///   - output: The speaker.
@@ -127,13 +126,16 @@ final class Hearing: Sendable {
         return false
       }
       let jitter = SoundJitter(packetFrames: setup.profile.samplesPerPacket)
+      let (gaps, gap) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
       playing = Playing(
         epoch: epoch,
         mark: mark,
         ended: ended,
         queue: SoundQueue(epoch: epoch, depth: Self.depth(for: setup.profile), reorderWait: Self.reorderWait),
         decoder: decoder,
-        jitter: jitter
+        jitter: jitter,
+        givingUp: giveUp(epoch, at: gaps),
+        gap: gap
       )
       let playout = Playout(channels: setup.profile.channels, target: jitter.aim, most: 2 * jitter.aim)
       waiting.withLock { $0 = Waiting(epoch: epoch, playout: playout) }
@@ -164,10 +166,7 @@ final class Hearing: Sendable {
     }
     let opened = await output.open(setup.profile.channels, pull, gone, followed)
     guard let opened else {
-      playing.withLock { playing in
-        playing = nil
-        waiting.withLock { $0 = nil }
-      }
+      silence(epoch)
       return false
     }
     // Stopped meanwhile: the speaker just opened goes too.
@@ -176,19 +175,23 @@ final class Hearing: Sendable {
       return false
     }
     sink.withLock { $0 = opened }
-    let tick = self.tick
-    // Unstructured: it ticks for the setup's life, and goes when the setup is silenced or stops.
-    let ticks = Task { [weak self] in
-      while !Task.isCancelled {
-        try? await tick(Self.tickEvery)
-        guard let self, self.due(epoch) else {
-          return
+    wake.yield()
+    return true
+  }
+
+  // Gives up each missing packet of a setup in its time, from when `gaps` says one is missing until none is; nothing
+  // else wakes it. A packet that was only late leaves it one wake, when its time would have run out.
+  private func giveUp(_ epoch: UInt32, at gaps: AsyncStream<Void>) -> Task<Void, Never> {
+    // Unstructured: it waits for the setup's life, and goes when the setup is silenced or stops.
+    Task { [weak self, tick] in
+      for await _ in gaps {
+        while let wait = self?.due(epoch) {
+          guard (try? await tick(wait)) != nil else {
+            return
+          }
         }
       }
     }
-    ticking.withLock { $0 = ticks }
-    wake.yield()
-    return true
   }
 
   /// Plays what arrives for a prepared setup from now, unless it was silenced or replaced, or the output its press was
@@ -239,6 +242,9 @@ final class Hearing: Sendable {
         current.jitter.arrived(captured: packet.firstSample, at: now)
       }
       hand(Self.decode(pieces, in: &current), aim: current.jitter)
+      if current.queue.deadline != nil {
+        current.gap.yield()
+      }
       playing = current
     }
   }
@@ -246,21 +252,20 @@ final class Hearing: Sendable {
   /// Gives up the packets that waited too long for a missing one, as no packet arrived to do it.
   ///
   /// - Parameter epoch: The setup's epoch.
-  /// - Returns: Whether the setup still plays here.
+  /// - Returns: How long until the next missing packet is given up; nil while none is missing, or once the setup no
+  ///   longer plays here.
   @discardableResult
-  func due(_ epoch: UInt32) -> Bool {
+  func due(_ epoch: UInt32) -> Duration? {
     let now = now()
     return playing.withLock { playing in
-      guard var current = playing, current.epoch == epoch else {
-        return false
-      }
-      guard current.plays else {
-        return true
+      guard var current = playing, current.epoch == epoch, current.plays else {
+        return nil
       }
       playing = nil
       hand(Self.decode(current.queue.due(at: now), in: &current), aim: current.jitter)
+      let deadline = current.queue.deadline
       playing = current
-      return true
+      return deadline.map { $0 - now }
     }
   }
 
@@ -279,8 +284,7 @@ final class Hearing: Sendable {
     guard let (silenced, left) = silenced else {
       return
     }
-    ticking.withLock { $0.take() }?
-      .cancel()
+    silenced.givingUp.cancel()
     Self.log(silenced, left)
     guard let stopped = sink.withLock({ $0.take() }) else {
       return
@@ -295,9 +299,8 @@ final class Hearing: Sendable {
     let ended = playing.withLock { playing in
       (playing.take(), waiting.withLock { $0.take() })
     }
-    ticking.withLock { $0.take() }?
-      .cancel()
     if let stopped = ended.0 {
+      stopped.givingUp.cancel()
       Self.log(stopped, ended.1)
     }
     let stopped = sink.withLock { $0.take() }

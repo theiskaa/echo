@@ -1,50 +1,64 @@
 import SwiftUI
 
-/// Customize Keys, a page of Settings: the row as it lays out at the window's width, its touches off, with a line
-/// saying whether its middle scrolls there; the left card's keys, the middle's and More's, each ready to drag into a
-/// new order or remove, with a menu that moves it to another part; More, which stays, and the switch for the arrows;
-/// the keys in no part, in their groups, each with a plus that adds it to the middle and, held, a menu of the parts it
-/// can go to; the Mac's commands, each with its switch for the panel shown while ⌘ is held; and Reset to Default, which
-/// asks first. VoiceOver moves a key up or down its part, to another part, or off the row, from the key's actions.
+/// Customize Keys, a page of Settings: the keys themselves, in the parts of the row they stand in, the left card's, the
+/// middle's and the favorites, each with an empty place at its end while it takes another, and the right card's, which
+/// stay, with the switch for the arrows. A key is dragged to a new place in its part or to another part, and dragged
+/// out of the group it leaves the row; held, it shows a menu that does the same, and edits a shortcut of the person's
+/// own. Under them the keys in no part, in their groups, a tap adding one to the middle's end, and New Shortcut…; the
+/// Mac's commands, each with its switch for the panel shown while ⌘ is held; and Reset to Default, which asks first.
+/// VoiceOver moves a key up or down its part, to another part, or off the row, from the key's actions.
 struct KeyRowEditorPage: View {
   let state: KeyRowEditorState
   let send: (KeyRowEditorEvent) -> Void
-  // How the preview laid out, which the line under it says.
-  @State private var mode: KeyRowMode?
   @State private var asksReset = false
+  // The key being dragged, whether the finger holds it still, and where the row's keys stand on the page, for the
+  // system's reordering.
+  @State private var drag: KeyRowEditorState.Drag?
+  @State private var isHeld = false
+  @State private var rowFrame = CGRect.zero
+  // How often a KeyDrop has told of the key over it, which is let go once none does.
+  @State private var heard = 0
+  // The room the system keeps at the screen's foot and sides: a key let go over it is let go on the page.
+  @State private var edges = EdgeInsets()
 
   var body: some View {
-    List {
-      Section {
-        KeyRowEditorPreview(state: state.preview, width: state.previewWidth) { mode = $0 }
-      } footer: {
-        if let mode {
-          Text(state.line(for: mode))
+    // Anywhere on the page but the keys' own group is out of the row.
+    KeyDrop(drop: state.droppedOut, hold: hold, send: send) { _ in
+      SheetPage(title: state.title) {
+        // A key let go on its own group but on no part goes back where it was, and never reaches the page under it,
+        // which would take it off the row.
+        KeyDrop(drop: { _ in nil }, hold: hold, send: send) { _ in
+          placedKeys
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .named(KeyReorder.page))
+            } action: {
+              rowFrame = $0
+            }
+        }
+        KeyRowEditorAdd(
+          title: state.addTitle,
+          groups: state.groups,
+          newShortcut: state.newShortcut,
+          held: drag?.fromAdd,
+          canMove: { state.makesRoom($0, for: drag) },
+          add: { send(.move($0.key, to: .middle, before: nil)) },
+          new: { send(.newShortcut) },
+          places: menuItems
+        )
+        commands
+        FormGroup(look: .sheet, rowsLead: .nothing) {
+          ActionRow(title: state.reset, isDestructive: true) { asksReset = true }
         }
       }
-      parts
-      Section {
-        KeyRowEditorRow(row: state.more)
-        Toggle(state.arrows.title, isOn: Binding(get: { state.arrows.isOn }, set: { send(.arrows($0)) }))
-      } header: {
-        Text(state.rightTitle)
-      } footer: {
-        Text(state.rightFootnote)
+      .onGeometryChange(for: EdgeInsets.self) {
+        $0.safeAreaInsets
+      } action: {
+        edges = $0
       }
-      commands
-      keysToAdd
-      Section {
-        Button(state.reset, role: .destructive) { asksReset = true }
-      }
+      .padding(footAndSides(1))
     }
-    // Always ready to move and remove, in iOS's grouped look on the page's ground, as Settings' pages stand on it.
-    .scrollContentBackground(.hidden)
-    .background(Colors.listGround)
-    #if os(iOS)
-      .listStyle(.insetGrouped)
-      .environment(\.editMode, .constant(.active))
-    #endif
-    .sheetPageTitle(state.title)
+    .modifier(KeyReorder(state: state, drag: $drag, isHeld: $isHeld, row: $rowFrame, heard: $heard, send: send))
+    .padding(footAndSides(-1))
     .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
       Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
       Button(state.resetQuestion.cancel, role: .cancel) {}
@@ -54,132 +68,114 @@ struct KeyRowEditorPage: View {
     .animation(Motion.strong(Motion.crossFade), value: state.parts)
   }
 
-  // The left card, the middle and More: each one's keys, to drag into a new order and to remove.
-  private var parts: some View {
-    ForEach(state.parts, id: \.part) { part in
-      Section {
-        ForEach(part.rows) { row in
-          placed(row)
-            .deleteDisabled(!row.removable)
-        }
-        .onMove { send(.reorder(part.part, $0, $1)) }
-        .onDelete { offsets in
-          for offset in offsets {
-            send(.remove(part.rows[offset].key))
-          }
-        }
-      } header: {
-        Text(part.title)
-      } footer: {
-        Text(part.footnote)
-      }
-    }
-  }
-
-  // The Mac's commands, each with its switch that puts it on the panel shown while ⌘ is held or takes it off.
-  @ViewBuilder private var commands: some View {
-    if !state.commands.isEmpty {
-      Section {
-        ForEach(state.commands) { command in
-          Toggle(isOn: Binding(get: { command.isOn }, set: { send(.command(command.id, $0)) })) {
-            Label {
-              HStack(spacing: Spacing.s) {
-                Text(command.item.name)
-                Spacer(minLength: .zero)
-                Text(command.item.keys)
-                  .foregroundStyle(.secondary)
-                  .accessibilityLabel(command.item.spoken)
+  // The keys on the row, part by part, each part taking a key let go on it at its end; then the right card's keys,
+  // which stay, and the arrows' switch.
+  private var placedKeys: some View {
+    FormGroup(title: state.yourKeys, footnote: state.dragHint, look: .sheet, rowsLead: .nothing) {
+      ForEach(state.parts, id: \.part) { part in
+        KeyDrop(
+          isHeld: drag != nil,
+          drop: { state.dropped($0, on: part.part, over: nil) },
+          hold: hold,
+          send: send
+        ) { over in
+          KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
+            ForEach(part.slots(during: drag)) { slot in
+              switch slot {
+              case .key(let row), .kept(let row): tile(row, in: part)
+              case .empty:
+                KeyPlace(isTarget: over)
+                  // Touched only while a key is dragged, so it takes the key and is never lifted itself.
+                  .allowsHitTesting(drag != nil)
               }
-            } icon: {
-              Image(systemName: command.item.symbol)
             }
+            .movable(on: state.shelf(part.part, during: drag), isOn: state.makesRoom(part, for: drag))
           }
         }
-      } header: {
-        Text(state.commandsTitle)
-      } footer: {
-        Text(state.commandsFootnote)
       }
+      KeyRowEditorPart(title: state.rightTitle, footnote: state.rightFootnote, own: state.right.count) {
+        ForEach(state.right) { row in
+          KeyTile(cap: row.cap)
+            .accessibilityElement()
+            .accessibilityLabel(row.spoken)
+        }
+      }
+      SwitchRow(row: state.arrows) { send(.arrows($0)) }
     }
   }
 
-  // The keys in no part, in the catalog's groups, each to add.
-  private var keysToAdd: some View {
-    Section(state.addTitle) {
-      ForEach(state.groups, id: \.title) { group in
-        DisclosureGroup(group.title) {
-          ForEach(group.rows) { row in
-            adding(row)
-          }
-          if let new = group.new {
-            Button(new) { send(.newShortcut) }
-          }
-        }
+  // A key's tile, which is dragged, held shows its menu, shakes while a key is dragged that its part makes room for,
+  // and which VoiceOver moves up and down its part.
+  private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
+    KeyDrop(
+      reach: KeyRowLayout.editorReach,
+      isHeld: drag != nil,
+      drop: { state.dropped($0, on: part.part, over: row.key) },
+      hold: hold,
+      send: send
+    ) { over in
+      KeyTile(cap: row.cap, isTarget: over)
+        .modifier(Jiggle(isOn: state.shakes(part, during: drag), isHeld: $isHeld))
+        .modifier(KeyHeld(isHeld: drag?.key == row.key))
+    }
+    .keyLift(row)
+    .contextMenu {
+      menuItems(row)
+      if row.removable {
+        Button(state.words.remove, role: .destructive) { send(.remove(row.key)) }
       }
     }
-  }
-
-  // A key in a part: its face and name, and its menu, which moves it, edits a shortcut of the person's own, or removes
-  // it.
-  private func placed(_ row: KeyRowEditorState.Row) -> some View {
-    KeyRowEditorRow(row: row) {
-      Menu {
-        menuItems(row)
-        if row.removable {
-          Button(state.words.remove, role: .destructive) { send(.remove(row.key)) }
-        }
-      } label: {
-        Label(state.words.move, systemImage: KeyRowSymbols.moveMenu)
-          .labelStyle(.iconOnly)
-      }
-      .buttonStyle(.borderless)
-    }
-    .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
-    .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
+    .accessibilityElement()
+    .accessibilityLabel(row.spoken)
     .accessibilityActions {
-      placeActions(row)
+      menuItems(row)
       if row.removable {
         Button(state.words.remove) { send(.remove(row.key)) }
       }
     }
+    .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
+    .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
   }
 
-  // A key to add: its face and name, and its plus, which adds it to the middle's end, or held, the menu of the parts it
-  // can go to.
-  private func adding(_ row: KeyRowEditorState.Row) -> some View {
-    KeyRowEditorRow(row: row) {
-      Menu {
-        menuItems(row)
-      } label: {
-        Label(state.words.add, systemImage: KeyRowSymbols.addMenu)
-          .labelStyle(.iconOnly)
-          .symbolRenderingMode(.multicolor)
-      } primaryAction: {
-        send(.place(row.key, .middle))
+  // The Mac's commands, each with its keys and its switch that puts it on the panel shown while ⌘ is held.
+  @ViewBuilder private var commands: some View {
+    if !state.commands.isEmpty {
+      FormGroup(title: state.commandsTitle, footnote: state.commandsFootnote, look: .sheet, rowsLead: .nothing) {
+        ForEach(state.commands) { command in
+          FormRow(title: command.item.name) {
+            HStack(spacing: Spacing.m) {
+              Text(keys: command.item.keys)
+                .font(Typography.rowValue)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+              Toggle(command.item.spoken, isOn: Binding(get: { command.isOn }, set: { send(.command(command.id, $0)) }))
+                .toggleStyle(.switch)
+                .labelsHidden()
+            }
+          }
+        }
       }
-      .buttonStyle(.borderless)
-    }
-    .accessibilityActions {
-      placeActions(row)
     }
   }
 
-  // A key's menu: the parts it can go to, those that don't take it now off, and Edit Shortcut… on the person's own.
+  // A key's menu, and VoiceOver's actions: the parts that take it now, and Edit Shortcut… on the person's own.
   @ViewBuilder private func menuItems(_ row: KeyRowEditorState.Row) -> some View {
-    ForEach(row.places, id: \.part) { place in
-      Button(place.title) { send(.place(row.key, place.part)) }
-        .disabled(!place.isEnabled)
+    ForEach(row.places.filter(\.isEnabled), id: \.part) { place in
+      Button(place.title) { send(.move(row.key, to: place.part, before: nil)) }
     }
     if let edit = row.edit {
       Button(edit) { send(.editShortcut(row.key)) }
     }
   }
 
-  // VoiceOver's actions that move a key to the parts that take it now.
-  private func placeActions(_ row: KeyRowEditorState.Row) -> some View {
-    ForEach(row.places.filter(\.isEnabled), id: \.part) { place in
-      Button(place.title) { send(.place(row.key, place.part)) }
-    }
+  private func footAndSides(_ times: CGFloat) -> EdgeInsets {
+    EdgeInsets(top: 0, leading: times * edges.leading, bottom: times * edges.bottom, trailing: times * edges.trailing)
+  }
+
+  private func hold(_ dragged: String) {
+    heard += 1
+    drag = state.lifted(dragged: dragged)
+    isHeld = drag != nil
   }
 }
 

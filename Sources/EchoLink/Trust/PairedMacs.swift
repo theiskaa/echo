@@ -33,7 +33,8 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   }
 
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
-  /// none, leave to connect here, the person's answer to whether it may hear this Mac when the new one has none, the
+  /// none, leave to connect here, the person's answer to whether it may hear this Mac when the new one has none, leave
+  /// to unlock this Mac while it may still control it, the
   /// kind of device it said it is when the new one says none, and its routes, which only the Mac itself changes. An
   /// address belongs to one Mac, however it is written: another Mac stored there loses it, and goes if nothing is left.
   public mutating func remember(_ mac: PairedMac) {
@@ -48,23 +49,43 @@ public struct PairedMacs: Equatable, Sendable, Codable {
       macs[index].address = mac.address ?? known.address
       macs[index].mayConnectHere = mac.mayConnectHere || known.mayConnectHere
       macs[index].routes = known.routes
-      // Leave to control is the person here's to give: a Mac that only connected there keeps what it had here.
+      // Leave to control and to unlock is the person here's to give: an approval here says both, as just chosen; a
+      // Mac that only connected there keeps what it had here.
       macs[index].mayControl = mac.mayConnectHere ? mac.mayControl : known.mayControl
       macs[index].mayHear = mac.mayHear ?? known.mayHear
+      macs[index].mayUnlock = (mac.mayConnectHere ? mac.mayUnlock : known.mayUnlock) && macs[index].mayControl
       macs[index].device = mac.device ?? known.device
     } else {
+      var mac = mac
+      mac.mayUnlock = mac.mayUnlock && mac.mayConnectHere && mac.mayControl
       macs.append(mac)
     }
   }
 
-  /// The Mac with this key may no longer open this one without asking, nor hear it; paired again, it is asked again.
-  /// This Mac's own pairing with it, to open it, stays; a Mac with nothing left is removed.
+  /// The Mac with this key may no longer open this one without asking, nor hear it, nor unlock it; paired again, it is
+  /// asked again, and never unlocks this Mac until the person here allows it again. This Mac's own pairing with it, to
+  /// open it, stays; a Mac with nothing left is removed.
   ///
   /// - Parameter key: Its key's hash.
   public mutating func stopAllowing(_ key: KeyHash) {
     change(key) { mac in
       mac.mayConnectHere = false
       mac.mayHear = nil
+      mac.mayUnlock = false
+    }
+  }
+
+  /// The person here chose whether the Mac with this key may unlock this Mac from its lock screen; it may only while
+  /// it may connect here and control this Mac, and nothing changes for any other key.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  public mutating func letUnlock(_ key: KeyHash, _ allows: Bool) {
+    change(key) { mac in
+      if mac.mayConnectHere, mac.mayControl || !allows {
+        mac.mayUnlock = allows
+      }
     }
   }
 

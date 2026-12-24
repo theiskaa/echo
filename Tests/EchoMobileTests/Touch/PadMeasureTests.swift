@@ -16,7 +16,7 @@ struct PadMeasureTests {
     let lifted = measure.lifted(at: landed + .milliseconds(120))
     let line = try #require(lifted)
     #expect(line.hasPrefix("run=trackpad side=pad stroke=pad fingers=1 "))
-    #expect(line.contains(" afterTap=- first=20 decided=move@25 travel=7 wobble=0.0 lifted=120 "))
+    #expect(line.contains(" afterTap=- first=20 decided=move@25 travel=7 wobble=0.0 apart=- lifted=120 "))
   }
 
   @Test("a stroke's line says the widest its finger wobbled at a rest")
@@ -27,6 +27,21 @@ struct PadMeasureTests {
     let lifted = measure.lifted(at: landed + .milliseconds(400))
     let line = try #require(lifted)
     #expect(line.contains(" wobble=0.3 "))
+  }
+
+  @Test("a stroke's line says how far apart two fingers began, and whether they scrolled or pinched")
+  func pairLine() throws {
+    var measure = PadMeasure()
+    measure.landed(.pointer(Click.primary), at: landed)
+    measure.landed(.pointer(Click.primary), at: landed + .milliseconds(20))
+    measure.paired(apart: 31.24)
+    measure.paired(apart: 34)
+    measure.decided(.pinch, at: landed + .milliseconds(60))
+    let lifted = measure.lifted(at: landed + .milliseconds(300))
+    let line = try #require(lifted)
+    #expect(line.contains(" fingers=2 "))
+    #expect(line.contains(" decided=pinch@60 "))
+    #expect(line.contains(" apart=31.2 "))
   }
 
   @Test("a shape's line says how long after the last move sent it arrived, or that none was")

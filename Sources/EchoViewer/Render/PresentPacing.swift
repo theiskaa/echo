@@ -8,9 +8,10 @@
 /// to be decoded before it: each of those is made from the one before, so they wait in order until a key frame takes
 /// the place of them all (``FrameBacklog``).
 ///
-/// The refresh is learned from when presents land: the shortest gap between two landings, within two refreshes at
-/// 60 Hz, is one refresh of this display. It starts at 120 Hz, so a fast display is never held to 60, and a 60 Hz one
-/// is found within a few frames.
+/// The refresh is learned from when presents land, as the shortest gap between two landings. It starts at 120 Hz, and
+/// a 60 Hz display is found within a few frames. On a faster one, even pictures at 60 a second land two refreshes
+/// apart, so it learns their pace, 16.7 ms. That rarely holds one back, as any landing lets the next go: at most 8 in
+/// 100 more than the true refresh would, in a model of this type at 60 pictures a second uneven by up to 8 ms.
 struct PresentPacing<Picture> {
   /// One refresh at 120 Hz, until presents landing say otherwise.
   static var fastest: UInt64 {
@@ -25,8 +26,12 @@ struct PresentPacing<Picture> {
     16
   }
 
-  /// One refresh of the display the pictures land on, as learned.
+  /// The shortest gap between two landings of late, taken for one refresh; ``fastest`` until two have landed.
   private(set) var interval = fastest
+  /// ``interval`` once a landing has taught it, for the log; nil while it is only where it starts.
+  var learned: UInt64? {
+    recentGaps.isEmpty ? nil : interval
+  }
   private var lastLanded: UInt64?
   private var recentGaps: [UInt64] = []
   private var pending = false

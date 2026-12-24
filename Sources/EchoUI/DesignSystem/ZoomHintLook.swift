@@ -41,8 +41,15 @@ public enum ZoomHintLook {
   /// The least a finger's target of the hint or the map spans each way, however small either draws: the least target
   /// Apple's guidelines give a touch.
   public static let reach: CGFloat = 44
-  /// The side of the round buttons in the map's place while Echo's keyboard is up: Show Map, and Back to Last Click.
+  /// The ground of the round buttons while they stand on the pad, whose face is calm: a quiet grey.
+  public static let padGround = Colors.fill
+  /// Their symbols on the pad.
+  public static let padInk = Colors.padInkSoft
+  /// The side of the round buttons that show while Echo's keyboard is up, on the pad or in the map's place: Show Map,
+  /// and Back to Last Click.
   public static let button: CGFloat = 32
+  /// The size of their symbols.
+  public static let buttonSymbol: CGFloat = 14
   /// Show Map's symbol.
   public static let showMapSymbol = "map"
   /// Back to Last Click's symbol.

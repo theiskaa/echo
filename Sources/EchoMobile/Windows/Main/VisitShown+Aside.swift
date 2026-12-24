@@ -11,11 +11,20 @@ nonisolated extension VisitShown {
   ///   - chosen: The row the person chose.
   ///   - visited: This visit's Mac as listed (``listed(in:)``); nil while no row lists it.
   ///   - macs: The Macs listed.
+  ///   - hasPaired: Whether this device has paired with a Mac.
   /// - Returns: Whether this visit gives the window to the page chosen.
-  func isSteppedAside(_ aside: Int?, chosen: Chosen?, visited: ListedMac?, in macs: [ListedMac]) -> Bool {
-    guard aside == opening, !ended, let mac = visited else {
+  func isSteppedAside(
+    _ aside: Int?,
+    chosen: Chosen?,
+    visited: ListedMac?,
+    in macs: [ListedMac],
+    hasPaired: Bool
+  ) -> Bool {
+    guard aside == opening, !ended, let mac = visited,
+      let page = Chosen.page(chosen, in: macs, hasPaired: hasPaired)
+    else {
       return false
     }
-    return Chosen.row(chosen, in: macs) != .mac(mac.id)
+    return page != .mac(mac.id)
   }
 }

@@ -13,7 +13,7 @@ enum Problem: Equatable, CustomStringConvertible {
   /// The person's saved choices couldn't be read as kept at launch.
   case choicesUnread
 
-  /// The sentence Setup and Settings show.
+  /// The sentence Settings and the introduction show.
   var description: String {
     switch self {
     case .link(let error): error.description

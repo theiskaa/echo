@@ -2,33 +2,22 @@ import AppKit
 import EchoFront
 import EchoFrontTestSupport
 import EchoTestSupport
+import EchoViewer
 import EchoWire
+import SwiftUI
 import Testing
 
 @testable import EchoHost
 @testable import EchoLink
 @testable import EchoMac
+@testable import EchoUI
 
 @MainActor
 struct PicturePaneTests {
   private let choices = PreferenceStore.inMemory()
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
-  private let wide = DisplayInfo(
-    id: 1,
-    name: "W",
-    pixelWidth: 3456,
-    pixelHeight: 2234,
-    pointWidth: 1728,
-    pointHeight: 1117
-  )
-  private let display = DisplayInfo(
-    id: 1,
-    name: "D",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let wide = DisplayInfo.retina(id: 1, name: "W", width: 1728, height: 1117)
+  private let display = DisplayInfo.retina(id: 1, name: "D", width: 1512, height: 982)
 
   // A pane in no window, at `scale` of this Mac's pixels for each point whichever screen is main.
   private func pane(scale: CGFloat = 1, _ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {
@@ -55,6 +44,23 @@ struct PicturePaneTests {
     pane.end()
     #expect(pane.isHidden)
     #expect(pane.display == nil)
+  }
+
+  @Test("a speaker hidden in a pause keeps its look, and once its visit ends it rests, so none pulses on after it")
+  func speakerRests() throws {
+    let pane = try pane()
+    pane.begin(input())
+    var chrome = VisitShown.officeChrome(.connected(Watching(name: "Office")))
+    chrome.sound = SoundButtonState(look: .starting, label: "Mute Office", value: "Starting")
+    pane.apply(chrome)
+    let speaker = try #require(pane.subviews.compactMap { $0 as? SoundButtonView }.first)
+    let drawn = try #require(speaker.subviews.first as? NSHostingView<SoundButton>)
+    chrome.sound = nil
+    pane.apply(chrome)
+    #expect(speaker.isHidden)
+    #expect(drawn.rootView.state.look == .starting)
+    pane.end()
+    #expect(drawn.rootView.state.look == .muted)
   }
 
   @Test("the next visit tells its viewport afresh, though it is the same as the last visit's")
@@ -128,7 +134,7 @@ struct PicturePaneTests {
       leftOut: hidden,
       events: .none,
       window: shown,
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     pane.begin(input())
     await eventually { hidden.waiting == 1 }

@@ -10,7 +10,7 @@ struct CornerCardPlacementTests {
   private let upright = CGSize(width: 386, height: 241)
   private let portraitBesideRail = CGSize(width: 226, height: 402)
 
-  @Test("alone on the picture, the card stands at the bottom right as wide as its widest, under the speaker")
+  @Test("alone on the picture, the card stands at the bottom right as wide as its widest, inside its insets")
   func alone() {
     let placed = CornerCardPlacement.place(picture: upright)
     #expect(placed.side == .trailing)
@@ -18,13 +18,16 @@ struct CornerCardPlacementTests {
     #expect(placed.fit(at: .large) == .whole)
     #expect(placed.fit(at: .accessibility1) == .stacked)
     #expect(placed.room.width == CornerCardLayout.width)
-    #expect(placed.room.height == upright.height - CornerCardLayout.inset - ViewerLayout.soundFoot)
+    #expect(placed.room.height == upright.height - CornerCardLayout.inset * 2)
   }
 
-  @Test("on a narrow picture the card is no wider than the picture less its insets")
+  @Test("on a narrow picture the card is no wider than the picture less its insets, its buttons under its words")
   func narrow() {
-    let placed = CornerCardPlacement.place(picture: CGSize(width: 300, height: 400))
-    #expect(placed.room.width == 300 - CornerCardLayout.inset * 2)
+    // An upright display's on a folded iPhone Duo.
+    let picture = CGSize(width: 284, height: 505)
+    let placed = CornerCardPlacement.place(picture: picture)
+    #expect(placed.room.width == picture.width - CornerCardLayout.inset * 2)
+    #expect(placed.fit(at: .large) == .stacked)
   }
 
   @Test("beside the rail it leaves the pad's corner free, in the other bottom corner, for either hand")
@@ -54,7 +57,7 @@ struct CornerCardPlacementTests {
     #expect(placed.room.width == portraitBesideRail.width - CornerCardLayout.inset * 2)
     #expect(placed.raise == raise)
     #expect(placed.fit(at: .large) == .stacked)
-    let room = portraitBesideRail.height - CornerCardLayout.inset - raise - ViewerLayout.soundFoot
+    let room = portraitBesideRail.height - CornerCardLayout.inset * 2 - raise
     #expect(placed.room.height == room)
   }
 
@@ -72,16 +75,16 @@ struct CornerCardPlacementTests {
     let stats = CGRect(x: 500, y: 110, width: 188, height: 60)
     let placed = CornerCardPlacement.place(picture: wide, padOnPicture: true, stats: stats)
     #expect(placed.side == .leading)
-    #expect(placed.room.height == wide.height - CornerCardLayout.inset - ViewerLayout.soundFoot)
+    #expect(placed.room.height == wide.height - CornerCardLayout.inset * 2)
   }
 
-  @Test("stats filling the picture's foot move the card to its top left, clear of the speaker, above them")
+  @Test("stats filling the picture's foot move the card to its top left, above them")
   func overTheStats() {
     let stats = CGRect(x: 12, y: 110, width: 362, height: 110)
     let placed = CornerCardPlacement.place(picture: upright, stats: stats)
     #expect(placed.atTop)
     #expect(placed.side == .leading)
-    let room = upright.width - CornerCardLayout.inset * 2 - ViewerLayout.soundReach
+    let room = upright.width - CornerCardLayout.inset * 2
     #expect(placed.room.width == min(CornerCardLayout.width, room))
     #expect(placed.room.height == stats.minY - CornerCardLayout.inset - CornerCardLayout.noteGap)
   }
@@ -89,7 +92,7 @@ struct CornerCardPlacementTests {
   @Test("a keyboard covering the picture's foot, or the bar its top, leaves the card only the room between")
   func coveredFootAndHead() {
     let placed = CornerCardPlacement.place(picture: upright, foot: 80, head: 20)
-    #expect(placed.room.height == upright.height - 80 - 20 - CornerCardLayout.inset - ViewerLayout.soundFoot)
+    #expect(placed.room.height == upright.height - 80 - 20 - CornerCardLayout.inset * 2)
   }
 
   @Test("a picture too small for any card leaves it no room, never less than none")

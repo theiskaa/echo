@@ -1,4 +1,5 @@
 import EchoTestClock
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Synchronization
@@ -72,12 +73,9 @@ struct HearingTests {
     return packet.datagram()
   }
 
-  @Test(
-    "a lost packet is waited for 20 ms at most, checked every 10 ms, and 60 ms waits before sound starts, 150 ms at most"
-  )
+  @Test("a lost packet is waited for 20 ms at most, and 60 ms waits before sound starts, 150 ms at most")
   func rules() {
     #expect(Hearing.reorderWait == .milliseconds(20))
-    #expect(Hearing.tickEvery == .milliseconds(10))
     #expect(SoundJitter.least == 2_880)
     #expect(SoundJitter.most == 7_200)
     #expect(Hearing.depth(for: .local) == 3)
@@ -110,45 +108,88 @@ struct HearingTests {
     #expect(speaker.counts.withLock { $0.stopped } == 1)
   }
 
-  @Test("a setup ticks on the clock it was given every 10 ms, and a mute ends the ticking with one stop of the speaker")
-  func ticksUntilMuted() async throws {
+  @Test("a setup waits on its clock only for a missing packet, and a mute ends that wait with one stop of the speaker")
+  func waitsForTheMissing() async throws {
     let speaker = Speaker()
     let clock = ManualClock()
-    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: { try await clock.sleep(for: $0) })
+    let waits = Mutex<[Duration]>([])
+    let tick: @Sendable (Duration) async throws -> Void = { wait in
+      waits.withLock { $0.append(wait) }
+      try await clock.sleep(for: wait)
+    }
+    let hearing = Hearing(output: speaker.output, now: { .zero }, tick: tick)
     let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
     #expect(await hearing.prepare(setup) {})
     #expect(hearing.play(7))
-    await clock.until(asleep: .milliseconds(10))
-    clock.advance(by: .milliseconds(10))
-    await clock.until(asleep: .milliseconds(10))
-    #expect(clock.sleeping == 1)
+    // Two in turn, then one ahead of its turn.
+    for sequence: UInt32 in [0, 1, 3] {
+      hearing.take(try Self.datagram(sequence, opus: Data([0xF0])))
+    }
+    await clock.until(asleep: .milliseconds(20))
+    #expect(waits.withLock { $0 } == [.milliseconds(20)])
     hearing.silence()
     #expect(clock.sleeping == 0)
     await hearing.stop()
     #expect(speaker.counts.withLock { $0.stopped } == 1)
   }
 
-  @Test("a setup that replaces another ticks alone, and the speaker of the one replaced stops once")
-  func replacedTicksAlone() async throws {
+  @Test("a setup that replaces another ends the wait for its missing packet, and stops its speaker once")
+  func replacedWaitEnds() async throws {
     let speaker = Speaker()
     let clock = ManualClock()
     let hearing = Hearing(output: speaker.output, now: { .zero }, tick: { try await clock.sleep(for: $0) })
     let first = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
     let second = try #require(SoundSetup(epoch: 8, profile: .local, cookie: Self.cookie))
     #expect(await hearing.prepare(first) {})
-    await clock.until(asleep: .milliseconds(10))
+    #expect(hearing.play(7))
+    hearing.take(try Self.datagram(1, opus: Data([0xF0])))
+    await clock.until(asleep: .milliseconds(20))
     #expect(await hearing.prepare(second) {})
-    await clock.until(asleep: .milliseconds(10))
-    #expect(clock.sleeping == 1)
+    #expect(clock.sleeping == 0)
     #expect(speaker.counts.withLock { $0.stopped } == 1)
     #expect(!hearing.play(7))
     #expect(hearing.play(8))
-    clock.advance(by: .milliseconds(10))
-    await clock.until(asleep: .milliseconds(10))
+    hearing.take(try Self.datagram(1, epoch: 8, opus: Data([0xF0])))
+    await clock.until(asleep: .milliseconds(20))
     #expect(clock.sleeping == 1)
     await hearing.stop()
     #expect(clock.sleeping == 0)
     #expect(speaker.counts.withLock { $0.stopped } == 2)
+  }
+
+  @Test("a setup whose speaker doesn't open, or ends as it opens, leaves no task waiting", arguments: [false, true])
+  func leavesNoTask(opens: Bool) async throws {
+    // What a setup's task holds of the clock's, gone once the task is.
+    final class Held: Sendable {
+      let gone: Told<Void>
+
+      init(_ gone: Told<Void>) {
+        self.gone = gone
+      }
+
+      deinit {
+        gone.record(())
+      }
+    }
+    let gone = Told<Void>()
+    do {
+      let held = Held(gone)
+      let output = SoundOutput { _, _, ended in
+        guard opens else {
+          return nil
+        }
+        ended()
+        return SoundSink {}
+      }
+      let tick: @Sendable (Duration) async throws -> Void = { [held] wait in
+        _ = held
+        try await ManualClock.never(wait)
+      }
+      let hearing = Hearing(output: output, now: { .zero }, tick: tick)
+      let setup = try #require(SoundSetup(epoch: 7, profile: .local, cookie: Self.cookie))
+      #expect(await hearing.prepare(setup) {} == false)
+    }
+    await gone.until { !gone.all.isEmpty }
   }
 
   @Test("the output pressed on gone after the setup was made, before it plays, ends it as its speaker would have")

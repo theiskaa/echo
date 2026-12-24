@@ -82,6 +82,14 @@
       followTicks.stop()
     }
 
+    /// The pointer moves the view, pushing or gliding it: the caret isn't followed until the person types or brings the
+    /// keyboard up, so the two never pull the view apart. Unlike a pan, the zoom to type still goes back as the
+    /// keyboard goes.
+    func pointerMovesView() {
+      stopFollowing()
+      pane?.caretFollow.pointerMoved()
+    }
+
     /// A finger landed while the view moved to keep the caret in sight: it stops where it is, and the Mac, asked for
     /// where it was going, is asked for what shows where it stopped.
     func followCut() {

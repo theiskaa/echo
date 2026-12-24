@@ -9,16 +9,24 @@ final class FullScreenBarAccessory {
   private let controller = NSTitlebarAccessoryViewController()
   private let hosting: FullScreenBarHosting
   private unowned let window: NSWindow
+  private let send: (MainWindowEvent) -> Void
 
   /// Creates the bar for `window`, not yet in its title bar.
   ///
   /// - Parameters:
   ///   - window: The main window, which owns the bar.
   ///   - state: What the window draws now.
+  ///   - send: Receives what the person does, for as long as the bar lives.
   ///   - heightChanged: Called with the title bar's height in full screen as macOS lays it out.
-  init(window: NSWindow, state: MainState, heightChanged: @escaping (CGFloat) -> Void) {
+  init(
+    window: NSWindow,
+    state: MainState,
+    send: @escaping (MainWindowEvent) -> Void,
+    heightChanged: @escaping (CGFloat) -> Void
+  ) {
     self.window = window
-    hosting = FullScreenBarHosting(rootView: FullScreenBar(state: state) { _ in })
+    self.send = send
+    hosting = FullScreenBarHosting(rootView: FullScreenBar(state: state, send: send))
     hosting.heightChanged = heightChanged
     hosting.sizingOptions = []
     controller.layoutAttribute = .top
@@ -32,8 +40,7 @@ final class FullScreenBarAccessory {
   /// - Parameters:
   ///   - state: What the window draws.
   ///   - landed: Whether the window is in full screen or out of it, not on its way.
-  ///   - send: Receives what the person does.
-  func show(_ state: MainState, landed: Bool, send: @escaping (MainEvent) -> Void) {
+  func show(_ state: MainState, landed: Bool) {
     if !state.layout.headerRidesInBar {
       controller.removeFromParent()
     } else if landed, controller.parent == nil {

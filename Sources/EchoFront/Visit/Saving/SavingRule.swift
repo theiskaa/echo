@@ -4,8 +4,9 @@ import EchoWire
 /// What the device's signals ask of a visit. Each lever takes the strongest step any signal asks, and the reason is
 /// the strongest one: hot, then warm, then Low Power Mode, then Low Data Mode.
 ///
-/// A warm device asks the Mac for at most 30 new pictures a second, and a hot one for 15 and lets its screen sleep a
-/// minute after the Mac's last change, as the backlight warms it too. In Low Power Mode it asks for at most 30 and
+/// A warm device asks the Mac for at most 30 new pictures a second, and a hot one for 15, and no longer keeps its
+/// screen lit for them: the backlight warms it too, and a Mac that never stops changing would keep it lit, and hot, for
+/// good. Its own idle timer counts then, from the person's last touch. In Low Power Mode it asks for at most 30 and
 /// keeps the screen lit only as long as the device's own Low Power Mode would; in Low Data Mode it asks for at most
 /// 30. A metered network alone changes nothing a person feels.
 ///
@@ -14,11 +15,11 @@ import EchoWire
 /// warm the picture's note says why. A device whose screen Echo doesn't keep lit, as a Mac's, which the system keeps
 /// awake while the picture shows, gives no quiet times, and its screen never sleeps sooner.
 ///
-/// The caps and the hot screen's minute are unmeasured: what each saves, and what it costs a typed letter. At 30 the
-/// device decodes and draws half the frames of a moving screen.
+/// The caps are unmeasured: what each saves, and what it costs a typed letter. At 30 the device decodes and draws half
+/// the frames of a moving screen.
 package enum SavingRule {
-  /// How long a still picture keeps a hot device's screen lit.
-  package static let hotQuietAfter = Duration.seconds(60)
+  /// How long the picture keeps a hot device's screen lit: not at all, whatever changes in it.
+  package static let hotQuietAfter = Duration.zero
   /// The most new pictures a second the Mac is asked for in Low Power Mode and in Low Data Mode.
   package static let modeCap = FrameCap.thirty
 
@@ -32,11 +33,12 @@ package enum SavingRule {
   package static func saving(_ facts: SavingFacts, heat: Heat, quiet: ScreenQuiet?) -> Saving {
     let asked = facts.saveEnergy
     let inMode = asked && (facts.lowPowerMode || facts.lowDataMode)
+    let cooledCap = inMode ? modeCap : .sixty
     let cap: FrameCap =
       switch heat {
       case .hot: .fifteen
       case .warm: .thirty
-      case .fair, .cool: inMode ? modeCap : .sixty
+      case .fair, .cool: cooledCap
       }
     let lit = quiet.map { quiet in
       var lit = quiet.usual
@@ -57,6 +59,7 @@ package enum SavingRule {
       }
     return Saving(
       cap: cap,
+      cooledCap: cooledCap,
       quietAfter: lit,
       reason: reason,
       note: note,

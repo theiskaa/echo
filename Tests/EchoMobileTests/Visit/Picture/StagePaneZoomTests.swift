@@ -12,22 +12,8 @@ import Testing
 
 @MainActor
 struct StagePaneZoomTests {
-  private let builtIn = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-  private let second = DisplayInfo(
-    id: 2,
-    name: "",
-    pixelWidth: 1920,
-    pixelHeight: 1080,
-    pointWidth: 1920,
-    pointHeight: 1080
-  )
+  private let builtIn = DisplayInfo.retina14
+  private let second = DisplayInfo.screen(2, width: 1920, height: 1080, scale: 1)
   // An upright phone's window and room.
   private let window = CGSize(width: 402, height: 874)
   private let room = PictureRoom(whole: CGSize(width: 386, height: 700))
@@ -36,9 +22,8 @@ struct StagePaneZoomTests {
   @Test("a visit opens laid out at the zoom kept for the display the Mac shows, telling the visit 100% once")
   func opensAtKeptZoom() {
     let (pane, _, scales) = pane()
-    pane.keptZoom = { $0 == 1 ? kept : nil }
-    pane.room(room)
-    pane.show(display: builtIn)
+    pane.events.keptZoom = { $0 == 1 ? kept : nil }
+    showBuiltIn(on: pane)
     #expect(pane.zoom == .zoomed(1))
     #expect(pane.middle == kept.middle)
     #expect(scales.all == [.actual])
@@ -47,9 +32,8 @@ struct StagePaneZoomTests {
   @Test("a kept zoom for a display the Mac didn't list opens at Fit")
   func goneDisplayOpensAtFit() {
     let (pane, _, scales) = pane()
-    pane.keptZoom = { $0 == 2 ? kept : nil }
-    pane.room(room)
-    pane.show(display: builtIn)
+    pane.events.keptZoom = { $0 == 2 ? kept : nil }
+    showBuiltIn(on: pane)
     #expect(pane.zoom == .fit)
     #expect(scales.all.isEmpty)
   }
@@ -57,8 +41,7 @@ struct StagePaneZoomTests {
   @Test("the viewport carries the part that shows once a zoom is let go")
   func askedOnceLetGo() throws {
     let (pane, told, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     pane.resize(CGSize(width: 1158, height: 752), window: window)
     #expect(told.all.last?.region == nil)
     pane.shows(CGRect(x: 0.3, y: 0.2, width: 0.27, height: 0.6), pixels: CGSize(width: 4536, height: 2946), zoom: 1)
@@ -70,8 +53,7 @@ struct StagePaneZoomTests {
   @Test("a zoom resting at 100% from 90% in the middle asks the Mac for 100%'s pixels, not 90%'s")
   func actualFromNearAsksOwnPixels() throws {
     let (pane, told, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     pane.resize(CGSize(width: 1158, height: 752), window: window)
     // A 2x iPad's room, in the middle of the display.
     for (zoom, pixels) in [(CGFloat(0.9), CGSize(width: 2722, height: 1768)), (1, CGSize(width: 3024, height: 1964))] {
@@ -94,24 +76,9 @@ struct StagePaneZoomTests {
       var events = StageEvents.none
       events.resized = { told.record($0) }
       pane.events = events
-      pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-      pane.newSession()
-      pane.room(room)
-      pane.show(display: builtIn)
-      pane.resize(CGSize(width: 1158, height: 752), window: window)
-      // At Fit the Mac was asked for all of the display at half its pixels.
-      pane.shows(nil, pixels: CGSize(width: 1512, height: 982), zoom: nil)
+      preparePinch(on: pane)
       let asked = told.all.count
-      pane.pinchBegins()
-      for step in 1...90 {
-        clock.advance(by: .milliseconds(16))
-        let zoom = 0.5 * exp(speed * CGFloat(step) / 60)
-        pane.pinched(to: zoom) { value in
-          let size = CGSize(width: 0.5 / value, height: 0.5 / value)
-          let part = CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width, height: size.height)
-          return (part, CGSize(width: min(3024 * value, 3024), height: min(1964 * value, 1964)))
-        }
-      }
+      pinch(pane, speed: speed, clock: clock)
       asks.append(told.all.count - asked)
     }
     #expect(asks == [1, 0])
@@ -121,24 +88,9 @@ struct StagePaneZoomTests {
   func askedPinchWaitsNoMore() throws {
     let clock = ManualClock()
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
-    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-    pane.newSession()
-    pane.room(room)
-    pane.show(display: builtIn)
-    pane.resize(CGSize(width: 1158, height: 752), window: window)
-    pane.shows(nil, pixels: CGSize(width: 1512, height: 982), zoom: nil)
-    pane.pinchBegins()
+    preparePinch(on: pane)
     var read = 0
-    for step in 1...90 {
-      clock.advance(by: .milliseconds(16))
-      let zoom = 0.5 * exp(0.3 * CGFloat(step) / 60)
-      pane.pinched(to: zoom) { value in
-        read += 1
-        let size = CGSize(width: 0.5 / value, height: 0.5 / value)
-        let part = CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width, height: size.height)
-        return (part, CGSize(width: min(3024 * value, 3024), height: min(1964 * value, 1964)))
-      }
-    }
+    pinch(pane, speed: 0.3, clock: clock) { read += 1 }
     try #require(pane.pinchAsk.asked)
     let before = read
     pane.pinched(to: 0.9) { _ in
@@ -152,8 +104,7 @@ struct StagePaneZoomTests {
   @Test("a zoom a hair off 100%, as a settle on it may rest, reads as 100% and not between")
   func nearActualIsActual() {
     let (pane, _, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.001), middle: CGPoint(x: 0.5, y: 0.5))
     #expect(pane.zoom == .zoomed(1.001))
     #expect(!pane.between)
@@ -162,9 +113,8 @@ struct StagePaneZoomTests {
   @Test("taking control at a zoom changes nothing that shows")
   func controlKeepsTheZoom() {
     let (pane, _, _) = pane()
-    pane.keptZoom = { _ in kept }
-    pane.room(room)
-    pane.show(display: builtIn)
+    pane.events.keptZoom = { _ in kept }
+    showBuiltIn(on: pane)
     pane.draw(.studio(.watching))
     pane.draw(.studio(.controlling))
     #expect(pane.zoom == .zoomed(1))
@@ -250,9 +200,8 @@ struct StagePaneZoomTests {
   func keptAsItLeaves() {
     let (pane, _, _) = pane()
     let keeps = Recorder<String>()
-    pane.keepZoom = { display, zoom in keeps.record("\(display) \(zoom.map { "\($0.zoom)" } ?? "Fit")") }
-    pane.room(room)
-    pane.show(display: builtIn)
+    pane.events.keepZoom = { display, zoom in keeps.record("\(display) \(zoom.map { "\($0.zoom)" } ?? "Fit")") }
+    showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.5), middle: CGPoint(x: 0.5, y: 0.5))
     pane.show(display: second)
     pane.end()
@@ -262,8 +211,7 @@ struct StagePaneZoomTests {
   @Test("Fit and 100% from the bar go to the stage's settle where a stage shows the picture, else at once")
   func barZoomSettles() {
     let (pane, _, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     let asked = Recorder<PictureZoom>()
     pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
@@ -280,8 +228,7 @@ struct StagePaneZoomTests {
   @Test("Fit or 100% asked while fingers hold the stage's zoom is let go, never taken under them nor once they lift")
   func askLetGoUnderFingers() {
     let (pane, _, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     let asked = Recorder<PictureZoom>()
     pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
@@ -296,8 +243,7 @@ struct StagePaneZoomTests {
   @Test("a scale the visit asks for while fingers hold the stage's zoom is answered with the scale that shows")
   func heldScaleIsToldBack() {
     let (pane, _, scales) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     pane.stage.zoom = { _, _, _ in .held }
     pane.show(scale: .actual)
     #expect(scales.all == [.fit])
@@ -307,8 +253,7 @@ struct StagePaneZoomTests {
   @Test("the person's 100% zooms there from any zoom, while the visit's own 100% keeps a zoom past Fit")
   func actualFromAnyZoom() {
     let (pane, _, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.5), middle: CGPoint(x: 0.5, y: 0.5))
     pane.show(scale: .actual)
     #expect(pane.zoom == .zoomed(1.5))
@@ -321,8 +266,7 @@ struct StagePaneZoomTests {
   @Test("a display switch, or a resume, still tells the Mac its new display at the size last asked")
   func switchTellsTheDisplay() {
     let (pane, told, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     pane.resize(CGSize(width: 1158, height: 752), window: window)
     var other = builtIn
     other.id = 3
@@ -334,9 +278,8 @@ struct StagePaneZoomTests {
   @Test("a pause and a resume keep the zoom, which a new visit's first display would reload")
   func resumeKeepsTheZoom() {
     let (pane, _, _) = pane()
-    pane.keptZoom = { _ in nil }
-    pane.room(room)
-    pane.show(display: builtIn)
+    pane.events.keptZoom = { _ in nil }
+    showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.5), middle: kept.middle)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: builtIn)
@@ -346,9 +289,8 @@ struct StagePaneZoomTests {
   @Test("a kept zoom at or under Fit opens at Fit, and a turn to a room whose Fit passes the zoom goes to Fit")
   func keptUnderFit() {
     let (pane, _, _) = pane()
-    pane.keptZoom = { _ in KeptZoom(zoom: 0.1, middle: .zero) }
-    pane.room(room)
-    pane.show(display: builtIn)
+    pane.events.keptZoom = { _ in KeptZoom(zoom: 0.1, middle: .zero) }
+    showBuiltIn(on: pane)
     #expect(pane.zoom == .fit)
     pane.zoomed(to: .zoomed(0.3), middle: kept.middle)
     pane.room(PictureRoom(whole: CGSize(width: 874, height: 360)))
@@ -356,19 +298,20 @@ struct StagePaneZoomTests {
   }
 
   @Test(
-    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, in the whole room"
+    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, all above the row"
   )
   func stands() throws {
     let (pane, _, _) = pane()
-    pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true))
+    let room = PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true)
+    pane.room(room)
     pane.show(display: builtIn)
     pane.pick(.touch)
     let fit = try #require(pane.stands(at: .fit))
     #expect(fit.frame.minY == 0)
     #expect(fit.frame.height < 700)
     let zoomed = try #require(pane.stands(at: .zoomed(1)))
-    #expect(zoomed.frame.size == CGSize(width: 386, height: 700))
-    #expect(zoomed.shown.height < 700)
+    #expect(zoomed.frame == CGRect(origin: .zero, size: room.fitting))
+    #expect(zoomed.shown == room.fitting)
     let open = PictureRoom(whole: CGSize(width: 386, height: 700), row: 48)
     pane.room(open)
     let centred = try #require(pane.stands(at: .fit))
@@ -393,8 +336,8 @@ struct StagePaneZoomTests {
     pane.take(.zoomed(fit * 3), middle: nil)
     #expect(pane.covered.bottom == 0)
     pane.pick(.touch)
-    #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.whole)
-    #expect(pane.covered.bottom == room.foot)
+    #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.fitting)
+    #expect(pane.covered.bottom == 0)
   }
 
   @Test(
@@ -453,8 +396,7 @@ struct StagePaneZoomTests {
   @Test("zoom in steps from Fit, and neither Fit nor 100% is chosen between them")
   func steps() {
     let (pane, _, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
+    showBuiltIn(on: pane)
     #expect(!pane.between)
     pane.step(in: true)
     #expect(pane.zoom == .zoomed(0.5))
@@ -463,6 +405,33 @@ struct StagePaneZoomTests {
     pane.step(in: true)
     #expect(pane.zoom == .zoomed(1))
     #expect(!pane.between)
+  }
+
+  private func preparePinch(on pane: StagePane) {
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.newSession()
+    showBuiltIn(on: pane)
+    pane.resize(CGSize(width: 1158, height: 752), window: window)
+    pane.shows(nil, pixels: CGSize(width: 1512, height: 982), zoom: nil)
+  }
+
+  private func pinch(_ pane: StagePane, speed: CGFloat, clock: ManualClock, onRead: @escaping () -> Void = {}) {
+    pane.pinchBegins()
+    for step in 1...90 {
+      clock.advance(by: .milliseconds(16))
+      let zoom = 0.5 * exp(speed * CGFloat(step) / 60)
+      pane.pinched(to: zoom) { value in
+        onRead()
+        let size = CGSize(width: 0.5 / value, height: 0.5 / value)
+        let part = CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width, height: size.height)
+        return (part, CGSize(width: min(3024 * value, 3024), height: min(1964 * value, 1964)))
+      }
+    }
+  }
+
+  private func showBuiltIn(on pane: StagePane) {
+    pane.room(room)
+    pane.show(display: builtIn)
   }
 
   // A pane whose visit has begun, recording what it tells the Mac and the scales it tells the visit.

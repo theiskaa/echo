@@ -3,13 +3,15 @@ import SwiftUI
 /// One key of the keys row (``KeyRowFill``): pressed as a real key is, down as the finger lands and up as it lifts, so
 /// a held arrow repeats. Its press is a gesture state: the gesture's end, which a press and lift in one moment leave as
 /// the only sign, sends the lift, and the state's reset, which comes after it and also as the system takes the touch,
-/// sends a cancel, which never counts as a tap. A key whose view goes while pressed sends a cancel as it goes. A button
-/// can't be one: it tells only a tap, not the finger landing. In a middle that scrolls it is one: there a key can't go
-/// down as the finger lands, and a button is what a scroll view lets go of as the finger starts to scroll; it tells the
-/// middle of its touch (``KeyRowWaiting``), the landing as it shows pressed, the hold once it has stayed pressed, and
-/// the lift as its action. On ⌘ the finger is told as it moves, so a hold that opened the Mac's commands can slide to
-/// one, and its action shows them: in a middle that scrolls by the device's slide beside its button
-/// (``KeyRowSlideFeed``), which also times its hold and tells the lift wherever the finger lifts.
+/// sends a cancel, which never counts as a tap. A key whose view goes while pressed sends a cancel as it goes, and so
+/// does a key that acts as the finger lifts (``KeyRowKey/takesBack(panel:)``) when the finger slides off it, as off a
+/// button; sliding back on presses it anew. A button can't be one: it tells only a tap, not the finger landing. In a
+/// middle that scrolls it is one: there a key can't go down as the finger lands, and a button is what a scroll view
+/// lets go of as the finger starts to scroll; it tells the middle of its touch (``KeyRowWaiting``), the landing as it
+/// shows pressed, the hold once it has stayed pressed, and the lift as its action. On ⌘ the finger is told as it moves,
+/// so a hold that opened the Mac's commands can slide to one, and its action shows them: in a middle that scrolls by
+/// the device's slide beside its button (``KeyRowSlideFeed``), which also times its hold and tells the lift wherever
+/// the finger lifts.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -19,6 +21,8 @@ struct KeyRowKeyFace: View {
   let height: CGFloat
   /// A key's height where its line is shorter, as on the rail, which its highlight and word keep where they fit.
   var full: CGFloat?
+  /// Whether the panel of the Mac's commands is open, which the finger on ⌘ slides to.
+  let panel: Bool
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
   var waiting: KeyRowWaiting?
   /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
@@ -27,16 +31,26 @@ struct KeyRowKeyFace: View {
   @State private var pressed = false
   // Whether a finger is on it, as its button says, in a middle that scrolls.
   @State private var waitPressed = false
+  // How many buttons it has had there.
+  @State private var buttons = 0
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
+  @Environment(\.isEnabled) private var isEnabled
   @Environment(\.keyInk) private var keyInk
   @Environment(\.keysPageHidden) private var pageHidden
+  @Environment(\.keysSettle) private var settles
   @Environment(\.keyRowSlideFeed) private var device
   @Environment(\.keyRowPressFeed) private var presses
 
   var body: some View {
     pressable
-      .onDisappear { send(.cancel(cap.key)) }
+      // Nothing with no finger here: as a phone turns, the key's old place goes a second after its new one shows, where
+      // a finger may hold it by then.
+      .onDisappear {
+        if touched {
+          send(.cancel(cap.key))
+        }
+      }
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
         touched ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
       }
@@ -71,16 +85,26 @@ struct KeyRowKeyFace: View {
   @ViewBuilder private var pressable: some View {
     if let waiting {
       Button {
-        waiting.lift(cap.key)
+        if waiting.lift(cap.key) {
+          buttons += 1
+        }
       } label: {
         filled
       }
       .buttonStyle(KeyRowWaitStyle(pressed: $waitPressed))
+      // A new button once a finger lifts while another stays, as one that holds ⇧ does: on iOS 26.5 a button in a
+      // scroll view takes no second tap while another finger is on the view.
+      .id(buttons)
+      .allowsHitTesting(!settles)
       .onChange(of: waitPressed) { _, pressed in
         if pressed {
           waiting.land(cap.key)
         } else {
           waiting.end(cap.key)
+          // A new button, too, as the row dims under a finger, whose lift would tap the old one once the row is back.
+          if !isEnabled {
+            buttons += 1
+          }
         }
       }
       .task(id: waitPressed) {
@@ -93,12 +117,9 @@ struct KeyRowKeyFace: View {
       .modifier(KeyRowSlides(feed: slideFeed) { change in waiting.slide(cap.key, change) })
     } else {
       filled
-        .modifier(KeyRowPressing(feed: presses, tell: touched))
-        .onChange(of: pressed) { _, pressed in
-          if !pressed {
-            send(.cancel(cap.key))
-          }
-        }
+        .modifier(
+          KeyRowPressing(feed: presses, cap: cap, takesBack: cap.key.takesBack(panel: panel), tell: touched)
+        )
     }
   }
 
@@ -133,7 +154,7 @@ struct KeyRowKeyFace: View {
       KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
         .offset(y: ink.offset - lift)
         // Quiet by its ink: on the row's glass the face's own opacity doesn't show.
-        .foregroundStyle(quietInk)
+        .foregroundStyle(faceInk)
       Capsule()
         .fill(Colors.onAccent)
         .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)
@@ -142,9 +163,9 @@ struct KeyRowKeyFace: View {
     }
   }
 
-  // A quiet face's ink, faded; any other's, as the fill sets it.
-  private var quietInk: AnyShapeStyle {
-    cap.quiet ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet)) : AnyShapeStyle(.foreground)
+  // A quiet face's ink, faded, as every key's is while the row sends nothing; any other's, as the fill sets it.
+  private var faceInk: AnyShapeStyle {
+    cap.quiet || !isEnabled ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet)) : AnyShapeStyle(.foreground)
   }
 
   // The most a word takes across: the key's circle inside its inset.
@@ -160,7 +181,8 @@ struct KeyRowKeyFace: View {
     }
   }
 
-  // Down as the finger lands, once; up as it lifts. On ⌘, where the finger is, in the row's room, as it moves.
+  // Down as the finger lands or slides back on; up as it lifts, slides off or is taken. On ⌘, where the finger is, in
+  // the row's room, as it moves.
   private func touched(_ change: KeyRowPressChange) {
     switch change {
     case .landed(let point):
@@ -175,8 +197,10 @@ struct KeyRowKeyFace: View {
       }
     case .lifted:
       send(.lift(cap.key))
+      send(.cancel(cap.key))
       pressed = false
     case .taken:
+      send(.cancel(cap.key))
       pressed = false
     }
   }
@@ -192,11 +216,11 @@ struct KeyRowKeyFace: View {
         KeyRowKeyFace(
           cap: cap,
           width: KeyRowFit.cell(KeyRowLayout.key),
-          height: KeyRowFit.key(KeyRowLayout.key)
+          height: KeyRowFit.key(KeyRowLayout.key),
+          panel: false
         ) { _ in }
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

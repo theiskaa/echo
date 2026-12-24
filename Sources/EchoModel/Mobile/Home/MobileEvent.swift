@@ -10,6 +10,10 @@ public enum MobileEvent: Equatable, Sendable {
   case showVisit
   /// Whether the home's card of the Mac open here is in sight, told as it comes on screen and as it goes.
   case cardInSight(Bool)
+  /// Whether the page is in sight, told as it comes on screen and once it went, as after it slid away from the list.
+  case pageInSight(Bool)
+  /// Whether the window is one column wide, told as it first shows and as that changes.
+  case oneColumn(Bool)
   /// Goes back from the page to the list of Macs, while the window is one column wide.
   case goBack
   /// Shows the list of Macs or puts it away with the system's sidebar button, while the window has room for the list
@@ -21,12 +25,8 @@ public enum MobileEvent: Equatable, Sendable {
   case closeSettings
   /// Opens a page of Settings, or goes back: the pages open over the first, as they stand now.
   case settingsPath([MobileSettingsPage])
-  /// Closes Settings and shows the page for adding a Mac, from Settings › Macs.
-  case addMac
-  /// Opens the editor of a paired Mac's name and icon, from its page in Settings, by its row's id.
-  case editMac(String)
-  /// Opens the editor of this device's name by its card on Settings' first page, from Edit… there, or from Change on
-  /// the page for adding a Mac, which opens Settings first.
+  /// Starts changing this device's name where it stands on Settings' first page, as its field takes the keyboard, or
+  /// from this device's name on the page for adding a Mac, which opens Settings first.
   case deviceName
   /// Types this device's name, as the Macs will see it.
   case name(String)
@@ -45,7 +45,7 @@ public enum MobileEvent: Equatable, Sendable {
   case remaps(Bool)
   /// When the keys row shows: the choice of Show Keys' menu, by its place.
   case showKeys(Int)
-  /// Whether the keys row's keys play haptics.
+  /// Whether Echo plays haptics.
   case haptics(Bool)
   /// Whether the picture zooms in on where the person types as Echo's keyboard comes up: Zoom to Type's switch.
   case zoomToType(Bool)
@@ -64,8 +64,8 @@ public enum MobileEvent: Equatable, Sendable {
   case swipeKey(Int)
   /// How fingers point on a Mac the person picked no way for: the choice of Settings › Touch, by its place.
   case pointing(Int)
-  /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page in Settings, by the Mac's
-  /// id there and the choice's place.
+  /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page, by the Mac's id there and
+  /// the choice's place.
   case macPointing(String, Int)
   /// How fast Trackpad mode's pointer goes: the step of Settings' slider.
   case trackingSpeed(Int)
@@ -73,10 +73,12 @@ public enum MobileEvent: Equatable, Sendable {
   case leftHanded(Bool)
   /// When a drag on the pad drops: Dragging's choice in Settings › Touch, by its place.
   case dragging(Int)
-  /// Where files sent or pasted go on every Mac: Files' choice in Settings › Macs, by its place.
+  /// Where files sent or pasted go on every Mac: Files' choice in Settings, by its place.
   case sentFiles(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
+  /// Takes control with a button whose place is the trackpad's once it goes.
+  case takeOnPad
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.
   case switchApps
   /// Opens the Mac's Spotlight, as ⌘Space there, from the menu bar.
@@ -108,7 +110,7 @@ public enum MobileEvent: Equatable, Sendable {
   case openSaving
   /// Closes that card.
   case closeSaving
-  /// Whether Echo saves energy in Low Power Mode and Low Data Mode, from that card's switch or Settings › Picture's.
+  /// Whether Echo saves energy in Low Power Mode and Low Data Mode, from that card's switch.
   case saveEnergy(Bool)
   /// What the person does on the keys row.
   case keys(KeyRowEvent)

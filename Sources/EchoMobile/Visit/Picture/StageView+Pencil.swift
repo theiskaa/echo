@@ -57,7 +57,7 @@
         click(Click.primary, at: point, in: size, by: .touch)
         showDrawnPointer(at: point, in: size)
       case .changed:
-        pane?.input.move(to: point, in: size)
+        pane?.input.move(to: point, in: size, by: .touch)
         showDrawnPointer(at: point, in: size)
         followFinger(press.location(in: self))
       case .ended, .cancelled, .failed:

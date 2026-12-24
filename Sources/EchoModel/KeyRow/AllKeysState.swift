@@ -1,6 +1,6 @@
 /// The list of every key and command, open from All Keys at the end of the shortcut keys: the person's favorites first,
 /// then the Mac's commands, the Mac's own keys, the keys that move through a document and the F-keys, each a tap that
-/// sends it, and Customize Keys at its foot. Holding a key adds it to the favorites or takes it off them.
+/// sends it. Holding a key adds it to the favorites or takes it off them.
 public struct AllKeysState: Equatable, Sendable {
   /// "All Keys".
   public var title: String
@@ -12,10 +12,10 @@ public struct AllKeysState: Equatable, Sendable {
   public var addFavorite: String
   /// "Remove from Favorites".
   public var removeFavorite: String
-  /// "Customize Keys…".
-  public var customize: String
-  /// "Done".
-  public var done: String
+  /// "Opens Customize Keys", what VoiceOver says of Add.
+  public var addHint: String
+  /// "Close".
+  public var close: String
 
   /// Creates the list.
   public init(
@@ -24,15 +24,15 @@ public struct AllKeysState: Equatable, Sendable {
     favorites: [KeyRowKey],
     addFavorite: String,
     removeFavorite: String,
-    customize: String,
-    done: String
+    addHint: String,
+    close: String
   ) {
     self.title = title
     self.sections = sections
     self.favorites = favorites
     self.addFavorite = addFavorite
     self.removeFavorite = removeFavorite
-    self.customize = customize
-    self.done = done
+    self.addHint = addHint
+    self.close = close
   }
 }

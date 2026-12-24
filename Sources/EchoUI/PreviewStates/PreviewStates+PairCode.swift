@@ -70,77 +70,53 @@
         action: nil,
         cantScanTitle: "Can't scan?",
         cantScan: "Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
-        done: "Done",
+        close: "Close",
         request: nil
       )
     }
 
     /// The code of a Mac whose Tailscale gave no route.
-    static var pairCodeNoRoute: PairCodeState {
-      var state = pairCode
+    static let pairCodeNoRoute = variant(pairCode) { state in
       state.note = "Tailscale is off on this Mac, so only a device on this network can pair."
-      return state
     }
 
     /// Until the sheet is out of the picture this Mac shares: no code yet.
-    static var pairCodePreparing: PairCodeState {
-      var state = pairCode
+    static let pairCodePreparing = variant(pairCode) { state in
       state.tile = .preparing
-      return state
+      state.line = "Getting the code ready…"
     }
 
     /// Five minutes with no scan.
-    static var pairCodeStopped: PairCodeState {
-      var state = pairCode
+    static let pairCodeStopped = variant(pairCode) { state in
       state.tile = .empty
       state.line = "This code has stopped."
-      state.action = RowAction(title: "Show Code Again", event: .showPairCode)
-      return state
+      state.action = RowAction(title: "Show a New Code", event: .showPairCode)
     }
 
     /// Share this Mac is off.
-    static var pairCodeSharingOff: PairCodeState {
-      var state = pairCode
+    static let pairCodeSharingOff = variant(pairCode) { state in
       state.tile = .empty
       state.line = "Turn on Share this Mac to pair."
       state.action = RowAction(title: "Turn On", event: .share(true))
-      return state
     }
 
     /// A device scanned the code.
-    static var pairCodeAllow: PairCodeState {
-      var state = pairCode
+    static let pairCodeAllow = variant(pairCode) { state in
       state.tile = .empty
-      state.request = PairAllowState(
-        symbol: "iphone",
-        title: "Allow Maya’s iPhone?",
-        message:
-          "Maya’s iPhone scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
-        countdown: "Closes in 0:52 if you don't answer.",
-        urgent: false,
-        deny: "Don't Allow",
-        allow: "Allow"
-      )
-      return state
+      state.request = approvalScanned
     }
 
     /// Sharing's page with the row that shows the code.
-    static var settingsSharingPairs: SharingPageState {
-      var page = settingsSharing
+    static let settingsSharingPairs = variant(settingsSharing) { page in
       page.pairCode = PairCodeRowState(
         symbol: "qrcode",
         title: "Pair iPhone or iPad",
         detail: "Scan a code with Echo on your iPhone or iPad.",
         show: "Show Code"
       )
-      return page
     }
 
     /// The panel of a shared Mac, with the row that opens the code.
-    static var panelPairs: PanelState {
-      var panel = panelInUse
-      panel.pairCode = "Pair iPhone or iPad…"
-      return panel
-    }
+    static let panelPairs = variant(panelInUse) { $0.pairCode = "Pair iPhone or iPad…" }
   }
 #endif

@@ -7,7 +7,7 @@ final class Haptics {
 
   /// What plays them.
   let player: HapticPlayer
-  /// Whether they play now: where the device plays haptics, and for touches where the person keeps them on.
+  /// Whether they play now: where the device plays haptics and the person keeps them on.
   let allowed: () -> Bool
   private let now: () -> Duration
   // The moments played in strokes still under way.

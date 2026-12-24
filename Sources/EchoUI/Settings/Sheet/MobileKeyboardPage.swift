@@ -1,38 +1,29 @@
 import SwiftUI
 
-/// Keyboard in Settings on iOS, one page for every device: the control shortcut first on the Mac's card, as the Mac's
-/// Keyboard has it; then the way to Customize Keys, when the keys row shows and whether its keys play haptics; Zoom to
-/// Type and Line Typing, in a group of their own; and, under Hardware Keyboard, the switches for ⌥Tab and ⌥Space and
-/// for ⌘. as Esc, and the key that makes a trackpad's swipe the Mac's. Every row has its tile, as the Mac's rows do,
-/// and each group its note under it. The card's recorder is the view given, which takes the next key typed while the
-/// card waits.
-struct MobileKeyboardPage<Recorder: View>: View {
+/// Keyboard in Settings on iOS, one page for every device, in three groups of plain rows, what is used by hand first.
+/// Keys: the way to Customize Keys, when the keys row shows and whether Echo plays haptics. Typing: Zoom to Type and
+/// Line Typing. With a keyboard attached: the control shortcut, which opens its page, the switches for ⌥Tab and ⌥Space
+/// and for ⌘. as Esc, and the key that makes a trackpad's swipe the Mac's. Each switch says what it does in one line.
+struct MobileKeyboardPage: View {
   let state: MobileKeyboardSettingsState
   let title: String
   let send: (SettingsSheetEvent) -> Void
-  @ViewBuilder let recorder: Recorder
 
   var body: some View {
     SheetPage(title: title) {
-      ShortcutCard(state: state.shortcut, send: { send(.settings($0)) }) {
-        recorder
-      }
-      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet) {
-        PageLink(
-          page: MobileSettingsPage.customizeKeys,
-          symbol: SettingsRowSymbols.customizeKeys,
-          title: state.customize
-        )
+      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, rowsLead: .nothing) {
+        PageLink(page: MobileSettingsPage.customizeKeys, title: state.customize)
         MenuRow(row: state.showKeys) { send(.showKeys($0)) }
         if let haptics = state.haptics {
           SwitchRow(row: haptics) { send(.haptics($0)) }
         }
       }
-      FormGroup(look: .sheet) {
+      FormGroup(title: state.typing, look: .sheet, rowsLead: .nothing) {
         SwitchRow(row: state.zoomToType) { send(.zoomToType($0)) }
         SwitchRow(row: state.lineTyping) { send(.lineTyping($0)) }
       }
-      FormGroup(title: state.hardwareKeyboard, footnote: state.hardwareFootnote, look: .sheet) {
+      FormGroup(title: state.hardwareKeyboard, footnote: state.hardwareFootnote, look: .sheet, rowsLead: .nothing) {
+        PageLink(page: MobileSettingsPage.controlShortcut, title: state.shortcut.title, value: state.shortcutShown)
         SwitchRow(row: state.remaps) { send(.remaps($0)) }
         SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
         MenuRow(row: state.swipeKey) { send(.swipeKey($0)) }
@@ -43,24 +34,12 @@ struct MobileKeyboardPage<Recorder: View>: View {
 }
 
 #if DEBUG
-  #Preview("Keys and the hardware keyboard") {
-    NavigationStack {
-      MobileKeyboardPage(state: PreviewStates.mobileSettings.keyboard, title: "Keyboard") { _ in
-      } recorder: {
-        EmptyView()
+  #Preview("Keys, typing and an attached keyboard, light and dark") {
+    LightAndDark {
+      NavigationStack {
+        MobileKeyboardPage(state: PreviewStates.mobileSettings.keyboard, title: "Keyboard") { _ in }
       }
+      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
     }
-    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-  }
-
-  #Preview("Recording a shortcut, dark") {
-    NavigationStack {
-      MobileKeyboardPage(state: PreviewStates.mobileSettingsRecording.keyboard, title: "Keyboard") { _ in
-      } recorder: {
-        EmptyView()
-      }
-    }
-    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-    .preferredColorScheme(.dark)
   }
 #endif

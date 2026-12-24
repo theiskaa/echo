@@ -1,4 +1,6 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
     /// The scan sheet's wait on Studio while it connects, before Studio has the code's proof.
     static var scanConnecting: ScanWaitState {
@@ -25,29 +27,32 @@
 
     /// The scan sheet after a read: connecting, then waiting for Allow.
     static var scanWaits: [PreviewSample<ScanSheetState>] {
-      var connecting = scanSheet
-      connecting.wait = scanConnecting
-      var allow = scanSheet
-      allow.wait = scanAllow
-      return [
-        PreviewSample(name: "Connecting", state: connecting),
-        PreviewSample(name: "Waiting for Allow", state: allow),
+      [
+        PreviewSample(name: "Connecting", state: scanWaiting(scanConnecting)),
+        PreviewSample(name: "Waiting for Allow", state: scanWaiting(scanAllow)),
       ]
     }
 
-    /// The sheet for adding a Mac as it opens: the camera, and under it the other ways.
+    /// The scan sheet while it waits on the Mac its camera read: the camera stopped, its room kept.
+    private static func scanWaiting(_ wait: ScanWaitState) -> ScanSheetState {
+      variant(scanSheet) {
+        $0.camera = false
+        $0.wait = wait
+      }
+    }
+
+    /// The sheet for adding a Mac as it opens: the camera under how to scan, and under it the other way in.
     static var scanSheet: ScanSheetState {
       ScanSheetState(
-        title: "Add a Mac",
-        cancel: "Cancel",
+        title: "Scan the Code",
+        close: "Close",
         camera: true,
-        under: .aim(
-          """
-          On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this \(SampleDevice.current.name) at the \
-          code.
-          """
+        aim: AttributedString(
+          localized: """
+            On your Mac, open **Echo's menu**, turn on **Share this Mac** and choose **Pair iPhone or iPad**.
+            """
         ),
-        typeName: "Type Your Mac's Name",
+        typeName: "Type Its Name Instead",
         page: addMacScan
       )
     }
@@ -55,22 +60,37 @@
     /// The sheet once the person said no to the camera: why, with Open Settings, over the other ways.
     static var scanSheetDenied: ScanSheetState {
       var sheet = scanSheet
+      sheet.title = "Add a Mac"
       sheet.camera = false
       sheet.typeName = nil
       sheet.page = addMacScanDenied
       return sheet
     }
 
+    /// The sheet with the other ways to add a Mac, as the person asked for them rather than to scan.
+    static var scanSheetOtherWays: ScanSheetState {
+      var sheet = scanSheetDenied
+      sheet.page = addMacScan
+      return sheet
+    }
+
+    /// The sheet with the field for a Mac's name alone, as Add by Name opens it.
+    static var scanSheetName: ScanSheetState {
+      variant(scanSheetOtherWays) { $0.nameAsks = 1 }
+    }
+
     static var scanSheets: [PreviewSample<ScanSheetState>] {
-      var notEcho = scanSheet
-      notEcho.under = .note("That isn't an Echo code.")
-      var newer = scanSheet
-      newer.under = .note("This code is from a newer Echo. Update Echo, then scan again.")
+      let notEcho = variant(scanSheet) { $0.note = "That isn't an Echo code." }
+      let newer = variant(scanSheet) {
+        $0.note = "This code is from a newer Echo. Update Echo, then scan again."
+      }
       return [
         PreviewSample(name: "How to scan", state: scanSheet),
         PreviewSample(name: "Not an Echo code", state: notEcho),
         PreviewSample(name: "A newer Echo's code", state: newer),
         PreviewSample(name: "The camera denied", state: scanSheetDenied),
+        PreviewSample(name: "The other ways", state: scanSheetOtherWays),
+        PreviewSample(name: "A name alone", state: scanSheetName),
       ]
     }
 
@@ -88,7 +108,9 @@
       var state = mobileAdd(addMacScan)
       state.bar = bar
       state.bar?.name = "Studio"
-      state.stage = message.isBusy ? .connecting(message) : .message(message)
+      let (page, close) = message.asPage
+      state.bar?.close = close
+      state.stage = message.isBusy ? .connecting(page) : .message(page)
       return state
     }
 
@@ -96,24 +118,28 @@
     static var mobileScannedConnecting: MobileMainState {
       var message = connecting
       message.title = "Connecting to Studio"
-      message.secondary = nil
-      var bar = headerConnecting
-      bar.leave = "Cancel"
-      return mobileScanned(message, bar: bar)
+      return mobileScanned(message, bar: headerConnecting)
     }
 
     /// Waiting for Allow after a scan: no code to compare, and none named.
     static var mobileScannedWaiting: MobileMainState {
-      var message = matched
-      message.waiting = nil
-      return mobileScanned(message, bar: headerChecking)
+      var message = mobileMatched
+      message.done = nil
+      return mobileScanned(message, bar: mobileHeaderChecking)
     }
 
     /// How a visit a scan began ended, with Scan Again.
-    static func mobileScanEnded(title: String, body: String, status: String, symbol: String) -> MobileMainState {
-      var bar = headerHome
-      bar.status = status
-      bar.dot = .resting
+    private static func scanEnding(
+      _ name: String,
+      title: String,
+      body: String,
+      status: String,
+      symbol: String
+    ) -> PreviewSample<MobileMainState> {
+      let bar = variant(headerHome) {
+        $0.status = status
+        $0.dot = .resting
+      }
       let message = ViewerMessage(
         device: "macstudio",
         badge: ViewerBadge(symbol: symbol, tone: .ended),
@@ -123,10 +149,10 @@
         action: ViewerAction(title: "Scan Again", event: .scanAgain, isDefault: true),
         escape: .close
       )
-      return mobileScanned(message, bar: bar)
+      return PreviewSample(name: name, state: mobileScanned(message, bar: bar))
     }
 
-    /// A code for a different Mac than the Studio paired at its address: on Studio's page, with Close alone.
+    /// A code for a different Mac than the Studio paired at its address: on Studio's page, with nothing to go on to.
     static var mobileScanOtherMac: MobileMainState {
       let message = ViewerMessage(
         device: "macstudio",
@@ -134,7 +160,7 @@
         title: "This code is for a different Mac",
         body: """
           It isn't the Studio paired at that address, so nothing was opened. If Studio was replaced or Echo was \
-          installed on it again, forget it in Settings › Macs first, then scan again.
+          installed on it again, forget it first, then scan again.
           """,
         action: ViewerAction(title: "Close", event: .close, isDefault: true),
         escape: .close
@@ -145,59 +171,47 @@
     static var mobileScanEndings: [PreviewSample<MobileMainState>] {
       let device = SampleDevice.current.name
       return [
-        PreviewSample(
-          name: "code-ran-out",
-          state: mobileScanEnded(
-            title: "That code ran out",
-            body: "A code works once, for a minute. Show a new code on Studio, then scan again.",
-            status: "Not allowed",
-            symbol: "hand.raised.fill"
-          )
+        scanEnding(
+          "code-ran-out",
+          title: "That code ran out",
+          body: "A code works once, for a minute. Show a new code on Studio, then scan again.",
+          status: "Not allowed",
+          symbol: "hand.raised.fill"
         ),
-        PreviewSample(
-          name: "code-used",
-          state: mobileScanEnded(
-            title: "Another device used this code",
-            body: "Click Don't Allow on Studio, then scan a new code.",
-            status: "Not allowed",
-            symbol: "hand.raised.fill"
-          )
+        scanEnding(
+          "code-used",
+          title: "Another device used this code",
+          body: "Click Don't Allow on Studio, then scan a new code.",
+          status: "Not allowed",
+          symbol: "hand.raised.fill"
         ),
-        PreviewSample(
-          name: "scan-cant-reach",
-          state: mobileScanEnded(
-            title: "Can't reach Studio",
-            body: "Make sure this \(device) is on Studio's network, or that Tailscale is on here and on Studio.",
-            status: "Can't reach",
-            symbol: "wifi.slash"
-          )
+        scanEnding(
+          "scan-cant-reach",
+          title: "Can't reach Studio",
+          body: "Make sure this \(device) is on Studio's network, or that Tailscale is on here and on Studio.",
+          status: "Can't reach",
+          symbol: "wifi.slash"
         ),
-        PreviewSample(
-          name: "scan-tailscale-off",
-          state: mobileScanEnded(
-            title: "Can't reach Studio",
-            body: "Tailscale is off here. If Studio isn't on this network, turn on Tailscale to reach it.",
-            status: "Can't reach",
-            symbol: "wifi.slash"
-          )
+        scanEnding(
+          "scan-tailscale-off",
+          title: "Can't reach Studio",
+          body: "Tailscale is off here. If Studio isn't on this network, turn on Tailscale to reach it.",
+          status: "Can't reach",
+          symbol: "wifi.slash"
         ),
-        PreviewSample(
-          name: "scan-another-mac",
-          state: mobileScanEnded(
-            title: "Another Mac answered",
-            body: "A Mac other than the one you scanned answered at Studio's address. Scan its code again.",
-            status: "Can't reach",
-            symbol: "exclamationmark"
-          )
+        scanEnding(
+          "scan-another-mac",
+          title: "Another Mac answered",
+          body: "A Mac other than the one you scanned answered at Studio's address. Scan its code again.",
+          status: "Can't reach",
+          symbol: "exclamationmark"
         ),
-        PreviewSample(
-          name: "scan-not-allowed",
-          state: mobileScanEnded(
-            title: "Studio didn't allow this \(device)",
-            body: "Nobody allowed it there in time. Show a new code on Studio, then scan again.",
-            status: "Not allowed",
-            symbol: "hand.raised.fill"
-          )
+        scanEnding(
+          "scan-not-allowed",
+          title: "Studio didn't allow this \(device)",
+          body: "Nobody allowed it there in time. Show a new code on Studio, then scan again.",
+          status: "Not allowed",
+          symbol: "hand.raised.fill"
         ),
       ]
     }

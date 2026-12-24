@@ -15,9 +15,4 @@ package struct ScreenQuiet: Equatable, Sendable {
     self.usual = usual
     self.lowPower = lowPower
   }
-
-  /// Whether the screen sleeps sooner for a still picture while Low Power Mode is on, which Settings says only then.
-  package var sleepsSoonerInLowPowerMode: Bool {
-    lowPower < usual
-  }
 }

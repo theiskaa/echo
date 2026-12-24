@@ -43,11 +43,19 @@ struct ViewerPresenterSavingTests {
   private func saving(
     _ reason: SavingReason?,
     cap: FrameCap = .thirty,
+    cooledCap: FrameCap = .sixty,
     sleepsSooner: Bool = false,
     saveEnergy: Bool = true,
     note: SavingShown.Note? = nil
   ) -> SavingShown {
-    SavingShown(reason: reason, cap: cap, sleepsSooner: sleepsSooner, saveEnergy: saveEnergy, note: note)
+    SavingShown(
+      reason: reason,
+      cap: cap,
+      cooledCap: cooledCap,
+      sleepsSooner: sleepsSooner,
+      saveEnergy: saveEnergy,
+      note: note
+    )
   }
 
   @Test("a Mac's header carries no mark and its stats card is as it was")
@@ -59,16 +67,7 @@ struct ViewerPresenterSavingTests {
     let labels = ViewerPresenter.stats(Watching.sample())
       .map(\.label)
     #expect(!labels.contains(ViewerWords.saving))
-    let visit = VisitShown(
-      address: "work",
-      choiceID: "work",
-      serial: 1,
-      chrome: shown,
-      letIn: true,
-      ended: false,
-      onStage: true,
-      pulse: 0
-    )
+    let visit = VisitShown.connected(at: "work", chrome: shown)
     #expect(visit.page?.0.saving == nil)
   }
 
@@ -86,6 +85,7 @@ struct ViewerPresenterSavingTests {
     #expect(warm?.symbol == "thermometer.medium")
     #expect(warm?.tone == .heat)
     #expect(warm?.value == "This iPad is warm")
+    #expect(warm?.hint == "Shows how much slower the picture is.")
     let hot = saved(saving(.hot, cap: .fifteen)).saving
     #expect(hot?.symbol == "thermometer.high")
     #expect(hot?.value == "This iPad is hot")
@@ -98,16 +98,7 @@ struct ViewerPresenterSavingTests {
   @Test("the mark stands in the bar's header beside the state, and stays while the picture is paused")
   func markInTheHeader() {
     let shown = saved(saving(.lowPowerMode))
-    let visit = VisitShown(
-      address: "studio",
-      choiceID: "studio",
-      serial: 1,
-      chrome: shown,
-      letIn: true,
-      ended: false,
-      onStage: true,
-      pulse: 0
-    )
+    let visit = VisitShown.connected(at: "studio", chrome: shown)
     #expect(visit.page?.0.saving == shown.saving)
     var silent = Watching.sample()
     silent.silent = true
@@ -123,21 +114,30 @@ struct ViewerPresenterSavingTests {
     #expect(lowPower?.symbol == "leaf.fill")
     let lines = [
       "Studio's picture shows up to 30 frames a second.",
-      "This iPad's screen may sleep sooner while Studio's screen is still.",
+      "This iPad's screen may sleep sooner while Studio's screen is\u{00A0}still.",
     ]
     #expect(lowPower?.lines == lines)
     #expect(lowPower?.saveEnergy == SwitchRowState(title: "Save Energy", detail: nil, isOn: true))
-    #expect(lowPower?.footnote == "Also in Settings, under Picture.")
+    #expect(lowPower?.footnote == "Also in Settings.")
     // A device whose screen keeps its usual time doesn't say it sleeps sooner.
     #expect(saved(saving(.lowDataMode)).savingCard?.lines == [lines[0]])
+  }
+
+  @Test("while the device is warm or hot the card says how slow the picture is, with no switch")
+  func heatCard() {
     let hot = saved(saving(.hot, cap: .fifteen, sleepsSooner: true)).savingCard
     #expect(hot?.title == "This iPad is hot")
-    #expect(hot?.lines.first == "Studio's picture shows up to 15 frames a second.")
-    #expect(hot?.footnote == "A warm iPad slows the picture even with Save Energy off, to protect it.")
-    let off = saved(saving(.warm, saveEnergy: false, note: .warm)).savingCard
-    #expect(off?.title == "This iPad is warm")
-    #expect(off?.saveEnergy.isOn == false)
-    #expect(off?.footnote == hot?.footnote)
+    #expect(hot?.lines == ["Studio's picture shows up to 15 frames a second until it cools."])
+    let warm = saved(saving(.warm, saveEnergy: false, note: .warm)).savingCard
+    #expect(warm?.title == "This iPad is warm")
+    #expect(warm?.lines == ["Studio's picture shows up to 30 frames a second until it cools."])
+    // Low Power Mode keeps it as slow once the device cools, so the card promises nothing.
+    let inMode = saved(saving(.warm, cooledCap: .thirty)).savingCard
+    #expect(inMode?.lines == ["Studio's picture shows up to 30 frames a second."])
+    for card in [hot, warm, inMode] {
+      #expect(card?.saveEnergy == nil)
+      #expect(card?.footnote == nil)
+    }
   }
 
   @Test("the iPad's stats card says what it saves")
@@ -208,8 +208,8 @@ struct ViewerPresenterSavingTests {
     var iPad = mac
     (iPad.here, iPad.saving) = (.iPad, saving(.lowDataMode))
     let state = VisitState()
-    #expect(state.chromeFacts(mac, canDownload: false) { .zero }.carried == nil)
-    #expect(state.chromeFacts(iPad, canDownload: false) { .zero }.carried != nil)
+    #expect(state.chromeFacts(mac) { .zero }.carried == nil)
+    #expect(state.chromeFacts(iPad) { .zero }.carried != nil)
   }
 
   @Test("a hot iPad says so at the picture's foot, under a note already there")
@@ -233,18 +233,14 @@ struct ViewerPresenterSavingTests {
 
   @Test("every saving sentence names the device that saves, as a sentence begins with it or holds it")
   func savingWords() {
-    for (here, first, kind) in [(Here.iPad, "This iPad", "iPad"), (.iPhone, "This iPhone", "iPhone")] {
+    for (here, first) in [(Here.iPad, "This iPad"), (.iPhone, "This iPhone")] {
       #expect(ViewerWords.savingReason(.warm, here: here) == "\(first) is warm")
       #expect(ViewerWords.savingReason(.hot, here: here) == "\(first) is hot")
       #expect(ViewerWords.savingReason(.lowPowerMode, here: here) == "Low Power Mode is on")
       #expect(ViewerWords.savingReason(.lowDataMode, here: here) == "Low Data Mode is on")
       #expect(
         ViewerWords.savingScreen("Studio", here: here)
-          == "\(first)'s screen may sleep sooner while Studio's screen is still."
-      )
-      #expect(
-        ViewerWords.savingHeatFootnote(here)
-          == "A warm \(kind) slows the picture even with Save Energy off, to protect it."
+          == "\(first)'s screen may sleep sooner while Studio's screen is\u{00A0}still."
       )
       #expect(
         ViewerWords.savingNote(.hot, name: "Studio", here: here)
@@ -263,13 +259,7 @@ struct ViewerPresenterSavingTests {
     let hot = saved(saving(.hot, cap: .fifteen, sleepsSooner: true, note: .hot), here: .mac)
     #expect(hot.saving?.value == "This Mac is hot")
     #expect(hot.savingCard?.title == "This Mac is hot")
-    #expect(
-      hot.savingCard?.lines == [
-        "Studio's picture shows up to 15 frames a second.",
-        "This Mac's screen may sleep sooner while Studio's screen is still.",
-      ]
-    )
-    #expect(hot.savingCard?.footnote == "A warm Mac slows the picture even with Save Energy off, to protect it.")
+    #expect(hot.savingCard?.lines == ["Studio's picture shows up to 15 frames a second until it cools."])
     #expect(hot.note == "This Mac is hot. Studio's picture is slower until it cools.")
     let lowData = saved(saving(.lowDataMode), here: .mac)
     #expect(lowData.saving?.value == "Low Data Mode is on")

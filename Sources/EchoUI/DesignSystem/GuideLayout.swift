@@ -5,8 +5,6 @@ import SwiftUI
 public enum GuideLayout {
   /// The card's width: room for a step's line beside its mark, narrow enough to sit beside System Settings.
   public static let width: CGFloat = 300
-  /// The well the icon sits in: the icon and its margin.
-  static let well: CGFloat = 96
   /// Echo's icon to drag, and the ghost's, the size Finder shows an app at.
   public static let icon: CGFloat = 64
   /// A step's number, tick or dot.

@@ -11,7 +11,18 @@ extension HostService {
     state.viewerHears = false
     state.pictureBlocked = false
     state.controlBlocked = false
+    state.lock = .unlocked
     state.transferred = nil
+  }
+
+  // How this Mac's screen stands, for as long as the session runs.
+  func follow(_ locks: AsyncStream<ScreenLock>, _ number: Int) async {
+    for await lock in locks {
+      guard current?.number == number, state.viewer != nil else {
+        return
+      }
+      state.lock = lock
+    }
   }
 
   // Files went one way or the other in the session running: the banner names them.

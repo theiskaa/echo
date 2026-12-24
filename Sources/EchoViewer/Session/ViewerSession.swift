@@ -50,6 +50,8 @@ public actor ViewerSession {
   let playback: Playback
   // Every frame that arrived since the session was made, which the silence watch reads.
   let framesArrived = Atomic<Int>(0)
+  // The bytes of those frames, drawn or not, which the stats read each second.
+  nonisolated let bytesArrived = Atomic<Int>(0)
   // What each run's frames went through here, logged a second at a time beside the shared Mac's of the same run.
   let measure = ViewerMeasure()
   let outbox: InputOutbox
@@ -261,10 +263,8 @@ public actor ViewerSession {
       )
     }
     let end = ended(visited)
-    // Every lane has stopped. A link the other Mac ended is kept; one this Mac ended, gave up or handed over goes as
-    // this returns, which tells the other Mac as soon as a packet gets through.
-    let handedOver = if case .handedOver = end { true } else { false }
-    link.letGo(endedHere: (Task.isCancelled || liveness.givenUp || handedOver) && !link.hasEnded)
+    // Every lane has stopped, whoever ended the session.
+    link.discard()
     return end
   }
 

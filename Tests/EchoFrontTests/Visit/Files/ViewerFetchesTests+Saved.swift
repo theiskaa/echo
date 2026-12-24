@@ -12,26 +12,7 @@ extension ViewerFetchesTests {
 
   // The chrome of a visit to "work", its picture shown, controlled, with `files` drawn in.
   private static func chrome(_ files: FilesShown, here: Here) -> ViewerChromeState {
-    var watching = Watching(name: "work")
-    watching.display = DisplayInfo(id: 1, name: "", pixelWidth: 1, pixelHeight: 1, pointWidth: 1, pointHeight: 1)
-    watching.pictureShown = true
-    let chrome = ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: here),
-        phase: .connected(watching),
-        mode: .controlling,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
-    )
+    let chrome = controlled(here: here)
     return ViewerPresenter.files(chrome, files, control: .allowed, here: here)
   }
 

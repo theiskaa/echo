@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The question asked before leaving the Mac shown for another, on a glass card over the dimmed stage: Stay, which
-/// Esc answers, or Switch, which Return answers.
+/// The question asked before leaving the Mac shown for another, or for the pair page, on a glass card over the dimmed
+/// stage: Stay, which Esc answers, or Switch or Leave, which Return answers.
 struct SwitchPrompt: View {
   let prompt: SwitchPromptState
   let send: (MainEvent) -> Void
@@ -45,7 +45,7 @@ struct SwitchPrompt: View {
 }
 
 #if DEBUG
-  #Preview("Over the picture") {
+  @MainActor private func switchOverPicture() -> some View {
     SwitchPrompt(prompt: PreviewStates.switchPrompt) { _ in }
       .padding(.top, MainLayout.promptTop)
       .frame(width: 640, height: 400, alignment: .top)
@@ -57,16 +57,12 @@ struct SwitchPrompt: View {
       }
   }
 
+  #Preview("Over the picture") {
+    switchOverPicture()
+  }
+
   #Preview("Over the picture, dark") {
-    SwitchPrompt(prompt: PreviewStates.switchPrompt) { _ in }
-      .padding(.top, MainLayout.promptTop)
-      .frame(width: 640, height: 400, alignment: .top)
-      .background {
-        ZStack {
-          PreviewStates.wallpaper
-          Colors.scrim
-        }
-      }
+    switchOverPicture()
       .preferredColorScheme(.dark)
   }
 #endif

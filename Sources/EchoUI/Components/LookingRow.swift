@@ -8,10 +8,13 @@ struct LookingRow: View {
   var inset = ControlLayout.macRowInset
   /// Its height, or the least it takes where rows grow with their words.
   var height = ControlLayout.macRow
+  /// Whether its mark swaps: not where nobody sees it.
+  var moves = true
+  @Environment(\.isUnderIntroduction) private var isUnderIntroduction
 
   var body: some View {
     HStack(spacing: ControlLayout.macRowGap) {
-      ConnectingMark(side: ControlLayout.tile)
+      ConnectingMark(side: ControlLayout.tile, moves: moves && !isUnderIntroduction ? nil : false)
         // On glass the mark's secondary style resolves from a vibrant one, which its canvas can't draw, and it
         // vanishes; from a plain colour it draws.
         .foregroundStyle(Color.primary)
@@ -41,7 +44,7 @@ struct LookingRow: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(Spacing.xl)
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
     .background(Colors.page)
   }
 #endif

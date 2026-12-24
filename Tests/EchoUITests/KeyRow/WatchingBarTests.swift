@@ -45,7 +45,7 @@ struct WatchingBarTests {
 
   @Test("the bar is exactly as tall as the keys row at a phone's width and an iPad's, so the picture never moves")
   func heightIsTheRows() throws {
-    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", cards: cards)
+    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", cards: cards, actions: "Actions")
     let row = PreviewStates.keyRow
     for width in [phone, pad] {
       let drawnBar = try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
@@ -56,13 +56,21 @@ struct WatchingBarTests {
     }
   }
 
-  @Test("the bar keeps to its width however narrow, with the shortcut beside Take Control")
-  func narrowKeepsItsButton() throws {
-    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", keys: "⌘ /", cards: cards)
-    #expect(try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: 200).width <= 200)
+  @Test("Take Control's pill fills the row's span to its trailing edge, from after Actions")
+  func pillFillsTheSpan() throws {
+    let height = KeyRowFit.height(key: KeyRowLayout.key)
+    for width in [phone, pad] {
+      let layout = KeyRowFit.layout(width: width, key: KeyRowLayout.key, cards: cards)
+      let span = layout.span(in: width)
+      let edge = (width - span) / 2
+      let bar = WatchingBarState(note: "", take: "Take Control", cards: cards, actions: "Actions")
+      let filled = try filled(WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
+      #expect(abs(filled.lowerBound - (edge + height + KeyRowLayout.cardGap)) <= 1)
+      #expect(abs(filled.upperBound - (width - edge)) <= 1)
+    }
   }
 
-  @Test("with Actions in it the bar keeps to its width and the row's height however narrow, reconnecting or not")
+  @Test("the bar keeps to its width and the row's height however narrow, reconnecting or not")
   func actionsKeepsItsWidth() throws {
     var bar = WatchingBarState(
       note: "Your touches stay here",
@@ -79,6 +87,36 @@ struct WatchingBarTests {
       #expect(try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width) == live)
       bar.reconnecting = false
     }
+  }
+
+  // Where the longest filled run of the bar's middle line starts and ends, which is Take Control's pill.
+  private func filled(_ view: some View, offered: CGFloat) throws -> ClosedRange<CGFloat> {
+    let renderer = ImageRenderer(content: view)
+    renderer.proposedSize = ProposedViewSize(width: offered, height: nil)
+    let image = try #require(renderer.cgImage)
+    var line = [UInt8](repeating: 0, count: image.width)
+    let context = try #require(
+      CGContext(
+        data: &line,
+        width: image.width,
+        height: 1,
+        bitsPerComponent: 8,
+        bytesPerRow: image.width,
+        space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+      )
+    )
+    context.draw(image, in: CGRect(x: 0, y: -image.height / 2, width: image.width, height: image.height))
+    let opaque = line.map { $0 > 200 }
+    var best = 0..<0
+    var start = 0
+    for (index, isOpaque) in opaque.enumerated() {
+      start = isOpaque ? start : index + 1
+      if index + 1 - start > best.count {
+        best = start..<index + 1
+      }
+    }
+    return CGFloat(best.lowerBound) / renderer.scale...CGFloat(best.upperBound) / renderer.scale
   }
 
   // How big a view draws, offered a width; a view that draws nothing fails the test.

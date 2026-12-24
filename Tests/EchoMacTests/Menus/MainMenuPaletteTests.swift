@@ -39,7 +39,7 @@ struct MainMenuPaletteTests {
     #expect(asked.settings == 1)
   }
 
-  @Test("View starts with Command Palette…, ⌘K, or ⌃⌘K while the keys go to the Mac, which a hidden twin answers")
+  @Test("View starts with Actions, ⌘K, or ⌃⌘K while the keys go to the Mac, which a hidden twin answers")
   func paletteItem() async throws {
     let asked = Asked()
     let keys = Keys()
@@ -50,14 +50,14 @@ struct MainMenuPaletteTests {
     let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
     let item = view.items[0]
     let twin = view.items[1]
-    #expect(item.title == MainMenuWords.palette)
+    #expect(item.title == PaletteWords.title)
     #expect(item.keyEquivalent == "k")
     #expect(item.keyEquivalentModifierMask == .command)
     #expect(twin.isHidden)
     #expect(twin.allowsKeyEquivalentWhenHidden)
     #expect(twin.keyEquivalentModifierMask == [.control, .command])
-    #expect(menu.performKeyEquivalent(with: try Self.k([.control, .command])))
-    #expect(menu.performKeyEquivalent(with: try Self.k(.command)))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.paletteKey([.control, .command])))
+    #expect(menu.performKeyEquivalent(with: try NSEvent.paletteKey(.command)))
     #expect(asked.palettes == 2)
     keys.goToMac = true
     await eventually { item.keyEquivalentModifierMask == [.control, .command] }
@@ -89,20 +89,4 @@ struct MainMenuPaletteTests {
   }
 
   // K pressed with `modifiers`.
-  private static func k(_ modifiers: NSEvent.ModifierFlags) throws -> NSEvent {
-    try #require(
-      NSEvent.keyEvent(
-        with: .keyDown,
-        location: .zero,
-        modifierFlags: modifiers,
-        timestamp: .zero,
-        windowNumber: .zero,
-        context: nil,
-        characters: modifiers.contains(.control) ? "\u{0B}" : "k",
-        charactersIgnoringModifiers: "k",
-        isARepeat: false,
-        keyCode: KeyCode.k
-      )
-    )
-  }
 }

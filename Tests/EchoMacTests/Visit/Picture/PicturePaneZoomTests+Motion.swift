@@ -47,40 +47,25 @@ extension PicturePaneZoomTests {
 
   @Test("a click while a pinch shows the picture larger lands where the picture shows, not where it is laid out")
   func clickDuringPinch() throws {
-    let window = KeyWindow()
-    let pane = pane(in: window)
-    defer { pane.end() }
-    pane.apply(PreviewStates.controlling)
-    try #require(pane.picture.isTakingInput)
-    pane.beginPinch(at: CGPoint(x: 300, y: 200), time: 0)
-    pane.movePinch(0.5, time: 0.01)
-    let point = CGPoint(x: 700, y: 450)
-    let expected = share(under: point, in: pane)
-    let clip = pane.scroller.contentView.bounds
-    let location = pane.picture.convert(CGPoint(x: clip.minX + point.x, y: clip.maxY - point.y), to: nil)
-    let press = try #require(
-      NSEvent.mouseEvent(
-        with: .leftMouseDown,
-        location: location,
-        modifierFlags: [],
-        timestamp: .zero,
-        windowNumber: window.windowNumber,
-        context: nil,
-        eventNumber: .zero,
-        clickCount: 1,
-        pressure: 1
-      )
-    )
-    let from = sent.all.count
-    pane.picture.mouseDown(with: press)
-    let clicks = sent.all
-      .dropFirst(from)
-      .compactMap { message -> Click? in
-        if case .click(let click) = message { click } else { nil }
-      }
-    let click = try #require(clicks.first)
-    #expect(abs(CGFloat(Pointer.share(click.x)) - expected.x) < 0.002)
-    #expect(abs(CGFloat(Pointer.share(click.y)) - expected.y) < 0.002)
+    try withControl { pane, window in
+      pane.beginPinch(at: CGPoint(x: 300, y: 200), time: 0)
+      pane.movePinch(0.5, time: 0.01)
+      let point = CGPoint(x: 700, y: 450)
+      let expected = share(under: point, in: pane)
+      let clip = pane.scroller.contentView.bounds
+      let location = pane.picture.convert(CGPoint(x: clip.minX + point.x, y: clip.maxY - point.y), to: nil)
+      let press = try NSEvent.mouse(.leftMouseDown, at: location, in: window)
+      let from = sent.all.count
+      pane.picture.mouseDown(with: press)
+      let clicks = sent.all
+        .dropFirst(from)
+        .compactMap { message -> Click? in
+          if case .click(let click) = message { click } else { nil }
+        }
+      let click = try #require(clicks.first)
+      #expect(abs(CGFloat(Pointer.share(click.x)) - expected.x) < 0.002)
+      #expect(abs(CGFloat(Pointer.share(click.y)) - expected.y) < 0.002)
+    }
   }
 
   @Test("a zoom moved again and again keeps one wait for its hint, which goes a moment after the last move")
@@ -91,6 +76,7 @@ extension PicturePaneZoomTests {
     pane.movePinch(0.1, time: 0.01)
     let wait = try #require(pane.hintTimer)
     await clock.until(asleep: ZoomHint.hold)
+    try Task.checkCancellation()
     clock.advance(by: ZoomHint.hold / 2)
     pane.movePinch(0.1, time: 0.02)
     try #require(pane.hintTimer == wait)
@@ -99,6 +85,7 @@ extension PicturePaneZoomTests {
     #expect(pane.hint.shows)
     let rest = try #require(pane.hintTimer)
     await clock.until(asleep: ZoomHint.hold / 2)
+    try Task.checkCancellation()
     clock.advance(by: ZoomHint.hold / 2)
     await rest.value
     #expect(!pane.hint.shows)

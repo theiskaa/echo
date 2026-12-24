@@ -3,12 +3,10 @@
     /// Studio's own items: applying while the person controls it, greyed out under why while they only watch, and
     /// with Switch Apps alone greyed out while Tab is held down there.
     static var macCommandItems: [PreviewSample<MacItemsState>] {
-      var held = macItems(sends: true)
-      held.switchAppsSends = false
-      return [
+      [
         PreviewSample(name: "Enabled", state: macItems(sends: true)),
         PreviewSample(name: "Disabled", state: macItems(sends: false)),
-        PreviewSample(name: "Tab held", state: held),
+        PreviewSample(name: "Tab held", state: variant(macItems(sends: true)) { $0.switchAppsSends = false }),
       ]
     }
 

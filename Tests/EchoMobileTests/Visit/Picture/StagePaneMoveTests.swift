@@ -10,14 +10,7 @@ import Testing
 
 @MainActor
 struct StagePaneMoveTests {
-  private let display = DisplayInfo(
-    id: 1,
-    name: "",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
+  private let display = DisplayInfo.retina14
   // The whole display's pixels at 100% on a 3x phone.
   private let pixels = CGSize(width: 4536, height: 2946)
   // What an upright phone shows of it at 100%.
@@ -90,7 +83,7 @@ struct StagePaneMoveTests {
     pane.moves(shown(at: CGPoint(x: 0.9, y: 0.6)), pixels: pixels, zoom: 1, heading: CGPoint(x: 1, y: 0))
     #expect(pane.moving.waits)
     pane.show(
-      display: DisplayInfo(id: 2, name: "", pixelWidth: 1920, pixelHeight: 1080, pointWidth: 1920, pointHeight: 1080)
+      display: DisplayInfo.screen(2, width: 1920, height: 1080, scale: 1)
     )
     #expect(pane.moving == MoveAsk())
   }

@@ -192,6 +192,60 @@
       }
     }
 
+    @Test(
+      "over the trackpad, what shows of the picture goes up with the zoom as Echo's keyboard comes, never over the pad",
+      arguments: [0.55, 0.9]
+    )
+    func padInSightDuringTheZoom(field: CGFloat) throws {
+      try overThePad(caretAt: field) { stage, pane, clock in
+        let before = try #require(pane.padSplit(at: pane.zoomed ?? .zero)?.pad)
+        let foot = stage.card.frame.maxY
+        pane.input.typing = true
+        pane.room(underPhone(keyboard: keyboard))
+        stage.update()
+        #expect(abs(stage.card.frame.maxY - foot) < 1)
+        let after = try #require(pane.padSplit(at: pane.zoomed ?? .zero)?.pad)
+        let pace = try CriticalSpring.pace(response: #require(response(stage)))
+        let way = feet(stage, clock: clock)
+        // The window moves the pad's top on the same spring.
+        let rise = before.minY - after.minY
+        let tops = way.indices.map { refreshes in
+          after.minY + CriticalSpring.step(rise, speed: .zero, pace: pace, by: CGFloat(refreshes) / 120).offset
+        }
+        let sights = zip(way, tops)
+        #expect(sights.allSatisfy { $0 < $1 })
+        let steps = zip(way, way.dropFirst())
+        #expect(steps.allSatisfy { abs($0 - $1) < 20 })
+        #expect(stage.scroller.frame == pane.stands(at: pane.zoom)?.frame)
+      }
+    }
+
+    @Test(
+      "back from the text, the picture goes on from where it shows, and what shows of it goes down with the zoom",
+      arguments: [0.7, 0.9]
+    )
+    func backFromLowOverThePad(field: CGFloat) throws {
+      try overThePad(caretAt: field) { stage, pane, clock in
+        pane.input.typing = true
+        pane.room(underPhone(keyboard: keyboard))
+        stage.update()
+        refresh(stage, in: 10)
+        #expect(stage.zooming.isIdle)
+        pane.keyboardWent(byPerson: true)
+        let before = top(stage)
+        let foot = stage.card.frame.maxY
+        pane.room(underPhone())
+        stage.update()
+        stage.scroller.layoutIfNeeded()
+        #expect(abs(top(stage) - before) < 1)
+        #expect(abs(stage.card.frame.maxY - foot) < 1)
+        let way = feet(stage, clock: clock)
+        let steps = zip(way, way.dropFirst())
+        #expect(steps.allSatisfy { abs($0 - $1) < 20 })
+        #expect(stage.scroller.frame == pane.stands(at: pane.zoom)?.frame)
+      }
+    }
+
     @Test("a pan by hand during the zoom to type stays as the keyboard's room comes and as the keyboard is put away")
     func handPanStays() throws {
       try typing { stage, pane in
@@ -326,6 +380,20 @@
       }
     }
 
+    @Test("the pointer at an edge glides nothing while the zoom to type settles, and does once it rests")
+    func noGlideWhileSettling() throws {
+      try typing { stage, _ in
+        refresh(stage, in: 0.05)
+        stage.followFinger(CGPoint(x: stage.uncovered.midX, y: stage.uncovered.maxY - 1))
+        #expect(!stage.glider.running)
+        refresh(stage, in: 10)
+        #expect(stage.zooming.isIdle)
+        stage.followFinger(CGPoint(x: stage.uncovered.midX, y: stage.uncovered.maxY - 1))
+        #expect(stage.glider.running)
+        stage.endGlide()
+      }
+    }
+
     // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up, `at` told as the
     // caret, Echo's keyboard told to take `keyboardTime` before, and the keyboard just asked for, so the zoom to type
     // has begun to settle; `told` records what the Mac is told from then on.
@@ -349,6 +417,43 @@
         }
         try body(stage, pane)
       }
+    }
+
+    // Runs `body` with Studio controlled in Trackpad mode on a stage an upright phone's size, zoomed by hand to 1.9
+    // times Fit and standing above the pad, as the window stands it, the text's caret `field` of the way down the
+    // display.
+    private func overThePad(
+      caretAt field: CGFloat,
+      _ body: (StageView, StagePane, ManualClock) throws -> Void
+    ) throws {
+      let clock = ManualClock()
+      try ControlledStage(room: underPhone(), clock: clock, pointing: .trackpad)
+        .run { stage, pane in
+          let fit = try #require(pane.fit)
+          pane.take(PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
+          stage.update()
+          stage.stand(at: pane.standsNow)
+          stage.layoutIfNeeded()
+          pane.caret = CGRect(x: 0.3, y: field, width: 0.001, height: 0.02)
+          try body(stage, pane, clock)
+        }
+    }
+
+    // An upright phone's picture room that leaves the trackpad a place under the picture above Echo's keyboard.
+    private func underPhone(keyboard: CGFloat = 0) -> PictureRoom {
+      PictureRoom(whole: CGSize(width: 402, height: 800), row: row, keyboard: keyboard, deck: true)
+    }
+
+    // Where what shows of the picture ends, down the stage: now, and at each refresh at 120 Hz until the zoom rests,
+    // two seconds' of them at most.
+    private func feet(_ stage: StageView, clock: ManualClock) -> [CGFloat] {
+      var way = [stage.card.frame.maxY]
+      while !stage.zooming.isIdle, way.count < 240 {
+        frames(stage, 1, clock: clock)
+        way.append(stage.card.frame.maxY)
+      }
+      #expect(stage.zooming.isIdle)
+      return way
     }
 
     // Studio controlled at Fit on a stage an upright phone's size, the keys row up, its waits on a clock of its own.
@@ -410,6 +515,14 @@
         return nil
       }
       return landing
+    }
+
+    // Where the picture's top shows on the stage, by its scroll and the transform a zoom under way shows it by.
+    private func top(_ stage: StageView) -> CGFloat {
+      let transform = CATransform3DGetAffineTransform(stage.canvas.layer.sublayerTransform)
+      let size = stage.canvas.bounds.size
+      let offset = PinchTransform.offset(of: transform, scrolled: stage.scroller.bounds.origin, size: size)
+      return stage.scroller.frame.minY - offset.y
     }
 
     // A caret, as shares of the display, where it shows on the stage.

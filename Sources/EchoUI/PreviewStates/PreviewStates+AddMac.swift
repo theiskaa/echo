@@ -14,10 +14,10 @@
       return field
     }
 
-    /// What the Mac will see this device as, under Scan Code, until it first pairs.
+    /// What Macs will see this device as, until it first pairs.
     static var seenAs: SeenAsState {
       let device = SampleDevice.current.name
-      return SeenAsState(sentence: "Your Mac will see this \(device) as \(device).", name: device, change: "Change")
+      return SeenAsState(title: "This \(device)'s name", name: device)
     }
 
     /// The page with a Mac found on this network, on a device that can't scan.
@@ -26,39 +26,50 @@
         title: "Add a Mac",
         scan: nil,
         seenAs: seenAs,
-        groups: [AddMacGroupState(title: "On this network", macs: [sidebarMacs[1]])],
+        groups: [AddMacGroupState(title: "On this network", macs: [toPair(sidebarMacs[1])])],
         pair: "Pair",
         localNetwork: nil,
-        openSettings: "Open Settings",
-        tailscale: "Or type its Tailscale name",
-        typedPlaceholder: "studio.example.ts.net",
+        elsewhere: "Somewhere else",
+        tailscale: "Its Tailscale name",
         typed: "",
         canPairTyped: false,
-        getEcho: "No Echo on your Mac yet? Get it at echotail.net.",
+        typeHelp: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
+        before: "Before you pair",
+        getEcho: "Get Echo for your Mac",
+        site: "echotail.net",
         share: "Share",
         link: URL(string: "https://echotail.net")
       )
     }
 
+    /// A Mac found that this device can pair with, as the page says it.
+    private static func toPair(_ mac: PanelMac) -> PanelMac {
+      variant(mac) {
+        $0.detail = "Not paired"
+        $0.dot = nil
+      }
+    }
+
     /// The page with Macs found on this network and on Tailscale, a group for each.
     static var addMacFoundBoth: AddMacPageState {
       var page = addMacFound
-      page.groups.append(AddMacGroupState(title: "On Tailscale", macs: [sidebarMacs[0]]))
+      page.groups.append(AddMacGroupState(title: "On Tailscale", macs: [toPair(sidebarMacs[0])]))
       return page
     }
 
     /// The page while no Mac is found, as a look is under way or once it found none: no section.
     static var addMacNone: AddMacPageState {
-      var page = addMacFound
-      page.groups = []
-      return page
+      variant(addMacFound) { $0.groups = [] }
     }
+
+    static let localNetworkOff = LocalNetworkNoteState(
+      text: "Local Network is off for Echo, so it can't find Macs on this network.",
+      openSettings: "Open Settings"
+    )
 
     /// The page once a look found Local Network off for Echo.
     static var addMacLocalNetworkOff: AddMacPageState {
-      var page = addMacNone
-      page.localNetwork = "Local Network is off for Echo, so it can't find Macs on this network."
-      return page
+      variant(addMacNone) { $0.localNetwork = localNetworkOff }
     }
 
     static var addMacTyped: AddMacPageState {
@@ -68,39 +79,33 @@
       return page
     }
 
-    /// A look that found only Macs already paired, once this device has paired: no line about its name, and no Macs
+    /// The page once what is typed can't be a name or an address, which says what to type.
+    static var addMacTypedWrong: AddMacPageState {
+      var page = addMacScan
+      page.typed = "studio_1"
+      page.needsTypeHelp = true
+      return page
+    }
+
+    /// A look that found only Macs already paired, once this device has paired: no row for its name, and no Macs
     /// nearby to say.
     static var addMacOnlyPaired: AddMacPageState {
-      var page = addMacNone
-      page.seenAs = nil
-      return page
+      variant(addMacNone) { $0.seenAs = nil }
     }
 
-    /// What to do on the Mac and Scan Code, as a device that can scan shows them under the title.
+    /// The row that scans, as a device that can scan shows it under the field.
     static var addMacScanOffer: AddMacScanState {
-      AddMacScanState(
-        line:
-          "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
-        scan: "Scan Code",
-        note: nil,
-        openSettings: nil
-      )
+      AddMacScanState(scan: "Scan its code", note: nil, openSettings: nil)
     }
 
-    /// The page with Scan Code under the title.
+    /// The page with the row that scans.
     static var addMacScan: AddMacPageState {
-      var page = addMacFound
-      page.scan = addMacScanOffer
-      return page
+      variant(addMacFound) { $0.scan = addMacScanOffer }
     }
-
-    /// What the page says under its title while the camera can't scan.
-    static let cameraOffLine = "Pair a Mac listed below, or type its Tailscale name."
 
     /// The page once the person said no to the camera, which Settings turns on again.
     static var addMacScanDenied: AddMacPageState {
       var page = addMacScan
-      page.scan?.line = cameraOffLine
       page.scan?.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
       page.scan?.openSettings = "Open Settings"
       return page
@@ -109,15 +114,13 @@
     /// The page on a device that doesn't let its camera be used, which the person can't change for Echo.
     static var addMacScanRestricted: AddMacPageState {
       var page = addMacScan
-      page.scan?.line = cameraOffLine
       page.scan?.note = "The camera is off on this \(SampleDevice.current.name)."
       return page
     }
 
-    /// The page once the camera, though allowed, couldn't scan: the other ways to add a Mac stand below.
+    /// The page once the camera, though allowed, couldn't scan.
     static var addMacScanUnavailable: AddMacPageState {
       var page = addMacScan
-      page.scan?.line = cameraOffLine
       page.scan?.note = "The camera can't scan right now."
       return page
     }
@@ -137,6 +140,7 @@
         PreviewSample(name: "None on this network", state: addMacNone),
         PreviewSample(name: "Local Network off", state: addMacLocalNetworkOff),
         PreviewSample(name: "A name typed", state: addMacTyped),
+        PreviewSample(name: "No name typed", state: addMacTypedWrong),
         PreviewSample(name: "Only paired Macs found", state: addMacOnlyPaired),
       ]
     }

@@ -27,6 +27,8 @@ public struct CornerCardState: Equatable, Sendable {
   public var widestPercent: String?
   /// The button that acts on it, "Bring" or "Update"; nil for none.
   public var action: String?
+  /// Whether that button is quiet, in the text's own colour, as one that only tries again.
+  public var actionIsQuiet = false
   /// The cancel button's name, while cancelling still changes anything.
   public var cancel: String?
   /// Under way, done or not.
@@ -37,7 +39,9 @@ public struct CornerCardState: Equatable, Sendable {
   /// update offered; nil while it goes.
   public var announcement: String? {
     guard mark != .going else { return nil }
-    return alsoSaid.map { "\(line) \($0)" } ?? line
+    guard let alsoSaid else { return line }
+    // A line without its own full stop gets one, so the two aren't read as one sentence.
+    return line.last?.isPunctuation == true ? "\(line) \(alsoSaid)" : "\(line). \(alsoSaid)"
   }
 
   /// The lines the main line wraps to before it is cut short, where a presenter doesn't let it run on.

@@ -18,22 +18,10 @@ import Testing
 final class PicturePaneZoomTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   let clock = ManualClock()
-  let display = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-  let other = DisplayInfo(
-    id: 2,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
+  let display = DisplayInfo.retina(id: 1, name: "Built-in Retina Display", width: 1512, height: 982)
+  let other = DisplayInfo.retina(id: 2, name: "Studio Display", width: 2560, height: 1440)
+  // Fit is a little above 100% on this display.
+  let small = DisplayInfo(id: 4, name: "Small", pixelWidth: 800, pixelHeight: 450, pointWidth: 800, pointHeight: 450)
   // What the pane told: the viewports asked, where its zoom stands, the zoom kept for each display, each display
   // of a new shape the window was asked to follow, and what went to the other Mac.
   var told: [Viewport] = []
@@ -57,6 +45,8 @@ final class PicturePaneZoomTests {
     var events = PaneEvents.none
     events.resized = { [weak self] in self?.told.append($0) }
     events.zoomed = { [weak self] in self?.standings.append($0) }
+    events.keptZoom = { [weak self] in self?.kept[$0] }
+    events.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
     var window = PaneWindow.none
     window.reshaped = { [weak self] in self?.reshaped.append($0) }
     window.window = { key }
@@ -68,12 +58,10 @@ final class PicturePaneZoomTests {
       clock: clock,
       reduceMotion: { reduceMotion },
       catchesKeys: { false },
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     pane.picture.setScale = scale
-    pane.keptZoom = { [weak self] in self?.kept[$0] }
-    pane.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { [sent] in sent.record($0) })
     pane.show(display: display ?? self.display)
     pane.layoutSubtreeIfNeeded()

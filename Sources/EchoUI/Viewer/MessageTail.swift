@@ -1,17 +1,27 @@
 import SwiftUI
 
-/// What stands under a viewer message's words: the code to compare, then a wait's spinner and words or the buttons that
-/// lead on, then the help line, each only where the message has it.
+/// What stands under a viewer message's words: the code to compare, then where a locked Mac's password is typed, what
+/// is done already beside a tick, a wait's words beside a spinner or the buttons that lead on, then the help line, each
+/// only where the message has it.
 struct MessageTail: View {
   let message: ViewerMessage
+  /// Whether the buttons are drawn here, or at the page's foot, by whoever placed the words.
+  var actions = true
+  /// Whether the code is large and as wide as its room, its answers sharing that width under it.
+  var asks = false
   let send: (ViewerEvent) -> Void
 
   var body: some View {
     VStack(spacing: 0) {
       if let code = message.code {
-        codeBox(code)
+        MessageCode(code: code, fills: asks, large: asks)
+          .padding(.top, ViewerLayout.codeGap)
       }
-      waitOrActions
+      if let unlock = message.unlock {
+        UnlockField(entry: unlock, send: send)
+          .padding(.top, ViewerLayout.unlockTop)
+      }
+      quietOrActions
       if let help = message.help {
         helpLine(help, path: message.helpPath)
           .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
@@ -21,110 +31,78 @@ struct MessageTail: View {
     }
   }
 
-  // Under the words: a wait's spinner and words, or the message's buttons.
-  @ViewBuilder private var waitOrActions: some View {
-    if let waiting = message.waiting {
-      fitted {
-        HStack(spacing: Spacing.s) {
-          wait(waiting)
-        }
-      } column: {
-        VStack(spacing: Spacing.s) {
-          wait(waiting)
-        }
-        .fixedSize(horizontal: false, vertical: true)
+  // Under the words: a quiet line, or the message's buttons.
+  @ViewBuilder private var quietOrActions: some View {
+    if let done = message.done {
+      quiet(done) {
+        Image(systemName: "checkmark")
+          .fontWeight(.semibold)
+          .accessibilityHidden(true)
       }
-      .font(Typography.small)
-      .foregroundStyle(.secondary)
-      .accessibilityElement(children: .combine)
+      .padding(.top, ViewerLayout.doneGap)
+    } else if let waiting = message.waiting {
+      quiet(waiting) {
+        ProgressView()
+          .controlSize(.small)
+      }
       .padding(.top, ViewerLayout.waitingGap)
-    } else if message.secondary != nil || message.action != nil {
-      fitted {
-        HStack(spacing: ViewerLayout.actionGap) {
-          if let secondary = message.secondary {
-            button(secondary)
-          }
-          if let action = message.action {
-            button(action)
-          }
-        }
-      } column: {
-        VStack(spacing: ViewerLayout.actionGap) {
-          if let action = message.action {
-            button(action, fills: true)
-          }
-          if let secondary = message.secondary {
-            button(secondary, fills: true)
-          }
-        }
-      }
-      .padding(.top, ViewerLayout.actionsGap)
+    } else if actions, message.secondary != nil || message.action != nil {
+      MessageActions(message: message, shares: asks, send: send)
+        .padding(.top, asks ? Spacing.m : ViewerLayout.actionsGap)
     }
   }
 
-  private func codeBox(_ code: String) -> some View {
-    VStack(spacing: Spacing.xxs) {
-      if let label = message.codeLabel {
-        Text(label)
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-      }
-      Text(code)
-        .font(Typography.viewerCode)
-        .tracking(Typography.viewerCodeSize * Typography.codeSpacing)
-        .lineLimit(ViewerLayout.codeShrinks ? 1 : nil)
-        .minimumScaleFactor(ViewerLayout.codeShrinks ? Typography.oneLineLeastScale : 1)
-        .padding(.leading, Typography.viewerCodeSize * Typography.codeSpacing)
-        .textSelection(.enabled)
+  // Words after their mark on one line where they fit, and otherwise, where text grows, under it, on as many lines as
+  // they take, so a word never breaks and none is cut.
+  private func quiet(_ words: String, @ViewBuilder mark: () -> some View) -> some View {
+    let line = HStack(spacing: Spacing.s) {
+      mark()
+      Text(words)
     }
-    .padding(ViewerLayout.codeBoxPadding)
-    .background(Colors.codeBox, in: RoundedRectangle(cornerRadius: Radius.group))
+    return Group {
+      if ControlLayout.growsWithText {
+        ViewThatFits(in: .horizontal) {
+          line
+          VStack(spacing: Spacing.s) {
+            mark()
+            Text(words)
+          }
+          .fixedSize(horizontal: false, vertical: true)
+        }
+      } else {
+        line
+      }
+    }
+    .font(Typography.small)
+    .foregroundStyle(.secondary)
     .accessibilityElement(children: .combine)
-    .padding(.top, ViewerLayout.codeGap)
   }
 
-  // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: the
-  // buttons as wide as the message, the default first, and a wait's words under its spinner, on as many lines as they
-  // take, so a word never breaks and none is cut.
-  @ViewBuilder private func fitted(
-    @ViewBuilder _ line: () -> some View,
-    @ViewBuilder column: () -> some View
-  ) -> some View {
-    if ControlLayout.growsWithText {
-      ViewThatFits(in: .horizontal) {
-        line()
-        column()
-      }
-    } else {
-      line()
-    }
-  }
-
-  @ViewBuilder private func wait(_ words: String) -> some View {
-    ProgressView()
-      .controlSize(.small)
-    Text(words)
-  }
-
-  private func button(_ action: ViewerAction, fills: Bool = false) -> some View {
-    // The whole capsule takes the click and darkens while pressed.
-    Button(action.title) { send(action.event) }
-      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, .large, fills: fills))
-      .keyboardShortcut(action.isDefault ? .defaultAction : nil)
-  }
-
-  private func helpLine(_ lead: String, path: String?) -> Text {
+  // A path stands beside its lead where both fit on one line, else on a line of its own, and only one too long for
+  // that is broken.
+  @ViewBuilder private func helpLine(_ lead: String, path: String?) -> some View {
     // Secondary, not tertiary: tertiary is under 2.3:1 on the stage in either appearance.
     let lead = Text(lead)
       .font(Typography.help)
       .foregroundStyle(.secondary)
-    guard let path else {
-      return lead
+    if let path {
+      let strong = Text(path)
+        .font(Typography.helpStrong)
+        .foregroundStyle(.secondary)
+      ViewThatFits(in: .horizontal) {
+        Text("\(lead) \(strong)")
+        VStack(spacing: 0) {
+          lead
+          strong
+        }
+        Text("\(lead) \(strong)")
+      }
+      .accessibilityElement(children: .combine)
+    } else {
+      BalancedLines {
+        lead
+      }
     }
-    let strong = Text(path)
-      .font(Typography.helpStrong)
-      .foregroundStyle(.secondary)
-    return Text("\(lead) \(strong)")
   }
 }
 
@@ -137,8 +115,7 @@ struct MessageTail: View {
             .frame(width: ViewerLayout.messageWidth)
         }
       }
-      .padding(Spacing.l)
-      .background(Colors.card)
+      .sampleOver(Colors.card)
     }
   }
 #endif

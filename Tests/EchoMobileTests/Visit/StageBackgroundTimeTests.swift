@@ -50,20 +50,13 @@ struct StageBackgroundTimeTests {
     let time = BackgroundTime(grant: system.grant)
     let written = Recorder<String>()
     let (landed, land) = AsyncStream<String>.makeStream()
-    let board = Pasteboard(
-      changeCount: { written.all.count },
-      isPrivate: { false },
-      hasText: { false },
-      items: { 0 },
-      text: { nil },
-      put: {
-        written.record($0)
-        land.yield($0)
-      },
-      hasPicture: { false },
-      putPicture: { _ in false },
-      writable: { time.isHeld }
-    )
+    var board = Pasteboard.empty
+    board.changeCount = { written.all.count }
+    board.put = {
+      written.record($0)
+      land.yield($0)
+    }
+    board.writable = { time.isHeld }
     let stage = try await makeStage(time: time, pasteboard: board) { _, _, _, _, _ throws(LinkError) in link }
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
@@ -147,6 +140,7 @@ struct StageBackgroundTimeTests {
         pasteboard: pasteboard
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
   }

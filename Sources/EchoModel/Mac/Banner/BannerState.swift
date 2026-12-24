@@ -2,7 +2,7 @@
 public struct BannerState: Equatable, Sendable {
   /// What this Mac can't give the Mac connected, and the step that fixes it.
   public struct Fix: Equatable, Sendable {
-    /// "Echo needs Screen Recording to share it."
+    /// "Echo needs Screen Recording to share this Mac."
     public var line: String
     /// The permission's next step, as its row offers it; nil while there is none, as while Echo reopens.
     public var action: RowAction?

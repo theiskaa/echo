@@ -13,5 +13,15 @@
     init(_ offset: Int) {
       self.offset = offset
     }
+
+    // UIKit asks so whether the caret of an empty text is at its start and end. Told it isn't, dictation types a space
+    // on each side of its words.
+    nonisolated override func isEqual(_ object: Any?) -> Bool {
+      (object as? TypingPosition)?.offset == offset
+    }
+
+    nonisolated override var hash: Int {
+      offset
+    }
   }
 #endif

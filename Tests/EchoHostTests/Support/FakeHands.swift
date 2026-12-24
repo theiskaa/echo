@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Synchronization
@@ -8,7 +9,11 @@ import Synchronization
 
 /// Input that is recorded instead of posted, and a lock the test turns.
 final class FakeHands: Sendable {
+  typealias Hold = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
+
   let posted = Mutex<[InputMessage]>([])
+  /// The modifiers held with no key of theirs posted, each time in turn.
+  let holding = Mutex<[Modifiers]>([])
   let shown = Mutex<[UInt32]>([])
   /// The place of each display shown, in turn.
   let places = Mutex<[UInt32]>([])
@@ -27,11 +32,11 @@ final class FakeHands: Sendable {
   /// test's own.
   let reads = Mutex<(count: @Sendable () async -> Int, copied: @Sendable () async -> ClipboardCopy?)?>(nil)
   /// Whether a look at the clipboard waits for ``letRead()``, as a read macOS is slow to give, and the looks waiting.
-  let readsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  let readsHeld = Hold((false, []))
   /// Runs as what is on the clipboard now is taken as seen, once `copies` is emptied.
   let skipping = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times files or a picture were handed back to go again.
-  let handedBack = Mutex(0)
+  let handedBack = Told<Void>()
   /// The files each posted drop carried, in turn.
   let drops = Mutex<[[URL]]>([])
   /// Whether the place under a posted drop takes it.
@@ -44,7 +49,7 @@ final class FakeHands: Sendable {
   let takesPastes = Mutex(true)
   /// Whether a paste waits for ``letPastes()`` before its turn, as one behind input the poster is still posting does,
   /// and those waiting.
-  let pastesHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  let pastesHeld = Hold((false, []))
   /// What the drag pasteboard names now: a drag the test begins changes its count.
   let drag = Mutex(DragLook.Named(count: 0, files: [], promises: 0))
   /// The primary presses posted, counted in turn; the one posted and still held; and whether presses are refused, as
@@ -54,10 +59,14 @@ final class FakeHands: Sendable {
   let atNextLook = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
+  /// How many times what the drag pasteboard names was looked at.
+  let dragLooks = Mutex(0)
   /// The pointer's shape there now, and how many times it was read.
   let shape = Mutex((now: PointerShape.arrow, reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
   let following = Mutex<[UInt32?]>([])
+  /// When the focus followed was last newly placed, as the poster's watch would know it at once; nil for none followed.
+  let focusPlaced = Mutex<UInt64?>(nil)
   /// Each look at the focus followed.
   let focusLooks = Mutex<[FocusLook]>([])
   /// Runs as a look at the focus reaches the main actor, before it asks whether it still goes.
@@ -76,10 +85,14 @@ final class FakeHands: Sendable {
   private let refusals: AsyncStream<SystemAction>
   private let exited: AsyncStream<HeldPress?>.Continuation
   private let exits: AsyncStream<HeldPress?>
+  private let lidChanged: AsyncStream<Bool>.Continuation
+  private let lids: AsyncStream<Bool>
   /// Whether the screen is locked, and how many times it locked, as the poster would know them at once.
   let lockState = Mutex((locked: false, locks: 0))
   /// Runs once, just after the next message is posted, as a lock or an unlock that comes right behind it.
   let afterPost = Mutex<(@Sendable () -> Void)?>(nil)
+  /// Each time the session told posting whether the viewer's password reaches the lock screen, in turn.
+  let unlocking = Mutex<[Bool]>([])
   /// How many times letting go began.
   let finishing = Mutex(0)
   /// How many times the posting stopped watching for good, after its session.
@@ -87,15 +100,15 @@ final class FakeHands: Sendable {
   /// Whether the focus is watched: followed on a display and not stopped since, by a follow of none or for good.
   let watchesFocus = Mutex(false)
   // Following waits until `letFollow()` while held, as a follow still on its way to the main actor does.
-  private let followsHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  private let followsHeld = Hold((false, []))
   // A wait for the input queued so far to have gone waits until `letQueueGo()` while held, as a drop ahead does.
-  private let queueHeld = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  private let queueHeld = Hold((false, []))
   /// How many times the input queued was cut, and how many times letting go had begun at the first.
   let cuts = Mutex((count: 0, finishingAtFirst: Int?.none))
   /// Run as the input queued is cut, as the cut happens.
   let cutting = Mutex<(@Sendable () -> Void)?>(nil)
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
-  private let held: Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
+  private let held: Hold
 
   /// Hands that may post, or not, whose letting go waits for ``letFinish()`` when `holdsFinish`, and whose pointer's
   /// shape is read only when `readsShape`, and key repeat only when `readsRepeat`.
@@ -103,11 +116,40 @@ final class FakeHands: Sendable {
     self.allowed = Mutex(allowed)
     self.readsShape = readsShape
     self.readsRepeat = readsRepeat
-    held = Mutex((holdsFinish, []))
+    held = Hold((holdsFinish, []))
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
     (exits, exited) = AsyncStream.makeStream()
+    (lids, lidChanged) = AsyncStream.makeStream()
+    // Open, as a Mac's lid watch tells at once.
+    lidChanged.yield(false)
+  }
+
+  private static func waitIfHeld(_ hold: borrowing Hold) async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let goes = hold.withLock { held in
+        guard held.on else {
+          return true
+        }
+        held.waiting.append(continuation)
+        return false
+      }
+      if goes {
+        continuation.resume()
+      }
+    }
+  }
+
+  private static func release(_ hold: borrowing Hold) {
+    let waiting = hold.withLock { held in
+      held.on = false
+      defer { held.waiting = [] }
+      return held.waiting
+    }
+    for continuation in waiting {
+      continuation.resume()
+    }
   }
 
   /// How many pastes wait, held, for ``letPastes()``.
@@ -117,14 +159,7 @@ final class FakeHands: Sendable {
 
   /// Lets every paste waiting, and any later, take its turn.
   func letPastes() {
-    let waiting = pastesHeld.withLock { held in
-      held.on = false
-      defer { held.waiting = [] }
-      return held.waiting
-    }
-    for continuation in waiting {
-      continuation.resume()
-    }
+    Self.release(pastesHeld)
   }
 
   /// How many lettings go wait, held, for ``letFinish()``.
@@ -139,20 +174,14 @@ final class FakeHands: Sendable {
 
   /// Lets every letting go waiting, and any later, finish.
   func letFinish() {
-    let waiting = held.withLock { held in
-      held.on = false
-      defer { held.waiting = [] }
-      return held.waiting
-    }
-    for continuation in waiting {
-      continuation.resume()
-    }
+    Self.release(held)
   }
 
   var posting: Posting {
     Posting(
       post: { message in
-        self.posted.withLock { $0.append(message) }
+        // Noted last, as a test waits for it before it changes what is read here: the drag's count, the lock.
+        defer { self.posted.withLock { $0.append(message) } }
         // The drag pasteboard's count is read as a press goes down and as a move first drags it, and an exit is handed
         // on with the press held, in turn, as the poster does.
         let count = Self.isPress(message) || self.dragsFirst(message) ? self.dragCount() : 0
@@ -188,6 +217,7 @@ final class FakeHands: Sendable {
         }?()
         return lock
       },
+      hold: { modifiers in self.holding.withLock { $0.append(modifiers) } },
       show: { display, place in
         self.shown.withLock { $0.append(display) }
         self.places.withLock { $0.append(place) }
@@ -205,21 +235,10 @@ final class FakeHands: Sendable {
         if let reads = self.reads.withLock({ $0 }) {
           return await reads.copied()
         }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-          let goes = self.readsHeld.withLock { held in
-            guard held.on else {
-              return true
-            }
-            held.waiting.append(continuation)
-            return false
-          }
-          if goes {
-            continuation.resume()
-          }
-        }
+        await Self.waitIfHeld(self.readsHeld)
         return self.copies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
-      again: { self.handedBack.withLock { $0 += 1 } },
+      again: { self.handedBack.record(()) },
       copyCount: {
         guard let reads = self.reads.withLock({ $0 }) else {
           return self.clipboardCount.withLock { $0 }
@@ -232,18 +251,7 @@ final class FakeHands: Sendable {
       },
       paste: { pasted, goes in
         self.pasteTurns.withLock { $0 += 1 }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-          let goes = self.pastesHeld.withLock { held in
-            guard held.on else {
-              return true
-            }
-            held.waiting.append(continuation)
-            return false
-          }
-          if goes {
-            continuation.resume()
-          }
-        }
+        await Self.waitIfHeld(self.pastesHeld)
         guard goes() else {
           return .cancelled
         }
@@ -268,6 +276,7 @@ final class FakeHands: Sendable {
             return look
           }
           look?()
+          self.dragLooks.withLock { $0 += 1 }
           return self.drag.withLock { $0 }
         }
       ),
@@ -275,18 +284,7 @@ final class FakeHands: Sendable {
       pointerShape: readsShape ? readShape : nil,
       keyRepeat: readsRepeat ? readRepeat : nil,
       follow: { display, _ in
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-          let goes = self.followsHeld.withLock { held in
-            guard held.on else {
-              return true
-            }
-            held.waiting.append(continuation)
-            return false
-          }
-          if goes {
-            continuation.resume()
-          }
-        }
+        await Self.waitIfHeld(self.followsHeld)
         self.following.withLock { $0.append(display) }
         self.watchesFocus.withLock { $0 = display != nil }
       },
@@ -296,26 +294,16 @@ final class FakeHands: Sendable {
           self.focusLooks.withLock { $0.append(look) }
         }
       },
-      settled: {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-          let goes = self.queueHeld.withLock { held in
-            guard held.on else {
-              return true
-            }
-            held.waiting.append(continuation)
-            return false
-          }
-          if goes {
-            continuation.resume()
-          }
-        }
-      },
+      settled: { await Self.waitIfHeld(self.queueHeld) },
       focuses: focuses,
+      focusPlaced: { self.focusPlaced.withLock { $0 } },
       refusals: refusals,
       pressed: { self.press.withLock { $0.held } },
       exits: exits,
       lockState: { self.lockState.withLock { $0 } },
       lockNotice: { self.told.withLock { $0 } },
+      unlocks: { allowed in self.unlocking.withLock { $0.append(allowed) } },
+      lids: lids,
       cut: {
         let finishing = self.finishing.withLock { $0 }
         self.cuts.withLock { cuts in
@@ -326,18 +314,7 @@ final class FakeHands: Sendable {
       },
       release: {
         self.finishing.withLock { $0 += 1 }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-          let goes = self.held.withLock { held in
-            guard held.on else {
-              return true
-            }
-            held.waiting.append(continuation)
-            return false
-          }
-          if goes {
-            continuation.resume()
-          }
-        }
+        await Self.waitIfHeld(self.held)
         self.finished.withLock { $0 = true }
       },
       finish: {
@@ -383,14 +360,7 @@ final class FakeHands: Sendable {
 
   /// Lets every follow of the focus waiting, and any later, go on.
   func letFollow() {
-    let waiting = followsHeld.withLock { held in
-      held.on = false
-      defer { held.waiting = [] }
-      return held.waiting
-    }
-    for continuation in waiting {
-      continuation.resume()
-    }
+    Self.release(followsHeld)
   }
 
   /// Holds the input queued from now until ``letQueueGo()``, as a drop ahead of it does.
@@ -405,35 +375,26 @@ final class FakeHands: Sendable {
 
   /// Lets the input queued go, and every wait for it, and any later, go on.
   func letQueueGo() {
-    let waiting = queueHeld.withLock { held in
-      held.on = false
-      defer { held.waiting = [] }
-      return held.waiting
-    }
-    for continuation in waiting {
-      continuation.resume()
-    }
+    Self.release(queueHeld)
   }
 
   /// Lets every look at the clipboard waiting, and any later, finish.
   func letRead() {
-    let waiting = readsHeld.withLock { held in
-      held.on = false
-      defer { held.waiting = [] }
-      return held.waiting
-    }
-    for continuation in waiting {
-      continuation.resume()
-    }
+    Self.release(readsHeld)
   }
 
-  func lock(_ locked: Bool) {
+  /// The lid closes with nothing keeping the Mac awake, or no longer is.
+  func lid(_ closed: Bool) {
+    lidChanged.yield(closed)
+  }
+
+  func lock(_ locked: Bool, atLockScreen: Bool = false) {
     lockState.withLock { state in
       state.locks += locked && !state.locked ? 1 : 0
       state.locked = locked
     }
     told.withLock { told in
-      told = LockNotice(locked: locked, number: told.number + 1)
+      told = LockNotice(locked: locked, number: told.number + 1, atLockScreen: locked && atLockScreen)
       report.yield(told)
     }
   }

@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The typing row's field, the way Messages' is: on glass, what waits with an input method's composition underlined in
-/// its place and the caret where the keyboard writes, or the line's placeholder; then Insert and Return and Insert, two
-/// circles inside its trailing end. It grows upward with the words to ``TypingRowLayout/mostLines`` lines, then shows
-/// their last lines, the end in sight, and no line is ever cut at its start; the circles stay on the last line, where
-/// one line stands centred in the switch's height (``TypingRowLayout``). VoiceOver reads the words, offers Discard on
-/// them, then the circles by name.
+/// The typing row's field, the way Messages' is: on glass, Discard while something waits, then what waits with an input
+/// method's composition underlined in its place and the caret where the keyboard writes, or the line's placeholder;
+/// then Insert and Return and Insert, two circles inside its trailing end. It grows upward with the words to
+/// ``TypingRowLayout/mostLines`` lines, then shows their last lines, the end in sight, and no line is ever cut at its
+/// start; the circles stay on the last line, where one line stands centred in the switch's height
+/// (``TypingRowLayout``). VoiceOver reads Discard, the words, then the circles by name.
 struct TypingField: View {
   let state: TypingStripState
   /// A line of the words' height, as measured at the person's text size.
@@ -17,9 +17,18 @@ struct TypingField: View {
 
   var body: some View {
     HStack(alignment: .bottom, spacing: TypingRowLayout.gap) {
-      words
-        .padding(.leading, TypingRowLayout.textInset)
-        .padding(.vertical, TypingRowLayout.textPadding(text: text))
+      if state.hasText {
+        discard
+          .padding([.vertical, .leading], TypingRowLayout.inset)
+          .transition(.opacity)
+      }
+      TypingLineLayout {
+        words
+        Text(verbatim: " ")
+          .font(Typography.body)
+          .hidden()
+      }
+      .padding(.leading, state.hasText ? .zero : TypingRowLayout.textInset)
       circles
         .padding([.vertical, .trailing], TypingRowLayout.inset)
     }
@@ -63,10 +72,23 @@ struct TypingField: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(state.spoken)
-    .accessibilityActions {
-      if state.line, state.hasText {
-        Button(state.discard) { send(.discard) }
-      }
+  }
+
+  // Discard at the field's start, as tall as the circles at its end, so it stays on the last line with them.
+  private var discard: some View {
+    Button {
+      send(.discard)
+    } label: {
+      Image(systemName: KeyRowSymbols.clear)
+        .font(Typography.body)
+        .foregroundStyle(.secondary)
+        .frame(width: TypingRowLayout.circle(text: text), height: TypingRowLayout.circle(text: text))
+        .contentShape(ControlTouch.circle)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(state.discard)
+    .accessibilityShowsLargeContentViewer {
+      Label(state.discard, systemImage: KeyRowSymbols.clear)
     }
   }
 
@@ -75,13 +97,16 @@ struct TypingField: View {
     wordsHeight > mostHeight + TypingRowLayout.inset
   }
 
-  // What waits with the caret in it, or the placeholder with the caret before it.
+  // What waits with the caret in it, or the placeholder with the caret before it; one takes the other's place at once,
+  // so the two never lie on each other.
   @ViewBuilder private var label: some View {
     if state.hasText {
       marked(state.composed, secondary: false)
+        .transition(.identity)
     } else {
       marked(AttributedString(state.placeholder), secondary: true)
         .lineLimit(1)
+        .transition(.identity)
     }
   }
 
@@ -148,7 +173,6 @@ struct TypingField: View {
       }
     }
     .frame(width: PreviewStates.phoneWidth)
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

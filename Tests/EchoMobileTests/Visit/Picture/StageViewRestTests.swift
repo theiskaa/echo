@@ -173,6 +173,34 @@
       }
     }
 
+    @Test("the pointer moving the view, pushed in Trackpad mode or glided, is never fought by the caret until a key")
+    func pointerPausesTheCaret() throws {
+      let far = Region(x: 100, y: 100, width: 60, height: 1300)
+      for pointing in [TouchMode.trackpad, .touch] {
+        try zoomed(pointing: pointing) { stage, pane in
+          let key = InputMessage.text(try #require(TypedText("a")))
+          pane.input.send(key)
+          pane.caretHeard(far)
+          #expect(stage.following != nil)
+          let low = CGPoint(x: stage.uncovered.midX, y: stage.uncovered.maxY - 1)
+          if pointing == .trackpad {
+            stage.showPointer(at: stage.convert(low, to: stage.canvas))
+          } else {
+            stage.followFinger(low)
+            stage.glide(over: 0.1)
+          }
+          #expect(stage.following == nil)
+          pane.caretHeard(far)
+          #expect(stage.following == nil)
+          stage.endGlide()
+          pane.input.send(key)
+          pane.caretHeard(far)
+          #expect(stage.following != nil)
+          stage.stopFollowing()
+        }
+      }
+    }
+
     @Test("Back to Last Click moves only the view to the click, never the pointer, and pauses caret following")
     func backToClick() throws {
       try zoomed(pointing: .trackpad) { stage, pane in
@@ -188,26 +216,146 @@
       }
     }
 
-    @Test("with Echo's keyboard up the map goes and Show Map stands below the speaker; once asked the map is back")
+    @Test("the map comes as the person moves the view, stays a moment after the last move, and never for the caret's")
+    func mapWhileMoving() throws {
+      let clock = ManualClock()
+      try zoomed(pointing: .touch, clock: clock) { stage, _ in
+        #expect(!stage.map.shows)
+        let there = stage.scroller.contentOffset
+        stage.scroll(to: CGPoint(x: there.x + 10, y: there.y), by: .typing)
+        #expect(!stage.map.shows)
+        stage.scroll(to: CGPoint(x: there.x + 20, y: there.y), by: .hand)
+        #expect(stage.map.shows)
+        #expect(stage.mapTimer != nil)
+        clock.advance(by: ZoomMap.hold / 2)
+        stage.mapWaited()
+        #expect(stage.map.shows)
+        #expect(stage.mapTimer != nil)
+        clock.advance(by: ZoomMap.hold / 2)
+        stage.mapWaited()
+        #expect(!stage.map.shows)
+        #expect(stage.mapTimer == nil)
+      }
+    }
+
+    @Test("the map stays under a finger that holds it still, and a tap still lands on it as it fades")
+    func mapHeldAndFading() throws {
+      let clock = ManualClock()
+      try zoomed(pointing: .touch, clock: clock) { stage, _ in
+        let there = stage.scroller.contentOffset
+        stage.scroll(to: CGPoint(x: there.x + 20, y: there.y), by: .hand)
+        let pan = HeldPan()
+        stage.map.drag(pan)
+        clock.advance(by: ZoomMap.hold * 2)
+        stage.mapWaited()
+        #expect(stage.map.shows)
+        pan.stands = .ended
+        stage.map.drag(pan)
+        clock.advance(by: ZoomMap.hold * 2)
+        stage.mapWaited()
+        #expect(!stage.map.shows)
+        let middle = CGPoint(x: stage.map.bounds.midX, y: stage.map.bounds.midY)
+        #expect(stage.map.hitTest(middle, with: nil) === stage.map)
+      }
+    }
+
+    @Test(
+      "with Echo's keyboard up the map goes and with no pad Show Map stands in its corner; once asked the map is back"
+    )
     func showMapWhileTyping() throws {
       try zoomed(pointing: .touch) { stage, pane in
         pane.keyboardUp = true
         stage.refreshMap()
         #expect(!stage.map.shows)
-        let card = stage.scroller.frame
-        let speaker = CGPoint(
-          x: card.maxX - ViewerLayout.soundInset - ViewerLayout.soundButton / 2,
-          y: card.minY + ViewerLayout.soundInset + ViewerLayout.soundButton / 2
-        )
-        let below = card.minY + ViewerLayout.soundInset + ViewerLayout.soundButton + ZoomHintLook.mapInset
-        let corner = CGPoint(x: stage.uncovered.maxX - ZoomHintLook.mapInset - 1, y: below + ZoomHintLook.button / 2)
+        let top = stage.scroller.frame.minY + ZoomHintLook.mapInset
+        let corner = CGPoint(x: stage.uncovered.maxX - ZoomHintLook.mapInset - 1, y: top + ZoomHintLook.button / 2)
         #expect(stage.mapButtons.reaches(corner))
-        #expect(!stage.mapButtons.reaches(speaker))
         stage.mapButtons.showMap()
         #expect(pane.mapAsked)
         #expect(stage.map.shows)
         pane.keyboardWent(byPerson: true)
         #expect(!pane.mapAsked)
+      }
+    }
+
+    @Test("over a trackpad Show Map stands on the pad under the zoomed picture, clear of the pad's corner")
+    func showMapOnThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.keyboardUp = true
+        stage.refreshMap()
+        let pad = try #require(pane.padSplit(at: 1)?.pad)
+        let frame = stage.mapButtons.frame
+        #expect(pad.contains(frame))
+        #expect(!frame.intersects(stage.padPlaces(pad).corner))
+        #expect(stage.mapButtons.reaches(CGPoint(x: frame.midX, y: frame.midY)))
+      }
+    }
+
+    @Test("a zoomed picture casts no shadow on the trackpad as it grows with Echo's keyboard going")
+    func noShadowOnThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, deck: true))
+        stage.update()
+        let stands = try #require(pane.stands(at: pane.zoom)).frame
+        stage.stand(at: stands)
+        #expect(stage.card.ground.layer.shadowOpacity == 0)
+        // The window moves the card first, and tells the pane its room after.
+        stage.stand(at: CGRect(x: stands.minX, y: stands.minY, width: stands.width, height: stands.height + 100))
+        #expect(stage.card.ground.layer.shadowOpacity == 0)
+      }
+    }
+
+    @Test("a picture that is itself the trackpad keeps its shadow as Echo's keyboard raises it past the stage's top")
+    func raisedPadKeepsItsShadow() throws {
+      let sideways = PictureRoom(whole: CGSize(width: 760, height: 390), keyboard: 250, rail: .leading)
+      try ControlledStage(room: sideways, clock: ManualClock(), pointing: .trackpad)
+        .run { stage, pane in
+          // The person works low on the picture, which rises to show the place above the keyboard.
+          pane.place(CGPoint(x: 0.5, y: 0.9), in: CGSize(width: 1, height: 1))
+          let raised = try #require(pane.standsNow)
+          #expect(raised.minY < 0)
+          stage.stand(at: raised)
+          #expect(stage.card.ground.layer.shadowOpacity == 1)
+        }
+    }
+
+    @Test("Show Map stays on the pad as the strip of typed text shortens the pad and the picture lays out the same")
+    func showMapFollowsThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, deck: true))
+        pane.keyboardUp = true
+        stage.update()
+        stage.layoutIfNeeded()
+        let before = try #require(pane.padSplit(at: 1)?.pad)
+        #expect(before.contains(stage.mapButtons.frame))
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, strip: 40, deck: true))
+        stage.update()
+        let after = try #require(pane.padSplit(at: 1)?.pad)
+        #expect(after.maxY < before.maxY)
+        #expect(after.contains(stage.mapButtons.frame))
+        #expect(!stage.mapButtons.frame.intersects(stage.padPlaces(after).corner))
+      }
+    }
+
+    @Test(
+      "as the map comes back for Show Map, Back to Last Click stays in its place, never where the finger was",
+      arguments: [TouchMode.trackpad, .touch]
+    )
+    func backStaysPut(pointing: TouchMode) throws {
+      try zoomed(pointing: pointing) { stage, pane in
+        pane.input.lastClick = CGPoint(x: 0.5, y: 0.5)
+        pane.keyboardUp = true
+        stage.refreshMap()
+        let buttons = stage.mapButtons
+        let inset = ZoomHintLook.button / 2
+        let first = CGPoint(x: inset, y: inset)
+        let last = CGPoint(x: buttons.bounds.maxX - inset, y: inset)
+        let back = try #require(buttons.hitTest(first, with: nil))
+        #expect(buttons.hitTest(last, with: nil) !== back)
+        let stood = back.convert(back.bounds, to: stage)
+        buttons.showMap()
+        #expect(back.convert(back.bounds, to: stage) == stood)
+        #expect(buttons.hitTest(last, with: nil) !== back)
       }
     }
 
@@ -257,6 +405,7 @@
     private func zoomed(
       pointing: TouchMode,
       watching: Bool = false,
+      clock: ManualClock = ManualClock(),
       _ body: (StageView, StagePane) throws -> Void
     ) throws {
       try UIWindow.test { window in
@@ -265,20 +414,17 @@
           shape: nil,
           device: .iPhone,
           watching: watching,
-          clock: ManualClock()
+          clock: clock
         )
         pane.room(PictureRoom(whole: room))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: room)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
-        pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.5, y: 0.5))
-        stage.update()
-        stage.layoutIfNeeded()
-        try body(stage, pane)
+        try window.withStage(pane, size: room) { stage in
+          stage.update()
+          stage.layoutIfNeeded()
+          pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.5, y: 0.5))
+          stage.update()
+          stage.layoutIfNeeded()
+          try body(stage, pane)
+        }
       }
     }
   }

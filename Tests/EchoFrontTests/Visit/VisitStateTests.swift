@@ -1,4 +1,5 @@
 import EchoModel
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Testing
@@ -7,22 +8,8 @@ import Testing
 
 @MainActor
 struct VisitStateTests {
-  private let first = DisplayInfo(
-    id: 1,
-    name: "Built-in Retina Display",
-    pixelWidth: 3024,
-    pixelHeight: 1964,
-    pointWidth: 1512,
-    pointHeight: 982
-  )
-  private let second = DisplayInfo(
-    id: 2,
-    name: "Studio Display",
-    pixelWidth: 5120,
-    pixelHeight: 2880,
-    pointWidth: 2560,
-    pointHeight: 1440
-  )
+  private let first = DisplayInfo.builtIn
+  private let second = DisplayInfo.retina(id: 2, name: "Studio Display", width: 2560, height: 1440)
 
   @Test("Fit and Actual Size are enabled over a session's picture, not over one a reconnect paused, which stays")
   func scalesOnlyWhenLive() {

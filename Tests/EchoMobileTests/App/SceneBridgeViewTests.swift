@@ -33,17 +33,21 @@
       _ body: (SceneBridgeView, UIWindow, UIWindowScene) throws -> Void
     ) throws {
       try UIWindow.test { window in
-        let view = SceneBridgeView(
-          title: title,
-          fills: fills.record,
-          phase: phases.record,
-          keyboard: { [rooms] in rooms.record(Room(height: $0, duration: $1, animation: $2)) },
-          hardwareKeyboard: keyboards.record,
-          floating: floats.record
-        )
+        let view = bridge(title: title)
         window.addSubview(view)
         try body(view, window, try #require(window.windowScene))
       }
+    }
+
+    private func bridge(title: String = "Studio") -> SceneBridgeView {
+      SceneBridgeView(
+        title: title,
+        fills: fills.record,
+        phase: phases.record,
+        keyboard: { [rooms] in rooms.record(Room(height: $0, duration: $1, animation: $2)) },
+        hardwareKeyboard: keyboards.record,
+        floating: floats.record
+      )
     }
 
     // The system says a keyboard that tall is changing across the foot of the screen, as it tells every app in sight
@@ -126,6 +130,38 @@
         keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: scene.screen)
         #expect(rooms.all.last == Room(height: .zero, duration: seconds, animation: moves))
       }
+    }
+
+    @Test(
+      "the keyboard's room stays till the page it is on has slid away, and goes at once as another comes in over it",
+      .timeLimit(.minutes(1)),
+      arguments: [true, false]
+    )
+    func roomAsPageSlides(leaves: Bool) async throws {
+      let window = try UIWindow.alone()
+      let view = bridge()
+      window.addSubview(view)
+      let navigation = UINavigationController(rootViewController: UIViewController())
+      navigation.pushViewController(UIViewController(), animated: false)
+      window.rootViewController = navigation
+      window.isHidden = false
+      defer { window.isHidden = true }
+      window.layoutIfNeeded()
+      let screen = try #require(window.windowScene).screen
+      keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: screen)
+      if leaves {
+        navigation.popViewController(animated: true)
+      } else {
+        navigation.pushViewController(UIViewController(), animated: true)
+      }
+      keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: screen)
+      #expect(rooms.all.map(\.height) == (leaves ? [letters] : [letters, .zero]))
+      let slide = try #require(navigation.transitionCoordinator)
+      await withCheckedContinuation { ended in
+        slide.animate(alongsideTransition: nil) { _ in ended.resume() }
+      }
+      view.layoutIfNeeded()
+      #expect(rooms.all.map(\.height) == [letters, .zero])
     }
 
     @Test("another app's keyboard takes no room and says nothing of a hardware keyboard")

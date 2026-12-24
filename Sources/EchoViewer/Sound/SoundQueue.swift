@@ -39,6 +39,14 @@ struct SoundQueue: Sendable {
     self.reorderWait = reorderWait
   }
 
+  /// When the packet missing now is given up unless it comes: once the first of those waiting for it has waited
+  /// ``reorderWait``. Nil while none waits.
+  var deadline: Duration? {
+    let arrivals = waiting.values.lazy.map(\.at)
+    return arrivals.min()
+      .map { $0 + reorderWait }
+  }
+
   /// Takes in a packet.
   ///
   /// - Parameters:
@@ -107,9 +115,7 @@ struct SoundQueue: Sendable {
         }
         continue
       }
-      let arrivals = waiting.values.map(\.at)
-      let oldest = arrivals.min() ?? now
-      guard quiet || waiting.count >= depth || now - oldest >= reorderWait else {
+      guard let deadline, quiet || waiting.count >= depth || now >= deadline else {
         break
       }
       ready.append(.missing)

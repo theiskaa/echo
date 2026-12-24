@@ -21,12 +21,7 @@ struct MacDirectoryRouteTests {
 
   @Test("a route is reached over Tailscale")
   func pairedRoute() throws {
-    var mac = PairedMac(
-      name: "air",
-      address: "air.local",
-      key: KeyHash(bytes: Data(repeating: 3, count: 32)),
-      mayConnectHere: false
-    )
+    var mac = PairedMac.sample("air", at: "air.local", keyByte: 3, mayConnectHere: false)
     mac.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let directory = MacDirectory(paired: [mac])
     #expect(directory.route(to: "100.101.102.103") == .tailnet)
@@ -35,12 +30,7 @@ struct MacDirectoryRouteTests {
 
   @Test("every route of a paired Mac is reached over Tailscale, an address however it is written")
   func everyRoute() throws {
-    var mac = PairedMac(
-      name: "air",
-      address: "air.local",
-      key: KeyHash(bytes: Data(repeating: 3, count: 32)),
-      mayConnectHere: false
-    )
+    var mac = PairedMac.sample("air", at: "air.local", keyByte: 3, mayConnectHere: false)
     mac.routes = [
       try #require(TailnetRoute(.name, bytes: Array("air.tail1.example".utf8))),
       try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103])),

@@ -11,7 +11,7 @@ struct WarningRow: View {
     HStack(spacing: look.tileGap) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: ControlLayout.warningSymbol))
-        .symbolRenderingMode(.multicolor)
+        .foregroundStyle(Colors.waiting)
         .frame(width: look.tile)
         .accessibilityHidden(true)
       Text(row.text)
@@ -20,7 +20,7 @@ struct WarningRow: View {
       Spacer(minLength: Spacing.s)
       if let action = row.action {
         Button(action.title) { send(action.event) }
-          .formButton(look.button)
+          .buttonStyle(.capsule(.quiet, .small))
       }
     }
     .padding(look.rowInset)
@@ -30,24 +30,12 @@ struct WarningRow: View {
 }
 
 #if DEBUG
-  #Preview("Under the share switch, on the window and in the Mac's Settings") {
-    let setup = PreviewStates.setupCantListen
-    VStack(spacing: Spacing.l) {
-      ForEach([FormLook.window, .card], id: \.self) { look in
-        FormGroup(look: look) {
-          FormRow(symbol: setup.shareSymbol, title: setup.share.title, detail: setup.share.detail) {
-            Toggle(setup.share.title, isOn: .constant(false))
-              .labelsHidden()
-              .toggleStyle(.switch)
-              .controlSize(.small)
-          }
-          if let problem = setup.shareProblem {
-            WarningRow(row: problem) { _ in }
-          }
-        }
-      }
+  #Preview("Under the share switch") {
+    FormGroup(look: .card) {
+      SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
+      WarningRow(row: PreviewStates.cantListen) { _ in }
     }
     .padding()
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 #endif

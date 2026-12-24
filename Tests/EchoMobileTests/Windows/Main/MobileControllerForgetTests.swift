@@ -28,7 +28,7 @@ struct MobileControllerForgetTests {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(work)
-    let preferences = MobilePreferences(choices, kind: .iPhone)
+    let preferences = MobilePreferences.introduced(choices, kind: .iPhone)
     preferences.pointing[work.choiceID] = .touch
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
@@ -56,5 +56,43 @@ struct MobileControllerForgetTests {
     // What was kept for the Mac goes only once its key is forgotten, after the visit to it was left.
     await untilObserved { preferences.pointing[work.choiceID] == nil }
     #expect(visit.visiting == nil)
+  }
+
+  @Test("forgetting the Mac being visited, another Mac's page over it, brings the home in front and looks for the Macs")
+  func forgetLandsHome() async throws {
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
+    let (viewer, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let looks = Recorder<Int>()
+    let identity = Identity.sample("iPad")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    try await store.remember(work)
+    try await store.remember(studio)
+    let controller = MobileController(
+      device: .success(ThisDevice(identity: identity, store: store)),
+      kind: .iPad,
+      search: MacSearch(
+        nearby: Nearby(macs: {
+          looks.record(1)
+          return []
+        }),
+        tailnet: Tailnet(macs: { [] }),
+        ask: { _, _, _ in .noAnswer }
+      ),
+      preferences: .introduced(choices, kind: .iPad),
+      seams: .test(clock: ManualClock(), dial: { _, _, _, _, _ in viewer })
+    )
+    controller.enter(.active)
+    await untilObserved { controller.state.home.everyMac.count == 2 && controller.state.home.looking == nil }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.letIn()
+    await untilObserved { controller.stage?.visit.shown?.letIn == true }
+    controller.send(.main(.select(.mac("Work.local"))))
+    #expect(looks.all.count == 1)
+    controller.send(.settings(.forgetOpened(studio.choiceID)))
+    await untilObserved { controller.stage?.visit.shown == nil }
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected == .mac("Work.local"))
+    await eventually { looks.all.count == 2 }
   }
 }

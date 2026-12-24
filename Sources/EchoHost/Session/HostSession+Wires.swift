@@ -51,6 +51,9 @@ extension HostSession {
     /// and the screen had locked, as its input was posted.
     let looks: AsyncStream<(look: FocusLook, stops: Int, locks: Int)>
     let look: AsyncStream<(look: FocusLook, stops: Int, locks: Int)>.Continuation
+    /// What ends the wait before the next look at the pointer's shape while the viewer rests, the newest waiting.
+    let pointerCues: AsyncStream<PointerCue>
+    let cuePointer: AsyncStream<PointerCue>.Continuation
     /// Each time the viewer asks for the tailnet's Macs, the first waiting, until the session ends.
     let tailnetWanted: AsyncStream<Void>
     let wantTailnet: AsyncStream<Void>.Continuation
@@ -64,9 +67,12 @@ extension HostSession {
     /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
     let repeatChecks: AsyncStream<Void>
     let checkRepeat: AsyncStream<Void>.Continuation
-    /// The lock as the viewer is told it, in order, so telling never holds up what the lock stops.
-    let lockNotices: AsyncStream<Bool>
-    let noticeLock: AsyncStream<Bool>.Continuation
+    /// The lock as the viewer is told it, in order, and whether it may unlock this Mac among it, so telling never holds
+    /// up what the lock stops.
+    let lockNotices: AsyncStream<ControlMessage>
+    let noticeLock: AsyncStream<ControlMessage>.Continuation
+    /// Whether the viewer's password reaches this account's lock screen, which every change to it goes through.
+    let unlockDoor: Mutex<UnlockDoor>
     /// What the session knows of its sound, which stops it at once, ahead of its owner.
     let soundGuard = SoundGuard()
     /// The sound owner's answers, in order.
@@ -79,6 +85,7 @@ extension HostSession {
 
     init(gate: InputGate) {
       self.gate = gate
+      unlockDoor = Mutex(UnlockDoor(taking: gate.phase != .waiting))
       (viewports, show) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (copies, copy) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (holdings, holding) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -87,6 +94,7 @@ extension HostSession {
       (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (follows, follow) = AsyncStream.makeStream()
       (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (pointerCues, cuePointer) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -147,6 +155,7 @@ extension HostSession {
       holding.finish()
       follow.finish()
       look.finish()
+      cuePointer.finish()
       wantTailnet.finish()
       wantRepeat.finish()
       checkRepeat.finish()

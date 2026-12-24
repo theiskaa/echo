@@ -4,6 +4,9 @@ import Testing
 @testable import EchoUI
 
 struct PairCodeLayoutTests {
+  /// The white margin a scanner needs on every side of a code, in modules, as the QR standard asks.
+  private static let quietZone = 4
+
   @Test("every code draws each module a whole number of points, the fewest that make it its least side across")
   func wholePoints() {
     // Every side a QR code of versions 1 to 13 has.
@@ -21,7 +24,7 @@ struct PairCodeLayoutTests {
       let module = PairCodeLayout.module(of: side)
       let margin = PairCodeLayout.margin(of: side)
       #expect(margin == margin.rounded())
-      #expect(margin >= module * CGFloat(PairCodeLayout.quietZone))
+      #expect(margin >= module * CGFloat(Self.quietZone))
       #expect(2 * margin + module * CGFloat(side) <= PairCodeLayout.tile)
     }
   }
@@ -37,7 +40,7 @@ struct PairCodeLayoutTests {
       action: nil,
       cantScanTitle: "",
       cantScan: "",
-      done: "",
+      close: "",
       request: nil
     )
     #expect(state.codeFades)

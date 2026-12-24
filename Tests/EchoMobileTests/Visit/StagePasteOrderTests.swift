@@ -63,25 +63,31 @@ final class StagePasteOrderTests {
     try? FileManager.default.removeItem(at: copies)
   }
 
+  private func pasting() async throws -> (StageController, PastingMac, @Sendable () -> Void) {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    do {
+      let (stage, _) = try await controlled(over: [link], by: host)
+      return (stage, PastingMac(host, holding: "old"), close)
+    } catch {
+      close()
+      throw error
+    }
+  }
+
   // A stage dialing each of `links` in turn, controlling Studio over the first, which shows display 1 of two.
   private func controlled(over links: [Link], by host: Link) async throws -> (StageController, AnsweringMac) {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(PairedMac(name: "Studio", address: "Studio.local", key: hostKey, mayConnectHere: false))
     let board = board
-    let pasteboard = Pasteboard(
-      changeCount: { board.count },
-      isPrivate: { false },
-      hasText: { board.text != nil },
-      items: { board.types.count },
-      text: { board.text },
-      put: { _ in },
-      hasPicture: { false },
-      putPicture: { _ in false },
-      types: { board.types },
-      picture: { board.picture },
-      handed: { board.handed }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { board.count }
+    pasteboard.hasText = { board.text != nil }
+    pasteboard.items = { board.types.count }
+    pasteboard.text = { board.text }
+    pasteboard.types = { board.types }
+    pasteboard.picture = { board.picture }
+    pasteboard.handed = { board.handed }
     let dialed = Mutex(links)
     let stage = StageController(
       device: ThisDevice(identity: identity, store: store),
@@ -99,6 +105,7 @@ final class StagePasteOrderTests {
         copies: copies
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
     stage.enter(.active)
@@ -117,7 +124,7 @@ final class StagePasteOrderTests {
     let answering = AnsweringMac(host)
     try await answering.letIn()
     let displays = [1, 2].map { id in
-      DisplayInfo(id: id, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+      DisplayInfo.retina(id: id, name: "", width: 32, height: 32)
     }
     try await host.control.send(.displays(Displays(firstOf: displays)))
     try await host.control.send(.streamStarted(StreamStarted(generation: 1, display: display, width: 64, height: 64)))
@@ -170,10 +177,8 @@ final class StagePasteOrderTests {
   @Test("a key that takes the stage out of front as a picture's paste goes waits behind it, and the paste lands")
   func outOfFrontAfterPaste() async throws {
     for back in [true, false] {
-      let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+      let (stage, mac, close) = try await pasting()
       defer { close() }
-      let (stage, _) = try await controlled(over: [link], by: host)
-      let mac = PastingMac(host, holding: "old")
       board.copy(picture: Data([1, 2, 3]))
       stage.pane.input.paste()
       await mac.took(1)
@@ -197,10 +202,8 @@ final class StagePasteOrderTests {
 
   @Test("a picture's paste on its way goes on through a pause of a quiet link, and lands")
   func pauseKeepsPaste() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, mac, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    let mac = PastingMac(host, holding: "old")
     board.copy(picture: Data([1, 2, 3]))
     stage.pane.input.paste()
     await mac.took(1)
@@ -223,10 +226,8 @@ final class StagePasteOrderTests {
 
   @Test("control given back and taken again while files go, the Mac never pastes them; once it says so, ⌘V sends them")
   func retakenWhileSent() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, mac, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    let mac = PastingMac(host, holding: "old")
     let handing = Told<HandOver>()
     board.copy([held("A", into: handing)])
     stage.pane.input.paste()
@@ -254,10 +255,8 @@ final class StagePasteOrderTests {
 
   @Test("files pasted behind a drop and given back before their turn never go, so text pasted since stays on the Mac")
   func pasteBehindDropGivenBack() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, mac, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    let mac = PastingMac(host, holding: "old")
     stage.pane.events.dropped(1000, 2000, [.written("D")])
     await mac.took(1)
     let handing = Told<HandOver>()
@@ -284,10 +283,8 @@ final class StagePasteOrderTests {
 
   @Test("a ⌘V with nothing new behind files on their way pastes what the Mac holds, and each paste lands in its turn")
   func unchangedThenNewer() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, mac, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    let mac = PastingMac(host, holding: "old")
     board.copy([.written("A")])
     stage.pane.input.paste()
     await mac.took(1)
@@ -312,10 +309,8 @@ final class StagePasteOrderTests {
   @Test("text pasted twice behind files waits for them, then pastes both times, and the next ⌘V pastes it there")
   func textTwiceBehindFiles() async throws {
     for lands in [false, true] {
-      let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+      let (stage, mac, close) = try await pasting()
       defer { close() }
-      let (stage, _) = try await controlled(over: [link], by: host)
-      let mac = PastingMac(host, holding: "old")
       board.copy([.written("A")])
       stage.pane.input.paste()
       await mac.took(1)
@@ -343,10 +338,8 @@ final class StagePasteOrderTests {
 
   @Test("a click waiting behind a paste being read leaves the pointer's place where the Mac had it, as it may never go")
   func pointerPlaceIsWhatWent() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, _, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    _ = PastingMac(host, holding: "old")
     let input = stage.pane.input
     let picture = CGSize(width: 100, height: 100)
     click(input, at: CGPoint(x: 10, y: 10), in: picture)
@@ -362,10 +355,8 @@ final class StagePasteOrderTests {
 
   @Test("files picked behind a drop on its way are never offered once what they were picked for stopped holding")
   func pickedBehindADropWithdrawn() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, mac, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    let mac = PastingMac(host, holding: "old")
     stage.pane.events.dropped(1000, 2000, [.written("W")])
     await mac.took(1)
     let file = try picked("Notes.txt")
@@ -382,10 +373,8 @@ final class StagePasteOrderTests {
 
   @Test("files handed over once another display was chosen never wait behind a drop, their copies gone at once")
   func handedOverElsewhereGoesAtOnce() async throws {
-    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (stage, mac, close) = try await pasting()
     defer { close() }
-    let (stage, _) = try await controlled(over: [link], by: host)
-    let mac = PastingMac(host, holding: "old")
     stage.pane.events.dropped(1000, 2000, [.written("W")])
     await mac.took(1)
     let file = try picked("Notes.txt")

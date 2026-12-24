@@ -16,10 +16,10 @@ extension StagePane {
     return frame.width > 0 ? frame.width / points.width : nil
   }
 
-  /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, the
-  /// whole room less what covers its foot, or the room above the trackpad where it stays (``padSplit(at:)``); at Fit,
-  /// where the room stands the picture (``PictureRoom/fitted(display:)``). Nil until the room and the display's shape
-  /// are known.
+  /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, all the
+  /// room above the keys row or a fold, or above the trackpad where it stays (``padSplit(at:)``), less what a keyboard
+  /// covers of its foot, so all that shows with none up can be touched; at Fit, where the room stands the picture
+  /// (``PictureRoom/fitted(display:)``). Nil until the room and the display's shape are known.
   ///
   /// - Parameter zoom: The zoom.
   /// - Returns: The frame, and the size of what shows.
@@ -31,12 +31,10 @@ extension StagePane {
       let frame = room.fitted(display: shape)
       return (frame, frame.size)
     }
-    if case .zoomed(let value) = zoom, let stands = padStands(at: value) {
-      return stands
-    }
-    let whole = room.whole
-    let shown = CGSize(width: whole.width, height: max(.zero, whole.height - room.foot))
-    return (CGRect(origin: .zero, size: whole), shown)
+    let split = padSplit(at: zoom.value(fit: fit ?? .zero))
+    let frame = split?.picture ?? CGRect(origin: .zero, size: room.screen)
+    let covered = room.cover.map { max(.zero, frame.maxY - $0) } ?? .zero
+    return (frame, CGSize(width: frame.width, height: max(.zero, frame.height - covered)))
   }
 
   /// Where the picture stands on the stage now, at the zoom it has, as the window stands its card there: at Fit risen
@@ -255,6 +253,6 @@ extension StagePane {
     guard let display = zoomDisplay else {
       return
     }
-    keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
+    events.keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
   }
 }

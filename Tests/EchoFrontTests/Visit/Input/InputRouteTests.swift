@@ -1,4 +1,5 @@
 import EchoModel
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Testing
@@ -10,40 +11,19 @@ struct InputRouteTests {
   private let focused = WindowFocus(isKey: true, isOnActiveSpace: true, isAway: false)
   private let unfocused = WindowFocus(isKey: false, isOnActiveSpace: true, isAway: false)
 
-  private let display = DisplayInfo(id: 1, name: "D", pixelWidth: 100, pixelHeight: 50, pointWidth: 50, pointHeight: 25)
+  private let display = DisplayInfo.retina(id: 1, name: "D", width: 50, height: 25)
 
   private func chrome(_ phase: VisitPhase, mode: ViewerMode) -> ViewerChromeState {
-    ViewerPresenter.chrome(
-      ChromeFacts(
-        macs: VisitMacs(own: "a", id: "", thisDevice: "b", looks: MacLooks(), here: .mac),
-        phase: phase,
-        mode: mode,
-        scale: .fit,
-        showsStats: false,
-        connectingShown: true,
-        reconnectingShown: false,
-        stillWaiting: false,
-        passingNote: nil,
-        pairAgainFailed: nil,
-        routed: false,
-        keys: "⌘Esc",
-        keysCapped: "⌘ Esc"
-      )
+    ChromeFacts.window(
+      phase,
+      macs: VisitMacs(own: "a", id: "", thisDevice: "b", looks: MacLooks(), here: .mac),
+      mode: mode
     )
-  }
-
-  private func picture() -> Watching {
-    var watching = Watching(name: "a")
-    watching.display = display
-    watching.pictureShown = true
-    return watching
   }
 
   @Test("input goes to the other Mac only while controlling, with the window key and a live picture")
   func route() {
-    var watching = Watching(name: "a")
-    watching.display = display
-    watching.pictureShown = true
+    var watching = shown()
     #expect(InputRoute.isControlling(focused, chrome(.connected(watching), mode: .controlling), covered: false))
     #expect(!InputRoute.isControlling(unfocused, chrome(.connected(watching), mode: .controlling), covered: false))
     #expect(!InputRoute.isControlling(focused, chrome(.connected(watching), mode: .watching), covered: false))
@@ -110,6 +90,21 @@ struct InputRouteTests {
     #expect(InputRoute.caught(focused, controlling, systemShortcuts: true, covered: true) == .toggle)
   }
 
+  @Test("the keys are the other Mac's while Control is chosen and nothing is over its picture, paused or not")
+  func theirs() {
+    var locked = shown()
+    locked.locked = true
+    for phase in [VisitPhase.connected(shown()), .reconnecting(shown())] {
+      #expect(InputRoute.keysAreTheirs(chrome(phase, mode: .controlling), covered: false))
+      #expect(!InputRoute.keysAreTheirs(chrome(phase, mode: .controlling), covered: true))
+      #expect(!InputRoute.keysAreTheirs(chrome(phase, mode: .watching), covered: false))
+    }
+    for phase in [VisitPhase.connecting, .connected(locked), .reconnecting(locked), .ended(.stopped)] {
+      #expect(!InputRoute.keysAreTheirs(chrome(phase, mode: .controlling), covered: false))
+    }
+    #expect(!InputRoute.keysAreTheirs(nil, covered: false))
+  }
+
   @Test("control stops for good as the person chooses Watch, paused or not, or the device locks, but not for a pause")
   func stopsForGood() {
     let away = WindowFocus(isKey: true, isOnActiveSpace: true, isAway: true)
@@ -134,7 +129,7 @@ struct InputRouteTests {
   @Test("nothing goes from a Space the person isn't on, though the window is still key")
   func otherSpace() {
     let elsewhere = WindowFocus(isKey: true, isOnActiveSpace: false, isAway: false)
-    let controlling = chrome(.connected(picture()), mode: .controlling)
+    let controlling = chrome(.connected(shown()), mode: .controlling)
     #expect(!InputRoute.isControlling(elsewhere, controlling, covered: false))
     #expect(InputRoute.caught(elsewhere, controlling, systemShortcuts: true, covered: false) == .nothing)
   }
@@ -142,13 +137,13 @@ struct InputRouteTests {
   @Test("key before its Space is on screen: nothing yet")
   func keyBeforeSpace() {
     let early = WindowFocus(isKey: true, isOnActiveSpace: false, isAway: false)
-    #expect(!InputRoute.isControlling(early, chrome(.connected(picture()), mode: .controlling), covered: false))
-    #expect(InputRoute.isControlling(focused, chrome(.connected(picture()), mode: .controlling), covered: false))
+    #expect(!InputRoute.isControlling(early, chrome(.connected(shown()), mode: .controlling), covered: false))
+    #expect(InputRoute.isControlling(focused, chrome(.connected(shown()), mode: .controlling), covered: false))
   }
 
   @Test("where windows have no Spaces, losing key lets go though the Space never changes, and coming back takes over")
   func keyWithoutSpaces() {
-    let controlling = chrome(.connected(picture()), mode: .controlling)
+    let controlling = chrome(.connected(shown()), mode: .controlling)
     #expect(InputRoute.isControlling(WindowFocus(isKey: true), controlling, covered: false))
     #expect(!InputRoute.isControlling(WindowFocus(isKey: false), controlling, covered: false))
     #expect(

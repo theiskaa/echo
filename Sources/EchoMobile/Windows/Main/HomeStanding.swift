@@ -2,9 +2,9 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// Where a Mac stands on the home on iOS, in the home's plain words, with the dot before them: the visit's own state
-/// while a visit to it is being opened or has ended, else the Mac's. Away Macs, out of reach, offline or not answering
-/// just now, are drawn faded, never red.
+/// Where a Mac stands on the home on iOS, in the home's plain words, with the dot before them: that it is pairing, or
+/// the visit's own state, while a visit to it is being opened or has ended, else the Mac's. Away Macs, out of reach,
+/// offline or not answering just now, are drawn faded, never red.
 struct HomeStanding: Equatable {
   /// Which of the states it is.
   enum Kind: Equatable {
@@ -14,7 +14,7 @@ struct HomeStanding: Equatable {
     case visit
     /// A visit to it just now ended with nothing answering.
     case unanswered
-    /// Found nearby and never paired.
+    /// Found nearby and never paired, and not out of reach.
     case found
     /// A paired Mac answered at its address with another key.
     case otherKey
@@ -58,9 +58,13 @@ struct HomeStanding: Equatable {
       if visit.ended && visit.unanswered {
         return HomeStanding(kind: .unanswered, state: HomeWords.didntAnswer, dot: nil)
       }
-      return HomeStanding(kind: row.reach == .opening ? .opening : .visit, state: visit.chrome.status, dot: nil)
+      return HomeStanding(
+        kind: row.reach == .opening ? .opening : .visit,
+        state: visit.pairing ? HomeWords.pairing : visit.chrome.status,
+        dot: visit.pairing ? .caution : nil
+      )
     }
-    if mac.pairedKey == nil {
+    if mac.pairedKey == nil, !mac.isOutOfReach {
       return HomeStanding(kind: .found, state: HomeWords.notPaired, dot: nil)
     }
     // Asked without being opened or open here, which only the visit says.

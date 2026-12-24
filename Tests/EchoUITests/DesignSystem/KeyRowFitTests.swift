@@ -9,6 +9,8 @@ struct KeyRowFitTests {
   private let right: [KeyRowKey] = [.more, .arrows]
   private let functions = (1...12)
     .map(KeyRowKey.function)
+  private let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .command, .shift, .paste]
+  private let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
   private let key = KeyRowLayout.key
 
   private var cell: CGFloat {
@@ -24,8 +26,8 @@ struct KeyRowFitTests {
   // The width the cards, their padding and the gaps between them take together, the middle as much as shows and More
   // at its end.
   private func sum(_ row: KeyRowFit.Layout) -> CGFloat {
-    let shown = row.scrolls ? CGFloat(row.whole) + row.cut : CGFloat(row.slots)
-    let middleCard = (shown + CGFloat(row.fixed.count)) * row.cell + KeyRowLayout.padding * 2
+    let shown = row.scrolls ? row.whole : row.slots
+    let middleCard = CGFloat(shown + row.fixed.count) * row.cell + KeyRowLayout.padding * 2
     let leftCard = row.left.isEmpty ? [] : [KeyRowFit.card(row.left.count, cell: row.cell)]
     let tools = row.right.isEmpty ? [] : [KeyRowFit.card(row.right.count, cell: row.toolCell)]
     let cards = leftCard + [middleCard] + tools
@@ -40,7 +42,7 @@ struct KeyRowFitTests {
       width: width,
       key: key,
       left: [],
-      middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+      middle: mine,
       right: [.more, .arrows] + (hardware ? [] : [.keyboard])
     )
   }
@@ -56,15 +58,18 @@ struct KeyRowFitTests {
     #expect(row.cell < row.key)
   }
 
-  @Test("the cards fit at their cells, padding and gaps, and a point less the middle scrolls")
+  @Test("the cells narrow to their least before a key is out of sight, and a point less than that the middle scrolls")
   func widthDecides() {
     let needed = sum(layout(1000))
-    #expect(!layout(needed).scrolls)
-    #expect(layout(needed - 1).scrolls)
-    #expect(abs(sum(layout(needed)) - needed) < 0.001)
+    #expect(layout(needed).cell == cell)
+    // Two keys on the left, six in the middle and More share the narrowing; the lone tool's circle takes none.
+    let least = needed - 9 * (cell - KeyRowLayout.cellLeast)
+    #expect(!layout(least).scrolls)
+    #expect(abs(layout(least).cell - KeyRowLayout.cellLeast) < 0.001)
+    #expect(layout(least - 1).scrolls)
   }
 
-  @Test("where the tools' extra width alone would make the row scroll, they keep a key's cell and every key shows")
+  @Test("where the tools' extra width alone would hide a key, they keep a key's cell and every key shows")
   func toolsKeepAKeysCell() {
     let roomy = layout(1000, keyboard: true)
     #expect(roomy.toolExtra > .zero)
@@ -77,19 +82,22 @@ struct KeyRowFitTests {
     }
   }
 
-  @Test(
-    "at every narrower width the middle scrolls, never squeezed, the next key mostly in view, the cards one gap apart"
-  )
-  func neverSqueezed() {
+  @Test("at every narrower width the middle shows whole keys alone, no cell under its least, the cards one gap apart")
+  func wholeKeysAlone() {
     for keyboard in [false, true] {
       let roomy = layout(1000, keyboard: keyboard)
       let needed = sum(roomy) - CGFloat(roomy.right.count) * roomy.toolExtra
       for width in stride(from: CGFloat(280), to: needed, by: 1) {
         let row = layout(width, keyboard: keyboard)
-        #expect(row.scrolls)
-        #expect(row.cell > cell - 0.001 && row.cell <= row.key)
-        #expect(row.cut >= KeyRowLayout.cutLeast && row.cut <= KeyRowLayout.cutMost)
+        #expect(row.cell > KeyRowLayout.cellLeast - 0.001 && row.cell <= row.key)
         #expect(abs(sum(row) - width) < 0.001)
+        guard row.scrolls else {
+          continue
+        }
+        // One key more would leave the cells under their least, the tools' extra width given up for it.
+        let shared = row.left.count + row.whole + row.fixed.count + (keyboard ? row.right.count : 0)
+        let across = CGFloat(shared) * row.cell + CGFloat(keyboard ? row.right.count : 0) * row.toolExtra
+        #expect(across < CGFloat(shared + 1) * KeyRowLayout.cellLeast)
       }
     }
   }
@@ -125,7 +133,6 @@ struct KeyRowFitTests {
   func phoneFits(width: Int, hardware: Bool) {
     let row = seven(CGFloat(width), hardware: hardware)
     #expect(row.mode == .fits)
-    #expect(row.cut == .zero)
   }
 
   @Test(
@@ -140,14 +147,13 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "seven keys with no shortcut page show four whole at 386 points at the largest text, with a keyboard or without",
-    arguments: [false, true]
+    "at 386 points and the largest text seven keys show four whole, and five where no Keyboard key takes room",
+    arguments: [(false, 4), (true, 5)]
   )
-  func phoneAtTheLargest(hardware: Bool) {
+  func phoneAtTheLargest(hardware: Bool, whole: Int) {
     let row = seven(386, hardware: hardware, key: KeyRowLayout.keyMost)
     #expect(row.scrolls)
-    #expect(row.whole == 4)
-    #expect(row.cut == .zero)
+    #expect(row.whole == whole)
     #expect(abs(sum(row) - 386) < 0.001)
   }
 
@@ -192,14 +198,13 @@ struct KeyRowFitTests {
   @Test("the middle takes room for the longer of its pages, so the cards stand where they stood after a swap")
   func middleRoomForBoth() {
     let shortcuts: [KeyRowKey] = [.macCommand(.undo), .macCommand(.copy), .spotlight, .allKeys] + functions
-    for width in [377, 728, 1180, 1357] as [CGFloat] {
+    for width in [320, 377, 728, 1180, 1357] as [CGFloat] {
       let row = KeyRowFit.layout(width: width, key: key, left: left, middle: middle, right: right, shortcuts: shortcuts)
       let longer = KeyRowFit.layout(width: width, key: key, left: left, middle: shortcuts, right: right)
       #expect(row.slots == shortcuts.count)
       #expect(row.span(in: width) == longer.span(in: width))
       #expect(row.cell == longer.cell)
       #expect(row.whole == longer.whole)
-      #expect(row.cut == longer.cut)
     }
   }
 
@@ -221,15 +226,16 @@ struct KeyRowFitTests {
     #expect(row.page(swapped: true) == left + shortcuts)
   }
 
+  private func withFavorites(_ favorites: [KeyRowKey], width: CGFloat, key: CGFloat) -> KeyRowFit.Layout {
+    KeyRowFit.layout(width: width, key: key, left: [], middle: mine, right: tools, shortcuts: favorites + [.allKeys])
+  }
+
   @Test("at the largest keys a middle that scrolls shows whole keys only, its cells sharing the row's width")
   func wholeKeysAtTheLargest() {
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
-    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
     for width: CGFloat in [320, 377, 402, 440] {
       let row = KeyRowFit.layout(width: width, key: KeyRowLayout.keyMost, left: [], middle: mine, right: tools)
       #expect(row.scrolls)
-      #expect(row.cut == .zero)
-      #expect(row.cell >= KeyRowFit.cell(KeyRowLayout.keyMost))
+      #expect(row.cell >= KeyRowLayout.cellLeast * KeyRowLayout.keyMost / key - 0.001)
       let cards =
         KeyRowFit.card(row.whole + 1, cell: row.cell) + KeyRowFit.card(2, cell: row.cell) + KeyRowLayout.cardGap
       #expect(abs(cards - width) < 0.001)
@@ -244,125 +250,39 @@ struct KeyRowFitTests {
       .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
       .spotlight, .macCommand(.screenshot),
     ]
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
-    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
     let sizes: [(width: CGFloat, key: CGFloat)] = [
-      (320, key), (377, key), (402, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
+      (320, key), (376, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
     ]
     for size in sizes {
-      let row = KeyRowFit.layout(
-        width: size.width,
-        key: size.key,
-        left: [],
-        middle: mine,
-        right: tools,
-        shortcuts: favorites + [.allKeys]
-      )
+      let row = withFavorites(favorites, width: size.width, key: size.key)
       #expect(row.scrolls)
       #expect(row.pinnedShortcuts == [.allKeys])
       #expect(row.scrollingShortcuts == favorites)
-      // At the largest keys no key shows cut, so All Keys takes the last whole key's place.
-      let scrolling = size.key < KeyRowLayout.keyMost ? row.whole : row.whole - 1
-      #expect(row.shortcutsRoom.whole == scrolling)
+      #expect(row.shortcutsRoom.whole == row.whole - 1)
       #expect(row.page(swapped: false) == mine)
       #expect(row.whole <= mine.count)
     }
-    let phone = KeyRowFit.layout(
-      width: 386,
-      key: key,
-      left: [],
-      middle: mine,
-      right: tools,
-      shortcuts: favorites + [.allKeys]
-    )
-    #expect(phone.shortcutsRoom.whole == 6)
-    #expect(phone.pinnedShortcuts == [.allKeys])
-    let wide = KeyRowFit.layout(
-      width: 428,
-      key: key,
-      left: [],
-      middle: mine,
-      right: tools,
-      shortcuts: favorites + [.allKeys]
-    )
+    let wide = withFavorites(favorites, width: 377, key: key)
     #expect(!wide.scrolls)
     #expect(wide.pinnedShortcuts.isEmpty)
     #expect(wide.page(swapped: true) == favorites + [.allKeys])
-    let largest = KeyRowFit.layout(
-      width: 386,
-      key: KeyRowLayout.keyMost,
-      left: [],
-      middle: mine,
-      right: tools,
-      shortcuts: favorites + [.allKeys]
-    )
+    let largest = withFavorites(favorites, width: 386, key: KeyRowLayout.keyMost)
     #expect(largest.shortcutsRoom.whole == 3)
     #expect(largest.pinnedShortcuts == [.allKeys])
-  }
-
-  @Test(
-    "pinned All Keys stands on its page's one pitch, as far from the card's end as the first key from its start"
-  )
-  func allKeysOnPitch() {
-    let favorites: [KeyRowKey] = [
-      .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
-      .spotlight, .macCommand(.screenshot), .macCommand(.save), .macCommand(.newTab),
-    ]
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
-    let sizes: [(width: CGFloat, key: CGFloat)] = [
-      (320, key), (377, key), (386, key), (402, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
-    ]
-    for size in sizes {
-      let row = KeyRowFit.layout(
-        width: size.width,
-        key: size.key,
-        left: [],
-        middle: mine,
-        right: [.more, .arrows, .keyboard],
-        shortcuts: favorites + [.allKeys]
-      )
-      let room = row.shortcutsRoom
-      let inside = (CGFloat(row.whole) + row.cut) * row.cell
-      let pitch = room.cell
-      let first = pitch / 2
-      let pinned = (CGFloat(room.whole) + room.cut) * pitch + pitch / 2
-      #expect(row.pinnedShortcuts == [.allKeys])
-      #expect(room.cut == .zero)
-      #expect(abs(CGFloat(room.whole + 1) * pitch - inside) < 0.001)
-      #expect(abs(pinned - CGFloat(room.whole) * pitch - first) < 0.001)
-      #expect(abs((inside - pinned) - first) < 0.001)
-      #expect(abs(pitch - row.cell) <= row.cell / 2 / CGFloat(room.whole + 1))
-    }
   }
 
   @Test("where every shortcut key shows whole, as on an iPad's row or with few favorites, nothing is pinned")
   func nothingPinned() {
     let shortcuts: [KeyRowKey] = [.macCommand(.undo), .spotlight, .allKeys]
-    let mine: [KeyRowKey] = [.escape, .tab, .control, .option, .shift, .command, .paste]
     let wide = KeyRowFit.layout(width: 820, key: key, left: [], middle: mine, right: right, shortcuts: shortcuts)
     #expect(!wide.scrolls)
     #expect(wide.pinnedShortcuts.isEmpty)
     #expect(wide.page(swapped: true) == shortcuts)
-    let tools: [KeyRowKey] = [.more, .arrows, .keyboard]
-    let phone = KeyRowFit.layout(width: 370, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
+    let phone = KeyRowFit.layout(width: 340, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
     #expect(phone.scrolls)
     #expect(phone.pinnedShortcuts.isEmpty)
     #expect(phone.scrollingShortcuts == shortcuts)
     #expect(phone.whole >= shortcuts.count)
-  }
-
-  @Test("in Customize Keys the row lays out at the window's width and is drawn smaller where the page is narrower")
-  func previewShrinks() {
-    let fit = KeyRowFit.preview(width: 800, room: 400)
-    #expect(fit.width == 800)
-    #expect(fit.scale == 0.5)
-  }
-
-  @Test("in Customize Keys the row is never drawn larger, and with no window's width it takes the page's whole")
-  func previewNeverGrows() {
-    #expect(KeyRowFit.preview(width: 400, room: 800) == (400, 1))
-    #expect(KeyRowFit.preview(width: nil, room: 640) == (640, 1))
-    #expect(KeyRowFit.preview(width: nil, room: 0) == (0, 1))
   }
 
   @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")

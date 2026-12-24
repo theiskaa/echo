@@ -19,13 +19,11 @@ struct StageInputDestinationTests {
     Focus(window: nil, caret: nil, field: field, turn: turn)
   }
 
-  // Input controlling Studio, its focus in field A, with `words` dictated and waiting in the strip.
+  // Input controlling Studio, its focus in field A, with `words` waiting in the strip.
   private func drafted(_ words: String = "deploy now") -> (StageInput, Recorder<InputMessage>) {
     let (input, sent) = StageInput.controlling()
     input.fieldHeard(focus(1))
-    input.dictating(true)
-    input.type(words)
-    input.dictating(false)
+    input.draft(words)
     return (input, sent)
   }
 
@@ -57,6 +55,15 @@ struct StageInputDestinationTests {
     #expect(input.typed.note == nil)
   }
 
+  @Test("the keyboard's Return never inserts words whose field the focus left, and leaves them as they were")
+  func returnAfterMove() {
+    let (input, sent) = drafted()
+    input.fieldHeard(focus(2))
+    input.type("\n")
+    #expect(sent.all.isEmpty)
+    #expect(input.typed.waiting == "deploy now")
+  }
+
   @Test("focus going to something its app won't name and back to A still counts as moved")
   func unknownAndBack() {
     let (input, _) = drafted()
@@ -70,6 +77,21 @@ struct StageInputDestinationTests {
     let (input, _) = drafted()
     _ = input.clickBegins(at: CGPoint(x: 10, y: 10), in: picture, by: .touch)
     #expect(input.typed.note == .moved)
+  }
+
+  @Test("a key of the row and a paste count as moved, as a hardware keyboard's do, and a modifier doesn't")
+  func rowKeys() {
+    let ways: [(act: (StageInput) -> Void, note: HeldText.Note?)] = [
+      ({ $0.tapRow(.tab) }, .moved),
+      ({ $0.tapRow(.left) }, .moved),
+      ({ $0.pasteMacCopy() }, .moved),
+      ({ $0.tapRow(.shift) }, nil),
+    ]
+    for (act, note) in ways {
+      let (input, _) = drafted()
+      act(input)
+      #expect(input.typed.note == note)
+    }
   }
 
   @Test("a new session whose first report has the same turn counts as moved")
@@ -102,40 +124,46 @@ struct StageInputDestinationTests {
     #expect(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)?.waiting == "my notes")
   }
 
-  @Test("what is typed into a password field never joins a word that was being chosen before it")
-  func passwordDetachesComposition() {
+  @Test("a word being chosen as focus moves to a password field is kept apart, and the password after it goes alone")
+  func passwordDetachesComposition() throws {
     let (input, sent) = StageInput.controlling()
     input.fieldHeard(focus(1))
     input.compose("にほん", selected: 3..<3)
     input.fieldHeard(focus(2, .secret))
     input.type("hunter2")
-    #expect(input.typed.waiting == "にほん")
-    #expect(sent.all.count == 1)
+    #expect(try sent.all == [text("hunter2")])
+    input.fieldHeard(focus(3))
+    #expect(input.typed.attempts == [.init(text: "にほん", returned: false)])
+    #expect(!input.typed.drafts)
   }
 
-  @Test("a word being chosen alone when focus moves waits once chosen, never going to the new field by itself")
-  func compositionAfterMove() {
+  @Test("a word being chosen alone when focus moves is kept apart once chosen, and what is typed next goes")
+  func compositionAfterMove() throws {
     let (input, sent) = StageInput.controlling()
     input.fieldHeard(focus(1))
     input.compose("にほん", selected: 3..<3)
     input.fieldHeard(focus(2))
     input.commitComposing()
     #expect(sent.all.isEmpty)
-    #expect(input.typed.waiting == "にほん")
+    #expect(input.typed.attempts == [.init(text: "にほん", returned: false)])
+    #expect(!input.typed.drafts)
+    input.type("a")
+    #expect(try sent.all == [text("a")])
   }
 
   @Test("dictation that still gives words after control stopped is dropped until it ends")
-  func lateDictationDropped() {
-    let (input, _) = StageInput.controlling()
+  func lateDictationDropped() throws {
+    let (input, sent) = StageInput.controlling()
     input.dictating(true)
     input.letGo()
+    let before = sent.all.count
     input.type("late words")
     input.typeReplacing(0..<0, with: "more")
-    #expect(input.typed.waiting.isEmpty)
+    #expect(sent.all.count == before)
     input.dictating(false)
     input.dictating(true)
     input.type("new words")
-    #expect(input.typed.waiting == "new words")
+    #expect(try sent.all.dropFirst(before) == [text("new words")])
   }
 
   @Test("after a row Paste, the keyboard fixing a word typed before it deletes nothing on the Mac")

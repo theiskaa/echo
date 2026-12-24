@@ -20,8 +20,22 @@ public struct Watching: Equatable, Sendable {
   public var stream: StreamStarted?
   /// Whether its screen is locked.
   public var locked = false
+  /// Whether the person there allowed this device to unlock it from its lock screen, as it said while locked; never
+  /// once it unlocked.
+  public var mayUnlock = false
+  /// Whether this device may type the password at its lock screen now: it is locked, the person there allowed it, and
+  /// it still lets this device control it, which typing the password needs.
+  public var unlockable: Bool {
+    locked && mayUnlock && control == .allowed
+  }
+  /// Whether its lid is closed with nothing keeping it awake, so its screen is off and it sleeps and locks within
+  /// seconds of any wake, as it said; until it says it no longer is.
+  public var lidClosed = false
   /// Whether it lets this viewer control it.
   public var control = ControlLeave.allowed
+  /// Whether it posts typing that waited out a stall where only this viewer's own input moved its focus since, as it
+  /// said; one from before drops all of it.
+  public var typesLate = false
   /// Why it can't show its picture, until a picture starts: Screen Recording off, or a failure.
   public var pictureProblem: Notice?
   /// Whether this Mac couldn't decode the picture it sends, until a key frame decodes, or, where no picture drew
@@ -48,6 +62,10 @@ public struct Watching: Equatable, Sendable {
   /// Whether the shared Mac has stopped answering for a moment, as when it sleeps or drops off the network: the
   /// picture is paused until it answers, or the link ends.
   public var silent = false
+  /// Whether its replies come late, held up by a silence of over a second that ended before it paused the picture:
+  /// until one comes as quickly as ever, what the shared Mac said meanwhile is still to be heard. It may have taken
+  /// what was typed over that silence for too late to post.
+  public var repliesLate = false
   /// The picture's recent rates and times, once frames flow.
   public var stats: StatsSummary?
   /// Whether the person hears the Mac: off in every new session until they ask.
@@ -79,13 +97,21 @@ public struct Watching: Equatable, Sendable {
     display != nil && !retrying && !locked && pictureProblem == nil && !cantDecode && !silent && !ended
   }
 
+  /// The shared Mac answers as quickly as ever: no silence, nor anything it held up, lasts any longer.
+  public mutating func answers() {
+    silent = false
+    repliesLate = false
+  }
+
   /// Takes in a notice from the Mac.
   public mutating func note(_ notice: Notice) {
     switch notice {
     case .locked:
       locked = true
+      mayUnlock = false
     case .unlocked:
       locked = false
+      mayUnlock = false
     case .screenRecordingOff, .pictureFailed:
       pictureProblem = notice
       retrying = false

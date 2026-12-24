@@ -30,13 +30,7 @@ extension Posting {
     }
     return Posting(
       post: { _ in },
-      show: { _ in },
-      mayControl: { true },
-      point: { _, _ in nil },
-      drop: { _, _ in false },
       copied: copied,
-      again: {},
-      drags: .still,
       locks: locks,
       finish: { unlock.finish() }
     )

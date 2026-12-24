@@ -58,9 +58,17 @@ package enum PaletteWords {
         localized: "While controlling",
         comment: "Command palette: the foot, beside the key that opens it while the keys go to the other Mac"
       ),
-      keys: "⌃⌘K"
+      keys: PaletteShortcut.menuControlling.shown
     ),
   ]
+
+  /// The way to add a Mac, by the name its menu item has there.
+  package static func addMac(_ here: Here) -> String {
+    switch here {
+    case .mac: MacWords.pair
+    case .iPad, .iPhone: MacWords.addMac
+    }
+  }
 
   package static func bring(_ name: String) -> String {
     String(

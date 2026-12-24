@@ -16,7 +16,7 @@ import Testing
 /// a picture comes by itself after a let go and lands on the clipboard once, a copy made here meanwhile keeps its
 /// place, files wait for Bring and are saved in the Mac's folder, and the card goes a moment after the person could
 /// read it.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.enabled(if: Frame.pictureDecodes), .timeLimit(.minutes(1)))
 @MainActor
 struct StageFilesTests {
   // This device's clipboard: what is on it and its change count.
@@ -31,10 +31,7 @@ struct StageFilesTests {
   let viewerKey = KeyHash.sample("iPhone")
   let hostKey = KeyHash.sample("Studio")
 
-  @Test(
-    "a picture copied on the Mac comes by itself after a let go and lands on this device's clipboard exactly once",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture copied on the Mac comes by itself after a let go and lands on this device's clipboard exactly once")
   func pictureLandsOnce() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -50,10 +47,7 @@ struct StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "a copy made on this device after the let go keeps its place, and the Mac's picture is left off the clipboard",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a copy made on this device after the let go keeps its place, and the Mac's picture is left off the clipboard")
   func newerCopyHereWins() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -70,10 +64,7 @@ struct StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "the card of a picture landed while covered stays until the person could read it, then goes a moment after",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the card of a picture landed while covered stays until the person could read it, then goes a moment after")
   func cardGoesOnceSeen() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -99,10 +90,7 @@ struct StageFilesTests {
     stage.visit.disconnect()
   }
 
-  @Test(
-    "each picture landed is read out once as it shows, the next one too though its words are the same",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("each picture landed is read out once as it shows, the next one too though its words are the same")
   func eachLandingReadOnce() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -160,20 +148,16 @@ struct StageFilesTests {
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(PairedMac(name: "Studio", address: "Studio.local", key: hostKey, mayConnectHere: false))
     let board = board
-    let pasteboard = Pasteboard(
-      changeCount: { board.count },
-      isPrivate: { false },
-      hasText: { false },
-      items: { 1 },
-      text: { nil },
-      put: { _ in board.count += 1 },
-      hasPicture: { !board.pictures.isEmpty },
-      putPicture: { png in
-        board.pictures.append(png)
-        board.count += 1
-        return true
-      }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { board.count }
+    pasteboard.items = { 1 }
+    pasteboard.put = { _ in board.count += 1 }
+    pasteboard.hasPicture = { !board.pictures.isEmpty }
+    pasteboard.putPicture = { png in
+      board.pictures.append(png)
+      board.count += 1
+      return true
+    }
     return StageController(
       device: ThisDevice(identity: identity, store: store),
       kind: .iPhone,
@@ -186,6 +170,7 @@ struct StageFilesTests {
         copies: copies
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
   }

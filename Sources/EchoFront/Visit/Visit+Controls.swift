@@ -82,12 +82,14 @@ extension Visit {
     case .pairAgain:
       pairAgain()
     case .download:
-      front.download?()
-    case .scanAgain:
-      // The front end that scans leaves the visit and opens its scanner.
+      front.download()
+    case .scanAgain, .openSystemSettings:
+      // The front end's own: one that scans leaves the visit and opens its scanner, one on iOS opens Settings.
       break
     case .cancelTransfer:
       files?.cancel()
+    case .sendAgain:
+      files?.sendAgain()
     case .bringFiles:
       files?.bringShown(since: input?.count ?? 0)
     case .shareFiles:
@@ -96,6 +98,8 @@ extension Visit {
       }
     case .wantSound(let wanted):
       session?.wantSound(wanted)
+    case .unlock(let password):
+      unlock(password)
     }
   }
 
@@ -230,11 +234,13 @@ extension Visit {
     session?.sleepScreen(after: quiet)
   }
 
-  /// Whether something is over the picture: nothing goes to the other Mac meanwhile.
+  /// Whether something is over the picture: nothing goes to the other Mac meanwhile, and the picture keeps no screen
+  /// lit.
   ///
   /// - Parameter covered: Whether something is over the picture.
   package func cover(_ covered: Bool) {
     self.covered = covered
+    lightScreen()
     files?.covered = covered
     front.surface.cover(covered)
     announceCard()
@@ -274,10 +280,17 @@ extension Visit {
     }
   }
 
-  /// Shows or hides the stats over the picture.
+  /// Shows or hides the stats.
   package func toggleStats() {
-    state.toggleStats()
-    session?.showStats(state.showsStats)
+    showStats(!state.showsStats)
+  }
+
+  /// Shows the stats or hides them, as a front end with a setting for them says while the visit is open.
+  ///
+  /// - Parameter shown: Whether they show.
+  package func showStats(_ shown: Bool) {
+    state.showStats(shown)
+    session?.showStats(shown)
     redraw()
   }
 
@@ -299,7 +312,8 @@ extension Visit {
     redraw()
   }
 
-  private func retryPicture() {
+  // Asks for the picture again, as Try Again under a stopped one does, or as the Mac's lid opens or it unlocks.
+  func retryPicture() {
     let serial = state.opened?.serial
     // Unstructured: the session is an actor; the window asks for the picture once it shows the picture coming,
     // so a quick answer can't land before it, and only while the visit and the session asked are still the ones on

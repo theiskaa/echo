@@ -71,11 +71,10 @@ struct CommandPanelLayoutTests {
 
   @Test("a cell of the panel shares its width inside its padding, never over the most, never under a key's")
   func panelCell() {
-    let lines = CommandPanelLayout.lines(functions + others + [.customize], cells: 6)
     let inside = 300 + KeyRowLayout.padding * 2
-    #expect(CommandPanelLayout.cell(width: inside, key: key, lines: lines) == 60)
-    #expect(CommandPanelLayout.cell(width: 1, key: key, lines: lines) == cell)
-    #expect(CommandPanelLayout.cell(width: 2000, key: key, lines: lines) == key * KeyRowLayout.panelCellMost)
+    #expect(CommandPanelLayout.cell(width: inside, key: key, across: 5) == 60)
+    #expect(CommandPanelLayout.cell(width: 1, key: key, across: 5) == cell)
+    #expect(CommandPanelLayout.cell(width: 2000, key: key, across: 5) == key * KeyRowLayout.panelCellMost)
   }
 
   @Test("the panel's lines scroll in the room left under its title only where they don't all fit, none in no room")
@@ -83,13 +82,13 @@ struct CommandPanelLayoutTests {
     let line = CommandPanelLayout.line(key: key)
     let title: CGFloat = 40
     let whole = line * 9 + title + KeyRowLayout.padding * 2
-    #expect(CommandPanelLayout.scroll(lines: 9, key: key, room: whole, title: title) == nil)
-    let short = CommandPanelLayout.scroll(lines: 9, key: key, room: whole - 1, title: title) ?? .zero
+    #expect(CommandPanelLayout.scroll(height: line * 9, room: whole, title: title) == nil)
+    let short = CommandPanelLayout.scroll(height: line * 9, room: whole - 1, title: title) ?? .zero
     #expect(abs(short - (line * 9 - 1)) < 0.001)
-    #expect(CommandPanelLayout.scroll(lines: 9, key: key, room: title, title: title) == .zero)
+    #expect(CommandPanelLayout.scroll(height: line * 9, room: title, title: title) == .zero)
   }
 
-  @Test("a phone's panel holds four cells across, a wide row's six at most, and one at least")
+  @Test("a phone's panel holds four cells across, a wide row's no more, and one at least")
   func panelColumns() {
     #expect(CommandPanelLayout.columns(width: 386, key: key) == 4)
     #expect(CommandPanelLayout.columns(width: 1180, key: key) == KeyRowLayout.panelColumnsMost)
@@ -104,20 +103,54 @@ struct CommandPanelLayoutTests {
   @Test("with no commands the panel has no lines, no width, and nothing scrolls")
   func empty() {
     let layout = CommandPanelLayout([], width: 386, key: key, room: 600, title: 40)
-    #expect(layout.lines.isEmpty)
+    #expect(layout.groups.isEmpty)
     #expect(layout.width == .zero)
     #expect(layout.scrolling == .none)
-    #expect(layout.cell == CommandPanelLayout.cell(width: 386, key: key, lines: [[CommandPanelState.Item]]()))
   }
 
   @Test("a panel at a phone's width lays out its lines, cells and width together")
   func phonePanel() {
-    let layout = CommandPanelLayout(items(9), width: 386, key: key, room: 600, title: 40)
-    #expect(layout.lines.map(\.count) == [3, 3, 3])
-    #expect(layout.cell == CommandPanelLayout.cell(width: 386, key: key, lines: layout.lines))
+    let layout = CommandPanelLayout([items(9)], width: 386, key: key, room: 600, title: 40)
+    #expect(layout.groups.map { $0.map(\.count) } == [[3, 3, 3]])
+    #expect(layout.cell == CommandPanelLayout.cell(width: 386, key: key, across: 3))
     #expect(layout.width == layout.cell * 3)
     #expect(layout.line == key * KeyRowLayout.panelLine)
     #expect(layout.scrolling == .none)
+  }
+
+  @Test("every command on fills its lines on a phone: two lines of four, a rule, two of four, a rule, and the last")
+  func everyCommand() {
+    let layout = CommandPanelLayout([items(8), items(8)], last: true, width: 386, key: key, room: 600, title: 40)
+    #expect(layout.groups.map { $0.map(\.count) } == [[4, 4], [4, 4]])
+    #expect(layout.width == 382)
+    let height = CommandPanelLayout.height(lines: [2, 2], last: true, key: key)
+    #expect(height == layout.line * 4 + KeyRowLayout.panelRule * 2 + key)
+    #expect(CommandPanelLayout.height(lines: [2], last: false, key: key) == layout.line * 2)
+  }
+
+  @Test("the rules and the last line count toward what fits: a point short of them all, the lines scroll")
+  func lastLineScrolls() {
+    let title: CGFloat = 40
+    let height = CommandPanelLayout.height(lines: [2, 2], last: true, key: key)
+    let whole = height + title + KeyRowLayout.padding * 2
+    let scrolling = [whole, whole - 1].map { room in
+      CommandPanelLayout([items(8), items(8)], last: true, width: 386, key: key, room: room, title: title).scrolling
+    }
+    #expect(scrolling == [.none, .lines(height - 1)])
+  }
+
+  @Test("each group keeps the cells of the longest line, so a short group's commands stand under the first's")
+  func shortGroup() {
+    let layout = CommandPanelLayout([items(8), items(3)], width: 386, key: key, room: 600, title: 40)
+    #expect(layout.groups.map { $0.map(\.count) } == [[4, 4], [3]])
+    #expect(layout.width == layout.cell * 4)
+  }
+
+  @Test("with few commands over it the last line still has room for its name and keys side by side")
+  func lastAlone() {
+    let layout = CommandPanelLayout([], last: true, width: 386, key: key, room: 600, title: 40)
+    #expect(layout.width == layout.cell * CGFloat(KeyRowLayout.panelLastCells))
+    #expect(layout.width > key * 5)
   }
 
   @Test("room for every line scrolls nothing; a point less scrolls the lines under the title")
@@ -125,8 +158,8 @@ struct CommandPanelLayoutTests {
     let title: CGFloat = 40
     let line = CommandPanelLayout.line(key: key)
     let whole = line * 3 + title + KeyRowLayout.padding * 2
-    #expect(CommandPanelLayout(items(9), width: 386, key: key, room: whole, title: title).scrolling == .none)
-    let short = CommandPanelLayout(items(9), width: 386, key: key, room: whole - 1, title: title)
+    #expect(CommandPanelLayout([items(9)], width: 386, key: key, room: whole, title: title).scrolling == .none)
+    let short = CommandPanelLayout([items(9)], width: 386, key: key, room: whole - 1, title: title)
     guard case .lines(let height) = short.scrolling else {
       Issue.record("the lines didn't scroll")
       return
@@ -139,16 +172,16 @@ struct CommandPanelLayoutTests {
     let title: CGFloat = 40
     let line = CommandPanelLayout.line(key: key)
     let one = line + title + KeyRowLayout.padding * 2
-    #expect(CommandPanelLayout(items(9), width: 386, key: key, room: one, title: title).scrolling == .lines(line))
-    let below = CommandPanelLayout(items(9), width: 386, key: key, room: one - 1, title: title)
+    #expect(CommandPanelLayout([items(9)], width: 386, key: key, room: one, title: title).scrolling == .lines(line))
+    let below = CommandPanelLayout([items(9)], width: 386, key: key, room: one - 1, title: title)
     #expect(below.scrolling == .all(one - 1 - KeyRowLayout.padding * 2))
-    let none = CommandPanelLayout(items(9), width: 386, key: key, room: 1, title: title)
+    let none = CommandPanelLayout([items(9)], width: 386, key: key, room: 1, title: title)
     #expect(none.scrolling == .all(.zero))
   }
 
   @Test("while nothing scrolls every tile is told whole, wherever the viewport is")
   func toldWhole() {
-    let layout = CommandPanelLayout(items(2), width: 386, key: key, room: 600, title: 40)
+    let layout = CommandPanelLayout([items(2)], width: 386, key: key, room: 600, title: 40)
     let tiles: [MacCommand: CGRect] = [
       .undo: CGRect(x: 0, y: 0, width: 90, height: 70),
       .copy: CGRect(x: 90, y: 0, width: 90, height: 70),
@@ -159,7 +192,7 @@ struct CommandPanelLayoutTests {
 
   @Test("while the lines scroll only what is in sight is told: a part of a tile, none of one hidden, none unmeasured")
   func toldInSight() {
-    let layout = CommandPanelLayout(items(9), width: 386, key: key, room: 120, title: 40)
+    let layout = CommandPanelLayout([items(9)], width: 386, key: key, room: 120, title: 40)
     #expect(layout.scrolling != .none)
     let tiles: [MacCommand: CGRect] = [
       .undo: CGRect(x: 0, y: 0, width: 90, height: 70),

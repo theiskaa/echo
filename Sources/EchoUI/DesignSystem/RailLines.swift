@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// How the lines of the rail's keys' card stand in the rail's room
-/// (``KeyRowFit/rail(height:key:lines:pinned:tools:)``): how tall each is, and, where they don't all fit, how many of
-/// those above More's line show at once as they scroll.
+/// How the lines of the keys' card stand in their rail's room (``KeyRowFit/rail(height:key:lines:)``): how tall each
+/// is, and, where they don't all fit, how many show at once as they scroll.
 struct RailLines: Equatable {
   /// A line's height, every line's the same.
   var line: CGFloat
-  /// How many of the lines above More's show at once where they scroll, each whole; nil where every line shows.
+  /// How many of the lines show at once where they scroll, each whole; nil where every line shows.
   var shown: Int?
 
   /// The first line in view as a page is swapped in: where it last rested, but never so far down that lines with no

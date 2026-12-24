@@ -17,7 +17,8 @@ public struct KeyRowState: Equatable, Sendable {
   public var swapped: Bool
   /// The list of every key and command while it is open from All Keys; nil while it is closed.
   public var allKeys: AllKeysState?
-  /// The tip over it, about pasting or about the middle's keys; nil while none shows.
+  /// The tip about the keys, about pasting or about the middle's keys; nil while none shows. The pad says it where it
+  /// holds the visit's notes, else it stands over the row (``rowTip``).
   public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
   public var isEnabled: Bool
@@ -66,6 +67,11 @@ public struct KeyRowState: Equatable, Sendable {
     }
   }
 
+  /// The tip as it stands over the row: none while ``panel`` is open, as that opens in its place.
+  package var rowTip: KeyRowTip? {
+    panel == nil ? tip : nil
+  }
+
   /// Whether More wears its dot: while the shortcut keys stand in the middle, a modifier of the person's keys out of
   /// sight there is held once, locked or held, so a latch never goes on unseen.
   package var marksMore: Bool {
@@ -87,5 +93,14 @@ public struct KeyRowState: Equatable, Sendable {
   /// - Returns: Their caps.
   public func caps(_ keys: [KeyRowKey]) -> [KeyRowCap] {
     keys.compactMap(cap(for:))
+  }
+
+  /// Whether a key stands on the left card or on the page the middle shows, so it is there to press.
+  ///
+  /// - Parameter key: The key.
+  /// - Returns: Whether it does.
+  public func shows(_ key: KeyRowKey) -> Bool {
+    let page = swapped ? shortcuts : middle
+    return left.contains(key) || page.contains(key)
   }
 }

@@ -2,8 +2,6 @@
 public enum MainEvent: Equatable, Sendable {
   /// Chooses a row of the sidebar, whose page the card then shows.
   case select(SidebarItem)
-  /// Opens Sharing in Settings, from this Mac's line saying what it needs.
-  case fixSharing
   /// Enters or leaves full screen, from the header's button.
   case toggleFullScreen
   /// Hides or shows the sidebar, or shows it over the card.
@@ -27,4 +25,6 @@ public enum MainEvent: Equatable, Sendable {
   /// Forgets a Mac opened from this device, from its page or its row's menu, once the person said Forget to the
   /// question: what the question's Forget sends, as in Settings.
   case forget(SettingsEvent)
+  /// Something the person does in the introduction, over the window, until it is over.
+  case introduction(IntroductionEvent)
 }

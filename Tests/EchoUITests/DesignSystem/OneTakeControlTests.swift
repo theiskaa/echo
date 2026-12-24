@@ -4,14 +4,6 @@ import Testing
 @testable import EchoUI
 
 struct OneTakeControlTests {
-  // A Mac's screen at 16:9, at 16:10, a MacBook's, at 4:3, and one turned upright.
-  private static let displays = [
-    CGSize(width: 2560, height: 1440),
-    CGSize(width: 2560, height: 1600),
-    CGSize(width: 3024, height: 1964),
-    CGSize(width: 2048, height: 1536),
-    CGSize(width: 1440, height: 2560),
-  ]
   // The picture's room on an upright phone, an upright iPad, a window one column wide, an iPad in landscape, and a
   // phone held sideways, which has no room for a pad.
   private static let rooms = [
@@ -27,8 +19,8 @@ struct OneTakeControlTests {
   private static let rows: [CGFloat?] = [nil, 48]
 
   @Test(
-    "while watching, the card draws the pad with Take Control exactly where the keys row's place shows no bar",
-    arguments: displays,
+    "while watching, Take Control stands in one place, and the card draws the pad where the room's one answer has it",
+    arguments: PictureRoomTests.displays,
     rooms
   )
   func exactlyOne(display: CGSize, whole: CGSize) {
@@ -36,31 +28,30 @@ struct OneTakeControlTests {
       for row in Self.rows {
         let room = PictureRoom(whole: whole, row: row, deck: true)
         let watched = picture(display: display, zoom: zoom)
-        let takes = room.hasDeck(display: watched.roomShape ?? .zero)
-        let picture = PictureFit.frame(display: display, in: room.fitting, top: true)
-        let drawn = DeckRule.drawn(
-          stands(in: room.fitting, display: display, zoom: zoom),
-          picture: picture,
-          in: room.fitting,
-          takes: takes
-        )
+        let deck = room.hasDeck(display: watched.roomShape ?? .zero)
         let slot = KeySlotRule.slot(
-          keys: false,
+          keys: row != nil,
           watching: true,
           underBar: true,
           keyboardUp: false,
-          deck: takes
+          deck: deck
         )
-        let barShows = slot.take == .slot && slot.stands
-        #expect((drawn != nil) != barShows)
-        #expect((drawn != nil) == (slot.take == .deck))
+        let drawn = DeckRule.drawn(
+          stands(in: room.fitting, display: display, zoom: zoom),
+          picture: PictureFit.frame(display: display, in: room.fitting, top: true),
+          in: room.fitting,
+          watched: slot.watchedPad
+        )
+        #expect((drawn != nil) == deck)
+        #expect(slot.take == (deck && row == nil ? .deck : .slot))
+        #expect(slot.stands == (slot.take == .slot))
       }
     }
   }
 
   @Test(
     "the room's answer agrees with where the card's pad stands, at Fit and zoomed past it alike",
-    arguments: displays,
+    arguments: PictureRoomTests.displays,
     rooms
   )
   func agreesWithThePad(display: CGSize, whole: CGSize) {
@@ -80,18 +71,19 @@ struct OneTakeControlTests {
     #expect(watched.roomShape == display)
   }
 
-  @Test("while watching, no pad is drawn where Take Control stands in the keys row's place, even where one would stand")
+  private let room = CGSize(width: 386, height: 700)
+  private let pad = CGRect(x: 0, y: 300, width: 386, height: 400)
+  private let pictureFrame = CGRect(x: 0, y: 0, width: 386, height: 250)
+
+  @Test("while watching, no pad is drawn where the room's answer has none, even where the card would stand one")
   func noPadWithTheBar() {
-    let pad = CGRect(x: 0, y: 300, width: 386, height: 400)
-    let picture = CGRect(x: 0, y: 0, width: 386, height: 250)
-    #expect(DeckRule.drawn(pad, picture: picture, in: CGSize(width: 386, height: 700), takes: false) == nil)
+    #expect(DeckRule.drawn(pad, picture: pictureFrame, in: room, watched: false) == nil)
   }
 
-  @Test("while watching with Take Control on the pad, a pad is drawn under the picture even before the card has one")
+  @Test("while watching, a pad the room's answer has is drawn under the picture even before the card has one")
   func padWithTheTake() throws {
     let picture = CGRect(x: 10, y: 0, width: 366, height: 250)
-    let room = CGSize(width: 386, height: 700)
-    let drawn = try #require(DeckRule.drawn(nil, picture: picture, in: room, takes: true))
+    let drawn = try #require(DeckRule.drawn(nil, picture: picture, in: room, watched: true))
     #expect(drawn.minY == picture.maxY + PictureRoom.gap)
     #expect(drawn.minX == picture.minX)
     #expect(drawn.width == picture.width)
@@ -100,11 +92,8 @@ struct OneTakeControlTests {
 
   @Test("while controlling, the pad is drawn where it stands")
   func controlling() {
-    let pad = CGRect(x: 0, y: 300, width: 386, height: 400)
-    let picture = CGRect(x: 0, y: 0, width: 386, height: 250)
-    let room = CGSize(width: 386, height: 700)
-    #expect(DeckRule.drawn(pad, picture: picture, in: room, takes: nil) == pad)
-    #expect(DeckRule.drawn(nil, picture: picture, in: room, takes: nil) == nil)
+    #expect(DeckRule.drawn(pad, picture: pictureFrame, in: room, watched: nil) == pad)
+    #expect(DeckRule.drawn(nil, picture: pictureFrame, in: room, watched: nil) == nil)
   }
 
   // The picture's state while watching, as the window hands it over: the shape at Fit, and past it none but the zoom's.

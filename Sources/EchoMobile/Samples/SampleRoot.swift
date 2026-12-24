@@ -18,6 +18,8 @@
     @State private var feed: SampleFeed?
     // Whether the home's card of the open Mac is in sight, as the sample last said.
     @State private var cardInSight = false
+    // The keys row as Customize Keys arranges it.
+    @State private var keyRow = KeyRowChoice()
     // Whether the sample's visit controls its Mac now, as it opened and as Watch or Control switched it since.
     @State private var controlling: Bool?
     // The live stage's pad's corner: on the side the launch asks, and whether it was used since.
@@ -55,6 +57,8 @@
         ask: { pane?.ask($0) },
         keyboard: { pane?.input.toggleKeyboard() },
         keys: { _ in },
+        editor: KeyRowEditorPresenter.state(keyRow),
+        edit: { keyRow = KeyRowEditing.apply($0, to: keyRow) },
         mode: { mode in
           controlling = mode == .controlling
           if let pane {
@@ -91,11 +95,11 @@
           made.zoomsToType = sample.zoomsToType
           let side = PadPlacesState(leftHanded: sample.left)
           places = side
-          made.padPlaces = { side }
-          made.usedPlace = { [weak made] place in
+          made.events.padPlaces = { side }
+          made.events.usedPlace = { [weak made] place in
             let used = places.using(place)
             places = used
-            made?.padPlaces = { used }
+            made?.events.padPlaces = { used }
           }
           if sample.lesson {
             made.input.startLesson()

@@ -30,21 +30,13 @@ extension PicturePaneZoomTests {
     return try #require(NSEvent(cgEvent: event))
   }
 
-  // A press of the primary button, or its drag, at `point` of `window`.
-  private func mouse(_ type: NSEvent.EventType, at point: CGPoint, in window: NSWindow) throws -> NSEvent {
-    try #require(
-      NSEvent.mouseEvent(
-        with: type,
-        location: point,
-        modifierFlags: [],
-        timestamp: .zero,
-        windowNumber: window.windowNumber,
-        context: nil,
-        eventNumber: .zero,
-        clickCount: 1,
-        pressure: 1
-      )
-    )
+  func withControl(_ test: (PicturePane, KeyWindow) throws -> Void) throws {
+    let window = KeyWindow()
+    let pane = pane(in: window)
+    defer { pane.end() }
+    pane.apply(PreviewStates.controlling)
+    try #require(pane.picture.isTakingInput)
+    try test(pane, window)
   }
 
   private func scrolls(since from: Int) -> Int {
@@ -100,43 +92,37 @@ extension PicturePaneZoomTests {
 
   @Test("a wheel off the picture a pinch out leaves room beside scrolls nothing there, one on it does, to its end")
   func wheelOffThePicture() throws {
-    let window = KeyWindow()
-    let pane = pane(in: window)
-    defer { pane.end() }
-    pane.apply(PreviewStates.controlling)
-    try #require(pane.picture.isTakingInput)
-    pane.show(scale: .actual)
-    pane.beginPinch(at: CGPoint(x: pane.zoomRoom.width / 2, y: pane.zoomRoom.height / 2), time: 0)
-    pane.movePinch(-0.9, time: 0.01)
-    try #require(pane.shownSize.width < pane.zoomRoom.width - 8)
-    let beside = inWindow(CGPoint(x: 3, y: pane.zoomRoom.height / 2), in: pane)
-    let on = inWindow(CGPoint(x: pane.zoomRoom.width / 2, y: pane.zoomRoom.height / 2), in: pane)
-    let from = sent.all.count
-    pane.picture.scrollWheel(with: try wheel(at: beside))
-    #expect(scrolls(since: from) == 0)
-    pane.picture.scrollWheel(with: try wheel(at: on, phase: .began))
-    pane.picture.scrollWheel(with: try wheel(at: beside, phase: .ended))
-    #expect(scrolls(since: from) == 2)
+    try withControl { pane, _ in
+      pane.show(scale: .actual)
+      pane.beginPinch(at: CGPoint(x: pane.zoomRoom.width / 2, y: pane.zoomRoom.height / 2), time: 0)
+      pane.movePinch(-0.9, time: 0.01)
+      try #require(pane.shownSize.width < pane.zoomRoom.width - 8)
+      let beside = inWindow(CGPoint(x: 3, y: pane.zoomRoom.height / 2), in: pane)
+      let on = inWindow(CGPoint(x: pane.zoomRoom.width / 2, y: pane.zoomRoom.height / 2), in: pane)
+      let from = sent.all.count
+      pane.picture.scrollWheel(with: try wheel(at: beside))
+      #expect(scrolls(since: from) == 0)
+      pane.picture.scrollWheel(with: try wheel(at: on, phase: .began))
+      pane.picture.scrollWheel(with: try wheel(at: beside, phase: .ended))
+      #expect(scrolls(since: from) == 2)
+    }
   }
 
   @Test("a press dragged out of the picture a pinch shows twice as large leaves it as far as it does at rest")
   func dragOutAsItShows() throws {
-    let window = KeyWindow()
-    let pane = pane(in: window)
-    defer { pane.end() }
-    pane.apply(PreviewStates.controlling)
-    try #require(pane.picture.isTakingInput)
-    let middle = CGPoint(x: pane.zoomRoom.width / 2, y: pane.zoomRoom.height / 2)
-    pane.beginPinch(at: middle, time: 0)
-    pane.movePinch(1, time: 0.01)
-    try #require(pane.picture.shown.a > 1.6)
-    pane.picture.mouseDown(with: try mouse(.leftMouseDown, at: inWindow(middle, in: pane), in: window))
-    let from = sent.all.count
-    let out = inWindow(CGPoint(x: pane.zoomRoom.width + 12, y: middle.y), in: pane)
-    pane.picture.mouseDragged(with: try mouse(.leftMouseDragged, at: out, in: window))
-    let told = sent.all
-      .dropFirst(from)
-      .contains { if case .draggedOut = $0 { true } else { false } }
-    #expect(told)
+    try withControl { pane, window in
+      let middle = CGPoint(x: pane.zoomRoom.width / 2, y: pane.zoomRoom.height / 2)
+      pane.beginPinch(at: middle, time: 0)
+      pane.movePinch(1, time: 0.01)
+      try #require(pane.picture.shown.a > 1.6)
+      pane.picture.mouseDown(with: try .mouse(.leftMouseDown, at: inWindow(middle, in: pane), in: window))
+      let from = sent.all.count
+      let out = inWindow(CGPoint(x: pane.zoomRoom.width + 12, y: middle.y), in: pane)
+      pane.picture.mouseDragged(with: try .mouse(.leftMouseDragged, at: out, in: window))
+      let told = sent.all
+        .dropFirst(from)
+        .contains { if case .draggedOut = $0 { true } else { false } }
+      #expect(told)
+    }
   }
 }

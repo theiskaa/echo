@@ -5,7 +5,8 @@ import Observation
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
 /// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, the zoom each Mac's displays were left
-/// at, and where files sent to a Mac go there. Each front end gives its own first values.
+/// at, where files sent to a Mac go there, and where the person is in the introduction. Each front end gives its own
+/// first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -18,6 +19,7 @@ package final class SharedPreferences {
     static let controlShortcut = "controlShortcut"
     static let zooms = "zooms"
     static let sentFiles = "sentFiles"
+    static let introduction = "introduction"
   }
 
   @ObservationIgnored private let store: PreferenceStore
@@ -70,6 +72,16 @@ package final class SharedPreferences {
     didSet { store.set(sentFiles.rawValue, forKey: Key.sentFiles) }
   }
 
+  /// Where the person is in the introduction. Its word is kept as it changes; while it has none, as before the paired
+  /// list is read or when a launch can't know, the word kept before stays.
+  package var introduction: IntroductionProgress {
+    didSet {
+      if let word = introduction.kept, word != oldValue.kept {
+        store.set(word, forKey: Key.introduction)
+      }
+    }
+  }
+
   /// Reads the choices, each as `defaults` says until the person makes it. Reading writes nothing.
   ///
   /// - Parameters:
@@ -101,6 +113,11 @@ package final class SharedPreferences {
         return refusal == nil ? shortcut : nil
       }
       ?? defaults.controlShortcut
+    introduction = IntroductionProgress(
+      kept: store.string(forKey: Key.introduction),
+      steps: defaults.introductionSteps,
+      used: defaults.usedBefore
+    )
   }
 
   /// A Mac was opened now: when, and that it speaks the version of the wire this build does, as it let this one in.
@@ -111,6 +128,37 @@ package final class SharedPreferences {
   package func opened(_ id: String, at moment: Date) {
     lastOpened[id] = moment
     wireVersions[id] = Int(WireVersion.current)
+  }
+
+  /// The zoom a display of the Mac `visit` shows was left at, by its number there; nil for Fit, or with no Mac on show.
+  package func keptZoom(_ display: UInt32, in visit: Visit?) -> KeptZoom? {
+    visit?.shown.flatMap { zooms[$0.choiceID]?[String(display)] }
+  }
+
+  /// Keeps the zoom a display of the Mac `visit` shows was left at, nil for Fit; with no Mac on show, nothing.
+  package func keep(_ zoom: KeptZoom?, for display: UInt32, in visit: Visit?) {
+    if let mac = visit?.shown?.choiceID {
+      zooms[mac, default: [:]][String(display)] = zoom
+    }
+  }
+
+  /// Reads the lists again, as another copy of Echo may have changed them since this one read them: a change to a list
+  /// writes the whole of it, so one made over the older reading would drop what that copy kept. A list that can't be
+  /// read now stays as it is here, and isn't written.
+  package func readListsAgain() {
+    let opened = store.keptMoments(forKey: Key.lastOpened)
+    if !opened.isEmpty {
+      lastOpened = opened
+    }
+    if let kept = store.kept([String: Int].self, forKey: Key.wireVersions) {
+      wireVersions = kept
+    }
+    if let kept = store.kept(MacLooks.self, forKey: Key.macLooks) {
+      macLooks = kept
+    }
+    if let kept = store.kept([String: [String: KeptZoom]].self, forKey: Key.zooms) {
+      zooms = kept
+    }
   }
 
   /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:

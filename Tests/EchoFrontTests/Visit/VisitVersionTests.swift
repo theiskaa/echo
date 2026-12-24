@@ -23,11 +23,9 @@ struct VisitVersionTests {
   func olderMac(here: Here) async throws {
     let (link, send, received, close) = Link.facingVersionFour(local: homeKey, peer: studioKey)
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     front.facts.here = here
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     #expect(try VersionFour.read(try await received()) == .otherVersion(WireVersion.current))
     try send(VersionFour.welcome(name: "Studio", paired: true))
     await eventually { visit.shown?.chrome.status == ViewerWords.otherVersionState }
@@ -39,13 +37,11 @@ struct VisitVersionTests {
     arguments: [(Here.mac, ViewerKind.mac), (.iPad, .iPad), (.iPhone, .iPhone)]
   )
   func helloSaysDevice(here: Here, device: ViewerKind) async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let front = try await RecordedFront.paired(over: link)
     front.facts.here = here
-    let visit = Visit(front: front.front, clock: clock)
-    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let visit = front.openStudio(on: clock)
     guard case .hello(let hello) = try await mac.control.receive() else {
       Issue.record("no hello")
       return

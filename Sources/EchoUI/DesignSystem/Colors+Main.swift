@@ -19,6 +19,22 @@ extension Colors {
     /// A group of rows or a card on ``listGround``: on the Mac, the card.
     static let listCard = card
   #endif
+  /// The ground of the list of Macs beside a visit on iOS: what the system's glass draws over ``page``, plain, so the
+  /// picture under the list never tints the Macs' names.
+  static let sidebar = adaptive(light: PlatformColor(hex: 0xE3E6ED), dark: PlatformColor(hex: 0x22262C))
+  /// A card on a visit's page on iOS, such as the steps to do on the Mac, and on the home's list beside a page: white
+  /// on a light grey and a lift above a dark one, where a list's card is the ground's own colour.
+  static let visitCard = adaptive(light: .white, dark: .white.withAlphaComponent(0.1))
+  /// The field a locked Mac's password is typed in: a soft grey on the Mac's white card and a faint lift on its dark
+  /// one, and on iOS a card on the visit's page.
+  static let unlockField = Platform.pick(
+    mac: adaptive(light: PlatformColor(hex: 0xF5F5F7), dark: .white.withAlphaComponent(0.06)),
+    mobile: visitCard
+  )
+  /// The arrow inside it while nothing is typed, which sends nothing yet.
+  static let unlockArrowIdle = adaptive(light: .black.withAlphaComponent(0.06), dark: .white.withAlphaComponent(0.08))
+  /// The field's edge.
+  static let unlockFieldEdge = Platform.pick(mac: controlStroke, mobile: groupStroke)
   /// Under a pairing code in a message: a soft fill on the Mac's card, and on iOS the card's own face, a tile on the
   /// page's ground.
   static let codeBox = Platform.pick(mac: fillSoft, mobile: card)
@@ -62,9 +78,6 @@ extension Colors {
   static let cardShadow = Color.black.opacity(0.13)
   /// Over the card's stage while the switch prompt asks.
   static let scrim = Color.black.opacity(0.3)
-  /// The note under the button on a Mac's page: quiet on the Mac, and on iOS as strong as the line under the name, so
-  /// where the button is off, the note that says how to turn it on reads on the page's grey ground.
-  static let pageNote = Platform.pick(mac: HierarchicalShapeStyle.tertiary, mobile: .secondary)
   /// A device drawn large on a Mac's page.
   static let device = Color(hex: 0x8E8E93)
   /// The dashed ring round "Pair…"'s glyph.

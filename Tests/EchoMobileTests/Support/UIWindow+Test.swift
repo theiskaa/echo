@@ -2,6 +2,8 @@
   import Testing
   import UIKit
 
+  @testable import EchoMobile
+
   extension UIWindow {
     // A workaround: a test's process has no app, so no scene is connected and none can be asked for. The one way to a
     // scene here is a window made without one, which UIKit puts in a scene of the screen's own; that way is deprecated
@@ -22,11 +24,33 @@
     /// - Returns: What `body` returns.
     /// - Throws: What `body` throws, or an issue when there is no scene to make the window in.
     static func test<Result>(_ body: (UIWindow) throws -> Result) throws -> Result {
+      try body(try alone())
+    }
+
+    /// The window ``test(_:)`` gives its body, for an async test that waits with it and lets go of it on the main
+    /// actor.
+    ///
+    /// - Returns: The window.
+    /// - Throws: An issue when there is no scene to make it in.
+    static func alone() throws -> UIWindow {
       let scene = try #require(anchor?.windowScene)
       scene.title = nil
       let window = UIWindow(windowScene: scene)
       window.frame = scene.screen.bounds
-      return try body(window)
+      return window
+    }
+
+    func withStage<Result>(
+      _ pane: StagePane,
+      size: CGSize,
+      _ body: (StageView) throws -> Result
+    ) rethrows -> Result {
+      let stage = StageView(pane: pane)
+      stage.frame = CGRect(origin: .zero, size: size)
+      addSubview(stage)
+      isHidden = false
+      defer { isHidden = true }
+      return try body(stage)
     }
   }
 #endif

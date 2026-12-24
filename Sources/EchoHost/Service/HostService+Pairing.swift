@@ -9,13 +9,28 @@ extension HostService {
   ///   - id: The id of the request the person answered: the digits of the code they compared, or a scan's number.
   ///   - control: Whether it may control this Mac too, or only watch.
   ///   - remember: Whether it connects without asking from now on.
-  public func decide(_ allowed: Bool, id: String, control: Bool, remember: Bool) {
+  ///   - hear: Whether it may hear this Mac: kept only for one remembered; one left off is asked once it wants to hear.
+  ///   - unlock: Whether it may unlock this Mac from its lock screen: kept only for one remembered that may control.
+  public func decide(
+    _ allowed: Bool,
+    id: String,
+    control: Bool,
+    remember: Bool,
+    hear: Bool = false,
+    unlock: Bool = false
+  ) {
     guard let waiting, waiting.request.id == id else {
       return
     }
     // Once this Mac keeps too much no Mac is let in, whatever the answer.
     let allowed = allowed && !full.hasEnded
-    let choice = Choice(control: control, remember: remember, revocations: waiting.revocations)
+    let choice = Choice(
+      control: control,
+      remember: remember,
+      hear: hear,
+      unlock: unlock,
+      revocations: waiting.revocations
+    )
     pending[waiting.number] = Pending(choice: choice)
     answer(allowed)
   }
@@ -101,7 +116,7 @@ extension HostService {
     guard let choice = pending[number]?.choice, choice.remember else {
       return
     }
-    let mac = PairedMac(
+    var mac = PairedMac(
       name: viewer.name,
       address: nil,
       key: key,
@@ -109,6 +124,9 @@ extension HostService {
       mayControl: choice.control,
       device: viewer.device
     )
+    // Sound left off stays unanswered rather than no, so the device is still asked the first time it wants to hear.
+    mac.mayHear = choice.hear ? true : nil
+    mac.mayUnlock = choice.unlock && choice.control
     let saved: Bool
     do {
       saved = try await store.remember(mac) { [revocations, full] in

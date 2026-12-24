@@ -29,85 +29,73 @@ final class InputPosterScrollTests {
     .enabled(if: hasDisplay)
   )
   func displaySwitch() async throws {
-    let poster = try scrolling()
-    async let working: Void = poster.work()
-    await settle(poster)
-    poster.show(Self.other)
-    poster.post(.scroll(Self.scroll(.ended)))
-    poster.show(Self.display)
-    poster.post(.scroll(Self.scroll(.began)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(scrolling()) { poster in
+      await settle(poster)
+      poster.show(Self.other)
+      poster.post(.scroll(Self.scroll(.ended)))
+      poster.show(Self.display)
+      poster.post(.scroll(Self.scroll(.began)))
+      await settle(poster)
+    }
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
   }
 
   @Test("a scroll cut by a let go is ended once, its own end coming after it going nowhere", .enabled(if: hasDisplay))
   func letGo() async throws {
-    let poster = try scrolling()
-    async let working: Void = poster.work()
-    await settle(poster)
-    poster.post(.letGo(LetGo()))
-    poster.post(.scroll(Self.scroll(.ended)))
-    poster.post(.scroll(Self.coast(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(scrolling()) { poster in
+      await settle(poster)
+      poster.post(.letGo(LetGo()))
+      poster.post(.scroll(Self.scroll(.ended)))
+      poster.post(.scroll(Self.coast(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
   }
 
   @Test("a scroll cut by the screen locking is ended once", .enabled(if: hasDisplay))
   func lock() async throws {
-    let poster = try scrolling()
-    async let working: Void = poster.work()
-    await settle(poster)
-    poster.lock(true)
-    poster.lock(false)
-    poster.post(.scroll(Self.scroll(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(scrolling()) { poster in
+      await settle(poster)
+      poster.lock(true)
+      poster.lock(false)
+      poster.post(.scroll(Self.scroll(.ended)))
+      await settle(poster)
+    }
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
   }
 
   @Test("a scroll cut by the link's loss or the visit's end is ended once", .enabled(if: hasDisplay))
   func end() async throws {
-    let poster = try scrolling()
-    async let working: Void = poster.work()
-    await settle(poster)
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(scrolling()) { poster in
+      await settle(poster)
+      await settle(poster)
+    }
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
   }
 
   @Test("a scroll ended by the viewer closes there, and nothing is closed again after", .enabled(if: hasDisplay))
   func endedOnce() async throws {
-    let poster = try scrolling()
-    async let working: Void = poster.work()
-    await settle(poster)
-    poster.post(.scroll(Self.scroll(.ended)))
-    poster.post(.scroll(Self.coast(.ended)))
-    await settle(poster)
-    poster.post(.letGo(LetGo()))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(scrolling()) { poster in
+      await settle(poster)
+      poster.post(.scroll(Self.scroll(.ended)))
+      poster.post(.scroll(Self.coast(.ended)))
+      await settle(poster)
+      poster.post(.letGo(LetGo()))
+      await settle(poster)
+    }
     #expect(events.all == ["began", "momentum began", "ended", "momentum ended"])
   }
 
   @Test("a step or an end whose beginning was never posted goes nowhere", .enabled(if: hasDisplay))
   func orphans() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display)
-    poster.post(.pointer(try #require(Pointer(x: 100, y: 100, buttons: []))))
-    poster.post(.scroll(Self.scroll(.changed)))
-    poster.post(.scroll(Self.scroll(.ended)))
-    poster.post(.scroll(Self.coast(.ended)))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display)
+      poster.post(.pointer(try #require(Pointer(x: 100, y: 100, buttons: []))))
+      poster.post(.scroll(Self.scroll(.changed)))
+      poster.post(.scroll(Self.scroll(.ended)))
+      poster.post(.scroll(Self.coast(.ended)))
+      await settle(poster)
+    }
     #expect(events.all.isEmpty)
   }
 
@@ -116,17 +104,15 @@ final class InputPosterScrollTests {
     .enabled(if: hasDisplay)
   )
   func displayGoneReleases() async throws {
-    let poster = try makePoster()
-    async let working: Void = poster.work()
-    poster.show(Self.display)
-    poster.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 100, y: 100))))
-    await settle(poster)
-    poster.show(Self.other)
-    poster.post(.pointer(try #require(Pointer(x: 900, y: 900, buttons: [.left]))))
-    poster.post(.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 900, y: 900))))
-    await settle(poster)
-    poster.finish()
-    await working
+    try await InputPoster.exercise(makePoster()) { poster in
+      poster.show(Self.display)
+      poster.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 100, y: 100))))
+      await settle(poster)
+      poster.show(Self.other)
+      poster.post(.pointer(try #require(Pointer(x: 900, y: 900, buttons: [.left]))))
+      poster.post(.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 900, y: 900))))
+      await settle(poster)
+    }
     let presses = events.all
     #expect(presses.count == 2)
     #expect(presses.first?.dropFirst("down".count) == presses.last?.dropFirst("up".count))

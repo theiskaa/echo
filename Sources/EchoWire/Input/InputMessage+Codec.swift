@@ -24,6 +24,7 @@ extension InputMessage: LaneMessage {
     case PastedText.kind: .paste(try Framing.decode(PastedText.self, from: body))
     case TypedText.kind: .text(try Framing.decode(TypedText.self, from: body))
     case SystemActionRequest.kind: .systemAction(try Framing.decode(SystemActionRequest.self, from: body))
+    case UnlockText.kind: .unlock(try Framing.decode(UnlockText.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -42,6 +43,7 @@ extension InputMessage: LaneMessage {
     case .paste(let message): Framing.encode(message)
     case .text(let message): Framing.encode(message)
     case .systemAction(let message): Framing.encode(message)
+    case .unlock(let message): Framing.encode(message)
     }
   }
 }

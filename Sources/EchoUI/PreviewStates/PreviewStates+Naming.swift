@@ -14,11 +14,7 @@
     static let editorOwnName = editor(.thisMac, name: "", own: "MacBook Pro", icon: .laptop, note: thisMacNote)
 
     /// This Mac renamed in place, its field emptied to its own name.
-    static var editorThisMacInPlace: MacEditorState {
-      var editor = editorOwnName
-      editor.place = .inPlace
-      return editor
-    }
+    static let editorThisMacInPlace = variant(editorOwnName) { $0.place = .inPlace }
 
     private static let otherNote = "Only this Mac uses this name."
     private static let thisMacNote = "Other Macs see this name."
@@ -35,6 +31,7 @@
       MacEditorState(
         target: target,
         place: place,
+        title: "Rename",
         name: name,
         placeholder: own,
         nameLabel: "Name",

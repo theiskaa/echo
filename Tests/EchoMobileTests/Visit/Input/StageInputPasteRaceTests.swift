@@ -52,6 +52,15 @@ final class StageInputPasteRaceTests {
   private let dropped = Told<Void>()
   // Each transfer's copy, whose `done` the test calls as the transfer is over.
   private var transfers: [PasteCopy] = []
+  // A keyboard's left ⌘, by its HID usage, and the bit UIKit gives a press made with ⌘ held.
+  private let leftCommand = 0xE3
+  private let commandFlag = 1 << 20
+  // Studio's picture paused while it was controlled, as a link going quiet leaves it: control comes back with it.
+  private let paused = ViewerChromeState.studio(.controlling) { watching in
+    var silent = watching
+    silent.silent = true
+    return .connected(silent)
+  }
 
   isolated deinit {
     try? FileManager.default.removeItem(at: copies)
@@ -60,19 +69,13 @@ final class StageInputPasteRaceTests {
   // Input controlling Studio over the board, and the visit's input under it.
   private func controlling() -> (StageInput, VisitInput) {
     let board = board
-    let pasteboard = Pasteboard(
-      changeCount: { board.count },
-      isPrivate: { false },
-      hasText: { false },
-      items: { board.types.count },
-      text: { nil },
-      put: { _ in },
-      hasPicture: { board.picture != nil },
-      putPicture: { _ in false },
-      types: { board.types },
-      picture: { board.picture },
-      handed: { board.handed }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { board.count }
+    pasteboard.items = { board.types.count }
+    pasteboard.hasPicture = { board.picture != nil }
+    pasteboard.types = { board.types }
+    pasteboard.picture = { board.picture }
+    pasteboard.handed = { board.handed }
     let clock = clock
     let clipboard = MobileClipboard(pasteboard, copies: copies) { try await clock.sleep(for: $0) }
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
@@ -141,11 +144,6 @@ final class StageInputPasteRaceTests {
     let (input, _) = controlling()
     input.paste()
     await pasted.until { [pasted] in pasted.all.count == 1 }
-    let paused = ViewerChromeState.studio(.controlling) { watching in
-      var silent = watching
-      silent.silent = true
-      return .connected(silent)
-    }
     #expect(paused.controlReturns)
     input.draw(paused)
     #expect(!input.controlling)
@@ -154,6 +152,88 @@ final class StageInputPasteRaceTests {
     input.draw(.studio(.watching))
     #expect(dropped.all.count == 1)
     #expect(sent.all.contains(.letGo(LetGo())))
+  }
+
+  @Test(
+    "text typed after the Mac let go of ⌘ while the device stopped holding it does not put ⌘ back down",
+    arguments: [true, false]
+  )
+  func typedAfterMacLetGo(pictureOnItsWay: Bool) async throws {
+    let (input, _) = controlling()
+    _ = input.began(.test(leftCommand, commandFlag))
+    if pictureOnItsWay {
+      input.paste()
+      await pasted.until { [pasted] in pasted.all.count == 1 }
+    }
+    input.draw(paused)
+    // A ⌘ still held as control comes back goes down again, rightly.
+    _ = input.ended(.test(leftCommand))
+    input.draw(.studio(.controlling))
+    let before = sent.all.count
+    input.type("hello there")
+    let typed = Array(sent.all.dropFirst(before))
+    let text = InputMessage.text(try #require(TypedText("hello there")))
+    #expect(typed == [text])
+  }
+
+  @Test(
+    "Quit App with ⌘ held types Q with ⌘ after a bare Esc sent before a ⌘V of a picture, or behind one still read",
+    arguments: [true, false]
+  )
+  func quitAfterPicture(escapesFirst: Bool) async throws {
+    let (input, _) = controlling()
+    let escape = {
+      _ = input.began(.test(0x37, 0, MobileKeyCharacters.escape))
+      _ = input.ended(.test(0x37, 0, MobileKeyCharacters.escape))
+    }
+    _ = input.began(.test(leftCommand, commandFlag))
+    if escapesFirst {
+      escape()
+    }
+    _ = input.began(.test(0x19, commandFlag, "v"))
+    input.paste()
+    if escapesFirst {
+      await pasted.until { [pasted] in pasted.all.count == 1 }
+    }
+    _ = input.ended(.test(0x19, commandFlag, "v"))
+    if !escapesFirst {
+      escape()
+    }
+    input.run(.quitApp)
+    let q = InputMessage.text(try #require(TypedText("q")))
+    await sent.until { [sent] in sent.all.contains(q) }
+    #expect(
+      try Array(sent.all.suffix(3)) == [
+        .key(KeyCode.leftCommand, false), .key(KeyCode.leftCommand, true, .command), q,
+      ]
+    )
+  }
+
+  @Test("Copy with ⌘ still held here after the Mac let go of it puts ⌘ down there again first")
+  func copyAfterMacLetGo() throws {
+    let (input, visit) = controlling()
+    _ = input.began(.test(leftCommand, commandFlag))
+    visit.bring()
+    input.run(.copy)
+    let c = InputMessage.text(try #require(TypedText("c")))
+    #expect(try Array(sent.all.suffix(2)) == [.key(KeyCode.leftCommand, true, .command), c])
+  }
+
+  @Test(
+    "Copy chosen while a picture's ⌘V is still read presses ⌘ once, and not again with ⌘ held",
+    arguments: [false, true]
+  )
+  func copyWhilePictureRead(holds: Bool) async throws {
+    let (input, _) = controlling()
+    if holds {
+      _ = input.began(.test(leftCommand, commandFlag))
+    }
+    input.pasteFromRow()
+    input.run(.copy)
+    let c = InputMessage.text(try #require(TypedText("c")))
+    await sent.until { [sent] in sent.all.contains(c) }
+    let up = try InputMessage.key(KeyCode.leftCommand, false)
+    #expect(try sent.all == [.key(KeyCode.leftCommand, true, .command), c] + (holds ? [] : [up]))
   }
 
   @Test("a let go while an app hands a file over drops that paste; the next ⌘V reads it afresh and sends it alone")

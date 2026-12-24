@@ -29,9 +29,16 @@ struct InputState: Equatable {
       }
       return false
     // A system action's shortcut goes down and up as one unit with its own modifiers, so nothing of it is held.
-    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction:
+    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction, .unlock:
       return false
     }
+  }
+
+  /// Notes modifiers held with none of their keys pressed here, so letting go releases nothing for them.
+  ///
+  /// - Parameter modifiers: The modifiers.
+  mutating func hold(_ modifiers: Modifiers) {
+    self.modifiers = modifiers
   }
 
   /// What of `buttons` a pointer move carries: only those whose press was posted here.

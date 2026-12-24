@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The card that rises from the foot of the scan sheet after a read: the Mac just scanned and this device with dots
 /// between them, where the visit stands, what the Mac asks once it has the code, that Echo waits for it, and Cancel,
-/// which withdraws the request.
+/// which withdraws the request, as Esc on a keyboard does.
 struct ScanWaitCard: View {
   let wait: ScanWaitState
   let cancel: () -> Void
@@ -40,6 +40,7 @@ struct ScanWaitCard: View {
       .accessibilityElement(children: .combine)
       Button(wait.cancel, action: cancel)
         .buttonStyle(.capsule(.secondary, .large, fills: true))
+        .keyboardShortcut(.cancelAction)
     }
     .multilineTextAlignment(.center)
     .padding(Spacing.xl)

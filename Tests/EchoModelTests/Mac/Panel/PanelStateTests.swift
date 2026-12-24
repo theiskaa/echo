@@ -7,7 +7,7 @@ struct PanelStateTests {
   private func panel(pairs: Bool) -> PanelState {
     PanelState(
       shareTitle: "Share this Mac",
-      shareDetail: "On. Macs you approved can open it.",
+      shareDetail: "On. Approved devices can open it.",
       isSharing: true,
       callout: nil,
       problemLine: nil,
@@ -18,7 +18,8 @@ struct PanelStateTests {
       lookingTitle: "Looking for your Macs…",
       emptyTitle: "No other Macs yet",
       emptyDetail: "",
-      openSetup: "Open Setup",
+      addMac: "Pair…",
+      openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",
       settingsKey: ",",
@@ -30,15 +31,17 @@ struct PanelStateTests {
     )
   }
 
-  @Test("the panel's last rows are Pair where it shows, Settings, the update command and Quit, each sending its own")
+  @Test("the panel's last rows are Open Echo, Pair where it shows, Settings, the update command and Quit")
   func menu() {
     let pairs = panel(pairs: true)
-    #expect(pairs.menu.map(\.row) == [.pairCode, .settings, .checkUpdates, .quit])
-    #expect(pairs.menu.map(\.event) == [.pairCode, .settings, .checkUpdates, .quit])
-    #expect(pairs.menu.map(\.title) == [pairs.pairCode, pairs.settings, pairs.checkUpdates, pairs.quit])
-    #expect(pairs.menu.map(\.shortcut) == [nil, pairs.settingsKey, nil, pairs.quitKey])
-    #expect(pairs.menu.map(\.keys) == ["", pairs.settingsKeys, "", pairs.quitKeys])
+    #expect(pairs.menu.map(\.row) == [.openEcho, .pairCode, .settings, .checkUpdates, .quit])
+    #expect(pairs.menu.map(\.event) == [.openEcho, .pairCode, .settings, .checkUpdates, .quit])
+    #expect(
+      pairs.menu.map(\.title) == [pairs.openEcho, pairs.pairCode, pairs.settings, pairs.checkUpdates, pairs.quit]
+    )
+    #expect(pairs.menu.map(\.shortcut) == [nil, nil, pairs.settingsKey, nil, pairs.quitKey])
+    #expect(pairs.menu.map(\.keys) == ["", "", pairs.settingsKeys, "", pairs.quitKeys])
     let unpaired = panel(pairs: false)
-    #expect(unpaired.menu.map(\.row) == [.settings, .checkUpdates, .quit])
+    #expect(unpaired.menu.map(\.row) == [.openEcho, .settings, .checkUpdates, .quit])
   }
 }

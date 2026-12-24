@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A problem under the panel's switch: a warning, a short title, one line, and its buttons.
+/// A problem under this Mac's switch, in the panel and the sidebar, on a wash of orange: a warning, a short title, one
+/// line, and its buttons, if any.
 struct PanelCalloutView: View {
   let callout: PanelCallout
   let send: (PanelEvent) -> Void
@@ -9,7 +10,7 @@ struct PanelCalloutView: View {
     HStack(alignment: .top, spacing: PanelLayout.rowGap) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: PanelLayout.calloutSymbol))
-        .symbolRenderingMode(.multicolor)
+        .foregroundStyle(Colors.waiting)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: Spacing.xxs) {
         Text(callout.title)
@@ -20,22 +21,20 @@ struct PanelCalloutView: View {
           .lineSpacing(Typography.captionLeading)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: Spacing.xs + Spacing.xxs) {
-          ForEach(callout.actions, id: \.title) { action in
-            Button(action.title) { send(action.event) }
-              .buttonStyle(.capsule(action.isPrimary ? .primary : .plain, .small))
+        if !callout.actions.isEmpty {
+          HStack(spacing: Spacing.xs + Spacing.xxs) {
+            ForEach(callout.actions, id: \.title) { action in
+              Button(action.title) { send(action.event) }
+                .buttonStyle(.capsule)
+            }
           }
+          .padding(.top, Spacing.s)
         }
-        .padding(.top, Spacing.s)
       }
       Spacer(minLength: 0)
     }
     .padding(PanelLayout.rowPadding)
-    .background(Colors.fillSoft, in: RoundedRectangle(cornerRadius: Radius.row))
-    .overlay {
-      RoundedRectangle(cornerRadius: Radius.row)
-        .strokeBorder(Colors.controlStroke, lineWidth: ControlLayout.hairline)
-    }
+    .background(Colors.waitingSoft, in: RoundedRectangle(cornerRadius: Radius.row))
     .accessibilityElement(children: .contain)
   }
 }
@@ -44,16 +43,14 @@ struct PanelCalloutView: View {
   #Preview("Sharing couldn't start") {
     if let callout = PreviewStates.panelCantListen.callout {
       PanelCalloutView(callout: callout) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
     }
   }
 
   #Preview("Pair your Macs again, dark") {
     if let callout = PreviewStates.panelPairAgain.callout {
       PanelCalloutView(callout: callout) { _ in }
-        .frame(width: PanelLayout.width)
-        .padding()
+        .samplePanelRow()
         .preferredColorScheme(.dark)
     }
   }

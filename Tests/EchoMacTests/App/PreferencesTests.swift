@@ -61,8 +61,9 @@ struct PreferencesTests {
     let defaults = PreferenceStore.inMemory()
     let mark = GuideMark(
       permission: .screenRecording,
-      origin: .setup,
+      origin: .introduction,
       dropped: true,
+      stale: true,
       at: Date(timeIntervalSinceReferenceDate: 1000)
     )
     let first = Preferences(defaults)
@@ -92,13 +93,26 @@ struct PreferencesTests {
     #expect(Preferences(defaults).looks == MacLooks())
   }
 
+  @Test("sharing reads as chosen only once the person said so, never by what an update wrote of it")
+  func sharingChosen() {
+    let defaults = PreferenceStore.inMemory()
+    defaults.set(true, forKey: "shareThisMac")
+    let updated = Preferences(defaults)
+    updated.readAgain()
+    #expect(updated.shareThisMac)
+    #expect(!updated.sharingChosen)
+    EchoController.keyless(updated)
+      .send(.share(false))
+    #expect(Preferences(defaults).sharingChosen)
+  }
+
   @Test("choices the user defaults can't give back, as when macOS turns Echo away at launch, are read from their file")
   func unreadableDefaults() throws {
     let defaults = PreferenceStore.inMemory()
     let saved = try Self.saved(["shareThisMac": true, "setupDone": true])
     let preferences = Preferences(defaults, saved: saved)
     #expect(preferences.shareThisMac)
-    #expect(preferences.setupDone)
+    #expect(preferences.shared.introduction.standing == .done)
     #expect(!preferences.choicesUnread)
   }
 
@@ -109,7 +123,7 @@ struct PreferencesTests {
     let saved = try Self.saved(["shareThisMac": true, "setupDone": true])
     let preferences = Preferences(defaults, saved: saved)
     #expect(!preferences.shareThisMac)
-    #expect(!preferences.setupDone)
+    #expect(preferences.shared.introduction.standing == .reading)
   }
 
   @Test("a file that can't be read, while the user defaults give back nothing, is said, and no file is a first launch")

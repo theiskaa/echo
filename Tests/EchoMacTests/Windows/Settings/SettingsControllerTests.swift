@@ -1,12 +1,13 @@
+import AppKit
 import EchoFront
 import EchoFrontTestSupport
-import EchoUI
 import Testing
 
 @testable import EchoMac
+@testable import EchoUI
 
 /// Where each thing the person does in Settings goes: the window's own state, the sheet that pairs an iPhone or iPad,
-/// or the app's choices, as Setup and the banner hand them on.
+/// or the app's choices, as the introduction and the banner hand them on.
 @MainActor
 struct SettingsControllerTests {
   private let preferences = Preferences(PreferenceStore.inMemory())
@@ -40,6 +41,15 @@ struct SettingsControllerTests {
     #expect(preferences.looks.thisDevice.name == "Desk")
   }
 
+  @Test("Next Section in the title band answers the mouse, over the page that scrolls under it")
+  func nextSectionAnswersMouse() throws {
+    settings.send(.choose(.picture))
+    let window = try #require(NSApplication.shared.windows.first { $0.delegate === settings })
+    let buttons = MainLayout.sidebarRoom(.shown) + MainLayout.headerInset + Spacing.xxs
+    try window.click(at: CGPoint(x: buttons + MainLayout.toggleSide * 1.5, y: WindowChrome.centreLine))
+    #expect(settings.session.section == .keyboard)
+  }
+
   @Test("turning to another section keeps this Mac's name as it shows and lets a shortcut being recorded go")
   func turnEnds() {
     settings.send(.recordShortcut)
@@ -57,15 +67,15 @@ struct SettingsControllerTests {
     let session = settings.session
     settings.send(.showPairCode)
     #expect(settings.pairCode?.session?.isShown == true)
-    settings.send(.allowScan)
-    settings.send(.denyScan)
+    settings.send(.answerScan(.allow))
+    settings.send(.answerScan(.deny))
     #expect(settings.pairCode?.session?.isShown == true)
     settings.send(.closePairCode)
     #expect(settings.pairCode?.session?.isShown != true)
     #expect(settings.session == session)
   }
 
-  @Test("the app's choices go to the handler, as from Setup and the banner, and leave Settings' own state as it was")
+  @Test("the app's choices go to the handler, as from the introduction, and leave Settings' own state as it was")
   func appEvents() {
     let session = settings.session
     let newMacsControl = preferences.newMacsControl

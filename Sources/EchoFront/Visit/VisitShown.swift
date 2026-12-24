@@ -20,8 +20,10 @@ package struct VisitShown: Equatable {
   package let letIn: Bool
   /// Whether the visit ended, and shows how.
   package let ended: Bool
-  /// Whether it ended with nothing answering, never let in.
+  /// Whether it ended with nothing answering as it was opened, or opened again after it ended.
   package let unanswered: Bool
+  /// Whether it is pairing: the code being compared, or the other Mac asking its person to allow this device.
+  package let pairing: Bool
   /// Whether its picture has the card.
   package let onStage: Bool
   /// Bumped by a click on the picture while watching.
@@ -48,6 +50,7 @@ package struct VisitShown: Equatable {
     letIn: Bool,
     ended: Bool,
     unanswered: Bool = false,
+    pairing: Bool = false,
     onStage: Bool,
     pulse: Int,
     switches: Int = 0,
@@ -64,6 +67,7 @@ package struct VisitShown: Equatable {
     self.letIn = letIn
     self.ended = ended
     self.unanswered = unanswered
+    self.pairing = pairing
     self.onStage = onStage
     self.pulse = pulse
     self.switches = switches

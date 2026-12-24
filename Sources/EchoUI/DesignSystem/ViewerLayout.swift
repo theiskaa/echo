@@ -8,9 +8,6 @@ public enum ViewerLayout {
   /// Whether the header's controls stand on glass, as they float on the Mac's card, or on the neutral fill, as on
   /// iOS's bar, whose ground is the page's own.
   static let controlsOnGlass = Platform.pick(mac: true, mobile: false)
-  /// Whether the header's controls end with a full-screen button: on the Mac, where the window's own is Echo's; on
-  /// iOS the system's controls take a window into full screen and out, and no app is told which it is in.
-  static let windowHasFullScreen = Platform.pick(mac: true, mobile: false)
   /// How far past a header control's segment or button it takes a touch: on iOS, as far as makes its capsule a
   /// finger's 44.
   static let controlTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: Spacing.xs + Spacing.xxs)
@@ -28,8 +25,8 @@ public enum ViewerLayout {
   public static let draggedIcon: CGFloat = 32
   /// A note's distance from the bottom while the corner card sits there.
   static let noteOverCard: CGFloat = 64
-  /// How a bar shows Watch and Control: two segments among the controls where the window is more than one column
-  /// wide; one column wide, where the controls fold into a menu, one round button beside it on a bar as wide as every
+  /// How a bar shows Watch and Control beside the menu the controls fold into: two segments before it where the
+  /// window is more than one column wide; one column wide, one round button beside it on a bar as wide as every
   /// phone upright or wider, and in the menu on a narrower one. With the Mac's name over where it stands,
   /// "Controlling" stays whole beside the button there.
   ///
@@ -47,6 +44,9 @@ public enum ViewerLayout {
   /// The width under which a bar more than one column wide has the middle width (``MobileBarLayout/middle``): an
   /// upright iPad, a window beside another app, or one beside the list of Macs.
   static let middleBar: CGFloat = 900
+  /// The least width of a bar that shows Watch and Control by their words: every iPad upright, from an iPad mini's
+  /// 744 pt; narrower, as beside another app, their symbols leave the Mac's name and state their room.
+  static let wordsBar: CGFloat = 744
   /// The least width of a bar one column wide that shows Watch and Control as one button: every phone upright.
   static let leastModesBar: CGFloat = 375
   /// A button in the group of a narrow bar's controls, Watch or Control and the View menu: a finger's 44 each, side by
@@ -55,12 +55,12 @@ public enum ViewerLayout {
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
   static let statsWidth: CGFloat = 196
-  /// How far down the stats card stands from the picture's top: clear under the speaker in the same corner, and on iOS
-  /// under the zoom map and the zoom hint's reach too (``ZoomHintLook/foot``), which stand below the speaker, so none
-  /// covers another.
+  /// How far down the stats card stands from the picture's top: on a Mac clear under the speaker in the same corner,
+  /// and on iOS under the zoom map, the zoom hint's reach (``ZoomHintLook/foot``) and the files card, which stands
+  /// above the stats where they fill the picture's foot, so none covers another.
   public static let statsTop: CGFloat = Platform.pick(
     mac: soundFoot + Spacing.xs,
-    mobile: soundFoot + ZoomHintLook.foot + Spacing.s
+    mobile: CornerCardLayout.inset + CornerCardLayout.stacked + CornerCardLayout.noteGap
   )
   /// How much lower the stats card stands on a Mac while the zoom map shows below the speaker, clear under it.
   public static let statsUnderMap = ZoomHintLook.foot
@@ -68,9 +68,18 @@ public enum ViewerLayout {
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64
-  /// The figure's room in a visit's note on iOS: the connecting mark's with its rings, in whose middle the Mac stands
-  /// once connecting gives way to a message, so the one takes the other's place.
+  /// The figure's room in a visit's note: the connecting mark's with its rings, in whose middle the Mac stands once
+  /// connecting gives way to a message, so the one takes the other's place.
   static let noteFigure = MainLayout.rings
+  /// What a note's room leaves at its foot before its words begin in the middle of the rest: a page's lift on iOS, and
+  /// nothing on the Mac's card.
+  static let noteLift = Platform.pick(mac: 0, mobile: MainLayout.pageLift)
+  /// The least left between a note's last line and the foot of the Mac's card, in a low window.
+  static let noteEdge = Spacing.l
+  /// The widest the buttons at a note's foot stand: any phone upright, across; held sideways, a button's own size.
+  static let noteFootWidth: CGFloat = 440
+  /// How long new buttons at the foot take no tap: a double tap's time, so its second one never answers them.
+  static let footSettles = Duration.milliseconds(400)
   /// The badge on the Mac's corner, and its symbol.
   static let messageBadge: CGFloat = 26
   static let messageBadgeIcon: CGFloat = 15
@@ -78,24 +87,54 @@ public enum ViewerLayout {
   static let badgeRing: CGFloat = 3
   /// Where the badge sits: 6 pt past the Mac's right edge, 4 pt up from its bottom.
   static let badgeOffset = CGSize(width: 6, height: -4)
-  /// The gaps down a viewer state: the Mac to the title, the title to its line, the line to what follows it.
-  static let deviceGap: CGFloat = Platform.pick(mac: 14, mobile: 18)
+  /// The gaps down a viewer state: the title to its line, the line to what follows it.
   static let bodyGap: CGFloat = 6
   static let actionsGap: CGFloat = Platform.pick(mac: 20, mobile: 22)
   static let actionGap = Platform.pick(mac: Spacing.s, mobile: 10)
   static let helpGap = Spacing.l
   static let waitingGap: CGFloat = Platform.pick(mac: 18, mobile: 20)
+  static let doneGap = Spacing.m
   static let codeGap = Platform.pick(mac: Spacing.l, mobile: 22)
-  /// Around the code and its label.
+  /// Between the question about a code, the code, what comes after it and its answers, in the Mac's window.
+  static let questionGap = Spacing.xl
+  /// Around the code.
   static let codeBoxPadding = Platform.pick(
-    mac: EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22),
-    mobile: EdgeInsets(top: 14, leading: 40, bottom: 16, trailing: 40)
+    mac: EdgeInsets(top: 14, leading: 22, bottom: 14, trailing: 22),
+    mobile: EdgeInsets(top: 15, leading: 40, bottom: 15, trailing: 40)
   )
+  /// Around the code on a page as wide as an iPad's.
+  static let pageCodePadding = EdgeInsets(top: 28, leading: 32, bottom: 28, trailing: 32)
   /// Whether the code stays on one line, shrinking where its room is narrow: on iOS, whose room can be as narrow as a
   /// phone's. The Mac's window is never too narrow for it.
   static let codeShrinks = Platform.pick(mac: false, mobile: true)
   /// The help line's width, narrower than the message's so it reads as a footnote.
   static let helpWidth: CGFloat = 320
+  /// The password field at a locked Mac, a capsule as the Mac's own lock screen draws it, with the arrow that sends it
+  /// inside: narrow in the Mac's window, as the lock screen's is, and as wide as the message on iOS, where a thumb
+  /// reaches for it.
+  static let unlockWidth: CGFloat = Platform.pick(mac: 264, mobile: messageWidth)
+  /// The field's height: a control's in the Mac's window, a finger's on iOS.
+  static let unlockHeight: CGFloat = Platform.pick(mac: 34, mobile: 52)
+  /// From the field's leading edge to what is typed, and from the arrow to its trailing edge.
+  static let unlockLead: CGFloat = Platform.pick(mac: 14, mobile: 20)
+  static let unlockTrail: CGFloat = Platform.pick(mac: 4, mobile: 7)
+  /// The round arrow inside the field, and its symbol.
+  static let unlockArrow: CGFloat = Platform.pick(mac: 26, mobile: 38)
+  static let unlockArrowGlyph = Font.system(size: Platform.pick(mac: 12, mobile: 16), weight: .bold)
+  /// The field's edge once a try left the Mac locked, in red: thicker than a hairline, so the red reads.
+  static let unlockMissEdge: CGFloat = 1.5
+  /// From the words over it to the field.
+  static let unlockTop = Platform.pick(mac: Spacing.l, mobile: Spacing.xxl)
+  /// From the field to the note under it that it is still locked, and to the footnote.
+  static let unlockNoteGap = Platform.pick(mac: Spacing.s, mobile: Spacing.m)
+  /// How far the box shakes each way when a try leaves the Mac locked, as a password box shakes at a wrong password.
+  static let unlockShake: CGFloat = 10
+  /// On a phone held sideways a note's words stand beside what it has under them, a locked Mac's field, a code with
+  /// its answers or the steps: this wide each, this far apart, or as far as a fold between them reaches, so nothing
+  /// stands on the hinge; and how far apart what stands in the second one is, one over the other.
+  static let besideColumn: CGFloat = 340
+  static let besideLeast = Spacing.xxl * 2
+  static let besideStack = Spacing.l
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
   static let icon: CGFloat = Platform.pick(mac: 14, mobile: 17)
@@ -112,17 +151,56 @@ public enum ViewerLayout {
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18
   static let statsPadding: CGFloat = 10
-  /// The speaker at the picture's top right: as large as the other round buttons over the picture, Show Map's.
+  /// The speaker at the top right of the picture on a Mac: as large as the other round buttons over the picture, Show
+  /// Map's.
   public static let soundButton = ZoomHintLook.button
-  /// How far its press reaches each way, however small it draws: a touch's least target on iOS, the button on the Mac.
-  static let soundReach = Platform.pick(mac: soundButton, mobile: ZoomHintLook.reach)
   /// Its inset from the picture's top and trailing edges.
   public static let soundInset = Spacing.s
   /// How far down the speaker reaches from the picture's top.
   public static let soundFoot = soundInset + soundButton
-  /// The largest text size the speaker's symbol takes, as the bar's take no larger: past it the symbol outgrows its
-  /// round chip, which keeps its size. A long press shows it large instead.
-  static let soundLargestText = DynamicTypeSize.xxxLarge
+  /// The gap between a Mac's name and the mark of its sound, in the bar on iOS.
+  static let soundMarkGap = Spacing.xs
+  /// How far a tap reaches past the mark each way: with the symbol, a touch's least target.
+  static let soundMarkReach: CGFloat = 14
   /// The speaker's symbol while the other Mac's sound can't be had.
   static let soundDimmed = 0.5
+
+  /// Whether a note's words stand beside what it has under them, a locked Mac's password field, a code with its
+  /// answers or the steps, rather than over it: on a phone held sideways, whose room is too low for one under the
+  /// other, or where a fold divides the room down its middle. A note with none of the three stands as ever, its words
+  /// in the middle.
+  ///
+  /// - Parameters:
+  ///   - note: The note.
+  ///   - compactHeight: Whether the room is short, as a phone's held sideways is.
+  ///   - divisions: The places the display reserves where it divides, with their margins.
+  /// - Returns: Whether they stand beside it.
+  static func noteBeside(_ note: ViewerMessage, compactHeight: Bool, divisions: [CGRect]) -> Bool {
+    let hasMore = note.unlock != nil || note.code != nil || !note.steps.isEmpty
+    return hasMore && (compactHeight || divisions.contains { $0.height > $0.width })
+  }
+
+  /// How far apart a note's words and what stands beside them are: as wide as a fold down the middle, so nothing
+  /// stands on the hinge, and never less than ``besideLeast``.
+  ///
+  /// - Parameter divisions: The places the display reserves where it divides, with their margins.
+  /// - Returns: The gap.
+  static func besideGap(clear divisions: [CGRect]) -> CGFloat {
+    let folds = divisions.filter { $0.height > $0.width }
+    let widest = folds.map(\.width)
+    return max(besideLeast, widest.max() ?? .zero)
+  }
+
+  /// The height a visit's note stands in: the room's, or only what is above a fold across it, so nothing stands on the
+  /// hinge of a device open upright.
+  ///
+  /// - Parameters:
+  ///   - height: The room's height.
+  ///   - divisions: The places the display reserves where it divides, with their margins, in the room's space.
+  /// - Returns: The height to stand in.
+  static func noteRoom(_ height: CGFloat, clear divisions: [CGRect]) -> CGFloat {
+    let across = divisions.filter { $0.width > $0.height && $0.minY > .zero && $0.minY < height }
+    let tops = across.map(\.minY)
+    return tops.min() ?? height
+  }
 }

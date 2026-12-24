@@ -33,9 +33,10 @@ package struct VisitFront: Sendable {
   package var surface: VisitSurface
   /// Brings the window forward, where a visit shows.
   package var present: @MainActor @Sendable () -> Void
-  /// Gets the newer Echo the other Mac asked for; nil where there is nowhere to get it from yet.
-  package var download: (@MainActor @Sendable () -> Void)?
-  /// Called after a visit moves on, so the paired Macs can be read again.
+  /// Gets the newer Echo the other Mac asked for.
+  package var download: @MainActor @Sendable () -> Void
+  /// Called after a visit moves on, so the paired Macs can be read again, and just before one is left while nobody
+  /// answers in it.
   package var changed: @MainActor @Sendable () -> Void
   /// Given how long a visit took to its first picture, once it drew; nil where nothing counts it.
   package var firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?
@@ -67,7 +68,7 @@ package struct VisitFront: Sendable {
   ///   - bringAlone: What comes here by itself.
   ///   - surface: Where the picture shows.
   ///   - present: Brings the window forward.
-  ///   - download: Gets the newer Echo; nil where there is nowhere to get it from yet.
+  ///   - download: Gets the newer Echo.
   ///   - changed: Called after a visit moves on.
   ///   - firstPicture: Given how long a visit took to its first picture; nil where nothing counts it.
   ///   - tailnetMacs: Keeps the Macs on a Mac's tailnet that it handed over; nil, as on a Mac, for none asked.
@@ -88,7 +89,7 @@ package struct VisitFront: Sendable {
     bringAlone: BringAlone,
     surface: VisitSurface,
     present: @escaping @MainActor @Sendable () -> Void,
-    download: (@MainActor @Sendable () -> Void)?,
+    download: @escaping @MainActor @Sendable () -> Void,
     changed: @escaping @MainActor @Sendable () -> Void,
     firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?,
     tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,

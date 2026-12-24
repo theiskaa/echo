@@ -6,82 +6,95 @@
       heading: "This Mac",
       name: "MacBook Pro",
       symbol: "laptopcomputer",
-      line: "Shared",
-      needsFix: false,
+      line: "Sharing is on",
       isSharing: true,
       shareLabel: "Share this Mac",
       person: nil,
-      callout: nil,
+      callouts: [],
       problemLine: nil
     )
 
-    static var thisMacNotShared: ThisMacState {
-      var row = thisMacShared
+    static let thisMacNotShared = variant(thisMacShared) { row in
       row.line = "Not shared"
       row.isSharing = false
-      return row
     }
 
     /// Office controlling this Mac.
-    static var thisMacUsed: ThisMacState {
-      var row = thisMacShared
+    static let thisMacUsed = variant(thisMacShared) { row in
       row.person = PanelPerson(
         name: "Office",
         symbol: "laptopcomputer",
         detail: "Controlling · since 20:47",
+        doing: "Controlling",
         stop: "Stop"
       )
-      return row
     }
 
     /// Shared, with Screen Recording off.
-    static var thisMacNeedsRecording: ThisMacState {
-      var row = thisMacShared
-      row.line = "Needs Screen Recording"
-      row.needsFix = true
-      return row
+    static let thisMacNeedsRecording = variant(thisMacShared) { row in
+      row.callouts = [
+        PanelCallout(
+          title: "Screen Recording is off",
+          detail: "Others can't see this Mac.",
+          actions: [.init(title: "Allow…", event: .allow("screenRecording"))]
+        )
+      ]
     }
 
-    /// Shared, with Accessibility off, and a Mac watching it.
-    static var thisMacCantControl: ThisMacState {
-      var row = thisMacShared
-      row.line = "Can't be controlled yet"
-      row.needsFix = true
+    /// The same once macOS was asked, when it may be on already and Echo only sees it once it reopens.
+    static let thisMacReopen = variant(thisMacNeedsRecording) { row in
+      row.callouts[0].detail = "Turn it on, then reopen Echo."
+      row.callouts[0].actions.append(.init(title: "Reopen", event: .reopen))
+    }
+
+    /// A Mac with a long name connected, macOS refusing it the picture though Screen Recording is on.
+    static let thisMacCantBeSeen = variant(thisMacShared) { row in
+      row.person = PanelPerson(
+        name: "Alexander's MacBook Air",
+        symbol: "laptopcomputer",
+        detail: "Connected · since 20:47",
+        doing: "Connected",
+        stop: "Stop"
+      )
+      row.callouts = [
+        PanelCallout(
+          title: "Others can't see this Mac",
+          detail: "Reopen Echo to fix it.",
+          actions: [.init(title: "Reopen", event: .reopen)]
+        )
+      ]
+    }
+
+    /// The same while Echo reopens.
+    static let thisMacReopening = variant(thisMacCantBeSeen) { row in
+      row.callouts[0].detail = "Reopening…"
+      row.callouts[0].actions = []
+    }
+
+    /// Shared, with Accessibility off, and a Mac watching it and hearing it.
+    static let thisMacCantControl = variant(thisMacShared) { row in
+      row.callouts = panelWatchingOnly.callouts
       row.person = panelWatchingOnly.person
-      return row
+      row.person?.hearing = panelHearing.person?.hearing
     }
 
-    static var thisMacCantStart: ThisMacState {
-      var row = thisMacNotShared
-      row.callout = panelCantListen.callout
-      return row
+    static let thisMacCantStart = variant(thisMacNotShared) {
+      $0.callouts = [panelCantListen.callout].compactMap(\.self)
     }
 
     /// The other Macs, Office chosen, with an offline one.
     static let sidebarMacs = [
-      PanelMac(
-        id: "Office",
-        name: "Office",
-        detail: "Sharing",
-        symbol: "laptopcomputer",
-        dot: .live,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Open"
-      ),
-      PanelMac(
-        id: "studio",
-        name: "Studio",
-        detail: "Sharing",
-        symbol: "macstudio",
-        dot: .live,
-        hint: nil,
-        isDimmed: false,
-        reach: .open,
-        open: "Open"
-      ),
+      panelMac("Office", "Office", symbol: "laptopcomputer"),
+      studioRow,
       macs[3],
+    ]
+
+    /// Two Macs found nearby that aren't paired, the second being opened.
+    static let sidebarNearbyMacs = [
+      panelMac("design", "Design iMac", symbol: "desktopcomputer"),
+      variant(panelMac("lab", "Lab Mac mini", symbol: "macmini", detail: "Connecting…")) { mac in
+        (mac.dot, mac.reach) = (nil, .opening)
+      },
     ]
 
     static let sidebarToggle = SidebarToggleState(show: "Show Sidebar", hide: "Hide Sidebar", keys: "⌃⌘S")
@@ -93,10 +106,13 @@
       thisMac: thisMacShared,
       macsHeading: "Your Macs",
       macs: sidebarMacs,
+      nearbyHeading: "Nearby, not paired",
+      nearby: [],
       selected: .mac("Office"),
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
       pair: "Pair…",
+      pairMac: "Pair",
       settings: "Settings",
       editor: nil,
       rename: "Rename",
@@ -106,28 +122,29 @@
     )
 
     /// Office renamed in place in its row.
-    static var sidebarRenaming: SidebarState {
-      var state = sidebarHome
+    static let sidebarRenaming = variant(sidebarHome) { state in
       state.editor = editorNamed
       state.editor?.place = .inPlace
       state.editor?.target = .mac("Office")
-      return state
     }
 
     /// This Mac's name and icon being changed in the editor on its row.
-    static var sidebarEditingThisMac: SidebarState {
-      var state = sidebarHome
-      state.editor = editorOwnName
-      return state
-    }
+    static let sidebarEditingThisMac = variant(sidebarHome) { $0.editor = editorOwnName }
 
     /// Studio open here and controlled.
-    static var sidebarVisiting: SidebarState {
-      var state = sidebarHome
+    static let sidebarVisiting = variant(sidebarHome) { state in
       state.selected = .mac("studio")
       state.macs[1].detail = "Controlling"
       state.macs[1].dot = .open
-      return state
+    }
+
+    /// Two Macs nearby that aren't paired, under the person's own.
+    static let sidebarNearby = variant(sidebarHome) { $0.nearby = sidebarNearbyMacs }
+
+    /// More Macs than the window shows at once.
+    static let sidebarMany = variant(sidebarNearby) { state in
+      let names = ["Desk", "Garage", "Kitchen iMac", "Render Mac mini", "Test bench", "Work MacBook", "Maya's iMac"]
+      state.macs += names.map { panelMac($0, $0, symbol: "macmini") }
     }
 
     /// The Mac's sidebar with Studio open here and controlled.
@@ -136,64 +153,50 @@
       Sidebar(state: sidebarVisiting) { _ in }
     }
 
-    static var sidebarLooking: SidebarState {
-      var state = sidebarHome
+    static let sidebarLooking = variant(sidebarHome) { state in
       state.thisMac = thisMacNotShared
       state.macs = []
       state.selected = nil
       state.isLooking = true
-      return state
     }
 
-    static var sidebarNoMacs: SidebarState {
-      var state = sidebarLooking
-      state.isLooking = false
-      state.selected = .add
-      return state
-    }
+    static let sidebarNoMacs = variant(sidebarLooking) { $0.isLooking = false }
 
-    static var sidebarInUse: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacUsed
-      return state
-    }
+    static let sidebarInUse = variant(sidebarHome) { $0.thisMac = thisMacUsed }
 
-    static var sidebarNeedsRecording: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacNeedsRecording
-      return state
-    }
+    static let sidebarNeedsRecording = variant(sidebarHome) { $0.thisMac = thisMacNeedsRecording }
 
-    static var sidebarCantControl: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacCantControl
-      return state
-    }
+    static let sidebarCantControl = variant(sidebarHome) { $0.thisMac = thisMacCantControl }
 
-    static var sidebarCantStart: SidebarState {
-      var state = sidebarHome
-      state.thisMac = thisMacCantStart
-      return state
-    }
+    static let sidebarReopen = variant(sidebarHome) { $0.thisMac = thisMacReopen }
 
-    static var sidebarNoKey: SidebarState {
-      var state = sidebarNoMacs
+    static let sidebarCantBeSeen = variant(sidebarHome) { $0.thisMac = thisMacCantBeSeen }
+
+    static let sidebarReopening = variant(sidebarHome) { $0.thisMac = thisMacReopening }
+
+    static let sidebarCantStart = variant(sidebarHome) { $0.thisMac = thisMacCantStart }
+
+    static let sidebarNoKey = variant(sidebarNoMacs) { state in
       state.thisMac.problemLine = "This Mac's key couldn't be read. Restart it, then open Echo."
-      return state
     }
 
     static let sidebars = [
       PreviewSample(name: "Shared, Office chosen", state: sidebarHome),
       PreviewSample(name: "Studio open here", state: sidebarVisiting),
+      PreviewSample(name: "Two nearby, not paired", state: sidebarNearby),
+      PreviewSample(name: "More than fit", state: sidebarMany),
       PreviewSample(name: "Office renamed in place", state: sidebarRenaming),
       PreviewSample(name: "This Mac's name and icon", state: sidebarEditingThisMac),
       PreviewSample(name: "Someone using this Mac", state: sidebarInUse),
-      PreviewSample(name: "Needs Screen Recording", state: sidebarNeedsRecording),
-      PreviewSample(name: "Can't be controlled yet", state: sidebarCantControl),
+      PreviewSample(name: "Screen Recording off", state: sidebarNeedsRecording),
+      PreviewSample(name: "Accessibility off", state: sidebarCantControl),
       PreviewSample(name: "Sharing couldn't start", state: sidebarCantStart),
       PreviewSample(name: "Looking", state: sidebarLooking),
-      PreviewSample(name: "No Macs, Add chosen", state: sidebarNoMacs),
+      PreviewSample(name: "No Macs", state: sidebarNoMacs),
       PreviewSample(name: "No key", state: sidebarNoKey),
+      PreviewSample(name: "Screen Recording off, asked for", state: sidebarReopen),
+      PreviewSample(name: "Picture refused, a long name", state: sidebarCantBeSeen),
+      PreviewSample(name: "Reopening", state: sidebarReopening),
     ]
   }
 #endif

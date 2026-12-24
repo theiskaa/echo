@@ -47,6 +47,14 @@ struct VisitState {
   var paused: (picture: Watching, mode: ViewerMode)?
   /// A note shown for a moment, such as that the Mac's clipboard can't be read.
   private(set) var passingNote: String?
+  /// Where typing the other Mac's password at its lock screen stands.
+  var unlockTry = UnlockTry.ready
+  /// Whether the lid opened or the Mac unlocked while a picture asked again was on its way, so it is asked once more if
+  /// that one stops too: the Mac's display may not have been on yet when it was asked.
+  var pictureOwed = false
+  /// The picture last drawn when the picture was asked for again, while no newer one has drawn since: the ask is on its
+  /// way, started or not. Nil when none is.
+  var pictureAskedOver: UInt32??
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
   /// The display the person chose, shown again after a reconnect.
@@ -85,6 +93,9 @@ struct VisitState {
 
   /// The Mac open, until its visit is left; nil while there is none.
   private(set) var opened: VisitOpened?
+  /// The paired Mac a session of this visit got into, from then until the visit is left or starts afresh, whether that
+  /// session lasts.
+  var gotInto: KeyHash?
   /// Whether the visit's sessions run, one after another: from the Mac being opened, or tried again, until the visit
   /// is left, paused or told the codes differ. An ended visit ran out of sessions by itself.
   private(set) var runs = false
@@ -397,6 +408,7 @@ struct VisitState {
     stillWaiting = false
     pairAgainFailed = nil
     paused = nil
+    gotInto = nil
     mode = .watching
     takenFor = nil
     tookControl = false
@@ -419,8 +431,10 @@ struct VisitState {
   }
 
   /// Shows the stats, or hides them.
-  mutating func toggleStats() {
-    showsStats.toggle()
+  ///
+  /// - Parameter shown: Whether they show.
+  mutating func showStats(_ shown: Bool) {
+    showsStats = shown
   }
 
   /// The window can be seen, or no longer.

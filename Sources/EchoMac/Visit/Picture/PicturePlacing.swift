@@ -59,7 +59,14 @@ final class PicturePlacing {
 
   /// Whether the window is left out of the picture this Mac shares for the visit shown, so the picture may show.
   var isLeftOut: Bool {
-    stills.mayShow
+    stills.isLeftOut
+  }
+
+  /// Whether the picture is covered from a viewer controlling this Mac: of this visit and of any after, until told
+  /// otherwise. What comes meanwhile is drawn all the same, so the picture is as it is now the moment it shows.
+  var isCovered: Bool {
+    get { stills.isCovered }
+    set { stills.covered(newValue, over: picture.metalLayer) }
   }
 
   /// The part of the display the pictures drawn now show, as shares of it; nil before a generation is placed.

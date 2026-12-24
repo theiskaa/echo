@@ -19,7 +19,7 @@
       fingers.lead = ObjectIdentifier(touch)
       fingers.leadPoint = here
       let sample = FingerSample(point: here, time: .seconds(touch.timestamp))
-      show(input.padLanded(sample, stroke: stroke, locks: pane?.dragLock() == true, in: canvas.bounds.size))
+      show(input.padLanded(sample, stroke: stroke, locks: pane?.events.dragLock() == true, in: canvas.bounds.size))
       wakePad()
     }
 
@@ -155,6 +155,7 @@
             cornerShown()
           }
         case .pressed(let point):
+          swipeBackGuard?.hold()
           fingers.held = Click.primary
           fingerWatch?.placeAgain()
           marks.showPointer(at: point)
@@ -193,7 +194,7 @@
       if let pad {
         marks.pad.cornerTapped(at: fingers.leadPoint, places: padPlaces(pad), pad: pad)
       }
-      pane?.usedPlace(.corner)
+      pane?.events.usedPlace(.corner)
     }
 
     // The room the pad's finger moves the pointer in, as the stage stands now.
@@ -202,7 +203,7 @@
         picture: canvas.bounds.size,
         display: display,
         width: pad?.width ?? bounds.width,
-        tracking: pane?.trackingSpeed() ?? .standard
+        tracking: pane?.events.trackingSpeed() ?? .standard
       )
     }
   }

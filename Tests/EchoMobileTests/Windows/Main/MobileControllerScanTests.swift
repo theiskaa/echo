@@ -1,4 +1,3 @@
-import EchoFront
 import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
@@ -10,6 +9,7 @@ import SwiftUI
 import Synchronization
 import Testing
 
+@testable import EchoFront
 @testable import EchoLink
 @testable import EchoMobile
 
@@ -63,7 +63,7 @@ struct MobileControllerScanTests {
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,
       search: MacSearch(nearby: Nearby(macs: { [] }), tailnet: Tailnet(macs: { [] })),
-      preferences: MobilePreferences(choices, kind: .iPhone),
+      preferences: .introduced(choices, kind: .iPhone),
       seams: seams
     )
     controller.enter(.active)
@@ -237,13 +237,30 @@ struct MobileControllerScanTests {
   func notEcho() async throws {
     let (controller, _) = try await scanning()
     controller.send(read("https://echotail.net/pair"))
-    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
     #expect(controller.scan.cameraRuns)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.scanNote)
-    await eventually { controller.state.scan?.under == .aim(MobileWords.scanAim(.iPhone)) }
+    await eventually { controller.state.scan?.note == nil }
+    #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
+  }
+
+  @Test("a read just as the note before it ran out is said for its own moment", .timeLimit(.minutes(1)))
+  func readAsTheNoteRanOut() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(read("https://echotail.net/pair"))
+    await clock.until(asleep: Motion.scanNote)
+    let ran = controller.scan.noting.waiting
+    // The note's moment runs out, and the camera reads again before the wait that ran out takes its turn.
+    clock.advance(by: Motion.scanNote)
+    controller.send(read("https://echotail.net/pair"))
+    await ran?.value
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
+    await clock.until(asleep: Motion.scanNote)
+    clock.advance(by: Motion.scanNote)
+    await untilObserved { controller.state.scan?.note == nil }
   }
 
   @Test("a code naming a host or a route a dial may not go to is refused before any dial, and nothing is remembered")
@@ -253,7 +270,7 @@ struct MobileControllerScanTests {
     controller.send(read(ForgedCode.line(for: studioKey, host: "example.com")))
     controller.send(read(ForgedCode.line(for: studioKey, host: "studio.local", route: outside)))
     await settle()
-    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
     #expect(await store.macs.isEmpty)
@@ -296,27 +313,35 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan?.wait != nil)
   }
 
-  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet at its full height over the home")
+  // The sheet is up in the same turn in both, as no answer about the camera is waited for.
+  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet with them over the home, asking no camera")
   func otherWays() async throws {
-    let (controller, _) = try await window()
+    let (controller, _) = try await window(camera: .test(.notAsked))
     controller.send(.scan(.otherWays))
-    await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.opensLarge == true)
-    #expect(controller.state.scan?.camera == true)
+    #expect(controller.state.scan?.showsOtherWays == true)
     #expect(controller.state.scan?.title == "Add a Mac")
     #expect(controller.state.front == .list)
-    #expect(controller.state.stage == .ground)
+    #expect(controller.state.stage == .welcome)
     controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
-    #expect(!controller.scan.cameraRuns)
   }
 
-  @Test("Type Your Mac's Name under the camera asks for the name's field each time it is chosen, until the sheet goes")
+  @Test("Add by Name on a Mac's page opens the sheet at the field for its name alone, asking no camera")
+  func addByName() async throws {
+    let (controller, _) = try await window(paired: [studio], camera: .test(.notAsked))
+    controller.send(.main(.select(.mac("studio.local"))))
+    controller.send(.scan(.typeName))
+    #expect(controller.state.scan?.showsName == true)
+    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.selected == .mac("studio.local"))
+  }
+
+  @Test("Type Its Name Instead under the camera asks for the name's field each time it is chosen, until the sheet goes")
   func typeName() async throws {
     let (controller, _) = try await window()
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.typeName == "Type Your Mac's Name")
+    #expect(controller.state.scan?.typeName == "Type Its Name Instead")
     #expect(controller.state.scan?.nameAsks == 0)
     controller.send(.scan(.typeName))
     #expect(controller.state.scan?.nameAsks == 1)
@@ -336,7 +361,6 @@ struct MobileControllerScanTests {
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
     let sheet = try #require(controller.state.scan)
-    #expect(!sheet.opensLarge)
     #expect(sheet.camera)
     #expect(sheet.page.typed == "studio.example")
     #expect(sheet.page.canPairTyped)
@@ -416,6 +440,15 @@ struct MobileControllerScanTests {
     #expect(controller.state.settings != nil || controller.state.gestures != nil)
   }
 
+  @Test("with Haptics off a Mac's code is read unfelt")
+  func readUnfelt() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.haptics(false))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.stage?.visit.shown != nil)
+    #expect(heard.played.isEmpty)
+  }
+
   @Test("a new Mac's code is dialled with its key pinned, pairs by the code, and waits for Allow where it was scanned")
   func pairsByCode() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
@@ -432,23 +465,9 @@ struct MobileControllerScanTests {
     await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
     #expect(message.code == nil)
-    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.stage == .message(message.asPage.message))
     #expect(controller.state.selected == .add)
     #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
-  }
-
-  @Test("a scan's visit cancelled before its Mac lets this device in comes back to the home")
-  func cancelLandsHome() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
-    defer { close() }
-    let work = PairedMac(name: "Work", address: "work.local", key: .sample("Work"), mayConnectHere: false)
-    let (controller, _) = try await scanning(paired: [work], link: viewer)
-    controller.send(read(Invite.sample(for: studioKey).text))
-    try #require(await host.saysHello())
-    controller.send(.main(.viewer(.leave)))
-    #expect(controller.stage?.visit.shown == nil)
-    #expect(controller.state.front == .list)
-    #expect(controller.state.selected != .add)
   }
 
   @Test(
@@ -496,7 +515,7 @@ struct MobileControllerScanTests {
     await eventually { controller.stage?.visit.shown?.ended == true }
     await eventually { controller.state.scan == nil }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
-    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.stage == .message(message.asPage.message))
   }
 
   // Studio is paired and open, let in; the person went back, and scans.
@@ -506,8 +525,7 @@ struct MobileControllerScanTests {
     controller.send(.main(.select(.mac("studio.local"))))
     controller.send(.main(.open(id: "studio.local")))
     try await host.letIn()
-    // The window takes in that the Mac let this device in a turn after the visit says so, and leaving lands by it.
-    await eventually { controller.letIn }
+    await eventually { controller.stage?.visit.shown?.letIn == true }
     controller.send(.goBack)
     controller.send(.main(.select(.add)))
     controller.send(.scan(.open))
@@ -527,20 +545,6 @@ struct MobileControllerScanTests {
     #expect(controller.stage?.visit.shown?.serial == serial)
     controller.send(.scan(.cancel))
     #expect(controller.stage?.visit.shown?.letIn == true)
-  }
-
-  @Test("Disconnect still lands on the home after the open Mac's code was scanned, or its address typed")
-  func openMacAskedAgainKeepsItsLanding() async throws {
-    let (controller, close) = try await scanningOverVisit()
-    defer { close() }
-    controller.send(read(Invite.sample(for: studioKey, host: "office.local").text))
-    controller.send(.goBack)
-    controller.send(.main(.select(.add)))
-    controller.send(.typed("studio.local"))
-    controller.send(.pairTyped)
-    controller.send(.main(.viewer(.leave)))
-    #expect(controller.stage?.visit.shown == nil)
-    #expect(controller.state.front == .list)
   }
 
   @Test("the sheet's Cancel leaves a scan's visit only before its Mac lets this device in")
@@ -563,9 +567,10 @@ struct MobileControllerScanTests {
     defer { close() }
     let (controller, _) = try await scanning(paired: [studio], link: viewer)
     controller.send(read(Invite.sample(for: studioKey, host: "office.local").text))
+    // Before that Mac answers: once it lets this device in, its row goes by the name the code gave.
+    #expect(controller.state.selected == .mac("studio.local"))
     try await host.welcome()
     await eventually { controller.stage?.visit.shown?.letIn == true }
-    #expect(controller.state.selected == .mac("studio.local"))
     #expect(dials.all.first == Dialled(address: "office.local", key: studioKey))
   }
 

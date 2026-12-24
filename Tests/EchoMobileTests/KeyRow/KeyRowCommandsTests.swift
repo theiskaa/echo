@@ -14,10 +14,6 @@ struct KeyRowCommandsTests {
     .redo: CGRect(x: 100, y: -100, width: 90, height: 70),
   ]
 
-  private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
-    try #require(Key(code: code, down: down, modifiers: modifiers))
-  }
-
   // ⌘ held from `time` and still, then the panel asked to open when it is due.
   private func opened(at time: Duration = .zero) -> (KeyRowPresses, [Key]) {
     var row = KeyRowPresses()
@@ -82,6 +78,15 @@ struct KeyRowCommandsTests {
     #expect(row.panelDue == nil)
     #expect(row.openPanel(at: .seconds(1), held: []).isEmpty)
     #expect(row.modifiers == [.command, .shift])
+  }
+
+  @Test("⌘ held as More brings the other keys opens no panel, so one of them goes with it")
+  func chordAcrossPages() {
+    var row = KeyRowPresses()
+    _ = row.press(.command, at: .zero, held: [])
+    row.toggleShortcuts()
+    #expect(row.panelDue == nil)
+    #expect(row.modifiers == .command)
   }
 
   @Test("⌘ waiting in a scrolling middle while a finger lands on the stage opens no panel once its press comes")
@@ -207,7 +212,7 @@ struct KeyRowCommandsTests {
   func scrollingDriftOpensNoPanel() {
     var touch = KeyRowTouch()
     var row = KeyRowPresses()
-    play(touch.land(.command, moving: false, cut: false), on: &row, at: .zero)
+    play(touch.land(.command, moving: false), on: &row, at: .zero)
     let drifted = CGPoint(x: landing.x + StageGesture.holdSlack + 1, y: landing.y)
     play(touch.slide(.command, .held(landing: landing, now: drifted)), on: &row, at: KeyRowLayout.hold)
     #expect(row.panelDue == nil)
@@ -219,7 +224,7 @@ struct KeyRowCommandsTests {
     for buttonFirst in [true, false] {
       var touch = KeyRowTouch()
       var row = KeyRowPresses()
-      play(touch.land(.command, moving: false, cut: false), on: &row, at: .zero)
+      play(touch.land(.command, moving: false), on: &row, at: .zero)
       play(touch.slide(.command, .held(landing: landing, now: landing)), on: &row, at: KeyRowLayout.hold)
       #expect(row.panelDue == CommandPanel.hold)
       _ = row.openPanel(at: CommandPanel.hold, held: [])
@@ -228,11 +233,11 @@ struct KeyRowCommandsTests {
       play(touch.slide(.command, .moved(CGPoint(x: 40, y: -60))), on: &row, at: .seconds(1))
       #expect(row.shown.under == .undo)
       if buttonFirst {
-        play(touch.lift(.command, moving: false, cut: false).events, on: &row, at: .seconds(1))
+        play(touch.lift(.command, moving: false), on: &row, at: .seconds(1))
       }
       play(touch.slide(.command, .lifted(CGPoint(x: 140, y: -60))), on: &row, at: .seconds(1))
       if !buttonFirst {
-        play(touch.lift(.command, moving: false, cut: false).events, on: &row, at: .seconds(1))
+        play(touch.lift(.command, moving: false), on: &row, at: .seconds(1))
       }
       #expect(row.takeCommand() == .redo)
       #expect(row.panel == nil)

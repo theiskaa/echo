@@ -10,13 +10,14 @@ import Testing
 
 @MainActor
 struct StageInputCommandsTests {
+  private let clock = ManualClock()
   // A player that keeps what it plays.
   private final class Played {
     var haptics: [Haptic] = []
   }
 
   // Input controlling Studio, whose haptics play to `played`.
-  private func felt(by played: Played, clock: ManualClock) -> (StageInput, Recorder<InputMessage>) {
+  private func felt(by played: Played) -> (StageInput, Recorder<InputMessage>) {
     let player = HapticPlayer(prepare: { _ in }, play: { haptic, _ in played.haptics.append(haptic) })
     return StageInput.controlling(clock: clock, haptics: player) { true }
   }
@@ -30,9 +31,8 @@ struct StageInputCommandsTests {
 
   @Test("⌘ held still on the row for half a second opens the panel over the pad, and ⌘ comes up as it opens")
   func panelOpens() async throws {
-    let clock = ManualClock()
     let played = Played()
-    let (input, sent) = felt(by: played, clock: clock)
+    let (input, sent) = felt(by: played)
     input.row(.press(.command), at: .seconds(1))
     input.row(.moved(.command, CGPoint(x: 10, y: 10)), at: .seconds(1))
     #expect(try sent.all.last == .key(KeyCode.leftCommand, true, .command))
@@ -48,7 +48,6 @@ struct StageInputCommandsTests {
 
   @Test("a finger landing on the stage before the panel opens keeps ⌘ held for a ⌘-click, and no panel opens")
   func stageFirst() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.row(.press(.command), at: .zero)
     await eventually { clock.sleeping > 0 }
@@ -56,6 +55,21 @@ struct StageInputCommandsTests {
     clock.advance(by: .seconds(1))
     await eventually { clock.sleeping == 0 }
     #expect(input.row.commands == nil)
+    #expect(try commandUps(sent) == 0)
+    #expect(input.keys.rowModifiers == .command)
+  }
+
+  @Test(
+    "⌘ held as another finger taps All Keys or the Keyboard key opens no panel, and stays down for the next key",
+    arguments: [KeyRowKey.allKeys, .keyboard]
+  )
+  func besideAnotherKey(_ other: KeyRowKey) async throws {
+    let (input, sent) = StageInput.controlling(clock: clock)
+    input.row(.press(.command), at: .zero)
+    await eventually { clock.sleeping > 0 }
+    input.row(.press(other), at: .milliseconds(200))
+    // Nothing waits to open the panel any more, though no time went by.
+    await eventually { clock.sleeping == 0 }
     #expect(try commandUps(sent) == 0)
     #expect(input.keys.rowModifiers == .command)
   }
@@ -100,7 +114,6 @@ struct StageInputCommandsTests {
 
   @Test("⌘ held still and slid onto a command goes as it lifts")
   func slidAndLifted() async throws {
-    let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
     input.row(.press(.command), at: .zero)
     input.row(.moved(.command, CGPoint(x: 10, y: 10)), at: .zero)
@@ -130,9 +143,8 @@ struct StageInputCommandsTests {
 
   @Test("each step of a slide while Switch Apps is held is felt as a picker's tick")
   func stepsFelt() {
-    let clock = ManualClock()
     let played = Played()
-    let (input, _) = felt(by: played, clock: clock)
+    let (input, _) = felt(by: played)
     input.row(.press(.switchApps), at: .zero)
     input.slideSwitcher(by: 40)
     clock.advance(by: .milliseconds(200))
@@ -249,6 +261,17 @@ struct StageInputCommandsTests {
     input.run(.quitApp)
     #expect(heldAtText(sent) == .command)
     #expect(heldAfter(sent) == .command)
+  }
+
+  @Test("Copy after ⌥Tab, ⌥ still held, and Paste from Mac types C with ⌘ alone, never with ⌥")
+  func copyAfterMacPaste() {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(leftOption, option))
+    _ = input.began(.test(0x2B, option, "\t"))
+    _ = input.ended(.test(0x2B, option, "\t"))
+    input.pasteMacCopy()
+    input.run(.copy)
+    #expect(heldAtText(sent) == .command)
   }
 
   @Test("Spotlight from the menu with ⌃ and ⌥ held goes as ⌘Space alone, never ⌃⌥Space")

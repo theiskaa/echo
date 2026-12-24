@@ -42,14 +42,27 @@ struct SavingRuleTests {
     #expect(saved.note == nil)
   }
 
-  @Test("a hot device caps at 15 and lets the screen sleep a minute after the last change")
+  @Test("a hot device caps at 15 and leaves its screen to its own idle timer, however much the Mac's screen changes")
   func hot() {
     let saved = saving(.hot)
     #expect(saved.cap == .fifteen)
-    #expect(saved.quietAfter == SavingRule.hotQuietAfter)
-    #expect(saved.quietAfter == .seconds(60))
+    #expect(saved.quietAfter == .zero)
     #expect(saved.reason == .hot)
     #expect(saved.note == .hot)
+  }
+
+  @Test("once a warm or hot device cools, only a mode the person lets Echo save for still caps the Mac")
+  func cooled() {
+    for heat in [Heat.warm, .hot] {
+      #expect(saving(heat).cooledCap == .sixty)
+      let inMode = saving(heat) { $0.lowPowerMode = true }
+      #expect(inMode.cooledCap == SavingRule.modeCap)
+      let refused = saving(heat) {
+        $0.lowPowerMode = true
+        $0.saveEnergy = false
+      }
+      #expect(refused.cooledCap == .sixty)
+    }
   }
 
   @Test("Low Power Mode caps at 30 and takes the device's Low Power Mode quiet time")
@@ -77,7 +90,7 @@ struct SavingRuleTests {
       $0.lowDataMode = true
     }
     #expect(hot.cap == .fifteen)
-    #expect(hot.quietAfter == quiet.lowPower)
+    #expect(hot.quietAfter == .zero)
     let warm = saving(.warm) { $0.lowPowerMode = true }
     #expect(warm.cap == .thirty)
     #expect(warm.quietAfter == quiet.lowPower)
@@ -171,10 +184,10 @@ struct SavingRuleTests {
       (.hot, false, false, true, .fifteen, 300, .hot, .hot),
       (.hot, false, true, false, .fifteen, 300, .hot, .hot),
       (.hot, false, true, true, .fifteen, 300, .hot, .hot),
-      (.hot, true, false, false, .fifteen, 60, .hot, .hot),
-      (.hot, true, false, true, .fifteen, 60, .hot, .hot),
-      (.hot, true, true, false, .fifteen, 30, .hot, .hot),
-      (.hot, true, true, true, .fifteen, 30, .hot, .hot),
+      (.hot, true, false, false, .fifteen, 0, .hot, .hot),
+      (.hot, true, false, true, .fifteen, 0, .hot, .hot),
+      (.hot, true, true, false, .fifteen, 0, .hot, .hot),
+      (.hot, true, true, true, .fifteen, 0, .hot, .hot),
     ]
     for (heat, save, lowPower, lowData, cap, quiet, reason, note) in rows {
       for (metered, onPower) in [(false, false), (false, true), (true, false), (true, true)] {

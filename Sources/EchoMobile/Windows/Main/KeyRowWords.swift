@@ -6,13 +6,28 @@ import Foundation
 /// The keys row's tips and the typing strip's words. The keys' own words are ``KeyRowKeyWords``.
 nonisolated enum KeyRowWords {
   static let scrollTip = String(
-    localized: "Swipe these keys for more.",
+    localized: "Swipe the keys for more.",
     comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
   )
 
   static let pasteTip = String(
-    localized: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
+    localized: "Set Paste from Other Apps to Allow in Settings › Echo.",
     comment: "Keys row: the tip the first time Paste is used; Settings › Echo is Echo's page in the system's Settings"
+  )
+
+  static let pasteTipTitle = String(
+    localized: "Paste without being asked",
+    comment: "Keys row: the title of the tip the first time Paste is used, over how to stop iOS asking each time"
+  )
+
+  static let notSent = String(
+    localized: "Not sent",
+    comment: "Keys row: the title of the tip when a letter typed wasn't sent, over why"
+  )
+
+  static let closeTip = String(
+    localized: "Close",
+    comment: "Keys row, VoiceOver: the ✕ of a tip, which puts it away"
   )
 
   static let openSettings = String(
@@ -20,22 +35,17 @@ nonisolated enum KeyRowWords {
     comment: "Keys row: the paste tip's button, which opens Echo's page in the system's Settings"
   )
 
-  static func keysGoOnceTaken(_ mac: String) -> String {
+  static func pasteFrom(_ mac: String) -> String {
     String(
-      localized: "Keys go to \(mac) once you take control.",
-      comment: "Keys row: the tip when a key of the dimmed row is tapped while watching, by its Take Control button"
+      localized: "Paste What \(mac) Copied",
+      comment: "Keys row: the button of the tip when Paste sent nothing, which pastes what the Mac's clipboard holds"
     )
   }
 
-  static let takeToUse = String(
-    localized: "Take control to use",
-    comment: "Keys row, VoiceOver: the hint of each dimmed key while watching; Actions stays live"
-  )
-
-  static func pasteFrom(_ mac: String) -> String {
+  static func pasteAfterKept(_ mac: String) -> String {
     String(
-      localized: "Paste from \(mac)",
-      comment: "Keys row: the button of the tip when Paste sent nothing, which pastes what the Mac's clipboard holds"
+      localized: "What you typed just before may not have reached \(mac). Check, then paste again.",
+      comment: "Keys row: under \"Not pasted\", when Paste would go where the typing before it never arrived"
     )
   }
 
@@ -149,21 +159,50 @@ nonisolated enum KeyRowWords {
     )
   }
 
-  static func mayNotHaveReached(_ name: String, returned: Bool) -> String {
-    returned
-      ? String(
-        localized: "May not have reached \(name). Return was asked for too.",
-        comment: "Typing strip: under text sent just before the picture paused, with Return; the name is the Mac's"
-      )
-      : String(
-        localized: "May not have reached \(name).",
-        comment: "Typing strip: under text sent just before the picture paused; the name is the Mac's"
-      )
+  static func passwordCut(_ name: String) -> String {
+    String(
+      localized: "Some of what you typed may not have reached \(name). Clear the password there and type it again.",
+      comment: "Typing strip: the note when a pause may have kept some of a password from going; the name is the Mac's"
+    )
   }
 
-  static let edit = String(
-    localized: "Edit",
-    comment: "Typing strip: brings text that may not have reached the Mac back to send again, without its Return"
+  static func mayNotHaveReached(_ name: String) -> String {
+    String(
+      localized: "May not have reached \(name)",
+      comment: "Typing strip: over lines sent just before a pause or typed over it; the name is the Mac's"
+    )
+  }
+
+  static let notSentYet = String(
+    localized: "Not sent yet",
+    comment: "Typing strip: over what is typed while the picture is paused, which goes by itself once it is back"
+  )
+
+  static let mayBePassword = String(
+    localized: "Hidden, as it may be a password",
+    comment: "Typing strip, VoiceOver: read in place of typed text that shows as dots, as it may be a password"
+  )
+
+  static func restMayBePassword(after text: String) -> String {
+    String(
+      localized: "\(text), the rest hidden, as it may be a password",
+      comment: "Typing strip, VoiceOver: read for typed text whose end shows as dots, as it may be a password"
+    )
+  }
+
+  static let returnAskedFor = String(
+    localized: "Return was asked for too.",
+    comment: "Typing strip, VoiceOver: after a line that may not have reached the Mac, where a ↩ shows it"
+  )
+
+  static let bringsBack = String(
+    localized: "Brings it back to edit.",
+    comment: "Typing strip, VoiceOver: what a tap on a line that may not have reached the Mac does"
+  )
+
+  static let comesBackNext = String(
+    localized: "Comes back next",
+    comment: "Typing strip: over the line that was being written, while one that may not have arrived is edited first"
   )
 
   static let discard = String(

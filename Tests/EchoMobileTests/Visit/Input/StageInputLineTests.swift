@@ -16,21 +16,20 @@ struct StageInputLineTests {
     .text(try #require(TypedText(text)))
   }
 
-  // Input controlling Studio with the keyboard up in Line, `copied` on the clipboard here, and what it sent after.
-  private func writing(copied: String? = nil) -> (StageInput, () -> [InputMessage]) {
-    let pasteboard = Pasteboard(
-      changeCount: { 1 },
-      isPrivate: { false },
-      hasText: { copied != nil },
-      items: { copied == nil ? 0 : 1 },
-      text: { copied },
-      put: { _ in },
-      hasPicture: { false },
-      putPicture: { _ in false }
+  // Input controlling Studio with the keyboard up in Line, `copied` on the clipboard here and the person's own
+  // `shortcuts`, and what it sent after.
+  private func writing(copied: String? = nil, shortcuts: [RowShortcut] = []) -> (StageInput, () -> [InputMessage]) {
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { 1 }
+    pasteboard.hasText = { copied != nil }
+    pasteboard.items = { copied == nil ? 0 : 1 }
+    pasteboard.text = { copied }
+    let (input, sent) = StageInput.kept(
+      clipboard: MobileClipboard(pasteboard),
+      choice: KeyboardChoice(shortcuts: shortcuts)
     )
-    let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
     input.show(.controlling)
-    input.lineKept = { true }
+    input.events.lineKept = { true }
     input.toggleKeyboard()
     let before = sent.all.count
     return (input, { Array(sent.all.dropFirst(before)) })
@@ -56,7 +55,7 @@ struct StageInputLineTests {
   func pasteMissedInLine() {
     let (input, sent) = writing()
     var missed: [PasteMiss] = []
-    input.pasteMissed = { missed.append($0) }
+    input.events.pasteMissed = { missed.append($0) }
     input.paste()
     #expect(missed == [.nothing])
     #expect(sent().isEmpty)
@@ -183,6 +182,16 @@ struct StageInputLineTests {
     #expect(input.typed.waiting.isEmpty)
   }
 
+  @Test("one of the person's own shortcuts on the row writes nothing in Line, and never reaches the Mac")
+  func ownShortcutsStay() {
+    let slash = RowShortcut(id: "slash", name: "", modifiers: [], key: .character("/"))
+    let (input, sent) = writing(shortcuts: [slash])
+    input.type("ls")
+    input.tapRow(.shortcut("slash"))
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+  }
+
   @Test("⌘Delete, ⌘ with an arrow, Home and End on a hardware keyboard edit the line and never reach the Mac")
   func commandEditsStay() {
     let (input, sent) = writing()
@@ -213,7 +222,7 @@ struct StageInputLineTests {
     let toggles = Recorder<Int>()
     input.events.toggle = { toggles.record(toggles.all.count) }
     input.show(.controlling)
-    input.lineKept = { true }
+    input.events.lineKept = { true }
     input.toggleKeyboard()
     input.type("a")
     #expect(!input.began(.test(0x0E, 0x8_0000, "k")))
@@ -297,10 +306,10 @@ struct StageInputLineTests {
     #expect(messages.allSatisfy { $0 == .letGo(LetGo()) })
     #expect(input.typed.waiting == "deploy")
     let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
-    #expect(strip.modes?.canSwitch == false)
+    #expect(!strip.leadsWithSwitch)
     input.clearTyped()
     let empty = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true))
-    #expect(empty.modes?.canSwitch == true)
+    #expect(empty.leadsWithSwitch)
   }
 
   @Test("Live is as before: each key goes as it is typed, and the strip offers Line while the keyboard is up")
@@ -552,7 +561,7 @@ struct StageInputLineTests {
     let sent = Recorder<InputMessage>()
     input.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
     input.show(.controlling)
-    input.lineKept = { false }
+    input.events.lineKept = { false }
     input.toggleKeyboard()
     #expect(input.typing)
     #expect(!input.line)

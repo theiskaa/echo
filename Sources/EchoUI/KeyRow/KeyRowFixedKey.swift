@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A key standing in its own cell on the keys row's cards or on the rail, as its cap says: the arrows' joystick, lit
 /// with the beat, or a key that presses as a real key (``KeyRowKeyFace``); All Keys opens the list of every key from
-/// itself (``AllKeysAnchor``), every key but the joystick dims while a finger holds it, and More wears its dot while a
+/// itself (``AllKeysPlace``), every key but the joystick dims while a finger holds it, and More wears its dot while a
 /// latched modifier of the person's keys is out of sight (``KeyRowState/marksMore``). A key with no cap draws nothing.
 struct KeyRowFixedKey: View {
   let state: KeyRowState
@@ -23,7 +23,7 @@ struct KeyRowFixedKey: View {
   var body: some View {
     if let cap = state.cap(for: key) {
       face(cap)
-        .modifier(AllKeysAnchor(key: key, list: state.allKeys, send: send))
+        .anchorPreference(key: AllKeysPlace.self, value: .bounds) { key == .allKeys ? $0 : nil }
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .modifier(KeyRowDot(shows: key == .more && state.marksMore))
     }
@@ -34,7 +34,15 @@ struct KeyRowFixedKey: View {
     case .arrows:
       ArrowJoystickFace(cap: cap, width: width, height: height, lit: beat?.lit, send: send)
     case .word, .symbol, .pageArrow, .more:
-      KeyRowKeyFace(cap: cap, width: width, height: height, full: full, waiting: waiting, send: send)
+      KeyRowKeyFace(
+        cap: cap,
+        width: width,
+        height: height,
+        full: full,
+        panel: state.panel != nil,
+        waiting: waiting,
+        send: send
+      )
     }
   }
 }
@@ -56,7 +64,6 @@ struct KeyRowFixedKey: View {
         }
       }
     }
-    .padding(Spacing.l)
-    .background(PreviewStates.wallpaper)
+    .sampleOver(PreviewStates.wallpaper)
   }
 #endif

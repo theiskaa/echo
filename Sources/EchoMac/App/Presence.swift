@@ -7,7 +7,7 @@ final class Presence {
   /// Whether the person is away now.
   private(set) var isAway: Bool
   /// Called on the main thread as the person goes away, so what plays for them stops.
-  @ObservationIgnored var wentAway: () -> Void = {}
+  @ObservationIgnored private(set) var wentAway: () -> Void = {}
   @ObservationIgnored private var watch: AwayWatch?
 
   /// Starts following the person's presence: from how this Mac stands, then by the notices macOS posts.
@@ -27,5 +27,13 @@ final class Presence {
     }
     watch.start(from: now)
     self.watch = watch
+  }
+
+  /// Mutes the other Mac's sound each time the person goes away: locked, asleep or another user in front. Only a press
+  /// of its speaker brings it back.
+  ///
+  /// - Parameter echo: The app's state, whose visit is muted.
+  func mutesVisit(of echo: EchoController) {
+    wentAway = { echo.viewer?.visit.muteSound() }
   }
 }

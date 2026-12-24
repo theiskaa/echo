@@ -5,8 +5,9 @@ import SwiftUI
 
 /// The permission guide: a card beside System Settings that shows how to allow Echo, one permission at a time,
 /// Accessibility first. It opens the permission's list, follows what Echo can see (a drag that landed, macOS's notice,
-/// the permission on), moves on once one is on, and keeps a mark so a guide cut short by Quit & Reopen picks up
-/// again. It never asks macOS itself and never touches System Settings: the person allows Echo there.
+/// the permission on) and what the person says of the list, moves on once one is on, and keeps a mark so a guide cut
+/// short by Quit & Reopen picks up again. It never asks macOS itself and never touches System Settings: the person
+/// allows Echo there.
 final class GuideController {
   private let echo: EchoController
   private let permissions: PermissionWatch
@@ -14,6 +15,7 @@ final class GuideController {
   private let configuration: Configuration
   private let reopen: @MainActor () -> Void
   private let bringBack: @MainActor (GuideMark.Origin) -> Void
+  private let openList: @MainActor (URL) -> Void
   private let clock: AppClock
   private let hosting: CardHostingView<GuideView<AppDragIcon>>
   private let window: CardWindow
@@ -35,17 +37,18 @@ final class GuideController {
   private var following: Following?
   // The quiet notices already counted, so only one that comes while this permission is guided marks an old entry.
   private var quietSeen = 0
-  private var moving: Task<Void, Never>?
+  private let moving: Hold
 
   /// Creates the guide, closed.
   ///
   /// - Parameters:
-  ///   - echo: Whether this Mac is shared, which decides what Setup needs, and whether Echo is reopening.
+  ///   - echo: Whether this Mac is shared, which decides what is needed, and whether Echo is reopening.
   ///   - permissions: Where each permission stands.
   ///   - preferences: Where the guide's mark is kept.
   ///   - configuration: This copy of Echo, and this Mac's macOS.
   ///   - reopen: Reopens Echo, as Settings' Reopen does.
   ///   - bringBack: Brings the window the guide was opened from back in front once everything is on.
+  ///   - openList: Opens a permission's list in System Settings.
   ///   - clock: The time, and waits on it; the real clock outside tests.
   init(
     echo: EchoController,
@@ -54,6 +57,7 @@ final class GuideController {
     configuration: Configuration,
     reopen: @escaping @MainActor () -> Void,
     bringBack: @escaping @MainActor (GuideMark.Origin) -> Void,
+    openList: @escaping @MainActor (URL) -> Void,
     clock: AppClock = .live
   ) {
     self.echo = echo
@@ -62,7 +66,9 @@ final class GuideController {
     self.configuration = configuration
     self.reopen = reopen
     self.bringBack = bringBack
+    self.openList = openList
     self.clock = clock
+    moving = Hold(pause: clock.pause)
     let ghost = DragGhost(now: clock.now)
     self.ghost = ghost
     // The first drawing's icon does nothing yet: each drawing after hands it the guide's own.
@@ -98,8 +104,7 @@ final class GuideController {
 
   /// Closes the guide; the rows go on saying what's left, and nothing else asks.
   func close() {
-    moving?.cancel()
-    moving = nil
+    moving.stop()
     dock.stop()
     // A card taken off the screen under the pointer never hears it leave the icon: the next guide's ghost isn't held.
     ghost.pause(false)
@@ -121,29 +126,34 @@ final class GuideController {
     progress.map { state(of: $0).showsGhost } ?? false
   }
 
+  private var isShared: Bool {
+    origin.counts(chosen: preferences.shareThisMac, running: echo.sharing)
+  }
+
   private func state(of progress: GuideProgress) -> GuideState {
     GuidePresenter.state(
       progress: progress,
-      needed: origin.needs(sharing: echo.sharing),
+      needed: origin.needs(sharing: isShared),
       states: permissions.states,
+      sharing: isShared,
       macOS: configuration.macOS,
       translocated: configuration.isTranslocated,
       reopening: echo.reopening
     )
   }
 
-  // A permission to guide: its list opens, the ghost starts over, and the card follows macOS from here.
+  // A permission to guide, asked for from here on: its list opens, the ghost starts over, and the card follows macOS.
   private func guide(_ next: GuideProgress) {
-    moving?.cancel()
-    moving = nil
+    moving.stop()
     progress = next
     quietSeen = permissions.quietNotices
+    preferences.noteAsked(next.permission)
     note()
     dock.restartGhost()
     if following == nil {
       permissions.begin()
-      following = follow { [permissions, echo] in
-        (permissions.states, permissions.quietNotices, echo.sharing, echo.reopening)
+      following = follow { [weak self, permissions, echo] in
+        (permissions.states, permissions.quietNotices, self?.isShared, echo.reopening)
       } apply: { [weak self] now in
         self?.followed(now.0, quiet: now.1)
       }
@@ -152,7 +162,7 @@ final class GuideController {
       draw()
     }
     if let list = next.permission.settingsURL {
-      NSWorkspace.shared.open(list)
+      openList(list)
     }
     if next.done {
       turnedOn()
@@ -177,6 +187,14 @@ final class GuideController {
     changed(to: next)
   }
 
+  private func saidListed() {
+    guard var next = progress else {
+      return
+    }
+    next.saidListed()
+    changed(to: next)
+  }
+
   private func changed(to next: GuideProgress) {
     guard let before = progress else {
       return
@@ -189,25 +207,28 @@ final class GuideController {
       dock.restartGhost()
     }
     draw()
+    if next.stale, !before.stale {
+      announce(GuideWords.staleTitle)
+    }
     if next.done, !before.done {
       turnedOn()
     }
+  }
+
+  private func announce(_ text: String) {
+    AccessibilityNotification.Announcement(text)
+      .post()
   }
 
   // Once on: VoiceOver hears it, the tick shows a moment, then the next permission still off, or the window the
   // guide came from.
   private func turnedOn() {
     if case .on(let text) = state.status {
-      AccessibilityNotification.Announcement(text)
-        .post()
+      announce(text)
     }
-    moving?.cancel()
-    // Unstructured: the tick's moment, owned by the guide and cancelled as it closes or guides another permission.
-    moving = Task { [weak self, pause = clock.pause] in
-      guard (try? await pause(Motion.guideTickShown)) != nil, let self else {
-        return
-      }
-      self.moveOn()
+    // The tick's moment, stopped as the guide closes or guides another permission.
+    moving.start(for: Motion.guideTickShown) { [weak self] in
+      self?.moveOn()
     }
   }
 
@@ -217,7 +238,7 @@ final class GuideController {
     }
     let next = GuideProgress.next(
       after: done.permission,
-      needed: origin.needs(sharing: echo.sharing),
+      needed: origin.needs(sharing: isShared),
       states: permissions.states
     )
     guard let next else {
@@ -239,6 +260,7 @@ final class GuideController {
       permission: progress.permission,
       origin: origin,
       dropped: progress.dropped,
+      stale: progress.stale,
       at: clock.now()
     )
   }
@@ -263,6 +285,8 @@ final class GuideController {
     switch event {
     case .close:
       close()
+    case .alreadyListed:
+      saidListed()
     case .reopen:
       reopen()
     case .showInFinder:
@@ -301,6 +325,7 @@ final class GuideController {
     progress: GuideProgress(permission: .accessibility),
     needed: [],
     states: [:],
+    sharing: false,
     macOS: OperatingSystemVersion(majorVersion: 0, minorVersion: 0, patchVersion: 0),
     translocated: false,
     reopening: false

@@ -19,14 +19,14 @@ struct ArrowJoystickFace: View {
   // Where the finger is from where it landed, while one is on the key.
   @State private var slide: CGSize?
   @Environment(\.keyRowPressFeed) private var presses
+  @Environment(\.isEnabled) private var isEnabled
   #if DEBUG
     @Environment(\.arrowsHeld) private var shownHeld
   #endif
 
   var body: some View {
     KeyRowGlyph(face: cap.face)
-      .foregroundStyle(held || lit != nil ? Color.accentColor : Color.primary)
-      .opacity(cap.quiet ? KeyRowLayout.quiet : 1)
+      .foregroundStyle(ink)
       .frame(width: width, height: height)
       .background {
         Circle()
@@ -38,13 +38,7 @@ struct ArrowJoystickFace: View {
       .animation(Motion.strong(held ? Motion.lightIn : Motion.lightOut), value: held)
       // The whole cell takes the finger, its corners too; the highlight alone is round.
       .contentShape(Rectangle())
-      .modifier(KeyRowPressing(feed: presses, tell: touched))
-      .onChange(of: slide == nil) { _, lifted in
-        if lifted {
-          send(.cancel(cap.key))
-        }
-      }
-      .onDisappear { send(.cancel(cap.key)) }
+      .modifier(KeyRowPressing(feed: presses, cap: cap, takesBack: false, tell: touched))
       .preference(key: ArrowsHeld.self, value: held)
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
         held ? [KeyRowPopup(kind: .dial(lit: lit, knob: knob), anchor: anchor)] : []
@@ -61,6 +55,14 @@ struct ArrowJoystickFace: View {
       .accessibilityShowsLargeContentViewer {
         Label(cap.name, systemImage: KeyRowSymbols.arrows)
       }
+  }
+
+  // Lit while a finger holds it or an arrow goes; quiet by its ink, as a key's is, while it sends nothing.
+  private var ink: Color {
+    if held || lit != nil {
+      return Color.accentColor
+    }
+    return cap.quiet || !isEnabled ? Color.primary.opacity(KeyRowLayout.quiet) : Color.primary
   }
 
   // Whether a finger is on it, or a sample shows it so.
@@ -89,8 +91,10 @@ struct ArrowJoystickFace: View {
       send(.slide(translation))
     case .lifted:
       send(.lift(cap.key))
+      send(.cancel(cap.key))
       slide = nil
     case .taken:
+      send(.cancel(cap.key))
       slide = nil
     }
   }
@@ -110,8 +114,7 @@ struct ArrowJoystickFace: View {
           .environment(\.arrowsHeld, lit != nil)
         }
       }
-      .padding(Spacing.l)
-      .background(PreviewStates.wallpaper)
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

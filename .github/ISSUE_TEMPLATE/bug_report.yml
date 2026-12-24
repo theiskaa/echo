@@ -1,0 +1,46 @@
+name: Bug report
+description: Tell us what went wrong on a Mac, iPhone or iPad.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Anyone can read this issue.** If a device connected without your permission or you have a privacy concern, [tell us privately](https://github.com/theiskaa/echo/blob/main/SECURITY.md).
+        Leave out pairing codes, passwords, addresses, personal device names, clipboard contents and full logs.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What went wrong?
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Walk us through what you did on each device. Does it happen every time? Did Echo show a message?
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices and versions
+      description: Which devices were you using? If you built Echo yourself, include the commit if you know it.
+      placeholder: |
+        Shared Mac — Mac model, macOS version, Echo version
+        Viewing device — device model, OS version, Echo version
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How were the devices connected?
+      options:
+        - Local network
+        - Tailscale
+        - I've seen it on both
+        - I'm not sure or it doesn't apply
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else that might help?
+      description: If the picture lagged, include the Delay and Round trip numbers from View → Show Stats. Hide private details in screenshots.

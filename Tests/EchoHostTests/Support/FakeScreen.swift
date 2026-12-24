@@ -76,7 +76,7 @@ final class FakeScreen: Sendable {
           return Displays(firstOf: [])
         }
         return Displays(firstOf: [
-          DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
+          DisplayInfo.retina(id: 1, name: "", width: 1728, height: 1117)
         ])
       },
       start: { viewport, _ in

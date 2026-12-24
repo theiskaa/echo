@@ -40,14 +40,7 @@
         rail: .leading
       ),
     ]
-    private let studio = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 2880,
-      pixelHeight: 1800,
-      pointWidth: 1440,
-      pointHeight: 900
-    )
+    private let studio = DisplayInfo.retina15
 
     @Test("a finger on the picture as the device turns keeps its stroke, and its cancelled touch sends nothing more")
     func turnMidStroke() throws {
@@ -60,13 +53,13 @@
           input.fingerLanded(at: .zero, stroke: stroke)
           input.padLanded(FingerSample(point: point, time: .zero), stroke: stroke, in: picture)
           let moved = FingerSample(point: CGPoint(x: point.x + 3, y: point.y), time: .milliseconds(16))
-          _ = input.padMoved([moved], in: travel(picture))
+          _ = input.padMoved([moved], in: ControlledStage.travel(picture))
           let before = sent.all.count
           turned(stage, pane, to: turn.sideways, rail: turn.rail)
           #expect(input.touchMode == .trackpad, "\(turn.name)")
           let turnedPicture = stage.canvas.bounds.size
           let late = FingerSample(point: point, time: .milliseconds(80))
-          _ = input.padLifted(late, cancelled: true, in: travel(turnedPicture))
+          _ = input.padLifted(late, cancelled: true, in: ControlledStage.travel(turnedPicture))
           #expect(sent.all.count == before, "\(turn.name)")
           #expect(!input.padHolds, "\(turn.name)")
           #expect(input.padDeadline == nil, "\(turn.name)")
@@ -82,13 +75,13 @@
           let pad = try #require(stage.pad)
           let at = CGPoint(x: pad.midX, y: pad.midY)
           let picture = stage.canvas.bounds.size
-          drag(input, at: at, in: picture)
+          ControlledStage.drag(input, at: at, in: picture)
           try #require(input.padHolds)
           let upsBefore = ups(sent).count
           turned(stage, pane, to: turn.sideways, rail: turn.rail)
           #expect(input.padHolds, "\(turn.name)")
           let lift = FingerSample(point: at, time: .seconds(1))
-          _ = input.padLifted(lift, cancelled: true, in: travel(stage.canvas.bounds.size))
+          _ = input.padLifted(lift, cancelled: true, in: ControlledStage.travel(stage.canvas.bounds.size))
           #expect(ups(sent).count == upsBefore + 1, "\(turn.name)")
           #expect(!input.padHolds, "\(turn.name)")
         }
@@ -105,14 +98,14 @@
           let start = CGPoint(x: shown.minX + shown.width / 4, y: shown.midY)
           let picture = stage.canvas.bounds.size
           let before = input.pointerPoint(in: picture)
-          slide(input, stage: stage, from: start, by: 30)
-          let moved = try #require(moves(sent).last)
+          ControlledStage.slide(input, stage: stage, from: start, by: 30)
+          let moved = try #require(ControlledStage.moves(sent).last)
           let across = Pointer.share(moved.x) * picture.width
           #expect(across > before.x, "\(turn.name)")
           #expect(abs(across - stage.convert(start, to: stage.canvas).x) > 40, "\(turn.name)")
           let corner = CGPoint(x: shown.maxX - 4, y: shown.maxY - 4)
           #expect(stage.stroke(landedAt: corner) == .pointer(Click.secondary), "\(turn.name)")
-          #expect(clicks(sent).isEmpty, "\(turn.name)")
+          #expect(ControlledStage.clicks(sent).isEmpty, "\(turn.name)")
         }
       }
     }
@@ -123,23 +116,9 @@
       _ turn: Turn,
       _ body: (StageView, StagePane, Recorder<InputMessage>) throws -> Void
     ) throws {
-      try UIWindow.test { window in
-        let sent = Recorder<InputMessage>()
-        let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
-        pane.preferred = { turn.preferred }
-        pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
-        pane.input.keyChanged(true, for: pane)
-        pane.input.activeChanged(true)
-        pane.room(PictureRoom(whole: turn.upright, deck: true))
-        pane.show(display: studio)
-        pane.draw(.studio(.controlling))
-        let stage = StageView(pane: pane)
-        stage.frame = CGRect(origin: .zero, size: turn.upright)
-        window.addSubview(stage)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        stage.update()
-        stage.layoutIfNeeded()
+      let room = PictureRoom(whole: turn.upright, deck: true)
+      let configure = { (pane: StagePane) in pane.events.preferred = { turn.preferred } }
+      try ControlledStage.recording(room, display: studio, configure: configure) { stage, pane, sent in
         stage.stand(at: pane.stands(at: .fit)?.frame)
         try #require(pane.input.touchMode == .trackpad)
         try body(stage, pane, sent)
@@ -162,51 +141,9 @@
       return CGPoint(x: picture.midX, y: picture.midY)
     }
 
-    // A tap on the pad, then a touch there that rests and moves: a drag, its button down.
-    private func drag(_ input: StageInput, at point: CGPoint, in picture: CGSize) {
-      let rests = Duration.milliseconds(200) + OneFinger.rest
-      input.fingerLanded(at: .zero)
-      input.padLanded(FingerSample(point: point, time: .zero), stroke: .pointer(Click.primary), in: picture)
-      _ = input.padLifted(FingerSample(point: point, time: .milliseconds(60)), cancelled: false, in: travel(picture))
-      input.fingerLanded(at: .milliseconds(200))
-      let again = FingerSample(point: point, time: .milliseconds(200))
-      input.padLanded(again, stroke: .pointer(Click.primary), in: picture)
-      _ = input.padWoke(at: rests, in: travel(picture))
-      let moved = FingerSample(point: CGPoint(x: point.x + 20, y: point.y), time: rests + .milliseconds(16))
-      _ = input.padMoved([moved], in: travel(picture))
-    }
-
-    // One finger on the picture sliding right, steadily, then lifted.
-    private func slide(_ input: StageInput, stage: StageView, from point: CGPoint, by distance: CGFloat) {
-      let stroke = stage.stroke(landedAt: point)
-      let picture = stage.canvas.bounds.size
-      input.fingerLanded(at: .zero, stroke: stroke)
-      input.padLanded(FingerSample(point: point, time: .zero), stroke: stroke, in: picture)
-      let counted = 1...6
-      let steps = counted.map { step in
-        let x = point.x + distance * CGFloat(step) / 6
-        return FingerSample(point: CGPoint(x: x, y: point.y), time: .milliseconds(step * 16))
-      }
-      _ = input.padMoved(steps, in: travel(picture))
-      let end = CGPoint(x: point.x + distance, y: point.y)
-      _ = input.padLifted(FingerSample(point: end, time: .milliseconds(120)), cancelled: false, in: travel(picture))
-    }
-
-    private func travel(_ picture: CGSize) -> PadTravel {
-      PadTravel(picture: picture, display: picture, width: picture.width)
-    }
-
-    private func clicks(_ sent: Recorder<InputMessage>) -> [Click] {
-      sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
-    }
-
     private func ups(_ sent: Recorder<InputMessage>) -> [Click] {
-      let all = clicks(sent)
+      let all = ControlledStage.clicks(sent)
       return all.filter { !$0.down }
-    }
-
-    private func moves(_ sent: Recorder<InputMessage>) -> [Pointer] {
-      sent.all.compactMap { if case .pointer(let pointer) = $0 { pointer } else { nil } }
     }
   }
 #endif

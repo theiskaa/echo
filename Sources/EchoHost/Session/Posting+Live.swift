@@ -42,20 +42,32 @@ extension Posting {
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }
     let layouts = LayoutWatch { poster?.layout($0) }
+    // Every change kept: a lid closed and opened before the session reads them must still say both, as the opening
+    // is what asks the picture again.
+    let (lids, reportLid) = AsyncStream<Bool>.makeStream()
+    let lid = LidWatch { reportLid.yield($0) }
     let (locks, report) = AsyncStream<LockNotice>.makeStream()
     let told = Mutex(LockNotice.none)
-    let watch = LockWatch { locked in
-      poster?.lock(locked)
+    let watch = LockWatch { lock in
+      poster?.lock(lock.isLocked)
+      // A closed lid locks the screen as it sleeps the Mac, so the lid is read again as the lock changes.
+      lid.check()
       // Numbered and told under one lock, so a notice read at once is never older than one told after it.
       told.withLock { told in
-        told = LockNotice(locked: locked, number: told.number + 1)
+        told = LockNotice(locked: lock.isLocked, number: told.number + 1, atLockScreen: lock == .locked)
         report.yield(told)
       }
     }
     let (focuses, focused) = AsyncStream<Focus>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let focus = FocusWatch(source: .live) { focused.yield($0) }
+    let placed = Mutex<UInt64?>(nil)
+    let focus = FocusWatch(
+      source: .live,
+      placed: { followed in placed.withLock { $0 = followed ? HostTime.now() : nil } },
+      report: { focused.yield($0) }
+    )
     return Posting(
       post: { poster?.post($0) ?? (false, 0) },
+      hold: { poster?.hold($0) },
       show: { poster?.show($0, place: $1) },
       mayControl: { poster?.mayControl ?? false },
       point: { x, y in await poster?.point(x: x, y: y) },
@@ -84,11 +96,19 @@ extension Posting {
       },
       settled: { await poster?.settled() },
       focuses: focuses,
+      focusPlaced: { placed.withLock { $0 } },
       refusals: refusals,
       pressed: { poster?.pressed },
       exits: exits,
       lockState: { poster?.lockState ?? (false, 0) },
       lockNotice: { told.withLock { $0 } },
+      unlocks: { open in
+        poster?.unlocks(open)
+        if open {
+          DisplayWake.now()
+        }
+      },
+      lids: lids,
       cut: { poster?.cut() },
       release: {
         poster?.finish()
@@ -96,6 +116,8 @@ extension Posting {
       },
       finish: {
         watch.stop()
+        lid.stop()
+        reportLid.finish()
         await layouts.stop()
         report.finish()
         await focus.follow(nil)

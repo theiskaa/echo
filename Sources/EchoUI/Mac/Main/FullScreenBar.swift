@@ -7,14 +7,14 @@ import SwiftUI
 /// buttons' line, in the band's top ``WindowChrome/titleBand``, however tall macOS makes the band.
 public struct FullScreenBar: View {
   let state: MainState
-  let send: (MainEvent) -> Void
+  let send: (MainWindowEvent) -> Void
 
   /// Creates the bar.
   ///
   /// - Parameters:
   ///   - state: What the window draws.
   ///   - send: Receives what the person does.
-  public init(state: MainState, send: @escaping (MainEvent) -> Void) {
+  public init(state: MainState, send: @escaping (MainWindowEvent) -> Void) {
     self.state = state
     self.send = send
   }
@@ -23,7 +23,7 @@ public struct FullScreenBar: View {
   public var body: some View {
     HStack(spacing: .zero) {
       SidebarToggle(words: state.sidebar.toggle, shown: state.sidebar.overlay, onStage: true) {
-        send(.toggleSidebar)
+        send(.main(.toggleSidebar))
       }
       CardHeader(header: state.header, leading: MainLayout.toggleClearance, hold: .zero, onStage: true, send: send)
     }

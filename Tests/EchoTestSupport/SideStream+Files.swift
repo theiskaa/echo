@@ -5,6 +5,24 @@ import Foundation
 import Testing
 
 extension SideStream<FileMessage> {
+  /// The next request for offered files, failing the calling test on any other message.
+  package func nextFetch(sourceLocation: SourceLocation = #_sourceLocation) async throws -> FileFetch {
+    let message = try await next()
+    let fetch: FileFetch? = if case .fetch(let value) = message { value } else { nil }
+    return try #require(fetch, "Expected a file request", sourceLocation: sourceLocation)
+  }
+
+  /// File pieces of the requested size, with no delay or quiet timeout.
+  package static func unpaced(piece: Int = FileData.longest) -> FileSending.Pace {
+    FileSending.Pace(
+      piece: { piece },
+      sent: { _ in 0 },
+      wait: { _ in },
+      now: { .zero },
+      quiet: ManualClock.never
+    )
+  }
+
   /// Files copied on the other Mac, as it offers them: number `id`, every item at every depth counted.
   ///
   /// - Parameters:
@@ -42,19 +60,12 @@ extension SideStream<FileMessage> {
     let offer = try #require(
       FileOffer(purpose: offered.purpose, items: offered.items, bytes: offered.bytes, name: offered.name)
     )
-    let pace = FileSending.Pace(
-      piece: { FileData.longest },
-      sent: { _ in 0 },
-      wait: { _ in },
-      now: { .zero },
-      quiet: ManualClock.never
-    )
     let end = await FileSending.send(
       FileWalk(files, source: source),
       as: offer,
       on: self,
       source: source,
-      pace: pace,
+      pace: Self.unpaced(),
       cancelling: { _ in },
       lingering: { try? await ManualClock.never(.seconds(1)) },
       progress: { _ in }

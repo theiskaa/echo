@@ -11,6 +11,7 @@ import Testing
 
 @MainActor
 struct StageInputRowTests {
+  private let clock = ManualClock()
   private let picture = CGSize(width: 100, height: 100)
   private let inside = CGPoint(x: 10, y: 10)
   // `UIKeyModifierFlags`' bits and HID usages, as UIKit gives them.
@@ -42,7 +43,6 @@ struct StageInputRowTests {
 
   // Input over a visit Studio lets this device control, whose messages are kept, with `text` copied here.
   private func controlling(
-    clock: ManualClock = ManualClock(),
     copied text: String? = nil,
     isPrivate: Bool = false,
     refused: Bool = false
@@ -50,19 +50,15 @@ struct StageInputRowTests {
     let board = Board(text)
     board.isPrivate = isPrivate
     board.refused = refused
-    let pasteboard = Pasteboard(
-      changeCount: { board.count },
-      isPrivate: { board.isPrivate },
-      hasText: { board.text != nil },
-      items: { board.text == nil ? 0 : 1 },
-      text: {
-        board.reads += 1
-        return board.refused ? nil : board.text
-      },
-      put: { _ in },
-      hasPicture: { false },
-      putPicture: { _ in false }
-    )
+    var pasteboard = Pasteboard.empty
+    pasteboard.changeCount = { board.count }
+    pasteboard.isPrivate = { board.isPrivate }
+    pasteboard.hasText = { board.text != nil }
+    pasteboard.items = { board.text == nil ? 0 : 1 }
+    pasteboard.text = {
+      board.reads += 1
+      return board.refused ? nil : board.text
+    }
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard), clock: clock)
     input.show(.controlling)
     return (input, sent, board)
@@ -115,6 +111,27 @@ struct StageInputRowTests {
     #expect(sent.all.count == before)
     #expect(board.reads == 1)
     #expect(input.row.latches[.shift] == .once)
+  }
+
+  @Test("the row's Paste after typing a pause kept apart goes only as it is asked for again, or in a password field")
+  func pasteAfterKept() {
+    for (more, secret) in [("", false), ("h", false), ("", true)] {
+      let (input, sent, board) = controlling(copied: "hunter2")
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.draw(.studio(.controlling) { .reconnecting($0) })
+      input.type("\t")
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+      input.draw(.studio(.controlling))
+      input.type(more)
+      input.secret = secret
+      if !secret {
+        #expect(input.pasteFromRow() == .afterKept)
+        #expect(board.reads == 0)
+        #expect(sent.all.allSatisfy { $0 == .letGo(LetGo()) })
+        #expect(input.buffer.text.isEmpty)
+      }
+      #expect(input.pasteFromRow() == .pasted)
+    }
   }
 
   @Test("the row's Paste sends nothing for text over the most that goes")
@@ -201,7 +218,7 @@ struct StageInputRowTests {
   func hardwarePasteRepeatsAfterCopies() async throws {
     let (input, sent, board) = controlling(copied: "A")
     var missed: [PasteMiss] = []
-    input.pasteMissed = { missed.append($0) }
+    input.events.pasteMissed = { missed.append($0) }
     _ = input.began(.test(leftCommand, commandFlag))
     let before = sent.all.count
     #expect(input.began(.test(usageV, commandFlag, "v")))
@@ -234,7 +251,7 @@ struct StageInputRowTests {
   func hardwarePasteMissed() async throws {
     let (input, sent, _) = controlling(copied: "secret", isPrivate: true)
     var missed: [PasteMiss] = []
-    input.pasteMissed = { missed.append($0) }
+    input.events.pasteMissed = { missed.append($0) }
     let before = sent.all.count
     input.paste()
     #expect(sent.all.count == before)
@@ -417,8 +434,7 @@ struct StageInputRowTests {
 
   @Test("a held row key repeats on the stage's clock, and stops as its press is cancelled")
   func repeatsUntilCancelled() async throws {
-    let clock = ManualClock()
-    let (input, sent, _) = controlling(clock: clock)
+    let (input, sent, _) = controlling()
     input.row(.press(.down), at: .zero)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeatPace.standard.delay)
@@ -431,8 +447,7 @@ struct StageInputRowTests {
 
   @Test("a let go clears every latch and Switch Apps, and stops a row key repeating")
   func letGoClears() async throws {
-    let clock = ManualClock()
-    let (input, sent, _) = controlling(clock: clock)
+    let (input, sent, _) = controlling()
     input.tapRow(.control)
     input.tapRow(.switchApps)
     input.row(.press(.pageDown), at: .seconds(1))
@@ -459,8 +474,7 @@ struct StageInputRowTests {
 
   @Test("a held esc goes once")
   func heldEscGoesOnce() async throws {
-    let clock = ManualClock()
-    let (input, sent, _) = controlling(clock: clock)
+    let (input, sent, _) = controlling()
     input.row(.press(.escape), at: .zero)
     #expect(clock.sleeping == 0)
     clock.advance(by: .seconds(5))
@@ -470,8 +484,7 @@ struct StageInputRowTests {
 
   @Test("a held arrow repeats")
   func heldArrowRepeats() async throws {
-    let clock = ManualClock()
-    let (input, sent, _) = controlling(clock: clock)
+    let (input, sent, _) = controlling()
     input.row(.press(.left), at: .zero)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeatPace.standard.delay)
@@ -483,8 +496,7 @@ struct StageInputRowTests {
 
   @Test("a flick while another key repeats stops that repeat")
   func flickStopsRepeat() async throws {
-    let clock = ManualClock()
-    let (input, sent, _) = controlling(clock: clock)
+    let (input, sent, _) = controlling()
     input.row(.press(.forwardDelete), at: .zero)
     await eventually { clock.sleeping == 1 }
     input.row(.press(.arrows), at: .milliseconds(100))

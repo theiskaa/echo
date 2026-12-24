@@ -19,4 +19,10 @@ enum QRCodeLook {
   static let eyeHole: CGFloat = 1
   /// How far in from a corner mark's edge the disc inside its ring starts, in modules.
   static let eyeDisc: CGFloat = 2
+  /// How many modules a side the ghost of a code has: about as many as the code that shows there.
+  static let ghostSide = 49
+  /// How much of the text's colour the ghost takes, and how far out of focus it is, in points: enough to read as a code
+  /// gone, too little to look for a camera with.
+  static let ghostOpacity = 0.14
+  static let ghostBlur: CGFloat = 3
 }

@@ -27,6 +27,12 @@ package final class MacSearch {
   package private(set) var isLooking = false
   /// What the last look to end heard; nil before one has.
   package private(set) var lastLook: LookReport?
+  /// Whether Local Network is off for Echo, or its alert still waits for the person's answer, as last found: by a
+  /// look's browse of this network, or sooner by a Mac it asked there.
+  package private(set) var localNetworkOff = false
+  /// Whether the last look had a tunnel to ask Macs through, as Tailscale's; true until one has looked, and where
+  /// nothing says whether one is up, as on a Mac.
+  package private(set) var hasTunnel = true
 
   @ObservationIgnored private let nearby: Nearby
   @ObservationIgnored private let tailnet: Tailnet
@@ -99,6 +105,11 @@ package final class MacSearch {
     look(as: identity)
   }
 
+  /// Waits for the look under way to end, or to be stopped; at once with none.
+  package func lookEnds() async {
+    await looking?.value
+  }
+
   /// Keeps only these of the tailnet's Macs, under the names given, at once and in the look under way, as a list they
   /// came on was let go: the rows only it had go with it, and a row it named takes the name a list still kept gives,
   /// with no look to wait for. What the look under way hasn't asked yet of the rest isn't asked.
@@ -115,6 +126,32 @@ package final class MacSearch {
   /// - Parameter macs: The paired Macs.
   package func paired(_ macs: [PairedMac]) {
     directory.paired = macs
+  }
+
+  /// The paired Mac a visit got into answers as sharing where its row shows it, whatever a look before said: one that
+  /// gave no answer as it dozed reads "Can't reach" no more once the visit ends, though its session ended before the
+  /// paired Macs were read. Its row stays where it was. One the visit found gone since answers no more
+  /// (``ended(_:)``).
+  ///
+  /// - Parameter visit: The visit.
+  package func reached(by visit: Visit) {
+    guard let key = visit.state.gotInto, !visit.state.phase.foundNobody else {
+      return
+    }
+    directory.reached(key)
+  }
+
+  /// A visit ended, or is about to be left. One with nobody there found its Mac gone, whatever a look before heard of
+  /// it, and though the Mac let this device in before, until a look hears it again (``heardAgain(_:)``).
+  ///
+  /// - Parameter visit: The visit; one whose Mac answers changes nothing.
+  package func ended(_ visit: Visit) {
+    guard visit.state.phase.foundNobody || visit.state.isSilent,
+      let address = visit.shown?.listed(in: directory.listed)?.address
+    else {
+      return
+    }
+    directory.fellSilent(address)
   }
 
   // One look. Whether a tunnel is up is asked first, and nothing else starts before it answers; without one, no
@@ -135,10 +172,12 @@ package final class MacSearch {
     guard !Task.isCancelled else {
       return
     }
+    hasTunnel = up
     if !up {
       Log.finding.notice("Tailnet: skipped, no tunnel")
       directory.onTailnet = []
     }
+    directory.lookBegins()
     let nearby = nearby
     let tailnet = tailnet
     var progress = LookProgress()
@@ -188,9 +227,14 @@ package final class MacSearch {
         case .network(let look):
           directory.onNetwork = look.macs
           heardNetwork = look
+          localNetworkOff = look.browse == .held || look.browse == .refused
           progress.heardNetwork()
         case .answer(let address, let answered):
           freeSlot()
+          // A launch's first look browses for 20 s while Local Network holds it; a Mac asked says so in 2 s.
+          if answered == .localNetworkRefused, !progress.networkHeard {
+            localNetworkOff = true
+          }
           if answered == .otherKey {
             directory.answeredWithOtherKey(address)
           } else {

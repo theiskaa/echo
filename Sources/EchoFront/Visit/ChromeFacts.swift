@@ -25,6 +25,10 @@ package struct ChromeFacts {
   package var stillWaiting: Bool
   /// A note shown for a few seconds, if any.
   package var passingNote: String?
+  /// Where typing the other Mac's password at its lock screen stands.
+  package var unlockTry = UnlockTry.ready
+  /// Whether it isn't known yet if the other Mac lets this device unlock it, as while reconnecting.
+  package var unlockUnknown = false
   /// Why Pair Again… couldn't forget the Mac at that address, if it couldn't.
   package var pairAgainFailed: String?
   /// Whether the other Mac has a route into the tailnet stored, so a dial that found nobody was also tried there.
@@ -39,8 +43,6 @@ package struct ChromeFacts {
   package var keys: String
   /// The same shortcut as a key cap writes it: "⌘ Esc".
   package var keysCapped: String
-  /// Whether the newer Echo a Mac asks for can be got here, so its message offers the download.
-  package var canDownload: Bool
   /// What the device saves while it shows the Mac, and why; nil where the front end shows nothing of it.
   package var saving: SavingShown?
   /// Reads what the visit's links have carried, which the stats card shows while there is one: read only then, as
@@ -66,7 +68,6 @@ package struct ChromeFacts {
   ///   - code: The code the visit began with, if it began with a scan.
   ///   - keys: The control shortcut as a menu or help writes it.
   ///   - keysCapped: The control shortcut as a key cap writes it.
-  ///   - canDownload: Whether the newer Echo a Mac asks for can be got here.
   ///   - saving: What the device saves, where it saves.
   ///   - carried: Reads what the visit's links have carried, only where the stats card shows it; nil for no reader.
   package init(
@@ -85,7 +86,6 @@ package struct ChromeFacts {
     code: ScannedCode? = nil,
     keys: String,
     keysCapped: String,
-    canDownload: Bool = false,
     saving: SavingShown? = nil,
     carried: (() -> DataCount)? = nil
   ) {
@@ -104,7 +104,6 @@ package struct ChromeFacts {
     self.code = code
     self.keys = keys
     self.keysCapped = keysCapped
-    self.canDownload = canDownload
     self.saving = saving
     self.carried = carried
   }
