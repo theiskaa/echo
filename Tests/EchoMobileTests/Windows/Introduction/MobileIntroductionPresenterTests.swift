@@ -73,7 +73,8 @@ struct MobileIntroductionPresenterTests {
     #expect(help.title == "Not showing up?")
     #expect(
       help.steps.map { String($0.characters) } == [
-        "Open Echo on your Mac.", "Turn on Share this Mac, in Echo's menu.",
+        "Open Echo on your Mac.",
+        "On your Mac, open Echo's menu in the menu bar and turn on Share this Mac.",
       ]
     )
     #expect(help.get == "No Echo on your Mac yet? It's at echotail.net.")

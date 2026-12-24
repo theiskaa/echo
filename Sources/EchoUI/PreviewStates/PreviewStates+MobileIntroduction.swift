@@ -9,7 +9,9 @@
       title: "Not showing up?",
       steps: [
         AttributedString(localized: "Open **Echo** on your Mac."),
-        AttributedString(localized: "Turn on **Share this Mac**, in Echo's menu."),
+        AttributedString(
+          localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**."
+        ),
       ],
       get: "No Echo on your Mac yet? It's at echotail.net."
     )

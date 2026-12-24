@@ -35,10 +35,7 @@ enum MobileIntroductionWords {
         localized: "Open **Echo** on your Mac.",
         comment: "The introduction on iOS: the first step on the Mac; the word in ** is bold"
       ),
-      AttributedString(
-        localized: "Turn on **\(SettingLabelWords.shareThisMac)**, in Echo's menu.",
-        comment: "The introduction on iOS: the second step on the Mac; the words in ** are bold, the switch's name"
-      ),
+      HomeWords.turnOnSharing,
     ],
     get: String(
       localized: "No Echo on your Mac yet? It's at echotail.net.",
