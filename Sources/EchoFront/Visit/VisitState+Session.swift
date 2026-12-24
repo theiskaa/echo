@@ -131,6 +131,16 @@ extension VisitState {
     watched != nil
   }
 
+  /// Whether nobody answers in the visit now: its link went silent, or dropped and is tried again. A paused visit asks
+  /// nobody, so it can't say.
+  var isSilent: Bool {
+    switch phase {
+    case .connected(let watching): watching.silent
+    case .reconnecting: runs
+    default: false
+    }
+  }
+
   /// What the window shows of the Mac while in or reconnecting.
   var watched: Watching? {
     switch phase {

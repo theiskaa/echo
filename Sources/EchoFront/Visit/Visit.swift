@@ -234,6 +234,10 @@ package final class Visit {
   /// Ends the visit, and the main window shows the Mac's page again. The let go goes first, and the session lasts a
   /// moment longer, so a copy made there still arrives.
   package func disconnect() {
+    if state.isSilent {
+      // While it still says which Mac nobody answers at, as nothing of the visit stays after.
+      front.changed()
+    }
     guard let leaving = state.leave() else {
       return
     }

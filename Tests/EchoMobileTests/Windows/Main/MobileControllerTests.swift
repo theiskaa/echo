@@ -858,6 +858,39 @@ struct MobileControllerTests {
     #expect(controller.state.home.everyMac.map(\.summary.status) == [MacWords.cantReach])
   }
 
+  /// Where a visit stands as it is left.
+  enum Leaving: CaseIterable {
+    /// Its link went silent.
+    case silent
+    /// Its link dropped, and is tried again.
+    case triedAgain
+    /// Echo was away.
+    case paused
+  }
+
+  @Test(
+    "a Mac whose visit is left while nobody answers can't be reached, not ready; left while paused, it stays ready",
+    arguments: Leaving.allCases
+  )
+  func leftUnanswered(_ leaving: Leaving) async throws {
+    let (controller, _, close) = try await letInOnce()
+    defer { close() }
+    let visit = try #require(controller.stage?.visit)
+    var watching = try #require(visit.state.watched)
+    switch leaving {
+    case .silent:
+      watching.silent = true
+      _ = visit.state.heard(.connected(watching))
+    case .triedAgain:
+      visit.state.retry(from: watching)
+    case .paused:
+      visit.pause()
+    }
+    controller.send(.main(.viewer(.leave)))
+    let expected = leaving == .paused ? HomeWords.ready : MacWords.cantReach
+    #expect(controller.state.home.everyMac.map(\.summary.status) == [expected])
+  }
+
   @Test("a name typed that nobody answered at gives the page to its Mac once a look hears it there")
   func typedHeardAgain() async throws {
     let answer = Mutex(ProbeAnswer.noAnswer)

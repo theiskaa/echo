@@ -141,12 +141,14 @@ package final class MacSearch {
     directory.reached(key)
   }
 
-  /// A visit ended. One with nobody there found its Mac gone, whatever a look before heard of it, and though the Mac
-  /// let this device in before, until a look hears it again (``heardAgain(_:)``).
+  /// A visit ended, or is about to be left. One with nobody there found its Mac gone, whatever a look before heard of
+  /// it, and though the Mac let this device in before, until a look hears it again (``heardAgain(_:)``).
   ///
-  /// - Parameter visit: The visit; one that goes on changes nothing.
+  /// - Parameter visit: The visit; one whose Mac answers changes nothing.
   package func ended(_ visit: Visit) {
-    guard visit.state.phase.foundNobody, let address = visit.shown?.listed(in: directory.listed)?.address else {
+    guard visit.state.phase.foundNobody || visit.state.isSilent,
+      let address = visit.shown?.listed(in: directory.listed)?.address
+    else {
       return
     }
     directory.fellSilent(address)
