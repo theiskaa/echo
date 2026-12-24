@@ -59,13 +59,14 @@
     }
 
     @Test(
-      "where streams are kept, a link its viewer is done with ends for the shared Mac at once, though still held",
-      .timeLimit(.minutes(1))
+      "a link its viewer is done with ends for the shared Mac at once, though still held, its streams kept or not",
+      .timeLimit(.minutes(1)),
+      arguments: Listening.rules
     )
-    func discarded() async throws {
+    func discarded(forGood: Bool) async throws {
       try await Self.withSharedMac { port, sessions in
         var sessions = sessions.makeAsyncIterator()
-        let link = try await Self.dial(port, keeping: Listening.kept(true))
+        let link = try await Self.dial(port, keeping: Listening.kept(forGood))
         let shared = try #require(await sessions.next())
         link.discard()
         #expect(link.hasEnded)
@@ -76,7 +77,7 @@
     }
 
     @Test(
-      "a link nothing holds any more ends for the shared Mac though nobody discarded it, its streams kept or not",
+      "a link nothing holds any more ends for the shared Mac though nobody discarded it, even one that heard sound",
       .timeLimit(.minutes(1)),
       arguments: Listening.rules
     )
@@ -85,6 +86,7 @@
         var sessions = sessions.makeAsyncIterator()
         var link: Link? = try await Self.dial(port, keeping: Listening.kept(forGood))
         let shared = try #require(await sessions.next())
+        #expect(await link?.datagrams.open() == true)
         #expect(link?.hasEnded == false)
         link = nil
         await shared.untilClosed()
@@ -181,11 +183,12 @@
     @Test(
       "a look brings back a sharing Mac's key, and leaves that Mac no session and no stream to keep",
       .timeLimit(.minutes(1)),
-      arguments: Listening.rules
+      arguments: Listening.rules,
+      Listening.rules
     )
-    func looked(forGood: Bool) async throws {
+    func looked(forGood: Bool, keptThere: Bool) async throws {
       let kept = Listening.kept(forGood)
-      let there = Listening.kept(forGood)
+      let there = Listening.kept(keptThere)
       try await Self.withSharedMac(keeping: there) { port, sessions in
         var sessions = sessions.makeAsyncIterator()
         // Dialled first, so the shared Mac is known to listen.
@@ -202,7 +205,7 @@
         // a handshake repeated under load left beside them.
         let connections = there.count * EndedConnections.connection
         let streams = (there.bytes - connections) / (EndedConnections.lane - EndedConnections.connection)
-        #expect(streams == (forGood ? 2 * 3 : 0))
+        #expect(streams == (keptThere ? 2 * 3 : 0))
         first.discard()
         last.discard()
       }

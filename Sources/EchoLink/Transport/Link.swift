@@ -1,8 +1,8 @@
 import EchoWire
 
 /// One connection between the two Macs: who is on the other end, its three lanes, its datagrams, and the side streams
-/// of the file lane, which the viewer opens, one per transfer. The connection lasts until the link is discarded or its
-/// last copy goes.
+/// of the file lane, which the viewer opens, one per transfer. The connection lasts until the viewer discards the link
+/// or its last copy goes; on the shared Mac, until the session it was handed to is over.
 public struct Link: Sendable {
   /// This Mac's key.
   public let local: KeyHash
@@ -28,7 +28,7 @@ public struct Link: Sendable {
   private let arrivals: SideArrivals
   /// Says the link no longer waits at the door: it was let in, or its request reached the person.
   let cleared: @Sendable () -> Void
-  // Ends the connection at once, where its last copy going doesn't.
+  // Ends the connection, on the viewer's side.
   private let ends: @Sendable () -> Void
   private let readHealth: @Sendable () async -> LinkHealth?
 
@@ -46,8 +46,8 @@ public struct Link: Sendable {
   ///   - arrivals: The side streams the other Mac opens, on the shared Mac's side.
   ///   - cleared: Called once the link is let in, or its request reaches the person: it no longer counts as
   ///     waiting at the door. Nothing for a link the viewer dialled.
-  ///   - ends: Ends the connection as this Mac is done with it, whatever still holds or reads it. Nothing where the
-  ///     connection ends as its last copy goes.
+  ///   - ends: Ends the connection as this Mac is done with it, whatever still holds or reads it. Nothing for a link
+  ///     the shared Mac took, which ends as its session does.
   ///   - health: Reads what QUIC believes of the path. Nil where there is no QUIC.
   ///   - tally: Counts what the link carries. Nothing is counted where there is no QUIC.
   ///   - interface: The kind of the first interface of its path as it connected. None where there is no QUIC.
@@ -152,8 +152,8 @@ public struct Link: Sendable {
   }
 
   /// This Mac is done with the link, as its session is over, whichever Mac ended it, or as it is a standby nothing
-  /// needs: its connection ends, at once or as the link's last copy goes, which tells the other Mac as soon as a packet
-  /// gets through.
+  /// needs: its connection ends as soon as nothing is opening on it, which tells the other Mac as soon as a packet gets
+  /// through. Nothing for a link the shared Mac took, which ends as its session does.
   package func discard() {
     ends()
   }
