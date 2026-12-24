@@ -308,6 +308,7 @@
       var state = mobileRenaming
       if case .mac(var shown) = state.stage {
         shown.page.editor = officeEditor(at: .onPage)
+        shown.page.editor?.target = .mac(shown.page.id)
         state.stage = .mac(shown)
       }
       return state
