@@ -11,7 +11,7 @@ struct HomeSection<Content: View>: View {
       if let heading {
         Text(heading)
           .font(Typography.section)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .padding(.horizontal, HomeLayout.headingInset)
           .accessibilityAddTraits(.isHeader)
           .transition(.opacity)

@@ -81,7 +81,7 @@ struct HomeList<Live: View>: View {
           if let waits = home.waits {
             Text(waits)
               .font(Typography.body)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
               .multilineTextAlignment(.center)
               .frame(maxWidth: waitsWidth)
               .frame(maxWidth: .infinity)
@@ -245,13 +245,19 @@ struct HomeList<Live: View>: View {
     return overVisit ? Colors.sidebar : .clear
   }
 
+  // What its card is drawn on: the lists' card one column wide. Beside a page that colour is the list's own ground's in
+  // dark, so there the card is a lift above it, as a card on a visit's page is.
+  private var cardGround: Color {
+    oneColumn ? Colors.listCard : Colors.visitCard
+  }
+
   // The card first: the Mac open here, or else the Mac opened last.
   @ViewBuilder private var card: some View {
     if home.openNow != nil {
       openNow
     } else if let last = home.last {
       HomeSection(heading: last.heading) {
-        LastMacCard(card: last) {
+        LastMacCard(card: last, ground: cardGround) {
           menu(for: last.id, details: true)
         } send: { event in
           send(.main(event))
@@ -302,7 +308,7 @@ struct HomeList<Live: View>: View {
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
       HomeSection(heading: open.heading) {
-        OpenNowCard(card: open, live: live) { send(.showVisit) }
+        OpenNowCard(card: open, ground: cardGround, live: live) { send(.showVisit) }
           .onScrollVisibilityChange { cardScrolledIn = $0 }
           .menuLift(corner: Radius.group)
           .contextMenu { menu(for: open.id, details: false) }

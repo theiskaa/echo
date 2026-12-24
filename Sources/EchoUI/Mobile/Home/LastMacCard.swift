@@ -10,6 +10,8 @@ import SwiftUI
 /// words in a wide one. Where text is at an accessibility size the words stand under the tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
+  /// What it is drawn on.
+  var ground = Colors.listCard
   /// The Mac's menu: Rename…, Details and Forget.
   @ViewBuilder let menu: () -> Actions
   let send: (MainEvent) -> Void
@@ -43,7 +45,7 @@ struct LastMacCard<Actions: View>: View {
     .padding(.horizontal, HomeLayout.cardInset)
     .padding(.vertical, HomeLayout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Colors.listCard, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
+    .background(ground, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
     // Watch giving way to Try Again and what to check, and back, in place: the card's top stays, and it grows or
     // shrinks at its foot.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
@@ -121,7 +123,7 @@ struct LastMacCard<Actions: View>: View {
           .lineLimit(2)
         HomeLine(line: card.summary.line, status: card.summary.status, dot: card.summary.dot?.color)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .contentTransition(.opacity)
       }
       .multilineTextAlignment(.leading)
@@ -138,7 +140,7 @@ struct LastMacCard<Actions: View>: View {
     case .tell(let words):
       Text(words)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
     }
   }
@@ -155,7 +157,7 @@ struct LastMacCard<Actions: View>: View {
         ForEach(checks) { check in
           HStack(spacing: HomeLayout.gap) {
             Image(systemName: check.symbol)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
               .frame(width: checkSymbol)
               .accessibilityHidden(true)
             Text(check.text)

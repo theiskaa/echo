@@ -38,8 +38,7 @@ struct HomeMacRow: View {
         Button(action: info) {
           Image(systemName: "info.circle")
             .font(Typography.rowInfo)
-            // The colour itself, as a button's label draws the secondary style in its tint.
-            .foregroundStyle(Color.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .frame(width: infoSide, height: infoSide)
             .contentShape(.rect)
         }
@@ -104,7 +103,7 @@ struct HomeMacRow: View {
         .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
       HomeLine(line: mac.summary.line, status: mac.summary.status, dot: mac.summary.dot?.color)
         .font(Typography.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .contentTransition(.opacity)
     }
     .multilineTextAlignment(.leading)

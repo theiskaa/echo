@@ -8,6 +8,8 @@ import SwiftUI
 /// another.
 struct OpenNowCard<Live: View>: View {
   let card: OpenNowState
+  /// What it is drawn on.
+  var ground = Colors.listCard
   /// The still of the visit's picture, which draws nothing while there is none.
   let live: Live
   let show: () -> Void
@@ -26,7 +28,7 @@ struct OpenNowCard<Live: View>: View {
             .lineLimit(2)
           HomeLine(line: card.line, status: card.status, dot: card.lineDot?.color)
             .font(Typography.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .contentTransition(.opacity)
         }
         .multilineTextAlignment(.leading)
@@ -43,7 +45,7 @@ struct OpenNowCard<Live: View>: View {
       .padding(.vertical, HomeLayout.cardRise)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .background(Colors.listCard, in: outline)
+    .background(ground, in: outline)
     // Where the visit stands changes in place, as watching giving way to reconnecting.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
     .onGeometryChange(for: CGFloat.self) { proxy in
