@@ -260,6 +260,25 @@ extension TypingBufferTests {
     #expect(buffer.insert("Hello world.").isEmpty)
   }
 
+  @Test("what a Delete by hand leaves of what was dictated is read back after the dictation, for the next word's space")
+  func deletedAsDictationEnds() {
+    var buffer = dictated("Hello world")
+    _ = buffer.deleteBackward()
+    buffer.dictates = false
+    _ = buffer.settleDictated()
+    #expect(buffer.text == "Hello worl")
+  }
+
+  @Test("a letter deleted by hand that iOS still has in its guess is not read back once the dictation is over")
+  func deletedAndSaidOn() {
+    var buffer = dictated("Hello world")
+    _ = buffer.deleteBackward()
+    #expect(buffer.replace(0..<10, with: "Hello world again") == [.fix(deletes: 0, text: " again")])
+    buffer.dictates = false
+    _ = buffer.settleDictated()
+    #expect(buffer.text == " again")
+  }
+
   @Test("a line break left in a guess is pressed once the dictation is over, and only the line after it is read back")
   func lineBreakAtEnd() {
     var buffer = dictated("Dear Anna")

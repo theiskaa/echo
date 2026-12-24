@@ -108,7 +108,7 @@ nonisolated struct DictatedText: Equatable {
     let now = text + words
     // After text of which nothing is left to go all that is typed goes, whatever it is, unless iOS gives words again.
     if !tookBack, onMac.isEmpty, start(in: text) == text.count {
-      kept = String(now.prefix(begins(at: text.count, in: Array(now), after: known(in: text))))
+      keep(now.prefix(begins(at: text.count, in: Array(now), after: known(in: text))))
       gap = .pause
     }
     // iOS may type a space by itself before the final words.
@@ -141,10 +141,9 @@ nonisolated struct DictatedText: Equatable {
   mutating func settle(_ text: String) -> [TypingBuffer.Sent] {
     let start = start(in: text)
     let rest = text.dropFirst(start)
-    moved = moved || !text.hasPrefix(kept)
     // A guess taken back says nothing of what is kept, which the final words are still to be told from.
     if !rest.isEmpty {
-      kept = String(text.prefix(start))
+      keep(text.prefix(start))
     }
     let same = zip(onMac, rest)
       .prefix { $0 == $1 }
@@ -194,6 +193,22 @@ nonisolated struct DictatedText: Equatable {
       // The key may have taken that space, or typed after it.
       kept.removeLast()
     }
+  }
+
+  /// A Delete by hand took the last character of the keyboard's text: what is left was all said before, and is there as
+  /// surely as it was.
+  ///
+  /// - Parameter text: The keyboard's text after it.
+  mutating func erase(to text: String) {
+    let known = !moved
+    keep(.key, all: text)
+    moved = !known || kept != text
+  }
+
+  // iOS's own text of what was said before is kept from here on, which the Mac may have in other words.
+  private mutating func keep(_ said: Substring) {
+    moved = moved || kept != said
+    kept = String(said)
   }
 
   // Nothing that went changes any more.

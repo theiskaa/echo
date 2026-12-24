@@ -511,7 +511,7 @@ nonisolated struct TypingBuffer: Equatable {
     shift(by: left.utf16.count - tailLength)
     tail = left
     settle()
-    dictated?.keep(.key, all: tail)
+    dictated?.erase(to: tail)
   }
 
   private mutating func settle() {
