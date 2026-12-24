@@ -71,10 +71,8 @@ struct ApprovalQuestion: View {
       Text(code.label)
         .font(Typography.caption)
         .foregroundStyle(.secondary)
-      Text(code.digits)
+      Text(code: code.digits, spacing: Typography.promptCodeSize * Typography.codeSpacing)
         .font(Typography.promptCode)
-        .tracking(Typography.promptCodeSize * Typography.codeSpacing)
-        .padding(.leading, Typography.promptCodeSize * Typography.codeSpacing)
         .textSelection(.enabled)
     }
     .padding(Spacing.m)
