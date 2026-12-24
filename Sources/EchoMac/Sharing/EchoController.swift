@@ -270,7 +270,7 @@ final class EchoController {
       failure = nil
       forgetOpened(id)
     case .keepLook(let look, let id):
-      preferences.looks.keep(look, for: id)
+      keepLook(look, for: id)
     case .keepThisMacLook(let look):
       let was = name
       preferences.looks.thisDevice = look

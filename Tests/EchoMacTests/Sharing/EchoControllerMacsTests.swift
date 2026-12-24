@@ -62,6 +62,18 @@ struct EchoControllerMacsTests {
     #expect(preferences.looks == MacLooks())
   }
 
+  @Test("a name still being typed as its Mac is forgotten isn't kept for it, and one for a Mac only found nearby is")
+  func keepsNoneForgotten() async throws {
+    let preferences = Preferences(choices)
+    let echo = try await keyed([], preferences)
+    await echo.refreshMacs()
+    for id in [work.choiceID, "den.local"] {
+      echo.send(.keepLook(MacLook(name: "Desk"), id: id))
+    }
+    #expect(preferences.looks.look(of: work) == MacLook())
+    #expect(preferences.looks.look("den.local") == MacLook(name: "Desk"))
+  }
+
   @Test("a Mac forgotten every way takes the zooms kept for its displays with it, and its address's, and no other's")
   func forgetZooms() async throws {
     let preferences = Preferences(choices)

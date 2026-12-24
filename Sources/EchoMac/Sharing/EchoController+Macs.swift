@@ -138,6 +138,19 @@ extension EchoController {
     visits(row: id) && viewer?.visit.shown?.ended == false
   }
 
+  /// Keeps the name and icon chosen for another Mac, but for one forgotten while they were being changed, whose name
+  /// and icon went with it.
+  ///
+  /// - Parameters:
+  ///   - look: The name and icon.
+  ///   - id: The Mac, by its ``ListedMac/choiceID``.
+  func keepLook(_ look: MacLook, for id: String) {
+    if let knownMacs, ListedMac.isKeyed(id), knownMacs.mac(choiceID: id) == nil {
+      return
+    }
+    preferences.looks.keep(look, for: id)
+  }
+
   // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for
   // its displays, also as kept at its address before it was paired: a Mac keeps nothing else for another.
   private func forgetLook(of mac: PairedMac) {
