@@ -62,7 +62,8 @@ struct MobileMenuPresenterTests {
     pointing: TouchMode? = nil,
     covered: Bool = false,
     addsMac: Bool = false,
-    keysDown: Set<UInt16> = []
+    keysDown: Set<UInt16> = [],
+    introducing: Bool = false
   ) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: viewer,
@@ -73,7 +74,8 @@ struct MobileMenuPresenterTests {
       pointing: pointing,
       covered: covered,
       addsMac: addsMac,
-      keysDown: keysDown
+      keysDown: keysDown,
+      introducing: introducing
     )
   }
 
@@ -146,6 +148,13 @@ struct MobileMenuPresenterTests {
     let hiding = menu(viewer: controlling, visit: visit(.connected(drawn)), keys: asked)
     #expect(hiding.keysTitle == MobileMenuWords.hideKeys)
     #expect(!menu(viewer: viewer, visit: nil).keysOn)
+  }
+
+  @Test("Show Keys is greyed while a page of the introduction pairs the Mac, as no keys row can show there")
+  func showKeysRests() {
+    let pairing = visit(.connecting)
+    #expect(menu(viewer: viewer, visit: pairing).keysOn)
+    #expect(!menu(viewer: viewer, visit: pairing, introducing: true).keysOn)
   }
 
   @Test("the menu says Hide Keys while the person's choice shows the row, When I touch where it helps too")

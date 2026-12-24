@@ -41,8 +41,8 @@ nonisolated struct MobileMenuState: Equatable {
   var showsKeys = false
   /// "Show Keys", or "Hide Keys" while the person's choice shows the keys row.
   var keysTitle = MobileMenuWords.showKeys
-  /// Whether Show Keys or Hide Keys applies: while a visit is under way. It has no key of its own, so it stays on
-  /// while the keys go to the Mac.
+  /// Whether Show Keys or Hide Keys applies: while a visit is under way, but on no page of the introduction, where no
+  /// keys row can show. It has no key of its own, so it stays on while the keys go to the Mac.
   var keysOn = false
   /// "Show Keyboard", or "Hide Keyboard" while Echo's keyboard is up, while a visit is under way and nothing else on
   /// the stage brings the keyboard up or puts it away; nil otherwise.
