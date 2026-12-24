@@ -131,7 +131,6 @@ extension MobileController {
       looking: search.isLooking,
       found: !unpaired.isEmpty && unpaired.allSatisfy { $0.sharing == true },
       lookedHere: lookedHere,
-      hasTailscale: false,
       last: search.lastLook?.browse
     )
     .wait

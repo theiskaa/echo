@@ -124,7 +124,7 @@ extension MacIntroductionPresenter {
   }
 
   // While no Mac is found the looks go on by themselves, so it says so between two of them too, and the spinner never
-  // blinks. With Local Network off another look helps only where Tailscale is asked as well.
+  // blinks. With Local Network off they find no Mac but where Tailscale is asked as well, so else it says nothing.
   private static func look(_ facts: MacIntroductionFacts, isEmpty: Bool, in window: MainFacts) -> LookAgainState? {
     guard facts.lastLook != .refused || facts.hasTailscale else {
       return nil

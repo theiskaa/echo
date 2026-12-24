@@ -25,8 +25,6 @@ package struct IntroductionLook: Equatable, Sendable {
   package var found: Bool
   /// Whether this rule has started a look since the page came, or since Echo came back in front.
   package var lookedHere: Bool
-  /// Whether Tailscale is installed here, on a Mac: a look then asks it too. iOS can't list its devices, so false.
-  package var hasTailscale: Bool
   /// How the last look went; nil before the first.
   package var last: NearbyLook.Browse?
 
@@ -39,7 +37,6 @@ package struct IntroductionLook: Equatable, Sendable {
     looking: Bool,
     found: Bool,
     lookedHere: Bool,
-    hasTailscale: Bool,
     last: NearbyLook.Browse?
   ) {
     self.onLastPage = onLastPage
@@ -49,7 +46,6 @@ package struct IntroductionLook: Equatable, Sendable {
     self.looking = looking
     self.found = found
     self.lookedHere = lookedHere
-    self.hasTailscale = hasTailscale
     self.last = last
   }
 
@@ -61,6 +57,6 @@ package struct IntroductionLook: Equatable, Sendable {
     guard lookedHere, last != .held else {
       return Self.first
     }
-    return found || (last == .refused && !hasTailscale) ? nil : Self.again
+    return found ? nil : Self.again
   }
 }

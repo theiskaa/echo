@@ -222,7 +222,6 @@ extension MainController {
       looking: echo.isLooking,
       found: !macs.isEmpty && !macs.hasSilent,
       lookedHere: lookedHere,
-      hasTailscale: configuration.hasTailscale,
       last: echo.search.lastLook?.browse
     )
   }

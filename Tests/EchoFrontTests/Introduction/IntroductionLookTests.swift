@@ -7,7 +7,6 @@ struct IntroductionLookTests {
   private static func rule(
     lookedHere: Bool = true,
     found: Bool = false,
-    hasTailscale: Bool = false,
     last: NearbyLook.Browse? = .underWay(after: .milliseconds(20))
   ) -> IntroductionLook {
     IntroductionLook(
@@ -17,7 +16,6 @@ struct IntroductionLookTests {
       looking: false,
       found: found,
       lookedHere: lookedHere,
-      hasTailscale: hasTailscale,
       last: last
     )
   }
@@ -62,15 +60,8 @@ struct IntroductionLookTests {
     #expect(Self.rule(lookedHere: false, found: true).wait == IntroductionLook.first)
   }
 
-  @Test("with Local Network off the looks stop, but for one more after coming back in front")
+  @Test("with Local Network off it goes on looking, so once that is turned on beside Echo the page says so")
   func refused() {
-    #expect(Self.rule(last: .refused).wait == nil)
-    #expect(Self.rule(lookedHere: false, last: .refused).wait == IntroductionLook.first)
-  }
-
-  @Test("on a Mac with Tailscale, Local Network off doesn't stop the looks, as each asks Tailscale too")
-  func refusedWithTailscale() {
-    #expect(Self.rule(hasTailscale: true, last: .refused).wait == IntroductionLook.again)
-    #expect(Self.rule(found: true, hasTailscale: true, last: .refused).wait == nil)
+    #expect(Self.rule(last: .refused).wait == IntroductionLook.again)
   }
 }
