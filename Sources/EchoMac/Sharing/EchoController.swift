@@ -19,6 +19,12 @@ final class EchoController {
     lifetime.stopsUnderway
   }
 
+  /// Whether this copy may post for a viewer: while sharing, and until every session of a service switched off has
+  /// withdrawn its input.
+  var mayPost: Bool {
+    sharing || stopsUnderway > 0
+  }
+
   /// The session this Mac shares, and the Mac asking for one, as the service last said.
   private(set) var host = HostState()
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.

@@ -261,12 +261,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let person = container.pane.input.person
     let posted = PostedInputGuard(opening: container.echo.opening, own: person.came) { note.show(at: $0) }
     self.posted = posted
-    // Armed again as each session starts, which makes a tap missing before. A viewer allowed to control this Mac counts
-    // as controlling it even while Accessibility is off for Echo here: its input goes again before that is told here.
+    // Armed for as long as this Mac is shared, so nothing posted slips into a menu as a session starts or ends, and
+    // again as each session starts, which makes a tap missing before. A viewer allowed to control this Mac counts as
+    // controlling it even while Accessibility is off for Echo here: its input goes again before that is told here.
     follow { [echo = container.echo] in
-      echo.host.viewerMayControl ? echo.host.viewerKey : nil
-    } apply: { key in
-      posted.arm()
+      (echo.mayPost, echo.host.viewerMayControl ? echo.host.viewerKey : nil)
+    } apply: { mayPost, key in
+      posted.arm(mayPost)
       person.viewed(by: key)
     }
   }

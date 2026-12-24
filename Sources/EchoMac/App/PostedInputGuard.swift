@@ -4,18 +4,19 @@ import EchoHost
 import EchoLink
 
 /// Drops every event Echo posted for a viewer that reaches this copy's own windows, so a viewer can never click or type
-/// into them, such as to allow another Mac or to choose what new Macs may do. On for as long as the copy runs, whether
-/// or not it shares this Mac, as the viewer can be another copy's; the person's own events pass through as they are,
-/// and are told, so what only the person may do waits for them (``PersonWatch``). Each click it drops is told too, so
-/// Echo can say why nothing happened.
+/// into them, such as to allow another Mac or to choose what new Macs may do. The person's own events pass through as
+/// they are, and are told, so what only the person may do waits for them (``PersonWatch``). Each click it drops is told
+/// too, so Echo can say why nothing happened.
 ///
 /// One opening, ``DropOpening``: while a drop Echo began itself runs, its own one press into its drop panel's window,
 /// and the drags and release that carry the drag the panel starts, pass for at most a second.
 ///
-/// Two layers: a local monitor for events AppKit dispatches, and a tap on Echo's own process for the ones a menu, a
-/// pop-up or a held control reads in its own tracking loop, which no monitor sees. The tap needs Accessibility,
-/// which posting needs too: every Accessibility change makes a missing or dead tap again, tried for a moment as trust
-/// can follow the notice, and each ``arm()`` makes a missing one.
+/// Two layers: a local monitor for events AppKit dispatches, on for as long as the copy runs, as the viewer can be
+/// another copy's; and a tap on Echo's own process for the ones a menu, a pop-up or a held control reads in its own
+/// tracking loop, which no monitor sees. The tap holds every event up for a trip to the main thread, 58 to 72 µs at the
+/// median, so it is there only while this copy may post. It needs Accessibility, which posting needs too: every
+/// Accessibility change makes a missing or dead one again, tried for a moment as trust can follow the notice, and so
+/// does each ``arm(_:)``.
 final class PostedInputGuard {
   nonisolated enum Decision: Equatable, Sendable {
     case pass
@@ -29,10 +30,12 @@ final class PostedInputGuard {
   private var monitor: Any?
   private var accessibility: (any NSObjectProtocol)?
   private var rearming: Task<Void, Never>?
+  // Whether this copy may post, as last told.
+  private var posts = false
   private var tap: CFMachPort?
   private var source: CFRunLoopSource?
 
-  /// Creates the guard, on until it goes.
+  /// Creates the guard, on until it goes, its tap once this copy may post.
   ///
   /// - Parameters:
   ///   - opening: The one way posted events reach Echo: its own drop, while it runs.
@@ -61,7 +64,6 @@ final class PostedInputGuard {
       .addObserver(forName: .accessibilityChanged, object: nil, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.rearm() }
       }
-    arm()
   }
 
   isolated deinit {
@@ -81,13 +83,13 @@ final class PostedInputGuard {
     // Unstructured: a few tries a moment apart, cancelled when the guard goes or the next change comes.
     rearming = Task { [weak self] in
       for _ in 0..<AccessibilityNotice.tries {
-        guard let self, !Task.isCancelled else {
+        guard let self, self.posts, !Task.isCancelled else {
           return
         }
         if let tap = self.tap, !CGEvent.tapIsEnabled(tap: tap) {
           self.stopTap()
         }
-        self.arm()
+        self.startTap()
         if self.tap != nil {
           return
         }
@@ -155,8 +157,19 @@ final class PostedInputGuard {
     }
   }
 
-  /// Makes the tap if it is still missing, once Accessibility is on.
-  func arm() {
+  /// Makes the tap if it is still missing, once Accessibility is on, or takes it away.
+  ///
+  /// - Parameter posts: Whether this copy may post for a viewer now (``EchoController/mayPost``).
+  func arm(_ posts: Bool) {
+    self.posts = posts
+    if posts {
+      startTap()
+    } else {
+      stopTap()
+    }
+  }
+
+  private func startTap() {
     guard tap == nil else {
       return
     }

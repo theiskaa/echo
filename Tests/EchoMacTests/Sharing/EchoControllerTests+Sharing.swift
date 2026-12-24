@@ -83,19 +83,22 @@ extension EchoControllerTests {
   }
 
   @Test(
-    "a deliberate stop leaves Echo busy until the service has stopped, then cancels its run and starts nothing",
+    "a deliberate stop guards Echo's menus until the service has stopped, then cancels its run and starts nothing",
     .timeLimit(.minutes(1))
   )
   func deliberateStop() async {
     await EchoController.withSharing(holdsStops: true) { echo, held, pauses in
+      #expect(echo.mayPost)
       echo.send(.share(false))
       await eventually { held.log.contains(.stop(1)) }
       #expect(!echo.sharing)
+      #expect(echo.mayPost)
       #expect(!echo.isIdle)
       #expect(held.log == [.run(1), .stop(1)])
       held.finishStop(1)
       await eventually { echo.stopsUnderway == 0 }
       #expect(held.log == [.run(1), .stop(1), .cancelled(1)])
+      #expect(!echo.mayPost)
       #expect(echo.isIdle)
       held.end(run: 1, throwing: .closed)
       await settle()
