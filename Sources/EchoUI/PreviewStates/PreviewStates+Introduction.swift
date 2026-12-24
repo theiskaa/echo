@@ -45,7 +45,7 @@
       $0.title = "Find your Mac"
       $0.line = "Keep Echo open on your Mac. It shows up here by itself."
       $0.note = nil
-      $0.main = IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.scan))
+      $0.main = IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.otherWays))
       $0.quiet = IntroductionButton(title: "Not Now", event: .introduction(.skip))
     }
 

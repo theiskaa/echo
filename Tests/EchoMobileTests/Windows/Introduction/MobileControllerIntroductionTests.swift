@@ -124,7 +124,7 @@ struct MobileControllerIntroductionTests {
   func otherWays() async throws {
     let controller = try await controller(kept: "find")
     await onPage(controller)
-    controller.send(.main(.introduction(.scan)))
+    controller.send(.main(.introduction(.otherWays)))
     #expect(controller.state.scan?.showsOtherWays == true)
     #expect(controller.state.introduction?.frame.step == .find)
   }

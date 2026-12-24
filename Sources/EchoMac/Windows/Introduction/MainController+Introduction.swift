@@ -50,7 +50,7 @@ extension MainController {
       session.shares = on
     case .settings(let event):
       set(event)
-    case .scan, .openSystemSettings:
+    case .otherWays, .openSystemSettings:
       // iOS's alone.
       break
     }

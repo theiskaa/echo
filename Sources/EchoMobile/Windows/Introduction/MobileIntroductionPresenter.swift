@@ -104,7 +104,7 @@ enum MobileIntroductionPresenter {
       .find,
       title: title,
       line: line,
-      main: IntroductionButton(title: HomeWords.otherWays, event: .introduction(.scan)),
+      main: IntroductionButton(title: HomeWords.otherWays, event: .introduction(.otherWays)),
       quiet: notNow
     )
   }

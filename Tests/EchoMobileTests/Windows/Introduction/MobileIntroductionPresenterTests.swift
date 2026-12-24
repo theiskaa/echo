@@ -99,7 +99,7 @@ struct MobileIntroductionPresenterTests {
   @Test("the foot and Back are the same while the page looks, once none or one is found, and with Local Network off")
   func sameFoot() throws {
     let looking = try page(finding(last: nil)).frame
-    #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.scan)))
+    #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.otherWays)))
     #expect(looking.quiet == IntroductionButton(title: "Not Now", event: .introduction(.next)))
     #expect(looking.back?.event == .introduction(.back))
     for facts in [finding(last: heard), finding([mac("Studio")], last: heard), finding(last: .refused)] {
