@@ -115,12 +115,10 @@ package enum MacWords {
       """
   )
 
-  package static func turnOnSharing(_ name: String) -> String {
-    String(
-      localized: "Turn on sharing on \(name) to open it",
-      comment: "A Mac's row: a Mac not sharing, under the pointer; the name is that Mac's"
-    )
-  }
+  package static let turnOnSharing = String(
+    localized: "Turn on sharing there to open it.",
+    comment: "A Mac's row: a Mac not sharing, under the pointer, in the one line under its name"
+  )
 
   package static func asksToAllow(here: Here) -> String {
     String(

@@ -38,7 +38,7 @@ package enum MacRowPresenter {
     case .outOfReach:
       row.detail = MacWords.cantReach
     case .notSharing:
-      (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing(name.inSentence), .closed)
+      (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing, .closed)
     case .sharing:
       (row.detail, row.dot) = (MacWords.sharing, .live)
     case .unknown:

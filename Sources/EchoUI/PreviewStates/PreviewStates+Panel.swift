@@ -31,7 +31,7 @@
         "Work MacBook",
         symbol: "laptopcomputer",
         detail: "Not sharing",
-        hint: "Turn on sharing on \("Work MacBook".inSentence) to open it"
+        hint: "Turn on sharing there to open it."
       ),
       panelMac(
         "air",
