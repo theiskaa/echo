@@ -127,8 +127,9 @@ nonisolated struct HeldText {
   // When the picture came back and what was typed over it couldn't go, or more of that was typed since; nil once
   // nothing joins it (``closes()``).
   private var restAt: Duration?
-  // When something last went that may move the Mac's focus, or that moved with nothing sent that took it.
-  private var lastMove: Duration?
+  // When something last went that may move the Mac's focus, or that moved with nothing sent that took it; and whether
+  // a click, a shortcut or a paste did it that the Mac has said nothing of since, so it may be lost.
+  private var lastMove: (at: Duration, unanswered: Bool)?
   // When text or a key other than a modifier last went, and whether into a password field, as long as a pause could
   // still find it on its way.
   private var went: (at: Duration, secret: Bool)?
@@ -290,7 +291,8 @@ nonisolated struct HeldText {
   ///   - begun: Whether it was only begun, as ⌘ held for the next key or the Mac's focus asked for anew, and changed
   ///     nothing there yet; it wasn't unless said.
   mutating func mayMove(at time: Duration, begun: Bool = false) {
-    lastMove = time
+    // What was only begun answers no click just before it.
+    lastMove = (time, !begun || movedJust(before: time) && lastMove?.unanswered == true)
     closes()
     // From here the password is the person's to judge: a ⌘A or a click there is how a field is cleared too, and only
     // they see what a ⌘V left in it.
@@ -346,14 +348,17 @@ nonisolated struct HeldText {
       typed = []
       went = nil
     }
-    aheadMoved = joins || !leaving && movedJust(before: time)
+    if leaving || !movedJust(before: time) {
+      lastMove = nil
+    }
+    aheadMoved = joins || lastMove != nil
     lost = false
   }
 
   /// Whether the Mac's focus moved by itself, or something went that may move it, so shortly before `time` that what
   /// went meanwhile may be lost there (``late``).
   func movedJust(before time: Duration) -> Bool {
-    lastMove.map { time - $0 <= Self.late } ?? false
+    lastMove.map { time - $0.at <= Self.late } ?? false
   }
 
   /// The picture is back at `time`: what was typed over it goes, after what went just before, which a link that only
@@ -370,7 +375,8 @@ nonisolated struct HeldText {
       sent = []
     }
     guard !aheadMoved else {
-      if lost, went?.secret == true {
+      // Once a click is lost, the Mac drops what was typed after it too.
+      if lost || lastMove?.unanswered == true, went?.secret == true {
         cut = cut ?? time
       }
       let starts = joins || wordMoved || !sent.isEmpty || Self.line(typed) != nil
@@ -418,7 +424,7 @@ nonisolated struct HeldText {
   mutating func fieldHeard(_ field: Focus.Field, turned: Bool, at time: Duration) {
     passes(to: time)
     if turned, unanswered.isEmpty {
-      lastMove = time
+      lastMove = (time, false)
       aheadMoved = aheadMoved || paused
       // Not where a click took it, as what was typed after that click went there too.
       lost = lost || paused && left == nil

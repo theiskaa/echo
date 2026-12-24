@@ -656,6 +656,29 @@ struct HeldTextTests {
     }
   }
 
+  @Test("a click just before a pause that the Mac never answered may be lost, and a password typed after it with it")
+  func passwordAfterLostClick() {
+    let clicks: [(goes: (inout HeldText) -> Void, cut: Bool)] = [
+      ({ $0.mayMove(at: .seconds(9)) }, true),
+      ({ $0.mayMove(at: .seconds(8)) }, false),
+      ({ _ = ($0.mayMove(at: .seconds(9)), $0.fieldHeard(.secret, turned: true, at: .milliseconds(9100))) }, false),
+      // ⌘ alone loses nothing, and says nothing of a click before it.
+      ({ $0.mayMove(at: .seconds(9), begun: true) }, false),
+      ({ _ = ($0.mayMove(at: .seconds(9)), $0.mayMove(at: .milliseconds(9200), begun: true)) }, true),
+      ({ _ = ($0.mayMove(at: .seconds(7)), $0.mayMove(at: .seconds(9), begun: true)) }, false),
+    ]
+    for (goes, cut) in clicks {
+      var hold = named
+      hold.fieldHeard(.secret, turned: true, at: .seconds(5))
+      goes(&hold)
+      hold.went(secret: true, at: .milliseconds(9500))
+      hold.pause(at: .seconds(10))
+      hold.acts(at: .seconds(11))
+      _ = hold.resume(at: .seconds(12))
+      #expect(hold.passwordCut == cut)
+    }
+  }
+
   // What was typed and pressed just before a pause, before the Mac named the password field it went into.
   enum BeforeNamed: CaseIterable {
     case tabThenLetters
