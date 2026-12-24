@@ -300,10 +300,14 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   /// Whether a picture that has the window alone, where there is room for the list too, still counts as behind the
   /// list, as the person went back from it while the window was one column wide.
   ///
-  /// - Parameter onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:introducing:)``).
+  /// - Parameter onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:introducing:)``), asked
+  ///   for only while the list is in front, as finding it lists the Macs.
   /// - Returns: Whether it does.
-  func pictureIsBehind(onStage: Int?) -> Bool {
-    choice.front == .list && !oneColumn && onStage != nil && !listCovers(onStage: onStage)
+  func pictureIsBehind(onStage: @autoclosure () -> Int?) -> Bool {
+    guard choice.front == .list, !oneColumn, let shown = onStage() else {
+      return false
+    }
+    return !listCovers(onStage: shown)
   }
 
   /// The picture that has the window alone is the page in front: it takes input, and stays in sight as the window

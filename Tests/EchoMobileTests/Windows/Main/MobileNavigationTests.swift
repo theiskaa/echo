@@ -301,6 +301,21 @@ struct MobileNavigationTests {
     #expect(!window.pictureIsBehind(onStage: 1))
   }
 
+  @Test("the picture that has the window is asked for only while the list is in front, as finding it lists the Macs")
+  func pictureIsAskedForBehindTheList() {
+    var asks = 0
+    let onStage: () -> Int? = {
+      asks += 1
+      return 1
+    }
+    var window = opened()
+    window.laidOut(oneColumn: false)
+    // Outside the check, which would ask by itself.
+    let isBehind = window.pictureIsBehind(onStage: onStage())
+    #expect(!isBehind)
+    #expect(asks == 0)
+  }
+
   @Test("Try Again gives its next picture the window, also from another Mac's page and under a list brought over it")
   func tryAgainTakesTheWindow() {
     var window = steppedAside
