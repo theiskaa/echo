@@ -285,6 +285,30 @@ struct MobileControllerTests {
     #expect(controller.state.gestures != nil)
   }
 
+  @Test(
+    "Settings and Gestures take the place of the saving card and of Actions, and wait behind neither",
+    .enabled(if: Frame.pictureDecodes),
+    arguments: [MobileEvent.openSettings, .showGestures]
+  )
+  func sheetTakesThePlace(asked: MobileEvent) async throws {
+    let script = SignalScript()
+    script.say { $0.lowPowerMode = true }
+    let (controller, _, close) = try await controlledInput(signals: script.signals)
+    defer { close() }
+    await untilObserved { controller.state.bar?.saving != nil }
+    for over: MobileEvent in [.openSaving, .openPalette] {
+      controller.send(over)
+      let before = controller.state
+      try #require(before.savingCard != nil || before.palette != nil)
+      controller.send(asked)
+      let after = controller.state
+      #expect(after.settings != nil || after.gestures != nil)
+      #expect(after.savingCard == nil && after.palette == nil, "\(over) stayed up")
+      controller.send(.closeSettings)
+      controller.send(.closeGestures)
+    }
+  }
+
   @Test("Play the Trackpad Lesson partway through the lesson starts it over at its first step")
   func showLessonStartsOver() async throws {
     let clock = ManualClock()

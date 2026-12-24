@@ -51,11 +51,11 @@ nonisolated struct ScanSheetRule: Equatable {
     standing == .scanning && sceneActive
   }
 
-  /// Whether what the person asks for opens a sheet of its own, Settings or Help's gestures, so the scan sheet and
-  /// Help's gestures close first: the window shows one sheet at a time.
+  /// Whether what the person asks for opens a sheet of its own, Settings or Help's gestures, so whatever stands over
+  /// the window closes first: the window shows one thing over it at a time.
   ///
   /// - Parameter event: What the person did.
-  /// - Returns: Whether the sheet that is up gives way to it.
+  /// - Returns: Whether what is up gives way to it.
   static func givesWay(to event: MobileEvent) -> Bool {
     switch event {
     case .openSettings, .deviceName, .showGestures, .customizeKeys, .keys(.lift(.customize)),

@@ -570,9 +570,8 @@ final class MobileController {
           select(choiceID: choiceID)
         }
       }
-      scan.close()
       closeSettings()
-      gesturesOpen = false
+      clearWindow()
       _ = stage?.takeLeft(now: now())
       // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
       if step == .add {
@@ -593,8 +592,7 @@ final class MobileController {
   /// - Parameter event: What they did.
   func send(_ event: MobileEvent) {
     if ScanSheetRule.givesWay(to: event) {
-      scan.close()
-      gesturesOpen = false
+      clearWindow()
     }
     switch event {
     case .main(.select(.add)):
@@ -818,9 +816,7 @@ final class MobileController {
   // other ways alone.
   private func addMac(otherWays: Bool = false) {
     closeSettings()
-    gesturesOpen = false
-    savingOpen = false
-    answer(.close)
+    clearWindow()
     lookForMacs(asked: true, afresh: true)
     if otherWays {
       scan.openOtherWays()
@@ -854,6 +850,16 @@ final class MobileController {
     } else {
       scan.close()
     }
+  }
+
+  // What stands over the window goes for what the person asked for there, which would wait unseen behind it: Actions,
+  // the sheet for adding a Mac, Gestures and the card of what the device saves. Settings stays, as one of its own pages
+  // may be what was asked for: anything else closes it too.
+  private func clearWindow() {
+    answer(.close)
+    scan.close()
+    gesturesOpen = false
+    savingOpen = false
   }
 
   // Settings closes, ending what was under way in it, a name being changed kept as it shows.
