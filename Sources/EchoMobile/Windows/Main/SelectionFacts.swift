@@ -9,8 +9,10 @@ nonisolated struct SelectionFacts {
   var chosen: Chosen?
   /// The opening of the visit the person last stepped aside from to another page (``VisitShown/opening``), if any.
   var aside: Int?
-  /// A Mac's name and icon while they are changed, from its row, its page or in Settings, if they are.
+  /// A Mac's name and icon, or this device's name, while they are changed, if they are.
   var editing: MacEdit?
+  /// Why the last Forget failed and for which Mac, by its ``ListedMac/choiceID``, if one did and its page still says.
+  var forgetFailed: (id: String, why: String)?
   /// A Mac's Tailscale name or address as typed on the page for adding a Mac.
   var typed = ""
   /// What the window shows of scanning a Mac's code.

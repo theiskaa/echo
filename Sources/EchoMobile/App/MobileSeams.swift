@@ -6,9 +6,9 @@ import Foundation
 /// its clipboard, where brought files go, where what other apps hand Echo is copied, the clock waits and repeats are
 /// timed on, the time since the device started, which key presses are timed on, the date and time now, which what is
 /// kept is dated by, how a visit's link is reached, what the device says of its heat, power and network, whether the
-/// device plays haptics and what plays them, how Echo's page in the system's Settings opens, whether a hardware
-/// keyboard is attached, the camera that scans a Mac's code, the app's version, whether the device's path goes through
-/// a tunnel, and the speaker the other Mac's sound plays on. The app passes the live ones
+/// device plays haptics and what plays them, how Echo's page in the system's Settings opens, and the app it is updated
+/// in, whether a hardware keyboard is attached, the camera that scans a Mac's code, the app's version, whether the
+/// device's path goes through a tunnel, and the speaker the other Mac's sound plays on. The app passes the live ones
 /// (``live(speakers:time:version:)``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
@@ -37,13 +37,15 @@ struct MobileSeams {
   var haptics: HapticPlayer
   /// Opens Echo's page in the system's Settings.
   var openSettings: @MainActor @Sendable () -> Void
+  /// Opens the app Echo is updated in.
+  var openUpdates: @MainActor @Sendable () -> Void
   /// Whether a hardware keyboard is attached now.
   var hardwareKeyboard: @MainActor @Sendable () -> Bool
   /// Whether a hardware keyboard is attached as it starts listening, and again each time one is attached or goes.
   var hardwareKeyboardChanges: @MainActor @Sendable () -> AsyncStream<Bool>
   /// The camera that scans a Mac's code.
   var camera: ScanCamera
-  /// The app's version and build, as Settings › About shows them.
+  /// The app's version and build, as Settings shows them at its foot.
   var version: (number: String, build: String)
   /// Whether this device's network path goes through a tunnel now, as Tailscale's does: read once each look.
   var tunnel: @Sendable () async -> Bool

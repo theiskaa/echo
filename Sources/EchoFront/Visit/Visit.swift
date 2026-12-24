@@ -184,6 +184,14 @@ package final class Visit {
     start()
   }
 
+  /// Connecting shows now, however soon the Mac answers: for a front end that slides the visit's page in as it opens,
+  /// where whatever the page showed before would slide in first.
+  package func showConnecting() {
+    connectingLasts?.cancel()
+    state.connectingLasted()
+    redraw()
+  }
+
   /// Pauses the visit as this device leaves it for a while. The let go goes first, and the session lasts a moment
   /// longer, as for a disconnect, so a copy made there still arrives, though no frame that comes meanwhile is decoded;
   /// then its link closes. The visit stays, its picture paused as after a drop, with no link and nothing waiting, until
@@ -226,6 +234,10 @@ package final class Visit {
   /// Ends the visit, and the main window shows the Mac's page again. The let go goes first, and the session lasts a
   /// moment longer, so a copy made there still arrives.
   package func disconnect() {
+    if state.isSilent {
+      // While it still says which Mac nobody answers at, as nothing of the visit stays after.
+      front.changed()
+    }
     guard let leaving = state.leave() else {
       return
     }

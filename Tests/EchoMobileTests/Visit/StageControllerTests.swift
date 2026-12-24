@@ -25,6 +25,15 @@ struct StageControllerTests {
     mayConnectHere: false
   )
   private let clock = ManualClock()
+  private let picture = CGSize(width: 100, height: 100)
+
+  @Test("the button on the page of a Mac whose Echo is newer opens the app Echo is updated in")
+  func downloadOpensUpdates() async throws {
+    let opened = Recorder<Int>()
+    let (stage, _) = try await makeStage(openUpdates: { opened.record(1) })
+    stage.visit.send(.download)
+    #expect(opened.all.count == 1)
+  }
 
   @Test("the picture's shape is the display's, kept while reconnecting and gone when the visit ends")
   func shapeFollowsDisplay() async throws {
@@ -189,6 +198,24 @@ struct StageControllerTests {
     stage.enter(.inactive)
     stage.enter(.background)
     #expect(await letGos(heard, untilDrained: stage, least: 1) == 1)
+  }
+
+  @Test(
+    "what is typed just before the person leaves Echo is seen to the Mac, and none of it kept apart once they are back",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func leavingKeepsNothingApart() async throws {
+    let (stage, _, host, close) = try await pairedStage()
+    defer { close() }
+    _ = try await controlling(stage, at: host)
+    let input = stage.pane.input
+    input.type("hello")
+    stage.enter(.inactive)
+    stage.enter(.background)
+    input.focusStartsOver()
+    input.draw(.studio(.controlling))
+    #expect(input.typed.attempts.isEmpty)
   }
 
   @Test(
@@ -439,13 +466,32 @@ struct StageControllerTests {
     #expect(preferences.pasteTips == 0)
   }
 
+  @Test("the row's Paste held back after typing a pause kept apart says why, until it is asked for again and goes")
+  func pasteAfterKeptTip() async throws {
+    let (_, pasteboard) = copied("hunter2")
+    let (stage, preferences) = try await makeStage(pasteboard: pasteboard)
+    preferences.pasteTips = 1
+    _ = controlling(stage, reading: true)
+    let input = stage.pane.input
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    input.type("theis")
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    input.draw(.studio(.controlling))
+    for tip in [KeyRowPresenter.pasteAfterKeptTip(mac: ""), nil] {
+      stage.keys(.press(.paste))
+      stage.keys(.lift(.paste))
+      #expect(stage.pane.rowTip == tip)
+    }
+  }
+
   @Test(
     "a ⌘V that sent nothing says why over the row while it shows, and at the picture's foot in its tip's place while it is away"
   )
   func pasteMissedWhereSeen() async throws {
     let (stage, _) = try await makeStage()
     _ = controlling(stage)
-    let why = ViewerWords.pasteMissed(.marked, here: .iPad, mac: "")
+    let why = ViewerWords.pasteMissedLine(.marked, here: .iPad, mac: "")
     stage.row(shows: true)
     stage.pane.input.pasteMissed(.marked)
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.marked, here: .iPad, mac: ""))
@@ -497,18 +543,20 @@ struct StageControllerTests {
     #expect(heard.played == [.light])
   }
 
-  @Test("a Mac that never answers the open is felt once as failed")
-  func unansweredFails() async throws {
+  @Test("a Mac that never answers the open is felt once as failed, and not with Haptics off", arguments: [true, false])
+  func unansweredFails(haptics: Bool) async throws {
     let heard = HapticsHeard()
-    let (stage, _) = try await makeStage(
+    let (stage, preferences) = try await makeStage(
       heard: heard,
       dial: { _, _, _, _, _ throws(LinkError) in
         throw .unreachable("Studio")
       }
     )
+    preferences.haptics = haptics
     connect(stage)
     await eventually { stage.visit.shown?.ended == true }
-    await eventually { heard.played == [.error] }
+    await MainActor.turn()
+    #expect(heard.played == (haptics ? [.error] : []))
   }
 
   @Test(
@@ -538,6 +586,17 @@ struct StageControllerTests {
     #expect(try sent.all == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
   }
 
+  @Test("the tip's ✕ puts it away and pastes nothing")
+  func tipCloses() async throws {
+    let (stage, _) = try await makeStage()
+    let sent = controlling(stage)
+    stage.keys(.activate(.paste))
+    #expect(stage.pane.rowTip != nil)
+    stage.keys(.closeTip)
+    #expect(stage.pane.rowTip == nil)
+    #expect(sent.all.isEmpty)
+  }
+
   @Test("the row's Paste while watching shows no tip")
   func pasteWatchingNoTip() async throws {
     let (stage, _) = try await makeStage()
@@ -546,19 +605,20 @@ struct StageControllerTests {
     #expect(stage.pane.rowTip == nil)
   }
 
-  @Test("Use Touch or Use Trackpad switches how fingers point, and the pick is kept for the visit's Mac")
+  @Test("Use Touch is kept for the visit's Mac, and switching back to what Settings gives leaves it following Settings")
   func modeKeyKept() async throws {
     let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
     try await open(stage, at: host)
+    stage.pane.room(PictureRoom(whole: CGSize(width: 1366, height: 954)))
     let mac = try #require(stage.visit.shown?.choiceID)
-    let first = stage.pane.input.touchMode
+    #expect(stage.pane.input.touchMode == .trackpad)
     stage.switchPointing()
-    #expect(stage.pane.input.touchMode != first)
-    #expect(preferences.pointing[mac] == stage.pane.input.touchMode)
+    #expect(stage.pane.input.touchMode == .touch)
+    #expect(preferences.pointing[mac] == .touch)
     stage.switchPointing()
-    #expect(stage.pane.input.touchMode == first)
-    #expect(preferences.pointing[mac] == first)
+    #expect(stage.pane.input.touchMode == .trackpad)
+    #expect(preferences.pointing[mac] == nil)
   }
 
   @Test("a system key asks the Mac for its action as it lands, and its lift sends nothing")
@@ -598,6 +658,7 @@ struct StageControllerTests {
     #expect(input.lesson == nil)
     input.touchMode = .trackpad
     await eventually { input.lesson != nil }
+    #expect(stage.pane.lines.noteShown)
     #expect(!preferences.trackpadLessonDone)
     input.skipLesson()
     await eventually { preferences.trackpadLessonDone }
@@ -605,6 +666,59 @@ struct StageControllerTests {
     input.touchMode = .trackpad
     await settle(turns: 100)
     #expect(input.lesson == nil)
+  }
+
+  @Test(
+    "after a click the trackpad's lesson begins as a finger uses the pad, each time until it is done",
+    .timeLimit(.minutes(1))
+  )
+  func lessonWaitsForAFinger() async throws {
+    let (stage, preferences) = try await makeStage()
+    let input = stage.pane.input
+    _ = controlling(stage)
+    input.touchMode = .trackpad
+    for _ in 0..<2 {
+      input.press(Click.primary, at: .zero, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+      input.release(Click.primary, at: .zero, in: picture)
+      await MainActor.turn()
+      #expect(!input.practising)
+      input.tap(Click.primary, at: .zero, in: picture, time: .zero)
+      await untilObserved { input.practising }
+    }
+    #expect(!preferences.trackpadLessonDone)
+  }
+
+  @Test("once asked for the trackpad's lesson begins after a click too", .timeLimit(.minutes(1)))
+  func lessonAskedFor() async throws {
+    let (stage, _) = try await makeStage()
+    let input = stage.pane.input
+    _ = controlling(stage)
+    input.press(Click.primary, at: .zero, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    input.release(Click.primary, at: .zero, in: picture)
+    input.lessonAgain()
+    input.touchMode = .trackpad
+    await untilObserved { stage.pane.lines.noteShown }
+    #expect(input.practising)
+  }
+
+  @Test("the lesson's note shows as the lesson comes, and not again as a step passes", .timeLimit(.minutes(1)))
+  func lessonNoteOnce() async throws {
+    let (stage, _) = try await makeStage()
+    let input = stage.pane.input
+    _ = controlling(stage)
+    input.touchMode = .trackpad
+    await untilObserved { stage.pane.lines.noteShown }
+    await clock.until(asleep: Motion.noteHold)
+    clock.advance(by: Motion.noteHold)
+    await untilObserved { !stage.pane.lines.noteShown }
+    let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)
+    input.pointerMoved(
+      FingerMove(travel: slide, speed: 50, time: .zero, display: picture, room: picture.width),
+      in: picture
+    )
+    #expect(input.lessonStep == .click)
+    await MainActor.turn()
+    #expect(!stage.pane.lines.noteShown)
   }
 
   @Test("the picture's facts carry the lesson's step only while the pad practises it, and the room as laid out")
@@ -1046,6 +1160,7 @@ struct StageControllerTests {
     kind: DeviceKind = .iPad,
     heard: HapticsHeard? = nil,
     pasteboard: Pasteboard = .empty,
+    openUpdates: @escaping @MainActor @Sendable () -> Void = {},
     now: @escaping @MainActor @Sendable () -> Date = { MobileSeams.testDate },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ throws(LinkError) in throw .closed }
   ) async throws -> (StageController, MobilePreferences) {
@@ -1067,6 +1182,7 @@ struct StageControllerTests {
         signals: signals,
         playsHaptics: heard != nil,
         haptics: heard?.player ?? .none,
+        openUpdates: openUpdates,
         pasteboard: pasteboard
       ),
       uncover: {},

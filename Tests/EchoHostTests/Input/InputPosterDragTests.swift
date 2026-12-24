@@ -78,15 +78,18 @@ final class InputPosterDragTests {
     #expect(exits.all == [first, HeldPress(number: 1, count: first.count, dragged: true), nil])
   }
 
-  @Test("a press is no longer the viewer's from the moment everything queued is cut, before its release has its turn")
+  @Test("a press is no longer the viewer's once a cut or a let go is queued, before its release has its turn")
   func cutEndsThePress() async throws {
-    try await InputPoster.exercise(makePoster()) { poster in
-      poster.show(1)
-      poster.post(try Self.press(down: true, at: 0))
-      await settle(poster)
-      #expect(poster.pressed?.number == 1)
-      poster.cut()
-      #expect(poster.pressed == nil)
+    let ends: [(InputPoster) -> Void] = [{ $0.cut() }, { $0.post(.letGo(LetGo())) }]
+    for end in ends {
+      try await InputPoster.exercise(makePoster()) { poster in
+        poster.show(1)
+        poster.post(try Self.press(down: true, at: 0))
+        await settle(poster)
+        #expect(poster.pressed?.number == 1)
+        end(poster)
+        #expect(poster.pressed == nil)
+      }
     }
   }
 

@@ -3,17 +3,17 @@ import EchoModel
 
 /// A Mac's page, as every front end shows it beside its row.
 package enum MacPagePresenter {
-  /// A Mac's page, in the order the row decides its state: being opened, open here, answering with another key,
-  /// offline, out of reach, not shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached,
-  /// and when it was last opened, or for one never paired, that opening it asks. A Mac opened from this device says
-  /// when it was last opened and where it is reached in its facts instead.
+  /// A Mac's page, in the order the row decides its state: answering with another key, offline, out of reach, not
+  /// shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached, and when it was last opened,
+  /// or for one never paired, that opening it asks. A Mac opened from this device says when it was last opened and
+  /// where it is reached in its facts instead. While the Mac is being opened, for the moment until the visit shows, its
+  /// page stays as it stood, but for the button, greyed out.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as found.
   ///   - row: Its row, from ``MacRowPresenter/row(_:look:opening:visiting:)``.
   ///   - facts: What the page says beyond its row.
   ///   - opening: The address of the Mac being opened, if any.
-  ///   - visiting: The address of the Mac open here, if any.
   ///   - edit: What the pencil beside its name says; nil draws no pencil.
   ///   - editor: The editor, if a Mac is being changed; the page carries it while this Mac is changed from its page.
   ///   - saysOpened: Whether the note under Open says when a Mac with no facts was last opened; a front end that says
@@ -26,7 +26,6 @@ package enum MacPagePresenter {
     row: PanelMac,
     facts: PageFacts,
     opening: String?,
-    visiting: String?,
     edit: String?,
     editor: MacEditorState? = nil,
     saysOpened: Bool = true,
@@ -37,15 +36,23 @@ package enum MacPagePresenter {
       saysOpened && opened == nil
       ? LastOpenedWords.note(facts.opened(mac), here: facts.here, now: facts.now, calendar: facts.calendar) : nil
     let route = facts.routes[mac.id].map(Self.route)
-    let note = Self.note(mac, row: row, facts: facts, lastOpened: lastOpened)
+    // On a Mac never paired, that opening it asks there; on any other, when it was last opened.
+    let note = facts.unpaired.contains(mac.id) ? MacWords.asksToAllow(here: facts.here) : lastOpened
+    let availability = MacAvailability.of(mac)
+    let (badge, line, dot): (ViewerBadge?, String, PanelMac.Dot?) =
+      switch status {
+      case .badged: (Self.badge(availability), Self.line(availability, route: route), nil)
+      case .line(let line): (nil, line, row.dot)
+      }
     var page = MacPageState(
       id: mac.id,
+      choiceID: mac.choiceID,
       symbol: row.symbol,
-      badge: nil,
+      badge: badge,
       name: row.name,
-      line: nil,
-      // While another Mac is open here, opening this one leaves it, as its row says.
-      open: visiting == nil ? MacWords.open(row.name.inSentence) : row.open,
+      line: line,
+      dot: dot,
+      open: row.open,
       canOpen: row.canOpen,
       isDimmed: row.isDimmed,
       note: note,
@@ -53,26 +60,15 @@ package enum MacPagePresenter {
       editor: editor?.shows(.mac(mac.id), at: .onPage) == true ? editor : nil,
       facts: opened
     )
-    let availability = MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id)
     switch availability {
-    case .opening:
-      page.canOpen = false
-    case .visiting:
-      page.open = MacWords.show(row.name.inSentence)
-    case .otherKey:
-      (page.open, page.note) = (row.open, nil)
-    case .offline:
-      (page.open, page.note) = (MacWords.offlineButton, MacWords.wakeIt)
-    case .notSharing:
-      (page.open, page.note) = (MacWords.notSharingButton, row.hint)
-    case .outOfReach, .sharing, .unknown:
+    case .otherKey, .offline, .notSharing:
+      page.note = nil
+    case .opening, .visiting, .outOfReach, .sharing, .unknown:
       break
     }
-    switch status {
-    case .badged:
-      (page.badge, page.line) = (badge(availability), line(availability, row: row, route: route))
-    case .line(let line):
-      (page.dot, page.line) = (row.dot, line)
+    if opening == mac.id {
+      // The word the button had as it was pressed, whatever the row says meanwhile.
+      (page.open, page.canOpen) = (availability == .otherKey ? MacWords.check : MacWords.open, false)
     }
     return page
   }
@@ -89,21 +85,26 @@ package enum MacPagePresenter {
   }
 
   // The badge on the icon's corner: ready while it can be opened, a caution while it answers with another key, away
-  // while it can't be reached; none while nothing is known.
+  // while it can't be reached; none for one offline, drawn faded, nor while nothing is known.
   private static func badge(_ availability: MacAvailability) -> ViewerBadge? {
     switch availability {
     case .opening, .visiting, .sharing: ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
     case .otherKey: ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting)
-    case .offline, .outOfReach, .notSharing: ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
-    case .unknown: nil
+    case .outOfReach, .notSharing: ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
+    case .offline, .unknown: nil
     }
   }
 
-  // The line under the name: how the Mac is reached while it can be opened, else what its row says.
-  private static func line(_ availability: MacAvailability, row: PanelMac, route: String?) -> String? {
+  // The line under the name: how the Mac is reached while it can be opened, once a look has told; what helps while it
+  // is offline or not shared; else its state, as its row says it.
+  private static func line(_ availability: MacAvailability, route: String?) -> String {
     switch availability {
-    case .opening, .visiting, .sharing: route
-    case .otherKey, .offline, .outOfReach, .notSharing, .unknown: row.detail
+    case .opening, .visiting, .sharing: route ?? MacWords.sharing
+    case .offline: MacWords.offlineWakeIt
+    case .notSharing: MacWords.notSharingTurnOn
+    case .otherKey: MacWords.otherKey
+    case .outOfReach: MacWords.cantReach
+    case .unknown: MacWords.looking
     }
   }
 
@@ -112,18 +113,5 @@ package enum MacPagePresenter {
     case .tailnet: MacWords.reachedOverTailscale
     case .network: MacWords.onThisNetwork
     }
-  }
-
-  // Under Open: on a Mac never paired, that opening it asks the Mac, and also that Allow is clicked there when it was
-  // found on Tailscale, as the person may be away from it; on any other, when it was last opened.
-  private static func note(_ mac: ListedMac, row: PanelMac, facts: PageFacts, lastOpened: String?) -> String? {
-    guard facts.unpaired.contains(mac.id) else {
-      return lastOpened
-    }
-    let name = row.name.inSentence
-    if facts.routes[mac.id] == .tailnet {
-      return MacWords.asksToAllowThere(name, here: facts.here)
-    }
-    return MacWords.asksToAllow(name, here: facts.here)
   }
 }

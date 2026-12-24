@@ -8,7 +8,7 @@ struct KeyRowPinsTests {
   private let key: CGFloat = 44
 
   private func pins(_ latches: [KeyRowKey: Latch], offset: CGFloat, whole: Int = 3) -> KeyRowPins {
-    KeyRowPins.of(keys, latches: latches, key: key, offset: offset, view: (CGFloat(whole) + 0.5) * key, whole: whole)
+    KeyRowPins.of(keys, latches: latches, key: key, offset: offset, view: CGFloat(whole) * key, whole: whole)
   }
 
   @Test("a modifier in view never pins")
@@ -24,7 +24,18 @@ struct KeyRowPinsTests {
 
   @Test("a modifier cut at an edge pins too")
   func cut() {
-    #expect(pins([.option: .once], offset: 0).trailing == [.option])
+    #expect(pins([.option: .once], offset: key / 2).trailing == [.option])
+  }
+
+  @Test("a modifier whose cell a pin would cover pins beside it, so a key that is on never shows in part")
+  func besideAPin() {
+    #expect(
+      pins([.shift: .locked, .control: .once], offset: 0) == KeyRowPins(leading: [], trailing: [.shift, .control])
+    )
+    #expect(
+      pins([.command: .once, .shift: .locked], offset: key * 2)
+        == KeyRowPins(leading: [.shift, .command], trailing: [])
+    )
   }
 
   @Test("a modifier off never pins")

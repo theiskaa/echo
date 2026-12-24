@@ -1,6 +1,6 @@
-/// A row that is a slider between a slow end and a fast one, moved a step at a time: Tracking Speed's.
+/// A row that is a slider between a slow end and a fast one, moved a step at a time: Trackpad mode's Speed.
 public struct SliderRowState: Equatable, Sendable {
-  /// Its title, which VoiceOver reads for the slider.
+  /// Its title, before the slider, which VoiceOver reads for the slider.
   public var title: String
   /// How many steps it has, two at least.
   public var steps: Int
@@ -8,15 +8,12 @@ public struct SliderRowState: Equatable, Sendable {
   public var step: Int
   /// The step as VoiceOver reads it, in words: "3 of 5".
   public var spoken: String
-  /// Its symbol, in its tile before the slider; nil where the row has none.
-  public var symbol: String?
 
   /// Creates the row.
-  public init(title: String, steps: Int, step: Int, spoken: String, symbol: String? = nil) {
+  public init(title: String, steps: Int, step: Int, spoken: String) {
     self.title = title
     self.steps = steps
     self.step = step
     self.spoken = spoken
-    self.symbol = symbol
   }
 }

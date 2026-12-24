@@ -29,14 +29,27 @@ extension ViewerWords {
     String(localized: "Getting \(file)…", comment: "Viewer: an app is still handing over files dropped from it")
   }
 
-  static func sending(_ file: String, count: Int, to name: String) -> String {
-    count == 1
-      ? String(localized: "Sending \(file) to \(name)…", comment: "Viewer: one dropped item going to the other Mac")
-      : String(localized: "Sending \(count) items to \(name)…", comment: "Viewer: dropped items going to the other Mac")
+  /// What goes to the other Mac: named on the Mac, and not on iOS, where the bar names it right above the card.
+  static func sending(_ file: String, count: Int, to name: String, here: Here = .mac) -> String {
+    switch here {
+    case .mac:
+      count == 1
+        ? String(localized: "Sending \(file) to \(name)…", comment: "Viewer: one item going to another Mac")
+        : String(localized: "Sending \(count) items to \(name)…", comment: "Viewer: items going to another Mac")
+    case .iPad, .iPhone:
+      count == 1
+        ? String(localized: "Sending \(file)", comment: "Viewer on iOS: one item going to the Mac the bar names")
+        : String(localized: "Sending \(count) items", comment: "Viewer on iOS: items going to the Mac the bar names")
+    }
   }
 
-  static func moreAfter(_ count: Int) -> String {
-    String(localized: "and \(count) more after it", comment: "Viewer: drops waiting behind the one going")
+  static func moreAfter(_ count: Int, here: Here = .mac) -> String {
+    switch here {
+    case .mac:
+      String(localized: "and \(count) more after it", comment: "Viewer: drops waiting behind the one going")
+    case .iPad, .iPhone:
+      String(localized: "\(count) more after it", comment: "Viewer on iOS: drops waiting behind the one going")
+    }
   }
 
   static func dropped(_ file: String, count: Int, on name: String) -> String {

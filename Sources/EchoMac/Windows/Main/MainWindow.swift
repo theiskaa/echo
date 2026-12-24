@@ -17,7 +17,9 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   let controller: MainController
   /// The picture a visit shows on the card.
   let pane: PicturePane
-  private let hosting: NSHostingView<MainView<PictureStage>>
+  private let hosting: NSHostingView<MainRoot>
+  // Where the splash is: held from the window's making, and none once it is over.
+  private var splash: SplashRun
   private let updates: UpdateController
   private let updateCard = CornerCardView()
   private var updateFollowing: Following?
@@ -52,12 +54,14 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   ///   - controller: The window's state and what the person does in it.
   ///   - pane: The picture a visit shows on the card, which the window hosts.
   ///   - updates: The check or download shown in the corner.
+  ///   - splash: Whether the splash plays over it the first time it shows.
   ///   - refreshes: The screen's refreshes the window moves on.
   ///   - reduceMotion: Whether Reduce Motion is on.
   init(
     controller: MainController,
     pane: PicturePane,
     updates: UpdateController,
+    splash: Bool,
     refreshes: ScreenRefreshes,
     reduceMotion: @escaping @MainActor @Sendable () -> Bool
   ) {
@@ -68,13 +72,9 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     self.pane = pane
     let stage = PictureStage(pane: pane)
     self.stage = stage
-    let state = controller.state
-    hosting = NSHostingView(
-      rootView: MainView(state: state) { _ in
-      } picture: {
-        stage
-      }
-    )
+    let run = splash ? SplashRun.held : .none
+    self.splash = run
+    hosting = NSHostingView(rootView: MainRoot(state: controller.state, stage: stage, splash: run))
     super.init(
       contentRect: NSRect(origin: .zero, size: MainLayout.openingSize(screen: NSScreen.main?.visibleFrame.size)),
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -130,12 +130,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
       } apply: { [weak self] in
         self?.draw($0)
       }
-      updateFollowing = follow { [updates] in
-        UpdatePresenter.card(updates.phase, warning: updates.warning)
-      } apply: { [weak self] card in
-        guard let self else { return }
-        updateCard.show(card, primary: updates.primary, cancel: updates.dismiss)
-        placeUpdateCard()
+      if splash == .none {
+        followUpdates()
       }
       controller.presented()
       isPresented = true
@@ -152,27 +148,70 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     }
     DockPresence.settle(windowOpen: true)
     makeKeyAndOrderFront(nil)
+    if splash == .held {
+      // From here the person sees it, so it begins.
+      splash = .runs
+      draw(controller.state)
+    }
     NSApplication.shared.activate()
     // On screen, AppKit has placed the buttons for good.
     measureButtons()
   }
 
-  // Esc answers Stay, or puts away the sidebar shown over the card, before the content sees it; a field typing keeps
-  // its keys.
-  override func sendEvent(_ event: NSEvent) {
-    if event.type == .keyDown, event.keyCode == KeyCode.escape, !(firstResponder is NSText) {
-      let held = event.modifierFlags.intersection([.command, .control, .option])
-      if let key = MainKeys.event(
-        keyCode: event.keyCode,
-        hasModifiers: !held.isEmpty,
-        prompting: controller.prompting,
-        overlayShown: controller.overlayShown
-      ) {
-        controller.send(key)
-        return
-      }
+  // The update card is a view over the content's, which the splash's dark can't cover: it comes in once that is over.
+  private func splashEnded() {
+    splash = .none
+    if isPresented, updateFollowing == nil {
+      followUpdates()
     }
-    super.sendEvent(event)
+  }
+
+  private func followUpdates() {
+    updateFollowing = follow { [updates] in
+      UpdatePresenter.card(updates.phase, warning: updates.warning)
+    } apply: { [weak self] card in
+      guard let self else { return }
+      updateCard.show(card, primary: updates.primary, cancel: updates.dismiss)
+      placeUpdateCard()
+    }
+  }
+
+  // The keys the window answers itself (``MainKeys``), before the content sees them; a field typing keeps its keys. And
+  // the second click on a Mac whose sidebar went with the first.
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown, controller.clicked(count: event.clickCount) {
+      return
+    }
+    guard event.type == .keyDown, (firstResponder as? NSText)?.isEditable != true else {
+      super.sendEvent(event)
+      return
+    }
+    if MainKeys.drops(keyCode: event.keyCode, isRepeat: event.isARepeat) {
+      return
+    }
+    if let answer = answer(to: event) {
+      controller.send(answer)
+    } else {
+      super.sendEvent(event)
+    }
+  }
+
+  // What the window does with a key. Of the keys typed to a picture it asks only about Esc, so the rest go on at once.
+  private func answer(to event: NSEvent) -> MainWindowEvent? {
+    let modifiers = Modifiers(event.modifierFlags)
+    if MainKeys.isEscape(event.keyCode, typing: event.characters, modifiers) {
+      return MainKeys.escape(
+        prompting: controller.prompting,
+        overlayShown: controller.overlayShown,
+        connecting: controller.connecting,
+        isRepeat: event.isARepeat
+      )
+      .map(MainWindowEvent.main)
+    }
+    guard modifiers.isDisjoint(with: .chord), !controller.onStage else {
+      return nil
+    }
+    return MainKeys.event(keyCode: event.keyCode, on: controller.state)
   }
 
   /// Places the update card in the window's bottom-trailing corner, above the picture's card where the two would meet.
@@ -233,6 +272,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     orderOut(nil)
     isPresented = false
+    splash = .none
     // Control may still hold this Mac's menu bar away; and a change under way ends with the window, so it can't keep
     // the next visit's picture covered.
     controller.giveEdgesBack()
@@ -255,8 +295,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   /// - Parameter state: What the window draws.
   func draw(_ state: MainState) {
     let send: (MainWindowEvent) -> Void = { [weak controller] in controller?.send($0) }
-    hosting.rootView = MainView(state: state, send: send) { [stage] in
-      stage
+    hosting.rootView = MainRoot(state: state, stage: stage, splash: splash, send: send) { [weak self] in
+      self?.splashEnded()
     }
     pane.takeScreen(state.layout.stageTakesScreen)
     // While the stage takes the screen the window is dark, so the title bar's ground, the band round the window buttons

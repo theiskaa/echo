@@ -40,7 +40,7 @@ struct MacEditTests {
     #expect(editing == nil)
   }
 
-  @Test("Rename… on a listed or a paired Mac starts by its key from its own name and the look chosen for it")
+  @Test("Rename… on a listed Mac starts by its key from its own name and the look chosen for it, none until one is")
   func renaming() {
     let key = KeyHash.sample("work")
     let paired = PairedMac(name: "work", address: "work.local", key: key, mayConnectHere: false)
@@ -58,7 +58,6 @@ struct MacEditTests {
     let look = MacLook(name: "Desk", icon: .iMac)
     let started = MacEdit(.other(id: paired.choiceID), place: .onRow, own: "work", look: look)
     #expect(MacEdit.renaming(listed, at: .onRow, looks: looks) == started)
-    #expect(MacEdit.renaming(paired, at: .onRow, looks: looks) == started)
-    #expect(MacEdit.renaming(paired, at: .onPage, looks: MacLooks()).name.isEmpty)
+    #expect(MacEdit.renaming(listed, at: .onPage, looks: MacLooks()).name.isEmpty)
   }
 }

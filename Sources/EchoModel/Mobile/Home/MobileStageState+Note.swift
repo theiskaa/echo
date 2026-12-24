@@ -6,7 +6,7 @@ extension MobileStageState {
   public var note: ViewerMessage? {
     switch self {
     case .connecting(let message), .message(let message): message
-    case .mac, .add, .picture, .ground: nil
+    case .welcome, .mac, .add, .picture, .ground: nil
     }
   }
 }

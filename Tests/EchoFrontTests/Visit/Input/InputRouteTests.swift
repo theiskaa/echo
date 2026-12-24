@@ -90,6 +90,21 @@ struct InputRouteTests {
     #expect(InputRoute.caught(focused, controlling, systemShortcuts: true, covered: true) == .toggle)
   }
 
+  @Test("the keys are the other Mac's while Control is chosen and nothing is over its picture, paused or not")
+  func theirs() {
+    var locked = shown()
+    locked.locked = true
+    for phase in [VisitPhase.connected(shown()), .reconnecting(shown())] {
+      #expect(InputRoute.keysAreTheirs(chrome(phase, mode: .controlling), covered: false))
+      #expect(!InputRoute.keysAreTheirs(chrome(phase, mode: .controlling), covered: true))
+      #expect(!InputRoute.keysAreTheirs(chrome(phase, mode: .watching), covered: false))
+    }
+    for phase in [VisitPhase.connecting, .connected(locked), .reconnecting(locked), .ended(.stopped)] {
+      #expect(!InputRoute.keysAreTheirs(chrome(phase, mode: .controlling), covered: false))
+    }
+    #expect(!InputRoute.keysAreTheirs(nil, covered: false))
+  }
+
   @Test("control stops for good as the person chooses Watch, paused or not, or the device locks, but not for a pause")
   func stopsForGood() {
     let away = WindowFocus(isKey: true, isOnActiveSpace: true, isAway: true)

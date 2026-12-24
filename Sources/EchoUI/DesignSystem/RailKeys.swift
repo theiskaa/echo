@@ -1,21 +1,16 @@
-/// The keys row's keys as the rail beside the picture holds them (``StageStand``): the keys' card, every key of the
-/// row's left card and middle, each cell with the shortcut key More swaps into its place (``RailCell``), in the row's
-/// order, two to a line, room left for the longer of the two pages; then its last line, which stays in view where the
-/// lines above it scroll, More and, beside it, Actions on the person's page where the row holds it and All Keys while
-/// the shortcut keys show, so a swap never moves More and All Keys never scrolls away; and under it the tools' card,
-/// the keyboard's key on the screen's edge side and the arrows toward the picture, a circle where one stands alone, as
-/// the row places them (``KeyRowSide``). Actions, which the row stands alone on its left, takes the free cell beside
-/// More on the rail, over the arrows where the rail stands on the left, and costs the keys no line. Pure.
+/// The keys row's keys as the two rails beside the picture hold them (``StageStand``). The keys' card, down the keys'
+/// rail: every key of the row's left card and middle, a key to a line, each cell with the shortcut key More swaps into
+/// its place (``RailCell``), in the row's order, room left for the longer of the two pages. The tools' card, at the
+/// foot of the tools' rail under the other thumb, top to bottom: Actions on the person's page where the row holds it
+/// and All Keys while the shortcut keys show, More, the arrows, and the keyboard's key at the foot, so a swap never
+/// moves More and none of them scrolls away. Pure.
 enum RailKeys {
-  /// The rail's cards.
+  /// The rails' cards.
   struct Cards: Equatable {
-    /// The keys' card, line by line, two to a line, the last alone where the count is odd.
-    var keys: [[RailCell]]
-    /// The keys' card's last line, which stays in view: More, then Actions on the person's page and All Keys on the
-    /// shortcut keys' page; empty without More.
-    var pinned: [RailCell]
-    /// The tools' card, across.
-    var tools: [KeyRowKey]
+    /// The keys' card, a cell to a line.
+    var keys: [RailCell]
+    /// The tools' card, a cell to a line.
+    var tools: [RailCell]
   }
 
   /// The cards for a row's keys.
@@ -25,14 +20,12 @@ enum RailKeys {
   ///   - middle: The row's middle's keys.
   ///   - shortcuts: The shortcut keys More swaps into the middle's place.
   ///   - right: The row's right side's keys.
-  ///   - stand: Which side of the page the rail stands on.
   /// - Returns: The cards.
   static func cards(
     left: [KeyRowKey],
     middle: [KeyRowKey],
     shortcuts: [KeyRowKey] = [],
-    right: [KeyRowKey],
-    side stand: StageStand.Side
+    right: [KeyRowKey]
   ) -> Cards {
     let side = KeyRowSide(right)
     let more = !side.fixed.isEmpty
@@ -47,18 +40,11 @@ enum RailKeys {
     }
     let keys = zip(filled(left + middle), filled(left + favorites))
       .map { RailCell(mine: $0, shortcut: $1) }
-    let beside = RailCell(mine: pinsActions ? .palette : nil, shortcut: pinsAllKeys ? .allKeys : nil)
-    let pinned =
-      (more ? [RailCell(mine: .more, shortcut: .more)] : [])
-      + (beside == RailCell() ? [] : [beside])
-    let starts = stride(from: .zero, to: keys.count, by: RailLayout.columns)
-    let lines = starts.map { start in
-      Array(keys[start..<min(start + RailLayout.columns, keys.count)])
-    }
+    let swapped = RailCell(mine: pinsActions ? .palette : nil, shortcut: pinsAllKeys ? .allKeys : nil)
+    let still = (more ? [KeyRowKey.more] : []) + tools
     return Cards(
-      keys: lines,
-      pinned: pinned,
-      tools: stand == .leading ? tools.reversed() : tools
+      keys: keys,
+      tools: (swapped == RailCell() ? [] : [swapped]) + still.map { RailCell(mine: $0, shortcut: $0) }
     )
   }
 }

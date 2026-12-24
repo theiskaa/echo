@@ -59,11 +59,24 @@ struct ViewerChromeStateTests {
     #expect(MainLayout.hintBottom != Spacing.s)
   }
 
-  @Test("on a Mac, whose card isn't measured, the note of control stands where it always has over the card")
+  @Test("on a Mac, whose card isn't measured, the note of control stands over the card, where any other note does")
   func controlNoteFootOnAMac() {
     var chrome = PreviewStates.controlling
     chrome.note = nil
     chrome.transfer = PreviewStates.sendingOne
-    #expect(chrome.controlNoteFoot(cardTop: nil) == Spacing.s)
+    #expect(chrome.controlNoteFoot(cardTop: nil) == ViewerLayout.noteOverCard)
+  }
+
+  @Test("in a picture without room for both, the stats give way to words that soon go, and words that stand to them")
+  func statsGiveWay() {
+    var chrome = PreviewStates.controlling
+    chrome.note = "Copied"
+    #expect(chrome.statsGiveWay(showsControlNote: false))
+    chrome.noteSaysHeat = true
+    #expect(!chrome.statsGiveWay(showsControlNote: false))
+    #expect(chrome.statsGiveWay(showsControlNote: true))
+    chrome.noteSaysHeat = false
+    chrome.canControl = false
+    #expect(!chrome.statsGiveWay(showsControlNote: false))
   }
 }

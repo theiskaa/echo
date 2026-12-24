@@ -2,17 +2,17 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Actions, which opens the
-/// command palette with ⌘K, or ⌃⌘K while the keys go to the Mac, then Take Control, Show Keys or
+/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Add a Mac and Open in File;
+/// Actions, which opens the command palette with ⌘K, or ⌃⌘K while keys go to the Mac, then Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
-/// Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu
-/// named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out under the
-/// reason while they can't reach it, and the way out. What Echo has no
-/// use for, new items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is
-/// the system's while the person controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so
-/// those keys go there too, and stay a click away; while a shortcut is recorded they are off. Help has Gestures, the
-/// gestures on the Mac's picture, which has no key. Each item applies only while the window in front
-/// says so.
+/// Fit, Actual Size and Look Again in View, beside the system's sidebar and full-screen items; and, while a visit is
+/// open, a menu named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out
+/// under the reason while they can't reach it, and the way out. What Echo has no use for, new windows, saving,
+/// importing, printing, Find and the text styles, is taken away, so none of their keys is the system's while the person
+/// controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so those keys go there too, and
+/// stay a click away; while a shortcut is recorded they are off. Help has Gestures, the gestures on the Mac's picture,
+/// which has no key. While the introduction is over the window it rests, as do Actions, Add a Mac, Open, Show Keys and
+/// Look Again. Each item applies only while the window in front says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
 
@@ -22,7 +22,20 @@ struct MobileCommands: Commands {
         .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.settings) : nil)
         .disabled(menu?.state.settingsOn != true)
     }
-    CommandGroup(replacing: .newItem) {}
+    CommandGroup(replacing: .newItem) {
+      Button(MacWords.addMac) { menu?.send(.main(.select(.add))) }
+        .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.addMac) : nil)
+        .disabled(menu?.state.addsMac != true)
+      Button(MacWords.open) {
+        if let open = menu?.state.open {
+          menu?.send(.main(open))
+        }
+      }
+      .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.open) : nil)
+      // Held down, its key would open a Mac again as soon as the message that it can't be reached came up.
+      .buttonRepeatBehavior(.disabled)
+      .disabled(menu?.state.open == nil)
+    }
     CommandGroup(replacing: .saveItem) {}
     CommandGroup(replacing: .importExport) {}
     CommandGroup(replacing: .printItem) {}
@@ -30,14 +43,14 @@ struct MobileCommands: Commands {
     CommandGroup(replacing: .textFormatting) {}
     CommandGroup(replacing: .help) {
       Button(MobileMenuWords.gestures) { menu?.send(.showGestures) }
-        .disabled(menu == nil)
+        .disabled(menu?.state.introducing != false)
     }
     CommandGroup(after: .sidebar) {
       Button(PaletteWords.title, systemImage: PaletteSymbols.palette) {
         menu?.send(.openPalette)
       }
       .keyboardShortcut(KeyboardShortcut(PaletteShortcut.chord(showsKeys: menu?.state.showsKeys ?? true)))
-      .disabled(menu?.state.settingsOn != true)
+      .disabled(menu?.state.opensPalette != true)
       Divider()
       Button(viewer?.controlTitle ?? MenuBarWords.takeControl) {
         menu?.send(.toggleControl)
@@ -51,7 +64,7 @@ struct MobileCommands: Commands {
       Button(KeyRowEditorWords.menuItem) {
         menu?.send(.customizeKeys)
       }
-      .disabled(menu?.state.settingsOn != true)
+      .disabled(menu?.state.customizesKeys != true)
       if let keyboard = menu?.state.keyboardTitle {
         Button(keyboard) {
           menu?.send(.toggleKeyboard)
@@ -63,6 +76,12 @@ struct MobileCommands: Commands {
           menu?.send(.switchPointing)
         }
       }
+      if let sound = viewer?.soundTitle, let hears = viewer?.soundHears {
+        Button(sound) {
+          menu?.send(.main(.viewer(.wantSound(hears))))
+        }
+        .disabled(menu?.state.settingsOn != true)
+      }
       Divider()
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))
@@ -72,8 +91,13 @@ struct MobileCommands: Commands {
       Divider()
       scaleItem(MenuBarWords.fit, .fit, key: MenuKeys.fit)
       scaleItem(MenuBarWords.actualSize, .actual, key: MenuKeys.actualSize)
-      zoomItem(MobileWords.zoomIn, in: true, key: MobileMenuKeys.zoomInEqual)
-      zoomItem(MobileWords.zoomOut, in: false, key: MobileMenuKeys.zoomOut)
+      zoomItem(MobileWords.zoomIn, in: true, key: MenuKeys.zoomIn)
+      zoomItem(MobileWords.zoomOut, in: false, key: MenuKeys.zoomOut)
+      Divider()
+      Button(MacWords.lookAgain) { menu?.send(.main(.lookAgain)) }
+        .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.lookAgain) : nil)
+        .buttonRepeatBehavior(.disabled)
+        .disabled(menu?.state.looksAgain != true)
       Divider()
     }
     if let mac = menu?.state.mac {

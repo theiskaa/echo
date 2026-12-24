@@ -39,7 +39,7 @@ struct MainMenuPaletteTests {
     #expect(asked.settings == 1)
   }
 
-  @Test("View starts with Command Palette…, ⌘K, or ⌃⌘K while the keys go to the Mac, which a hidden twin answers")
+  @Test("View starts with Actions, ⌘K, or ⌃⌘K while the keys go to the Mac, which a hidden twin answers")
   func paletteItem() async throws {
     let asked = Asked()
     let keys = Keys()
@@ -50,7 +50,7 @@ struct MainMenuPaletteTests {
     let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
     let item = view.items[0]
     let twin = view.items[1]
-    #expect(item.title == MainMenuWords.palette)
+    #expect(item.title == PaletteWords.title)
     #expect(item.keyEquivalent == "k")
     #expect(item.keyEquivalentModifierMask == .command)
     #expect(twin.isHidden)

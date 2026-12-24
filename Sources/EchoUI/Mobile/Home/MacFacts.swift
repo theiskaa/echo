@@ -19,8 +19,6 @@ struct MacFacts: View {
           .truncationMode(.middle)
       }
       MenuRow(row: facts.pointing) { send(.macPointing(facts.id, $0)) }
-        // The page's blue is Open's alone: the choice reads as the values above it do.
-        .tint(.secondary)
     }
   }
 
@@ -35,7 +33,7 @@ struct MacFacts: View {
 #if DEBUG
   #Preview("A Mac's facts, light and dark") {
     LightAndDark {
-      MacFacts(facts: PreviewStates.macFacts(PreviewStates.macLinks.mac)) { _ in }
+      MacFacts(facts: PreviewStates.macFacts("Office", at: "office.example.ts.net")) { _ in }
         .frame(width: MainLayout.pageWidth)
         .padding()
         .background(Colors.listGround)

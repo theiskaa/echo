@@ -1,8 +1,8 @@
 import EchoFront
 import EchoUI
 
-/// What the stage says over the picture and the keys row, and for how long: the control note, the gesture tip in
-/// its place, the line about how the scene last left, and the tip over the keys row.
+/// What the stage says over the picture or on the pad, and for how long: the control note, the gesture tip in
+/// its place, the line about how the scene last left, and the tip about the keys.
 extension StagePane {
   /// The tip about the Mac trackpad's gestures shows, in the control note's place and for as long: after the control
   /// note while that shows, at once otherwise, and only while the person controls the Mac.
@@ -32,7 +32,7 @@ extension StagePane {
     lines.plays += 1
   }
 
-  /// Shows a tip over the keys row, for as long as it takes to read.
+  /// Shows a tip about the keys, for as long as it takes to read.
   ///
   /// - Parameter tip: The tip.
   func showRowTip(_ tip: KeyRowTip) {
@@ -42,13 +42,15 @@ extension StagePane {
     rowTipTimer = after(Motion.tipLength) { $0.rowTip = nil }
   }
 
-  /// The tip over the keys row goes, as its button took the person to Settings or the visit ended.
+  /// The tip about the keys goes, as its button took the person to Settings or the visit ended.
   func hideRowTip() {
     rowTipTimer?.cancel()
     rowTipTimer = nil
     rowTip = nil
   }
 
+  /// The control note shows for as long as it takes to read, with what the presenter has for it to say: why Echo took
+  /// control, or that the lesson is only practice.
   func showNote() {
     lines.noteShown = true
     noteTimer?.cancel()

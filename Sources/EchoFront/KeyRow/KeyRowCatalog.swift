@@ -3,7 +3,7 @@ import EchoModel
 /// Every key the person can place on the keys row, in its groups, each with the name it is kept by, and the row as it
 /// stands until the person changes it. Pure.
 package enum KeyRowCatalog {
-  /// A group of keys, as Add Keys lists them.
+  /// A group of keys, as Add lists them.
   package enum Group: CaseIterable {
     /// Esc, Tab, Space, Return, Delete, Paste and Actions, which opens the command palette.
     case keys
@@ -37,12 +37,13 @@ package enum KeyRowCatalog {
     ),
   ]
 
-  /// The row until the person changes it: the left end free for a key the person pins, then esc and tab, the
-  /// modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘, and Paste, the same upright and sideways; and the favorites More swaps in,
-  /// the commands people reach for most.
+  /// The row until the person changes it: on the left Actions alone, with room for the keys the person pins, then esc
+  /// and tab, the modifiers with ⌘, the one used most, before ⇧, so an upright phone shows all four and the narrowest
+  /// leaves out ⇧, and Paste, the same upright and sideways; and the favorites More swaps in, the commands people reach
+  /// for most.
   package static let standard = KeyRowArrangement(
-    left: [],
-    middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+    left: [.palette],
+    middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
     more: [
       .macCommand(.undo), .macCommand(.copy), .macCommand(.selectAll), .macCommand(.find), .macCommand(.switchApp),
       .spotlight, .macCommand(.screenshot),
@@ -58,7 +59,7 @@ package enum KeyRowCatalog {
   package static let commands = KeyRowCommands.catalog
     .map(KeyRowKey.macCommand)
 
-  /// The most keys the left card holds.
+  /// The most keys the left card holds beside Actions.
   package static let leftMost = 2
 
   // Each catalog key but the person's shortcuts by the name it is kept by.

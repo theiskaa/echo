@@ -20,13 +20,12 @@ package enum ViewerPresenter {
     var state = resting(facts)
     switch facts.phase {
     case .connecting:
-      // Cancel is under the words once connecting shows; until then the Mac's page stays, with nothing to cancel.
       state.status = ViewerWords.connectingState
       state.dot = .waiting
-      state.trailing = nil
-      state.message = facts.connectingShown ? connecting(facts.name, still: facts.stillWaiting, cancel: true) : nil
+      state.trailing = ViewerWords.cancel
+      state.message = facts.connectingShown ? connecting(facts.name, still: facts.stillWaiting) : nil
     case .waiting(let code, let matched):
-      state.status = ViewerWords.waitingState
+      state.status = ViewerWords.waitingState(comparing: code != nil && !matched, here: facts.here)
       state.dot = .waiting
       state.trailing = ViewerWords.cancel
       state.message = pairing(facts, code: code, matched: matched)
@@ -155,6 +154,8 @@ package enum ViewerPresenter {
       statsLines: []
     )
     state.between = facts.between
+    state.displayMenu = ViewerWords.displayMenu
+    state.statsItem = MenuBarWords.statsTitle(shown: facts.showsStats)
     return state
   }
 

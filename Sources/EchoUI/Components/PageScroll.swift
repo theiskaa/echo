@@ -9,6 +9,10 @@ import SwiftUI
 struct PageScroll<Page: View>: View {
   /// Where a page shorter than its room stands in it.
   var alignment = Alignment.center
+  /// Its inset at the room's sides.
+  var inset = Spacing.xl
+  /// The space over it, from the room's height; none unless it starts at the top.
+  var top: (CGFloat) -> CGFloat = { _ in .zero }
   @ViewBuilder let page: Page
   @State private var focused: UUID?
 
@@ -17,7 +21,8 @@ struct PageScroll<Page: View>: View {
       ScrollViewReader { scroller in
         ScrollView {
           page
-            .padding(.horizontal, Spacing.xl)
+            .padding(.horizontal, inset)
+            .padding(.top, top(room.size.height))
             .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: alignment)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -40,27 +45,15 @@ struct PageScroll<Page: View>: View {
 }
 
 #if DEBUG
-  #Preview("A page that fits, and one taller than its room") {
+  #Preview("A message that fits its room, and one taller than it, dark") {
     HStack(spacing: 0) {
-      PageScroll {
-        MacPage(page: PreviewStates.macPages[0]) { _ in }
+      ForEach([CGFloat(480), 200], id: \.self) { height in
+        PageScroll {
+          MessageWords(message: PreviewStates.lostPairing) { _ in }
+        }
+        .frame(width: 320, height: height)
       }
-      .frame(width: 480, height: 480)
-      .background(Colors.page)
-      Divider()
-      PageScroll {
-        MacPage(page: PreviewStates.macPages[0]) { _ in }
-      }
-      .frame(width: 480, height: 240)
-      .background(Colors.page)
     }
-  }
-
-  #Preview("A message taller than its room, dark") {
-    PageScroll {
-      ViewerMessageView(message: PreviewStates.lostPairing, ground: Colors.page) { _ in }
-    }
-    .frame(width: 320, height: 200)
     .preferredColorScheme(.dark)
   }
 #endif

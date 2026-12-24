@@ -1,41 +1,64 @@
 import SwiftUI
 
 extension KeyRowFit {
-  /// How the rail's keys' card stands in the rail's room (``RailLines``), the height deciding, never the device. Its
-  /// lines share the room as the row's cells share its width: a key's height each where they all fit so, else the room
+  /// How the keys' card stands in its rail's room (``RailLines``), the height deciding, never the device. Its lines
+  /// share the room as the row's cells share its width: a key's height each where they all fit so, else the room
   /// shared among them, never shorter than a row's cell is across. Where even that leaves too little room, the lines
-  /// above More's scroll, as many whole as the room holds at that least, sharing it, so no key ever shows cut at the
-  /// card's edge; More's line stays in view under them. Where not even one line and More's fit at that least, as at
-  /// the largest text in a short room, the two share what there is, shorter than a cell, so More and the tools' card
-  /// under them stay in the room.
+  /// scroll, as many whole as the room holds at that least, sharing it, so no key ever shows cut at the card's edge.
+  /// Where not even one fits at that least, the one in view takes what there is.
   ///
   /// - Parameters:
-  ///   - height: The rail's room for its keys: the keys' card and, under it, the tools' card.
+  ///   - height: The rail's room for its keys' card.
   ///   - scaled: A key's height, as scaled.
-  ///   - lines: How many lines stand above More's.
-  ///   - pinned: Whether More's line stands under them.
-  ///   - tools: Whether the tools' card stands under the keys' card.
+  ///   - lines: How many lines the card has.
   /// - Returns: The lines.
-  static func rail(height: CGFloat, key scaled: CGFloat, lines: Int, pinned: Bool, tools: Bool) -> RailLines {
+  static func rail(height: CGFloat, key scaled: CGFloat, lines: Int) -> RailLines {
     let key = key(scaled)
     let least = cell(scaled)
-    let still = pinned ? 1 : .zero
-    let count = lines + still
-    let toolsCard = tools ? key + KeyRowLayout.padding * 2 + RailLayout.spacing : .zero
-    let room = max(height - toolsCard - KeyRowLayout.padding * 2, .zero)
-    guard lines > .zero, CGFloat(count) * key > room else {
+    let room = max(height - KeyRowLayout.padding * 2, .zero)
+    guard lines > .zero, CGFloat(lines) * key > room else {
       return RailLines(line: key)
     }
-    guard CGFloat(count) * least > room else {
-      return RailLines(line: room / CGFloat(count))
+    guard lines > 1, CGFloat(lines) * least > room else {
+      return RailLines(line: room / CGFloat(lines))
     }
     let across = room / least
-    let shown = Int(across.rounded(.down)) - still
-    guard shown >= 1 else {
-      // Not even one line and More's at a cell each: they share the room, the rest scrolling.
-      return lines == 1 ? RailLines(line: room / CGFloat(count)) : RailLines(line: room / CGFloat(1 + still), shown: 1)
+    let shown = max(Int(across.rounded(.down)), 1)
+    return RailLines(line: min(room / CGFloat(shown), key), shown: shown)
+  }
+
+  /// How tall each line of the tools' card stands in its rail's room: a key's height where they all fit so, else the
+  /// room shared among them, as none of them scrolls.
+  ///
+  /// - Parameters:
+  ///   - height: The rail's room for its tools' card.
+  ///   - scaled: A key's height, as scaled.
+  ///   - lines: How many lines the card has.
+  /// - Returns: A line's height.
+  static func tools(height: CGFloat, key scaled: CGFloat, lines: Int) -> CGFloat {
+    let room = max(height - KeyRowLayout.padding * 2, .zero)
+    return min(key(scaled), room / CGFloat(max(lines, 1)))
+  }
+
+  /// How far over its rail's foot the tools' card stands, so the two cards end on one line and their lines are level
+  /// across the picture: what the keys' card leaves of its rail under it. Where the tools' own rail has no room for
+  /// them so high, they stand level with the lines the keys would have further down it. None where the keys share their
+  /// room or scroll in it, as their card ends at the foot itself then. The card's lines hold the longer of its two
+  /// pages, so More's swap moves nothing of the tools, nor does a finger on a key or the arrows.
+  ///
+  /// - Parameters:
+  ///   - height: The keys' rail's room for its card.
+  ///   - scaled: A key's height, as scaled.
+  ///   - lines: How many lines the keys' card has.
+  ///   - spare: What the tools' card leaves of its own rail's room, the most it rises.
+  /// - Returns: The distance.
+  static func toolsRise(height: CGFloat, key scaled: CGFloat, lines: Int, spare: CGFloat) -> CGFloat {
+    let key = key(scaled)
+    guard rail(height: height, key: scaled, lines: lines) == RailLines(line: key) else {
+      return .zero
     }
-    return RailLines(line: min(room / CGFloat(shown + still), key), shown: shown)
+    let under = max(height - KeyRowLayout.padding * 2 - key * CGFloat(lines), .zero)
+    return min(under > spare ? under.truncatingRemainder(dividingBy: key) : under, max(spare, .zero))
   }
 
   /// The round highlight under a key's face across, in a line `line` tall, which the rail's lines can be, shorter than

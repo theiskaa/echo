@@ -7,7 +7,7 @@ import SwiftUI
 /// the keys; giving control back turns the cards into the bar again. A spring takes over from wherever the last switch
 /// stood, so a switch back halfway turns round without a jump. Both are the row's height, so the picture's room above
 /// them never changes with the switch. With Reduce Motion the two only fade. Actions on the bar opens the command
-/// palette as Actions on the row does.
+/// palette as Actions on the row does. The keys take no touch for a moment as they come (``KeysSettle``).
 struct KeyRowSlot<Strip: View>: View {
   /// The keys row, while it shows.
   let keys: KeyRowState?
@@ -15,6 +15,8 @@ struct KeyRowSlot<Strip: View>: View {
   let watching: WatchingBarState?
   /// The strip of typed text over the row, while there is one.
   let strip: Strip?
+  /// Whether the row may take two lines, which the bar then stands across the first of.
+  var stacks = false
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
@@ -24,14 +26,15 @@ struct KeyRowSlot<Strip: View>: View {
   var body: some View {
     GlassEffectContainer(spacing: KeyRowLayout.glassReach) {
       if let watching {
-        WatchingBar(bar: watching, take: take) { send(.activate(.palette)) }
+        WatchingBar(bar: watching, stacks: stacks, take: take) { send(.activate(.palette)) }
           .transition(swap)
       } else if let keys {
-        KeyRow(state: keys, send: send, strip: strip)
+        KeyRow(state: keys, send: send, strip: strip, stacks: stacks)
           .transition(swap)
       }
     }
     .environment(\.keyRowGlass, reduceMotion ? nil : glass)
+    .modifier(KeysSettle(watching: watching != nil))
     .transaction(value: watching == nil) { change in
       change.animation = reduceMotion ? Motion.reduced : Motion.rowMorph
     }

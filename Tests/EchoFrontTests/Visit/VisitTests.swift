@@ -132,7 +132,9 @@ struct VisitTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try await mac.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
+    #expect(visit.shown?.pairing == true)
     visit.send(.codesDiffer)
+    #expect(visit.shown?.pairing == false)
     let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
     let comparing = Drawn(status: ViewerWords.waitingState, scale: .fit, showsStats: false)
     let differ = Drawn(status: ViewerWords.codesDifferState, scale: .fit, showsStats: false)
@@ -689,6 +691,23 @@ struct VisitTests {
     await eventually { front.paces == [.standard, quick] }
     try await mac.control.send(.keyRepeatPace(.off))
     await eventually { front.paces == [.standard, quick, .off] }
+    visit.disconnect()
+  }
+
+  @Test("the visit's input knows that the Mac types what came late once the Mac says so, and when its replies are late")
+  func typesLate() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let (_, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
+    let input = try #require(visit.input)
+    #expect(!input.typesLate())
+    try await mac.control.send(.typesLate(TypesLate()))
+    await eventually { input.typesLate() }
+    var watching = try #require(visit.state.watched)
+    #expect(!input.repliesLate())
+    watching.repliesLate = true
+    _ = visit.state.heard(.connected(watching))
+    #expect(input.repliesLate())
     visit.disconnect()
   }
 

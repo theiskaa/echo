@@ -30,7 +30,7 @@ struct TypingRowLayoutTests {
       right: row.right,
       shortcuts: row.shortcuts
     )
-    let across = TypingRowLayout.width(over: layout, in: width)
+    let stands = KeyRowParting.span(layout, in: width, fold: nil)
     let side = KeyRowSide(row.right)
     // The middle card takes room for its longer page, the person's keys or the shortcut keys, and More at its end.
     let middle = max(row.middle.count, row.shortcuts.count) + side.fixed.count
@@ -38,10 +38,15 @@ struct TypingRowLayoutTests {
       .filter { $0.0 > .zero }
       .map { KeyRowFit.card($0.0, cell: $0.1) }
     let span = cards.reduce(CGFloat(cards.count - 1) * KeyRowLayout.cardGap, +)
-    // Both centred in the row's width, so equal widths are equal edges.
-    #expect(across == (layout.scrolls ? width : span))
-    #expect(across <= width)
-    #expect((width - across) / 2 == (width - (layout.scrolls ? width : span)) / 2)
+    let across = layout.scrolls ? width : span
+    #expect(abs(stands.lowerBound - (width - across) / 2) < 0.01)
+    #expect(abs(stands.upperBound - (width + across) / 2) < 0.01)
+  }
+
+  @Test("with no keys row under it the row stands centred in its own column, or across a narrower room")
+  func columnAlone() {
+    #expect(TypingRowLayout.column(in: 800) == 100...700)
+    #expect(TypingRowLayout.column(in: 380) == 0...380)
   }
 
   @Test("a circle is a segment's height, standing in the field as a segment stands in the switch")

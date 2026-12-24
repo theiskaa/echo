@@ -26,7 +26,7 @@
 
     static let mainHome = MainState(
       sidebar: sidebarHome,
-      header: headerHome,
+      header: noHeader,
       stage: .mac(sharingPage),
       isOnStage: false,
       layout: .window,
@@ -41,21 +41,18 @@
 
     static let mainOffline = variant(mainHome) { state in
       state.sidebar.selected = .mac("air")
-      state.header = headerOffline
       state.stage = .mac(offlinePage)
     }
 
     static let mainNoMacs = variant(mainHome) { state in
       state.sidebar = sidebarNoMacs
-      // As the presenter gives it: the card's own words say what to do.
-      state.header = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
-      state.stage = .pair(pairPageNoneSharingOff)
+      state.stage = .pair(pairPageFirst)
     }
 
     /// "Pair…" chosen, with two Macs nearby.
     static let mainPair = variant(mainHome) { state in
+      state.sidebar = sidebarNearby
       state.sidebar.selected = .add
-      state.header = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
       state.stage = .pair(pairPage)
     }
 

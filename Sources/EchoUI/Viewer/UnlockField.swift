@@ -11,7 +11,7 @@ struct UnlockField: View {
   let send: (ViewerEvent) -> Void
   @State private var ownDraft = ""
   @Environment(\.unlockDraft) private var pageDraft
-  // How many tries left the Mac locked while this showed, which the shake and the feel of it follow.
+  // How many tries left the Mac locked while this showed, which the shake follows.
   @State private var misses = 0
   @FocusState private var focused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,9 +27,6 @@ struct UnlockField: View {
       footnote
     }
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: entry)
-    #if os(iOS)
-      .sensoryFeedback(.error, trigger: misses)
-    #endif
     .onAppear { focused = true }
     .onChange(of: entry.isSending) {
       if !entry.isSending {

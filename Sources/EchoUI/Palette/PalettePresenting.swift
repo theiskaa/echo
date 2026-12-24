@@ -46,11 +46,12 @@ struct PalettePresenting: ViewModifier {
                 .opacity(seen ? 1 : 0)
               CommandPalette(
                 state: state,
-                room: CGSize(width: room.size.width, height: room.size.height + keyboard(over: room.size)),
+                room: uncovered(room.size),
                 keyboard: keyboard(over: room.size),
                 leaves: self.state == nil,
                 send: send
               )
+              .dynamicTypeSize(...PaletteLayout.largestText(in: uncovered(room.size)))
               // Settling from its top only as it comes: as it goes it only fades.
               .scaleEffect(seen || self.state == nil || reduceMotion ? 1 : PaletteLayout.scale, anchor: .top)
               .opacity(seen ? 1 : 0)
@@ -58,15 +59,16 @@ struct PalettePresenting: ViewModifier {
           }
         }
         // The room whatever a keyboard covers, which the panel hangs in, beside the room clear of it, which its rows
-        // reach down to as the keyboard moves.
+        // reach down to as the keyboard moves. Measured from inside the room the keyboard is left out of: from outside
+        // it, it measures the room clear of the keyboard, and the panel would hang higher once one is up.
         .background {
           Color.clear
-            .ignoresSafeArea(.keyboard)
             .onGeometryChange(for: CGFloat.self) { proxy in
               proxy.size.height
             } action: { height in
               whole = height
             }
+            .ignoresSafeArea(.keyboard)
         }
       }
       .onChange(of: state, initial: true) { _, now in
@@ -124,9 +126,13 @@ struct PalettePresenting: ViewModifier {
     guard shown else {
       return
     }
+    // Apart from the palette's own fade, whose end says it is gone: a part of the window off screen, as its hidden
+    // list, holds on to its change until it next draws.
+    withAnimation(Motion.paletteOut) {
+      risen = false
+    }
     withAnimation(Motion.paletteOut) {
       seen = false
-      risen = false
     } completion: {
       shown = false
       last = nil
@@ -137,6 +143,11 @@ struct PalettePresenting: ViewModifier {
   // How far up the foot of a room clear of a keyboard the keyboard covers.
   private func keyboard(over room: CGSize) -> CGFloat {
     max(whole - room.height, .zero)
+  }
+
+  // A room clear of a keyboard as it is whatever the keyboard covers.
+  private func uncovered(_ room: CGSize) -> CGSize {
+    CGSize(width: room.width, height: room.height + keyboard(over: room))
   }
 }
 

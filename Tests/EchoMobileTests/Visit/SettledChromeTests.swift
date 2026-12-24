@@ -44,14 +44,14 @@ struct SettledChromeTests {
     #expect(shown == [.live, .dimmed, .dimmed, .dimmed, .dimmed, .live])
   }
 
-  @Test("where a trackpad stands under the picture, the keys row keeps its place watching and controlling alike")
+  @Test("where a trackpad stands under the picture, the keys row waits for control as the person watches")
   func rowOverThePad() {
     let watching = ViewerChromeState.studio(.watching)
     let controlling = ViewerChromeState.studio(.controlling)
     let over = { (chrome: ViewerChromeState, sending: Bool) in
       KeyRowShown.of(chrome, covered: false, keys: .always, helps: true, sending: sending, deck: true)
     }
-    #expect(over(watching, false) == .watching)
+    #expect(over(watching, false) == .waiting)
     #expect(over(controlling, true) == .live)
     #expect(KeyRowShown.of(watching, covered: false, keys: .always, helps: true, sending: false) == .hidden)
   }

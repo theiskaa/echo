@@ -1,11 +1,33 @@
 import SwiftUI
 
-/// One step of the guide's checklist: a numbered mark and what to do, lit in the accent while it is the step to do
-/// now, ticked once Echo saw it done, quiet while it comes later. VoiceOver reads it as one sentence.
-struct GuideStepRow: View {
+/// One step of the guide's checklist: a numbered mark and what to do, on the accent's wash while it is the step to do
+/// now, ticked once Echo saw it done, quiet while it comes later. The step that drags Echo in holds its icon, with the
+/// other way to do it under that; the icon looks the same once ticked, as a drag that macOS never took is done again.
+/// VoiceOver reads the words as one sentence, apart from the icon.
+struct GuideStepRow<DragIcon: View>: View {
   let step: GuideStep
+  let icon: DragIcon
 
   var body: some View {
+    VStack(spacing: Spacing.s) {
+      words
+      if let caption = step.iconCaption {
+        icon
+          .frame(width: GuideLayout.icon, height: GuideLayout.icon)
+        Text(caption)
+          .font(Typography.small)
+          .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
+      }
+    }
+    .padding(Spacing.s)
+    .background(
+      RoundedRectangle(cornerRadius: Radius.group, style: .continuous)
+        .fill(step.state == .current ? Colors.accentSoft : Color.clear)
+    )
+  }
+
+  private var words: some View {
     HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
       mark
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + GuideLayout.stepMarkLift }
@@ -15,18 +37,13 @@ struct GuideStepRow: View {
           .foregroundStyle(step.state == .current ? HierarchicalShapeStyle.primary : .secondary)
         if let detail = step.detail {
           Text(detail)
-            .font(Typography.caption)
+            .font(Typography.small)
             .foregroundStyle(.secondary)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
     }
-    .padding(Spacing.s)
-    .background(
-      RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-        .fill(step.state == .current ? Colors.accentSoft : Color.clear)
-    )
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(step.accessibilityLabel)
   }
@@ -55,23 +72,19 @@ struct GuideStepRow: View {
 }
 
 #if DEBUG
-  #Preview("Done, current and later") {
-    VStack(spacing: Spacing.xs) {
-      ForEach(PreviewStates.guideAccessibilityDropped.steps) { GuideStepRow(step: $0) }
-      ForEach(PreviewStates.guideAccessibility.steps.suffix(1)) { GuideStepRow(step: $0) }
+  #Preview("The first step, later and done, light and dark") {
+    LightAndDark(alignment: .top) {
+      VStack(spacing: Spacing.xxs) {
+        ForEach(PreviewStates.guideAccessibility.steps) {
+          GuideStepRow(step: $0, icon: AppIconArt(side: GuideLayout.icon))
+        }
+        ForEach(PreviewStates.guideOn.steps) {
+          GuideStepRow(step: $0, icon: AppIconArt(side: GuideLayout.icon))
+        }
+      }
+      .padding(Spacing.l)
+      .frame(width: GuideLayout.width)
+      .background(Colors.window)
     }
-    .padding()
-    .frame(width: GuideLayout.width)
-  }
-
-  #Preview("Done, current and later, dark") {
-    VStack(spacing: Spacing.xs) {
-      ForEach(PreviewStates.guideAccessibilityDropped.steps) { GuideStepRow(step: $0) }
-      ForEach(PreviewStates.guideAccessibility.steps.suffix(1)) { GuideStepRow(step: $0) }
-    }
-    .padding()
-    .frame(width: GuideLayout.width)
-    .background(Colors.window)
-    .preferredColorScheme(.dark)
   }
 #endif

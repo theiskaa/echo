@@ -63,7 +63,7 @@ struct MobileControllerScanTests {
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,
       search: MacSearch(nearby: Nearby(macs: { [] }), tailnet: Tailnet(macs: { [] })),
-      preferences: MobilePreferences(choices, kind: .iPhone),
+      preferences: .introduced(choices, kind: .iPhone),
       seams: seams
     )
     controller.enter(.active)
@@ -237,11 +237,12 @@ struct MobileControllerScanTests {
   func notEcho() async throws {
     let (controller, _) = try await scanning()
     controller.send(read("https://echotail.net/pair"))
-    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
     #expect(controller.scan.cameraRuns)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.scanNote)
-    await eventually { controller.state.scan?.under == .aim(MobileWords.scanAim(.iPhone)) }
+    await eventually { controller.state.scan?.note == nil }
+    #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
   }
@@ -253,7 +254,7 @@ struct MobileControllerScanTests {
     controller.send(read(ForgedCode.line(for: studioKey, host: "example.com")))
     controller.send(read(ForgedCode.line(for: studioKey, host: "studio.local", route: outside)))
     await settle()
-    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.state.scan?.note == MobileWords.notEchoCode)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
     #expect(await store.macs.isEmpty)
@@ -296,27 +297,35 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan?.wait != nil)
   }
 
-  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet at its full height over the home")
+  // The sheet is up in the same turn in both, as no answer about the camera is waited for.
+  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet with them over the home, asking no camera")
   func otherWays() async throws {
-    let (controller, _) = try await window()
+    let (controller, _) = try await window(camera: .test(.notAsked))
     controller.send(.scan(.otherWays))
-    await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.opensLarge == true)
-    #expect(controller.state.scan?.camera == true)
+    #expect(controller.state.scan?.showsOtherWays == true)
     #expect(controller.state.scan?.title == "Add a Mac")
     #expect(controller.state.front == .list)
-    #expect(controller.state.stage == .ground)
+    #expect(controller.state.stage == .welcome)
     controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
-    #expect(!controller.scan.cameraRuns)
   }
 
-  @Test("Type Your Mac's Name under the camera asks for the name's field each time it is chosen, until the sheet goes")
+  @Test("Add by Name on a Mac's page opens the sheet at the field for its name alone, asking no camera")
+  func addByName() async throws {
+    let (controller, _) = try await window(paired: [studio], camera: .test(.notAsked))
+    controller.send(.main(.select(.mac("studio.local"))))
+    controller.send(.scan(.typeName))
+    #expect(controller.state.scan?.showsName == true)
+    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.selected == .mac("studio.local"))
+  }
+
+  @Test("Type Its Name Instead under the camera asks for the name's field each time it is chosen, until the sheet goes")
   func typeName() async throws {
     let (controller, _) = try await window()
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.typeName == "Type Your Mac's Name")
+    #expect(controller.state.scan?.typeName == "Type Its Name Instead")
     #expect(controller.state.scan?.nameAsks == 0)
     controller.send(.scan(.typeName))
     #expect(controller.state.scan?.nameAsks == 1)
@@ -336,7 +345,6 @@ struct MobileControllerScanTests {
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
     let sheet = try #require(controller.state.scan)
-    #expect(!sheet.opensLarge)
     #expect(sheet.camera)
     #expect(sheet.page.typed == "studio.example")
     #expect(sheet.page.canPairTyped)
@@ -416,6 +424,15 @@ struct MobileControllerScanTests {
     #expect(controller.state.settings != nil || controller.state.gestures != nil)
   }
 
+  @Test("with Haptics off a Mac's code is read unfelt")
+  func readUnfelt() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.haptics(false))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.stage?.visit.shown != nil)
+    #expect(heard.played.isEmpty)
+  }
+
   @Test("a new Mac's code is dialled with its key pinned, pairs by the code, and waits for Allow where it was scanned")
   func pairsByCode() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
@@ -432,7 +449,7 @@ struct MobileControllerScanTests {
     await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
     #expect(message.code == nil)
-    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.stage == .message(message.asPage.message))
     #expect(controller.state.selected == .add)
     #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
   }
@@ -496,7 +513,7 @@ struct MobileControllerScanTests {
     await eventually { controller.stage?.visit.shown?.ended == true }
     await eventually { controller.state.scan == nil }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
-    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.stage == .message(message.asPage.message))
   }
 
   // Studio is paired and open, let in; the person went back, and scans.

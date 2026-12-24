@@ -57,23 +57,11 @@ struct MacEditorPresenterTests {
     #expect(!state.choices.contains { $0.icon == .iPad })
   }
 
-  @Test("an iPhone's own name is changed with its own icon drawn, no icons to pick, and who sees it")
-  func thisIPhone() {
+  @Test("an iPhone's or an iPad's own name has no editor, as Settings changes it where it stands, and this Mac's has")
+  func thisDevice() {
     let edit = MacEdit(.thisDevice, place: .onRow, own: "iPhone", look: MacLook(name: "Maya's iPhone"))
-    let state = MacEditorPresenter.state(edit, target: .thisMac, here: .iPhone)
-    #expect(state.icon == .iPhone)
-    #expect(state.choices.isEmpty)
-    #expect(state.note == "Your Macs see this name.")
-    #expect(state.canReset)
-  }
-
-  @Test("an iPad's own name, reset, keeps the iPad's icon and has nothing more to reset")
-  func thisIPadReset() {
-    var edit = MacEdit(.thisDevice, place: .onRow, own: "iPad", look: MacLook(name: "Desk"))
-    edit.change(.reset)
-    let state = MacEditorPresenter.state(edit, target: .thisMac, here: .iPad)
-    #expect(state.icon == .iPad)
-    #expect(state.name.isEmpty)
-    #expect(!state.canReset)
+    #expect(MacEditorPresenter.state(edit, in: [], here: .iPhone) == nil)
+    #expect(MacEditorPresenter.state(edit, in: [], here: .iPad) == nil)
+    #expect(MacEditorPresenter.state(edit, in: [], here: .mac)?.target == .thisMac)
   }
 }

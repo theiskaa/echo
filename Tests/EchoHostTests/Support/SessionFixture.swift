@@ -15,10 +15,15 @@ enum SessionFixture {
     host: KeyHash.sample("host")
   )
 
-  /// A key as a viewer sends it now: stamped, so it arrives fresh whatever the clock reads.
+  /// A message as a viewer sends it now: stamped, so it arrives fresh whatever the clock reads. Left unstamped, one
+  /// sent over a second after the test's first would be dropped as late.
+  static func fresh(_ message: InputMessage) -> InputMessage {
+    message.stamped(HostTime.now())
+  }
+
+  /// A key as a viewer sends it now.
   static func fresh(_ key: Key) -> InputMessage {
-    let message = InputMessage.key(key)
-    return message.stamped(HostTime.now())
+    fresh(.key(key))
   }
 
   /// A session on `host` for a Mac viewer that may control unless told, on fakes, with no sound unless given, which it

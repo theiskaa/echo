@@ -11,6 +11,8 @@ final class FakeHands: Sendable {
   typealias Hold = Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
   let posted = Mutex<[InputMessage]>([])
+  /// The modifiers held with no key of theirs posted, each time in turn.
+  let holding = Mutex<[Modifiers]>([])
   let shown = Mutex<[UInt32]>([])
   /// The place of each display shown, in turn.
   let places = Mutex<[UInt32]>([])
@@ -60,6 +62,8 @@ final class FakeHands: Sendable {
   let shape = Mutex((now: PointerShape.arrow, reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
   let following = Mutex<[UInt32?]>([])
+  /// When the focus followed was last newly placed, as the poster's watch would know it at once; nil for none followed.
+  let focusPlaced = Mutex<UInt64?>(nil)
   /// Each look at the focus followed.
   let focusLooks = Mutex<[FocusLook]>([])
   /// Runs as a look at the focus reaches the main actor, before it asks whether it still goes.
@@ -173,7 +177,6 @@ final class FakeHands: Sendable {
   var posting: Posting {
     Posting(
       post: { message in
-        self.posted.withLock { $0.append(message) }
         // The drag pasteboard's count is read as a press goes down and as a move first drags it, and an exit is handed
         // on with the press held, in turn, as the poster does.
         let count = Self.isPress(message) || self.dragsFirst(message) ? self.dragCount() : 0
@@ -199,6 +202,8 @@ final class FakeHands: Sendable {
           }
           return nil
         }
+        // Told once the press is noted: a test waiting for this message goes on to begin a drag under that press.
+        self.posted.withLock { $0.append(message) }
         if let exit {
           self.exited.yield(exit)
         }
@@ -209,6 +214,7 @@ final class FakeHands: Sendable {
         }?()
         return lock
       },
+      hold: { modifiers in self.holding.withLock { $0.append(modifiers) } },
       show: { display, place in
         self.shown.withLock { $0.append(display) }
         self.places.withLock { $0.append(place) }
@@ -286,6 +292,7 @@ final class FakeHands: Sendable {
       },
       settled: { await Self.waitIfHeld(self.queueHeld) },
       focuses: focuses,
+      focusPlaced: { self.focusPlaced.withLock { $0 } },
       refusals: refusals,
       pressed: { self.press.withLock { $0.held } },
       exits: exits,

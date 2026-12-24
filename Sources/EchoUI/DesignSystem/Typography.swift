@@ -3,11 +3,9 @@ import SwiftUI
 /// The type scale: SF Pro, with monospaced digits wherever a number changes.
 /// On iOS a token with two values takes a text style, so it grows with the person's text size.
 enum Typography {
-  /// The setup window's welcome.
-  static let hero = Font.system(size: 22, weight: .semibold)
   /// A viewer state's title.
   static let stateTitle = Platform.pick(mac: Font.system(size: 17, weight: .semibold), mobile: Font.title2.bold())
-  /// Headers, the prompt's title, the viewer's name.
+  /// Headers, the viewer's name.
   static let headline = Platform.pick(mac: Font.system(size: 13, weight: .semibold), mobile: Font.headline)
   /// Row text.
   static let body = Platform.pick(mac: Font.system(size: 13), mobile: Font.body)
@@ -27,8 +25,14 @@ enum Typography {
   )
   /// Smaller running text: status lines, a state's explanation.
   static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
+  /// Take Control's words under its round button at a rail's foot, on two lines in a key's width.
+  static let railWords = Font.caption.weight(.semibold)
   /// Row details.
   static let caption = Platform.pick(mac: Font.system(size: 11), mobile: Font.footnote)
+  /// A caption a step smaller, where that keeps it on one line.
+  static let captionTight = Font.caption
+  /// The mark of a Mac's sound after its name on iOS: no taller than the name's own line.
+  static let soundMark = Font.caption
   /// A viewer state's help line, when the fix is on the other Mac.
   static let help = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
   /// The path in a help line, such as Echo Settings › Macs.
@@ -49,12 +53,28 @@ enum Typography {
   /// The viewer's code's size, which its spacing follows. Fixed on iOS too, where it doesn't grow with the person's
   /// text size: larger, it wouldn't fit a message's width.
   static let viewerCodeSize: CGFloat = Platform.pick(mac: 28, mobile: 52)
-  /// The approval code in the viewer.
-  static let viewerCode = Font.system(size: viewerCodeSize, weight: .semibold)
-    .monospacedDigit()
+  /// The code's size where it has a page as wide as an iPad's, to read from the other Mac.
+  static let pageCodeSize: CGFloat = 64
+  /// The approval code in the viewer, at its size.
+  static func viewerCode(_ size: CGFloat) -> Font {
+    Font.system(size: size, weight: .semibold)
+      .monospacedDigit()
+  }
   /// The stats card.
   static let stats = Font.system(size: 11, weight: .medium)
     .monospacedDigit()
+  /// A number to glance at in the stats on the pad.
+  static let padStatsGlance = Font.title2.weight(.semibold)
+    .monospacedDigit()
+  /// A value in the stats on the pad, and a glanced number's unit.
+  static let padStatsValue = Font.footnote.weight(.medium)
+    .monospacedDigit()
+  /// What a value in the stats on the pad measures.
+  static let padStatsLabel = Font.footnote
+  /// The symbol beside the saving card's words, as tall as its title and the start of the line under it.
+  static let savingSymbol = Platform.pick(mac: Font.system(size: 18, weight: .medium), mobile: Font.title2)
+  /// A key's glyph or name on its key in a shortcut's form.
+  static let shortcutTile = Font.body.weight(.semibold)
   /// The key caps in notes.
   static let keyCap = Font.system(size: 11)
   /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
@@ -66,13 +86,17 @@ enum Typography {
     Font.system(size: size, weight: .medium)
   }
   /// The title over the panel of the Mac's commands.
-  static let rowCommandsTitle = Font.footnote.weight(.semibold)
+  static let rowCommandsTitle = Font.subheadline.weight(.semibold)
+  /// The name of the command on a line of its own at the panel's foot.
+  static let rowLastCommand = Font.subheadline.weight(.medium)
+  /// The title over a group in the list of every key.
+  static let keysGroupTitle = Font.footnote.weight(.semibold)
+  /// A key's name under its cap in the list of every key.
+  static let keyName = Font.caption
   /// A command's name on the panel of the Mac's commands.
   static let rowCommandName = Font.caption.weight(.medium)
   /// A command's keys under its name, as a Mac's menu writes them.
   static let rowCommandKeys = Font.caption2
-  /// The marks at a scrolling middle's edges under Increase Contrast.
-  static let rowEdgeMark = Font.footnote.weight(.medium)
   /// The name in a pressed key's callout on the keys row.
   static let rowCallout = Font.subheadline.weight(.medium)
 
@@ -92,12 +116,15 @@ enum Typography {
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
   /// The symbol of Add a Mac, floating at the foot of the home on iOS (``HomeAddButton``).
   static let homeAdd = Font.title.weight(.medium)
-  /// The words of that button on the home with no Mac, "Scan Code".
-  static let homeAddWords = Font.headline
+  /// The symbol on one of the home's own round buttons in the bar, as large as the system draws the gear on the
+  /// bar's own round button there (measured on iOS 27.2 at the default text size), larger than ``barGlyph``.
+  static let homeBar = Font.title2.weight(.medium)
+  /// The ✕ in the round button that closes a sheet on iOS: its button keeps its size, so it does too.
+  static let sheetClose = Font.system(size: 17, weight: .medium)
   /// The name on the card of the Mac opened last.
   static let cardName = Font.title2.bold()
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
-  /// The app's name in About; on iOS a text style, so it grows with the person's text size.
-  static let aboutTitle = Platform.pick(mac: Font.system(size: 20, weight: .bold), mobile: Font.title2.bold())
+  /// The app's name in the Mac's About.
+  static let aboutTitle = Font.system(size: 20, weight: .bold)
 }

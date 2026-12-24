@@ -1,5 +1,5 @@
-/// The speaker at the top right of the picture: whether the other Mac's sound plays here, what a press does and what
-/// VoiceOver says of it.
+/// The speaker, at the top right of the picture on a Mac and in the bar on iOS: whether the other Mac's sound plays
+/// here, what a press does and what VoiceOver says of it.
 public struct SoundButtonState: Equatable, Sendable {
   /// How the speaker looks.
   public enum Look: Equatable, Sendable {
@@ -19,7 +19,7 @@ public struct SoundButtonState: Equatable, Sendable {
   public var look: Look
   /// What it does when pressed, as VoiceOver and the pointer resting on it say: "Hear Studio", "Mute Studio".
   public var label: String
-  /// How it stands, as VoiceOver says after the label: "Off", "Starting", "Playing".
+  /// How it stands, as VoiceOver says after the label: "Sound off", "Sound starting", "Sound playing".
   public var value: String
 
   /// Creates the state.

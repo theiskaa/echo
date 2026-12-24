@@ -8,8 +8,8 @@ package struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
   package static let version = 1
 
-  /// The row as the person arranged it; nil while they never changed it.
-  package var arrangement: KeyRowArrangement?
+  /// The row as the person arranged it, made whole (``mended(_:)``); nil while they never changed it.
+  package internal(set) var arrangement: KeyRowArrangement?
   /// The person's own shortcuts, in the order they made them.
   package var shortcuts: [RowShortcut] = []
   /// The Mac's commands the panel shows while ⌘ is held, as the person chose them; nil while they never changed them.
@@ -75,13 +75,13 @@ package struct KeyRowChoice: Equatable, Sendable {
   /// Creates a choice.
   ///
   /// - Parameters:
-  ///   - arrangement: The row as the person arranged it; nil for the standard row.
+  ///   - arrangement: The row as the person arranged it, made whole (``mended(_:)``); nil for the standard row.
   ///   - shortcuts: Their own shortcuts.
   ///   - commands: The Mac's commands the panel shows; nil for the standard ones.
   package init(arrangement: KeyRowArrangement? = nil, shortcuts: [RowShortcut] = [], commands: [MacCommand]? = nil) {
-    self.arrangement = arrangement
     self.shortcuts = shortcuts
     self.commands = commands
+    self.arrangement = arrangement.map(mended)
   }
 
   /// The value kept: the version, the row's fields where the person changed it, and the shortcuts where there are any.
@@ -102,8 +102,9 @@ package struct KeyRowChoice: Equatable, Sendable {
     return try? JSONSerialization.data(withJSONObject: kept, options: .sortedKeys)
   }
 
-  /// The row made whole: keys that can't stand where they are dropped, each key once, two at most on the left, the
-  /// person's shortcuts only while kept, and keys this Echo no longer places dropped.
+  /// The row made whole: keys that can't stand where they are dropped, each key once, the person's shortcuts only while
+  /// kept, and keys this Echo no longer places dropped; Actions always on it, first on the left where no part holds it,
+  /// so the way to the command palette is under the thumb on every device; and two more at most on the left.
   ///
   /// - Returns: The row.
   package func mended(_ row: KeyRowArrangement) -> KeyRowArrangement {
@@ -119,9 +120,12 @@ package struct KeyRowChoice: Equatable, Sendable {
     mended.left = row.left.filter(keep)
     mended.middle = row.middle.filter(keep)
     mended.more = row.more.filter(keep)
-    if mended.left.count > KeyRowCatalog.leftMost {
-      mended.middle.insert(contentsOf: mended.left.dropFirst(KeyRowCatalog.leftMost), at: .zero)
-      mended.left = Array(mended.left.prefix(KeyRowCatalog.leftMost))
+    let past = mended.left.filter { $0 != .palette }
+      .dropFirst(KeyRowCatalog.leftMost)
+    mended.left.removeAll(where: past.contains)
+    mended.middle.insert(contentsOf: past, at: .zero)
+    if !mended.placed.contains(.palette) {
+      mended.left.insert(.palette, at: .zero)
     }
     return mended
   }

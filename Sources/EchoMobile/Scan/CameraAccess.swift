@@ -11,4 +11,9 @@ nonisolated enum CameraAccess: Equatable, Sendable {
   case restricted
   /// The person allowed it, but the scanner couldn't start, or stopped by itself: the other ways to add a Mac stay.
   case unavailable
+
+  /// Whether the device can scan a Mac's code: Echo may use the camera, or may ask for it.
+  var canScan: Bool {
+    self == .notAsked || self == .allowed
+  }
 }

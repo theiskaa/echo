@@ -14,12 +14,13 @@ extension StageInput {
   /// - Parameters:
   ///   - point: Where it is, in the picture's own points from its top left.
   ///   - picture: The picture's size.
-  ///   - input: What moved it, when that is what the person last used: the Pencil's hover is touch.
+  ///   - input: What moved it, when that is what the person last used, as a finger or the Pencil is; nil for a
+  ///     trackpad's or a mouse's pointer, whose clicks alone count as used.
   func move(to point: CGPoint, in picture: CGSize, by input: LastInput? = nil) {
     if let input {
       note(input)
     }
-    send(pointer.move(to: point, in: picture))
+    send(pointer.move(to: point, in: picture), by: input ?? .keyOrClick)
   }
 
   /// A button went down. While watching, Control bounces instead.
@@ -52,10 +53,12 @@ extension StageInput {
       // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
         pressed.insert(button)
-        clicked(button, at: point, in: picture)
+        if !practises(input) {
+          clicked(button, at: point, in: picture)
+        }
       }
       for message in messages {
-        send(message)
+        send(message, by: input)
       }
     case .picksApp:
       picking.insert(button)
@@ -100,14 +103,14 @@ extension StageInput {
     forgetPlaces()
   }
 
-  /// A press of `button` went at `point`: a primary one, not practice, is the last click.
+  /// A press of `button` went to the Mac at `point`: a primary one is the last click.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
   ///   - point: Where, in the picture's own points.
   ///   - picture: The picture's size.
   func clicked(_ button: UInt8, at point: CGPoint, in picture: CGSize) {
-    guard button == Click.primary, !practising, picture.width > 0, picture.height > 0 else {
+    guard button == Click.primary, picture.width > 0, picture.height > 0 else {
       return
     }
     let place = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
@@ -116,10 +119,11 @@ extension StageInput {
   }
 
   /// A click begins. While the list of Macs covers the picture, the click only asks for it to go, as a click beside a
-  /// sidebar over a page does. While watching, Control bounces. While the trackpad's lesson is practised it is
-  /// practice: the keys row is left as it is, Switch Apps open and a latched key unused. While Switch Apps from the
-  /// keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes up, and no click
-  /// goes, which would land as a ⌘-click on whatever is under the switcher.
+  /// sidebar over a page does. While watching, Control bounces, unless it is chosen already, as over a paused picture.
+  /// While the trackpad's lesson is practised a finger's or the Pencil's is practice: the keys row is left as it is,
+  /// Switch Apps open and a latched key unused; a trackpad's or a mouse's ends a lesson that began by itself. While
+  /// Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes
+  /// up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -133,19 +137,26 @@ extension StageInput {
       return .watching
     }
     guard controlling else {
-      events.watchingInput()
+      // Over a paused picture it was meant to go, so what is typed after it is for where it would have clicked.
+      hold.acts(at: elapsed())
+      if !keysAreTheirs {
+        events.watchingInput()
+      }
       return .watching
     }
-    guard !practising else {
+    guard !practises(input) else {
       return .goes
+    }
+    if input == .keyOrClick {
+      leaveLesson()
     }
     guard !fence.awaits else {
       return .watching
     }
-    forgetTail()
+    forgetTail(.move)
     typedMayMove()
     if keys.isSwitching {
-      send(pointer.move(to: point, in: picture))
+      send(pointer.move(to: point, in: picture), by: input)
       keys.row { $0.endSwitch(held: $1) }
       return .picksApp
     }
@@ -232,14 +243,12 @@ extension StageInput {
       return
     }
     if phase == .began {
-      if !practisesScroll() {
-        keys.row { $0.interrupt(held: $1) }
-      }
+      keys.row { $0.interrupt(held: $1) }
     }
     for message in pointer.scroll(translation, phase: phase, at: point, in: picture) {
-      send(message)
+      send(message, by: .keyOrClick)
     }
-    if phase == .ended || phase == .cancelled, !scrollIsPractice {
+    if phase == .ended || phase == .cancelled {
       keys.row { $0.use(held: $1) }
     }
   }
@@ -258,22 +267,17 @@ extension StageInput {
     }
     if begins {
       for message in pointer.scrollBegins(at: point, in: picture) {
-        send(message)
+        send(message, by: .keyOrClick)
       }
     }
     guard translation != .zero else {
       return
     }
-    let practice = practisesScroll()
-    if !practice {
-      keys.row { $0.interrupt(held: $1) }
-    }
+    keys.row { $0.interrupt(held: $1) }
     for message in pointer.wheel(translation, pointsPerNotch: nil) {
-      send(message)
+      send(message, by: .keyOrClick)
     }
-    if !practice {
-      keys.row { $0.use(held: $1) }
-    }
+    keys.row { $0.use(held: $1) }
   }
 
   /// The fingers lifted after a scroll: whether it coasts, as the stage's refreshes then step it.
@@ -290,7 +294,7 @@ extension StageInput {
   private func keySwiped(_ translation: CGPoint, phase: ScrollPhase) {
     switch phase {
     case .began, .changed:
-      swipeMoved(by: trackpadScroll.moved(by: translation))
+      swipeMoved(by: trackpadScroll.moved(by: translation), of: .keyOrClick)
     case .ended, .cancelled:
       swipeEnded()
     case .none, .mayBegin:

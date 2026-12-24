@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The modifiers a scrolling middle of the keys row pins to its edges: one on that isn't whole in view, cut at an edge
-/// or scrolled out, stands on a cell of its own at the edge on its side, so a latch never hides. A pin stays while a
-/// finger holds it, so a tap on it steps its latch. One less than the whole keys the middle shows, and one at least,
-/// for both sides together, the leading side's first and those nearest the edge first; any more latched show as a dot
-/// on the last pin. Pure, given the middle's keys, their latches and where the scroll stands.
+/// or scrolled out, or under another pin there, stands on a cell of its own at the edge on its side, so a latch never
+/// hides, nor shows in part. A pin stays while a finger holds it, so a tap on it steps its latch. One less than the
+/// whole keys the middle shows, and one at least, for both sides together, the leading side's first and those nearest
+/// the edge first; any more latched show as a dot on the last pin. Pure, given the middle's keys, their latches and
+/// where the scroll stands.
 struct KeyRowPins: Equatable {
   /// The keys pinned at the leading edge, from the edge in.
   var leading: [KeyRowKey] = []
@@ -32,25 +33,27 @@ struct KeyRowPins: Equatable {
     whole: Int
   ) -> KeyRowPins {
     let cut = KeyRowCut(count: keys.count, key: key, offset: offset, view: view)
-    var before: [KeyRowKey] = []
-    var after: [KeyRowKey] = []
-    for (index, each) in keys.enumerated() where (latches[each] ?? .off) != .off {
-      if cut.isWhole(index) {
-        continue
-      }
-      if cut.isAfter(index) {
-        after.append(each)
-      } else {
-        before.insert(each, at: .zero)
-      }
-    }
     let cap = max(whole - 1, 1)
-    let leading = Array(before.prefix(cap))
-    let trailing = Array(after.prefix(cap - leading.count))
-    return KeyRowPins(
-      leading: leading,
-      trailing: trailing,
-      more: leading.count + trailing.count < before.count + after.count
-    )
+    var pins = KeyRowPins()
+    // Each pin covers a cell at its edge, so what it leaves in view may pin a key more.
+    while true {
+      var before: [KeyRowKey] = []
+      var after: [KeyRowKey] = []
+      for (index, each) in keys.enumerated() where (latches[each] ?? .off) != .off {
+        switch cut.side(of: index, leading: pins.leading.count, trailing: pins.trailing.count) {
+        case .inView: continue
+        case .before: before.insert(each, at: .zero)
+        case .after: after.append(each)
+        }
+      }
+      let leading = Array(before.prefix(cap))
+      let trailing = Array(after.prefix(cap - leading.count))
+      let more = leading.count + trailing.count < before.count + after.count
+      let next = KeyRowPins(leading: leading, trailing: trailing, more: more)
+      guard next.leading.count + next.trailing.count > pins.leading.count + pins.trailing.count else {
+        return next
+      }
+      pins = next
+    }
   }
 }

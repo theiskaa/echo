@@ -1,41 +1,46 @@
 #if DEBUG
   extension PreviewStates {
-    static let controlling = ViewerChromeState(
-      name: "Studio",
-      status: "Controlling",
-      screenLabel: "Studio's screen",
-      dot: .acting,
-      hasPicture: true,
-      mode: .controlling,
-      canControl: true,
-      watch: "Watch",
-      control: "Control",
-      stats: "Stats",
-      fit: "Fit",
-      actual: "100%",
-      scale: .fit,
-      modeLabel: "Watch or control",
-      watchHelp: "Watch  ⌘Esc",
-      controlHelp: "Control  ⌘Esc",
-      scaleLabel: "Picture size",
-      controlsMenu: "View",
-      fullScreen: "Full Screen",
-      fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
-      displays: ["Built-in Retina Display", "Studio Display"],
-      shownDisplayName: "Built-in Retina Display",
-      showsStats: true,
-      trailing: "Disconnect",
-      message: nil,
-      reconnecting: nil,
-      reconnectingDetail: nil,
-      note: nil,
-      controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ Esc", tail: "gives back"),
-      statsLines: [
-        ("Delay", "18ms · 31ms"), ("Frames", "60 fps"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
-        ("Round trip", "4ms"), ("Encode", "6ms"), ("Network", "5ms"), ("Decode", "2ms"), ("Draw", "8ms"),
-        ("Quality", "Sharp · 22"), ("Late", "0 in 5 s"),
-      ].map { StatsLine(label: $0, value: $1) }
-    )
+    static let controlling: ViewerChromeState = {
+      var chrome = ViewerChromeState(
+        name: "Studio",
+        status: "Controlling",
+        screenLabel: "Studio's screen",
+        dot: .acting,
+        hasPicture: true,
+        mode: .controlling,
+        canControl: true,
+        watch: "Watch",
+        control: "Control",
+        stats: "Stats",
+        fit: "Fit",
+        actual: "100%",
+        scale: .fit,
+        modeLabel: "Watch or control",
+        watchHelp: "Watch  ⌘Esc",
+        controlHelp: "Control  ⌘Esc",
+        scaleLabel: "Picture size",
+        controlsMenu: "View",
+        fullScreen: "Full Screen",
+        fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
+        displays: ["Built-in Retina Display", "Studio Display"],
+        shownDisplayName: "Built-in Retina Display",
+        showsStats: true,
+        trailing: "Disconnect",
+        message: nil,
+        reconnecting: nil,
+        reconnectingDetail: nil,
+        note: nil,
+        controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ Esc", tail: "gives back"),
+        statsLines: [
+          ("Delay", "18 ms · 31 ms"), ("Frames", "60 a second"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
+          ("Round trip", "4 ms"), ("Encode", "6 ms"), ("Network", "5 ms"), ("Decode", "2 ms"), ("Draw", "8 ms"),
+          ("Quality", "Sharp · 22"), ("Late", "0 in 5 s"),
+        ].map { StatsLine(label: $0, value: $1) }
+      )
+      chrome.displayMenu = "Display"
+      chrome.statsItem = "Hide Stats"
+      return chrome
+    }()
 
     /// The stats a Mac shows while controlling Studio in Low Power Mode, their last lines saying why it saves and how
     /// much data the visit has used.
@@ -126,8 +131,8 @@
     static let lostPairing = retryMessage(
       symbol: "link.badge.plus",
       title: "Studio needs to pair again",
-      body: "This Mac lost its pairing. On Studio, forget \("MacBook Pro".inSentence), then try again.",
-      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › Forget"
+      body: "This Mac lost its pairing, and Studio still has the old one. Remove it there, then try again.",
+      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › \("Don't Let It Open This Mac".unbroken)"
     )
 
     static let otherKey = ViewerMessage(
@@ -202,9 +207,8 @@
     )
 
     static let compare = ViewerMessage(
-      title: "Check the code on Studio",
-      body: "If Studio shows the same code, click They Match, then Allow on Studio.",
-      codeLabel: "This Mac shows",
+      title: "Does Studio show this code?",
+      body: "Click They Match, then Allow on Studio.",
       code: "471 905",
       secondary: ViewerAction(title: "They Don't Match", event: .codesDiffer),
       action: ViewerAction(title: "They Match", event: .codesMatch, isDefault: true)
@@ -212,10 +216,9 @@
 
     static let matched = ViewerMessage(
       device: "macstudio",
-      badge: ViewerBadge(symbol: "checkmark", tone: .waiting),
       title: "Waiting for Studio",
       body: "Someone at Studio needs to click Allow.",
-      waiting: "Code \("471 905".inSentence) matched"
+      done: "Code \("471 905".inSentence) matched"
     )
 
     static let codesDiffer = ViewerMessage(

@@ -26,8 +26,8 @@ struct StallRule {
   // How long a standby is given, and the least time between two: a fresh dial on the same path connected in 25–850 ms,
   // so one that takes longer meets the same loss, and the next tries afresh.
   static let standbyLimit = Duration.seconds(1)
-  // A second without a reply: input sent into the stall would be too late to post there, so the picture pauses and
-  // nothing typed is sent.
+  // A second without a reply: input sent into the stall would be too late to post there, so the picture pauses, and
+  // what is typed waits for it.
   static let pausedAfter = Duration.seconds(1)
   // By now three or four standbys have failed, one a second at most, one at a time and each given a second: the path
   // itself is down. The link is given up, rather than waiting out QUIC's own 30 seconds, and the visit tries every two

@@ -80,6 +80,8 @@ extension Motion {
   static let headerInk = eased(0.35)
   /// A page, the header's controls or the prompt's card coming in, with a small rise.
   static let stageIn = Animation.timingCurve(arrive.0, arrive.1, arrive.2, arrive.3, duration: 0.35)
+  /// A button answering a finger or a pointer on it, as it is pressed and as it is let go (``HeldScale``).
+  static let press = eased(0.1)
   /// A pressed fill easing back once it is let go; it lands at once as it is pressed.
   static let pressRelease = Animation.easeOut(duration: 0.12)
   /// One ring of the connecting mark, from small and faint to wide and gone.
@@ -102,7 +104,7 @@ extension Motion {
   static let nudge = Animation.easeInOut(duration: 0.35)
   /// How long the row stands still before the middle shows it scrolls.
   static let nudgeDelay = 0.6
-  /// How long the tip over the keys row stays, long enough to read its two lines and reach its button.
+  /// How long a tip about the keys stays, long enough to read its two lines and reach its button.
   public static let tipLength = Duration.seconds(12)
   /// A tap's ring growing and fading where the finger landed, in seconds: quick, as it answers the tap.
   public static let ring = 0.35

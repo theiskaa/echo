@@ -17,11 +17,11 @@ enum UpdateWords {
     comment: "Update card: under Update ready, when it installs"
   )
   static let reopensWhenUnused = String(
-    localized: "Echo will reopen when this Mac hasn’t been used for a while.",
+    localized: "Echo will reopen when this Mac hasn't been used for a while.",
     comment: "Update card: under Update ready, on a shared Mac nobody is at, when it installs by itself"
   )
   static let reopensWhenBack = String(
-    localized: "Echo will reopen when you’re back at this Mac.",
+    localized: "Echo will reopen when you're back at this Mac.",
     comment: "Update card: under Update ready, while the person is away, when it installs"
   )
   static let reopensWhenDone = String(
@@ -64,36 +64,36 @@ enum UpdateWords {
     switch failure {
     case .unconfigured:
       String(
-        localized: "Update checks aren’t available in this build.",
+        localized: "Update checks aren't available in this build.",
         comment: "Update card: a build with no update feed"
       )
-    case .invalid: String(localized: "Echo couldn’t verify this update.", comment: "Update card: a check failed")
+    case .invalid: String(localized: "Echo couldn't verify this update.", comment: "Update card: a check failed")
     case .incompatible:
       String(
         localized: "This update requires a different Mac or a newer macOS.",
         comment: "Update card: the newer version can't run on this Mac"
       )
     case .network:
-      String(localized: "Couldn’t reach Echo’s update server.", comment: "Update card: the feed or image failed")
-    case .save: String(localized: "Couldn’t save the update.", comment: "Update card: writing the download failed")
-    case .location: String(localized: "Echo can’t update here.", comment: "Update card: the app's folder is read-only")
-    case .launch: String(localized: "Echo couldn’t reopen.", comment: "Update card: the new version didn't open")
+      String(localized: "Couldn't reach Echo's update server.", comment: "Update card: the feed or image failed")
+    case .save: String(localized: "Couldn't save the update.", comment: "Update card: writing the download failed")
+    case .location: String(localized: "Echo can't update here.", comment: "Update card: the app's folder is read-only")
+    case .launch: String(localized: "Echo couldn't reopen.", comment: "Update card: the new version didn't open")
     case .slowLaunch:
       String(
         localized: "The new version took too long to open.",
         comment: "Update card: the new version didn't open within two minutes"
       )
     case .restore:
-      String(localized: "Couldn’t restore Echo.", comment: "Update card: putting the old version back failed")
+      String(localized: "Couldn't restore Echo.", comment: "Update card: putting the old version back failed")
     case .unfinished:
-      String(localized: "An earlier update didn’t finish.", comment: "Update card: an earlier install left its folder")
+      String(localized: "An earlier update didn't finish.", comment: "Update card: an earlier install left its folder")
     case .changed: String(localized: "Echo changed on disk.", comment: "Update card: another install replaced Echo")
     case .inUse:
       String(localized: "Echo is open in another account.", comment: "Update card: another account runs this copy")
     case .busy:
-      String(localized: "Echo’s folder is busy.", comment: "Update card: another install holds Echo's folder")
+      String(localized: "Echo's folder is busy.", comment: "Update card: another install holds Echo's folder")
     case .unstopped:
-      String(localized: "The new version didn’t close.", comment: "Update card: the new version may still run")
+      String(localized: "The new version didn't close.", comment: "Update card: the new version may still run")
     }
   }
 
@@ -123,7 +123,7 @@ enum UpdateWords {
     case .busy: String(localized: "Try again in a moment.", comment: "Update card: what to do")
     case .unstopped:
       String(
-        localized: "Quit the other copy of Echo, with Force Quit if it doesn’t respond. Echo goes on once it has.",
+        localized: "Quit the other copy of Echo, with Force Quit if it doesn't respond. Echo goes on once it has.",
         comment: "Update card: what to do when the new version still runs beside this one"
       )
     case .unconfigured, .invalid, .incompatible: nil

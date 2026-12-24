@@ -10,15 +10,11 @@ struct MobileWordsTests {
   // Every sentence the window and Settings on iOS say differently for the device in hand.
   private let sentences: [(Here) -> String] = [
     { MobileWords.keyUnreadable($0) },
-    { MobileWords.yourMacSees("Maya's", here: $0) },
+    { MobileWords.ownName($0) },
     { MobileWords.seesAs("Studio", here: $0) },
     { MobileWords.sheetAsks($0) },
     { MobileWords.cameraRestricted($0) },
-    { MobileSettingsWords.thisDevice($0) },
-    { MobileSettingsWords.hardwareFootnote($0) },
-    { MobileSettingsWords.saveEnergyNote(frames: 30, sleepsSooner: true, here: $0) },
-    { MobileSettingsWords.saveEnergyNote(frames: 30, sleepsSooner: false, here: $0) },
-    { MobileSettingsWords.forgetDetail("Studio", here: $0) },
+    { MobileWords.forgetDetail("Studio", here: $0) },
   ]
 
   @Test("every sentence that names an iPad has an iPhone's, the same but for the device and its system, never a Mac")
@@ -37,33 +33,25 @@ struct MobileWordsTests {
   func iPadWords() {
     let iPad = [
       "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
-      "Your Mac will see this iPad as Maya's.",
+      "This iPad's name",
       "Studio will see this iPad as",
       "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
       "The camera is off on this iPad.",
-      "This iPad",
-      "iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in "
-        + "iPadOS.",
-      "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode "
-        + "this iPad's screen sleeps sooner. A warm iPad slows the picture either way.",
-      "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second. A warm iPad slows the "
-        + "picture either way.",
-      "To open it again, pair again while you're near it. On Studio, forget this iPad too.",
+      "To open it again, pair again while you're near it. On Studio, remove this iPad too.",
     ]
     #expect(sentences.map { $0(.iPad) } == iPad)
     #expect(sentences.map { $0(.mac) } == iPad)
-    #expect(MobileWords.scanAim(.iPad) == MobileWords.scanAim(.mac))
-    #expect(
-      MobileWords.scanAim(.iPad)
-        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code."
-    )
   }
 
-  @Test("the scan sheet says to point the device in hand at the code")
-  func scanAim() {
-    let (iPad, iPhone) = (MobileWords.scanAim(.iPad), MobileWords.scanAim(.iPhone))
-    #expect(iPad.hasSuffix("then point this iPad at the code."))
-    #expect(iPhone.hasSuffix("then point this iPhone at the code."))
+  @Test("the scan sheet says to share the Mac and where it then shows its code, what to choose there in bold")
+  func scanAim() throws {
+    let aim = MobileWords.scanAim
+    let said = "On your Mac, open Echo's menu, turn on Share this Mac and choose Pair iPhone or iPad."
+    #expect(String(aim.characters) == said)
+    for name in ["Echo's menu", "Share this Mac", "Pair iPhone or iPad"] {
+      let place = try #require(aim.range(of: name))
+      #expect(aim[place].inlinePresentationIntent == .stronglyEmphasized)
+    }
   }
 
   @Test("the stage's value says the zoom as the hint does, and past Fit where the view's middle stands")
@@ -77,22 +65,5 @@ struct MobileWordsTests {
     let times = ZoomHint.figure(0.79, fit: 0.25, fitName: chrome.fit, actualName: MobileWords.actualSize)
     let zoomed = MobileWords.stageValue(chrome, zoom: .zoomed(0.79), fit: 0.25)
     #expect(zoomed.hasSuffix(", \(times)"))
-  }
-
-  @Test("the scan sheet and the page for adding a Mac quote the Mac's labels exactly")
-  func sharedWords() {
-    #expect(MobileWords.connectingTo("Studio") == "Connecting to Studio…")
-    #expect(
-      MobileWords.scanLine
-        == "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows."
-    )
-    #expect(
-      MobileWords.scanAim(.iPad)
-        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code."
-    )
-    #expect(
-      MobileWords.scanAim(.iPhone)
-        == "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPhone at the code."
-    )
   }
 }

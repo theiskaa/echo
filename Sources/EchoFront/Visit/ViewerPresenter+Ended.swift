@@ -34,7 +34,7 @@ extension ViewerPresenter {
       device: facts.otherFigure,
       badge: grey(ViewerFigure.stopped),
       title: ViewerWords.stopped(facts.name),
-      body: ViewerWords.stoppedBody(facts.name),
+      body: ViewerWords.stoppedBody(facts.name, here: facts.here),
       secondary: close,
       action: next(ViewerWords.openAgain, .again)
     )
@@ -94,11 +94,22 @@ extension ViewerPresenter {
 
   private static func lostPairing(_ facts: ChromeFacts) -> Said {
     let thisDevice = facts.macs.thisDevice.inSentence
+    guard !facts.here.isTapped else {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        title: ViewerWords.pairWithAgain(facts.name),
+        body: ViewerWords.oldPairingBody(facts.name),
+        steps: ViewerWords.forgetSteps(facts.name, thisDevice),
+        secondary: close,
+        action: next(ViewerWords.pairAgainNow, .again)
+      )
+      return Said(status: ViewerWords.lostPairingState, message: message)
+    }
     let message = ViewerMessage(
       device: facts.otherFigure,
       badge: grey(ViewerFigure.unpaired),
       title: ViewerWords.lostPairing(facts.name),
-      body: ViewerWords.lostPairingBody(facts.name, thisDevice, here: facts.here),
+      body: ViewerWords.lostPairingBody(facts.name),
       secondary: close,
       action: next(ViewerWords.tryAgain, .again),
       help: ViewerWords.onMac(facts.name),
@@ -134,16 +145,14 @@ extension ViewerPresenter {
     return Said(status: ViewerWords.otherKeyState, dot: .waiting, message: message)
   }
 
-  // Where there is nowhere to get the newer Echo from yet, Close is the next step.
   private static func newerThere(_ facts: ChromeFacts) -> Said {
-    let download = next(ViewerWords.downloadUpdate, .download)
     let message = ViewerMessage(
       device: facts.hereFigure,
       badge: grey(ViewerFigure.download),
-      title: ViewerWords.newerThere(facts.name),
+      title: ViewerWords.newerThere(facts.name, here: facts.here),
       body: ViewerWords.newerThereBody(facts.name, here: facts.here),
-      secondary: facts.canDownload ? close : nil,
-      action: facts.canDownload ? download : next(ViewerWords.close, .close)
+      secondary: close,
+      action: next(ViewerWords.getUpdate(facts.here), .download)
     )
     return Said(status: ViewerWords.needsUpdateState, message: message)
   }

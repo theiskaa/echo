@@ -24,7 +24,7 @@ struct MainSessionTests {
   @Test("the question before switching covers the picture")
   func coveredByTheQuestion() {
     var session = MainSession(sidebar: SidebarFit(hidden: true))
-    session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     #expect(session.coversPicture(onStage: true))
   }
 

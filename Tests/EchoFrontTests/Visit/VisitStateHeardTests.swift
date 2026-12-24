@@ -92,6 +92,17 @@ struct VisitStateHeardTests {
     #expect(state.gotInto == nil)
   }
 
+  @Test("a visit opened again after it ended has got into no Mac until a session of it does")
+  func openedAgainGotIntoNone() {
+    var state = VisitState.open(to: .sample())
+    _ = state.heard(.connected(.sample()))
+    state.end(.cantReach(afterDrop: true))
+    _ = state.tryAgain()
+    #expect(state.gotInto == nil)
+    _ = state.heard(.connected(.sample()))
+    #expect(state.gotInto != nil)
+  }
+
   @Test("a code scanned is kept past an ending only for a Mac nobody answered for, while it can still be tried")
   func codeKept() {
     let invite = Invite.sample(for: .sample("studio"))

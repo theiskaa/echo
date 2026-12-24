@@ -30,8 +30,14 @@ struct MobileMenuPresenterTests {
     return controlling
   }
 
-  private func visit(_ phase: VisitPhase, ended: Bool = false) -> VisitShown {
-    var chrome = ViewerChromeState.studioChrome(phase, device: MobileWords.iPad, scale: .actual, stats: true)
+  private func visit(_ phase: VisitPhase, mode: ViewerMode = .watching, ended: Bool = false) -> VisitShown {
+    var chrome = ViewerChromeState.studioChrome(
+      phase,
+      device: MobileWords.iPad,
+      mode: mode,
+      scale: .actual,
+      stats: true
+    )
     chrome.displays = ["Built-in Retina Display", "Studio Display"]
     chrome.shownDisplay = 1
     return VisitShown(
@@ -55,7 +61,9 @@ struct MobileMenuPresenterTests {
     keyboard: String? = nil,
     pointing: TouchMode? = nil,
     covered: Bool = false,
-    keysDown: Set<UInt16> = []
+    addsMac: Bool = false,
+    keysDown: Set<UInt16> = [],
+    introducing: Bool = false
   ) -> MobileMenuState {
     MobileMenuPresenter.state(
       viewer: viewer,
@@ -65,7 +73,9 @@ struct MobileMenuPresenterTests {
       between: false,
       pointing: pointing,
       covered: covered,
-      keysDown: keysDown
+      addsMac: addsMac,
+      keysDown: keysDown,
+      introducing: introducing
     )
   }
 
@@ -87,7 +97,7 @@ struct MobileMenuPresenterTests {
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
-    let state = menu(viewer: controlling, visit: nil)
+    let state = menu(viewer: controlling, visit: visit(.connected(.studio), mode: .controlling))
     #expect(state.settingsOn)
     #expect(state.statsOn)
     #expect(state.scaleOn)
@@ -105,6 +115,27 @@ struct MobileMenuPresenterTests {
     #expect(viewer.statsTitle == MenuBarWords.hideStats)
   }
 
+  @Test("⌘N is Echo's while watching and the Mac's while controlling, and off while a shortcut is recorded or made")
+  func addMac() {
+    let watching = menu(viewer: viewer, visit: visit(.connected(.studio)), addsMac: true)
+    #expect(watching.addsMac)
+    #expect(watching.showsKeys)
+    let controlling = menu(viewer: sending, visit: visit(.connected(.studio), mode: .controlling), addsMac: true)
+    #expect(controlling.addsMac)
+    #expect(!controlling.showsKeys)
+    for keys in [MobileKeysChoice(recording: true), MobileKeysChoice(shortcut: ShortcutDraft(new: "a"))] {
+      #expect(!menu(viewer: nil, visit: nil, keys: keys, addsMac: true).addsMac)
+    }
+  }
+
+  @Test("Customize Keys waits while a shortcut is recorded or made, so what was made isn't dropped")
+  func customizeKeys() {
+    #expect(menu(viewer: nil, visit: nil).customizesKeys)
+    for keys in [MobileKeysChoice(recording: true), MobileKeysChoice(shortcut: ShortcutDraft(new: "a"))] {
+      #expect(!menu(viewer: nil, visit: nil, keys: keys).customizesKeys)
+    }
+  }
+
   @Test("Show Keys applies while a visit is under way, controlling too, and says Hide Keys once asked for")
   func showKeys() {
     var controlling = viewer
@@ -119,7 +150,14 @@ struct MobileMenuPresenterTests {
     #expect(!menu(viewer: viewer, visit: nil).keysOn)
   }
 
-  @Test("the menu says Hide Keys while the person's choice shows the row, Automatically where it helps too")
+  @Test("Show Keys is greyed while a page of the introduction pairs the Mac, as no keys row can show there")
+  func showKeysRests() {
+    let pairing = visit(.connecting)
+    #expect(menu(viewer: viewer, visit: pairing).keysOn)
+    #expect(!menu(viewer: viewer, visit: pairing, introducing: true).keysOn)
+  }
+
+  @Test("the menu says Hide Keys while the person's choice shows the row, When I touch where it helps too")
   func keysTitleFollowsTheRow() {
     let helping = menu(viewer: viewer, visit: nil, keys: MobileKeysChoice(rowHelps: true))
     #expect(helping.keysTitle == MobileMenuWords.hideKeys)
@@ -206,18 +244,21 @@ struct MobileMenuPresenterTests {
   }
 
   @Test("while the person controls a Mac, View offers the other way to point, and nothing while they only watch")
-  func otherWayToPoint() {
+  func otherWayToPoint() throws {
     let shown = visit(.connected(drawn))
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
+    let byTouch = try #require(menu(viewer: controlling, visit: shown, pointing: .touch).pointing)
+    #expect(byTouch.title == MobileMenuWords.useTrackpad)
+    #expect(byTouch.symbol == KeyRowSymbols.trackpadMode)
+    #expect(byTouch.now == PointingItemState.Way(title: MobileMenuWords.touch, symbol: KeyRowSymbols.touchMode))
+    #expect(byTouch.menu == MobileMenuWords.pointWith)
+    let byTrackpad = try #require(menu(viewer: controlling, visit: shown, pointing: .trackpad).pointing)
+    #expect(byTrackpad.title == MobileMenuWords.useTouch)
+    #expect(byTrackpad.symbol == KeyRowSymbols.touchMode)
     #expect(
-      menu(viewer: controlling, visit: shown, pointing: .touch).pointing
-        == PointingItemState(title: MobileMenuWords.useTrackpad, symbol: KeyRowSymbols.trackpadMode)
-    )
-    #expect(
-      menu(viewer: controlling, visit: shown, pointing: .trackpad).pointing
-        == PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.touchMode)
+      byTrackpad.now == PointingItemState.Way(title: MobileMenuWords.trackpad, symbol: KeyRowSymbols.trackpadMode)
     )
     #expect(menu(viewer: viewer, visit: shown, pointing: .touch).pointing == nil)
     #expect(menu(viewer: controlling, visit: visit(.ended(.stopped), ended: true), pointing: .touch).pointing == nil)

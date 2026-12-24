@@ -7,46 +7,41 @@ struct KeyRowTouchTests {
   @Test("a tap in a scrolling middle tells the landing, then presses and lifts at the lift")
   func tap() {
     var touch = KeyRowTouch()
-    #expect(touch.land(.tab, moving: false, cut: false) == [.landed(.tab)])
-    let (events, reveal) = touch.lift(.tab, moving: false, cut: false)
-    #expect(events == [.press(.tab), .lift(.tab)])
-    #expect(reveal == nil)
+    #expect(touch.land(.tab, moving: false) == [.landed(.tab)])
+    #expect(touch.lift(.tab, moving: false) == [.press(.tab), .lift(.tab)])
   }
 
   @Test("a quick tap whose landing wasn't seen still presses and lifts at the lift")
   func tapUnseen() {
     var touch = KeyRowTouch()
-    #expect(touch.lift(.tab, moving: false, cut: false).events == [.press(.tab), .lift(.tab)])
+    #expect(touch.lift(.tab, moving: false) == [.press(.tab), .lift(.tab)])
     #expect(touch.end(.tab).isEmpty)
   }
 
-  @Test("a lift unseen at its landing presses nothing while the middle moves, and brings a cut key into view")
-  func liftUnseenMovingOrCut() {
+  @Test("a lift unseen at its landing presses nothing while the middle moves")
+  func liftUnseenMoving() {
     var touch = KeyRowTouch()
-    #expect(touch.lift(.tab, moving: true, cut: false).events.isEmpty)
-    let (events, reveal) = touch.lift(.paste, moving: false, cut: true)
-    #expect(events.isEmpty)
-    #expect(reveal == .paste)
+    #expect(touch.lift(.tab, moving: true).isEmpty)
   }
 
   @Test("a finger that stays on a modifier presses it at the hold and lifts it at the lift")
   func hold() {
     var touch = KeyRowTouch()
-    _ = touch.land(.shift, moving: false, cut: false)
+    _ = touch.land(.shift, moving: false)
     #expect(touch.stayed(.shift) == [.press(.shift)])
-    #expect(touch.lift(.shift, moving: false, cut: false).events == [.lift(.shift)])
+    #expect(touch.lift(.shift, moving: false) == [.lift(.shift)])
   }
 
   @Test("a finger that rests on a key, then moves, scrolls: nothing is typed, and a modifier it put down comes up")
   func restThenScroll() {
     for key in [KeyRowKey.tab, .home, .paste, .shortcut("a")] {
       var touch = KeyRowTouch()
-      _ = touch.land(key, moving: false, cut: false)
+      _ = touch.land(key, moving: false)
       #expect(touch.stayed(key).isEmpty)
       #expect(touch.end(key) == [.cancel(key)])
     }
     var modifier = KeyRowTouch()
-    _ = modifier.land(.option, moving: false, cut: false)
+    _ = modifier.land(.option, moving: false)
     #expect(modifier.stayed(.option) == [.press(.option)])
     #expect(modifier.end(.option) == [.cancel(.option)])
   }
@@ -55,16 +50,16 @@ struct KeyRowTouchTests {
   func holdRepeats() {
     for key in [KeyRowKey.forwardDelete, .pageUp, .pageDown, .delete, .left] {
       var touch = KeyRowTouch()
-      _ = touch.land(key, moving: false, cut: false)
+      _ = touch.land(key, moving: false)
       #expect(touch.stayed(key) == [.press(key)])
-      #expect(touch.lift(key, moving: false, cut: false).events == [.lift(key)])
+      #expect(touch.lift(key, moving: false) == [.lift(key)])
     }
   }
 
   @Test("a scroll that takes a held key that repeats sends its up")
   func heldRepeatScrolls() {
     var touch = KeyRowTouch()
-    _ = touch.land(.pageDown, moving: false, cut: false)
+    _ = touch.land(.pageDown, moving: false)
     _ = touch.stayed(.pageDown)
     #expect(touch.end(.pageDown) == [.cancel(.pageDown)])
   }
@@ -72,27 +67,27 @@ struct KeyRowTouchTests {
   @Test("a key that isn't a modifier taps at its lift however long the finger stayed")
   func longTap() {
     var touch = KeyRowTouch()
-    _ = touch.land(.tab, moving: false, cut: false)
+    _ = touch.land(.tab, moving: false)
     #expect(touch.stayed(.tab).isEmpty)
-    #expect(touch.lift(.tab, moving: false, cut: false).events == [.press(.tab), .lift(.tab)])
+    #expect(touch.lift(.tab, moving: false) == [.press(.tab), .lift(.tab)])
   }
 
   @Test("a second finger on another key leaves the first one's hold its own, so each lift sends its own key")
   func twoFingers() {
     var touch = KeyRowTouch()
-    _ = touch.land(.shift, moving: false, cut: false)
+    _ = touch.land(.shift, moving: false)
     #expect(touch.stayed(.shift) == [.press(.shift)])
-    #expect(touch.land(.tab, moving: false, cut: false) == [.landed(.tab)])
-    #expect(touch.lift(.tab, moving: false, cut: false).events == [.press(.tab), .lift(.tab)])
-    #expect(touch.lift(.shift, moving: false, cut: false).events == [.lift(.shift)])
+    #expect(touch.land(.tab, moving: false) == [.landed(.tab)])
+    #expect(touch.lift(.tab, moving: false) == [.press(.tab), .lift(.tab)])
+    #expect(touch.lift(.shift, moving: false) == [.lift(.shift)])
   }
 
   @Test("a touch the scroll takes sends a cancel, before or after the hold")
   func scrollTakes() {
     var touch = KeyRowTouch()
-    _ = touch.land(.tab, moving: false, cut: false)
+    _ = touch.land(.tab, moving: false)
     #expect(touch.end(.tab) == [.cancel(.tab)])
-    _ = touch.land(.shift, moving: false, cut: false)
+    _ = touch.land(.shift, moving: false)
     _ = touch.stayed(.shift)
     #expect(touch.end(.shift) == [.cancel(.shift)])
   }
@@ -100,19 +95,9 @@ struct KeyRowTouchTests {
   @Test("a touch on a middle still moving only stops it")
   func stopsTheScroll() {
     var touch = KeyRowTouch()
-    #expect(touch.land(.tab, moving: true, cut: false).isEmpty)
+    #expect(touch.land(.tab, moving: true).isEmpty)
     #expect(touch.stayed(.tab).isEmpty)
-    #expect(touch.lift(.tab, moving: false, cut: false).events.isEmpty)
-  }
-
-  @Test("a tap on a cut key brings it into view and presses nothing")
-  func cutKey() {
-    var touch = KeyRowTouch()
-    #expect(touch.land(.paste, moving: false, cut: true).isEmpty)
-    #expect(touch.stayed(.paste).isEmpty)
-    let (events, reveal) = touch.lift(.paste, moving: false, cut: true)
-    #expect(events.isEmpty)
-    #expect(reveal == .paste)
+    #expect(touch.lift(.tab, moving: false).isEmpty)
   }
 
   @Test("⌘'s slide holds it from where it landed, so a finger that moved before the hold is told so")
@@ -120,7 +105,7 @@ struct KeyRowTouchTests {
     var touch = KeyRowTouch()
     let landing = CGPoint(x: 200, y: 20)
     let now = CGPoint(x: 215, y: 20)
-    #expect(touch.land(.command, moving: false, cut: false) == [.landed(.command)])
+    #expect(touch.land(.command, moving: false) == [.landed(.command)])
     let held = touch.slide(.command, .held(landing: landing, now: now))
     #expect(held == [.press(.command), .moved(.command, landing), .moved(.command, now)])
   }
@@ -130,38 +115,38 @@ struct KeyRowTouchTests {
     var touch = KeyRowTouch()
     let over = CGPoint(x: 40, y: -60)
     let lifted = CGPoint(x: 140, y: -60)
-    _ = touch.land(.command, moving: false, cut: false)
+    _ = touch.land(.command, moving: false)
     _ = touch.slide(.command, .held(landing: .zero, now: .zero))
     #expect(touch.end(.command, panel: true).isEmpty)
-    #expect(touch.land(.command, moving: false, cut: false).isEmpty)
+    #expect(touch.land(.command, moving: false).isEmpty)
     #expect(touch.end(.command, panel: true).isEmpty)
     #expect(touch.slide(.command, .moved(over)) == [.moved(.command, over)])
     #expect(touch.slide(.command, .lifted(lifted)) == [.moved(.command, lifted), .lift(.command)])
-    #expect(touch.lift(.command, moving: false, cut: false).events.isEmpty)
+    #expect(touch.lift(.command, moving: false).isEmpty)
   }
 
   @Test("⌘'s slide tells its lift once, whichever of the slide and the button tells first")
   func slideLiftsOnce() {
     var buttonFirst = KeyRowTouch()
-    _ = buttonFirst.land(.command, moving: false, cut: false)
+    _ = buttonFirst.land(.command, moving: false)
     _ = buttonFirst.slide(.command, .held(landing: .zero, now: .zero))
-    #expect(buttonFirst.lift(.command, moving: false, cut: false).events.isEmpty)
+    #expect(buttonFirst.lift(.command, moving: false).isEmpty)
     #expect(buttonFirst.end(.command).isEmpty)
     #expect(buttonFirst.slide(.command, .lifted(.zero)) == [.moved(.command, .zero), .lift(.command)])
     #expect(buttonFirst.phases.isEmpty)
     var slideFirst = KeyRowTouch()
-    _ = slideFirst.land(.command, moving: false, cut: false)
+    _ = slideFirst.land(.command, moving: false)
     _ = slideFirst.slide(.command, .held(landing: .zero, now: .zero))
     #expect(slideFirst.slide(.command, .lifted(.zero)) == [.moved(.command, .zero), .lift(.command)])
     #expect(slideFirst.end(.command).isEmpty)
-    #expect(slideFirst.lift(.command, moving: false, cut: false).events.isEmpty)
+    #expect(slideFirst.lift(.command, moving: false).isEmpty)
     #expect(slideFirst.phases.isEmpty)
   }
 
   @Test("before the panel opens the scroll can take ⌘'s touch from its slide, which then tells nothing")
   func scrollTakesTheSlide() {
     var touch = KeyRowTouch()
-    _ = touch.land(.command, moving: false, cut: false)
+    _ = touch.land(.command, moving: false)
     _ = touch.slide(.command, .held(landing: .zero, now: .zero))
     #expect(touch.end(.command, panel: false) == [.cancel(.command)])
     #expect(touch.slide(.command, .moved(.zero)).isEmpty)
@@ -171,7 +156,7 @@ struct KeyRowTouchTests {
   @Test("a slide the system takes picks no command")
   func slideTaken() {
     var touch = KeyRowTouch()
-    _ = touch.land(.command, moving: false, cut: false)
+    _ = touch.land(.command, moving: false)
     _ = touch.slide(.command, .held(landing: .zero, now: .zero))
     #expect(touch.slide(.command, .taken) == [.cancel(.command)])
   }
@@ -179,10 +164,10 @@ struct KeyRowTouchTests {
   @Test("only a finger on ⌘'s slide stands the middle still, not one holding another key")
   func onlyTheSlideStandsStill() {
     var touch = KeyRowTouch()
-    _ = touch.land(.shift, moving: false, cut: false)
+    _ = touch.land(.shift, moving: false)
     _ = touch.stayed(.shift)
     #expect(!touch.slides)
-    _ = touch.land(.command, moving: false, cut: false)
+    _ = touch.land(.command, moving: false)
     _ = touch.slide(.command, .held(landing: .zero, now: .zero))
     #expect(touch.slides)
     _ = touch.slide(.command, .lifted(.zero))
@@ -193,15 +178,15 @@ struct KeyRowTouchTests {
   func railSwipeAndTap() {
     let undo = KeyRowKey.macCommand(.undo)
     var touch = KeyRowTouch()
-    var sent = touch.land(undo, moving: false, cut: false)
+    var sent = touch.land(undo, moving: false)
     sent += touch.stayed(undo)
     sent += touch.end(undo)
-    sent += touch.land(undo, moving: false, cut: false)
+    sent += touch.land(undo, moving: false)
     sent += touch.end(undo)
     #expect(!sent.contains(.press(undo)))
     #expect(!sent.contains(.lift(undo)))
-    _ = touch.land(undo, moving: false, cut: false)
-    #expect(touch.lift(undo, moving: false, cut: false).events == [.press(undo), .lift(undo)])
+    _ = touch.land(undo, moving: false)
+    #expect(touch.lift(undo, moving: false) == [.press(undo), .lift(undo)])
     #expect(touch.end(undo).isEmpty)
   }
 }

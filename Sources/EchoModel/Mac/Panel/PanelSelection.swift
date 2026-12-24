@@ -9,7 +9,7 @@ public enum PanelSelection {
   /// - Returns: The Macs that can be opened, then the menu's rows.
   public static func rows(_ macs: [PanelMac], menu: [PanelMenuEntry]) -> [PanelRow] {
     macs.filter(\.canOpen)
-      .map { PanelRow.mac($0.id) } + menu.map(\.row)
+      .map { PanelRow.mac($0.choiceID) } + menu.map(\.row)
   }
 
   /// The row after `current`, `step` rows on.
@@ -39,8 +39,9 @@ public enum PanelSelection {
   /// - Returns: The event, or nil.
   public static func event(for row: PanelRow?, in macs: [PanelMac], menu: [PanelMenuEntry]) -> PanelEvent? {
     switch row {
-    case .mac(let id):
-      macs.contains { $0.id == id && $0.canOpen } ? .open(id: id) : nil
+    case .mac(let choiceID):
+      macs.first { $0.choiceID == choiceID && $0.canOpen }
+        .map { .open(id: $0.id) }
     case let row?:
       menu.first { $0.row == row }?
         .event

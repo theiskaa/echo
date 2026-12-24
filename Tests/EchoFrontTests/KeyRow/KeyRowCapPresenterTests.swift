@@ -118,13 +118,28 @@ struct KeyRowCapPresenterTests {
     #expect(list.sections.map(\.title) == ["Favorites", "Commands", "Mac", "Moving", "Function Keys"])
     #expect(list.sections[0].keys.map(\.key) == KeyRowCatalog.standard.more)
     #expect(list.sections[1].keys.map(\.key) == KeyRowCommands.catalog.map(KeyRowKey.macCommand))
-    let mac: [KeyRowKey] = [.spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+    let mac: [KeyRowKey] = [
+      .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+    ]
     #expect(list.sections[2].keys.map(\.key) == mac)
     #expect(list.sections[3].keys.map(\.key) == [.forwardDelete, .home, .end, .pageUp, .pageDown])
     let functions = (1...12)
       .map(KeyRowKey.function)
     #expect(list.sections[4].keys.map(\.key) == functions)
     #expect(list.favorites == KeyRowCatalog.standard.more)
+  }
+
+  @Test("the panel shows the commands that edit, then the rest, no empty group, and Quit App apart from them")
+  func panelGroups() throws {
+    var shown = KeyRowDisplay()
+    shown.commands = [.undo, .find, .newTab, .screenshot, .quitApp]
+    let panel = try #require(KeyRowCapPresenter.state(shown, isEnabled: true).panel)
+    #expect(panel.groups.map { $0.map(\.command) } == [[.undo, .find], [.newTab, .screenshot]])
+    #expect(panel.last?.command == .quitApp)
+    shown.commands = [.minimize]
+    let one = try #require(KeyRowCapPresenter.state(shown, isEnabled: true).panel)
+    #expect(one.groups.map { $0.map(\.command) } == [[.minimize]])
+    #expect(one.last == nil)
   }
 
   @Test("the panel of the Mac's commands and the list of every key share one list of commands and their words")
@@ -136,18 +151,28 @@ struct KeyRowCapPresenterTests {
     #expect(listed.map(\.keys) == items.map(\.keys))
   }
 
-  @Test("with no favorites the list starts at the commands")
+  @Test("a command's name on a key is short enough for its tile, while the Mac's menu keeps the whole of it")
+  func shortNames() {
+    #expect(KeyRowCapPresenter.commandItem(.closeWindow).name == "Close Window")
+    #expect(KeyRowCapPresenter.commandItem(.screenshotToolbar).name == "Capture Tools")
+    #expect(MacMenuWords.command(.closeWindow) == "Close Tab or Window")
+    #expect(MacMenuWords.command(.screenshotToolbar) == "Screenshot Toolbar")
+  }
+
+  @Test("with no favorites their group still stands first, with Add alone in it")
   func noFavorites() {
     let row = KeyRowArrangement(left: [], middle: [.tab], more: [], arrows: true)
     let list = KeyRowCapPresenter.allKeys(KeyRowChoice(arrangement: row))
-    #expect(list.sections.first?.title == "Commands")
+    #expect(list.sections.first == AllKeysSection(title: "Favorites", keys: [], add: "Add"))
+    let own = list.sections.dropFirst()
+    #expect(own.allSatisfy { $0.add == nil && !$0.keys.isEmpty })
   }
 
-  @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⇧ ⌘ and Paste in the middle, Keyboard last")
+  @Test("the standard row has Actions alone on the left, esc, tab, ⌃ ⌥ ⌘ ⇧ and Paste in the middle, Keyboard last")
   func standardParts() {
     let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
-    #expect(state.left.isEmpty)
-    #expect(state.middle == [.escape, .tab, .control, .option, .shift, .command, .paste])
+    #expect(state.left == [.palette])
+    #expect(state.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
     #expect(state.right == [.more, .arrows, .keyboard])
   }
 
@@ -206,29 +231,18 @@ struct KeyRowCapPresenterTests {
     #expect(try cap(.keyboard, in: shown).name == "Hide Keyboard")
   }
 
-  @Test("in Line the left card's and the middle's keys go quiet; More, the arrows and the Keyboard key stay")
+  @Test("in Line the person's keys on the left and in the middle go quiet; Actions, More, the arrows and Keyboard stay")
   func quietKeysInLine() throws {
-    let live = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, typing: true)
+    let row = KeyRowArrangement(left: [.palette, .escape], middle: [.tab, .command], more: [], arrows: true)
+    let choice = KeyRowChoice(arrangement: row)
+    let live = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, typing: true)
     #expect(live.caps.allSatisfy { !$0.quiet })
-    let line = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, typing: true, line: true)
-    for key in line.left + line.middle {
+    let line = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, typing: true, line: true)
+    for key in [.escape] + line.middle {
       #expect(try cap(key, in: line).quiet)
     }
-    for key in line.right {
+    for key in [.palette] + line.right {
       #expect(try !cap(key, in: line).quiet)
-    }
-    #expect(!line.middle.isEmpty)
-  }
-
-  @Test("as the person watches every key but Actions is quiet, says to take control and offers no commands")
-  func quietKeysWhileWatching() {
-    let row = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, watching: "Take control to use", here: .iPhone)
-    #expect(row.isEnabled)
-    #expect(row.left == [.palette])
-    for cap in row.caps {
-      #expect(cap.quiet == (cap.key != .palette))
-      #expect((cap.hint == "Take control to use") == (cap.key != .palette))
-      #expect(cap.commands == nil)
     }
   }
 
@@ -260,43 +274,25 @@ struct KeyRowCapPresenterTests {
     #expect(saved.map(\.name) == ["⌥⇧⌘⌫"])
   }
 
-  @Test("on an iPhone Actions stands alone on the left, named Actions, the palette's symbol, the tools' card as it was")
-  func iPhoneActionsOnTheLeft() throws {
-    let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true, here: .iPhone)
+  @Test("Actions stands alone on the left, named Actions, the palette's symbol, the tools' card as it was")
+  func actionsOnTheLeft() throws {
+    let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     #expect(state.left == [.palette])
     #expect(state.right == [.more, .arrows, .keyboard])
     #expect(try cap(.palette, in: state).face == .symbol(KeyRowSymbols.palette))
     #expect(try cap(.palette, in: state).name == "Actions")
-    let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true, here: .iPhone)
+    let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true)
     #expect(hardware.left == [.palette])
     #expect(hardware.right == [.more, .arrows])
   }
 
-  @Test("an iPad's row holds no Actions key, and an iPhone's stands it before the keys the person pinned on the left")
-  func actionsOnlyOnIPhone() {
-    let iPad = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false, here: .iPad)
-    #expect(iPad.left.isEmpty)
-    #expect(iPad.right == [.more, .arrows, .keyboard])
-    let pinned = KeyRowArrangement(left: [.escape], middle: [.tab], more: [], arrows: false)
-    let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: pinned), hardwareKeyboard: false, here: .iPhone)
-    #expect(cards.left == [.palette, .escape])
-    #expect(cards.right == [.more, .keyboard])
-  }
-
-  @Test("only an iPhone's row holds Actions, as only it has no menu bar and no room in its bar for the palette")
-  func holdsActions() {
-    #expect([Here.mac, .iPad, .iPhone].map(KeyRowCapPresenter.holdsActions) == [false, false, true])
-  }
-
-  @Test("an iPhone's row adds no second Actions where the person placed one among their keys or favorites")
-  func actionsNeverTwice() {
-    for row in [
-      KeyRowArrangement(left: [], middle: [.tab, .palette], more: [], arrows: true),
-      KeyRowArrangement(left: [], middle: [.tab], more: [.palette], arrows: true),
-    ] {
-      let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false, here: .iPhone)
-      #expect(cards.left.isEmpty)
-      #expect(cards.right == [.more, .arrows, .keyboard])
+  @Test("the left card shows its keys as the person placed them, a key before Actions, or none")
+  func leftAsPlaced() {
+    for left in [[KeyRowKey.escape, .palette], []] {
+      let row = KeyRowArrangement(left: left, middle: [.tab], more: left.isEmpty ? [.palette] : [], arrows: false)
+      let cards = KeyRowCapPresenter.cards(KeyRowChoice(arrangement: row), hardwareKeyboard: false)
+      #expect(cards.left == left)
+      #expect(cards.right == [.more, .keyboard])
     }
   }
 }

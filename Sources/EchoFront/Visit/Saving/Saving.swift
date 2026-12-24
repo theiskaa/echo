@@ -5,6 +5,8 @@ import EchoWire
 package struct Saving: Equatable, Sendable {
   /// The most new pictures a second the Mac is asked for; 60 is no cap.
   package var cap: FrameCap
+  /// The same once the device cools, which only a mode the person chose holds down.
+  package var cooledCap: FrameCap
   /// How long a still picture keeps the screen lit; nil where Echo doesn't keep it lit, as on a Mac.
   package var quietAfter: Duration?
   /// Why it saves, the strongest reason; nil while it saves nothing a person can feel.
@@ -26,6 +28,7 @@ package struct Saving: Equatable, Sendable {
     return SavingShown(
       reason: reason,
       cap: cap,
+      cooledCap: cooledCap,
       sleepsSooner: sleepsSooner,
       saveEnergy: saveEnergy,
       note: note

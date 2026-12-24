@@ -21,6 +21,9 @@ public struct ViewerOverlay: View {
   let cardTop: CGFloat?
   /// Told where the stats stand on the picture as they show and as they change; nobody unless said.
   let statsPlaced: (CGRect?) -> Void
+  // Where the stats and the notes stand on the picture, as they last laid out.
+  @State private var statsPlace: CGRect?
+  @State private var notesPlace: CGRect?
 
   /// Creates the overlay.
   ///
@@ -75,6 +78,22 @@ public struct ViewerOverlay: View {
     }
   }
 
+  // Whether a small picture has no room for both the stats and the notes, so one of them goes while the other shows.
+  private var isCrowded: Bool {
+    guard showsControlNote || state.note != nil, let statsPlace, let notesPlace else {
+      return false
+    }
+    return statsPlace.intersects(notesPlace)
+  }
+
+  private var statsMakeWay: Bool {
+    isCrowded && state.statsGiveWay(showsControlNote: showsControlNote)
+  }
+
+  private var notesMakeWay: Bool {
+    isCrowded && !statsMakeWay
+  }
+
   // The picture's edge, its corners rounded as the picture's, so nothing cuts the ring's corners away.
   private var ring: RoundedRectangle {
     RoundedRectangle(cornerRadius: corner)
@@ -109,6 +128,8 @@ public struct ViewerOverlay: View {
     .animation(Motion.strong(Motion.crossFade), value: state.noteRaised)
     .animation(Motion.strong(Motion.crossFade), value: state.note)
     .animation(Motion.strong(Motion.crossFade), value: state.statsLines.isEmpty)
+    .animation(Motion.strong(Motion.crossFade), value: statsMakeWay)
+    .animation(Motion.strong(Motion.crossFade), value: notesMakeWay)
     .coordinateSpace(.named(ViewerOverlay.space))
     .environment(\.colorScheme, .dark)
     .allowsHitTesting(false)
@@ -140,28 +161,38 @@ public struct ViewerOverlay: View {
   private var notes: some View {
     VStack {
       Spacer()
-      chip(height: ControlLayout.chip) {
-        Text(state.controlNote.lead)
-        if let keys = state.controlNote.keys {
-          KeyCap(keys: keys)
+      VStack {
+        // It leaves as it was drawn, so its words never change while it fades.
+        if showsControlNote {
+          chip(height: ControlLayout.chip) {
+            Text(state.controlNote.lead)
+            if let keys = state.controlNote.keys {
+              KeyCap(keys: keys)
+            }
+            if let tail = state.controlNote.tail {
+              Text(tail)
+            }
+          }
+          .padding(.bottom, state.controlNoteFoot(cardTop: cardTop))
+          .transition(.opacity)
         }
-        if let tail = state.controlNote.tail {
-          Text(tail)
+        if let note = state.note {
+          chip(height: ControlLayout.noteChip) {
+            Text(note)
+              .font(Typography.small)
+          }
+          .padding(.bottom, state.noteRaised ? CornerCardLayout.overCard(top: cardTop) : Spacing.m)
+          .transition(.opacity)
         }
       }
-      .opacity(showsControlNote ? 1 : 0)
-      .accessibilityHidden(!showsControlNote)
-      .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-      .padding(.bottom, state.controlNoteFoot(cardTop: cardTop))
-      if let note = state.note {
-        chip(height: ControlLayout.noteChip) {
-          Text(note)
-            .font(Typography.small)
-        }
-        .padding(.bottom, state.noteRaised ? CornerCardLayout.overCard(top: cardTop) : Spacing.m)
-        .transition(.opacity)
+      .onGeometryChange(for: CGRect.self) { proxy in
+        proxy.frame(in: .named(ViewerOverlay.space))
+      } action: { place in
+        notesPlace = place
       }
+      .opacity(notesMakeWay ? 0 : 1)
     }
+    .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
     .padding(.bottom, footInset)
   }
 
@@ -178,8 +209,12 @@ public struct ViewerOverlay: View {
         }
       }
       .padding(.top, headInset)
+      .opacity(statsMakeWay ? 0 : 1)
       .transition(.opacity)
-      .onDisappear { statsPlaced(nil) }
+      .onDisappear {
+        statsPlace = nil
+        statsPlaced(nil)
+      }
     }
   }
 
@@ -188,6 +223,7 @@ public struct ViewerOverlay: View {
       .onGeometryChange(for: CGRect.self) { proxy in
         proxy.frame(in: .named(ViewerOverlay.space))
       } action: { frame in
+        statsPlace = frame
         statsPlaced(frame)
       }
   }

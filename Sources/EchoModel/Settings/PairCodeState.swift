@@ -1,5 +1,5 @@
-/// What the sheet for pairing an iPhone or iPad draws: the code to scan with what to do with it, or why none shows,
-/// and, once a device scanned it, the question whether to allow that device.
+/// What the sheet for pairing an iPhone or iPad draws: the code to scan with what to do with it, or why none shows and
+/// the step that brings one back, and, once a device scanned it, the question whether to allow that device.
 public struct PairCodeState: Equatable, Sendable {
   /// What stands where the code shows.
   public enum Tile: Equatable, Sendable {
@@ -21,16 +21,16 @@ public struct PairCodeState: Equatable, Sendable {
   public var line: String
   /// What else limits pairing now, such as Tailscale being off; nil when nothing does.
   public var note: String?
-  /// The one step that brings a code back, such as "Show Code Again"; nil while a code shows.
+  /// The one step that brings a code back, such as "Show a New Code"; nil while a code shows or is on its way.
   public var action: RowAction?
   /// The link that opens the ways to pair without a camera: "Can't scan?".
   public var cantScanTitle: String
   /// The ways to pair without a camera.
   public var cantScan: String
-  /// "Done".
-  public var done: String
+  /// "Close".
+  public var close: String
   /// The question a scan turned the sheet into; nil while the code shows.
-  public var request: PairAllowState?
+  public var request: ApprovalState?
 
   /// Whether what stands in the tile comes in softly: only a code does, over the one before it. A code that goes,
   /// goes at once, so none is still fading as its window comes back into the picture this Mac shares.
@@ -48,8 +48,8 @@ public struct PairCodeState: Equatable, Sendable {
     action: RowAction?,
     cantScanTitle: String,
     cantScan: String,
-    done: String,
-    request: PairAllowState?
+    close: String,
+    request: ApprovalState?
   ) {
     self.title = title
     self.tile = tile
@@ -59,7 +59,7 @@ public struct PairCodeState: Equatable, Sendable {
     self.action = action
     self.cantScanTitle = cantScanTitle
     self.cantScan = cantScan
-    self.done = done
+    self.close = close
     self.request = request
   }
 }

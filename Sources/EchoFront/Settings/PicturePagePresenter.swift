@@ -1,7 +1,7 @@
 import EchoModel
 
-/// Settings' Picture page on every front end, from the controls the front end has: a stats switch under its heading,
-/// and Save Energy with what it does under it. A control the front end lacks has no row, so it sends nothing.
+/// Picture's page in the Mac's Settings, from the controls it has: a stats switch under its heading, and Save Energy
+/// with what it does under it. A control it lacks has no row, so it sends nothing.
 package enum PicturePagePresenter {
   /// The page.
   ///

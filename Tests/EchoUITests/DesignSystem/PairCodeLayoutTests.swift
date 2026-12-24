@@ -37,7 +37,7 @@ struct PairCodeLayoutTests {
       action: nil,
       cantScanTitle: "",
       cantScan: "",
-      done: "",
+      close: "",
       request: nil
     )
     #expect(state.codeFades)

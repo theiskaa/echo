@@ -58,6 +58,17 @@
       pane?.input.commitComposing()
     }
 
+    // Without a stand-in of its own for a dictation's last words, the keyboard types ten spaces there until they come.
+    var insertDictationResultPlaceholder: Any {
+      TypingRange(buffer.selection)
+    }
+
+    func frame(forDictationResultPlaceholder placeholder: Any) -> CGRect {
+      caretRect(for: endOfDocument)
+    }
+
+    func removeDictationResultPlaceholder(_ placeholder: Any, willInsertResult: Bool) {}
+
     var beginningOfDocument: UITextPosition {
       TypingPosition(documentStart)
     }

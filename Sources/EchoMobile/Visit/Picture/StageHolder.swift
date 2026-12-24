@@ -22,8 +22,7 @@
       nil
     }
 
-    /// It takes a touch only where the stage does, so one over the keys row or the keyboard at the room's foot reaches
-    /// them.
+    /// It takes a touch only where the stage does, so one over the keys row or the keyboard reaches them.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       stage.point(inside: convert(point, to: stage), with: event)
     }
@@ -31,6 +30,16 @@
     override func layoutSubviews() {
       super.layoutSubviews()
       stage.frame = bounds
+    }
+
+    /// Out of its window it puts the text input beside the stage anew. iOS keeps the keyboard of a page left with it up
+    /// for the text input that had it, and would bring it up for a moment as the page comes again, though nobody types.
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      if window == nil {
+        stage.typer.removeFromSuperview()
+        addSubview(stage.typer)
+      }
     }
   }
 #endif

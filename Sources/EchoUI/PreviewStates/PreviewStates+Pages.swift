@@ -8,7 +8,7 @@
       badge: ViewerBadge(symbol: "checkmark", tone: .ready),
       name: "MacBook Air",
       line: "Reached over Tailscale",
-      open: "Open MacBook Air",
+      open: "Open",
       canOpen: true,
       isDimmed: false,
       note: nil,
@@ -26,8 +26,13 @@
 
     static let neverPairedPage = variant(sharingPage) { page in
       page.line = "On this network"
-      page.note = "Opening it asks MacBook Air to allow this Mac."
+      page.note = "It will ask someone there to allow this Mac."
       (page.facts, page.forget) = (nil, nil)
+    }
+
+    /// A Mac with a name as long as a Mac's own can be, which keeps one line, cut at its end where the card is narrow.
+    static let longNamePage = variant(sharingPage) { page in
+      page.name = "Maya's MacBook Pro in the upstairs studio by the north window"
     }
 
     /// When MacBook Air was last opened and where it is reached; and a Mac reached at a long name, shortened in its
@@ -36,37 +41,38 @@
       "macbook-air.example.ts.net", "macbook-air-in-the-back-room-upstairs.local",
     ].map { MacPageFactsState(lastOpened: "Last opened", opened: "Today at 20:47", address: "Address", reachedAt: $0) }
 
-    /// Forget… for MacBook Air, asking with Settings' words.
-    static let macForget = forgetting("MacBook Air", id: "macbook-air", at: "macbook-air.example.ts.net")
+    /// Forget… for MacBook Air.
+    static let macForget = forgetting("MacBook Air", id: "macbook-air")
 
-    /// Forget… for a Mac opened from here, asking with Settings' words.
-    static func forgetting(_ name: String, id: String, at address: String) -> MacForgetState {
+    /// Forget… for a Mac opened from here.
+    static func forgetting(_ name: String, id: String) -> MacForgetState {
       MacForgetState(
         title: "Forget…",
+        question: "Forget \(name)?",
+        detail: """
+          \(name) may still let this Mac open it. To end that too, go to Settings › Macs on \(name) and choose Don't \
+          Let It Open This Mac.
+          """,
         confirm: "Forget",
-        mac: RememberedMac(
-          id: id,
-          name: name,
-          detail: address,
-          symbol: "laptopcomputer",
-          forgetQuestion: "Forget \(name)?",
-          forgetDetail: "If Echo was installed again there, opening it pairs again with a code. "
-            + "Otherwise forget this Mac there too.",
-          forgetEvent: .forgetOpened(id)
-        )
+        event: .forgetOpened(id)
       )
     }
+
+    static let lookAgain = LookAgainState(title: "Look Again", isLooking: false)
+    static let lookAgainMain = variant(lookAgain) { $0.isMain = true }
+    static let lookingAgain = LookAgainState(title: "Looking…", isLooking: true)
 
     static let offlinePage = MacPageState(
       id: "air",
       symbol: "laptopcomputer",
-      badge: ViewerBadge(symbol: "minus", tone: .ended),
+      badge: nil,
       name: "Old MacBook Air",
-      line: "Offline",
-      open: "Offline",
+      line: "Offline. Wake it, or check Tailscale on it.",
+      open: "Open",
       canOpen: false,
+      look: lookAgain,
       isDimmed: true,
-      note: "Wake it, or check Tailscale.",
+      note: nil,
       edit: "Edit Name and Icon…",
       facts: MacPageFactsState(
         lastOpened: "Last opened",
@@ -74,7 +80,7 @@
         address: "Address",
         reachedAt: "old-macbook-air.local"
       ),
-      forget: forgetting("Old MacBook Air", id: "air", at: "old-macbook-air.local")
+      forget: forgetting("Old MacBook Air", id: "air")
     )
 
     static let cantReachPage = variant(sharingPage) { page in
@@ -87,11 +93,12 @@
       symbol: "laptopcomputer",
       badge: ViewerBadge(symbol: "minus", tone: .ended),
       name: "Work MacBook",
-      line: "Not sharing",
-      open: "Not Sharing",
+      line: "Turn on Share this Mac on it to open it.",
+      open: "Open",
       canOpen: false,
+      look: lookAgain,
       isDimmed: false,
-      note: "Turn on sharing on \("Work MacBook".inSentence) to open it",
+      note: nil,
       edit: "Edit Name and Icon…"
     )
 
@@ -100,7 +107,7 @@
       $0.line = "Not the Mac you paired"
       $0.open = "Check…"
       $0.canOpen = true
-      $0.note = nil
+      $0.look = nil
     }
 
     /// MacBook Air's page while its name and icon are being changed from it.
@@ -114,23 +121,21 @@
 
     static let macPages = [
       sharingPage, editingPage, notAskedPage, neverPairedPage, offlinePage, cantReachPage, notSharingPage,
-      notPairedPage,
+      notPairedPage, longNamePage,
     ]
 
-    /// Connecting, in the card, with Cancel under it.
+    /// Connecting, in the card.
     static let connecting = ViewerMessage(
       isBusy: true,
       title: "Connecting to MacBook Air",
-      body: "This takes a moment the first time.",
-      secondary: ViewerAction(title: "Cancel", event: .leave)
+      body: "This takes a moment the first time."
     )
 
     /// Connecting that has lasted, saying what to check.
     static let stillConnecting = ViewerMessage(
       isBusy: true,
       title: "Still connecting to MacBook Air",
-      body: "Make sure MacBook Air is awake and online.",
-      secondary: ViewerAction(title: "Cancel", event: .leave)
+      body: "Make sure MacBook Air is awake and online."
     )
 
     static let switchPrompt = SwitchPromptState(
@@ -141,6 +146,9 @@
     )
 
     static let hint = ControlHintState(keys: "⌘ Esc", words: "takes control", visit: 1)
+
+    /// Over a Mac's page and the pair page, which say which Mac it is and what to do themselves.
+    static let noHeader = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
 
     static let headerHome = HeaderState(
       name: "MacBook Air",
@@ -154,11 +162,11 @@
     static let headerConnecting = variant(headerHome) { header in
       header.status = "Connecting…"
       header.dot = .waiting
+      header.leave = "Cancel"
     }
 
     static let headerChecking = variant(headerConnecting) { header in
       header.status = "Waiting for approval"
-      header.leave = "Cancel"
     }
 
     /// Studio on the stage, controlled.
@@ -168,12 +176,6 @@
       header.dot = .acting
       header.controls = controlling
       header.leave = "Disconnect"
-    }
-
-    static let headerOffline = variant(headerHome) { header in
-      header.name = "Old MacBook Air"
-      header.status = "Offline"
-      header.dot = nil
     }
   }
 #endif

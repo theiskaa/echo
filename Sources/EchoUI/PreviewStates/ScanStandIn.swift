@@ -2,19 +2,14 @@
   import SwiftUI
 
   /// What stands where the camera does in a sample, a preview, and a debug build launched to read a code's text with
-  /// no camera: the dark of a camera that sees nothing, with the scanner's symbol.
+  /// no camera: the dark of a camera that sees nothing.
   public struct ScanStandIn: View {
     /// Creates the stand-in.
     public init() {}
 
     /// The view's content.
     public var body: some View {
-      Image(systemName: "qrcode.viewfinder")
-        .font(Typography.hero)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
-        .environment(\.colorScheme, .dark)
+      Color.black
         .accessibilityHidden(true)
     }
   }

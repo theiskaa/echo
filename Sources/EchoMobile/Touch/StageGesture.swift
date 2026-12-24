@@ -32,8 +32,16 @@ nonisolated enum StageGesture: CaseIterable {
   case threeFingerTap
   /// Three fingers' swipe: the desktops, Mission Control and the app's windows.
   case threeFingerSwipe
-  /// What a trackpad, a mouse or the Pencil does, its hover, presses, clicks and scrolls: never a finger's touch.
+  /// What a trackpad, a mouse or the Pencil does, its hover, clicks and pinch: never a finger's touch.
   case pointerDevice
+  /// A trackpad's or mouse's primary button, held from down to up.
+  case pointerPress
+  /// A trackpad's or wheel's scroll.
+  case pointerScroll
+  /// The watch of every finger, which recognizes nothing.
+  case watch
+  /// iOS's swipe back, while a page stands behind the one in front.
+  case swipeBack
   /// One the stage didn't make, as the system's own or a view's inside it.
   case system
 
@@ -53,13 +61,13 @@ nonisolated enum StageGesture: CaseIterable {
   /// The fingers of the Mac trackpad's system gestures: three, as four can't be had on an iPad, which cancels them.
   static let systemFingers = 3
 
-  /// How many fingers it takes; none for a trackpad's or mouse's.
+  /// How many fingers it takes; none for a trackpad's or mouse's, the watch's, and the system's.
   var fingers: Int? {
     switch self {
     case .tap, .doubleTap, .hold, .edgeSwipe, .slide, .pictureScroll: 1
     case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .picturePan, .pinch: 2
     case .threeFingerTap, .threeFingerSwipe: Self.systemFingers
-    case .pointerDevice, .system: nil
+    case .pointerDevice, .pointerPress, .pointerScroll, .watch, .swipeBack, .system: nil
     }
   }
 }

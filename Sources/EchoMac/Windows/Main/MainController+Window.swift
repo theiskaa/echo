@@ -6,6 +6,7 @@ extension MainController {
   /// The window came on screen for the first time since it was closed: the permissions this Mac's row speaks of are
   /// followed until it closes.
   func presented() {
+    isOpen = true
     permissions.begin()
   }
 
@@ -14,9 +15,12 @@ extension MainController {
     echo.lookForMacs()
   }
 
-  /// The window closed: a visit on it ends, its let go first, without asking; the permissions are no longer followed
-  /// for it, a name being changed is kept as it shows, and the sidebar over the card goes.
+  /// The window closed: a visit on it ends, its let go first, without asking; the sheet with a code goes with it, the
+  /// permissions are no longer followed for it, a name being changed is kept as it shows, and the sidebar over the card
+  /// goes.
   func closed() {
+    isOpen = false
+    pairCode?.windowClosed()
     if visit != nil {
       echo.viewer?.visit.disconnect()
     }
@@ -51,13 +55,20 @@ extension MainController {
     }
   }
 
-  /// The window became key or stopped being key: input is routed again, and a visit's card learns whether it can be
-  /// read.
+  /// The window became key or stopped being key: input is routed again, a visit's card learns whether it can be read,
+  /// and the introduction's looks go on or rest. With Local Network last found off for Echo, it looks for the other
+  /// Macs as it becomes key, as the person may have turned that on meanwhile.
   ///
   /// - Parameter isKey: Whether the window is key now.
   func keyChanged(isKey: Bool) {
+    if self.isKey != isKey {
+      self.isKey = isKey
+    }
     pane.route()
     echo.viewer?.visit.keyChanged(isKey)
+    if isKey, !onStage, echo.search.localNetworkOff {
+      echo.lookForMacs()
+    }
   }
 
   /// Whether the window can be seen: minimised or wholly covered, a visit's picture pauses.

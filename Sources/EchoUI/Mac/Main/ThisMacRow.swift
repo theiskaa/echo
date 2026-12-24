@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// This Mac at the sidebar's top: its tile, its name, whether it is shared or what it needs, and the switch; under it
-/// the Mac using it with Stop, and any problem. A double-click on its name or Rename in its menu renames it in place;
-/// Edit Name and Icon… opens the editor beside it.
+/// This Mac at the sidebar's top: its tile, its name, whether it is shared, and the switch; under it the Mac using it
+/// with Stop, what this Mac needs and any problem, each in full with the button that fixes it. A double-click on its
+/// name or Rename in its menu renames it in place; Edit Name and Icon… opens the editor beside it.
 struct ThisMacRow: View {
   let thisMac: ThisMacState
   let editor: MacEditorState?
@@ -17,30 +17,31 @@ struct ThisMacRow: View {
         Tile(symbol: thisMac.symbol)
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           name
-          line
+            .truncationMode(.middle)
+          Text(thisMac.line)
+            .font(Typography.caption)
+            .foregroundStyle(.secondary)
         }
         .lineLimit(1)
-        Spacer(minLength: 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
         Toggle(thisMac.shareLabel, isOn: Binding(get: { thisMac.isSharing }, set: { send(.panel(.share($0))) }))
           .toggleStyle(.switch)
           .controlSize(.small)
           .labelsHidden()
+          .disabled(!thisMac.canShare)
       }
       .padding(.horizontal, MainLayout.rowInset)
       .frame(height: MainLayout.rowHeight)
       .contentShape(Rectangle())
       .macEditing(editor, for: .thisMac, rename: rename, editLook: editLook, send: sendMain)
       if let person = thisMac.person {
-        PanelPersonRow(person: person) { send(.panel($0)) }
+        ThisMacPersonRow(person: person) { send(.panel($0)) }
       }
-      if let callout = thisMac.callout {
+      ForEach(thisMac.callouts, id: \.title) { callout in
         PanelCalloutView(callout: callout) { send(.panel($0)) }
       }
       if let problem = thisMac.problemLine {
-        Label(problem, systemImage: "exclamationmark.triangle.fill")
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-          .symbolRenderingMode(.multicolor)
+        WarningLabel(text: problem)
           .padding(.horizontal, MainLayout.rowInset)
       }
     }
@@ -58,20 +59,6 @@ struct ThisMacRow: View {
 
   private func sendMain(_ event: MainEvent) {
     send(.main(event))
-  }
-
-  // What it needs is a link to where it is fixed; otherwise its line only says whether it is shared.
-  @ViewBuilder private var line: some View {
-    if thisMac.needsFix {
-      Button(thisMac.line) { sendMain(.fixSharing) }
-        .buttonStyle(.plain)
-        .font(Typography.caption)
-        .foregroundStyle(Colors.waiting)
-    } else {
-      Text(thisMac.line)
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-    }
   }
 }
 

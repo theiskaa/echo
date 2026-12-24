@@ -27,6 +27,9 @@
     /// iOS lost a finger: it is gone from the screen with no word of its lift, its phase still down. Told before it
     /// counts as lifted.
     var lost: () -> Void = {}
+    /// The fingers were taken while still on the screen, as iOS's swipe back takes them. Told before they count as
+    /// lifted.
+    var taken: () -> Void = {}
     /// Two fingers alone are down: their middle in the watched view, the distance between them, and the time, told as
     /// the second lands and as they move.
     var paired: (CGPoint, CGFloat, Duration) -> Void = { _, _, _ in }
@@ -84,10 +87,13 @@
       end(with: event)
     }
 
-    // The watch was ended from outside with fingers still down, as when it is turned off: they count as lifted, so
-    // the count never stands with fingers that no touch will lift.
+    // The watch was ended from outside with fingers still down, as when iOS's swipe back begins: they count as lifted,
+    // so the count never stands with fingers that no touch will lift.
     override func reset() {
       super.reset()
+      if !fingers.isEmpty {
+        taken()
+      }
       lift(fingers, at: ProcessInfo.processInfo.systemUptime, cancelled: true)
     }
 

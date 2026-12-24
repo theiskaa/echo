@@ -7,7 +7,7 @@ package enum MacWords {
   package static let offline = String(localized: "Offline", comment: "A Mac's row: a Mac the tailnet sees offline")
   package static let cantReach = String(
     localized: "Can't reach",
-    comment: "A Mac's row: a paired Mac that didn't answer, shown neither online nor offline; it can still be opened"
+    comment: "A Mac's row: it didn't answer, and is shown neither online nor offline; it can still be opened"
   )
   package static let looking = String(localized: "Looking…", comment: "A Mac's row: a Mac not yet checked")
   package static let connecting = String(localized: "Connecting…", comment: "A Mac's row: the Mac being opened")
@@ -23,27 +23,29 @@ package enum MacWords {
     localized: "Open here",
     comment: "A Mac's row: the Mac open in Echo on this device"
   )
-  package static let open = String(localized: "Open", comment: "A Mac's row: opens a Mac here")
+  package static let open = String(
+    localized: "Open",
+    comment: "A Mac's row, its page on the Mac, and File's item, ⌘O: opens a Mac here"
+  )
   package static let switchTo = String(
     localized: "Switch",
-    comment: "A Mac's row: leaves the Mac open here and opens this one instead"
+    comment: "A Mac's row, and its page on the Mac: leaves the Mac open here and opens this one instead"
   )
-  package static let show = String(localized: "Show", comment: "A Mac's row: shows the Mac open here")
+  package static let show = String(
+    localized: "Show",
+    comment: "A Mac's row: shows the Mac open here"
+  )
   package static let check = String(
     localized: "Check…",
-    comment: "A Mac's row: opens a Mac that answered with another key, which explains"
+    comment: "A Mac's row, and its page on the Mac: opens a Mac that answered with another key, which explains"
   )
-  package static let offlineButton = String(
-    localized: "Offline",
-    comment: "A Mac's page: Open, for a Mac offline"
+  package static let offlineWakeIt = String(
+    localized: "Offline. Wake it, or check Tailscale on it.",
+    comment: "A Mac's page: under its name, for a Mac offline; Look Again is under it"
   )
-  package static let notSharingButton = String(
-    localized: "Not Sharing",
-    comment: "A Mac's page: Open, for a Mac that isn't shared"
-  )
-  package static let wakeIt = String(
-    localized: "Wake it, or check Tailscale.",
-    comment: "A Mac's page: under Open, for a Mac offline"
+  package static let notSharingTurnOn = String(
+    localized: "Turn on \(SettingLabelWords.shareThisMac) on it to open it.",
+    comment: "A Mac's page: under its name, for a Mac that isn't shared; Look Again is under it"
   )
   package static let openedYesterday = String(
     localized: "Last opened yesterday",
@@ -66,9 +68,27 @@ package enum MacWords {
     localized: "Looking for your Macs…",
     comment: "The list of Macs, and the page for adding a Mac: while a look finds none yet"
   )
-  package static let addMac = String(localized: "Add a Mac…", comment: "The sidebar's last row")
-  package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
+  package static let addMacTitle = String(localized: "Add a Mac", comment: "On iOS: the page for adding a Mac")
+  package static let addMac = String(
+    localized: "Add a Mac…",
+    comment: "Menu bar on iOS: File, ⌘N, and Actions there: opens the sheet for adding a Mac"
+  )
+  package static let pair = String(
+    localized: "Pair…",
+    comment: """
+      On the Mac: the sidebar's row after Your Macs, the panel's button under an empty list, File's item, ⌘N, and \
+      Actions: opens the pair page
+      """
+  )
+  package static let addFirstMac = String(
+    localized: "Add your first Mac",
+    comment: "The home on iOS: the title while this device knows no Mac"
+  )
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
+  package static let lookingAgain = String(
+    localized: "Looking…",
+    comment: "A Mac's page and the pair page: in Look Again's place, while a look is under way"
+  )
 
   package static let forget = String(localized: "Forget", comment: "Forgets a Mac, after asking")
   package static let forgetAsking = String(
@@ -81,55 +101,29 @@ package enum MacWords {
   )
   package static let address = String(
     localized: "Address",
-    comment: "A paired Mac's page, and its page in Settings on iOS: before the name or address the Mac is reached at"
+    comment: "A paired Mac's page: before the name or address the Mac is reached at"
   )
 
   package static func forgetQuestion(_ name: String) -> String {
     String(localized: "Forget \(name)?", comment: "Asked before forgetting a Mac; the name is the Mac's")
   }
+  package static let dontLetOpen = String(
+    localized: "Don't Let It Open This Mac",
+    comment: """
+      The item that removes a device's pairing, in the menu on its card in the Mac's Settings › Macs, as messages on \
+      that device name it: without its …
+      """
+  )
 
-  package static func turnOnSharing(_ name: String) -> String {
+  package static let turnOnSharing = String(
+    localized: "Turn on sharing there to open it.",
+    comment: "A Mac's row: a Mac not sharing, under the pointer, in the one line under its name"
+  )
+
+  package static func asksToAllow(here: Here) -> String {
     String(
-      localized: "Turn on sharing on \(name) to open it",
-      comment: "A Mac's row: a Mac not sharing, under the pointer; the name is that Mac's"
-    )
-  }
-
-  package static func open(_ name: String) -> String {
-    String(localized: "Open \(name)", comment: "A Mac's page: opens the Mac; the name is that Mac's")
-  }
-
-  package static func show(_ name: String) -> String {
-    String(
-      localized: "Show \(name)",
-      comment: "A Mac's page: shows the Mac open here; the name is that Mac's"
-    )
-  }
-
-  package static func asksToAllow(_ name: String, here: Here) -> String {
-    String(
-      localized: "Opening it asks \(name) to allow \(here.named).",
-      comment: """
-        Under Open, on the page of a Mac never paired; the first name is that Mac's, the second this device, as "this \
-        Mac"
-        """
-    )
-  }
-
-  /// What the page of a Mac never paired says when it was found on Tailscale, so the person may be far from it: that
-  /// opening it asks the Mac, and that Allow is clicked there.
-  ///
-  /// - Parameters:
-  ///   - name: The Mac's name, in a sentence.
-  ///   - here: This device.
-  /// - Returns: "Opening it asks Office to allow this iPhone. Click Allow on Office when you're there."
-  static func asksToAllowThere(_ name: String, here: Here) -> String {
-    String(
-      localized: "Opening it asks \(name) to allow \(here.named). Click Allow on \(name) when you're there.",
-      comment: """
-        Under Open, on the page of a Mac never paired that was found on Tailscale, so the person may be away from it; \
-        the first and last names are that Mac's, the second this device, as "this iPhone"
-        """
+      localized: "It will ask someone there to allow \(here.named).",
+      comment: "Under Open, on the page of a Mac never paired; the name is this device, as \"this Mac\""
     )
   }
 

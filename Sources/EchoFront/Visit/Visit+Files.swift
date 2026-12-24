@@ -13,8 +13,9 @@ extension Visit {
     }
     // What comes is written through this visit's own input, judged by its own let goes, even once it was left.
     let owner = InputOwner()
-    let mac = state.macs(front.facts()).name
-    let bringing = Bringing(folder: front.arriving(mac), alone: front.bringAlone) { [weak self] files, since, claim in
+    let macs = state.macs(front.facts())
+    let bringing = Bringing(folder: front.arriving(macs.name), alone: front.bringAlone) {
+      [weak self] files, since, claim in
       await self?.place(files, since: since, from: serial, through: owner.input, claim: claim) ?? .withdrawn
     }
     let files = VisitFiles(
@@ -24,6 +25,7 @@ extension Visit {
       controlled: { [weak self] in self?.controlHolds() ?? { false } },
       place: { [weak self] in self?.state.place },
       aimed: { [weak self] in self?.state.stillAimed(at: $0) ?? false },
+      holdsFailed: macs.here.sendsAgain,
       bringing: bringing,
       clock: clock,
       input: { transfers, fetches in makeInput(pasting: transfers, lettingGo: fetches) },
@@ -49,7 +51,7 @@ extension Visit {
           return
         }
         let macs = self.state.macs(self.front.facts())
-        self.say(ViewerWords.pasteMissed(miss, here: macs.here, mac: macs.name))
+        self.say(ViewerWords.pasteMissedLine(miss, here: macs.here, mac: macs.name))
       },
       sendRepeat: { [weak self] key in
         guard let self, self.state.sends(input: made) else {
@@ -71,6 +73,8 @@ extension Visit {
         fetches.letGo(since: count, asked: asked)
       },
       aim: { [weak self] message in self?.aim(message) },
+      typesLate: { [weak self] in self?.state.watched?.typesLate ?? false },
+      repliesLate: { [weak self] in self?.state.watched?.repliesLate ?? false },
       send: { [weak self] message in
         guard let self, self.state.sends(input: made) else {
           return

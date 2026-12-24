@@ -35,4 +35,45 @@ struct StageRulesTests {
     #expect(StageRules.panFingers(controlling: false) == 1...Int.max)
     #expect(StageRules.panFingers(controlling: true) == 2...2)
   }
+
+  @Test(
+    "only a finger at the window's edge swipes back while controlling, or past Fit with nothing over the picture, and none while a drag holds the button"
+  )
+  func holdsSwipeBack() {
+    let edge = StageRules.backEdge
+    let farther = edge + 1
+    #expect(holds(from: farther, controlling: true))
+    #expect(!holds(from: edge, controlling: true))
+    #expect(holds(from: edge, controlling: true, dragging: true))
+    #expect(holds(from: farther, zoomed: true))
+    #expect(!holds(from: edge, zoomed: true))
+    #expect(!holds(from: farther, zoomed: true, covered: true))
+    #expect(!holds(from: farther))
+  }
+
+  private func holds(
+    from landing: CGFloat,
+    zoomed: Bool = false,
+    controlling: Bool = false,
+    covered: Bool = false,
+    dragging: Bool = false
+  ) -> Bool {
+    StageRules.holdsSwipeBack(
+      from: landing,
+      zoomed: zoomed,
+      controlling: controlling,
+      covered: covered,
+      dragging: dragging
+    )
+  }
+
+  @Test("a finger from the window's edge that moves in more than up or down swipes back rather than pans the picture")
+  func swipesBack() {
+    let edge = StageRules.backEdge
+    let across = CGPoint(x: 12, y: 4)
+    #expect(StageRules.swipesBack(from: edge, moved: across))
+    #expect(!StageRules.swipesBack(from: edge + 1, moved: across))
+    #expect(!StageRules.swipesBack(from: edge, moved: CGPoint(x: 4, y: -12)))
+    #expect(!StageRules.swipesBack(from: edge, moved: CGPoint(x: -12, y: 4)))
+  }
 }

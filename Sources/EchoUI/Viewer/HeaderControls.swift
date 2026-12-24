@@ -1,42 +1,30 @@
 import SwiftUI
 
-/// The picture's controls: the display, Watch · Control, Fit · 100%, the stats and, where the window has the button,
-/// full screen. On the Mac's card they are glass capsules, in one glass container so they are drawn in one pass and
-/// never sample each other; on iOS's bar they stand on the neutral fill. Narrow, the segments show their icons only,
-/// then Fit · 100% and the display give way. Folded, for a bar with no room for them beside the Mac's name, they are
-/// one menu of the same choices, with the same events, and whatever the window adds after them, as iOS's Show Keys;
-/// where that bar has room for Watch and Control too, they stand before the menu as one round button
-/// (``ModeButton``), and the menu leaves them out. What the window puts first in that menu stands before them.
-struct HeaderControls<Lead: View, More: View>: View {
+/// The picture's controls on the Mac's card: the display, Watch · Control, Fit · 100%, the stats and full screen,
+/// glass capsules in one glass container so they are drawn in one pass and never sample each other. Where they don't
+/// all fit, Watch · Control stays and the rest go together into one menu beside it (``HeaderMenu``), so none is lost;
+/// narrower still, the two show their symbols alone. iOS's bar holds Watch · Control alone (``ModeSegments``) and
+/// folds the rest into a menu (``FoldedControls``).
+struct HeaderControls: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
-  /// How Watch and Control show: as two segments among the controls, or, folded into one menu, as one button beside it
-  /// or in it.
-  var modeSwitch = ModeSwitch.segments
-  /// Whether the segments stand on a bar of the middle width (``MobileBarLayout/middle``): the display as its symbol,
-  /// Watch · Control as theirs.
-  var middle = false
   let send: (MainEvent) -> Void
-  /// What the folded menu holds before the controls.
-  @ViewBuilder let lead: Lead
-  /// What the folded menu holds after the controls.
-  @ViewBuilder let more: More
 
   var body: some View {
-    if modeSwitch != .segments {
-      if modeSwitch == .button {
-        ModeButton(state: state, pulse: pulse, send: send)
-      }
-      menu
-    } else {
-      ViewThatFits(in: .horizontal) {
-        if !middle {
-          controls(iconsOnly: false, full: true)
+    ViewThatFits(in: .horizontal) {
+      group {
+        if let shown = state.shownDisplayName {
+          displayMenu(shown)
         }
-        controls(iconsOnly: true, full: true)
-        controls(iconsOnly: true, full: false)
+        modes(iconsOnly: false)
+        SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.shownScale) {
+          send(.viewer(.scale($0)))
+        }
+        statsAndFullScreen
       }
+      folded(iconsOnly: false)
+      folded(iconsOnly: true)
     }
   }
 
@@ -45,76 +33,45 @@ struct HeaderControls<Lead: View, More: View>: View {
     ControlsMenuItems.scales(state)
   }
 
-  private func controls(iconsOnly: Bool, full: Bool) -> some View {
+  private func folded(iconsOnly: Bool) -> some View {
+    group {
+      modes(iconsOnly: iconsOnly)
+      HeaderMenu(state: state, send: send)
+    }
+  }
+
+  private func group<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
     GlassEffectContainer(spacing: MainLayout.controlGap) {
-      HStack(spacing: MainLayout.controlGap) {
-        if full, let shown = state.shownDisplayName {
-          displayMenu(shown)
-        }
-        modeSegments(iconsOnly: iconsOnly)
-        if full {
-          SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.shownScale) {
-            send(.viewer(.scale($0)))
-          }
-        }
-        HStack(spacing: 0) {
-          iconButton(Self.statsSymbol, state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
-          if ViewerLayout.windowHasFullScreen {
-            iconButton(state.fullScreenSymbol, state.fullScreen, selected: false) {
-              send(.toggleFullScreen)
-            }
-          }
-        }
-        .padding(Spacing.xxs)
-        .controlFace(in: .capsule)
+      HStack(spacing: MainLayout.controlGap, content: controls)
+    }
+  }
+
+  private func modes(iconsOnly: Bool) -> some View {
+    ModeSegments(state: state, pulse: pulse, iconsOnly: iconsOnly, send: send)
+  }
+
+  private var statsAndFullScreen: some View {
+    HStack(spacing: 0) {
+      iconButton(Self.statsSymbol, state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
+      iconButton(state.fullScreenSymbol, state.fullScreen, selected: false) {
+        send(.toggleFullScreen)
       }
     }
+    .padding(Spacing.xxs)
+    .controlFace(in: .capsule)
   }
 
-  // Watch · Control as one capsule, the same on the card and on the bar.
-  private func modeSegments(iconsOnly: Bool) -> some View {
-    SegmentedCapsule(
-      label: state.modeLabel,
-      items: state.modes,
-      selected: state.chosen,
-      iconsOnly: iconsOnly,
-      pulse: pulse,
-      glide: Motion.modeSegment,
-      fades: Motion.modeSegmentFades
-    ) { mode in
-      send(.viewer(mode.event))
-    }
-    .disabled(!state.canControl)
-  }
-
-  private var menu: some View {
-    ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
-      lead
-      ControlsMenuItems(state: state, modes: modeSwitch == .menu, send: send)
-      more
-    }
-  }
-
-  // The display's menu: its name beside its symbol, also where a bar would show a label's symbol alone; on a bar of the
-  // middle width its symbol alone, in a round face, still named.
+  // The display's menu: its name beside its symbol.
   private func displayMenu(_ shown: String) -> some View {
     Menu {
-      DisplayPicker(state: state, shown: shown, send: send)
+      DisplayPicker(state: state, send: send)
     } label: {
-      if middle {
-        Image(systemName: Self.displaySymbol)
-          .font(.system(size: ViewerLayout.icon))
-          .frame(width: ViewerLayout.control, height: ViewerLayout.control)
-          .contentShape(ControlTouch.circle)
-          .accessibilityLabel(shown)
-      } else {
-        Label(shown, systemImage: Self.displaySymbol)
-          .labelStyle(.titleAndIcon)
-          .font(Typography.callout)
-          .padding(.horizontal, Spacing.m)
-          .controlHeight(ViewerLayout.control)
-          .contentShape(ControlTouch.capsule)
-      }
+      Label(shown, systemImage: Self.displaySymbol)
+        .labelStyle(.titleAndIcon)
+        .font(Typography.callout)
+        .padding(.horizontal, Spacing.m)
+        .controlHeight(ViewerLayout.control)
+        .contentShape(ControlTouch.capsule)
     }
     .menuStyle(.button)
     .buttonStyle(.plain)
@@ -152,30 +109,6 @@ struct HeaderControls<Lead: View, More: View>: View {
   }
 }
 
-extension HeaderControls where Lead == EmptyView, More == EmptyView {
-  /// Creates the controls, the folded menu holding them alone.
-  ///
-  /// - Parameters:
-  ///   - state: What they draw.
-  ///   - pulse: Bumped when the person clicks the picture while watching.
-  ///   - modeSwitch: How Watch and Control show.
-  ///   - middle: Whether the segments stand on a bar of the middle width.
-  ///   - send: Receives what the person does.
-  init(
-    state: ViewerChromeState,
-    pulse: Int,
-    modeSwitch: ModeSwitch = .segments,
-    middle: Bool = false,
-    send: @escaping (MainEvent) -> Void
-  ) {
-    self.init(state: state, pulse: pulse, modeSwitch: modeSwitch, middle: middle, send: send) {
-      EmptyView()
-    } more: {
-      EmptyView()
-    }
-  }
-}
-
 #if DEBUG
   #Preview("Controlling, on the dark card") {
     HeaderControls(state: PreviewStates.controlling, pulse: 0) { _ in }
@@ -184,14 +117,13 @@ extension HeaderControls where Lead == EmptyView, More == EmptyView {
       .environment(\.colorScheme, .dark)
   }
 
-  #Preview("Folded") {
-    HeaderControls(state: PreviewStates.controlling, pulse: 0, modeSwitch: .menu) { _ in }
-      .padding()
-  }
-
-  #Preview("Narrow") {
-    HeaderControls(state: PreviewStates.controlling, pulse: 0) { _ in }
-      .frame(width: 300)
-      .padding()
+  #Preview("Folded, by their words and by their symbols") {
+    VStack(alignment: .trailing, spacing: Spacing.l) {
+      ForEach([CGFloat(400), 200], id: \.self) { width in
+        HeaderControls(state: PreviewStates.controlling, pulse: 0) { _ in }
+          .frame(width: width)
+      }
+    }
+    .padding()
   }
 #endif

@@ -25,6 +25,38 @@ struct TypedAddressTests {
     #expect(TypedAddress.address("[[fd7a::1]]") == nil)
   }
 
+  @Test("the name a Mac shows can be typed, for the label its networks make of it")
+  func shownName() {
+    #expect(TypedAddress.address("Ada's MacBook Pro") == "adas-macbook-pro")
+    #expect(TypedAddress.address(" Ada\u{2019}s MacBook Pro (2) ") == "adas-macbook-pro-2")
+    #expect(TypedAddress.address("Office  M4") == "office-m4")
+  }
+
+  @Test("a name typed is known again for the Mac dialled by it, on this network or not, and for no other")
+  func namesDialled() {
+    #expect(TypedAddress.names("Studio", dialled: "studio"))
+    #expect(TypedAddress.names("Studio", dialled: "Studio.local"))
+    #expect(!TypedAddress.names("Studio", dialled: "studio-2.local"))
+    #expect(!TypedAddress.names("", dialled: ".local"))
+  }
+
+  @Test("a name with a space the Mac may write another way, or that is an address mistyped, is refused")
+  func shownNameUnsure() {
+    for name in ["Zo\u{EB}'s Mac", "Ada - Work", "studio .example.ts.net", "100 64 0 7", "'"] {
+      #expect(TypedAddress.address(name) == nil, "\(name)")
+    }
+  }
+
+  @Test("text halfway to a name or an address is begun, and text that can't go on to be one is not")
+  func begun() {
+    for text in ["", " ", "studio-", "studio.", "Ada's ", "100.64.", "fd7a:", "1:2:3:4:5:6:7:", "[", "[fd7a:115c"] {
+      #expect(TypedAddress.isBegun(by: text), "\(text)")
+    }
+    for text in ["studio_1", "a..", "-", "studio:7", "100.64.0.700", "Zo\u{EB}", "studio/"] {
+      #expect(!TypedAddress.isBegun(by: text), "\(text)")
+    }
+  }
+
   @Test("a name's last dot is dropped")
   func lastDotDropped() {
     #expect(TypedAddress.address("studio.example.ts.net.") == "studio.example.ts.net")

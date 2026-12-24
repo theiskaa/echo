@@ -27,8 +27,8 @@ final class ViewerController {
   ///
   /// - Parameters:
   ///   - thisMac: This Mac's name, certificate and paired Macs.
-  ///   - preferences: The names and icons chosen, the control shortcut, whether the stats show at first, and when each
-  ///     Mac was last opened.
+  ///   - preferences: The names and icons chosen, the control shortcut, whether the stats show, and when each Mac was
+  ///     last opened.
   ///   - pane: The picture and what sits on it, which every visit uses in turn.
   ///   - arriving: A folder for one visit's brought files, where they arrive and are kept.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, or a debug build's relay, unless a test says
@@ -133,7 +133,13 @@ final class ViewerController {
     } apply: { [weak saving] _ in
       saving?.save()
     }
-    followings = [underWay, zoomsToType, saveEnergy]
+    // So does Show stats, on the picture that is open.
+    let showStats = follow { [weak preferences] in
+      preferences?.showStats ?? false
+    } apply: { [weak visit] shown in
+      visit?.showStats(shown)
+    }
+    followings = [underWay, zoomsToType, saveEnergy, showStats]
   }
 
   // Nothing is followed once the controller goes, and this Mac's signals stop with it, even where the visit ended

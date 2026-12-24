@@ -1,30 +1,44 @@
 import SwiftUI
 
 /// One of the other Macs in the sidebar, as the panel lists it, on a pill row; selected while its page shows. A
-/// double-click or Rename in its menu renames it in place; Edit Name and Icon… opens the editor beside it; Forget…,
-/// under them for a Mac opened from this device, asks first, as Settings does.
+/// double-click presses the button on that page. In its menu, Open comes first; Rename renames it in place; Edit Name
+/// and Icon… opens the editor beside it; Forget…, last for a Mac opened from this device, asks first.
+/// A Mac that isn't paired has Pair at the row's end, which does what a double-click does.
 struct SidebarMacRow: View {
   let mac: PanelMac
   let isSelected: Bool
+  /// "Pair", for a Mac that isn't paired; nil for none.
+  var pair: String?
   let editor: MacEditorState?
   /// "Rename" and "Edit Name and Icon…", in its menu.
   let rename: String
   let editLook: String
+  /// Whether Return opens it, which Open in its menu then shows; the window answers the key.
+  var opensOnReturn = false
   /// Forget… in its menu, for a Mac opened from this device; nil for none.
   var forget: MacForgetState?
+  /// Presses the button that opens it, on its page.
+  let press: () -> Void
+  /// Receives Forget… once chosen, which asks before it does it.
+  let ask: (MacForgetState) -> Void
   let send: (MainEvent) -> Void
-  // The Mac Forget… was chosen for, while its question is up.
-  @State private var forgetting: RememberedMac?
+  // A sidebar out of sight is disabled, and so is one under a page over the whole window.
+  @Environment(\.isEnabled) private var isEnabled
 
   var body: some View {
     row
+      .environment(\.splashLandsOnDot, mac.dot == .live && isEnabled)
       .macEditing(editor, for: target, rename: rename, editLook: editLook, send: send) {
+        Button(mac.open) { send(.open(id: mac.id)) }
+          .keyboardShortcut(opensOnReturn ? KeyboardShortcut(.return, modifiers: []) : nil)
+          .disabled(!mac.canOpen)
+        Divider()
+      } items: {
         if let forget {
           Divider()
-          Button(forget.title, role: .destructive) { forgetting = forget.mac }
+          Button(forget.title, role: .destructive) { ask(forget) }
         }
       }
-      .forgetQuestion($forgetting, forget: forget?.confirm ?? "") { send(.forget($0)) }
   }
 
   @ViewBuilder private var row: some View {
@@ -41,19 +55,49 @@ struct SidebarMacRow: View {
         }
       }
     } else {
-      SidebarRow(isSelected: isSelected) {
-        send(.select(.mac(mac.id)))
-      } content: {
-        MacRowLabel(symbol: mac.symbol, name: mac.name, detail: mac.detail, dot: mac.dot?.color, isDimmed: mac.isDimmed)
+      SidebarRow(isSelected: isSelected, choose: choose) {
+        HStack(spacing: MainLayout.iconGap) {
+          MacRowLabel(
+            symbol: mac.symbol,
+            name: mac.name,
+            detail: mac.detail,
+            dot: mac.dot?.color,
+            isDimmed: mac.isDimmed
+          )
+          // Keeps the button's room in the row, which is a button itself and can't hold it.
+          pairButton
+            .hidden()
+        }
       }
       .accessibilityHint(mac.hint ?? "")
-      .simultaneousGesture(renameOnDoubleClick)
+      .simultaneousGesture(pressOnDoubleClick)
+      .overlay(alignment: .trailing) {
+        pairButton
+          .padding(.trailing, MainLayout.rowInset)
+      }
     }
   }
 
-  private var renameOnDoubleClick: some Gesture {
+  @ViewBuilder private var pairButton: some View {
+    if let pair {
+      Button(pair) {
+        choose()
+        press()
+      }
+      .buttonStyle(.capsule(.plain, .small))
+      .disabled(!mac.canOpen)
+      .accessibilityValue(mac.name)
+    }
+  }
+
+  private func choose() {
+    send(.select(.mac(mac.id)))
+  }
+
+  // Its first click chose the row, unless it asked to leave another Mac first, whose question then has the card.
+  private var pressOnDoubleClick: some Gesture {
     TapGesture(count: 2)
-      .onEnded { send(.edit(target, .inPlace)) }
+      .onEnded(press)
   }
 
   private var target: EditTarget {
@@ -72,11 +116,34 @@ struct SidebarMacRow: View {
           editor: sidebar.editor,
           rename: sidebar.rename,
           editLook: sidebar.editLook,
-          forget: sidebar.forgets[mac.id]
+          forget: sidebar.forgets[mac.id],
+          press: {},
+          ask: { _ in }
         ) { _ in }
       }
     }
     .sampleSidebar()
+  }
+
+  #Preview("Nearby and not paired, one selected, one being opened, light and dark") {
+    let sidebar = PreviewStates.sidebarNearby
+    LightAndDark {
+      VStack(spacing: MainLayout.rowGap) {
+        ForEach(sidebar.nearby) { mac in
+          SidebarMacRow(
+            mac: mac,
+            isSelected: mac.id == sidebar.nearby[0].id,
+            pair: sidebar.pairMac,
+            editor: nil,
+            rename: sidebar.rename,
+            editLook: sidebar.editLook,
+            press: {},
+            ask: { _ in }
+          ) { _ in }
+        }
+      }
+      .sampleSidebar()
+    }
   }
 
   #Preview("Each kind, one selected, dark") {
@@ -89,7 +156,9 @@ struct SidebarMacRow: View {
           editor: nil,
           rename: sidebar.rename,
           editLook: sidebar.editLook,
-          forget: sidebar.forgets[mac.id]
+          forget: sidebar.forgets[mac.id],
+          press: {},
+          ask: { _ in }
         ) { _ in }
       }
     }

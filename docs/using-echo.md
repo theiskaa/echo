@@ -7,7 +7,8 @@ You only need to turn on sharing on the Mac whose screen you want to see. We'll 
 
 [Install Echo](../README.md#install) and turn on **Share this Mac**. Make sure both devices are on
 the same local network or connected to the same Tailscale network. You can close Echo's window
-and leave it running in the menu bar.
+and leave it running in the menu bar. To bring the window back, click Echo there and choose
+**Open Echo**. Your other devices can reach the Mac while it's locked, but not while it's asleep.
 
 Echo will ask for a few permissions as you set it up.
 
@@ -22,19 +23,26 @@ If Echo offers to **Reopen**, click it to apply the change.
 
 ## From another Mac
 
-1. Choose **Pair…** in Echo's sidebar and select the shared Mac.
+1. In Echo's sidebar, click **Pair** beside the shared Mac. If you don't see it, choose **Pair…**
+   there or press **⌘ N** to find out what to check. The first time you open Echo, you'll find
+   **Pair** on the last page of its introduction instead.
 2. Compare all six digits on both screens. If they differ, choose **They Don't Match** and
    decline the request. If they're the same, click **They Match**.
 3. On the shared Mac, [choose what to allow](#choose-what-a-device-can-do) and click **Allow**.
 
-Next time, select the Mac in the sidebar and choose **Open**. You start out watching. Press
-**⌘ Esc** to take control, then press it again to go back to watching. You can change the
-shortcut in Settings.
+Next time, double-click the Mac in the sidebar, or select it and choose **Open**. You start out
+watching. Press **⌘ Esc** to take control, then press it again to go back to watching. You can
+change the shortcut in Settings.
+
+You can have one Mac open at a time. If you pick another in the sidebar, or choose **Pair…**, Echo
+asks before leaving the one that's open.
 
 ## From an iPhone or iPad
 
 1. On the shared Mac, click Echo in the menu bar and choose **Pair iPhone or iPad…**.
 2. On your iPhone or iPad, open Echo, tap **Scan Code** and point the camera at the code on the Mac.
+   The first time you open Echo, tap **Get Started**, then **Other Ways to Add a Mac** and
+   **Scan its code** instead.
 3. Wait until your iPhone or iPad says **Click Allow**. Check the request on the Mac, then click
    **Allow** if it's yours. Keep the code private.
 4. Tap the Mac in Echo to open it.
@@ -48,15 +56,26 @@ Tap the picture directly or move the pointer with the trackpad below it. You can
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with
 the next key or twice to hold it down. The other modifier keys work the same way.
 
-On iPhone, turn on **Settings → Keyboard → Zoom to Type** to zoom in on the text and follow it
-as you type.
+When you type with the onscreen keyboard, Echo zooms in on small text and follows it. This is on
+by default. You can turn it off in **Settings → Keyboard → Zoom to Type**.
+
+You can dictate too. Tap the microphone on the onscreen keyboard, and your words appear on the Mac
+as you speak.
+
+If the connection stops for a moment, the picture pauses. You can keep typing: your text waits and
+goes to the Mac once the picture is back. When Echo can't be sure all of it would land where you meant
+it to, it keeps the text on a card for you to edit, insert or discard. A password never waits: clear
+it on the Mac and type it again.
 
 ### Send files to your Mac
 
-On your iPhone or iPad, open **Settings → Macs → Files**. Choose **Place where I'm working**
+On your iPhone or iPad, open **Settings** and tap **Files**. Choose **Place where I'm working**
 to put files you send or paste into the document or field you're using. To keep them in a folder
 on the Mac, choose **Save to Downloads/Echo**. When you drag a file onto the picture, it goes
 where you drop it.
+
+To pick files or photos while a Mac is open, open **Actions** and choose **Send Files…** or
+**Send Photos…**.
 
 ## Choose what a device can do
 
@@ -70,9 +89,11 @@ You make these choices on the Mac you're sharing.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 
-Sound and Unlock are off by default. When your Mac locks, file transfers, clipboard sharing and
-sound stop. Regular clicks and keystrokes won't go through until you unlock the Mac. You can do
-that at the Mac itself or use **Unlock** on a device you've approved.
+Sound and Unlock are off by default. You can change them later in **Settings → Macs**.
+
+When your Mac locks, file transfers, clipboard sharing and sound stop. Regular clicks and
+keystrokes won't go through until you unlock the Mac. You can do that at the Mac itself or use
+**Unlock** on a device you've approved.
 
 ## Work between Macs
 
@@ -80,18 +101,41 @@ that at the Mac itself or use **Unlock** on a device you've approved.
 | --- | --- |
 | See the whole display | Choose **View → Fit** |
 | See text at its original size | Choose **View → Actual Size** |
-| Paste text into the other Mac | Take control, click where you want the text and press **⌘ V** |
+| Paste text or files into the other Mac | Take control, click where you want them and press **⌘ V** |
 | Send a file to a folder | Take control and drag the file from Finder onto the folder in the picture |
-| Choose files to send | Press **⌘ K** and choose **Send Files…** |
 | Check how long the picture takes to arrive | Choose **View → Show Stats** or press **⌘ I** |
+
+## Use the keyboard
+
+These keys work in Echo on a Mac, and on an iPad with a keyboard. You'll also find them in the
+menus.
+
+| To do this | Press |
+| --- | --- |
+| Pair another Mac | **⌘ N** |
+| Open the Mac you picked | **⌘ O**, or **Return** on a Mac |
+| Look for your Macs again | **⌘ R** |
+| Take control or give it back | **⌘ Esc** on a Mac, **⌘ /** on an iPad |
+| Open **Actions**, a list of what you can do | **⌘ K**, or **⌃ ⌘ K** while you control a Mac |
+| Fit the picture or see it at its actual size | **⌘ 0** or **⌘ 1** |
+| Zoom in or out | **⌘ +** or **⌘ -** |
+| Show or hide the stats | **⌘ I** |
+| Open Settings | **⌘ ,** |
+| Show or hide the sidebar on a Mac | **⌃ ⌘ S** |
+| Enter or leave full screen on a Mac | **⌃ ⌘ F** |
+| Go back to the list on an iPad | **⌘ [** |
+
+While you control a Mac, these keys go to that Mac, so **⌘ N** opens a new window there. If the
+picture pauses, they do nothing until it's back. Only the key for taking control and
+**⌃ ⌘ K** always work in Echo.
 
 ## Disconnect or remove access
 
 Choose **Disconnect** on the device you're using or click **Stop** in the banner on the shared
 Mac. A remembered device can still reconnect.
 
-To make it ask again, open **Settings → Macs** on the shared Mac. Find the device under
-**Allowed to open this Mac** and choose **Forget**. To stop sharing with everyone, turn off
+To make it ask again, open **Settings → Macs** on the shared Mac and choose **Don't Let It Open
+This Mac…** from the **⋯** menu on the device's card. To stop sharing with everyone, turn off
 **Share this Mac**.
 
 [Get help](../SUPPORT.md) · [Read the privacy policy](https://echotail.net/privacy) · [Back to Echo](../README.md)

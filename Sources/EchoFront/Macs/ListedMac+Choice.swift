@@ -22,6 +22,17 @@ extension ListedMac {
   /// - Parameter key: The key it was paired with.
   /// - Returns: The id.
   package static func choiceID(key: KeyHash) -> String {
-    "key " + key.bytes.base64EncodedString()
+    keyed + key.bytes.base64EncodedString()
   }
+
+  /// Whether an id is a Mac's by the key it was paired with, rather than by its address.
+  ///
+  /// - Parameter choiceID: The id.
+  /// - Returns: Whether it is.
+  package static func isKeyed(_ choiceID: String) -> Bool {
+    choiceID.hasPrefix(keyed)
+  }
+
+  // What an id by key begins with, as no address does.
+  private static let keyed = "key "
 }

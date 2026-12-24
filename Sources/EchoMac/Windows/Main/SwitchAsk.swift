@@ -1,46 +1,60 @@
 import EchoFront
 import EchoLink
 
-/// The Mac picked while another is open, which the window asks about before leaving the open one: asked only over the
-/// visit it was picked during, so it never comes back over a later one. While it waits, it covers the picture
-/// (``MainSession/coversPicture(onStage:)``), whether or not its question shows; the Mac picked listed no more puts it
-/// away.
+/// The row picked while a Mac is open, which the window asks about before leaving that Mac: asked only over the visit
+/// it was picked during, so it never comes back over a later one. While it waits, it covers the picture
+/// (``MainSession/coversPicture(onStage:)``), whether or not its question shows; a Mac picked that is listed no more
+/// puts it away.
 struct SwitchAsk: Equatable {
-  /// The Mac picked, by its ``ListedMac/choiceID``.
-  let choiceID: String
+  /// Where leaving the Mac open leads.
+  enum Destination: Equatable {
+    /// To the Mac picked.
+    case mac(ListedMac)
+    /// To the pair page.
+    case pair
+  }
+
+  /// The row picked.
+  let picked: Chosen
   /// The serial of the visit it was picked during.
   let visit: Int
 
-  /// The Mac picked, as listed now, wherever a look finds it.
+  /// Where the row picked leads: to its Mac as listed now, wherever a look finds it, or to the pair page.
   ///
   /// - Parameter macs: The Macs listed.
-  /// - Returns: The Mac, or nil while it isn't listed.
-  func destination(in macs: [ListedMac]) -> ListedMac? {
-    macs.first { $0.choiceID == choiceID }
+  /// - Returns: Where, or nil while the Mac isn't listed.
+  func destination(in macs: [ListedMac]) -> Destination? {
+    switch picked {
+    case .add:
+      .pair
+    case .mac(let choice):
+      macs.first { $0.choiceID == choice }
+        .map(Destination.mac)
+    }
   }
 
-  /// The Mac the question names while it shows: over the visit it was picked during, which let this one in and hasn't
-  /// ended, the Mac picked being listed. Esc answers Stay only then.
+  /// Where the question leads while it shows: over the visit the row was picked during, which let this Mac in and
+  /// hasn't ended, a Mac picked being listed. Esc answers Stay only then.
   ///
   /// - Parameters:
   ///   - shown: The visit open, if any.
   ///   - macs: The Macs listed.
-  /// - Returns: The Mac, or nil while the question doesn't show.
-  func prompting(over shown: VisitShown?, in macs: [ListedMac]) -> ListedMac? {
+  /// - Returns: Where, or nil while the question doesn't show.
+  func prompting(over shown: VisitShown?, in macs: [ListedMac]) -> Destination? {
     guard let shown, visit == shown.serial, shown.letIn, !shown.ended else {
       return nil
     }
     return destination(in: macs)
   }
 
-  /// The Mac Switch opens: the Mac picked, listed, while the visit it was picked during is the one open, however it
-  /// stands.
+  /// Where Switch, or Leave, goes: to where the row picked leads while the visit it was picked during is the one open,
+  /// however that stands.
   ///
   /// - Parameters:
   ///   - shown: The visit open, if any.
   ///   - macs: The Macs listed.
-  /// - Returns: The Mac, or nil when Switch only puts the question away.
-  func confirming(over shown: VisitShown?, in macs: [ListedMac]) -> ListedMac? {
+  /// - Returns: Where, or nil when it only puts the question away.
+  func confirming(over shown: VisitShown?, in macs: [ListedMac]) -> Destination? {
     guard visit == shown?.serial else {
       return nil
     }

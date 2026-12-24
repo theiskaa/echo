@@ -6,10 +6,12 @@ public enum TypingStripEvent: Equatable, Sendable {
   case sendAndReturn
   /// Discard: the text waiting in the field goes, sent nowhere.
   case discard
-  /// Edit on a send that may not have reached the Mac, by its place, oldest first: its text comes back to send again.
+  /// A line kept apart is tapped, by its place: its text comes back to edit, and what is typed waits its turn.
   case editAttempt(Int)
-  /// Discard on a send that may not have reached the Mac, by its place, oldest first: it goes, sent nowhere.
+  /// Discard on a line kept apart, by its place: it goes, sent nowhere.
   case discardAttempt(Int)
+  /// Discard on what was typed over a paused picture: it goes, sent nowhere.
+  case discardAhead
   /// Live or Line chosen: true for Line.
   case line(Bool)
 }

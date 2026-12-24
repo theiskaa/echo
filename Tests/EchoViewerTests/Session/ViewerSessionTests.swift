@@ -110,25 +110,71 @@ struct ViewerSessionTests {
     }
   }
 
-  @Test("a second without a clock reply pauses the picture as silent, and the next reply brings it back")
+  @Test("a second without a clock reply pauses the picture, and one as quick as ever brings it back, not one held up")
   func silence() async throws {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock) { reports.record($0) }
     try await withSession(session) { host in
-      let silent = { @Sendable () -> Bool? in
+      let watching = { @Sendable () -> Watching? in
         guard case .connected(let watching) = reports.last else {
           return nil
         }
-        return watching.silent
+        return watching
       }
+      let silent = { @Sendable () -> Bool? in watching()?.silent }
       await reports.until { silent() == false }
       // All three of the session's loops asleep before each step (probes, stats, silence), so none misses one.
       await advance(clock, quarters: 6)
       await reports.until { silent() == true }
+      // What the Mac said during the stall comes behind the replies it held up, and is heard first.
       try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
+      try await host.control.send(.notice(.locked))
+      await reports.until { watching()?.locked == true }
+      #expect(silent() == true)
+      let now = HostTime.now()
+      try await host.control.send(.clockReply(ClockReply(id: 2, sent: now, received: 2, replied: 2)))
       await reports.until { silent() == false }
       #expect(silent() == false)
+    }
+  }
+
+  @Test(
+    "a silence just over a second that no check found pauses nothing, and is over at a quick reply or the next check",
+    arguments: [true, false]
+  )
+  func repliesLate(quick: Bool) async throws {
+    let reports = Told<ViewerState>()
+    let clock = ManualClock()
+    let session = try makeSession(clock: clock) { reports.record($0) }
+    try await withSession(session) { host in
+      let watched = { @Sendable () -> [Watching] in
+        reports.all.compactMap { if case .connected(let watching) = $0 { watching } else { nil } }
+      }
+      await reports.until { !watched().isEmpty }
+      await loopsAsleep(on: clock)
+      clock.advance(by: .milliseconds(100))
+      try await host.control.send(.clockReply(ClockReply(id: 1, sent: HostTime.now(), received: 2, replied: 2)))
+      try await host.control.send(.typesLate(TypesLate()))
+      await reports.until { watched().last?.typesLate == true }
+      // The last check before the next reply, at a second, finds nine tenths of one without any.
+      for step in [150, 250, 250, 250, 200] {
+        await loopsAsleep(on: clock)
+        clock.advance(by: .milliseconds(step))
+      }
+      try await host.control.send(.clockReply(ClockReply(id: 2, sent: 1, received: 2, replied: 2)))
+      try await host.control.send(.notice(.locked))
+      await reports.until { watched().last?.locked == true }
+      #expect(watched().last?.repliesLate == true)
+      if quick {
+        try await host.control.send(.clockReply(ClockReply(id: 3, sent: HostTime.now(), received: 2, replied: 2)))
+      } else {
+        await loopsAsleep(on: clock)
+        clock.advance(by: .milliseconds(250))
+      }
+      await reports.until { watched().last?.repliesLate == false }
+      let all = watched()
+      #expect(!all.contains { $0.silent })
     }
   }
 

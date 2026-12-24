@@ -26,7 +26,7 @@ package enum UpdateWarningWords {
     let names = names.map(bounded)
     if names.count == 1, let name = names.first {
       return String(
-        localized: "\(name) needs this update too, or you won’t be able to open it from here.",
+        localized: "\(name) needs this update too, or you won't be able to open it from here.",
         comment: "Before an update that changes how Echo devices talk to each other: the one Mac known to be behind"
       )
     }
@@ -34,7 +34,7 @@ package enum UpdateWarningWords {
       let others = names.count - 1
       return String(
         localized: """
-          \(first) and \(others) other Macs need this update too, or you won’t be able to open them from \
+          \(first) and \(others) other Macs need this update too, or you won't be able to open them from \
           here.
           """,
         comment: "Before an update that changes how Echo devices talk to each other: one Mac behind, and how many more"
@@ -42,7 +42,7 @@ package enum UpdateWarningWords {
     }
     let list = names.formatted(.list(type: .and))
     return String(
-      localized: "\(list) need this update too, or you won’t be able to open them from here.",
+      localized: "\(list) need this update too, or you won't be able to open them from here.",
       comment: "Before an update that changes how Echo devices talk to each other: the Macs known behind, as a list"
     )
   }

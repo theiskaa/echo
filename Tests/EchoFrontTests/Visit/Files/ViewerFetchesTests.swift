@@ -100,12 +100,14 @@ struct ViewerFetchesTests {
     #expect(card.cancel == ViewerWords.cancelTransfer)
   }
 
-  @Test("files offered to an iPhone or iPad wait for Bring with their size, as on a Mac, with Not Now to put them away")
+  @Test("files offered to an iPhone or iPad are said to be copied, with their size read out too, Bring and Not Now")
   func filesBroughtHere() throws {
     for here in [Here.iPhone, .iPad] {
       let card = Self.card(try Self.report(.asking), here: here)
-      #expect(card.line == ViewerWords.bringHere("a.mov", items: 1), "\(here)")
-      #expect(card.detail == ViewerWords.offeredSize(Self.size, on: "work"))
+      let size = ViewerWords.offeredSize(Self.size, on: "work")
+      #expect(card.line == ViewerWords.copied("a.mov", items: 1), "\(here)")
+      #expect(card.detail == size)
+      #expect(card.announcement == "\(card.line). \(size)")
       #expect(card.action == ViewerWords.bring)
       #expect(card.cancel == ViewerWords.notNow)
     }
@@ -117,10 +119,10 @@ struct ViewerFetchesTests {
     #expect(card.line == ViewerWords.bringHere("Picture.png", items: 1))
   }
 
-  @Test("a picture waiting for Bring on an iPhone asks to bring what the Mac copied, with Bring")
+  @Test("a picture waiting for Bring on an iPhone is said to be copied, not named, with Bring")
   func pictureStillBrought() throws {
     let card = Self.card(try Self.report(.asking, picture: true), here: .iPhone)
-    #expect(card.line == ViewerWords.bringWhatCopied("work"))
+    #expect(card.line == ViewerWords.pictureCopied)
     #expect(card.action == ViewerWords.bring)
   }
 

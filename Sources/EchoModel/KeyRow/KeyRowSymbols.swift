@@ -55,14 +55,16 @@ public enum KeyRowSymbols {
   package static let insert = "arrow.up"
   /// Insert and Return, the typing row's ↩ circle.
   package static let insertAndReturn = "arrow.turn.down.left"
-  /// Discard, leading the typing row while words wait outside Line.
+  /// Discard on a line kept apart over the typing field.
   package static let discard = "xmark"
+  /// Discard at the start of the typing field.
+  package static let clear = "xmark.circle.fill"
   /// The soft keyboard, put away.
   public static let hideKeyboard = "keyboard.chevron.compact.down"
   /// Switch Apps.
   public static let switchApps = "square.on.square"
   /// Spotlight.
-  public static let spotlight = "magnifyingglass"
+  public static let spotlight = "magnifyingglass.circle"
   /// Mission Control.
   public static let missionControl = "rectangle.3.group"
   /// The front app's windows.
@@ -90,16 +92,10 @@ public enum KeyRowSymbols {
   public static let customize = "slider.horizontal.3"
   /// The command palette, Actions: a magnifying glass over lines of text, as it finds what Echo does by its name.
   public static let palette = "text.magnifyingglass"
-  /// A placed key's menu in Customize Keys, which moves or removes it.
-  package static let moveMenu = "ellipsis.circle"
-  /// A key's menu under Add Keys, which adds it to a part.
-  package static let addMenu = "plus.circle.fill"
-  /// The mark in the cut's room at a scrolling middle's trailing edge, where Increase Contrast leaves out the fade.
-  package static let moreAfter = "chevron.compact.right"
-  /// The mark at its leading edge.
-  package static let moreBefore = "chevron.compact.left"
-  /// The panel of the Mac's commands' Close.
-  package static let closeCommands = "xmark"
+  /// Add, after the favorites in the list of every key, which opens Customize Keys.
+  package static let add = "plus"
+  /// Close, on the panel of the Mac's commands and the list of every key.
+  package static let close = "xmark"
 
   /// Each of the Mac's commands on the panel over the pad.
   ///
@@ -113,7 +109,7 @@ public enum KeyRowSymbols {
     case .copy: "doc.on.doc"
     case .paste: paste
     case .selectAll: "selection.pin.in.out"
-    case .find: "text.magnifyingglass"
+    case .find: "magnifyingglass"
     case .save: "square.and.arrow.down"
     case .newTab: "plus.square.on.square"
     case .closeWindow: "xmark.square"

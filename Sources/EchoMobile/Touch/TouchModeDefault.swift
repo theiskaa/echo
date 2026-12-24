@@ -47,8 +47,7 @@ nonisolated struct TouchModeDefault {
     guard let display, display.width > 0, display.height > 0 else {
       return nil
     }
-    let picture = PictureFit.frame(display: display, in: room.fitting, top: true)
-    let mode = DeckRule.frame(in: room.fitting, picture: picture) == nil ? byTargets : .trackpad
+    let mode = room.deckAtFit(display: display) == nil ? byTargets : .trackpad
     upright = mode
     return mode
   }

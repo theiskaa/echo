@@ -106,6 +106,21 @@ struct PairCodeControllerTests {
     #expect(bench.invites == PairCodeRule.most)
   }
 
+  @Test("sharing turned on with the sheet's own button starts a sheet that couldn't show a code over, and opens none")
+  func startsOver() async throws {
+    let bench = try PairCodeBench()
+    bench.controller.startOver()
+    #expect(bench.controller.session == nil)
+    bench.hasInvite = false
+    await bench.show()
+    await bench.drawn { $0?.trouble == .nowhere }
+    bench.sharing.isOn = false
+    bench.hasInvite = true
+    bench.sharing.isOn = true
+    bench.controller.startOver()
+    #expect(await bench.code()?.trouble == nil)
+  }
+
   @Test("a sheet that is no longer the one left out draws no new code")
   func anotherSheet() async throws {
     let (bench, _) = try await showingCode()
@@ -226,7 +241,19 @@ struct PairCodeControllerTests {
     #expect(!sharing.isClosed())
     echo.shutForUpdate(true)
     #expect(sharing.isClosed())
-    #expect(!sharing.takesCodes)
+  }
+
+  @Test("the app's sheet waits with a code until sharing listens, as while the last Stop still holds")
+  func liveListens() async {
+    await EchoController.withSharing { echo, _, _ in
+      let sharing = PairCodeSharing.live(echo, presence: Presence(from: .at(locked: false, onConsole: true)))
+      #expect(echo.sharing)
+      #expect(!sharing.takesCodes)
+      var listening = HostState()
+      listening.isListening = true
+      await echo.heard(listening)
+      #expect(sharing.takesCodes)
+    }
   }
 
   @Test("a device that scanned takes the code away while it waits, is said aloud, and its countdown draws each second")
@@ -235,7 +262,7 @@ struct PairCodeControllerTests {
     bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .mac)
     let asking = await bench.drawn { $0?.asking != nil }
     #expect(asking?.code == nil)
-    #expect(bench.announced == [PairCodeWords.allow("Maya’s iPhone")])
+    #expect(bench.announced == [ApprovalWords.title("Maya’s iPhone")])
     await bench.pauses.asked(for: PairCodeController.tick)
     bench.pauses.end(PairCodeController.tick)
     await bench.countedDown()
@@ -270,6 +297,18 @@ struct PairCodeControllerTests {
     #expect(bench.countdowns == 3)
   }
 
+  @Test("a switch in the question changes its own choice for the device asking, and nothing while none asks")
+  func choices() throws {
+    let bench = try PairCodeBench()
+    bench.controller.answer(.letHear(true))
+    #expect(bench.chosen.isEmpty)
+    bench.sharing.asking = PairingRequest(scanned: "Maya’s iPhone", device: .iPhone)
+    bench.controller.answer(.letHear(true))
+    bench.controller.answer(.letUnlock(true))
+    bench.controller.answer(.letHear(false))
+    #expect(bench.chosen == [.letHear(true), .letUnlock(true), .letHear(false)])
+  }
+
   @Test("Settings closing takes the sheet with it, and one asked for meanwhile doesn't come back")
   func windowClosed() async throws {
     let (bench, _) = try await showingCode()
@@ -279,6 +318,22 @@ struct PairCodeControllerTests {
     bench.sheetEnded()
     #expect(bench.controller.session == nil)
     #expect(bench.hidden.numbers.isEmpty)
+  }
+
+  @Test("of two windows' sheets only one is up: each closes the other as it comes up")
+  func takesTurns() async throws {
+    let settings = try PairCodeBench()
+    let introduction = try PairCodeBench()
+    introduction.controller.takesTurns(with: settings.controller)
+    await settings.show()
+    await settings.code()
+    introduction.controller.ask()
+    #expect(settings.controller.session?.isShown == false)
+    #expect(introduction.controller.session?.isShown == true)
+    settings.sheetEnded()
+    settings.controller.ask()
+    #expect(introduction.controller.session?.isShown != true)
+    #expect(settings.controller.session?.isShown == true)
   }
 
   @Test("closed while it looks for the sheet's window, the sheet stops looking, and nothing is left out or drawn")

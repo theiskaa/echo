@@ -19,6 +19,7 @@
       gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
       gestures.landed = { [weak self] in self?.fingerLanded($0) }
       gestures.fingersCut = { [weak self] in self?.cutPad() }
+      gestures.renewed = { [weak self] in self?.guardSwipeBack() }
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.sampled = { [weak self] in self?.padSampled($0, $1) }
@@ -134,9 +135,9 @@
       )
     }
 
-    // The places on the pad as the person has them, on the stage.
+    // The places on the pad as the person has them, on the stage, over a strip of typed text at its foot.
     func padPlaces(_ pad: CGRect) -> PadPlaces {
-      PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
+      PadPlaces(pad: pane?.room?.overStrip(pad) ?? pad, leftHanded: pane?.padPlaces().leftHanded == true)
     }
 
     // A finger on the picture over a pad in an upright roomy room puts Trackpad mode's pointer under it, felt once a
@@ -290,6 +291,8 @@
           followFinger(at)
         case .drop:
           endHold()
+        case .letGo:
+          holdMark.fade()
         }
       }
     }
@@ -519,13 +522,14 @@
     }
 
     // Each finger on the pad shows a soft press and a short trail as it moves, the press in the accent while a hold
-    // drags; off the pad, over the picture or where no pad shows, none.
+    // drags; off the pad, over the picture, on the map's buttons or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
       guard let input = pane?.input, input.padIsLive, let pad else {
         marks.pad.light([:], on: nil, dragging: false)
         return
       }
-      marks.pad.light(fingers.filter { pad.contains($0.value) }, on: pad, dragging: self.fingers.held != nil)
+      let onPad = fingers.filter { pad.contains($0.value) && !mapButtons.reaches($0.value) }
+      marks.pad.light(onPad, on: pad, dragging: self.fingers.held != nil)
     }
 
     // The pad as the room under the picture draws it, on the stage: under the picture at Fit, and where a zoom past
@@ -541,15 +545,20 @@
       if let pane, let zoomed = pane.zoomed, let split = pane.padSplit(at: zoomed) {
         return split.pad
       }
-      let deck = DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+      let deck = DeckRule.frame(
+        in: bounds.size,
+        picture: picture,
+        cover: pane?.room?.cover,
+        halves: pane?.room?.halves
+      )
       guard pane?.input.roomIsTrackpad == true, PicturePad.holds(room: bounds.size, deck: deck) else {
         return deck
       }
       return scroller.frame.intersection(bounds)
     }
 
-    // Whether the picture stands beside the rail, where it is Trackpad mode's pad.
-    private var besideRail: Bool {
+    // Whether the picture stands beside the rail, where it is Trackpad mode's pad and the page's bar is hidden.
+    var besideRail: Bool {
       pane?.room?.rail != nil
     }
 

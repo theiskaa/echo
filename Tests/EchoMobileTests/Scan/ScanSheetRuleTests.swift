@@ -159,4 +159,14 @@ struct ScanSheetRuleTests {
     #expect(!rule.waits)
   }
 
+  @Test("asked for another way than scanning the sheet goes up without the camera, and stays so though it can scan")
+  func otherWays() {
+    var rule = ScanSheetRule()
+    rule.scene(active: true)
+    rule.openOtherWays()
+    #expect(rule.isUp)
+    rule.camera(true)
+    #expect(!rule.showsCamera)
+    #expect(!rule.cameraRuns)
+  }
 }

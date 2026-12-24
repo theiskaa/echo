@@ -19,24 +19,20 @@ struct StagePaneTests {
   // A Mac screen taller than wide, leaving no room for the trackpad under its picture in an upright window.
   private let tall = DisplayInfo.screen(2, width: 900, height: 1440)
 
-  @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
-  func controlNoteOncePerVisit() async {
+  @Test("control beginning shows no note; one shown fades after its hold, and goes at once as control stops")
+  func controlNote() async {
     let pane = quietPane()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-    pane.draw(.studio(.watching))
-    #expect(!pane.lines.noteShown)
     pane.draw(.studio(.controlling))
+    #expect(!pane.lines.noteShown)
+    pane.showNote()
     #expect(pane.lines.noteShown)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.noteHold)
     await eventually { !pane.lines.noteShown }
+    pane.showNote()
     pane.draw(.studio(.watching))
-    pane.draw(.studio(.controlling))
     #expect(!pane.lines.noteShown)
-    pane.end()
-    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-    pane.draw(.studio(.controlling))
-    #expect(pane.lines.noteShown)
   }
 
   @Test("the switch line plays, and is let go once it has played, or at once as the visit ends")
@@ -232,6 +228,22 @@ struct StagePaneTests {
     clock.advance(by: Motion.roomSettle)
     await eventually { told.all.count == 2 }
     #expect(told.all.last == Viewport(display: 2, width: 2176, height: 1360))
+  }
+
+  @Test("as a fold comes across the room with the keys row away, the size the stage ends at is told once it has stayed")
+  func foldAcrossSettles() async {
+    let (pane, told) = paneTelling()
+    let whole = CGSize(width: 653, height: 860)
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: whole))
+    pane.resize(CGSize(width: 1306, height: 816), window: window)
+    pane.room(PictureRoom(whole: whole, fold: 291...331))
+    pane.resize(CGSize(width: 900, height: 566), window: window)
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1306, height: 816)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 900, height: 566))
   }
 
   @Test("a keys row that comes where the picture only centres again, its size as it was, tells nothing")
@@ -522,6 +534,7 @@ struct StagePaneTests {
     let shown = Recorder<Void>()
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
+    pane.showNote()
     pane.showGestureTip { shown.record(()) }
     #expect(pane.lines.noteShown)
     #expect(!pane.lines.gestureTip)
@@ -542,6 +555,7 @@ struct StagePaneTests {
     let shown = Recorder<Void>()
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
+    pane.showNote()
     pane.showGestureTip { shown.record(()) }
     pane.draw(.studio(.watching))
     clock.advance(by: Motion.noteHold + Motion.noteGap)
@@ -550,18 +564,18 @@ struct StagePaneTests {
     #expect(shown.all.isEmpty)
   }
 
-  @Test("at Fit the keys row covers none of the stage, whose foot is the picture's own; at 100% it covers its foot")
-  func rowCoversNothingAtFit() {
+  @Test("the keys row covers none of the picture, at Fit or at 100%")
+  func rowCoversNothing() {
     let pane = quietPane()
     pane.show(display: studio)
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 600), row: 48))
     #expect(pane.covered.top == .zero)
     #expect(pane.covered.bottom == .zero)
     pane.show(scale: .actual)
-    #expect(pane.covered.bottom == 48)
+    #expect(pane.covered.bottom == .zero)
   }
 
-  @Test("at Fit only a keyboard that reaches the picture covers the stage's foot")
+  @Test("only a keyboard that reaches the picture covers its foot, the keys row on it")
   func coveredStage() {
     let pane = quietPane()
     let room = PictureRoom(whole: CGSize(width: 1000, height: 700), row: 48, keyboard: 100)
@@ -572,7 +586,7 @@ struct StagePaneTests {
     #expect(pane.covered.top == .zero)
     #expect(pane.covered.bottom == frame.maxY - pane.lift - (700 - 100 - 48))
     pane.show(scale: .actual)
-    #expect(pane.covered.bottom == 148)
+    #expect(pane.covered.bottom == room.fitting.height - (700 - 100 - 48))
   }
 
   @Test("at Fit a card risen past the room's top margin goes under the bar by as much as it rose past it")

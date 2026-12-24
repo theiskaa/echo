@@ -6,22 +6,22 @@ import Testing
 struct LaunchTests {
   @Test("a launch at login opens nothing")
   func atLogin() {
-    #expect(Launch.opening(atLogin: true, setupDone: true, resumesGuide: false) == .menuBarOnly)
+    #expect(Launch.opening(atLogin: true, resumesGuide: false, reopened: false) == .menuBarOnly)
   }
 
-  @Test("a first launch opens Setup alone")
-  func firstLaunch() {
-    #expect(Launch.opening(atLogin: false, setupDone: false, resumesGuide: false) == .setup)
-  }
-
-  @Test("a launch by the person opens the window")
+  @Test("a launch by the person opens the window with the splash")
   func byThePerson() {
-    #expect(Launch.opening(atLogin: false, setupDone: true, resumesGuide: false) == .window)
+    #expect(Launch.opening(atLogin: false, resumesGuide: false, reopened: false) == .window(splash: true))
   }
 
-  @Test("a reopened copy goes back to the window the guide came from")
+  @Test("a copy Echo opened in its own place opens the window with no splash")
   func reopened() {
-    #expect(Launch.opening(atLogin: false, setupDone: false, resumesGuide: true) == .guide)
-    #expect(Launch.opening(atLogin: false, setupDone: true, resumesGuide: true) == .guide)
+    #expect(Launch.opening(atLogin: false, resumesGuide: false, reopened: true) == .window(splash: false))
+  }
+
+  @Test("a copy that picks a guide up goes back to the window the guide came from")
+  func resumesGuide() {
+    #expect(Launch.opening(atLogin: false, resumesGuide: true, reopened: false) == .guide)
+    #expect(Launch.opening(atLogin: false, resumesGuide: true, reopened: true) == .guide)
   }
 }

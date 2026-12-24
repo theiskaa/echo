@@ -18,9 +18,8 @@ public enum PairCodeLayout {
   /// How much smaller the tile draws on the sheet than it is laid out.
   static let shownScale = shown / tile
   static let shownRadius = tileRadius * shownScale
-  /// The iPhone and iPad above the code, and the iPhone above the question.
+  /// The iPhone and iPad above the code.
   static let deviceGlyph: CGFloat = 34
-  static let askingGlyph: CGFloat = 64
   /// The width the ways to pair without a camera wrap to.
   static let helpWidth: CGFloat = 240
 

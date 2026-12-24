@@ -178,6 +178,14 @@
       guard room != saidKeyboard else {
         return
       }
+      // A page that slides away takes the keyboard on it along, so what stands on the keyboard stays till the slide has
+      // ended. The room is worked out again then: the keyboard is up again where the slide turned back.
+      if room == .zero, let slide = window?.rootViewController?.leavingSlide {
+        slide.animate(alongsideTransition: nil) { [weak self] _ in
+          self?.setNeedsLayout()
+        }
+        return
+      }
       saidKeyboard = room
       keyboard(room, duration, animation)
     }

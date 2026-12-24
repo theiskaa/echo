@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// A ``FormRow`` that is the system's slider between a tortoise and a hare, as iOS's own Tracking Speed is, after the
-/// row's tile where it has a symbol, which moves a step at a time. VoiceOver reads its step in words.
+/// A ``FormRow`` whose control is the system's slider between a tortoise and a hare, as iOS's own Tracking Speed is,
+/// after the row's title, and takes the room the title leaves. It moves a step at a time. VoiceOver reads the title
+/// and the step, in words, for the slider.
 struct SliderRow: View {
   let row: SliderRowState
   let set: (Int) -> Void
 
   var body: some View {
-    FormRow(symbol: row.symbol) {
+    FormRow(title: row.title) {
       HStack(spacing: FormLook.rowGap) {
         end("tortoise")
         Slider(value: step, in: .zero...Double(max(row.steps - 1, 1)), step: 1) {
@@ -32,7 +33,7 @@ struct SliderRow: View {
 }
 
 #if DEBUG
-  #Preview("Tracking Speed, light and dark") {
+  #Preview("Speed, light and dark") {
     LightAndDark(alignment: .top) {
       FormGroup(look: .sheet) {
         SliderRow(row: PreviewStates.mobileSettings.touch.trackingSpeed) { _ in }

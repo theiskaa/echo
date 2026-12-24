@@ -1,5 +1,5 @@
-/// Picture: how the other Mac's screen shows here. Each front end gives the rows it has: the Mac its stats switch, and
-/// a device that saves while it shows a Mac its Save Energy.
+/// Picture, in the Mac's Settings: how the other Mac's screen shows here, with the rows it has, its stats switch and
+/// Save Energy.
 public struct PicturePageState: Equatable, Sendable {
   /// "While you watch", over the stats switch; nil where the page has none.
   public var title: String?

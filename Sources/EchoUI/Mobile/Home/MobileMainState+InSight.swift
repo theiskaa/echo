@@ -11,12 +11,54 @@ extension MobileMainState {
   }
 
   /// Whether the home's list is in sight: the one in front in a window one column wide, and shown beside the page, or
-  /// over a visit's picture, with room for both.
+  /// over a visit's picture, with room for both. Never under the introduction, nor until the Macs this device knows are
+  /// read, as the introduction may come over it then.
   ///
   /// - Parameter oneColumn: Whether the window is one column wide.
   /// - Returns: Whether the list is in sight.
   func listInSight(oneColumn: Bool) -> Bool {
-    oneColumn ? front == .list : columns == .both
+    guard introduction == nil, stage != .ground else {
+      return false
+    }
+    return oneColumn ? front == .list : columns == .both
+  }
+
+  /// Whether the page has the home to go back to: every page but the one that says why Echo can't start, which no visit
+  /// put there and behind which the home has nothing to say. None has while the introduction is over it: UIKit's own ⌘[
+  /// goes back wherever a page has a back button, though nobody sees it, and would leave a Mac that is pairing.
+  var hasHomeBehind: Bool {
+    guard introduction == nil else {
+      return false
+    }
+    if case .message = stage {
+      return bar != nil
+    }
+    return true
+  }
+
+  /// Whether the page beside the list welcomes the first Mac: with no Mac known, in a window with room for both that
+  /// isn't as low as a phone held sideways, whose page is too low and narrow for it.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Returns: Whether the page does, rather than the list.
+  func pageWelcomes(oneColumn: Bool, lowRoom: Bool) -> Bool {
+    stage == .welcome && !oneColumn && !lowRoom
+  }
+
+  /// The home as the list draws it: whole one column wide, and as it stands beside the page
+  /// (``HomeState/beside(_:adding:)``) with room for both, but for the welcome where the page doesn't have it.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Returns: The home.
+  func listHome(oneColumn: Bool, lowRoom: Bool) -> HomeState {
+    if oneColumn || (stage == .welcome && !pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom)) {
+      return home
+    }
+    return home.beside(stage, adding: selected == .add)
   }
 
   /// The row the list draws as chosen: the one whose page shows beside it while the window has room for both. One

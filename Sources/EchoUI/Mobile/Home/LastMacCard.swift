@@ -1,19 +1,25 @@
 import SwiftUI
 
 /// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
-/// faded while it is away, its name and where it stands, a button at its top trailing corner that opens the Mac's
-/// menu, and one large button, Watch, that opens it. Where the Mac didn't answer, or isn't sharing, the card says what
-/// to check on it, a line each, and the button is Try Again; the one gives way to the other in place, the card's top
-/// staying where it is. The button is as wide as the card in a narrow card and as
-/// wide as its words in a wide one. Where text is at an accessibility size the words stand under the tile.
+/// faded while it is away, its name and where it stands, a quiet button at its top trailing corner that opens the Mac's
+/// menu, and one large button, Watch, that opens it, the home's one blue button, grey beside a visit
+/// that has something to answer. Where the Mac didn't answer, or isn't
+/// sharing, the card says what to check on it, a line each, and the button is Try Again; the one gives way to the other
+/// in place, the card's top staying where it is. Beside the page of the visit being opened it has neither
+/// button and only says where the visit stands. The button is as wide as the card in a narrow card and as wide as its
+/// words in a wide one. Where text is at an accessibility size the words stand under the tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
+  /// What it is drawn on.
+  var ground = Colors.listCard
   /// The Mac's menu: Rename…, Details and Forget.
   @ViewBuilder let menu: () -> Actions
   let send: (MainEvent) -> Void
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
+  // The column of the symbols of what to check, which grows as they do.
+  @ScaledMetric(relativeTo: .subheadline) private var checkSymbol = HomeLayout.checkSymbol
   // The card's width, which says whether the button fills it.
   @State private var width: CGFloat = 0
 
@@ -22,31 +28,24 @@ struct LastMacCard<Actions: View>: View {
       HStack(alignment: .top, spacing: HomeLayout.gap) {
         top
         Spacer(minLength: 0)
-        Menu(content: menu) {
-          Image(systemName: "ellipsis")
-            .font(Typography.headline)
-            .foregroundStyle(.primary)
-            .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
-            .background(Colors.fill, in: .circle)
-            .contentShape(.circle)
+        if !card.isQuiet {
+          more
+            .transition(.opacity)
         }
-        .accessibilityLabel(card.more)
       }
       if let trouble = card.trouble {
-        checks(trouble)
+        words(trouble)
           .transition(.opacity)
       }
-      Button {
-        send(card.action.event(for: card.id))
-      } label: {
-        buttonLabel
+      if !card.isQuiet {
+        button
+          .transition(.opacity)
       }
-      .buttonStyle(.capsule(.primary, .page, fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize))
     }
     .padding(.horizontal, HomeLayout.cardInset)
     .padding(.vertical, HomeLayout.cardPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Colors.listCard, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
+    .background(ground, in: RoundedRectangle(cornerRadius: HomeLayout.cardCorner))
     // Watch giving way to Try Again and what to check, and back, in place: the card's top stays, and it grows or
     // shrinks at its foot.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
@@ -57,8 +56,42 @@ struct LastMacCard<Actions: View>: View {
     }
   }
 
-  // Watch or Try Again with its symbol; where text is at an accessibility size and the card is too narrow for both, as
-  // in the sidebar, the words alone on one line, smaller as they must be, never broken inside a word.
+  // The button at the card's top corner that opens the Mac's menu.
+  private var more: some View {
+    Menu(content: menu) {
+      Image(systemName: "ellipsis")
+        .font(Typography.headline)
+        // The colour itself, as a menu's label draws the primary style in its tint.
+        .foregroundStyle(Color.primary)
+        .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
+        .background(Colors.fill, in: .circle)
+        // As large as its circle holds, so it takes no room from the Mac's name.
+        .dynamicTypeSize(...HomeLayout.lockupLargest)
+        .contentShape(.circle)
+    }
+    .accessibilityLabel(card.more)
+  }
+
+  // Watch or Try Again.
+  private var button: some View {
+    Button {
+      send(card.action.event(for: card.id))
+    } label: {
+      buttonLabel
+    }
+    .buttonStyle(
+      .capsule(
+        card.isPrimary ? .primary : .secondary,
+        .page,
+        fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize
+      )
+    )
+    // The card moves it as one: its new words would come in where it ends up, outside it until it is there.
+    .geometryGroup()
+  }
+
+  // The button's words with their symbol; where text is at an accessibility size and the card is too narrow for both,
+  // as in the sidebar, the words alone on one line, smaller as they must be, never broken inside a word.
   @ViewBuilder private var buttonLabel: some View {
     let label = Label(card.button, systemImage: card.buttonSymbol)
     if textSize.isAccessibilitySize {
@@ -90,7 +123,7 @@ struct LastMacCard<Actions: View>: View {
           .lineLimit(2)
         HomeLine(line: card.summary.line, status: card.summary.status, dot: card.summary.dot?.color)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .contentTransition(.opacity)
       }
       .multilineTextAlignment(.leading)
@@ -99,27 +132,50 @@ struct LastMacCard<Actions: View>: View {
     .accessibilityLabel(card.summary.spoken)
   }
 
-  // Why the Mac may not have answered, then what to check on it, a line each, with a thin line between them.
-  private func checks(_ trouble: HomeTroubleState) -> some View {
-    VStack(alignment: .leading, spacing: Spacing.s) {
-      Text(trouble.intro)
+  // What to check on the Mac, or the one thing to do there.
+  @ViewBuilder private func words(_ trouble: HomeTroubleState) -> some View {
+    switch trouble {
+    case .check(let heading, let checks):
+      self.checks(checks, under: heading)
+    case .tell(let words):
+      Text(words)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(trouble.checks) { check in
-          Label(check.text, systemImage: check.symbol)
-            .font(Typography.small)
-            .padding(.vertical, Spacing.s)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) {
-              if check.id != trouble.checks.first?.id {
-                Divider()
+    }
+  }
+
+  // What to check, a line each: the symbols in one column, however wide each is, the words on one edge, and the thin
+  // lines between them from that edge to the card's side, as in the list under it.
+  private func checks(_ checks: [HomeCheckState], under heading: String) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.s) {
+      Text(heading)
+        .font(Typography.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      VStack(alignment: .leading, spacing: .zero) {
+        ForEach(checks) { check in
+          HStack(spacing: HomeLayout.gap) {
+            Image(systemName: check.symbol)
+              .foregroundStyle(Colors.secondaryLabel)
+              .frame(width: checkSymbol)
+              .accessibilityHidden(true)
+            Text(check.text)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.vertical, Spacing.s)
+              .frame(maxWidth: .infinity, minHeight: HomeLayout.checkRow, alignment: .leading)
+              .overlay(alignment: .top) {
+                if check.id != checks.first?.id {
+                  Divider()
+                    .padding(.trailing, -HomeLayout.cardInset)
+                }
               }
-            }
+          }
+          .font(Typography.small)
         }
       }
     }
+    .padding(.leading, Spacing.xs)
   }
 
   private var layout: AnyLayout {

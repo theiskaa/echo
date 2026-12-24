@@ -20,6 +20,13 @@ struct PaletteRecentsTests {
     #expect(PaletteRecents.noting(.showDisplay(4), in: recents) == recents)
   }
 
+  @Test("Look Again is never kept, so no row moves as a look ends and Return runs the one that was lit")
+  func lookAgainNeverKept() {
+    let recents: [PaletteAction] = [.settings]
+    #expect(PaletteRecents.noting(.lookAgain, in: recents) == recents)
+    #expect(PaletteRecents.read(["lookAgain", "settings"]) == recents)
+  }
+
   @Test("the list reads back as it was kept, words it doesn't know left out")
   func keptAndRead() {
     let recents: [PaletteAction] = [.toggleControl, .sendFiles, .customizeKeys]

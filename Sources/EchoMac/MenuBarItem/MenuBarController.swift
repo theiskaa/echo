@@ -8,6 +8,8 @@ final class MenuBarController: NSObject {
   private static let breathing = "breathe"
 
   private let echo: EchoController
+  private let permissions: PermissionWatch
+  private let macOS: OperatingSystemVersion
   private let router: PanelRouter
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let hosting: CardHostingView<PanelView>
@@ -28,11 +30,16 @@ final class MenuBarController: NSObject {
   ///
   /// - Parameters:
   ///   - echo: The app's state.
+  ///   - permissions: Whether each permission is on, watched while the panel is open.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   ///   - router: What the panel's buttons do.
-  init(echo: EchoController, router: PanelRouter) {
+  init(echo: EchoController, permissions: PermissionWatch, macOS: OperatingSystemVersion, router: PanelRouter) {
     self.echo = echo
+    self.permissions = permissions
+    self.macOS = macOS
     self.router = router
-    hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0) { _ in })
+    let first = echo.panel(permissions: permissions.states, macOS: macOS)
+    hosting = CardHostingView(rootView: PanelView(state: first, opening: 0) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
     super.init()
@@ -83,8 +90,9 @@ final class MenuBarController: NSObject {
     }
     openings += 1
     isOpen = true
-    contents = follow { [echo] in
-      echo.panel
+    permissions.begin()
+    contents = follow { [echo, permissions, macOS] in
+      echo.panel(permissions: permissions.states, macOS: macOS)
     } apply: { [weak self] in
       self?.draw($0)
     }
@@ -185,14 +193,15 @@ final class MenuBarController: NSObject {
     panel.orderFrontRegardless()
   }
 
-  // Fades out; an opening during the fade keeps the panel.
-  private func close() {
+  /// Closes the panel if it is open, fading it out; an opening during the fade keeps it.
+  func close() {
     guard isOpen else {
       return
     }
     isOpen = false
     contents?.stop()
     contents = nil
+    permissions.end()
     clicks.forEach(NSEvent.removeMonitor)
     clicks = []
     if let resigning {
@@ -224,6 +233,10 @@ final class MenuBarController: NSObject {
 
   private func handle(_ event: PanelEvent) {
     if PanelRouter.closesPanel(event) {
+      if case .allow = event {
+        // System Settings comes for it, so Echo hands the keyboard back to no other app over it.
+        previous = nil
+      }
       close()
     }
     router.handle(event)

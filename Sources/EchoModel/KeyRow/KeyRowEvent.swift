@@ -10,10 +10,12 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
   /// there goes down at once if another input comes, as a hold.
   case landed(KeyRowKey)
+  /// A finger landed on the row while its keys are dimmed, and pressed none of them.
+  case touchedDimmed
   /// The finger lifted: the key comes up, and a modifier's tap moves its latch on.
   case lift(KeyRowKey)
-  /// The touch on a key ended with no lift, as when the system took it or the key went away: the key comes up, and a
-  /// modifier's touch counts as no tap.
+  /// The touch on a key ended with no lift, as when the finger slid off it, the system took it or the key went away:
+  /// the key comes up, and a modifier's touch counts as no tap.
   case cancel(KeyRowKey)
   /// The finger on the arrows' joystick is this far from where it landed.
   case slide(CGSize)
@@ -30,24 +32,21 @@ public enum KeyRowEvent: Equatable, Sendable {
   case showCommands
   /// The panel's Close, or VoiceOver's escape on it.
   case closeCommands
-  /// The list of every key closed, by Done or a touch outside it.
+  /// The list of every key closed, by Close or a touch outside it.
   case closeAllKeys
   /// A key held in the list of every key was added to the favorites, or taken off them.
   case favorite(KeyRowKey, Bool)
   /// The middle came to rest with this key first in view; nil at its start.
   case middleStart(KeyRowKey?)
-  /// The row laid out anew at a width: every key fitting, or a middle that scrolls.
-  case laidOut(KeyRowMode, width: CGFloat)
+  /// The row laid out anew: every key fitting, or a middle that scrolls.
+  case laidOut(KeyRowMode)
   /// The middle showed once that it scrolls, the first time it did: it slid toward its keys waiting and back, or,
   /// with Reduce Motion, it didn't slide, for a tip to say so instead.
   case nudged(slid: Bool)
+  /// The tip's ✕.
+  case closeTip
   /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.
   case openSystemSettings
   /// The button of the tip when Paste sent nothing: a plain ⌘V pastes what the Mac's own clipboard holds.
   case pasteMacCopy
-  /// A key of the row was tapped, or chosen with VoiceOver, as the person watches: nothing goes, and the tip says how
-  /// its keys go.
-  case watchingPress(KeyRowKey)
-  /// The watching tip's Take Control.
-  case takeControl
 }

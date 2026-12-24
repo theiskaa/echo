@@ -1,7 +1,7 @@
 import EchoWire
 
 /// A Mac as the list of Macs shows it.
-public struct ListedMac: Equatable, Sendable {
+public struct ListedMac: Equatable, Sendable, Identifiable {
   /// What tells its row apart: the address it is opened at, or, for a paired Mac that isn't there, an identity of its
   /// own, so no row is ever another Mac's.
   public var id: String

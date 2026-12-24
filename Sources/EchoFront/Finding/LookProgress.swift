@@ -9,8 +9,9 @@ struct LookProgress {
 
   /// The addresses asked, each as it was asked.
   private(set) var asked: Set<String> = []
+  /// Whether this look's browse of this network came.
+  private(set) var networkHeard = false
   private var tailnetHeard = false
-  private var networkHeard = false
   private var othersLimit = othersBeforeNetwork
   private var othersAsked = 0
 

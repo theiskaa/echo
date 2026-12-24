@@ -17,20 +17,35 @@ nonisolated struct MobileMenuState: Equatable {
   var toggles = false
   /// Whether Settings applies: not while the person records a shortcut.
   var settingsOn = false
+  /// Whether Actions applies: as Settings, but not while a sheet or a card is over the window, as Actions would come up
+  /// behind it, unseen, nor while it is open.
+  var opensPalette = false
+  /// Whether Customize Keys applies: as Settings, but not while the person makes a shortcut of their own, which going
+  /// there would drop.
+  var customizesKeys = false
+  /// Whether Add a Mac applies: not while its sheet is up already, a picker is, the introduction is over the window, or
+  /// the person records a shortcut or makes one of their own.
+  var addsMac = false
+  /// What Open does: opens the Mac whose page is in front, or opens it again where its visit ended; nil, for greyed,
+  /// with no such page, one whose Mac can't be opened, something over it, or a Mac open.
+  var open: MainEvent?
+  /// Whether Look Again applies: while what a look finds is in sight, with none under way and no page of the
+  /// introduction in front.
+  var looksAgain = false
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
-  /// Whether Fit and Actual Size apply: as the stats item.
+  /// Whether Fit, Actual Size and the zoom's items apply: as the stats item, with nothing over the window.
   var scaleOn = false
   /// Whether the zoom is neither Fit nor 100%, so neither shows checked.
   var between = false
-  /// Whether Echo's own items with keys, Settings, the stats item, Fit and Actual Size, show their keys: not while the
-  /// person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being recorded.
-  /// They stay a click away.
+  /// Whether Echo's own items with keys, as Settings, Add a Mac, the stats item, Fit and Actual Size, show their keys:
+  /// not while the person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being
+  /// recorded. They stay a click away.
   var showsKeys = false
   /// "Show Keys", or "Hide Keys" while the person's choice shows the keys row.
   var keysTitle = MobileMenuWords.showKeys
-  /// Whether Show Keys or Hide Keys applies: while a visit is under way. It has no key of its own, so it stays on
-  /// while the keys go to the Mac.
+  /// Whether Show Keys or Hide Keys applies: while a visit is under way, but on no page of the introduction, where no
+  /// keys row can show. It has no key of its own, so it stays on while the keys go to the Mac.
   var keysOn = false
   /// "Show Keyboard", or "Hide Keyboard" while Echo's keyboard is up, while a visit is under way and nothing else on
   /// the stage brings the keyboard up or puts it away; nil otherwise.
@@ -38,4 +53,6 @@ nonisolated struct MobileMenuState: Equatable {
   /// Use Trackpad while fingers point by touch, or Use Touch while they move a pointer, for the visit's Mac, while the
   /// person controls it; nil otherwise.
   var pointing: PointingItemState?
+  /// Whether the introduction is over the window, so Gestures, which would open under it, doesn't apply.
+  var introducing = false
 }

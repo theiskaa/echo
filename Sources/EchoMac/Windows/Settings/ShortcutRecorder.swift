@@ -75,7 +75,7 @@ final class ShortcutRecorder {
       modifiers: Modifiers(event.modifierFlags),
       kept: macOSKeeps.union(ControlShortcut.macOSFallback),
       ownKeys: MenuKeys.macChords,
-      ownChords: PaletteShortcut.chords
+      ownChords: MenuKeys.byPlace
     )
     if let shortcut = recording.typed(outcome) {
       stop()

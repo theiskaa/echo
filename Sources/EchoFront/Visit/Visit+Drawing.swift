@@ -11,7 +11,7 @@ extension Visit {
 
   // What the visit shows now, its files drawn in. What its links carried is read only where the stats card shows it.
   var current: ViewerChromeState {
-    let facts = state.chromeFacts(front.facts(), canDownload: front.download != nil) { [weak self] in
+    let facts = state.chromeFacts(front.facts()) { [weak self] in
       self?.carried ?? .zero
     }
     return ViewerPresenter.files(

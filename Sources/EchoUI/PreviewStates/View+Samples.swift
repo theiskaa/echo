@@ -2,7 +2,7 @@
   import SwiftUI
 
   extension View {
-    func sampleColumn(on ground: Color = Colors.settingsPane) -> some View {
+    func sampleColumn(on ground: Color = Colors.card) -> some View {
       padding(SettingsLayout.columnInset)
         .frame(width: SettingsLayout.column)
         .background(ground)

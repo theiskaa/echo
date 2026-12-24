@@ -4,17 +4,26 @@ import SwiftUI
 public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
-  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too.
-  /// The standard row takes eleven cells, its middle holding room for the eight shortcut keys with More at its end,
-  /// then the arrows and the Keyboard key, so it fits whole from 410 pt across and its middle scrolls on an upright
-  /// iPhone narrower than that. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
-  /// own, round its ``highlight``.
+  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
+  /// but on a middle's page with room to spare (``spreadMost``). The standard row takes Actions' circle and eleven
+  /// cells, its middle holding room for the eight shortcut keys with More at its end, then the arrows and the Keyboard
+  /// key with ``toolExtra`` each, 472 pt across; where the room is less the cells narrow to ``cellLeast``, so it fits
+  /// whole from 431 pt. Cells touch, so the whole cell takes the finger; the room between
+  /// keys is the cell's own, round its ``highlight``.
   static let cell: CGFloat = 36
+  /// The least a key's cell narrows across, at the default text size, for one key more to show whole: 3 pt between the
+  /// circles, and wider than the 31.5 pt of a key on the system's own keyboard. Six keys, More and the two tools fit so
+  /// beside Actions from 365 pt across, under the 374 pt a 390 pt iPhone gives the row.
+  static let cellLeast: CGFloat = 33
+  /// How many times its width a key's cell spreads at most, where the middle's page has fewer keys than it has
+  /// room for: 54 pt apart, so a few keys still read as one group.
+  static let spreadMost: CGFloat = 1.5
   /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
   /// row's most pressed, so their card stands a little apart from the keys beside it.
   static let toolExtra: CGFloat = 4
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
-  /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's.
+  /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's, and 3 at
+  /// ``cellLeast``.
   static let highlight: CGFloat = 30
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
   /// holds More, Esc and the modifiers.
@@ -33,7 +42,7 @@ public enum KeyRowLayout {
   /// How far a tile's fill on the panel of the Mac's commands stands in from its cell all round, so the panel's glass
   /// shows round it; the cell the finger touches keeps its whole size.
   static let fillInset: CGFloat = 4
-  /// A tile's corner on the panel of the Mac's commands.
+  /// A tile's corner: on the panel of the Mac's commands, and a key's in Customize Keys and in a shortcut's form.
   static let tileCorner: CGFloat = 12
   /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
   static let lockBar = CGSize(width: 12, height: 2)
@@ -111,39 +120,64 @@ public enum KeyRowLayout {
   static let glassReach: CGFloat = 4
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
   static let fade: CGFloat = 28
-  /// The least of a key a scrolling card shows cut at its edge, of a key's width: most of its symbol, fading to the
-  /// edge, so it reads as a key waiting there, never as a sliver, nor so much it reads as whole.
-  static let cutLeast: CGFloat = 0.6
-  /// The most of a key a scrolling card shows cut at its edge, of a key's width.
-  static let cutMost: CGFloat = 0.75
   /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.
   public static let hold = Duration.milliseconds(400)
+  /// How long after the person takes control a tap may be the second of a quick two on Take Control: the keys that come
+  /// in the button's place take no touch then, and where the trackpad may have that place, a tap on it clicks nothing.
+  /// As long as the strip of typed text gives a line that came back. A starting value, not measured.
+  public static let settle = Duration.milliseconds(500)
+  /// How far past its edges a key that takes its press back keeps a finger: as far as the system's own buttons do,
+  /// which the keys in a middle that scrolls are, measured on iOS 26.5 and 27.0.
+  static let slack: CGFloat = 70
   /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
   /// finger can be found.
   public static var rowSpace: NamedCoordinateSpace {
     .named("KeyRowLayout.rowSpace")
   }
-  /// The most cells across a line of the panel of the Mac's commands: on a phone four, and on a wide row two lines of
-  /// six, so the panel stays a panel over the pad, never a strip.
-  static let panelColumnsMost = 6
+  /// The most cells across a line of the panel of the Mac's commands, on a phone and on a wide row alike: the eight
+  /// that edit fill two lines, and the panel stays a panel over the pad, never a strip.
+  static let panelColumnsMost = 4
   /// A line of the panel of the Mac's commands, down, of a key's height: a symbol over a name over its keys.
   static let panelLine: CGFloat = 1.6
+  /// The room a rule between two groups on the panel takes, the rule in its middle.
+  static let panelRule: CGFloat = 14
+  /// How far a rule, and the line at the panel's foot, stand in from the panel's sides, as its title does.
+  static let panelInset: CGFloat = 14
+  /// How strong a command's keys stand on the panel, in its name's own ink: about 5.5 to 1 on the panel, where the
+  /// system's second ink came to 3 to 1 on its glass.
+  static let panelKeys = 0.62
+  /// The least cells across a panel with a line of its own at its foot, which holds a name and its keys side by side,
+  /// or as many as fit where that is fewer.
+  static let panelLastCells = 3
   /// Around the panel's title and its Close, inside the panel.
-  static let panelTitlePadding = EdgeInsets(top: 8, leading: 12, bottom: 2, trailing: 4)
-  /// The list of every key across, as a popover from All Keys where the room is wide, at the standard text size.
-  static let allKeysWidth: CGFloat = 360
-  /// The list of every key down, as a popover, before it scrolls, at the standard text size.
-  static let allKeysHeight: CGFloat = 560
-  /// A key's face beside its name in Customize Keys.
-  static let mark: CGFloat = 36
-  /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.
-  static let tipWidth: CGFloat = 420
-  /// The paste tip's corners.
-  static let tipCorner: CGFloat = 16
-  /// Above and below the paste tip's words.
-  static let tipPadding: CGFloat = 8
+  static let panelTitlePadding = EdgeInsets(top: 0, leading: 14, bottom: 2, trailing: 0)
+  /// A key's tile in Customize Keys: a key's own size.
+  static let editorTile = key
+  /// Between two keys' tiles in Customize Keys, side by side or on two lines.
+  static let editorGap = Spacing.s
+  /// How far a key's place in a part reaches past its tile in Customize Keys, all round: half the gap, so the places
+  /// of two keys side by side meet and a key let go between them lands on one.
+  static let editorReach = editorGap / 2
+  /// How far off the screen's pixels a key stands in Customize Keys, far too little to see. iOS 27 begins to fade the
+  /// shadow of a key let go half way to its place, which it rounds to whole pixels: let go right where it was lifted
+  /// from, with no way to go, a key kept its shadow to the end and lost it in one frame.
+  static let editorNudge: CGFloat = 0.001
+  /// The ring round a tile or an empty place in Customize Keys while a dragged key is over it.
+  static let editorRing: CGFloat = 2
+  /// How tall a key stands in a shortcut's form, at the standard text size: a finger's room, as the modifiers are
+  /// tapped on and off.
+  static let shortcutTile: CGFloat = 52
+  /// The dashes of an empty place's outline in Customize Keys, and the gaps between them.
+  static let editorDash: [CGFloat] = [4, 3]
+  /// How wide a part's name stands before its keys in Customize Keys, at the standard text size: "Favorites" whole,
+  /// and four keys beside it on an iPhone.
+  static let editorLabel: CGFloat = 84
+  /// The least a key to add takes across in Customize Keys, its name under its tile: four across on an iPhone.
+  static let editorAddCell: CGFloat = 68
+  /// The corners of the card of notes and sends over the typing row.
+  static let stripCorner: CGFloat = 16
   /// Inside the card of notes and sends that may not have reached the Mac over the typing row, round its words and
   /// buttons.
   static let stripPadding = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6)

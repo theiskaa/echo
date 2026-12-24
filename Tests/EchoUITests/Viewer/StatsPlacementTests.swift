@@ -11,10 +11,11 @@ struct StatsPlacementTests {
     #expect(StatsPlacement.stand(ideal: 218, in: fits) == (ViewerLayout.statsTop, 218))
   }
 
-  @Test("the card stands clear under the speaker, and on iOS under the zoom map pushed below it too")
-  func clearOfTheSpeaker() {
-    #expect(ViewerLayout.statsTop >= ViewerLayout.soundFoot)
-    #expect(ViewerLayout.statsTop >= ViewerLayout.soundFoot + Platform.pick(mac: .zero, mobile: ZoomHintLook.foot))
+  @Test("the card stands clear under the speaker on a Mac, and on iOS under the zoom map and a files card of two lines")
+  func clearOfWhatStandsAbove() {
+    let card = CornerCardLayout.inset + CornerCardLayout.stacked + CornerCardLayout.noteGap
+    #expect(ViewerLayout.statsTop >= Platform.pick(mac: ViewerLayout.soundFoot, mobile: ZoomHintLook.foot))
+    #expect(ViewerLayout.statsTop >= Platform.pick(mac: .zero, mobile: card))
   }
 
   @Test("in a short picture the card keeps its top and closes up its rows, never jumping")

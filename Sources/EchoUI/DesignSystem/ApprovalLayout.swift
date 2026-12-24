@@ -10,11 +10,11 @@ public enum ApprovalLayout {
   public static let bannerWidth: CGFloat = 356
   /// The banner's gap from the top and right of the screen.
   public static let bannerInset: CGFloat = 12
-  static let icon: CGFloat = 56
+  /// The device asking, above the question.
+  static let glyph: CGFloat = 48
   static let bannerIcon: CGFloat = 36
   static let iconGap: CGFloat = 10
   static let messageGap: CGFloat = 6
-  static let codeGap: CGFloat = 14
   /// Around the banner's row for what this Mac can't give.
   static let fixPadding = EdgeInsets(top: Spacing.s, leading: iconGap, bottom: Spacing.s, trailing: iconGap)
 }

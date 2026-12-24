@@ -11,8 +11,8 @@ final class CardWindow: NSPanel {
   enum Keyboard {
     /// As it opens, as the menu bar panel's arrows need.
     case always
-    /// Only once the person clicks it, and until it gives the keyboard up or goes: the prompt, so a Return typed
-    /// elsewhere can never allow a Mac, however AppKit hands the keyboard on.
+    /// Only once the person clicks it, and until it gives the keyboard up or goes: the prompt, so a key typed
+    /// elsewhere can never answer it, however AppKit hands the keyboard on.
     case afterClick
     /// Never: the banner, with only Stop.
     case never

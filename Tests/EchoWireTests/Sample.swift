@@ -98,6 +98,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-nothing-copied") { ControlMessage.nothingCopied(NothingCopied(heard: 3)) },
     Sample("control-may-unlock") { ControlMessage.mayUnlock(MayUnlock(allowed: true)) },
     Sample("control-lid") { ControlMessage.lid(Lid(closed: true)) },
+    Sample("control-types-late") { ControlMessage.typesLate(TypesLate()) },
     Sample("control-sound-wanted") {
       ControlMessage.soundWanted(try #require(SoundWanted(request: 3, profile: .tailnet)))
     },

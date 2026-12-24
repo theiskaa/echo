@@ -16,9 +16,12 @@ enum MainPresenter {
     let onStage = facts.visit?.onStage == true
     let editor = session.editing.flatMap { MacEditorPresenter.state($0, in: facts.macs, here: .mac) }
     let card = card(facts, session: session, editor: editor)
-    let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: card.stage)
+    let rows = apart(card.rows, facts)
+    let introduction = introduction(facts)
+    let stage = introduction == nil ? card.stage : .reading
+    let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: stage)
     let chromeShare = session.fullScreen.chromeShare(window: session.size)
-    var header = card.header
+    var header = introduction == nil ? card.header : noHeader
     if layout.headerRidesInBar {
       // Control bounces for nobody in the bar that is away; the control hint plays instead.
       header.pulse = 0
@@ -28,18 +31,24 @@ enum MainPresenter {
         mode: session.sidebar.mode(onStage: onStage),
         overlay: session.sidebar.overlayShown(onStage: onStage),
         topBand: layout.headerRidesInBar ? session.fullScreen.barHeight : WindowChrome.titleBand,
-        thisMac: thisMac(facts.panel, name: facts.name, icon: facts.icon, permissions: facts.permissions),
+        thisMac: thisMac(facts),
         macsHeading: facts.panel.section,
-        macs: card.rows,
+        macs: rows.own,
+        nearbyHeading: MainWords.nearbyNotPaired,
+        nearby: rows.nearby,
         selected: card.selected,
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,
-        pair: MainWords.pair,
+        pair: MacWords.pair,
+        pairMac: MainWords.pairMac,
+        finishing: facts.offersFinishing
+          ? IntroductionLine(title: MacIntroductionWords.finish, detail: MacIntroductionWords.notShared) : nil,
         settings: MainWords.settings,
         editor: editor,
         rename: NamingWords.rename,
         editLook: MacEditorWords.editLook,
         forgets: forgets(facts),
+        returnOpens: card.stage.press.flatMap(opened(by:)),
         toggle: SidebarToggleState(
           show: MainWords.showSidebar,
           hide: MainWords.hideSidebar,
@@ -47,7 +56,7 @@ enum MainPresenter {
         )
       ),
       header: header,
-      stage: card.stage,
+      stage: stage,
       isOnStage: onStage,
       layout: layout,
       isResizing: session.isResizing,
@@ -61,12 +70,22 @@ enum MainPresenter {
         chromeShare: chromeShare
       ),
       prompt: prompt(session.switching, visit: facts.visit, macs: facts.macs, looks: facts.looks),
-      hint: onStage ? facts.visit?.controlHint(plays: session.hintPlays) : nil
+      hint: onStage ? facts.visit?.controlHint(plays: session.hintPlays) : nil,
+      introduction: introduction
     )
   }
 
+  // The introduction's page, over a card with nothing in it, so no key answers for what is under the page. It goes in
+  // the same draw a visit that ends it shows its Mac, before the progress kept says so.
+  private static func introduction(_ facts: MainFacts) -> MacIntroductionState? {
+    guard facts.visit?.endsIntroduction != true else {
+      return nil
+    }
+    return facts.introduction.map { MacIntroductionPresenter.state($0, in: facts) }
+  }
+
   // The row chosen, the Macs' rows as the visit marks its own, and the card's header and stage: the visit's while
-  // its Mac is chosen and it shows, else the page of the row chosen.
+  // its Mac is chosen and it shows, else the page of the row chosen, with no header.
   private static func card(
     _ facts: MainFacts,
     session: MainSession,
@@ -74,20 +93,41 @@ enum MainPresenter {
   ) -> (selected: SidebarItem?, rows: [PanelMac], header: HeaderState, stage: StageState) {
     let visit = facts.visit
     let visitRow = visit?.row(in: facts.macs)
-    // A visit whose picture has the card keeps its Mac chosen until it is left.
-    let selected =
-      visit?.onStage == true ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: facts.macs)
+    let macs = apart(facts.macs, facts)
+    // The Mac visited stays chosen while its picture has the card, until it is left, and else while it is the choice,
+    // also when no row lists it, as once Pair Again forgot its key. With no row chosen, the first of their own is: one
+    // only found nearby waits on the pair page until it is chosen.
+    let isVisits = visit.map { $0.onStage || session.chosen == .mac(choiceID: $0.choiceID) } ?? false
+    let choices = macs.own + macs.nearby.filter { session.chosen == .mac(choiceID: $0.choiceID) }
+    let selected = isVisits ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: choices)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
     let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
-    // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
-    let row = { (address: String?) in address.map { $0 == visit?.address ? visitRow ?? $0 : $0 } }
+    // The Macs being opened and open here, by their rows.
+    let row = { (address: String?) in address.map { visit?.row(opened: $0, in: facts.macs) ?? $0 } }
     var listed = facts
     listed.visiting = row(facts.visiting)
     listed.panel.macs = rows(facts.panel.macs, visiting: listed.visiting, visit: visit)
     // Before connecting shows, a visit keeps its Mac's page, being opened, whatever the link has got to.
     listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
-    let (header, stage) = shown ?? page(selected, listed, editor: editor)
+    let asksToPair = session.chosen == .add && !session.stepped
+    let (header, stage) = shown ?? (noHeader, page(selected, listed, editor: editor, asksToPair: asksToPair))
     return (selected, listed.panel.macs, header, stage)
+  }
+
+  /// The Macs, or their rows, as the sidebar lists them: the person's own, and those nearby this Mac isn't paired with.
+  ///
+  /// - Parameters:
+  ///   - macs: The Macs or their rows.
+  ///   - facts: What the window draws from, which says who isn't paired.
+  /// - Returns: The two lists, each in the order given.
+  static func apart<Mac: Identifiable<String>>(_ macs: [Mac], _ facts: MainFacts) -> (own: [Mac], nearby: [Mac]) {
+    let isNearby = { (mac: Mac) in facts.pages.unpaired.contains(mac.id) }
+    return (macs.filter { !isNearby($0) }, macs.filter(isNearby))
+  }
+
+  // The Mac an event opens, by its row, if it opens one.
+  private static func opened(by event: MainEvent) -> String? {
+    if case .open(let id) = event { id } else { nil }
   }
 
   // Forget… in the menu of each Mac opened from here, by its row.
@@ -99,24 +139,29 @@ enum MainPresenter {
     return Dictionary(each, uniquingKeysWith: { first, _ in first })
   }
 
-  // The question before leaving the Mac open for the one picked, while it shows (``SwitchAsk/prompting(over:in:)``).
+  // The question before leaving the Mac open for the row picked, while it shows (``SwitchAsk/prompting(over:in:)``).
   private static func prompt(
     _ ask: SwitchAsk?,
     visit: VisitShown?,
     macs: [ListedMac],
     looks: MacLooks
   ) -> SwitchPromptState? {
-    guard let visit, let other = ask?.prompting(over: visit, in: macs) else {
+    guard let visit, let destination = ask?.prompting(over: visit, in: macs) else {
       return nil
     }
     let open = visit.chrome.name
-    let look = looks.look(of: other)
-    return SwitchPromptState(
-      title: MainWords.leave(open, for: look.shownName(own: other.name)),
+    var prompt = SwitchPromptState(
+      title: MainWords.leaveToPair(open),
       line: MainWords.oneAtATime(open),
       stay: MainWords.stay,
-      confirm: MainWords.switchMacs
+      confirm: MainWords.leaveMac
     )
+    if case .mac(let other) = destination {
+      let look = looks.look(of: other)
+      prompt.title = MainWords.leave(open, for: look.shownName(own: other.name))
+      prompt.confirm = MainWords.switchMacs
+    }
+    return prompt
   }
 
   // The Mac open here says in its row what the header says of it, with the blue dot, or the orange one while it waits.
@@ -130,6 +175,7 @@ enum MainPresenter {
       }
       var open = row
       (open.detail, open.dot) = (visit.chrome.status, visit.chrome.dot == .waiting ? .caution : .open)
+      open.open = MacWords.show
       return open
     }
   }
@@ -141,34 +187,22 @@ enum MainPresenter {
     return visit.page
   }
 
-  // This Mac: shared or not, or, while shared, what it still needs, which a click opens Settings for; then the person
-  // using it and any problem, as the panel has them.
-  private static func thisMac(
-    _ panel: PanelState,
-    name: String,
-    icon: MacIcon,
-    permissions: [Permission: Bool]
-  ) -> ThisMacState {
-    let needs: String? =
-      if !panel.isSharing {
-        nil
-      } else if permissions[.screenRecording] == false {
-        MainWords.needsScreenRecording
-      } else if permissions[.accessibility] == false {
-        MainWords.cantBeControlled
-      } else {
-        nil
-      }
+  // This Mac: shared or not, what it needs, the person using it and any problem, as the panel has them but for a
+  // button that brings this window up.
+  private static func thisMac(_ facts: MainFacts) -> ThisMacState {
+    let panel = facts.panel
+    var problem = panel.callout
+    problem?.actions.removeAll { $0.event == .openEcho }
     return ThisMacState(
       heading: MainWords.thisMac,
-      name: name,
-      symbol: icon.symbol,
-      line: needs ?? (panel.isSharing ? MainWords.thisMacShared : MainWords.thisMacNotShared),
-      needsFix: needs != nil,
+      name: facts.name,
+      symbol: facts.icon.symbol,
+      line: panel.isSharing ? MainWords.thisMacShared : MainWords.thisMacNotShared,
       isSharing: panel.isSharing,
+      canShare: panel.canShare,
       shareLabel: panel.shareTitle,
       person: panel.person,
-      callout: panel.callout,
+      callouts: [panel.need, problem].compactMap(\.self),
       problemLine: panel.problemLine
     )
   }

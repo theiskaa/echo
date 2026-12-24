@@ -2,11 +2,13 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoFront
 
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct MacSearchTests {
   private let key = KeyHash(bytes: Data(repeating: 1, count: 32))
 
@@ -94,6 +96,43 @@ struct MacSearchTests {
     await eventually { asked.all.sorted() == ["a", "b"] }
     come.finish()
     await eventually { !search.isLooking }
+  }
+
+  @Test("Local Network is off once a Mac asked says so, before the browse it holds ends, until a browse gets under way")
+  func localNetworkOff() async throws {
+    let (held, letGo) = AsyncStream<Void>.makeStream()
+    let isOff = Mutex(true)
+    let search = MacSearch(
+      nearby: Nearby {
+        for await _ in held {}
+        return NearbyLook(macs: [], browse: isOff.withLock(\.self) ? .held : .underWay(after: .zero))
+      },
+      tailnet: Tailnet(macs: { [] }),
+      ask: { _, _, _ in isOff.withLock(\.self) ? .localNetworkRefused : .noAnswer }
+    )
+    search.paired(paired(["a"]))
+    search.look(as: Identity.sample("home"))
+    await untilObserved { search.localNetworkOff }
+    #expect(search.isLooking)
+    letGo.finish()
+    await untilObserved { !search.isLooking }
+    #expect(search.localNetworkOff)
+    isOff.withLock { $0 = false }
+    search.look(as: Identity.sample("home"))
+    await untilObserved { !search.isLooking }
+    #expect(!search.localNetworkOff)
+  }
+
+  @Test(
+    "a browse Local Network holds says it is off with no Mac to ask, on a launch's first look and later",
+    arguments: [NearbyLook.Browse.held, .refused]
+  )
+  func localNetworkHoldsBrowse(browse: NearbyLook.Browse) async throws {
+    let nearby = Nearby { NearbyLook(macs: [], browse: browse) }
+    let search = MacSearch(nearby: nearby, tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in .noAnswer })
+    search.look(as: Identity.sample("home"))
+    await untilObserved { !search.isLooking }
+    #expect(search.localNetworkOff)
   }
 
   @Test("a look under way is not started again")

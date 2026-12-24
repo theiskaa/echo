@@ -30,6 +30,8 @@
       var name: String
       var whole: CGSize
       var rail: StageStand.Side?
+      var row: CGFloat?
+      var fold: ClosedRange<CGFloat>?
       var display = DisplayInfo.retina15
     }
 
@@ -44,7 +46,15 @@
       Room(name: "folded Duo sideways", whole: CGSize(width: 880, height: 440), rail: .leading),
       Room(name: "open Duo upright", whole: CGSize(width: 669, height: 951)),
       Room(name: "open Duo sideways", whole: CGSize(width: 951, height: 669)),
+      halfOpen,
     ]
+    // A Duo half open on a table, its fold 40 points deep across the room and the keys row under it.
+    private static let halfOpen = Room(
+      name: "half-open Duo on a table",
+      whole: CGSize(width: 653, height: 860),
+      row: 48,
+      fold: 391...431
+    )
 
     private let moves = Picture(middle: .pointer(Click.primary), corner: .pointer(Click.primary), lit: false)
     private let places = Picture(middle: .place, corner: .place, lit: false)
@@ -61,6 +71,7 @@
         "folded Duo sideways": isPad,
         "open Duo upright": places,
         "open Duo sideways": isPad,
+        "half-open Duo on a table": places,
       ]
     }
 
@@ -87,6 +98,18 @@
       for room in Self.rooms {
         let picture = try picture(in: room, nil)
         #expect(picture == wanted[room.name], "\(room.name)")
+      }
+    }
+
+    @Test("half open on a table the picture and the pad take touches, and neither the crease nor the keys between them")
+    func creaseIsNobodys() throws {
+      try onStage(Self.halfOpen, .trackpad) { stage in
+        let pad = try #require(stage.pad)
+        #expect(pad == CGRect(x: 0, y: 495, width: 653, height: 365))
+        let taken = [382, 384, 411, 463, 494, 496].map { y in
+          stage.point(inside: CGPoint(x: 300, y: y), with: nil)
+        }
+        #expect(taken == [true, false, false, false, false, true])
       }
     }
 
@@ -126,10 +149,18 @@
         pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
         pane.input.keyChanged(true, for: pane)
         pane.input.activeChanged(true)
-        pane.room(PictureRoom(whole: room.whole, rail: room.rail, deck: mode == .trackpad))
+        var measured = PictureRoom(
+          whole: room.whole,
+          row: room.row,
+          rail: room.rail,
+          deck: mode == .trackpad,
+          fold: room.fold
+        )
+        pane.room(measured)
         pane.show(display: room.display)
         let trackpad = pane.input.touchMode == .trackpad
-        pane.room(PictureRoom(whole: room.whole, rail: room.rail, deck: trackpad))
+        measured.deck = trackpad
+        pane.room(measured)
         pane.draw(.studio(.controlling))
         try window.withStage(pane, size: room.whole) { stage in
           stage.update()

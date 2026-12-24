@@ -21,6 +21,10 @@ enum HomeWords {
     localized: "Nearby",
     comment: "Home: the heading over the Macs found nearby and never paired"
   )
+  static let notHere = String(
+    localized: "Not here?",
+    comment: "Home with no Mac yet: the heading over what to do on the Mac, under the Macs found nearby"
+  )
   static let details = String(localized: "Details", comment: "Home: in a paired Mac's menu; shows the Mac's page")
   static let more = String(
     localized: "More",
@@ -29,11 +33,15 @@ enum HomeWords {
   static let ready = String(localized: "Ready", comment: "Home: a Mac's state, sharing and ready to open")
   static let sharingOff = String(
     localized: "Sharing is off",
-    comment: "Home: a Mac's state, there but with Share this Mac off"
+    comment: "Home, and the Mac's own page: a Mac's state, there but with Share this Mac off"
+  )
+  static let pairing = String(
+    localized: "Pairing",
+    comment: "Home: a Mac's state while its code is compared, or while it asks its person to allow this device"
   )
   static let notPaired = String(localized: "Not paired", comment: "Home: a Mac's state, found nearby, never paired")
   static let didntAnswer = String(
-    localized: "Didn't answer just now",
+    localized: "Didn't answer",
     comment: "Home: a Mac's state, just after opening it found nothing answering"
   )
   static let tryAgain = String(
@@ -41,32 +49,50 @@ enum HomeWords {
     comment: "Home: the button on the card of a Mac that didn't answer, which opens it again"
   )
   static let checkAwake = String(
-    localized: "It's awake and on power.",
+    localized: "It's awake and on power",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkSharing = String(
-    localized: "\(SettingLabelWords.shareThisMac) is on in Echo's menu.",
+    localized: "\(SettingLabelWords.shareThisMac) is on",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkTailscale = String(
-    localized: "Away from home, Tailscale is on, on both.",
+    localized: "Tailscale is on, here too, if you're away",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it and here"
   )
-  static let firstMac = String(
-    localized: "Add your first Mac",
-    comment: "Home: its title while this device knows no Mac"
-  )
+  // Whole on one line: at the end of a step it would leave "Mac." alone on the next.
+  private static let shareThisMac = SettingLabelWords.shareThisMac.inSentence
+
   static let turnOnSharing = AttributedString(
-    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(SettingLabelWords.shareThisMac)**.",
+    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(shareThisMac)**.",
     comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
   )
+
+  /// What to do on a Mac that isn't sharing, a step each.
+  ///
+  /// - Parameter name: The Mac's name.
+  /// - Returns: The steps, the names of what to choose there in bold.
+  static func turnOnSharing(_ name: String) -> [AttributedString] {
+    [
+      AttributedString(
+        localized: "On \(AttributedString.namePlace), open **Echo's menu** in the menu bar.",
+        comment: "The page of a Mac that isn't sharing: the first step there; the words in ** are bold"
+      )
+      .naming(name.inSentence),
+      AttributedString(
+        localized: "Turn on **\(shareThisMac)**.",
+        comment: "The page of a Mac that isn't sharing: the second step there; the words in ** are bold"
+      ),
+    ]
+  }
+
   static func watch(_ name: String) -> String {
     String(localized: "Watch \(name)", comment: "Home: the button on the card of the Mac opened last; opens it")
   }
 
-  static func checkIntro(_ name: String) -> String {
+  static func checkThese(_ name: String) -> String {
     String(
-      localized: "It may be asleep, off, or not sharing. On \(name), check:",
+      localized: "Check these on \(name)",
       comment: "Home: on the card of a Mac that didn't answer, over the things to check on it"
     )
   }
@@ -82,9 +108,13 @@ enum HomeWords {
     String(localized: "Details of \(name)", comment: "VoiceOver: the info button at the end of a Mac's row")
   }
 
+  static let macsShowHere = String(
+    localized: "Your Macs show here once you pair one.",
+    comment: "Home with no Mac yet, beside the page that says how to add one: what the list will hold"
+  )
   static let otherWays = String(
-    localized: "Other ways to add a Mac",
-    comment: "Under Scan Code on the home with no Mac, and under the scan sheet's camera; opens the page to add a Mac"
+    localized: "Other Ways to Add a Mac",
+    comment: "Under Scan Code on the home with no Mac; opens the page to add a Mac"
   )
   static let showsDetails = String(
     localized: "Shows its details.",

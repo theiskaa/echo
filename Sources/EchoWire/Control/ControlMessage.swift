@@ -74,4 +74,6 @@ public enum ControlMessage: Sendable, Equatable {
   case mayUnlock(MayUnlock)
   /// Whether the shared Mac's lid is closed with nothing keeping it awake.
   case lid(Lid)
+  /// The shared Mac posts typing that waited out a stall where only the viewer's own input moved its focus since.
+  case typesLate(TypesLate)
 }

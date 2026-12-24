@@ -13,11 +13,73 @@ struct HomeLayoutTests {
     #expect(HomeLayout.picture(in: HomeLayout.wideCard * 2) == wide)
   }
 
+  @Test("a Mac's page starts near the top on a phone, however much shorter the room, and further down in a tall room")
+  func pageTop() {
+    #expect(HomeLayout.pageTop(in: 700) == HomeLayout.pageTopLeast)
+    #expect(HomeLayout.pageTop(in: 340) == HomeLayout.pageTopLeast)
+    #expect(HomeLayout.pageTop(in: HomeLayout.pageStands + 400) == 200)
+  }
+
+  @Test(
+    "the home with no Mac stands its words beside its steps on a phone held sideways, never upright or in the sidebar"
+  )
+  func emptySideBySide() {
+    #expect(HomeLayout.emptySideBySide(in: CGSize(width: 667, height: 320)))
+    #expect(!HomeLayout.emptySideBySide(in: CGSize(width: 402, height: 760)))
+    #expect(!HomeLayout.emptySideBySide(in: CGSize(width: HomeLayout.listColumn, height: 300)))
+    #expect(!HomeLayout.emptySideBySide(in: CGSize(width: 1000, height: 700)))
+  }
+
   @Test("the lockup stands in to where the cards' content starts, in a centred column too, and never out of its place")
   func lockupInset() {
     #expect(HomeLayout.lockupInset(column: 160, place: 44) == 116 + HomeLayout.cardInset)
     #expect(HomeLayout.lockupInset(column: 16, place: 16) == HomeLayout.cardInset)
     #expect(HomeLayout.lockupInset(column: 0, place: 16 + HomeLayout.cardInset) == 0)
+  }
+
+  @Test("the scan button floats while the list ends above it, and stands in the bar once the list outgrows the room")
+  func addInBarOnceOutgrown() {
+    let floating = HomeLayout.addRoom(side: HomeLayout.addButton)
+    let fits = 600 - floating - HomeLayout.listPadding * 2
+    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: floating, list: fits, room: 600))
+    #expect(HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: floating, list: fits + 1, room: 600))
+    #expect(!HomeLayout.addInBar(oneColumn: false, lowRoom: false, floating: floating, list: 900, room: 600))
+  }
+
+  @Test("the floating scan button takes its glass, 70 points across, its lift and the gap kept above it")
+  func addRoom() {
+    #expect(HomeLayout.addButton + HomeLayout.glassAround * 2 == 70)
+    #expect(HomeLayout.addRoom(side: HomeLayout.addButton) == 70 + HomeLayout.addLift + HomeLayout.addGap)
+  }
+
+  @Test("a Mac's name keeps to one line where the rows share a card, and may take two in the list beside a page")
+  func nameLines() {
+    #expect(HomeLayout.nameLines(oneColumn: true) == 1)
+    #expect(HomeLayout.nameLines(oneColumn: false) == 2)
+  }
+
+  @Test("a button that never floats, and a room not yet measured, leave the bar as it is, but for a low room")
+  func addInBarOnlyWhereItFloats() {
+    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: 0, list: 900, room: 600))
+    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: 76, list: 0, room: 0))
+    #expect(HomeLayout.addInBar(oneColumn: true, lowRoom: true, floating: 0, list: 0, room: 0))
+    #expect(!HomeLayout.addInBar(oneColumn: false, lowRoom: true, floating: 76, list: 900, room: 600))
+  }
+
+  @Test("the home's own buttons in the bar end where the list's column does, however far in, never past the room")
+  func barInset() {
+    #expect(HomeLayout.barInset(column: 796, place: 836, room: 78) == 40)
+    #expect(HomeLayout.barInset(column: 737, place: 836, room: 137) == 99)
+    #expect(HomeLayout.barInset(column: 737, place: 730, room: 137) == 0)
+    #expect(HomeLayout.barInset(column: 737, place: 900, room: 137) == 137)
+  }
+
+  @Test("the bar keeps the buttons the room from the column's end to the window's, none until both are measured")
+  func barRoom() {
+    #expect(HomeLayout.barRoom(column: 737, window: 874) == 137)
+    #expect(HomeLayout.barRoom(column: 0, window: 874) == 0)
+    #expect(HomeLayout.barRoom(column: 386, window: 0) == 0)
+    #expect(HomeLayout.barRoom(column: 880, window: 874) == 0)
   }
 
   @Test("add a Mac stands the list's inset in from the trailing side with nothing reserved near it")
@@ -56,9 +118,15 @@ struct HomeLayoutTests {
 
   @Test("the line between two rows starts under their words, as much further in as the tile grew with the text")
   func lineInset() {
-    let grown = HomeLayout.lineInset(tileScale: 1.5) - HomeLayout.lineInset(tileScale: 1)
+    let line = HomeLayout.lineInset(tileScale: 1, wordsUnder: false)
+    let grown = HomeLayout.lineInset(tileScale: 1.5, wordsUnder: false) - line
     #expect(grown == HomeLayout.tile / 2)
-    #expect(HomeLayout.lineInset(tileScale: 1) > HomeLayout.tile)
+    #expect(line > HomeLayout.tile)
+  }
+
+  @Test("the line between two rows starts at the tile's side where large text puts their words under it")
+  func lineInsetUnderTheTile() {
+    #expect(HomeLayout.lineInset(tileScale: 1.5, wordsUnder: true) == HomeLayout.cardInset)
   }
 
   @Test("the card and the Macs beside it stand at least a fold's width apart, and the usual gap with no fold")

@@ -4,7 +4,7 @@ import EchoLink
 extension EchoController {
   /// The paired Macs once read, or nil while they are being read or can't be: none known is not none paired.
   var knownMacs: [PairedMac]? {
-    macsKnown ? macs : nil
+    macsKnown == true ? macs : nil
   }
 
   /// Stops letting a paired Mac in, and forgets it once it is paired neither way.
@@ -93,8 +93,8 @@ extension EchoController {
     }
   }
 
-  /// Stops opening a paired Mac, and forgets it once it is paired neither way. The visit to it, if one is under way,
-  /// is left first, so a reconnect never brings back the Mac just forgotten.
+  /// Stops opening a paired Mac, and forgets it once it is paired neither way. The visit to it, if one shows, is left
+  /// first, so neither a reconnect nor the button of a visit that ended brings back the Mac just forgotten.
   ///
   /// - Parameter id: Its row.
   func forgetOpened(_ id: String) {
@@ -116,7 +116,8 @@ extension EchoController {
     }
   }
 
-  /// Whether the visit under way is to the paired Mac on `row`, found by its key wherever a look found it.
+  /// Whether the visit shown, one that ended too, is to the paired Mac on `row`, found by its key wherever a look
+  /// found it.
   ///
   /// - Parameter id: Its row.
   /// - Returns: Whether it is.
@@ -126,7 +127,28 @@ extension EchoController {
     guard let listed else {
       return false
     }
-    return ForgetRule.endsVisit(listed, visit: viewer?.visit.shown)
+    return viewer?.visit.shown?.visits(listed) == true
+  }
+
+  /// Whether a visit to the paired Mac on `row` is under way, which stopping to open it ends.
+  ///
+  /// - Parameter id: Its row.
+  /// - Returns: Whether it is.
+  func leaves(row id: String) -> Bool {
+    visits(row: id) && viewer?.visit.shown?.ended == false
+  }
+
+  /// Keeps the name and icon chosen for another Mac, but for one forgotten while they were being changed, whose name
+  /// and icon went with it.
+  ///
+  /// - Parameters:
+  ///   - look: The name and icon.
+  ///   - id: The Mac, by its ``ListedMac/choiceID``.
+  func keepLook(_ look: MacLook, for id: String) {
+    if let knownMacs, ListedMac.isKeyed(id), knownMacs.mac(choiceID: id) == nil {
+      return
+    }
+    preferences.looks.keep(look, for: id)
   }
 
   // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for
@@ -142,9 +164,14 @@ extension EchoController {
     }
   }
 
-  /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).
-  func lookForMacs() {
-    guard let thisMac else {
+  /// Looks for the other Macs once (``MacSearch/look(as:)``), as the panel opens or the main window comes on screen.
+  /// The first look brings up macOS's Local Network question, so none starts before the introduction's last page,
+  /// which says why, and on that page only one asked for does.
+  ///
+  /// - Parameter asked: Whether the person or that page asked for it.
+  func lookForMacs(asked: Bool = false) {
+    let introduction = preferences.shared.introduction
+    guard let thisMac, introduction.mayLook, asked || introduction.isOver else {
       return
     }
     search.look(as: thisMac.identity)
@@ -162,7 +189,7 @@ extension EchoController {
   /// Reads the paired Macs once more while they aren't known, as when a read failed: what a newer version's offer asks
   /// before it warns which Macs need it too.
   func readMacsIfUnknown() {
-    guard thisMac != nil, !macsKnown else {
+    guard thisMac != nil, macsKnown != true else {
       return
     }
     // Unstructured: one read, whose answer the warning shows as it comes.
@@ -170,7 +197,10 @@ extension EchoController {
   }
 
   /// Reads the paired Macs again, adopts the names and icons they bring, and stops saying they must pair again
-  /// once one has.
+  /// once one has. The first read says whether this Mac is new to Echo, which the introduction waits for, and the first
+  /// list that can be read whether something was paired from its last page before Echo last quit, which leaves nothing
+  /// to do there. A later list with more paired while the welcome shows ends the introduction, as Echo was set up
+  /// without it.
   func refreshMacs() async {
     guard let thisMac else {
       return
@@ -180,11 +210,25 @@ extension EchoController {
     let known = await thisMac.store.knownMacs
     macsKnown = known != nil
     let paired = known ?? []
+    // Against the last list that could be read: one that can't be says nothing of what is paired.
+    let isFirst = pairedCount == nil
+    let pairedMore = paired.count > (pairedCount ?? 0)
+    pairedCount = known?.count ?? pairedCount
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }
     if let visit = before ?? viewer?.visit {
       search.reached(by: visit)
+    }
+    // Only the first time: each set writes the user defaults.
+    if preferences.shared.introduction.standing == .reading {
+      preferences.shared.introduction.resolve(paired: known.map { !$0.isEmpty })
+    } else if pairedMore, preferences.shared.introduction.step == (isFirst ? .add : .welcome) {
+      preferences.shared.introduction.finish()
+    }
+    if isFirst, !paired.isEmpty, preferences.shareThisMac, !preferences.hasShared {
+      // Shared before by an Echo that didn't keep that it was, so no page of the introduction holds it up.
+      startSharing()
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
     // Set only when it changes: each set writes the user defaults.

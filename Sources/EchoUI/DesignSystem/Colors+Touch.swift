@@ -5,9 +5,13 @@ extension Colors {
   public static let cursorInk = Color.black
   /// The light edge round it, as round the Mac's own.
   public static let cursorEdge = Color.white
+  /// The corners over the scan sheet's camera, whatever it sees.
+  static let scanFrame = Color.white
   /// The trackpad under the picture: one flat surface a half step lighter than the page, in light and in dark, so it
   /// reads as a made slab beside the picture rather than a hole in the page; its edge marks where it ends.
   static let padSlab = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: PlatformColor(hex: 0x222225))
+  /// A solid card on the pad, as the files card: white on its light face, a step above its dark one.
+  static let padCard = adaptive(light: .white, dark: PlatformColor(hex: 0x303034))
   /// The one crisp hairline round the trackpad lesson's card and its figure.
   static let padEdge = adaptive(light: .black.withAlphaComponent(0.10), dark: .white.withAlphaComponent(0.11))
   /// The shade a card of the pad's surface casts over the picture, as the lesson's.

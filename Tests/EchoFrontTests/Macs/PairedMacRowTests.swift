@@ -7,13 +7,11 @@ import Testing
 struct PairedMacRowTests {
   private let key = KeyHash(bytes: Data(repeating: 4, count: 32))
 
-  @Test("a paired Mac is written by its key alone, apart in each Settings list, and with the key word where it is kept")
+  @Test("a paired Mac is written by its key alone in Settings, and with the key word where it is kept")
   func formats() {
     let mac = PairedMac(name: "Studio", address: "studio.local", key: key, mayConnectHere: true)
     let bare = key.bytes.base64EncodedString()
     #expect(mac.rowID == bare)
-    #expect(mac.allowedRowID == "allowed " + bare)
-    #expect(mac.openedRowID == "opened " + bare)
     #expect(mac.choiceID == "key " + bare)
     #expect(mac.choiceID == ListedMac.choiceID(key: key))
   }
@@ -29,6 +27,5 @@ struct PairedMacRowTests {
     #expect(macs.mac(choiceID: macs[0].choiceID) == macs[0])
     #expect(macs.mac(row: macs[0].choiceID) == nil)
     #expect(macs.mac(choiceID: macs[0].rowID) == nil)
-    #expect(macs.mac(row: macs[0].openedRowID) == nil)
   }
 }
