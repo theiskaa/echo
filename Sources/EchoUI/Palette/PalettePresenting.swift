@@ -125,9 +125,13 @@ struct PalettePresenting: ViewModifier {
     guard shown else {
       return
     }
+    // Apart from the palette's own fade, whose end says it is gone: a part of the window off screen, as its hidden
+    // list, holds on to its change until it next draws.
+    withAnimation(Motion.paletteOut) {
+      risen = false
+    }
     withAnimation(Motion.paletteOut) {
       seen = false
-      risen = false
     } completion: {
       shown = false
       last = nil
