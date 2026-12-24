@@ -192,7 +192,7 @@
       }
     }
 
-    @Test("over the trackpad, the picture never grows over the pad on its way once Echo's keyboard tells its room")
+    @Test("over the trackpad, the picture is cut above the pad as soon as Echo's keyboard tells its room")
     func padInSightDuringTheZoom() throws {
       // An upright phone's picture room that leaves the trackpad a place under the picture above Echo's keyboard.
       let tall = CGSize(width: 402, height: 800)
@@ -211,6 +211,39 @@
         #expect(!stage.zooming.isIdle)
         let under = try #require(pane.padSplit(at: pane.zoomed ?? .zero)?.pad)
         #expect(stage.card.frame.maxY < under.minY)
+      }
+    }
+
+    @Test("back from a field low on the Mac's screen, the picture goes on from where it shows, cut above the pad")
+    func backFromLowOverThePad() throws {
+      let tall = CGSize(width: 402, height: 800)
+      let pad = ControlledStage(
+        room: PictureRoom(whole: tall, row: row, deck: true),
+        clock: ManualClock(),
+        pointing: .trackpad
+      )
+      try pad.run { stage, pane in
+        let fit = try #require(pane.fit)
+        pane.take(PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
+        stage.update()
+        stage.layoutIfNeeded()
+        pane.caret = CGRect(x: 0.3, y: 0.9, width: 0.001, height: 0.02)
+        pane.input.typing = true
+        pane.room(PictureRoom(whole: tall, row: row, keyboard: keyboard, deck: true))
+        stage.update()
+        refresh(stage, in: 10)
+        #expect(stage.zooming.isIdle)
+        pane.keyboardWent(byPerson: true)
+        let before = top(stage)
+        pane.room(PictureRoom(whole: tall, row: row, deck: true))
+        stage.update()
+        stage.scroller.layoutIfNeeded()
+        #expect(abs(top(stage) - before) < 1)
+        let under = try #require(pane.padSplit(at: pane.zoomed ?? .zero)?.pad)
+        for step in 0...20 {
+          refresh(stage, in: Double(step) / 20)
+          #expect(stage.card.frame.maxY < under.minY)
+        }
       }
     }
 
@@ -446,6 +479,14 @@
         return nil
       }
       return landing
+    }
+
+    // Where the picture's top shows on the stage, by its scroll and the transform a zoom under way shows it by.
+    private func top(_ stage: StageView) -> CGFloat {
+      let transform = CATransform3DGetAffineTransform(stage.canvas.layer.sublayerTransform)
+      let size = stage.canvas.bounds.size
+      let offset = PinchTransform.offset(of: transform, scrolled: stage.scroller.bounds.origin, size: size)
+      return stage.scroller.frame.minY - offset.y
     }
 
     // A caret, as shares of the display, where it shows on the stage.
