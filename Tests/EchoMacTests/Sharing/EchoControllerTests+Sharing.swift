@@ -29,6 +29,22 @@ extension EchoControllerTests {
     #expect(echo.problem == nil)
   }
 
+  @Test("sharing switched on from Settings starts at once, on a page of the introduction too", .timeLimit(.minutes(1)))
+  func switchedOnWhileIntroduced() async {
+    let held = HeldServing()
+    defer { held.endAll() }
+    let choices = PreferenceStore.inMemory()
+    choices.set("allow", forKey: "introduction")
+    let echo = EchoController.sharing(held, choices: choices)
+    #expect(echo.sharing)
+    #expect(echo.service == nil)
+    #expect(echo.sharesAsChosen)
+    echo.send(.share(true, later: true))
+    #expect(echo.service == nil)
+    echo.send(.share(true))
+    await held.ran(1)
+  }
+
   @Test(
     "a run switched off that fails late still says so, but neither stops nor retries the sharing after it",
     .timeLimit(.minutes(1))

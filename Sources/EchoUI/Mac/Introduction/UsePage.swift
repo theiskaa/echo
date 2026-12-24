@@ -5,8 +5,8 @@ import SwiftUI
 struct UsePage: View {
   let shares: Bool
   let isEnabled: Bool
-  let share: IntroductionLine
-  let see: IntroductionLine
+  let share: MacUseState
+  let see: MacUseState
   /// What the two are asked under, which VoiceOver names the group by.
   let question: String
   let choose: (Bool) -> Void
@@ -14,8 +14,8 @@ struct UsePage: View {
 
   var body: some View {
     VStack(spacing: IntroductionLayout.choiceGap) {
-      UseChoice(line: share, shares: true, isChosen: shares) { choose(true) }
-      UseChoice(line: see, shares: false, isChosen: !shares) { choose(false) }
+      UseChoice(use: share, isChosen: shares) { choose(true) }
+      UseChoice(use: see, isChosen: !shares) { choose(false) }
     }
     .disabled(!isEnabled)
     .accessibilityElement(children: .contain)
@@ -43,8 +43,8 @@ struct UsePage: View {
       UsePage(
         shares: true,
         isEnabled: true,
-        share: PreviewStates.introductionCards[0],
-        see: PreviewStates.introductionCards[1],
+        share: PreviewStates.introductionUses[0],
+        see: PreviewStates.introductionUses[1],
         question: PreviewStates.introductionPage.title
       ) { _ in }
       .frame(width: PreviewStates.introductionBox.width)

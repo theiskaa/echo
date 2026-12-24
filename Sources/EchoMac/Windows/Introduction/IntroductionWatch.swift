@@ -18,6 +18,10 @@ struct IntroductionWatch {
     var paired: Set<KeyHash>
     /// The permissions that are on.
     var allowed: Set<Permission>
+    /// Where the permission guide is, whichever window opened it; nil while it is closed.
+    var guide: GuideMark?
+    /// Whether sharing the person chose waits for a later page.
+    var sharingWaits: Bool
   }
 
   /// Where the person was as last seen; nil before the first look at it.

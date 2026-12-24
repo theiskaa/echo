@@ -9,17 +9,22 @@ import Testing
 @testable import EchoMac
 
 extension MainControllerIntroductionTests {
-  // The introduction's last page with its own sheet for a code, whose window never comes up.
+  // A sheet for a code whose window never comes up.
+  private var sheet: PairCodeSheet {
+    PairCodeSheet(
+      attached: { nil },
+      conceal: {},
+      pressOrigin: { nil },
+      announce: { _ in },
+      whenEnded: { _ in {} }
+    )
+  }
+
+  // The introduction's last page with its own sheet for a code.
   private func lastPage(settings: @escaping (SettingsEvent) -> Void = { _ in }) async throws -> MainController {
     let main = MainController.bare(choices(at: .add), thisMac: .success(try await home()), settings: settings)
     main.makePairCode(
-      on: PairCodeSheet(
-        attached: { nil },
-        conceal: {},
-        pressOrigin: { nil },
-        announce: { _ in },
-        whenEnded: { _ in {} }
-      ),
+      on: sheet,
       sharing: PairCodeSharing(
         isOn: { true },
         asking: { nil },
@@ -55,6 +60,7 @@ extension MainControllerIntroductionTests {
   @Test("the sheet with a code goes as a visit starts, and as something is paired, which leaves the page")
   func codeSheetGoes() async throws {
     let main = try await lastPage()
+    await untilObserved { main.echo.macsKnown != nil }
     main.introduce(.settings(.showPairCode))
     let phone = PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true)
     try await main.echo.thisMac?.store.remember(phone)
@@ -65,6 +71,20 @@ extension MainControllerIntroductionTests {
     #expect(showsCode(main) == true)
     main.echo.viewer?.visit.shown = .office(letIn: false)
     await untilObserved { showsCode(main) == false }
+  }
+
+  @Test("a code asked for before the last page, as from Settings, starts the sharing that waits for that page")
+  func codeStartsSharing() async throws {
+    let preferences = choices(at: .allow)
+    preferences.shareThisMac = true
+    let held = HeldServing()
+    defer { held.endAll() }
+    let main = MainController.bare(preferences, thisMac: .success(try await home()), serving: held.serving)
+    let presence = Presence(from: .at(locked: false, onConsole: true))
+    main.makePairCode(on: sheet, sharing: .live(main.echo, presence: presence), hidden: HiddenWindows())
+    #expect(main.echo.service == nil)
+    main.pairCode?.ask()
+    await held.ran(1)
   }
 
   @Test("the sheet with a code goes as the page does, and as the window closes")

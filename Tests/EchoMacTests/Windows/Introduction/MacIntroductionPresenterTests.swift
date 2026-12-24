@@ -60,18 +60,22 @@ struct MacIntroductionPresenterTests {
     return permissions
   }
 
-  // The page of permissions with some on, some asked for on it, and some asked for at any time.
+  // The page of permissions with some on, some asked for on it one after another, and some asked for at any time.
   private func allowing(
     on: Set<Permission> = [],
-    asked: Set<Permission> = [],
+    asked: [Permission] = [],
     ever: Set<Permission> = [],
     shares: Bool = true,
-    reopening: Bool = false
+    reopening: Bool = false,
+    problem: Problem? = nil
   ) -> MacIntroductionState {
     state(.allow, shares: shares) { facts, window in
-      facts.asked = asked
+      facts.problem = problem
+      for permission in asked {
+        facts.asked.follow(on: .allow, guided: permission, allowed: [])
+      }
       window.permissions = Dictionary(uniqueKeysWithValues: on.map { ($0, true) })
-      window.asked = asked.union(ever)
+      window.asked = ever.union(asked)
       window.reopening = reopening
     }
   }
@@ -217,6 +221,35 @@ struct MacIntroductionPresenterTests {
     #expect(last.map(\.standing) == [.present, .on(words.allowed)])
   }
 
+  @Test("a permission asked for before its turn is the one to do, and the one passed over is off with no word")
+  func outOfTurn() throws {
+    let words = MacIntroductionWords.self
+    let second = allowing(asked: [.screenRecording])
+    let passed = try permissions(second)
+    #expect(passed.map(\.standing) == [.passed, .asked])
+    #expect(passed.last?.detail == MainWords.turnOnThenReopen)
+    #expect(second.frame.main?.event == .introduction(.settings(.reopen)))
+    let back = allowing(asked: [.screenRecording, .accessibility])
+    let both = try permissions(back)
+    #expect(both.map(\.standing) == [.asked, .next(words.nextUp)])
+    #expect(both.map(\.detail) == [words.waiting, MainWords.turnOnThenReopen])
+    #expect(back.frame.main?.event == allow(.accessibility))
+  }
+
+  @Test("each permission still off is asked for by its own row, whatever the main button does, and one on is not")
+  func rowsAsk() throws {
+    let asks = { (state: MacIntroductionState) in
+      let rows = try permissions(state)
+      return rows.map { row in row.ask.map { MainEvent.introduction(.settings($0.event)) } }
+    }
+    let both = [allow(.accessibility), allow(.screenRecording)]
+    #expect(try asks(allowing()) == both)
+    #expect(try permissions(allowing()).last?.ask?.title == MacIntroductionWords.allowScreenRecording)
+    #expect(try asks(allowing(asked: [.screenRecording])) == both)
+    #expect(try asks(allowing(on: [.accessibility], asked: [.screenRecording])) == [nil, allow(.screenRecording)])
+    #expect(try asks(allowing(on: [.accessibility], asked: [.screenRecording], reopening: true)) == [nil, nil])
+  }
+
   @Test("Screen Recording asked for on the page is reopened for, and one asked for before is asked for again")
   func reopens() throws {
     let before = allowing(on: [.accessibility], ever: [.screenRecording])
@@ -255,6 +288,24 @@ struct MacIntroductionPresenterTests {
     }
     let seeing = state(.add, shares: false) { facts, _ in facts.directory.paired = [phone] }
     #expect(seeing.frame.line == MacIntroductionWords.pairOne)
+  }
+
+  @Test("over a problem that can be put right no page is ready, and going on isn't the thing to do")
+  func neverReadyOverProblem() {
+    let words = MacIntroductionWords.self
+    let on = Set(Permission.allCases)
+    let paired = { (problem: Problem) in
+      state(.add) { facts, _ in (facts.directory.paired, facts.problem) = ([phone], problem) }
+    }
+    let held = [allowing(on: on, problem: .link(.cantListen)), paired(.link(.cantListen))]
+    #expect(held.map(\.frame.line) == [words.bothOnAlone, words.pairOne])
+    #expect(held.map(\.frame.main?.event) == [.introduction(.next), .introduction(.next)])
+    #expect(held.map(\.frame.main?.isProminent) == [false, false])
+    #expect(allowing(on: on, reopening: true, problem: .link(.overfull)).frame.line == words.bothOnAlone)
+    #expect(allowing(problem: .link(.cantListen)).frame.main?.isProminent == true)
+    let told = [allowing(on: on, problem: .pairAgain), paired(.pairAgain)]
+    #expect(told.map(\.frame.line) == [words.bothOn, words.addAnother])
+    #expect(told.map(\.frame.main?.isProminent) == [true, true])
   }
 
   @Test("on the last page a shared Mac asks for devices, and one that only sees others for Macs, with no code to show")
@@ -353,7 +404,8 @@ struct MacIntroductionPresenterTests {
         }
       )
     }
-    #expect(try page(false, false).notice?.title == MacIntroductionWords.looking)
+    #expect(try page(false, false).notice?.line.title == MacIntroductionWords.looking)
+    #expect(try page(false, false).notice?.isLooking == true)
     #expect(try page(true, false).notice == nil)
     #expect(try page(false, false).look?.isLooking == true)
     #expect(try page(true, true).look?.isLooking == true)
@@ -374,10 +426,11 @@ struct MacIntroductionPresenterTests {
     }
     for hasRow in [true, false] {
       let alone = try page(hasRow, false)
-      #expect(alone.notice?.title == IntroductionWords.cantLook)
+      #expect(alone.notice?.line.title == IntroductionWords.cantLook)
       #expect(alone.look == nil)
       let tailscale = try page(hasRow, true)
-      #expect(tailscale.notice?.title == MacIntroductionWords.cantLookHere)
+      #expect(tailscale.notice?.line.title == MacIntroductionWords.cantLookHere)
+      #expect(tailscale.notice?.isLooking == false)
       #expect(tailscale.look != nil)
     }
   }
@@ -387,16 +440,14 @@ struct MacIntroductionPresenterTests {
     let offered = { (change: @escaping (inout MacIntroductionFacts) -> Void) in
       try devices(state(.add) { facts, _ in change(&facts) })
     }
-    #expect(try offered { $0.hasTailscale = false }.tailscale?.event == .getTailscale)
-    #expect(try offered { $0.lastLook = .held }.tailscale?.event == .openTailscale)
-    #expect(try offered { $0.lastLook = .held }.elsewhere != nil)
-    #expect(try offered { _ in }.tailscale == nil)
+    #expect(try offered { $0.hasTailscale = false }.elsewhere?.action.event == .getTailscale)
+    #expect(try offered { $0.lastLook = .held }.elsewhere?.action.event == .openTailscale)
+    #expect(try offered { _ in }.elsewhere == nil)
     let there = FoundMac(name: "Work", address: "work", online: false)
     let listed = try offered { facts in
       facts.lastLook = .held
       facts.directory.onTailnet = [there]
     }
-    #expect(listed.tailscale == nil)
     #expect(listed.elsewhere == nil)
   }
 

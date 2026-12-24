@@ -14,6 +14,7 @@
       PreviewSample(name: "Asked", state: permissions(.asked, .next("Next"))),
       PreviewSample(name: "One to go", state: permissions(.on("Allowed"), .present)),
       PreviewSample(name: "One to go, asked", state: permissions(.on("Allowed"), .asked)),
+      PreviewSample(name: "The second asked first", state: permissions(.passed, .asked)),
       PreviewSample(name: "Both on", state: permissions(.on("Allowed"), .on("Allowed"))),
     ]
 
@@ -21,53 +22,91 @@
       _ accessibility: MacPermissionState.Standing,
       _ screenRecording: MacPermissionState.Standing
     ) -> [MacPermissionState] {
-      let waiting = "Waiting for you in System Settings…"
-      return [
+      [
         MacPermissionState(
           id: "accessibility",
           symbol: "cursorarrow.click",
           title: "Accessibility",
-          detail: accessibility == .asked ? waiting : "So your other devices can click and type here.",
-          standing: accessibility
+          detail: accessibility == .asked
+            ? "Waiting for you in System Settings…" : "So your other devices can click and type here.",
+          standing: accessibility,
+          ask: accessibility == .on("Allowed")
+            ? nil : RowAction(title: "Allow Accessibility…", event: .allow("accessibility"))
         ),
         MacPermissionState(
           id: "screen",
           symbol: "rectangle.dashed.badge.record",
           title: "Screen & System Audio Recording",
           detail: screenRecording == .asked
-            ? waiting : "So they can see this screen. Echo closes and opens again, back on this page.",
-          standing: screenRecording
+            ? "Turn it on, then reopen Echo."
+            : "So they can see this screen. Echo closes and opens again, back on this page.",
+          standing: screenRecording,
+          ask: screenRecording == .on("Allowed")
+            ? nil : RowAction(title: "Allow Screen Recording…", event: .allow("screen"))
         ),
       ]
     }
 
+    /// What this Mac may be for.
+    static let introductionUses = [
+      MacUseState(
+        symbol: "macbook.and.iphone",
+        line: IntroductionLine(
+          title: "Share this Mac",
+          detail: "See and use it from your other devices, and open your other Macs from here."
+        )
+      ),
+      MacUseState(
+        symbol: "eye",
+        line: IntroductionLine(
+          title: "Only see other Macs",
+          detail: "Open them from here. Nothing on this Mac is shared."
+        )
+      ),
+    ]
+
     /// The last page's middle with nothing found yet.
     static let introductionDevices = MacDevicesState(
-      heading: "Macs on this network",
+      heading: "Nearby Macs",
       macs: [],
       pair: "Pair",
       paired: "Paired",
       look: lookingAgain,
-      notice: IntroductionLine(
-        title: "Looking for your Macs",
-        detail: "On the other Mac, open Echo and turn on Share this Mac."
+      notice: MacDevicesState.Notice(
+        symbol: "wifi.exclamationmark",
+        line: IntroductionLine(
+          title: "Looking for your Macs",
+          detail: "On the other Mac, open Echo and turn on Share this Mac."
+        ),
+        isLooking: true
       ),
-      phone: MacPhoneState(heading: "iPhone or iPad", title: "Scan a code with Echo on it", show: "Show Code"),
+      phone: MacPhoneState(
+        heading: "iPhone or iPad",
+        symbol: "ipad.and.iphone",
+        title: "Scan a code with Echo on it",
+        show: "Show Code"
+      ),
       otherWays: "Other ways to add a device",
-      elsewhere: IntroductionLine(
-        title: "On another network?",
-        detail: "Use Tailscale on both, with the same account."
+      elsewhere: MacDevicesState.Elsewhere(
+        line: IntroductionLine(
+          title: "On another network?",
+          detail: "Use Tailscale on both, with the same account."
+        ),
+        action: RowAction(title: "Get Tailscale", event: .getTailscale)
       ),
-      tailscale: RowAction(title: "Get Tailscale", event: .getTailscale),
       getEcho: "No Echo there yet? Get it for a Mac, or ask for the iPhone and iPad beta, at echotail.net."
     )
 
     /// With Local Network off for Echo.
     static let introductionCantLook = variant(introductionDevices) { devices in
       devices.look = nil
-      devices.notice = IntroductionLine(
-        title: "Echo can't look around",
-        detail: "Turn on Echo in System Settings, Privacy & Security, Local Network."
+      devices.notice = MacDevicesState.Notice(
+        symbol: "wifi.exclamationmark",
+        line: IntroductionLine(
+          title: "Echo can't look around",
+          detail: "Turn on Echo in System Settings, Privacy & Security, Local Network."
+        ),
+        isLooking: false
       )
     }
 
@@ -131,7 +170,9 @@
       PreviewSample(name: "Allow", state: macAllow),
       PreviewSample(name: "Allow, asked", state: macAsked),
       PreviewSample(name: "Allow, one to go", state: macOneToGo),
+      PreviewSample(name: "Allow, the second asked first", state: macPassed),
       PreviewSample(name: "Allow, both on", state: macAllowed),
+      PreviewSample(name: "Allow, sharing couldn't start", state: macAllowedProblem),
       PreviewSample(name: "Allow, only seeing", state: macShortcuts),
       PreviewSample(name: "Add, looking", state: macAdd),
       PreviewSample(name: "Add, found", state: macFound),
@@ -154,14 +195,8 @@
       body: .uses(
         shares: true,
         isEnabled: true,
-        share: IntroductionLine(
-          title: "Share this Mac",
-          detail: "See and use it from your other devices, and open your other Macs from here."
-        ),
-        see: IntroductionLine(
-          title: "Only see other Macs",
-          detail: "Open them from here. Nothing on this Mac is shared."
-        )
+        share: introductionUses[0],
+        see: introductionUses[1]
       )
     )
 
@@ -170,7 +205,8 @@
     }
     static let macAsked = macAllowing(1, "Allow Accessibility…") { $0.line = macAllow.frame.line }
     static let macOneToGo = macAllowing(2, "Allow Screen Recording…") { $0.line = "One to go." }
-    static let macAllowed = macAllowing(4, "Continue") { frame in
+    static let macPassed = macAllowing(4, "Reopen") { $0.line = macAllow.frame.line }
+    static let macAllowed = macAllowing(5, "Continue") { frame in
       frame.line = "Both are on. Your devices can see and use this Mac."
       frame.quiet = nil
     }
@@ -192,6 +228,13 @@
         },
         body: .permissions(introductionPermissions[sample].state)
       )
+    }
+
+    private static let macAllowedProblem = variant(macAllowed) { state in
+      state.frame.line = "Both are on."
+      state.frame.note = nil
+      state.frame.main?.isProminent = false
+      state.problem = cantListen
     }
 
     private static let macShortcuts = variant(macAllow) { state in
@@ -222,6 +265,7 @@
     }
 
     private static let macProblem = variant(macAdd) { state in
+      state.frame.main?.isProminent = false
       state.problem = cantListen
       state.body = .devices(variant(introductionFound) { $0.phone?.isEnabled = false })
     }

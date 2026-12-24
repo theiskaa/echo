@@ -5,6 +5,7 @@ import SwiftUI
 struct DevicesPage: View {
   let devices: MacDevicesState
   let send: (MainEvent) -> Void
+  @State private var place = LookingPlace()
 
   var body: some View {
     VStack(spacing: 0) {
@@ -14,7 +15,7 @@ struct DevicesPage: View {
             .transition(Motion.introductionSwap)
         }
       } rows: {
-        ForEach(devices.rows) { row in
+        ForEach(rows) { row in
           IntroductionRow(
             symbol: row.symbol,
             tile: row.tile,
@@ -34,8 +35,8 @@ struct DevicesPage: View {
           EmptyView()
         } rows: {
           IntroductionRow(
-            symbol: "ipad.and.iphone",
-            tile: phone.joined == nil ? .plain : .done,
+            symbol: phone.symbol,
+            tile: phone.tile,
             title: phone.title,
             detail: phone.joined,
             look: .compact
@@ -51,6 +52,14 @@ struct DevicesPage: View {
         .modifier(IntroductionPlace())
         .padding(.top, IntroductionLayout.waysGap)
     }
+    .onChange(of: devices.rows, initial: true) { _, new in
+      place = place.after(new)
+    }
+  }
+
+  private var rows: [DeviceRow] {
+    place.after(devices.rows)
+      .placed(devices.rows)
   }
 
   private func end(of row: DeviceRow) -> some View {

@@ -30,6 +30,7 @@ extension MainController {
   ///   - openPairCode: What bringing up the code does.
   ///   - settings: What a button in Settings does, such as Allow…, in the sidebar or the introduction.
   ///   - checkUpdates: What checking for a newer Echo as the introduction ends does.
+  ///   - permissions: Where each permission stands; by default as macOS says of the tests.
   ///   - pause: How the introduction waits; by default without end.
   /// - Returns: The controller.
   static func bare(
@@ -45,6 +46,7 @@ extension MainController {
     openPairCode: @escaping () -> Void = {},
     settings: @escaping (SettingsEvent) -> Void = { _ in },
     checkUpdates: @escaping () -> Void = {},
+    permissions: PermissionWatch = PermissionWatch(),
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
   ) -> MainController {
     if introduced {
@@ -80,7 +82,7 @@ extension MainController {
     return MainController(
       echo: echo,
       preferences: preferences,
-      permissions: PermissionWatch(),
+      permissions: permissions,
       configuration: .fixture(source: nil),
       presence: Presence(from: .at(locked: false, onConsole: true)),
       clock: AppClock(now: { .now }, pause: pause),

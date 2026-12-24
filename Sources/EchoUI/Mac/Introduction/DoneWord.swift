@@ -12,7 +12,7 @@ struct DoneWord: View {
       Text(text)
         .font(Typography.headline)
     }
-    .foregroundStyle(Colors.live)
+    .foregroundStyle(Colors.introductionDoneWord)
     .fixedSize()
   }
 }

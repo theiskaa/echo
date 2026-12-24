@@ -22,8 +22,8 @@ struct DevicesGroup<Beside: View, Rows: View>: View {
         rows
       }
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(heading)
+    // What stands beside the heading moves with it, one that comes while the group makes way for a problem too.
+    .geometryGroup()
   }
 }
 

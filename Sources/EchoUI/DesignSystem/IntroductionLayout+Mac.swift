@@ -18,9 +18,10 @@ extension IntroductionLayout {
     back: 0
   )
   /// In a window lower than the box, which has no room for the small mark: a page's title, its middle, and from the
-  /// window's foot to the buttons.
-  static let macLowTitle: CGFloat = 40
-  static let macLowMiddle: CGFloat = 132
+  /// window's foot to the buttons. They stand high enough that in the smallest window, 360 high, the Use page's second
+  /// choice shows its title over the button, so a person knows there is one.
+  static let macLowTitle: CGFloat = 32
+  static let macLowMiddle: CGFloat = 116
   static let macLowFoot = Spacing.m
   /// The main button's width, whatever its words.
   static let macMain: CGFloat = 240

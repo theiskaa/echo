@@ -23,6 +23,14 @@ extension IntroductionLayout {
   /// How much white the accent takes in dark for words that are a button: the system's blue then stands 4.5 to 1 on a
   /// row's capsule, where alone it stands 2.6 to 1 (measured on macOS 27).
   static let linkLight: CGFloat = 0.4
+  /// How much black it takes in light: the system's blue then stands 5.1 to 1 on a row's capsule, 4.7 while that is
+  /// held, and 6.4 on the page, where alone it stands 3.2, 2.9 and 4.0 to 1 (measured on macOS 27).
+  static let linkDark: CGFloat = 0.25
+  /// How much black the system's green takes in light for "Allowed" and "Paired": it then stands 4.6 to 1 on a card,
+  /// where alone it stands 2.0 to 1 (measured on macOS 27).
+  static let doneDark: CGFloat = 0.36
+  /// How far inside a row that is a button the keyboard's focus ring stands, as the card cuts what reaches past it.
+  static let rowRing: CGFloat = Spacing.xs
   /// Between two groups, and between the last and what else helps to add a device.
   static let groupGap: CGFloat = 18
   static let waysGap: CGFloat = 14

@@ -1,8 +1,8 @@
 import EchoFront
 import EchoUI
 
-/// The introduction's page of permissions on the Mac: one list, done in order, with the main button doing what the
-/// first one still off needs.
+/// The introduction's page of permissions on the Mac: one list, done in order unless the person asks for a later one
+/// first, with the main button doing what the present one needs.
 extension MacIntroductionPresenter {
   /// The page.
   ///
@@ -13,27 +13,32 @@ extension MacIntroductionPresenter {
   static func allow(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
     let needed = Permission.guideOrder.filter(Permission.needed(sharing: facts.shares).contains)
     let left = needed.filter { window.permissions[$0] != true }
+    let present = facts.asked.present(of: left)
     let problem = SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)
     return MacIntroductionState(
       frame: IntroductionPresenter.page(
         .allow,
         title: facts.shares ? MacIntroductionWords.allowTitle : MacIntroductionWords.shortcutsTitle,
-        line: line(left: left.count, shares: facts.shares),
+        line: line(left: left.count, facts),
         note: problem == nil ? note(facts, isReady: left.isEmpty) : nil,
-        main: main(for: left.first, facts, in: window),
+        main: main(for: present, facts, in: window),
         quiet: left.isEmpty ? nil : IntroductionPresenter.onward(IntroductionWords.notNow, ready: false)
       ),
-      body: .permissions(needed.map { state(of: $0, isPresent: $0 == left.first, facts, in: window) }),
+      body: .permissions(
+        needed.map { state(of: $0, turn: turn(of: $0, around: present, in: needed), facts, in: window) }
+      ),
       problem: problem
     )
   }
 
-  // A shared Mac needs two, and one that only sees others one.
-  private static func line(left: Int, shares: Bool) -> String {
-    switch left {
-    case 0: shares ? MacIntroductionWords.bothOn : MacIntroductionWords.shortcutsOn
-    case 1: shares ? MacIntroductionWords.oneToGo : MacIntroductionWords.shortcutsLine
-    default: MacIntroductionWords.allowLine
+  // A shared Mac needs two, and one that only sees others one. Both on is ready only where nothing holds sharing up.
+  private static func line(left: Int, _ facts: MacIntroductionFacts) -> String {
+    let words = MacIntroductionWords.self
+    return switch left {
+    case 0 where facts.shares: isHeld(facts) ? words.bothOnAlone : words.bothOn
+    case 0: words.shortcutsOn
+    case 1: facts.shares ? words.oneToGo : words.shortcutsLine
+    default: words.allowLine
     }
   }
 
@@ -53,46 +58,85 @@ extension MacIntroductionPresenter {
     in window: MainFacts
   ) -> IntroductionButton? {
     guard let present else {
-      return IntroductionPresenter.onward(IntroductionWords.next, ready: true)
+      return IntroductionPresenter.onward(IntroductionWords.next, ready: !isHeld(facts))
     }
     let status = row(present, facts, in: window).status
-    let (title, event): (String, SettingsEvent)
-    switch status {
-    case .reopening:
-      return nil
-    case .reopen(let reopen, _) where facts.asked.contains(present):
-      (title, event) = (reopen, .reopen)
-    case .on, .allow, .reopen:
-      (title, event) = (present.ask(on: facts.macOS), .allow(present.rawValue))
+    let action: RowAction? =
+      switch status {
+      case .reopen(let reopen, _) where facts.asked.waiting.contains(present):
+        RowAction(title: reopen, event: .reopen)
+      case .on, .allow, .reopen, .reopening:
+        ask(for: present, status, facts)
+      }
+    return action.map { action in
+      IntroductionButton(title: action.title, event: .introduction(.settings(action.event)), isProminent: true)
     }
-    return IntroductionButton(title: title, event: .introduction(.settings(event)), isProminent: true)
   }
 
-  // Its line says what it is for, and once asked for what Echo waits for.
+  // What asks for a permission, on the main button and on its own row: nothing once it is on or while Echo reopens.
+  private static func ask(
+    for permission: Permission,
+    _ status: PermissionRowState.Status,
+    _ facts: MacIntroductionFacts
+  ) -> RowAction? {
+    switch status {
+    case .on, .reopening: nil
+    case .allow, .reopen: RowAction(title: permission.ask(on: facts.macOS), event: .allow(permission.rawValue))
+    }
+  }
+
+  // Where a permission stands to the one the page is on.
+  private enum Turn {
+    case passed
+    case present
+    case next
+  }
+
+  private static func turn(of permission: Permission, around present: Permission?, in needed: [Permission]) -> Turn {
+    guard permission != present else {
+      return .present
+    }
+    let before = needed.prefix { $0 != present }
+    return before.contains(permission) ? .passed : .next
+  }
+
   private static func state(
     of permission: Permission,
-    isPresent: Bool,
+    turn: Turn,
     _ facts: MacIntroductionFacts,
     in window: MainFacts
   ) -> MacPermissionState {
     let row = row(permission, facts, in: window)
-    let (standing, waiting): (MacPermissionState.Standing, String?) =
-      switch row.status {
-      case .on: (.on(MacIntroductionWords.allowed), nil)
-      case _ where !isPresent: (.next(MacIntroductionWords.nextUp), nil)
-      case .reopening(let reopening): (.asked, reopening)
-      case _ where facts.asked.contains(permission): (.asked, MacIntroductionWords.waiting)
-      case .allow, .reopen: (.present, nil)
-      }
+    let isAsked = facts.asked.waiting.contains(permission)
     let reason =
       permission == .screenRecording ? MacIntroductionWords.othersSee : permission.reason(sharing: facts.shares)
+    let standing: MacPermissionState.Standing =
+      switch (row.status, turn) {
+      case (.on, _): .on(MacIntroductionWords.allowed)
+      case (_, .passed): .passed
+      case (_, .next): .next(MacIntroductionWords.nextUp)
+      case (.reopening, .present): .asked
+      case (.allow, .present), (.reopen, .present): isAsked ? .asked : .present
+      }
     return MacPermissionState(
       id: row.id,
       symbol: row.symbol,
       title: row.title,
-      detail: waiting ?? reason,
-      standing: standing
+      detail: waits(for: row.status, turn, isAsked: isAsked) ?? reason,
+      standing: standing,
+      ask: ask(for: permission, row.status, facts)
     )
+  }
+
+  // What Echo waits for, in place of what the permission is for; nil while it waits for nothing. macOS tells a running
+  // app about Screen Recording only after it reopens, so once asked for its row says so whatever its turn.
+  private static func waits(for status: PermissionRowState.Status, _ turn: Turn, isAsked: Bool) -> String? {
+    switch status {
+    case .reopening(let reopening): reopening
+    case .reopen where isAsked: MainWords.turnOnThenReopen
+    case .allow where isAsked && turn == .present: MacIntroductionWords.waiting
+    case .on, .allow, .reopen: nil
+    }
   }
 
   // The permission as Settings has it.

@@ -22,7 +22,7 @@ struct PermissionEnd: View {
           .font(Typography.headline)
           .foregroundStyle(.secondary)
           .transition(Motion.introductionSwap)
-      case .present:
+      case .present, .passed:
         EmptyView()
       }
     }
