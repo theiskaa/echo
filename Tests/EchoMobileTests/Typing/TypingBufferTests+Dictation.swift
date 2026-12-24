@@ -279,6 +279,20 @@ extension TypingBufferTests {
     #expect(buffer.text == " again")
   }
 
+  @Test("words iOS puts in its guess before a Return or letter typed by hand go after it, each time, and it is no text")
+  func guessBeforeKey() {
+    var returned = dictated("Hello world")
+    #expect(returned.insert("\n") == [.typed("\n")])
+    #expect(returned.replace(0..<11, with: "Hello world again") == [.fix(deletes: 0, text: "again")])
+    #expect(returned.insert("\n") == [.typed("\n")])
+    #expect(returned.replace(0..<17, with: "Hello world again and") == [.fix(deletes: 0, text: "and")])
+    #expect(returned.text == "Hello world again and")
+    var lettered = dictated("Hello world")
+    #expect(lettered.insert("x") == [.fix(deletes: 0, text: "x")])
+    #expect(lettered.replace(0..<11, with: "Hello world again") == [.fix(deletes: 0, text: " again")])
+    #expect(lettered.text == "Hello world again")
+  }
+
   @Test("a line break left in a guess is pressed once the dictation is over, and only the line after it is read back")
   func lineBreakAtEnd() {
     var buffer = dictated("Dear Anna")

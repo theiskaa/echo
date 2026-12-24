@@ -53,6 +53,8 @@ nonisolated struct TypingBuffer: Equatable {
   }
   /// What the Mac has of what was dictated last, until a key is typed by hand once the dictation is over.
   private(set) var dictated: DictatedText?
+  // How much of the tail's end came one character at a time while dictating, since iOS last wrote words there.
+  private var keyed = 0
   /// Whether the Mac's field is a password field, of which nothing is kept here. An input method's word being chosen
   /// as it becomes one stays as waiting text, chosen no more, so nothing typed for the password joins it.
   var secret = false {
@@ -215,6 +217,7 @@ nonisolated struct TypingBuffer: Equatable {
     }
     let units = Array(tail.utf16)
     guard !dictates, dictated == nil else {
+      let units = takeOutKeyed(after: range.upperBound)
       let changed = units[..<range.lowerBound] + string.utf16 + units[min(range.upperBound, units.count)...]
       let text = String(decoding: changed, as: UTF16.self)
       return dictate(text) { $0.change(to: text, takesBack: string.isEmpty) }
@@ -400,6 +403,22 @@ nonisolated struct TypingBuffer: Equatable {
     dictates ? dictated?.press(tail) ?? [] : endDictated()
   }
 
+  // Where iOS goes on with its guess before single characters that came after it, those were typed by hand: they went,
+  // and are no part of the dictated text any more, as a key with a modifier never is.
+  private mutating func takeOutKeyed(after end: Int) -> [UInt16] {
+    let typed = text(in: end..<max(end, tailLength))
+    let went = dictated.map { $0.refused.isEmpty && !$0.owes(tail) } ?? false
+    if dictates, went, !typed.isEmpty, typed.utf16.count <= keyed {
+      let said = text(in: 0..<end)
+      shift(by: end - tailLength)
+      tail = said
+      dictated?.keep(typed.contains { CommittedText.key($0) != nil } ? .move : .key, all: said)
+      changedItself = true
+    }
+    keyed = 0
+    return Array(tail.utf16)
+  }
+
   // The dictation is over: what is owed goes, the tail is what is known to be there before the Mac's caret, and what
   // can't go waits here.
   private mutating func endDictated() -> [Sent] {
@@ -433,6 +452,7 @@ nonisolated struct TypingBuffer: Equatable {
     }
     if !secret, dictatesOn, !isPressed(string, held: held) {
       let before = tail
+      keyed = string.count == 1 ? keyed + string.utf16.count : 0
       return dictate(before + string) { $0.type(string, after: before) }
     }
     if !secret, dictates, dictated != nil, let key = string.first {
