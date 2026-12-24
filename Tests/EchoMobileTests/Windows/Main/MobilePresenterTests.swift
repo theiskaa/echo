@@ -671,6 +671,22 @@ struct MobilePresenterTests {
     #expect(ending("studio.example.ts.net", true) == unhidden)
   }
 
+  @Test("on the introduction's page that visit blames Local Network too, over Close, and Return never opens Settings")
+  func localNetworkOffUnderIntroduction() throws {
+    let visit = VisitShown.studio(.ended(.cantReach(afterDrop: false)), choiceID: studio.choiceID)
+    let ending = { [self] (off: Bool) in
+      let facts = MobileIntroductionFacts(step: .find, here: .iPhone, visit: visit)
+      return state([], localNetworkOff: off, visit: visit, introduction: facts).introduction?.frame
+    }
+    let hidden = try #require(ending(true))
+    #expect(hidden.title == "Can't reach Studio")
+    #expect(hidden.line == MobileWords.localNetworkOff)
+    let openSettings = MainEvent.viewer(.openSystemSettings)
+    #expect(hidden.main == IntroductionButton(title: "Open Settings", event: openSettings, isProminent: true))
+    #expect(hidden.quiet == IntroductionButton(title: "Close", event: .viewer(.close)))
+    #expect(ending(false)?.main?.event == .viewer(.again))
+  }
+
   @Test("nothing found on this network shows no section: no heading, no looking, no note")
   func noSectionWhenNothingFound() throws {
     var known = studio

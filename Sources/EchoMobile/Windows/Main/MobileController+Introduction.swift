@@ -114,14 +114,15 @@ extension MobileController {
     introducing && pairedRead && stage != nil && preferences.introduction.mayLook
   }
 
-  // The wait before the next look on the last page; nil for none.
+  // The wait before the next look on the last page; nil for none. A visit nothing answered while Local Network is off
+  // holds none back: a look is what finds it on again.
   private var nextLook: Duration? {
     let unpaired = search.directory.listed.filter { $0.pairedKey == nil }
     return IntroductionLook(
       onLastPage: onLastPage,
       inFront: isActive,
       isCovered: settings.isOpen || gesturesOpen || scan.isUp,
-      visiting: visit?.shown != nil,
+      visiting: visit?.shown.map { !($0.unanswered && search.localNetworkOff) } ?? false,
       looking: search.isLooking,
       found: !unpaired.isEmpty && unpaired.allSatisfy { $0.sharing == true },
       lookedHere: lookedHere,

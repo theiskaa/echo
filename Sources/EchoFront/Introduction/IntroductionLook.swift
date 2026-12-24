@@ -17,7 +17,7 @@ package struct IntroductionLook: Equatable, Sendable {
   package var inFront: Bool
   /// Whether a sheet is over the page, as Settings, so nothing found would show.
   package var isCovered: Bool
-  /// Whether any visit is open.
+  /// Whether a visit is open that a look wouldn't help.
   package var visiting: Bool
   /// Whether a look is under way.
   package var looking: Bool

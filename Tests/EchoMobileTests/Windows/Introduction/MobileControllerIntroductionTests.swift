@@ -4,6 +4,7 @@ import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoFront
@@ -27,13 +28,14 @@ struct MobileControllerIntroductionTests {
     mayConnectHere: false
   )
 
-  // A device whose window hasn't been in front yet. A look finds `nearby`, sharing, each with a key of its own, and
-  // takes until the test ends the looks where it `stalls`.
+  // A device whose window hasn't been in front yet. A look finds `nearby`, sharing, each with a key of its own, its
+  // browse going as `browse` says, and takes until the test ends the looks where it `stalls`.
   private func controller(
     paired: [PairedMac] = [],
     kept: String? = nil,
     keeping: ListKeeping = .unsaved(),
     nearby: [FoundMac] = [],
+    browse: @escaping @Sendable () -> NearbyLook.Browse = { .underWay(after: .zero) },
     stalls: Bool = false,
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
   ) async throws -> MobileController {
@@ -56,7 +58,7 @@ struct MobileControllerIntroductionTests {
             let never = ManualClock()
             try? await never.sleep(for: .seconds(1))
           }
-          return NearbyLook(macs: nearby, browse: .underWay(after: .zero))
+          return NearbyLook(macs: nearby, browse: browse())
         },
         tailnet: Tailnet(macs: { [] }),
         ask: { [studio] address, _, _ in
@@ -220,6 +222,29 @@ struct MobileControllerIntroductionTests {
     }
     #expect(macs.map(\.id) == ["Office.local"])
     await clock.until(asleep: .seconds(3))
+  }
+
+  @Test("the page of a Mac Local Network hid blames it until Echo is back in front and a look finds it on again")
+  func localNetworkTurnedOn() async throws {
+    let isOff = Mutex(true)
+    let controller = try await controller(
+      kept: "find",
+      browse: { isOff.withLock(\.self) ? .refused : .underWay(after: .zero) },
+      dial: { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) }
+    )
+    await onPage(controller)
+    controller.send(.main(.lookAgain))
+    await untilObserved { controller.search.localNetworkOff }
+    controller.send(.typed("studio.local"))
+    controller.send(.pairTyped)
+    await untilObserved { controller.state.introduction?.frame.line == MobileWords.localNetworkOff }
+    isOff.withLock { $0 = false }
+    controller.enter(.inactive)
+    controller.enter(.active)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await untilObserved { controller.state.introduction?.frame.main?.event == .viewer(.again) }
+    #expect(controller.state.introduction?.frame.line == ViewerWords.typedCantReach)
   }
 
   @Test("Back from the last page stops the look under way, and no other comes on the welcome")

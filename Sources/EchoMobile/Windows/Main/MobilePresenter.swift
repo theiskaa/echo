@@ -50,7 +50,13 @@ enum MobilePresenter {
     preferences: PreferenceFacts,
     introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
-    let introduction = introduction.flatMap(MobileIntroductionPresenter.state)
+    // A visit to a Mac that Local Network hid says so on the introduction's page as on the window's own.
+    let isHidden = visit.map(directory.localNetworkHid) ?? false
+    var introducing = introduction
+    if isHidden, let ending = visit?.chrome.message {
+      introducing?.visit?.chrome.message = blamingLocalNetwork(ending)
+    }
+    let introduction = introducing.flatMap(MobileIntroductionPresenter.state)
     let macs = directory.macs
     let paired = directory.paired
     let facts = directory.pages
@@ -99,7 +105,7 @@ enum MobilePresenter {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = picture.between
     }
-    if let visit, directory.localNetworkHid(visit), case .message(let ending) = visitStage {
+    if isHidden, case .message(let ending) = visitStage {
       visitStage = .message(blamingLocalNetwork(ending))
     }
     // The first moments of a first pairing, by a name typed or a code scanned, say nothing yet: the welcome stays.
@@ -407,11 +413,11 @@ enum MobilePresenter {
   }
 
   // How a visit to a Mac that Local Network hid ended: that it is off for Echo, in the place of what to check on the
-  // Mac, over Open Settings, then Try Again.
+  // Mac, over Open Settings, and under it Try Again, or Close on the introduction's page, which has no bar for it.
   private static func blamingLocalNetwork(_ ending: ViewerMessage) -> ViewerMessage {
     var message = ending
     message.body = MobileWords.localNetworkOff
-    message.secondary = ending.action.map { ViewerAction(title: $0.title, event: $0.event) }
+    message.secondary = ending.secondary ?? ending.action.map { ViewerAction(title: $0.title, event: $0.event) }
     message.action = ViewerAction(title: MobileWords.openSettings, event: .openSystemSettings, isDefault: true)
     return message
   }

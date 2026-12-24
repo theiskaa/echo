@@ -67,9 +67,9 @@ package enum IntroductionPresenter {
   /// and for its picture.
   ///
   /// The title, the line and the buttons are the message's own. One with no button gets the visit's way out, Cancel or
-  /// Disconnect, which the app has in the header the page covers. An answer to a code is never pressed by Return, and
-  /// only a code has Back: without it, someone who pressed Pair on a stranger's Mac could only leave by saying the
-  /// codes differ.
+  /// Disconnect, which the app has in the header the page covers. An answer to a code is never pressed by Return, nor
+  /// is Open Settings, which leaves Echo, and only a code has Back: without it, someone who pressed Pair on a
+  /// stranger's Mac could only leave by saying the codes differ.
   ///
   /// - Parameters:
   ///   - visit: The visit as shown.
@@ -88,7 +88,7 @@ package enum IntroductionPresenter {
         title: action.title,
         event: .viewer(action.event),
         isProminent: action.isDefault,
-        takesReturn: action.isDefault && !comparing
+        takesReturn: action.isDefault && !comparing && action.event != .openSystemSettings
       )
     }
     let leave = visit.chrome.trailing.map { IntroductionButton(title: $0, event: .viewer(.leave)) }
