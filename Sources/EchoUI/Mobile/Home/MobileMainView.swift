@@ -144,7 +144,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .sheet(isPresented: Binding(get: { state.scan != nil }, set: { if !$0 { send(.scan(.cancel)) } })) {
       if let scan = state.scan {
         // The window's width, not the sheet's own, which a form makes compact, says which sheet it is.
-        ScanSheet(state: scan, send: send) {
+        ScanSheet(state: scan, rises: oneColumn, send: send) {
           camera
         }
       }

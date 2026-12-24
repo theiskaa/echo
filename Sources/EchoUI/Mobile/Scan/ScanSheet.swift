@@ -18,6 +18,8 @@ import SwiftUI
 /// is the one Help › Gestures' sheet has. Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
+  /// Whether it is a sheet from the foot, as in a window of a compact width, rather than the system's form.
+  let rises: Bool
   let send: (MobileEvent) -> Void
   let camera: Camera
   // When the height it left goes, and when the field for a Mac's name takes the keyboard.
@@ -41,10 +43,12 @@ struct ScanSheet<Camera: View>: View {
 
   init(
     state: ScanSheetState,
+    rises: Bool,
     send: @escaping (MobileEvent) -> Void,
     @ViewBuilder camera: () -> Camera
   ) {
     self.state = state
+    self.rises = rises
     self.send = send
     self.camera = camera()
     let first = PresentationDetent.height(state.showsName ? ScanLayout.firstNameHeight : ScanLayout.firstHeight)
@@ -176,7 +180,10 @@ struct ScanSheet<Camera: View>: View {
     guard let next = state.showsOtherWays ? .large : fitted.map(PresentationDetent.height), next != height else {
       return
     }
-    left.insert(height)
+    // A form with two heights leaves the window's middle for its foot until it has one again.
+    if rises {
+      left.insert(height)
+    }
     withAnimation(reduceMotion ? Motion.reduced : Motion.slide) {
       height = next
     }
@@ -285,7 +292,7 @@ struct ScanSheet<Camera: View>: View {
   #Preview("How to scan, what was wrong with a read, the other ways and the field for a name alone") {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanSheets, id: \.name) { sample in
-        ScanSheet(state: sample.state) { _ in
+        ScanSheet(state: sample.state, rises: true) { _ in
         } camera: {
           ScanStandIn()
         }
@@ -297,7 +304,7 @@ struct ScanSheet<Camera: View>: View {
   #Preview("After a read, dark") {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanWaits, id: \.name) { sample in
-        ScanSheet(state: sample.state) { _ in
+        ScanSheet(state: sample.state, rises: true) { _ in
         } camera: {
           ScanStandIn()
         }
