@@ -104,7 +104,7 @@ extension MainController {
     introduction.followings = [place, look]
   }
 
-  // The main button. What this Mac is for takes effect only here: said once even when it changes nothing, so the page
+  // The main button. What this Mac is for is chosen only here: said once even when it changes nothing, so the page
   // shows it from then on. While an update hands sharing over it would be dropped, so the page waits.
   private func goOn() {
     if let facts = introductionFacts, facts.step == .use {
@@ -112,7 +112,7 @@ extension MainController {
         return
       }
       if facts.use != facts.shares || !facts.hasChosen {
-        echo.send(.share(facts.use))
+        echo.send(.share(facts.use, later: true))
       }
     }
     preferences.shared.introduction.next()
@@ -169,13 +169,14 @@ extension MainController {
       isVisiting: isVisiting,
       paired: Set(echo.macs.map(\.key)),
       allowed: Set(permissions.states.filter(\.value).keys),
-      guide: preferences.guideMark
+      guide: preferences.guideMark,
+      sharingWaits: echo.sharingWaits
     )
   }
 
   // The page changed, a visit began or ended, a permission was turned on or the guide went on to one, or something was
-  // paired: the sheet with a code goes, what the page left kept goes with it, and as the introduction ends the window
-  // does what it does as it opens.
+  // paired: the sheet with a code goes, what the page left kept goes with it, sharing that waited for the page starts,
+  // and as the introduction ends the window does what it does as it opens.
   private func placeChanged(_ place: IntroductionWatch.Place?) {
     let last = introduction.place
     introduction.place = place
@@ -192,6 +193,9 @@ extension MainController {
     if turned {
       session.shares = nil
       session.isBack = false
+    }
+    if last.sharingWaits, !place.sharingWaits, preferences.shareThisMac {
+      echo.send(.share(true))
     }
     if turned || (place.step != nil && place.isVisiting != last.isVisiting) {
       AccessibilityNotification.ScreenChanged()

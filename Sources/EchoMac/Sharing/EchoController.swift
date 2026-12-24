@@ -14,6 +14,8 @@ import Observation
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
   private(set) var sharing = false
+  /// Whether sharing started since launch, so what macOS asks about as it does has been asked.
+  private(set) var hasShared = false
   /// Services still winding down after sharing was switched off, whose sessions may still post until they end.
   var stopsUnderway: Int {
     lifetime.stopsUnderway
@@ -182,9 +184,7 @@ final class EchoController {
       self.handingOver = true
       shutForUpdate(true)
     }
-    if preferences.shareThisMac {
-      startSharing()
-    }
+    resumeSharing()
   }
 
   /// Does what the person asked. While Echo is closed, nothing that would let a session start goes through: sharing
@@ -193,7 +193,7 @@ final class EchoController {
   /// - Parameter action: What they asked.
   func send(_ action: EchoAction) {
     switch action {
-    case .share(let on):
+    case .share(let on, let later):
       // An install has handed sharing as it stood to the new copy: it changes only once that copy is in charge.
       guard !handingOver else { return }
       // Without this Mac's key nothing can be shared, and saying so stays.
@@ -212,7 +212,7 @@ final class EchoController {
         sharing = thisMac != nil
       } else {
         // A Stop still holding is waited out: the new service knows nothing of the Mac stopped.
-        resumeSharing()
+        resumeSharing(asked: !later)
       }
     case .letControl(let on):
       prompt.control = on
@@ -325,6 +325,7 @@ final class EchoController {
       sharingEnded()
     }
     sharing = true
+    hasShared = true
   }
 
   // The service's run ended: closing stops this copy listening but not the person's choice, so the switch stays as
@@ -373,9 +374,14 @@ final class EchoController {
   }
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
-  func resumeSharing() {
+  ///
+  /// - Parameter asked: Whether the person switched it on now, so it doesn't wait for the introduction.
+  func resumeSharing(asked: Bool = false) {
     if !preferences.shareThisMac {
       sharing = false
+    } else if sharingWaits, !asked {
+      // Shown as the person chose, and started once the introduction lets it.
+      sharing = thisMac != nil
     } else if service == nil, let left = stopLeft {
       // A new service knows nothing of the Stop: it starts once the Stop has run its time, shown on meanwhile.
       sharing = thisMac != nil

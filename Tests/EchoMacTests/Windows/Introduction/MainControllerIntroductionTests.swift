@@ -158,6 +158,29 @@ struct MainControllerIntroductionTests {
     await pauses.asked(for: IntroductionLook.first)
   }
 
+  @Test("sharing chosen here is kept and shown at once, but starts only as the last page comes, after a relaunch too")
+  func sharesOnLastPage() async throws {
+    let kept = PreferenceStore.inMemory()
+    kept.set(IntroductionStep.use.rawValue, forKey: "introduction")
+    let held = HeldServing()
+    defer { held.endAll() }
+    let main = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
+    main.introduce(.next)
+    await turn()
+    #expect(main.echo.sharing)
+    #expect(main.echo.service == nil)
+    let again = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
+    #expect(again.introductionFacts?.step == .allow)
+    #expect(again.echo.sharing)
+    #expect(again.echo.service == nil)
+    #expect(again.echo.problem == nil)
+    again.introduce(.next)
+    await held.ran(1)
+    again.introduce(.back)
+    await turn()
+    #expect(held.log == [.run(1)])
+  }
+
   @Test("Not Now makes the look and the check for updates the window opening held back, once, while it is open")
   func afterSkip() async throws {
     for isOpen in [true, false] {
@@ -291,15 +314,17 @@ struct MainControllerIntroductionTests {
     #expect(!main.overlayShown)
   }
 
-  @Test("skipped with this Mac shared or something paired, nothing is left to finish")
+  @Test("skipped with this Mac shared or something paired, nothing is left to finish, and what was shared starts")
   func nothingLeft() async throws {
     let shared = choices(at: .allow)
     shared.shareThisMac = true
     let held = HeldServing()
     defer { held.endAll() }
     let main = MainController.bare(shared, thisMac: .success(try await home()), serving: held.serving)
+    #expect(main.echo.service == nil)
     main.introduce(.skip)
     #expect(shared.shared.introduction.standing == .done)
+    await held.ran(1)
     let paired = choices(at: "skipped")
     let phone = PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true)
     let other = MainController.bare(paired, thisMac: .success(try await home(phone)))

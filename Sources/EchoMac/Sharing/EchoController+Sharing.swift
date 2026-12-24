@@ -13,15 +13,24 @@ extension EchoController {
     sharing || stopsUnderway > 0
   }
 
+  /// Whether sharing the person chose waits for the introduction: it says itself on this network, which brings up
+  /// macOS's Local Network question as a look does, so the first time it doesn't start on a page before the one that
+  /// says why.
+  var sharingWaits: Bool {
+    let introduction = preferences.shared.introduction
+    return !hasShared && introduction.step != nil && !introduction.mayLook
+  }
+
   /// Whether this copy shares as the person chose, so a copy an update opened may take over from the one before: not
   /// when their choices couldn't be read, nor when sharing is on and couldn't start, as without this Mac's key.
   var sharesAsChosen: Bool {
-    !preferences.choicesUnread && (!preferences.shareThisMac || service != nil)
+    !preferences.choicesUnread && (!preferences.shareThisMac || service != nil || sharingWaits)
   }
 
   /// Whether this copy may take over from the copy an update replaces, by what that copy said of its sharing: only when
-  /// it recovered the same choice, and listens whenever that copy shared; never when what it said can't be read; and
-  /// with no word from it, as from an older copy, when it shares as chosen (``sharesAsChosen``).
+  /// it recovered the same choice, and listens whenever that copy shared, unless it waits (``sharingWaits``); never
+  /// when what it said can't be read; and with no word from it, as from an older copy, when it shares as chosen
+  /// (``sharesAsChosen``).
   ///
   /// - Parameter handed: What the copy before it said, as the install committed.
   /// - Returns: Whether it may say it is ready.
@@ -32,7 +41,8 @@ extension EchoController {
     case .unreadable:
       false
     case .said(let before):
-      !preferences.choicesUnread && preferences.shareThisMac == before.chosen && (!before.serving || host.isListening)
+      !preferences.choicesUnread && preferences.shareThisMac == before.chosen
+        && (!before.serving || host.isListening || sharingWaits)
     }
   }
 
