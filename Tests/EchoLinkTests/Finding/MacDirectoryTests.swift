@@ -118,6 +118,29 @@ struct MacDirectoryTests {
     #expect(directory.listed.map(\.online) == [nil])
   }
 
+  @Test("a Mac a tailnet's list shows online isn't known to be once a visit finds nobody there")
+  func silentOnTailnet() {
+    var directory = Self.directory(
+      paired: [Self.opened("Studio", at: "studio.ts.net")],
+      tailnet: [FoundMac(name: "studio", address: "studio.ts.net", online: true)],
+      answers: ["studio.ts.net": Self.key]
+    )
+    directory.fellSilent("studio.ts.net")
+    #expect(directory.listed.map(\.sharing) == [false])
+    #expect(directory.listed.map(\.online) == [nil])
+  }
+
+  @Test("a Mac never paired isn't listed as sharing once a visit finds nobody there")
+  func silentUnpaired() {
+    var directory = Self.directory(
+      network: [FoundMac(name: "Office", address: "office.local", online: true)],
+      answers: ["office.local": Self.key]
+    )
+    #expect(directory.listed.map(\.sharing) == [true])
+    directory.fellSilent("office.local")
+    #expect(directory.listed.map(\.sharing) == [false])
+  }
+
   @Test("a Mac found and never paired keeps its row as a visit finds nobody there, until a look hears nothing either")
   func silentNearby() {
     var directory = Self.directory(

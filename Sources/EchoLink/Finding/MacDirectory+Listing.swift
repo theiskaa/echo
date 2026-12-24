@@ -9,8 +9,8 @@ extension MacDirectory {
     return opened + others(besides: opened)
   }
 
-  /// The Macs found and sharing that are neither opened as paired nor allowed to open this one. Every Mac here answered
-  /// as sharing, so its key says whether it is allowed.
+  /// The Macs found that are neither opened as paired nor allowed to open this one, as the key each answered with says;
+  /// one a visit found nobody at has none to say it, so it counts as not paired.
   ///
   /// - Parameter listed: The Macs this directory lists (``listed``), as the draw already read them, so they are listed
   ///   once.
@@ -105,7 +105,7 @@ extension MacDirectory {
         name: mac.name,
         address: mac.address,
         online: mac.online,
-        sharing: true,
+        sharing: isSharing(mac.address),
         otherKey: false,
         device: remembered?.device
       )

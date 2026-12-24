@@ -12,7 +12,7 @@ package enum MacAvailability: Equatable {
   case otherKey
   /// Offline.
   case offline
-  /// A paired Mac that didn't answer and that no list shows online or offline.
+  /// Didn't answer, and no list shows it online or offline.
   case outOfReach
   /// There, but not sharing.
   case notSharing

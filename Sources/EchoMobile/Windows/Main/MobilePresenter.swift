@@ -145,7 +145,7 @@ enum MobilePresenter {
       if mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
         shown.localNetwork = localNetwork
       }
-      if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
+      if mac.isOutOfReach, mac.pairedKey != nil, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
           title: MobileWords.awayFromHome,
           detail: MobileWords.needsTailscale,

@@ -886,6 +886,16 @@ struct MobilePresenterTests {
     #expect(routed.away == nil)
   }
 
+  @Test("a Mac never paired that didn't answer says so on its page, and nothing of being away from home")
+  func unpairedOutOfReach() throws {
+    var silent = studio
+    (silent.online, silent.sharing) = (nil, false)
+    let chosen = Chosen.mac(choiceID: silent.choiceID)
+    let shown = try #require(page(state([silent], paired: [pairedStudio.known], chosen: chosen)))
+    #expect(shown.page.line == MobileWords.cantReachHere)
+    #expect(shown.away == nil)
+  }
+
   @Test("a Mac that can be reached has no away note")
   func reachedMacHasNoAwayNote() throws {
     var known = studio
