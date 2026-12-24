@@ -25,7 +25,7 @@ extension StageInput {
   /// - Parameter text: The text.
   func type(_ text: String) {
     // With the keyboard the person's again, one character is typed by hand, unless iOS took words back for it.
-    if dictationEnds != nil, text.count == 1, !buffer.owes {
+    if dictationEnds != nil, text.count == 1, buffer.dictated?.tookBack != true {
       dictationEnded()
     }
     guard !(dropsDictation && hold.dictating) else {
@@ -45,9 +45,7 @@ extension StageInput {
       }
       return
     }
-    // A character typed with a modifier of the row on is that modifier's key, never a word.
-    let pressed = text.count == 1 && !keys.rowModifiers.isEmpty
-    go { $0.insert(text, pressed: pressed) }
+    go { $0.insert(text, held: keys.rowModifiers) }
   }
 
   /// Text written into Line's line as it is, line breaks and all, as a paste writes it.
@@ -265,18 +263,18 @@ extension StageInput {
     dropsDictation = hold.dictating
   }
 
-  /// The tail empties, as the Mac's caret may move, and the keyboard is told. Dictated words that wait for iOS to go on
-  /// with them go first, unless the caret may have moved already.
+  /// The tail empties, as what is before the Mac's caret may not be it any more, and the keyboard is told.
   ///
   /// - Parameters:
-  ///   - moved: Whether it may have.
-  ///   - elsewhere: Whether what is typed next goes to another place, as after a click. Over a pause it never does: all
-  ///     that is typed then goes together, or is kept apart as one.
-  func forgetTail(moved: Bool = false, elsewhere: Bool = true) {
-    if controlling, !moved {
+  ///   - gap: What comes, as what is dictated next begins after it: a key by hand unless said. Over a pause nothing
+  ///     does, as all that is typed then goes together, or is kept apart as one.
+  ///   - settling: Whether dictated words that wait for iOS to go on with them go before it, as they do unless it came
+  ///     already.
+  func forgetTail(_ gap: DictatedText.Gap = .key, settling: Bool = true) {
+    if controlling, settling {
       settleDictated()
     }
-    if buffer.forgetTail(elsewhere: elsewhere && !hold.paused) {
+    if buffer.forgetTail(hold.paused ? .pause : gap) {
       tellTyped()
     }
   }
@@ -301,7 +299,7 @@ extension StageInput {
     }
     guard !paused else {
       hold.pause(at: elapsed(), leaving: !isActive)
-      forgetTail(moved: true)
+      forgetTail(.pause, settling: false)
       return
     }
     settleDictated()
@@ -317,7 +315,7 @@ extension StageInput {
     }
     let ahead = hold.resume(at: elapsed())
     if ahead.isEmpty {
-      forgetTail(elsewhere: moved && !typesRest)
+      forgetTail(moved && !typesRest ? .move : .pause)
     }
     send(ahead)
   }
@@ -421,7 +419,7 @@ extension StageInput {
   // fix of it would delete something else there.
   private func typesOn() {
     if hold.typesOn(at: elapsed()) {
-      forgetTail(moved: true)
+      forgetTail(.move, settling: false)
     }
   }
 

@@ -153,7 +153,7 @@ extension StageInput {
     guard !fence.awaits else {
       return .watching
     }
-    forgetTail()
+    forgetTail(.move)
     typedMayMove()
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture), by: input)

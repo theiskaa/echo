@@ -1,3 +1,4 @@
+import EchoWire
 import Testing
 
 @testable import EchoMobile
@@ -187,14 +188,27 @@ extension TypingBufferTests {
     return buffer
   }
 
-  @Test("one letter said goes as a fix does, which no key held on the Mac makes a shortcut, and one pressed as typed")
+  @Test("one letter said goes as a fix does, and as the key it is with a modifier of the row on, which is no text")
   func oneLetter() {
     var buffer = dictated("I")
     #expect(buffer.insert("q") == [.fix(deletes: 0, text: "q")])
-    #expect(buffer.insert("q", pressed: true) == [.typed("q")])
+    #expect(buffer.insert("q", held: .command) == [.typed("q")])
+    #expect(buffer.text == "Iq")
+    #expect(buffer.changedItself)
   }
 
-  @Test("a Return or a Delete by hand goes after the change dictation still owes")
+  @Test("no modifier of the row goes with what iOS types by itself: a space, several letters or its final words")
+  func modifierNotWithDictation() {
+    var buffer = dictated("Hello")
+    #expect(buffer.insert(" ", held: .command) == [.fix(deletes: 0, text: " ")])
+    #expect(buffer.insert("wo", held: .command) == [.fix(deletes: 0, text: "wo")])
+    _ = buffer.insert("a")
+    _ = buffer.replace(8..<9, with: "")
+    #expect(buffer.insert("I", held: .command).isEmpty)
+    #expect(buffer.settleDictated() == [.fix(deletes: 1, text: "I")])
+  }
+
+  @Test("a Return or a Delete by hand goes after the change dictation still owes, and a letter after it goes too")
   func handKeyAfterChange() {
     let owed = TypingBuffer.Sent.fix(deletes: 1, text: "ld")
     var returned = dictated("Hello word")
@@ -204,6 +218,46 @@ extension TypingBufferTests {
     _ = deleted.replace(0..<10, with: "Hello world")
     #expect(deleted.deleteBackward() == [owed, .delete])
     #expect(deleted.insert("d") == [.fix(deletes: 0, text: "d")])
+  }
+
+  @Test("whether iOS goes on with its guess or ends it after a key by hand, what went stays and only new words go")
+  func guessAfterKey() {
+    let guesses: [(inout TypingBuffer) -> [TypingBuffer.Sent]] = [
+      { $0.replace(0..<5, with: "Hallo world") },
+      { buffer in
+        _ = buffer.replace(0..<5, with: "")
+        return buffer.insert("Hallo world")
+      },
+    ]
+    for guess in guesses {
+      var shortcut = dictated("Hello")
+      _ = shortcut.insert("c", held: .command)
+      #expect(guess(&shortcut) == [.fix(deletes: 0, text: " world")])
+      var returned = dictated("Hello")
+      _ = returned.insert("\n", held: .shift)
+      #expect(guess(&returned) == [.fix(deletes: 0, text: "world")])
+      var deleted = dictated("Hello")
+      _ = deleted.deleteBackward()
+      #expect(guess(&deleted) == [.fix(deletes: 0, text: " world")])
+    }
+  }
+
+  @Test("a word deleted by hand while the person dictates gives way to the one iOS then puts in its place")
+  func wordDeleted() {
+    var buffer = dictated("go to shop")
+    for _ in "shop" {
+      _ = buffer.deleteBackward()
+    }
+    #expect(buffer.replace(0..<6, with: "go to market") == [.fix(deletes: 0, text: "market")])
+  }
+
+  @Test("iOS taking back what it wrote before two quick Deletes by hand is no third Delete")
+  func takenBackAfterDeletes() {
+    var buffer = dictated("Hello word")
+    _ = buffer.deleteBackward()
+    _ = buffer.deleteBackward()
+    #expect(buffer.replace(0..<10, with: "", deleting: true).isEmpty)
+    #expect(buffer.insert("Hello world.").isEmpty)
   }
 
   @Test("a line break left in a guess is pressed once the dictation is over, and only the line after it is read back")
@@ -255,7 +309,7 @@ extension TypingBufferTests {
   @Test("dictated text stays to be read where the Mac's caret may have moved, and is forgotten as the dictation ends")
   func movedWhileDictating() {
     var buffer = dictated("Hello")
-    let changed = buffer.forgetTail()
+    let changed = buffer.forgetTail(.move)
     #expect(!changed)
     #expect(buffer.replace(0..<5, with: "Hallo world") == [.fix(deletes: 0, text: "world")])
     #expect(buffer.text == "Hallo world")

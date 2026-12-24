@@ -20,7 +20,7 @@ extension StageInput {
     let turned = focusTurn.map { $0 != focus.turn } ?? false
     let unnamed = focus.field == .unknown || focus.field == .notText
     if turned || unnamed {
-      forgetTail(moved: true, elsewhere: turned)
+      forgetTail(turned ? .move : .pause, settling: false)
     }
     buffer.dictatesWhole = focus.field == .notText
     if turned && !(hold.paused && focus.field == .text) || unnamed {
@@ -38,7 +38,7 @@ extension StageInput {
   func focusStartsOver() {
     focusTurn = nil
     hold.aheadMoves()
-    forgetTail(moved: true)
+    forgetTail(.move, settling: false)
     typedMayMove()
   }
 
