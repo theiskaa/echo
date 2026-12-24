@@ -68,11 +68,14 @@ enum MacIntroductionPresenter {
       body: .uses(
         shares: facts.use,
         isEnabled: canChoose,
-        share: IntroductionLine(
-          title: SettingLabelWords.shareThisMac,
-          detail: MacIntroductionWords.shareDetail
+        share: MacUseState(
+          symbol: "macbook.and.iphone",
+          line: IntroductionLine(title: SettingLabelWords.shareThisMac, detail: MacIntroductionWords.shareDetail)
         ),
-        see: IntroductionLine(title: MacIntroductionWords.see, detail: MacIntroductionWords.seeDetail)
+        see: MacUseState(
+          symbol: "eye",
+          line: IntroductionLine(title: MacIntroductionWords.see, detail: MacIntroductionWords.seeDetail)
+        )
       )
     )
   }

@@ -41,6 +41,24 @@
       ]
     }
 
+    /// What this Mac may be for.
+    static let introductionUses = [
+      MacUseState(
+        symbol: "macbook.and.iphone",
+        line: IntroductionLine(
+          title: "Share this Mac",
+          detail: "See and use it from your other devices, and open your other Macs from here."
+        )
+      ),
+      MacUseState(
+        symbol: "eye",
+        line: IntroductionLine(
+          title: "Only see other Macs",
+          detail: "Open them from here. Nothing on this Mac is shared."
+        )
+      ),
+    ]
+
     /// The last page's middle with nothing found yet.
     static let introductionDevices = MacDevicesState(
       heading: "Nearby Macs",
@@ -169,14 +187,8 @@
       body: .uses(
         shares: true,
         isEnabled: true,
-        share: IntroductionLine(
-          title: "Share this Mac",
-          detail: "See and use it from your other devices, and open your other Macs from here."
-        ),
-        see: IntroductionLine(
-          title: "Only see other Macs",
-          detail: "Open them from here. Nothing on this Mac is shared."
-        )
+        share: introductionUses[0],
+        see: introductionUses[1]
       )
     )
 

@@ -3,24 +3,27 @@ import SwiftUI
 /// One of the two things this Mac may be for, as a row that is a button: its symbol, its words and a tick, all of which
 /// fade to the accent together as it is chosen.
 struct UseChoice: View {
-  let line: IntroductionLine
-  let shares: Bool
+  let use: MacUseState
   let isChosen: Bool
   let choose: () -> Void
 
   var body: some View {
     Button(action: choose) {
       IntroductionRow(
-        symbol: shares ? "macbook.and.iphone" : "eye",
-        tile: isChosen ? .accent : .plain,
-        title: line.title,
-        detail: line.detail
+        symbol: use.symbol,
+        tile: tile,
+        title: use.line.title,
+        detail: use.line.detail
       ) {
         tick
       }
     }
     .buttonStyle(ChoiceCardStyle(isChosen: isChosen))
     .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+
+  private var tile: IntroductionTile.Look {
+    isChosen ? .accent : .plain
   }
 
   private var tick: some View {
@@ -49,7 +52,7 @@ struct UseChoice: View {
     LightAndDark {
       VStack(spacing: IntroductionLayout.choiceGap) {
         ForEach([true, false], id: \.self) { shares in
-          UseChoice(line: PreviewStates.introductionCards[shares ? 0 : 1], shares: shares, isChosen: shares == chosen) {
+          UseChoice(use: PreviewStates.introductionUses[shares ? 0 : 1], isChosen: shares == chosen) {
             chosen = shares
           }
         }
