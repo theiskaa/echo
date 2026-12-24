@@ -48,8 +48,14 @@ struct IntroductionPairing: View {
 
   @ViewBuilder private var steps: some View {
     if !message.steps.isEmpty {
-      MacSteps(steps: message.steps, ground: Colors.introductionCard)
-        .frame(maxWidth: IntroductionLayout.narrowColumn)
+      IntroductionList {
+        ForEach(Array(message.steps.enumerated()), id: \.offset) { place, step in
+          MacStep(number: place + 1, text: step)
+        }
+      }
+      .multilineTextAlignment(.leading)
+      .environment(\.formLook, .page)
+      .frame(maxWidth: IntroductionLayout.narrowColumn)
     }
   }
 
