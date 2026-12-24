@@ -14,7 +14,7 @@ struct HomeStanding: Equatable {
     case visit
     /// A visit to it just now ended with nothing answering.
     case unanswered
-    /// Found nearby and never paired.
+    /// Found nearby and never paired, and not out of reach.
     case found
     /// A paired Mac answered at its address with another key.
     case otherKey
@@ -64,7 +64,7 @@ struct HomeStanding: Equatable {
         dot: visit.pairing ? .caution : nil
       )
     }
-    if mac.pairedKey == nil {
+    if mac.pairedKey == nil, !mac.isOutOfReach {
       return HomeStanding(kind: .found, state: HomeWords.notPaired, dot: nil)
     }
     // Asked without being opened or open here, which only the visit says.

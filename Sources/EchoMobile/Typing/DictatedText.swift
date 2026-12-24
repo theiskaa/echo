@@ -108,7 +108,7 @@ nonisolated struct DictatedText: Equatable {
     let now = text + words
     // After text of which nothing is left to go all that is typed goes, whatever it is, unless iOS gives words again.
     if !tookBack, onMac.isEmpty, start(in: text) == text.count {
-      kept = String(now.prefix(begins(at: text.count, in: Array(now), after: known(in: text))))
+      keep(now.prefix(begins(at: text.count, in: Array(now), after: known(in: text))))
       gap = .pause
     }
     // iOS may type a space by itself before the final words.
@@ -141,10 +141,9 @@ nonisolated struct DictatedText: Equatable {
   mutating func settle(_ text: String) -> [TypingBuffer.Sent] {
     let start = start(in: text)
     let rest = text.dropFirst(start)
-    moved = moved || !text.hasPrefix(kept)
     // A guess taken back says nothing of what is kept, which the final words are still to be told from.
     if !rest.isEmpty {
-      kept = String(text.prefix(start))
+      keep(text.prefix(start))
     }
     let same = zip(onMac, rest)
       .prefix { $0 == $1 }
@@ -194,6 +193,22 @@ nonisolated struct DictatedText: Equatable {
       // The key may have taken that space, or typed after it.
       kept.removeLast()
     }
+  }
+
+  /// A Delete by hand took the last character of the keyboard's text: what is left was all said before, and is there as
+  /// surely as it was.
+  ///
+  /// - Parameter text: The keyboard's text after it.
+  mutating func erase(to text: String) {
+    let known = !moved
+    keep(.key, all: text)
+    moved = !known || kept != text
+  }
+
+  // iOS's own text of what was said before is kept from here on, which the Mac may have in other words.
+  private mutating func keep(_ said: Substring) {
+    moved = moved || kept != said
+    kept = String(said)
   }
 
   // Nothing that went changes any more.
@@ -248,8 +263,8 @@ nonisolated struct DictatedText: Equatable {
   }
 
   // Where the word of `text` ends up to which it differs least from what is kept. A word put in counts 1, one left out
-  // 2, and one changed 2, or 1 where it begins alike: of 6,000 sentences changed at random 26 had a word typed twice
-  // so, and 276 with each letter compared by itself.
+  // 2, one changed 2, or 1 where it begins alike, and a mark changed into a word 3, as iOS only drops marks: of 6,000
+  // sentences changed at random 26 had a word typed twice so, and 276 with each letter compared by itself.
   private func said(in text: String) -> Int {
     let went = Self.words(in: kept)
       .map { $0.lowercased() }
@@ -264,7 +279,7 @@ nonisolated struct DictatedText: Equatable {
       var corner = differs[0]
       differs[0] += 2
       for (index, other) in now[same...].enumerated() {
-        let changed = corner + (word == other ? 0 : word.first == other.first ? 1 : 2)
+        let changed = corner + Self.change(of: word, to: other)
         corner = differs[index + 1]
         differs[index + 1] = min(changed, differs[index] + 1, corner + 2)
       }
@@ -272,6 +287,17 @@ nonisolated struct DictatedText: Equatable {
     let least = differs.min()
     let last = words.prefix(same + (differs.lastIndex { $0 == least } ?? 0)).last
     return last.map { text.distance(from: text.startIndex, to: $0.endIndex) } ?? 0
+  }
+
+  private static func change(of word: String, to other: String) -> Int {
+    guard word != other else {
+      return 0
+    }
+    return word.first == other.first ? 1 : isMark(word) && !isMark(other) ? 3 : 2
+  }
+
+  private static func isMark(_ word: String) -> Bool {
+    !word.contains { $0.isLetter || $0.isNumber }
   }
 
   // The words of `text`, in any script, and what else is in it but spaces, each character by itself.

@@ -260,6 +260,39 @@ extension TypingBufferTests {
     #expect(buffer.insert("Hello world.").isEmpty)
   }
 
+  @Test("what a Delete by hand leaves of what was dictated is read back after the dictation, for the next word's space")
+  func deletedAsDictationEnds() {
+    var buffer = dictated("Hello world")
+    _ = buffer.deleteBackward()
+    buffer.dictates = false
+    _ = buffer.settleDictated()
+    #expect(buffer.text == "Hello worl")
+  }
+
+  @Test("a letter deleted by hand that iOS still has in its guess is not read back once the dictation is over")
+  func deletedAndSaidOn() {
+    var buffer = dictated("Hello world")
+    _ = buffer.deleteBackward()
+    #expect(buffer.replace(0..<10, with: "Hello world again") == [.fix(deletes: 0, text: " again")])
+    buffer.dictates = false
+    _ = buffer.settleDictated()
+    #expect(buffer.text == " again")
+  }
+
+  @Test("words iOS puts in its guess before a Return or letter typed by hand go after it, each time, and it is no text")
+  func guessBeforeKey() {
+    var returned = dictated("Hello world")
+    #expect(returned.insert("\n") == [.typed("\n")])
+    #expect(returned.replace(0..<11, with: "Hello world again") == [.fix(deletes: 0, text: "again")])
+    #expect(returned.insert("\n") == [.typed("\n")])
+    #expect(returned.replace(0..<17, with: "Hello world again and") == [.fix(deletes: 0, text: "and")])
+    #expect(returned.text == "Hello world again and")
+    var lettered = dictated("Hello world")
+    #expect(lettered.insert("x") == [.fix(deletes: 0, text: "x")])
+    #expect(lettered.replace(0..<11, with: "Hello world again") == [.fix(deletes: 0, text: " again")])
+    #expect(lettered.text == "Hello world again")
+  }
+
   @Test("a line break left in a guess is pressed once the dictation is over, and only the line after it is read back")
   func lineBreakAtEnd() {
     var buffer = dictated("Dear Anna")
