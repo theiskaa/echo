@@ -59,15 +59,16 @@ struct PalettePresenting: ViewModifier {
           }
         }
         // The room whatever a keyboard covers, which the panel hangs in, beside the room clear of it, which its rows
-        // reach down to as the keyboard moves.
+        // reach down to as the keyboard moves. Measured from inside the room the keyboard is left out of: from outside
+        // it, it measures the room clear of the keyboard, and the panel would hang higher once one is up.
         .background {
           Color.clear
-            .ignoresSafeArea(.keyboard)
             .onGeometryChange(for: CGFloat.self) { proxy in
               proxy.size.height
             } action: { height in
               whole = height
             }
+            .ignoresSafeArea(.keyboard)
         }
       }
       .onChange(of: state, initial: true) { _, now in

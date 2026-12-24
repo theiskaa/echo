@@ -11,13 +11,20 @@ enum PaletteLayout {
   /// round close button beside its field, as on a phone or an iPad's narrow window; never on a Mac, whose window is
   /// never narrower than its least.
   static let compactUnder: CGFloat = Platform.pick(mac: MainLayout.leastSize.width, mobile: 520)
-  /// Under this room height the panel hangs ``edge`` under the room's top whatever its width, and its text stops
-  /// growing, as on a phone on its side, whose on-screen keyboard leaves it about 190 pt; never on a Mac.
+  /// Under this room height the panel's text stops growing, as on a phone on its side, whose on-screen keyboard leaves
+  /// it about 190 pt; never on a Mac.
   static let lowUnder: CGFloat = Platform.pick(mac: .zero, mobile: 480)
   /// Between the panel and the room's sides on a narrow room, its top on one and on a low one, and its foot everywhere.
   static let edge = Spacing.s
-  /// How far down a wide room the panel hangs, as a share of the room's height: about an eighth down.
+  /// How far down a wide room the panel hangs, as a share of the room's height: about an eighth down, or less in a room
+  /// too low for ``overKeyboard`` between it and an on-screen keyboard.
   static let topShare: CGFloat = 1.0 / 8.0
+  /// How far up a wide room's foot an on-screen keyboard reaches where it takes the most of it: 402 pt of 768 on an
+  /// 11-inch iPad on its side (measured on iOS 27.2); none on a Mac.
+  static let keyboardMost: CGFloat = Platform.pick(mac: .zero, mobile: 402)
+  /// What the panel shows over that keyboard at the default text size: its field, and four rows under two titles, each
+  /// about 30 pt with the gaps around it.
+  static let overKeyboard = row + inset * 2 + row * 4 + 30 * 2
   /// Inside the panel, around its field and its rows, so the field and the highlight stand concentric with it.
   static let inset = Spacing.s
   /// The field's height and a row's least, so the field is no larger than what it finds.
@@ -71,10 +78,10 @@ enum PaletteLayout {
   }
 
   /// Where the panel stands in a room and how tall it and its rows may stand: on a narrow room under its top, as wide
-  /// as it less ``edge`` each side, down to the room's foot, a keyboard's top; on a wide one ``topShare`` down, or on a
-  /// low one under its top too, ``width`` wide, its rows up to ``most``; never wider than the room, and its rows never
-  /// under ``least``. Where it hangs is the room's own, whatever a keyboard covers, so a keyboard coming up as it opens
-  /// moves only its foot.
+  /// as it less ``edge`` each side, down to the room's foot, a keyboard's top; on a wide one ``topShare`` down, or
+  /// higher where a keyboard would leave it less than ``overKeyboard``, as far as under its top on a low one, ``width``
+  /// wide, its rows up to ``most``; never wider than the room, and its rows never under ``least``. Where it hangs is
+  /// the room's own, whatever a keyboard covers, so a keyboard coming up as it opens moves only its foot.
   ///
   /// - Parameters:
   ///   - room: The room's size, clear of the bars.
@@ -88,7 +95,8 @@ enum PaletteLayout {
   ) -> (top: CGFloat, width: CGFloat, height: CGFloat, rows: CGFloat) {
     let narrow = compact(room.width)
     let share = room.height * topShare
-    let top = narrow || room.height < lowUnder ? edge : share.rounded()
+    let clear = room.height - keyboardMost - overKeyboard - edge
+    let top = narrow ? edge : max(edge, min(share.rounded(), clear))
     let across = max(narrow ? room.width - edge * 2 : min(width, room.width - edge * 2), .zero)
     let down = max(room.height - keyboard - top - edge, .zero)
     return (top, across, down, max(narrow ? down : min(down, most), least))

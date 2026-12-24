@@ -10,13 +10,24 @@
     private static let sideways = CGSize(width: 750, height: 381)
     private static let keyboard: CGFloat = 188
 
-    @Test("on a phone on its side the panel hangs by the screen's edge at its own width, and an eighth down on an iPad")
+    @Test("on a phone on its side the panel hangs by the screen's edge at its own width, and further down on an iPad")
     func low() {
       let place = PaletteLayout.panel(room: Self.sideways, width: PaletteLayout.width)
       #expect(place.top == PaletteLayout.edge)
       #expect(place.width == PaletteLayout.width)
       let tablet = PaletteLayout.panel(room: CGSize(width: 1133, height: 700), width: PaletteLayout.width)
       #expect(tablet.top > PaletteLayout.edge)
+    }
+
+    @Test("on an iPad on its side four commands under two titles show over the keyboard, which moves only the foot")
+    func fourOverAnIPadsKeyboard() {
+      let room = CGSize(width: 1180, height: 768)
+      let open = PaletteLayout.panel(room: room, width: PaletteLayout.width)
+      let typing = PaletteLayout.panel(room: room, keyboard: PaletteLayout.keyboardMost, width: PaletteLayout.width)
+      let words = UIFont.preferredFont(forTextStyle: .footnote).lineHeight
+      let title = PaletteLayout.headingAbove + words + PaletteLayout.headingUnder
+      #expect(typing.top == open.top)
+      #expect(typing.height - PaletteLayout.row - PaletteLayout.inset * 2 >= title * 2 + PaletteLayout.row * 4)
     }
 
     @Test("at the largest text a phone on its side still shows a command, whole and under its title, over the keyboard")
