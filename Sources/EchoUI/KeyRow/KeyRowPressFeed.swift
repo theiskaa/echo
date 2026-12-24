@@ -9,9 +9,10 @@ import SwiftUI
 /// (``KeyRowLayout/slack``), and is pressed anew as the finger slides back on. Points are the window's.
 @MainActor
 public final class KeyRowPressFeed {
-  /// Where the keys stand now; nil while none show. The page says so, as SwiftUI tells a view on its way out nothing:
-  /// keys that left stand on, out of sight, till the move that takes them comes to rest, most of a second later, and
-  /// take no finger meanwhile.
+  /// Where the keys stand now; nil while none show. The page says so, as keys that left may not know it: SwiftUI tells
+  /// them where they stand while they travel, but may tell them nothing while they only fade, as with Reduce Motion.
+  /// They stand on, out of sight, till the move that takes them comes to rest, most of a second later, and take no
+  /// finger meanwhile.
   var home: KeysHome? = .row
   // The keys showing: which of the keys' places each is in, where it stands, in the window, whether it takes its press
   // back, and where its changes go.
