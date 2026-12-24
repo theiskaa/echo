@@ -51,6 +51,18 @@ extension KeyRowFitTests {
     }
   }
 
+  @Test("the tools stand level with the keys, never over their own room, and at the foot where the keys end there too")
+  func toolsLevelWithTheKeys() {
+    let key = KeyRowLayout.key
+    let left = linesRoom(Self.sidewaysPhone) - key * 7
+    let rise = { KeyRowFit.toolsRise(height: Self.sidewaysPhone, key: key, lines: $0, spare: $1) }
+    #expect(left > 0)
+    #expect(rise(7, 100) == left)
+    #expect(rise(3, 100) == left)
+    #expect(rise(7, 5) == 5)
+    #expect(rise(8, 100) == 0)
+  }
+
   @Test("the tools' lines stand a key's height each where the rail has the room, and share it where it has less")
   func toolsShareTheirRoom() {
     #expect(KeyRowFit.tools(height: 240, key: KeyRowLayout.key, lines: 4) == KeyRowLayout.key)

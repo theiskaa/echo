@@ -85,12 +85,17 @@ struct StageRail: View {
       }
       controls
       if watching == nil, let keys {
-        RailTools(state: keys, arrowsHeld: arrowsHeld) { send(.keys($0)) }
+        RailTools(state: keys, keysTop: keysTop, arrowsHeld: arrowsHeld) { send(.keys($0)) }
           .transition(entrance)
       }
     }
     .frame(width: width)
     .frame(maxHeight: .infinity, alignment: .top)
+  }
+
+  // How far down the rails the keys' card stands: under the way back, where there is one.
+  private var keysTop: CGFloat {
+    items?.back == nil ? .zero : width + RailLayout.spacing
   }
 
   private func round(_ name: String, symbol: String, action: @escaping () -> Void) -> some View {
