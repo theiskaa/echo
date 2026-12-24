@@ -62,11 +62,13 @@ struct ScanSheet<Camera: View>: View {
           fit()
         }
       fitted
-        // Over what the sheet fits, so its own height is never what the sheet fits as it goes.
+        // Over what the sheet fits, so its own height is never what the sheet fits as it goes, and on the sheet's
+        // ground, so nothing under it shows through.
         .overlay {
           if state.showsOtherWays {
             otherWays
-              .transition(arriving)
+              .background(Colors.page)
+              .transition(covering)
           }
         }
     }
@@ -180,16 +182,23 @@ struct ScanSheet<Camera: View>: View {
     }
   }
 
-  // The camera going as the field for a Mac's name comes: it shrinks as it fades, or with Reduce Motion only fades. In
-  // the place of the other ways it comes so too.
+  // The camera going as the field for a Mac's name comes: it shrinks as it fades, or with Reduce Motion only fades. It
+  // comes whole, under the other ways that give way to it.
   private var leaving: AnyTransition {
     let shrinks = ScaleTransition(ScanLayout.cameraLeaves)
-    return reduceMotion ? AnyTransition(.opacity) : AnyTransition(shrinks.combined(with: .opacity))
+    let goes = reduceMotion ? AnyTransition(.opacity) : AnyTransition(shrinks.combined(with: .opacity))
+    return .asymmetric(insertion: .identity, removal: goes)
   }
 
-  // The field for a Mac's name coming in the camera's place, and the other ways coming or going: they fade.
+  // The field for a Mac's name coming in the camera's place: it fades in.
   private var arriving: AnyTransition {
     AnyTransition(.opacity)
+  }
+
+  // The other ways coming over the camera, or lifting off it: a fade so quick that the two are hardly seen at once.
+  private var covering: AnyTransition {
+    AnyTransition(.opacity)
+      .animation(Motion.strong(Motion.crossFade))
   }
 
   // How to scan or what was wrong with the last read, the camera, and Type Its Name Instead; or after a read the tick
