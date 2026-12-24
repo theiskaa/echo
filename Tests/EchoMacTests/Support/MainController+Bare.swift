@@ -19,6 +19,7 @@ extension MainController {
   /// - Parameters:
   ///   - preferences: The person's choices.
   ///   - thisMac: This Mac, or why it can't be read, when no visit can open.
+  ///   - nearby: This network's Macs; by default none.
   ///   - dial: How a visit reaches its Mac; by default it finds nobody.
   ///   - visit: The visit as it shows when the window starts following it, set as is; nil for whatever the visit shows.
   ///   - toggleFullScreen: What entering or leaving full screen does.
@@ -29,6 +30,7 @@ extension MainController {
   static func bare(
     _ preferences: Preferences,
     thisMac: Result<ThisMac, LinkError> = .failure(.identityUnavailable),
+    nearby: Nearby = Nearby { [] },
     dial: @escaping ViewerSession.Dial = { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) },
     visit: VisitShown? = nil,
     toggleFullScreen: @escaping () -> Void = {},
@@ -43,7 +45,7 @@ extension MainController {
     let echo = EchoController(
       thisMac: thisMac,
       tailnet: Tailnet { [] },
-      nearby: Nearby { [] },
+      nearby: nearby,
       preferences: preferences,
       hidden: hidden,
       makeViewer: { thisMac, onChange in

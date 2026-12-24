@@ -22,6 +22,8 @@ struct MainFacts {
   var canLook: Bool
   /// Whether a look is under way.
   var looking: Bool
+  /// Whether Local Network is off for Echo, as a look last found it.
+  var localNetworkOff = false
   /// Whether each permission is on.
   var permissions: [Permission: Bool]
   /// The permissions the person was asked for.

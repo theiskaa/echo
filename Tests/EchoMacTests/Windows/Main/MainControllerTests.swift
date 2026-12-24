@@ -7,6 +7,7 @@ import EchoTestSupport
 import EchoUI
 import EchoViewer
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoFront
@@ -110,6 +111,33 @@ struct MainControllerTests {
     let main = MainController.bare(preferences, openPairCode: { shared.append(preferences.shareThisMac) })
     main.send(.showCode)
     #expect(shared == [true])
+  }
+
+  @Test("with Local Network off the pair page and the panel say where to turn it on, until a look hears this network")
+  func localNetworkOff() async {
+    let isOff = Mutex(true)
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let main = MainController.bare(
+      Preferences(PreferenceStore.inMemory()),
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      nearby: Nearby { NearbyLook(macs: [], browse: isOff.withLock(\.self) ? .refused : .underWay(after: .zero)) }
+    )
+    // The pair page shows once the Macs are read.
+    await main.echo.refreshMacs()
+    let lines = { () -> [String]? in
+      guard case .pair(let page) = main.state.stage, page.look?.isLooking == false else {
+        return nil
+      }
+      return [page.line, main.echo.panel.emptyDetail]
+    }
+    main.send(.lookAgain)
+    await main.echo.search.lookEnds()
+    #expect(lines() == [MainWords.localNetworkOff, MainWords.localNetworkOff])
+    isOff.withLock { $0 = false }
+    main.send(.lookAgain)
+    await main.echo.search.lookEnds()
+    #expect(lines() == [MainWords.addMacLine, MenuWords.noMacsDetail])
   }
 
   @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")

@@ -92,6 +92,7 @@ final class MainController {
       looks: looks,
       canLook: echo.canLook,
       looking: echo.isLooking,
+      localNetworkOff: echo.search.localNetworkOff,
       permissions: permissions.states,
       asked: preferences.asked,
       reopening: echo.isClosed,

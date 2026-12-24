@@ -21,6 +21,8 @@ struct PanelFacts {
   var problem: Problem?
   /// Whether a look is under way, so an empty list says so rather than that nothing was found.
   var looking = false
+  /// Whether Local Network is off for Echo, as a look last found it, which an empty list then says.
+  var localNetworkOff = false
   /// The address of the Mac open here, until its visit ends.
   var visiting: String?
   /// The visit as it shows, which finds its Mac's row wherever a look lists it now.

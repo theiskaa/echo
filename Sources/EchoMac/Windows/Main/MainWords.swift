@@ -46,6 +46,16 @@ enum MainWords {
       "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). Then click \(MacWords.lookAgain).",
     comment: "Main window, pair page: under its title, how another Mac shows up; the button Look Again is under it"
   )
+  static let localNetworkOff = String(
+    localized: """
+      Local Network is off for Echo, so it can't find Macs on this network. Turn it on in System Settings, under \
+      Privacy & Security.
+      """,
+    comment: """
+      Main window, pair page, and the panel under an empty Mac list: in place of what to do on the other Mac while \
+      Local Network is off for Echo
+      """
+  )
   static let cantLook = String(
     localized: "Echo can't look for Macs",
     comment: "Main window, pair page: its title while this Mac's key can't be read; under it, what to do"

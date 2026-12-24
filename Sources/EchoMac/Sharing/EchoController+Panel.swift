@@ -52,6 +52,7 @@ extension EchoController {
         connection: visit?.connection ?? .idle,
         problem: problem,
         looking: isLooking,
+        localNetworkOff: search.localNetworkOff,
         visiting: visit?.visiting,
         visit: visit?.shown,
         looks: looks,
