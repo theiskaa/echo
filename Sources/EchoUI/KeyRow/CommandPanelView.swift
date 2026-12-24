@@ -189,7 +189,7 @@ struct CommandPanelView: View {
 
   // A command's keys, quieter than its name but on the lit tile, whose accent leaves no room for quiet.
   private func keys(_ item: CommandPanelState.Item) -> some View {
-    Text(item.keys)
+    Text(keys: item.keys)
       .font(Typography.rowCommandKeys)
       .opacity(state.under == item.command ? 1 : KeyRowLayout.panelKeys)
       .lineLimit(1)
