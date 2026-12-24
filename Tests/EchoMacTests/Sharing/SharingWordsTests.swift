@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct SharingWordsTests {
-  @Test("the banner and the panel say what this Mac can't give, and since when the Mac only watches or sees nothing")
+  @Test("the banner says what this Mac can't give, and with the panel since when the Mac only watches or sees nothing")
   func cantGive() {
     #expect(SharingWords.needsScreenRecording == "Echo needs Screen Recording to share it.")
     #expect(SharingWords.needsAccessibility == "To let it control this Mac, turn on Accessibility for Echo.")

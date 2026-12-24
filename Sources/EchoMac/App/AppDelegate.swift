@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     guardInput(container, handler: handler)
     menuBar = MenuBarController(
       echo: container.echo,
+      permissions: container.permissions,
       router: router(container, handler: handler, settings: settings) { controller.open($0) }
     )
     open(container)

@@ -87,7 +87,7 @@ public struct PanelView: View {
     ) {
       send(.share($0))
     }
-    if let callout = state.callout {
+    ForEach(state.callouts, id: \.title) { callout in
       PanelCalloutView(callout: callout, send: send)
         .padding(PanelLayout.calloutMargin)
         .transition(entrance)
@@ -259,6 +259,10 @@ public struct PanelView: View {
   #Preview("Looking for your Macs, dark") {
     samplePanel(PreviewStates.panelLooking)
       .preferredColorScheme(.dark)
+  }
+
+  #Preview("Accessibility is off, with a Mac here that would control") {
+    samplePanel(PreviewStates.panelWatchingOnly)
   }
 
   #Preview("Sharing couldn't start") {

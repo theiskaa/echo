@@ -73,13 +73,7 @@
 
     /// Shared, with Accessibility off, and a Mac watching it and hearing it.
     static let thisMacCantControl = variant(thisMacShared) { row in
-      row.callouts = [
-        PanelCallout(
-          title: "Accessibility is off",
-          detail: "Others can't click or type.",
-          actions: [.init(title: "Allow…", event: .allow("accessibility"))]
-        )
-      ]
+      row.callouts = panelWatchingOnly.callouts
       row.person = panelWatchingOnly.person
       row.person?.hearing = panelHearing.person?.hearing
     }

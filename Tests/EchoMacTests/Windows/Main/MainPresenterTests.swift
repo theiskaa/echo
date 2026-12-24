@@ -107,7 +107,10 @@ struct MainPresenterTests {
         visiting: visiting,
         visit: visit,
         looks: looks,
-        now: .now
+        now: .now,
+        permissions: permissions,
+        asked: asked,
+        reopening: reopening
       )
     )
     return MainFacts(

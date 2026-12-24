@@ -33,4 +33,10 @@ struct PanelFacts {
   var now: Date
   /// Whether an install holds the sharing switch as it hands sharing over.
   var handingOver = false
+  /// Whether each permission is on.
+  var permissions: [Permission: Bool] = [:]
+  /// The permissions the person was asked for.
+  var asked: Set<Permission> = []
+  /// Whether Echo is about to open again: reopening, or closed for an update.
+  var reopening = false
 }

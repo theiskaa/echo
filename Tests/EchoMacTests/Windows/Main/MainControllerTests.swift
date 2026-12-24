@@ -129,7 +129,7 @@ struct MainControllerTests {
       guard case .pair(let page) = main.state.stage, page.look?.isLooking == false else {
         return nil
       }
-      return [page.line, main.echo.panel.emptyDetail]
+      return [page.line, main.echo.panel(permissions: [:]).emptyDetail]
     }
     main.send(.lookAgain)
     await main.echo.search.lookEnds()

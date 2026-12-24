@@ -5,15 +5,18 @@ import Foundation
 enum MainWords {
   static let windowTitle = String(localized: "Echo", comment: "Main window: its title, in the Window menu")
   static let thisMac = String(localized: "This Mac", comment: "Main window: the sidebar's heading over this Mac")
-  static let thisMacShared = String(localized: "Sharing is on", comment: "Main window: this Mac is shared")
+  static let thisMacShared = String(
+    localized: "Sharing is on",
+    comment: "Main window: this Mac is shared; the panel too, while a permission is off"
+  )
   static let thisMacNotShared = String(localized: "Not shared", comment: "Main window: this Mac is not shared")
   static let screenRecordingOff = String(
     localized: "Screen Recording is off",
-    comment: "Main window, under this Mac: it is shared, but Screen Recording is off for Echo; Allow… is under it"
+    comment: "Main window and panel, under this Mac: shared, but Screen Recording is off for Echo; Allow… is under it"
   )
   static let screenRecordingOffDetail = String(
     localized: "Others can't see this Mac.",
-    comment: "Main window, under Screen Recording is off"
+    comment: "Main window and panel, under Screen Recording is off"
   )
   static let turnOnThenReopen = String(
     localized: "Turn it on, then reopen Echo.",

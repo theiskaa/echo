@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The Mac using this one, tinted blue, with Stop, and what this Mac can't give it under its detail; while it hears
-/// this Mac, a line under it says so, with Stop Sound.
+/// The Mac using this one, tinted blue, with Stop; while it hears this Mac, a line under it says so, with Stop Sound.
 struct PanelPersonRow: View {
   let person: PanelPerson
   let send: (PanelEvent) -> Void
@@ -15,13 +14,6 @@ struct PanelPersonRow: View {
             .font(Typography.name)
           Text(person.detail)
             .font(Typography.caption)
-          if let fix = person.fix {
-            Text(fix)
-              .font(Typography.caption)
-              .lineSpacing(Typography.captionLeading)
-              .foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-          }
         }
         Spacer(minLength: 0)
         Button(person.stop) { send(.stop) }
@@ -51,21 +43,6 @@ struct PanelPersonRow: View {
 #if DEBUG
   #Preview("Controlling, dark") {
     if let person = PreviewStates.panelInUse.person {
-      PanelPersonRow(person: person) { _ in }
-        .samplePanelRow()
-        .preferredColorScheme(.dark)
-    }
-  }
-
-  #Preview("Watching only, with the fix") {
-    if let person = PreviewStates.panelWatchingOnly.person {
-      PanelPersonRow(person: person) { _ in }
-        .samplePanelRow()
-    }
-  }
-
-  #Preview("Watching only, with the fix, dark") {
-    if let person = PreviewStates.panelWatchingOnly.person {
       PanelPersonRow(person: person) { _ in }
         .samplePanelRow()
         .preferredColorScheme(.dark)

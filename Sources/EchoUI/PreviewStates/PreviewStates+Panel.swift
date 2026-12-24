@@ -75,13 +75,18 @@
 
     /// A Mac allowed to control, with Accessibility off here.
     static let panelWatchingOnly = variant(panelInUse) { state in
+      state.shareDetail = thisMacShared.line
+      state.need = PanelCallout(
+        title: "Accessibility is off",
+        detail: "Others can't click or type.",
+        actions: [.init(title: "Allow…", event: .allow("accessibility"))]
+      )
       state.person = PanelPerson(
         name: "MacBook Pro",
         symbol: "laptopcomputer",
         detail: "Watching only · since 10:31",
         doing: "Watching",
-        stop: "Stop",
-        fix: "To let it control this Mac, turn on Accessibility for Echo."
+        stop: "Stop"
       )
     }
 

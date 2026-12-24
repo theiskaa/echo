@@ -11,6 +11,8 @@ public struct PanelState: Equatable, Sendable {
   public var isSharing: Bool
   /// Whether the person may switch sharing now: not while an update hands it over.
   public var canShare: Bool
+  /// A permission this Mac needs while it is shared, with its way forward, if any is off.
+  public var need: PanelCallout?
   /// A problem with a way forward, such as sharing failing to start, if any.
   public var callout: PanelCallout?
   /// A problem with no button, such as this Mac's key failing to read, said in one line.
@@ -57,6 +59,11 @@ public struct PanelState: Equatable, Sendable {
     macs.isEmpty && !isLooking
   }
 
+  /// What stands under the switch, in order: what this Mac needs, then a problem.
+  public var callouts: [PanelCallout] {
+    [need, callout].compactMap(\.self)
+  }
+
   /// The panel's last rows, in order: Open Echo, Pair iPhone or iPad… where it shows, Settings…, the update command
   /// and Quit.
   public var menu: [PanelMenuEntry] {
@@ -95,11 +102,13 @@ public struct PanelState: Equatable, Sendable {
     quitKey: Character,
     more: String? = nil,
     pairCode: String? = nil,
-    canShare: Bool = true
+    canShare: Bool = true,
+    need: PanelCallout? = nil
   ) {
     self.more = more
     self.pairCode = pairCode
     self.canShare = canShare
+    self.need = need
     self.shareTitle = shareTitle
     self.shareDetail = shareDetail
     self.isSharing = isSharing

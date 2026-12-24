@@ -29,8 +29,11 @@ extension EchoController {
   }
 
   /// What the menu bar panel draws.
-  var panel: PanelState {
-    panel(looks: preferences.looks, macs: directory.listed, most: PanelPresenter.most)
+  ///
+  /// - Parameter permissions: Whether each permission is on.
+  /// - Returns: The panel.
+  func panel(permissions: [Permission: Bool]) -> PanelState {
+    panel(looks: preferences.looks, macs: directory.listed, most: PanelPresenter.most, permissions: permissions)
   }
 
   /// What the menu bar panel draws, with the names and icons given, as while the main window shows a name being typed.
@@ -39,8 +42,14 @@ extension EchoController {
   ///   - looks: The names and icons to show.
   ///   - macs: The Macs to list, from ``MacDirectory/listed`` as the draw already read them.
   ///   - most: How many of them to list at most; every one unless given, as the main window does.
+  ///   - permissions: Whether each permission is on.
   /// - Returns: The panel.
-  func panel(looks: MacLooks, macs: [ListedMac], most: Int = .max) -> PanelState {
+  func panel(
+    looks: MacLooks,
+    macs: [ListedMac],
+    most: Int = .max,
+    permissions: [Permission: Bool]
+  ) -> PanelState {
     let visit = viewer?.visit
     return PanelPresenter.state(
       PanelFacts(
@@ -57,7 +66,10 @@ extension EchoController {
         visit: visit?.shown,
         looks: looks,
         now: now(),
-        handingOver: handingOver
+        handingOver: handingOver,
+        permissions: permissions,
+        asked: preferences.asked,
+        reopening: isClosed
       )
     )
   }

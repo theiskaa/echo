@@ -120,7 +120,7 @@ final class MainController {
     // One listing for the whole draw: the panel's rows, the Macs and their pages all come from it.
     let listed = echo.directory.listed
     let facts = MainFacts(
-      panel: echo.panel(looks: looks, macs: listed),
+      panel: echo.panel(looks: looks, macs: listed, permissions: permissions.states),
       macs: listed,
       macsKnown: echo.macsKnown,
       pages: PageFacts(here: .mac, directory: echo.directory, listed: listed, lastOpened: preferences.lastOpened),

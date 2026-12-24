@@ -18,9 +18,12 @@ enum PanelPresenter {
     let (sharing, macs, looks, problem) = (facts.sharing, facts.macs, facts.looks, facts.problem)
     let rows = rows(facts)
     let left = macs.count - rows.count
+    let need = need(facts)
+    // With something missing it says only that sharing is on: what others can do then is the callout's to say.
+    let shared = need == nil ? MenuWords.sharingOn : MainWords.thisMacShared
     return PanelState(
       shareTitle: SettingLabelWords.shareThisMac,
-      shareDetail: facts.handingOver ? UpdateWords.reopening : sharing ? MenuWords.sharingOn : MenuWords.sharingOff,
+      shareDetail: facts.handingOver ? UpdateWords.reopening : sharing ? shared : MenuWords.sharingOff,
       isSharing: sharing,
       callout: problem.flatMap(callout),
       problemLine: problem.flatMap(line),
@@ -44,7 +47,8 @@ enum PanelPresenter {
       // Only a shared Mac can be paired with, so only then is there a code to show.
       pairCode: sharing ? PairCodeWords.menu : nil,
       // An update hands sharing over as it stands: the switch holds until Echo quits or opens again.
-      canShare: !facts.handingOver
+      canShare: !facts.handingOver,
+      need: need
     )
   }
 
@@ -115,14 +119,13 @@ enum PanelPresenter {
     guard let person = SharingPerson(host, since: since, looks: looks) else {
       return nil
     }
-    let (since, words) = (person.since, SharingWords.self)
-    // What this Mac can't give, as the banner says it.
-    let (doing, detail, fix): (String, String, String?) =
+    let since = person.since
+    let (doing, detail) =
       switch person.condition {
-      case .unseen: (MenuWords.connected, words.connected(since: since), words.needsScreenRecording)
-      case .watchingOnly: (MenuWords.watching, words.watchingOnly(since: since), words.needsAccessibility)
-      case .controlling: (MenuWords.controlling, MenuWords.controlling(since: since), nil)
-      case .watching: (MenuWords.watching, MenuWords.watching(since: since), nil)
+      case .unseen: (MenuWords.connected, SharingWords.connected(since: since))
+      case .watchingOnly: (MenuWords.watching, SharingWords.watchingOnly(since: since))
+      case .controlling: (MenuWords.controlling, MenuWords.controlling(since: since))
+      case .watching: (MenuWords.watching, MenuWords.watching(since: since))
       }
     return PanelPerson(
       name: person.name,
@@ -130,7 +133,6 @@ enum PanelPresenter {
       detail: detail,
       doing: doing,
       stop: MenuWords.stop,
-      fix: fix,
       hearing: host.viewerHears ? MenuWords.hearsSound : nil,
       stopSound: MenuWords.stopSound
     )

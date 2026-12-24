@@ -187,11 +187,10 @@ enum MainPresenter {
     return visit.page
   }
 
-  // This Mac: shared or not, and what it needs while it is; the person using it and any problem, as the panel has them
-  // but for a button that brings this window up.
+  // This Mac: shared or not, what it needs, the person using it and any problem, as the panel has them but for a
+  // button that brings this window up.
   private static func thisMac(_ facts: MainFacts) -> ThisMacState {
     let panel = facts.panel
-    let needs = panel.isSharing ? needs(facts) : nil
     var problem = panel.callout
     problem?.actions.removeAll { $0.event == .openEcho }
     return ThisMacState(
@@ -203,46 +202,8 @@ enum MainPresenter {
       canShare: panel.canShare,
       shareLabel: panel.shareTitle,
       person: panel.person,
-      callouts: [needs, problem].compactMap(\.self),
+      callouts: [panel.need, problem].compactMap(\.self),
       problemLine: panel.problemLine
     )
-  }
-
-  // The first permission this Mac needs, with what its row in Settings offers: one that is off, or that macOS refuses
-  // until Echo reopens.
-  private static func needs(_ facts: MainFacts) -> PanelCallout? {
-    Permission.allCases.lazy
-      .compactMap { needs($0, facts) }
-      .first
-  }
-
-  private static func needs(_ permission: Permission, _ facts: MainFacts) -> PanelCallout? {
-    let isOn = facts.permissions[permission] != false
-    let (off, missed) =
-      switch permission {
-      case .screenRecording: (MainWords.screenRecordingOff, MainWords.screenRecordingOffDetail)
-      case .accessibility: (MainWords.accessibilityOff, MainWords.accessibilityOffDetail)
-      }
-    let status = SettingsPresenter.status(
-      permission,
-      on: isOn,
-      asked: facts.asked.contains(permission),
-      pictureBlocked: facts.pictureBlocked,
-      reopening: facts.reopening
-    )
-    let allow = { PanelCallout.Action(title: $0, event: .allow(permission.rawValue)) }
-    let reopen = { PanelCallout.Action(title: $0, event: .reopen) }
-    return switch status {
-    case .allow(let title):
-      PanelCallout(title: off, detail: missed, actions: [allow(title)])
-    case .reopen(let title, let again?):
-      PanelCallout(title: off, detail: MainWords.turnOnThenReopen, actions: [allow(again), reopen(title)])
-    case .reopen(let title, nil):
-      PanelCallout(title: MainWords.cantBeSeen, detail: MainWords.reopenToFix, actions: [reopen(title)])
-    case .reopening(let reopening):
-      PanelCallout(title: isOn ? MainWords.cantBeSeen : off, detail: reopening, actions: [])
-    case .on:
-      nil
-    }
   }
 }
