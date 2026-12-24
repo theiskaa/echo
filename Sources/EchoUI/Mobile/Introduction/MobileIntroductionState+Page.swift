@@ -19,12 +19,27 @@ extension MobileIntroductionState.Body {
   }
 
   /// The cards of the page that finds a Mac, from the top: one that says Echo looks, or one a Mac found.
-  var cards: [FindingCard.Face] {
+  ///
+  /// - Parameter place: Whose card stands where Echo looked.
+  /// - Returns: The cards.
+  func cards(in place: FindingPlace) -> [FindingRow] {
     switch self {
-    case .looking(let words, _): [.looking(words)]
+    case .looking(let words, _):
+      [FindingRow(id: nil, symbol: "", tile: .busy, title: words.title, detail: words.detail)]
     case .found(let macs, let pair, let takesReturn, _, _):
-      macs.map { .mac($0, pair: pair, takesReturn: takesReturn) }
-    case .nothing, .pairing: []
+      macs.map { mac in
+        FindingRow(
+          id: place.id(of: mac.id),
+          symbol: mac.symbol,
+          tile: .plain,
+          title: mac.name,
+          detail: mac.detail,
+          dot: mac.dot,
+          isDimmed: mac.isDimmed,
+          pair: FindingRow.Pair(title: pair, mac: mac, takesReturn: takesReturn)
+        )
+      }
+    case .nothing, .off, .pairing: []
     }
   }
 }

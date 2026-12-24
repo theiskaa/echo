@@ -9,9 +9,18 @@
       title: "Not showing up?",
       steps: [
         AttributedString(localized: "Open **Echo** on your Mac."),
-        AttributedString(localized: "Turn on **Share this Mac**, in Echo's menu."),
+        AttributedString(
+          localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**."
+        ),
       ],
       get: "No Echo on your Mac yet? It's at echotail.net."
+    )
+
+    static let introductionOff = FindingOffState(
+      symbol: "wifi.exclamationmark",
+      title: "Local Network is off",
+      detail: "Echo needs it to find Macs on this network.",
+      openSettings: "Open Settings"
     )
 
     static let introductionPair = "Pair"
@@ -55,6 +64,7 @@
       PreviewSample(name: "one", state: introductionFound([introductionNearby[0]])),
       PreviewSample(name: "some", state: introductionFound(introductionNearby)),
       PreviewSample(name: "opening", state: introductionFound([introductionOpening])),
+      PreviewSample(name: "off", state: introductionRefused),
     ]
 
     /// Every page of the introduction on iOS, each under the short name a debug build shows it by.
@@ -102,13 +112,9 @@
       MobileIntroductionState(
         frame: variant(introductionFinding) {
           $0.title = "Echo can't look around"
-          $0.line = "Local Network is off for Echo, so it can't find Macs on this network."
-          $0.main = IntroductionButton(
-            title: "Open Settings",
-            event: .introduction(.openSystemSettings),
-            isProminent: true
-          )
-        }
+          $0.line = "Turn on Local Network, or add your Mac another way."
+        },
+        body: .off(introductionOff)
       )
     }
 

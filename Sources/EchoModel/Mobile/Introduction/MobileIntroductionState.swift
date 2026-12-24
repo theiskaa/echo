@@ -2,7 +2,7 @@
 public struct MobileIntroductionState: Equatable, Sendable {
   /// What stands in a page's middle, under its title and line, which it never repeats.
   public enum Body: Equatable, Sendable {
-    /// Nothing: the welcome, and Local Network off for Echo.
+    /// Nothing: the welcome.
     case nothing
     /// No Mac yet: a row that says Echo looks, where the first one will be, and once a look ended with none, what to
     /// do on the Mac.
@@ -10,6 +10,8 @@ public struct MobileIntroductionState: Equatable, Sendable {
     /// The Macs found, each with its button, titled `pair`: the first and only one's answers Return where
     /// `takesReturn`. Under them, a question to someone whose own isn't there, and Look Again.
     case found([NearbyMacState], pair: String, takesReturn: Bool, notHere: String, look: LookAgainState)
+    /// No Mac, and Echo can't look for one, as Local Network is off for it: why, and the way to turn it on.
+    case off(FindingOffState)
     /// A Mac being paired: its code, the wait for Allow there, or how it ended.
     case pairing(ViewerMessage)
   }

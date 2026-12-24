@@ -7,13 +7,16 @@ package struct IntroductionLook: Equatable, Sendable {
   /// move, a spring of 500 ms, has all but settled by then.
   package static let first = Duration.milliseconds(450)
   /// 3 s between looks: a look itself listens for about 1.5 s, so a Mac whose sharing was just turned on shows within
-  /// 5 s. The one exception to "no polling while nothing is connected", only on this page and only in front.
+  /// 5 s. The one exception to "no polling while nothing is connected", only on this page and only while it is what
+  /// is in front.
   package static let again = Duration.seconds(3)
 
   /// Whether the introduction's last page shows.
   package var onLastPage: Bool
   /// Whether Echo is in front: the Mac's window key and its person there, or the iOS scene active.
   package var inFront: Bool
+  /// Whether a sheet is over the page, as Settings, so nothing found would show.
+  package var isCovered: Bool
   /// Whether any visit is open.
   package var visiting: Bool
   /// Whether a look is under way.
@@ -31,6 +34,7 @@ package struct IntroductionLook: Equatable, Sendable {
   package init(
     onLastPage: Bool,
     inFront: Bool,
+    isCovered: Bool = false,
     visiting: Bool,
     looking: Bool,
     found: Bool,
@@ -40,6 +44,7 @@ package struct IntroductionLook: Equatable, Sendable {
   ) {
     self.onLastPage = onLastPage
     self.inFront = inFront
+    self.isCovered = isCovered
     self.visiting = visiting
     self.looking = looking
     self.found = found
@@ -50,7 +55,7 @@ package struct IntroductionLook: Equatable, Sendable {
 
   /// The wait before the next look; nil for none.
   package var wait: Duration? {
-    guard onLastPage, inFront, !visiting, !looking else {
+    guard onLastPage, inFront, !isCovered, !visiting, !looking else {
       return nil
     }
     guard lookedHere, last != .held else {

@@ -32,13 +32,16 @@ struct IntroductionLookTests {
     #expect(Self.rule().wait == .seconds(3))
   }
 
-  @Test("nothing looks off the last page, behind another app, during a visit or while a look is under way")
+  @Test("nothing looks off the last page, behind an app or a sheet, during a visit or while a look is under way")
   func holds() {
     var rule = Self.rule()
     rule.onLastPage = false
     #expect(rule.wait == nil)
     rule = Self.rule()
     rule.inFront = false
+    #expect(rule.wait == nil)
+    rule = Self.rule()
+    rule.isCovered = true
     #expect(rule.wait == nil)
     rule = Self.rule()
     rule.visiting = true

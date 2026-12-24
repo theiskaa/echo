@@ -73,7 +73,8 @@ struct MobileIntroductionPresenterTests {
     #expect(help.title == "Not showing up?")
     #expect(
       help.steps.map { String($0.characters) } == [
-        "Open Echo on your Mac.", "Turn on Share this Mac, in Echo's menu.",
+        "Open Echo on your Mac.",
+        "On your Mac, open Echo's menu in the menu bar and turn on Share this Mac.",
       ]
     )
     #expect(help.get == "No Echo on your Mac yet? It's at echotail.net.")
@@ -95,13 +96,13 @@ struct MobileIntroductionPresenterTests {
     }
   }
 
-  @Test("the foot and Back are the same while the page looks, once none is found and once one is")
+  @Test("the foot and Back are the same while the page looks, once none or one is found, and with Local Network off")
   func sameFoot() throws {
     let looking = try page(finding(last: nil)).frame
     #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.scan)))
     #expect(looking.quiet == IntroductionButton(title: "Not Now", event: .introduction(.next)))
     #expect(looking.back?.event == .introduction(.back))
-    for facts in [finding(last: heard), finding([mac("Studio")], last: heard)] {
+    for facts in [finding(last: heard), finding([mac("Studio")], last: heard), finding(last: .refused)] {
       let frame = try page(facts).frame
       #expect(frame.main == looking.main)
       #expect(frame.quiet == looking.quiet)
@@ -109,15 +110,14 @@ struct MobileIntroductionPresenterTests {
     }
   }
 
-  @Test("with Local Network off the way on is Open Settings, never a scan, and Not Now stays")
+  @Test("with Local Network off a card says why Echo can't look, with Open Settings")
   func localNetworkOff() throws {
-    let shown = try page(finding(last: .refused))
-    #expect(
-      shown.frame.main
-        == IntroductionButton(title: "Open Settings", event: .introduction(.openSystemSettings), isProminent: true)
-    )
-    #expect(shown.frame.quiet?.event == .introduction(.next))
-    #expect(shown.body == .nothing)
+    guard case .off(let off) = try page(finding(last: .refused)).body else {
+      Issue.record("no card says why")
+      return
+    }
+    #expect(off.title == "Local Network is off")
+    #expect(off.openSettings == "Open Settings")
   }
 
   @Test("one Mac found is listed on this network with a green dot, and its Pair answers Return")

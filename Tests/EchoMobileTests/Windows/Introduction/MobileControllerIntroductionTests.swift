@@ -116,6 +116,15 @@ struct MobileControllerIntroductionTests {
     #expect(clock.sleeping == 0)
   }
 
+  @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way in it, over the page")
+  func otherWays() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    controller.send(.main(.introduction(.scan)))
+    #expect(controller.state.scan?.opensLarge == true)
+    #expect(controller.state.introduction?.frame.step == .find)
+  }
+
   @Test("Not Now on the welcome is followed by one look, and no page comes back at the next launch")
   func looksOnceSkipped() async throws {
     let controller = try await controller()
@@ -188,6 +197,32 @@ struct MobileControllerIntroductionTests {
     clock.advance(by: .milliseconds(450))
     await nextLook()
     #expect(looked.all.count == 2)
+  }
+
+  @Test("Back from the last page stops the look under way, and no other comes on the welcome")
+  func backStopsTheLook() async throws {
+    let controller = try await controller(kept: "find", stalls: true)
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    #expect(controller.search.isLooking)
+    controller.send(.main(.introduction(.back)))
+    #expect(!controller.search.isLooking)
+    #expect(controller.state.introduction?.frame.step == .welcome)
+    #expect(clock.sleeping == 0)
+  }
+
+  @Test("a sheet over the last page, as Settings, holds the page's next look until it is put away")
+  func sheetHoldsTheLook() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    controller.send(.openSettings)
+    await eventually { clock.sleeping == 0 }
+    controller.send(.closeSettings)
+    await clock.until(asleep: .milliseconds(450))
+    #expect(looked.all.isEmpty)
   }
 
   // Studio was found on the last page and let this device in once the codes matched; its picture hasn't come.

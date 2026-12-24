@@ -4,9 +4,9 @@ import EchoUI
 
 /// The introduction's pages on iOS: what Echo does, then finding the person's Mac. Until one is found a row says Echo
 /// looks, and once a look ended with none, what to do on the Mac stands under it, which no later look takes away. The
-/// Macs found are listed with Pair, though one may be someone else's; Local Network off says so, with Open Settings.
-/// The foot is the same whether or not a Mac is found: the other ways to add one, and Not Now. Any visit has the page
-/// it began on as soon as it has something to say, until it ends the introduction with its picture. Pure.
+/// Macs found are listed with Pair, though one may be someone else's; Local Network off says so on a card, with Open
+/// Settings. The foot is always the same: the other ways to add a Mac, and Not Now. Any visit has the page it began on
+/// as soon as it has something to say, until it ends the introduction with its picture. Pure.
 enum MobileIntroductionPresenter {
   /// The page.
   ///
@@ -88,24 +88,16 @@ enum MobileIntroductionPresenter {
     )
   }
 
-  // Local Network is off for Echo. Return doesn't press Open Settings, which leaves Echo.
+  // Local Network is off for Echo. A code or a Tailscale name works without it, so the foot stays as it is. Return
+  // doesn't press Open Settings, which leaves Echo.
   private static var cantLook: MobileIntroductionState {
     MobileIntroductionState(
-      frame: IntroductionPresenter.page(
-        .find,
-        title: IntroductionWords.cantLook,
-        line: MobileWords.localNetworkOff,
-        main: IntroductionButton(
-          title: MobileWords.openSettings,
-          event: .introduction(.openSystemSettings),
-          isProminent: true
-        ),
-        quiet: notNow
-      )
+      frame: finding(title: IntroductionWords.cantLook, line: MobileIntroductionWords.offLine),
+      body: .off(MobileIntroductionWords.off)
     )
   }
 
-  // The frame of finding a Mac while Echo can look: at its foot, the sheet for adding one, and Not Now.
+  // The frame of finding a Mac, whether or not Echo can look: at its foot, the sheet for adding one, and Not Now.
   private static func finding(title: String, line: String) -> IntroductionFrameState {
     IntroductionPresenter.page(
       .find,

@@ -36,6 +36,7 @@ struct FindingAgain: View {
       if look.isLooking {
         ProgressView()
           .controlSize(.mini)
+          .accessibilityHidden(true)
       } else {
         Image(systemName: "arrow.clockwise")
           .accessibilityHidden(true)
