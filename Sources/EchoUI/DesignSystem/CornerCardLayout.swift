@@ -14,6 +14,8 @@ public enum CornerCardLayout {
   static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 8)
   /// Its words' inset in the keys row's line, whose height holds its two lines so.
   static let linePadding = EdgeInsets(top: 2, leading: 14, bottom: 2, trailing: 6)
+  /// Its words' inset there once they grow it past the row.
+  static let grownPadding = EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 6)
   /// Its distance from the bottom and trailing edges of what it stands on.
   public static let inset = Spacing.m
   /// How tall a card of two lines stands with its buttons under them, at the text's usual size.

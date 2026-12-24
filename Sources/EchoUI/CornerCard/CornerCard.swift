@@ -5,7 +5,8 @@ import SwiftUI
 /// is doing, with Update or Retry. Over a picture it is Liquid Glass, as the header's controls are, so what is behind
 /// shows through, as wide as its words need in the width offered, which its host keeps to ``CornerCardLayout/width`` at
 /// most, its words wrapping beyond it; on iOS it is solid, and on the page's ground as wide as the width offered
-/// (``CornerCardFace``). Its buttons stay put as its words change; ``CornerCardCorner`` animates the change.
+/// (``CornerCardFace``), and its buttons go under its words where its line would wrap beside them. Its buttons stay put
+/// as its words change; ``CornerCardCorner`` animates the change.
 public struct CornerCard: View {
   let state: CornerCardState
   let primary: () -> Void
@@ -38,27 +39,66 @@ public struct CornerCard: View {
 
   /// The view's content.
   public var body: some View {
-    Group {
-      if fit.stacked {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-          changing
-            .frame(maxWidth: spread, alignment: .leading)
-          HStack(spacing: Spacing.s) {
-            Spacer(minLength: .zero)
-            buttons
-          }
-        }
-      } else {
-        HStack(spacing: Spacing.s) {
-          changing
-            .frame(maxWidth: spread, alignment: .leading)
-          buttons
+    padded
+      .modifier(CornerCardGround(face: face))
+      .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : .accessibility5))
+  }
+
+  // In the keys row's line, whose height is the row's, a line too long for it goes smaller before it grows the card,
+  // and a card grown past the row has a card's padding over and under its words.
+  @ViewBuilder private var padded: some View {
+    switch face {
+    case .glass, .card, .solid:
+      fitted(Typography.callout)
+        .padding(CornerCardLayout.padding)
+    case .line:
+      ViewThatFits(in: .vertical) {
+        fitted(Typography.callout)
+          .padding(CornerCardLayout.linePadding)
+        fitted(Typography.caption)
+          .padding(CornerCardLayout.linePadding)
+        fitted(Typography.caption)
+          .padding(CornerCardLayout.grownPadding)
+      }
+    }
+  }
+
+  // Its buttons beside its words, or under them. On iOS a card with something under its line lets that wrap beside its
+  // action, and never the line itself.
+  @ViewBuilder
+  private func fitted(_ line: Font) -> some View {
+    if fit.stacked {
+      stacked(line)
+    } else if face == .glass {
+      beside(line)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        beside(line)
+        if state.action != nil, state.detail != nil, !fit.short {
+          beside(line, wraps: true)
+          stacked(line)
         }
       }
     }
-    .padding(padding)
-    .modifier(CornerCardGround(face: face))
-    .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : .accessibility5))
+  }
+
+  private func beside(_ line: Font, wraps: Bool = false) -> some View {
+    HStack(spacing: Spacing.s) {
+      changing(line, wraps: wraps)
+        .frame(maxWidth: spread, alignment: .leading)
+      buttons
+    }
+  }
+
+  private func stacked(_ line: Font) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.s) {
+      changing(line)
+        .frame(maxWidth: spread, alignment: .leading)
+      HStack(spacing: Spacing.s) {
+        Spacer(minLength: .zero)
+        buttons
+      }
+    }
   }
 
   // How far its words spread: across the width offered on the page's ground, only as far as they need over a picture.
@@ -66,13 +106,6 @@ public struct CornerCard: View {
     switch face {
     case .glass, .card: nil
     case .solid, .line: .infinity
-    }
-  }
-
-  private var padding: EdgeInsets {
-    switch face {
-    case .glass, .card, .solid: CornerCardLayout.padding
-    case .line: CornerCardLayout.linePadding
     }
   }
 
@@ -104,9 +137,9 @@ public struct CornerCard: View {
   }
 
   // A new message replaces the words whole, fading over the last; progress within one changes in place.
-  private var changing: some View {
+  private func changing(_ line: Font, wraps: Bool = false) -> some View {
     ZStack(alignment: .leading) {
-      words
+      words(line, wraps: wraps)
         .id(state.line)
         .transition(.opacity)
     }
@@ -132,12 +165,12 @@ public struct CornerCard: View {
     }
   }
 
-  private var words: some View {
+  private func words(_ line: Font, wraps: Bool) -> some View {
     HStack(spacing: Spacing.s) {
       mark
         .font(Typography.headline)
         .frame(width: symbol, height: symbol)
-      sentences
+      sentences(line, wraps: wraps)
         .frame(maxWidth: spread, alignment: .leading)
       if let percent = state.percent {
         // Digits change in place, as a download's do: rolled, a percent that moves several times a second was always
@@ -158,29 +191,18 @@ public struct CornerCard: View {
     .accessibilityAddTraits(.updatesFrequently)
   }
 
-  // In the keys row's line, whose height is the row's, a line too long for it so goes smaller before it grows the card.
-  @ViewBuilder private var sentences: some View {
-    switch face {
-    case .glass, .card, .solid:
-      sentences(Typography.callout)
-    case .line:
-      ViewThatFits(in: .vertical) {
-        sentences(Typography.callout)
-        sentences(Typography.caption)
-      }
-    }
-  }
-
-  private func sentences(_ font: Font) -> some View {
+  // Where what is under the line wraps, the line alone says how wide the two want to be.
+  private func sentences(_ line: Font, wraps: Bool) -> some View {
     VStack(alignment: .leading, spacing: Spacing.xxs) {
       Text(state.line)
-        .font(font.weight(.semibold))
+        .font(line.weight(.semibold))
         .foregroundStyle(.primary)
         .lineLimit(fit.short ? 1 : state.lineLimit)
         .truncationMode(cut)
       if let detail = state.detail, !fit.short {
         detailWords(detail)
           .foregroundStyle(.secondary)
+          .frame(idealWidth: wraps ? .zero : nil, maxWidth: wraps ? .infinity : nil, alignment: .leading)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
