@@ -9,7 +9,8 @@ extension View {
   ///   - editor: The editor, if a Mac is being changed.
   ///   - target: The Mac this view stands for.
   ///   - place: Where this view is.
-  ///   - arrowEdge: The side of this view the popover opens from.
+  ///   - arrowEdge: The side its arrow is on, as the system has it: on the Mac the side of this view the popover opens
+  ///     from, on iOS the popover's own, which is across from it.
   ///   - oneColumn: Whether the window is one column wide, which a popover has no room in.
   ///   - send: Receives what the person does in it.
   /// - Returns: The view, presenting the editor while it is changed here.
