@@ -11,8 +11,9 @@ import SwiftUI
 /// (``KeyRowDimmedTouch``).
 struct RailTools: View {
   let state: KeyRowState
-  /// How far down the rails the keys' card stands across the picture; at their top unless said.
-  var keysTop = CGFloat.zero
+  /// How tall a room the keys' rail across the picture has for its card, which this one ends with; none, and it ends at
+  /// its rail's foot.
+  var keysRoom = CGFloat.zero
   /// Whether a finger holds the arrows' joystick.
   let arrowsHeld: Bool
   let send: (KeyRowEvent) -> Void
@@ -23,7 +24,7 @@ struct RailTools: View {
     GeometryReader { room in
       let line = KeyRowFit.tools(height: room.size.height, key: scaled, lines: cells.tools.count)
       card(line: line)
-        .padding(.bottom, rise(line: line, foot: room.frame(in: KeyRowLayout.room).maxY, height: room.size.height))
+        .padding(.bottom, rise(line: line, height: room.size.height))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
     .disabled(!state.isEnabled)
@@ -52,9 +53,9 @@ struct RailTools: View {
   }
 
   // How far over the rails' foot the card stands, its lines so tall in a room of its own `height` tall.
-  private func rise(line: CGFloat, foot: CGFloat, height: CGFloat) -> CGFloat {
+  private func rise(line: CGFloat, height: CGFloat) -> CGFloat {
     KeyRowFit.toolsRise(
-      height: foot - keysTop,
+      height: keysRoom,
       key: scaled,
       lines: cells.keys.count,
       spare: height - KeyRowLayout.padding * 2 - line * CGFloat(cells.tools.count)
@@ -72,7 +73,6 @@ struct RailTools: View {
       HStack(alignment: .bottom, spacing: Spacing.l) {
         ForEach(PreviewStates.railRows.indices, id: \.self) { index in
           RailTools(state: PreviewStates.railRows[index], arrowsHeld: false) { _ in }
-            .coordinateSpace(KeyRowLayout.room)
             .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 240)
         }
       }

@@ -307,6 +307,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             watching: slot.take == .rail ? state.picture?.watching : nil,
             side: stand.side,
             width: stand.rail.width,
+            height: stand.rails.height,
             panelWidth: stand.picture.width * RailLayout.panelShare,
             filesTop: filesTop(stand),
             send: send

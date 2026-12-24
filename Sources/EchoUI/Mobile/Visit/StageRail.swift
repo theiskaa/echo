@@ -24,6 +24,9 @@ struct StageRail: View {
   let side: StageStand.Side
   /// How wide each rail is, and so each of its round buttons and cards.
   let width: CGFloat
+  /// How tall the rails are, which says how far up the tools end with the keys: given, as the tools' own place moves
+  /// while they rise in.
+  let height: CGFloat
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
   /// How far down the rails the files card's place at the picture's foot begins, which the keys' tip ends over; nil
@@ -85,7 +88,7 @@ struct StageRail: View {
       }
       controls
       if watching == nil, let keys {
-        RailTools(state: keys, keysTop: keysTop, arrowsHeld: arrowsHeld) { send(.keys($0)) }
+        RailTools(state: keys, keysRoom: height - keysTop, arrowsHeld: arrowsHeld) { send(.keys($0)) }
           .transition(entrance)
       }
     }
@@ -214,6 +217,7 @@ struct StageRail: View {
               watching: watches ? PreviewStates.watchingBar : nil,
               side: side,
               width: RailLayout.width(key: KeyRowLayout.key),
+              height: 390,
               panelWidth: 600,
               filesTop: 310
             ) { _ in }
