@@ -349,7 +349,7 @@ struct HeldTextTests {
     var time = Duration.seconds(12)
     for character in "ld\nhunter2" {
       time += HeldText.restWithin - .milliseconds(1)
-      hold.typesOn(at: time)
+      hold.typesOn(at: time, isRest: false)
       hold.typed([.typed(character)], at: time)
     }
     #expect(
@@ -359,7 +359,11 @@ struct HeldTextTests {
     )
     time += HeldText.restWithin
     #expect(!hold.keepsRest(at: time))
-    hold.typesOn(at: time)
+    var fixed = hold
+    fixed.typesOn(at: time, isRest: true)
+    fixed.typed([.fix(deletes: 1, text: "3")], at: time)
+    #expect(fixed.attempts.last?.text == "hunter3")
+    hold.typesOn(at: time, isRest: false)
     #expect(!hold.joins)
     #expect(hold.attempts.count == 2)
   }
@@ -397,7 +401,7 @@ struct HeldTextTests {
       _ = hold.resume(at: .seconds(12))
       hold.pause(at: next)
       var typing = hold
-      typing.typesOn(at: .seconds(16))
+      typing.typesOn(at: .seconds(16), isRest: false)
       typing.typed([.typed("l")], at: .seconds(16))
       #expect(typing.ahead == (joins ? nil : .init(text: "l", returned: false)))
       #expect(typing.resume(at: .seconds(20)).isEmpty == joins)

@@ -124,7 +124,9 @@ extension StageInput {
     }
     // iOS may take its guess back for the final words just after one Delete, which isn't that Delete held.
     let deleting = keys.deleteRun.isRunning && (!hold.dictating || keys.deleteRun.calls > 1)
-    go { $0.replace(range, with: text, deleting: deleting) }
+    // Words iOS adds to those dictated are said since, while a word typed by hand and completed is one that was there.
+    let adds = hold.dictating && text.hasPrefix(buffer.text(in: range))
+    go(isFix: range.lowerBound < buffer.length && !adds) { $0.replace(range, with: text, deleting: deleting) }
   }
 
   /// An input method composes `text`, with its own selection inside it.
@@ -135,7 +137,7 @@ extension StageInput {
   func compose(_ text: String, selected: Range<Int>) {
     // Once the rest is over the keyboard forgets it as the word is chosen: told so now, it could drop the word.
     if typesRest {
-      typesOn()
+      typesOn(isRest: true)
     }
     buffer.mark(text, selected: selected)
     forgetMoveOnceEmpty()
@@ -386,9 +388,10 @@ extension StageInput {
   // of them becomes a shortcut, and leave the latches as they were. Over a paused picture all of it waits for it to be
   // back, but for a password, and the rest of what a pause kept from the Mac is kept from it too. A word chosen where
   // the Mac's focus may have moved from goes nowhere, kept apart, and so does text that can't go as it is: in Live it
-  // never waits in the field, where all that is typed next would join it.
-  private func go(_ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
-    typesOn()
+  // never waits in the field, where all that is typed next would join it. A fix of what is kept apart, and the end of
+  // a phrase dictated in it, change that however late they come.
+  private func go(isFix: Bool = false, _ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
+    typesOn(isRest: isFix || buffer.owes)
     let waited = !buffer.waiting.isEmpty
     let sent = change(&buffer)
     let stays = secret ? hold.keepsPassword(sent, at: elapsed()) : hold.paused || typesRest
@@ -425,9 +428,9 @@ extension StageInput {
 
   // Something is typed or composed. Once the rest of what a pause kept from the Mac is over, the keyboard forgets it: a
   // fix of it would delete something else there.
-  private func typesOn() {
+  private func typesOn(isRest: Bool) {
     let joined = hold.joins
-    hold.typesOn(at: elapsed())
+    hold.typesOn(at: elapsed(), isRest: isRest)
     if joined, !hold.joins {
       forgetTail(.move, settling: false)
     }

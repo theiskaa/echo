@@ -600,7 +600,7 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("a word composed as the picture is back joins what the pause kept apart, however long it takes to choose")
+  @Test("a word composed as the picture is back joins what the pause kept apart, while more of it comes in a second")
   func composedRest() {
     let clock = ManualClock()
     let (input, sent) = settled(clock: clock)
@@ -618,11 +618,30 @@ struct StageInputTypingTests {
     #expect(input.typed.attempts.map(\.text) == ["今日はいい"])
   }
 
-  @Test("the keyboard fixing what a pause kept apart deletes nothing on the Mac, once its rest is over or it is let go")
-  func keptIsNotFixed() throws {
+  @Test("the keyboard fixing what a pause kept apart, however late, changes it there, and nothing on the Mac")
+  func keptIsFixed() throws {
     let clock = ManualClock()
+    let (input, sent) = settled(clock: clock)
+    input.draw(paused)
+    input.type("t")
+    beginAgain(input)
+    let before = sent.all.count
+    input.type("eh")
+    clock.advance(by: .seconds(60))
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.typeReplacing(0..<2, with: "he")
+    input.type(" ")
+    #expect(sent.all.count == before)
+    #expect(input.typed.attempts.map(\.text) == ["the "])
+    clock.advance(by: .seconds(60))
+    input.typeReplacing(3..<3, with: "end")
+    #expect(try sent.all.dropFirst(before) == [text("end")])
+    #expect(input.buffer.text == "end")
+  }
+
+  @Test("the keyboard fixing what a pause kept apart, once that is let go, deletes nothing on the Mac")
+  func letGoIsNotFixed() throws {
     let ends: [(StageInput) -> Void] = [
-      { _ in clock.advance(by: HeldText.restWithin) },
       { $0.discardAttempt(0) },
       { input in
         input.editAttempt(0)
@@ -631,7 +650,7 @@ struct StageInputTypingTests {
     ]
     let delete = try InputMessage.key(KeyCode.delete, true)
     for end in ends {
-      let (input, sent) = settled(clock: clock)
+      let (input, sent) = settled()
       input.draw(paused)
       input.type("t")
       beginAgain(input)

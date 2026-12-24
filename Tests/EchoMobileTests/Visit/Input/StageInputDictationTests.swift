@@ -292,6 +292,34 @@ struct StageInputDictationTests {
     #expect(input.typed.attempts.map(\.text) == ["Hello there you are"])
   }
 
+  @Test("a phrase that goes whole a second after it was said still joins what a pause kept apart of the same words")
+  func phraseJoinsKept() async throws {
+    let (input, sent) = dictating("Hello", typesLate: false)
+    focus(on: .notText, turn: 1, in: input)
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    input.typeReplacing(0..<5, with: "Hello there")
+    let before = sent.all.count
+    input.draw(.studio(.controlling))
+    input.typeReplacing(0..<11, with: "Hello there you are")
+    try await rest(input, for: DictatedText.phrase)
+    #expect(sent.all.count == before)
+    #expect(input.typed.attempts.map(\.text) == ["Hello there you are"])
+  }
+
+  @Test("what is said of a sentence more than a second after a pause kept its start apart goes to the Mac, no more")
+  func saidLater() throws {
+    let (input, sent) = dictating("Hello", typesLate: false)
+    focus(on: .text, turn: 1, in: input)
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    input.typeReplacing(0..<5, with: "Hello there")
+    let before = sent.all.count
+    input.draw(.studio(.controlling))
+    clock.advance(by: HeldText.restWithin)
+    input.typeReplacing(0..<11, with: "Hello there you are")
+    #expect(try sent.all.dropFirst(before) == [text("you are")])
+    #expect(input.typed.attempts.map(\.text) == ["Hello there"])
+  }
+
   @Test("words dictated in Line wait on the line until Insert, as iOS last gave them")
   func lineWaits() throws {
     let (input, sent) = StageInput.controlling()
