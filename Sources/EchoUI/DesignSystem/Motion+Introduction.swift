@@ -21,7 +21,6 @@ extension Motion {
   static let introductionRiseBy: CGFloat = 12
   /// How large a button is while it is held, and how it gets there and back.
   static let introductionHeld: CGFloat = 0.97
-  static let introductionPress = eased(0.1)
   /// How large Back is as it comes, and as it goes.
   static let introductionBackFrom: CGFloat = 0.9
 

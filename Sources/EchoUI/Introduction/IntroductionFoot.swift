@@ -59,7 +59,7 @@ struct IntroductionFoot: View {
         .multilineTextAlignment(.center)
         .frame(minWidth: IntroductionLayout.quietWidth, minHeight: IntroductionLayout.quietHeight)
         .contentShape(.capsule)
-        .animation(Motion.introductionPress) { words in
+        .animation(Motion.press) { words in
           words.opacity(configuration.isPressed ? IntroductionLayout.quietPressed : 1)
         }
         .modifier(HeldScale(isHeld: configuration.isPressed))
