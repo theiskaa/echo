@@ -30,7 +30,7 @@ nonisolated struct MobileMenuState: Equatable {
   var looksAgain = false
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
-  /// Whether Fit and Actual Size apply: as the stats item.
+  /// Whether Fit, Actual Size and the zoom's items apply: as the stats item, with nothing over the window.
   var scaleOn = false
   /// Whether the zoom is neither Fit nor 100%, so neither shows checked.
   var between = false

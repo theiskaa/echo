@@ -433,6 +433,8 @@ final class MobileController {
     var menu = menu(covered: pictureCovered)
     menu.open = open
     menu.looksAgain = looksAgain
+    // Behind a sheet ⌘= can't answer (``WindowMenu``), so the picture's size stays as it is with its other keys too.
+    menu.scaleOn = menu.scaleOn && !windowCovered && !scan.isUp
     return menu
   }
 
