@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The splash at one moment (``SplashFrame``): the dark ground with the hole in it that the page shows through, the
-/// ring with the disc's gap cut out of it, then the disc, in its landing's colour where it is inside the hole.
+/// The splash at one moment (``SplashFrame``): the ground with the hole in it that the page shows through, the ring
+/// with the disc's gap cut out of it, then the disc, in its landing's colour where it is inside the hole.
 struct SplashDrawing: View {
   /// Seconds since the splash began.
   let time: Double

@@ -14,7 +14,7 @@ import SwiftUI
 /// controller says and hands it each code read. A debug build launched as a sample draws it instead
 /// (``SampleRoot``), and one launched to scan with no camera stands a stand-in where the camera is, which reads the
 /// launch's text (``ScanPin``). What the launch asks for once, the first window takes from the app's configuration; so
-/// it does the splash, whose dark is there from the first frame, before the controller is.
+/// it does the splash, whose ground is there from the first frame, before the controller is.
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
