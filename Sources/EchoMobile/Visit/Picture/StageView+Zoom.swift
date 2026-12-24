@@ -603,9 +603,10 @@
     /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
     /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:)``). It goes on from where the picture shows
     /// now at the speed it has, so nothing jumps, a zoom to type on the spring Echo's keyboard rises on as it last told
-    /// it, and the Mac is asked for where it rests now, once the keyboard's room is known. A zoom to type back to Fit
-    /// settles again for Fit in the room as it is now, from where it shows at the speed it has. A zoom let go by
-    /// fingers, which rests about them, and any other settle to Fit go on as they were.
+    /// it, and the Mac is asked for where it rests now, once the keyboard's room is known. What shows is cut to that
+    /// room from now on, so the picture never grows over the trackpad under it. A zoom to type back to Fit settles
+    /// again for Fit in the room as it is now, from where it shows at the speed it has. A zoom let go by fingers,
+    /// which rests about them, and any other settle to Fit go on as they were.
     func reaim() {
       guard case .settling(let landed, let motion, _, let mover) = zooming, let pane, let shown = shownNow else {
         return
@@ -631,6 +632,8 @@
       guard landing != landed else {
         return
       }
+      let size = CGSize(width: canvas.bounds.width * shown.scale, height: canvas.bounds.height * shown.scale)
+      cut(CGRect(origin: shown.origin, size: size), to: landing.frame)
       let now = zooming.velocity(at: pane.refreshTime())
       let onward = landing.settle(
         from: shown.scale,
@@ -644,6 +647,24 @@
       pane.scrolled(to: landing.part.middle)
       if waits.reaimed(roomComing: pane.keyboardRoomComing) {
         ask(for: landing)
+      }
+    }
+
+    // The room a zoom under way comes to rest in changed: the picture, standing at `picture` now, is cut to the new one
+    // from now on, so it never grows over the trackpad under it. A cut that shows, as the picture reaches past it,
+    // glides there with the ring and the card round it, as the window moves the pad with Echo's keyboard.
+    private func cut(_ picture: CGRect, to room: CGRect) {
+      let take = {
+        self.scroller.frame = room
+        self.standShown(picture.intersection(room))
+      }
+      if picture.maxY > min(scroller.frame.maxY, room.maxY) {
+        // The spring the window moves the pad on, begun up to 25 ms apart from it: in the simulator, under load, an
+        // iPhone's picture zoomed 1.9 times by hand covers the pad's top edge by up to 16 points for 0.2 s as the
+        // keyboard comes, and by up to 25 points for 0.07 s as it goes.
+        UIView.animate(Motion.typingSpring(keyboard: pane?.keyboardTime), changes: take)
+      } else {
+        take()
       }
     }
 
