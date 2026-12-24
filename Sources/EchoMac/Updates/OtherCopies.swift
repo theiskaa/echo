@@ -126,7 +126,12 @@ enum OtherCopies {
   /// - Parameter app: The running app.
   /// - Returns: Whether it is.
   static func has(_ app: NSRunningApplication) -> Bool {
-    isOne(pid: app.processIdentifier, bundleID: app.bundleIdentifier, besides: getpid())
+    isOne(
+      pid: app.processIdentifier,
+      bundleID: app.bundleIdentifier,
+      executable: app.executableURL,
+      besides: getpid()
+    )
   }
 
   /// Whether a process is a copy of Echo other than `own`.
@@ -134,9 +139,15 @@ enum OtherCopies {
   /// - Parameters:
   ///   - pid: The process.
   ///   - bundleID: Its app's bundle ID, if it has one.
+  ///   - executable: The file it runs, if that is told.
   ///   - own: This process, which is never another copy.
   /// - Returns: Whether it is.
-  nonisolated static func isOne(pid: pid_t, bundleID: String?, besides own: pid_t) -> Bool {
-    pid != own && bundleID == Configuration.bundleID
+  nonisolated static func isOne(pid: pid_t, bundleID: String?, executable: URL?, besides own: pid_t) -> Bool {
+    guard pid != own, bundleID == Configuration.bundleID else {
+      return false
+    }
+    // The iPad's Echo has the same bundle ID and runs on a Mac too, from no `Contents/MacOS`, as an iPad app has none.
+    let folder = executable?.deletingLastPathComponent().path
+    return folder?.hasSuffix("/Contents/MacOS") ?? true
   }
 }

@@ -6,11 +6,19 @@ import Testing
 struct OtherCopiesTests {
   @Test("only another process that is Echo is a copy an update waits for or stops: never this one, never another app")
   func onlyAnotherEcho() {
-    let own = getpid()
-    #expect(OtherCopies.isOne(pid: own + 1, bundleID: Configuration.bundleID, besides: own))
-    #expect(!OtherCopies.isOne(pid: own, bundleID: Configuration.bundleID, besides: own))
-    #expect(!OtherCopies.isOne(pid: own + 1, bundleID: "com.apple.finder", besides: own))
-    #expect(!OtherCopies.isOne(pid: own + 1, bundleID: nil, besides: own))
+    let (own, echo) = (getpid(), Configuration.bundleID)
+    let file = URL(filePath: "/Applications/Echo.app/Contents/MacOS/Echo")
+    #expect(OtherCopies.isOne(pid: own + 1, bundleID: echo, executable: file, besides: own))
+    #expect(OtherCopies.isOne(pid: own + 1, bundleID: echo, executable: nil, besides: own))
+    #expect(!OtherCopies.isOne(pid: own, bundleID: echo, executable: file, besides: own))
+    #expect(!OtherCopies.isOne(pid: own + 1, bundleID: "com.apple.finder", executable: file, besides: own))
+    #expect(!OtherCopies.isOne(pid: own + 1, bundleID: nil, executable: file, besides: own))
+  }
+
+  @Test("the iPad's Echo open on this Mac is no copy of the Mac's, which would otherwise quit beside it")
+  func besideTheIPads() {
+    let file = URL(filePath: "/Applications/Echo.app/Wrapper/Echo.app/Echo")
+    #expect(!OtherCopies.isOne(pid: 2, bundleID: Configuration.bundleID, executable: file, besides: 1))
   }
 
   @Test("of copies opened together only the first to start stays, as each of the others gives way to it")
