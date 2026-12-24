@@ -53,6 +53,8 @@
     var zooming = ZoomPhase.idle
     /// What the zoom settling waits for while the room Echo's keyboard takes is still to come.
     var waits = ZoomWaits.none
+    /// Where the zoom settling cuts the picture, while the room it comes to rest in changed under it.
+    var cutting: ZoomCut?
     /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
     /// once the stage has laid out in it.
     var roomMoved = false
