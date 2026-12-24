@@ -145,6 +145,24 @@ struct MobileControllerPageTests {
     #expect(controller.state.front == .page)
   }
 
+  @Test(
+    "a picture the list of Macs was brought over takes input as the window narrows to show it alone",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func narrowerWindowShowsPicture() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.oneColumn(false))
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage }
+    controller.send(.columns(.both))
+    #expect(isPictureCovered(controller))
+    controller.send(.oneColumn(true))
+    #expect(!isPictureCovered(controller))
+  }
+
   private func isPictureCovered(_ controller: MobileController) -> Bool {
     controller.pictureCovered(in: controller.search.directory.listed)
   }

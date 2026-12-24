@@ -446,8 +446,8 @@ final class MobileController {
     return current.stage.open
   }
 
-  // Whether Look Again in View applies: none runs yet, and what it finds is in sight, as the list of Macs, a page in
-  // the picture's place or the sheet for adding a Mac is, also behind Actions, which shows its key.
+  // Whether Look Again in View applies: none runs yet, and what it finds has a place in sight, as on the list of Macs,
+  // a page in the picture's place and the sheet for adding a Mac, also behind Actions, which shows its key.
   private var looksAgain: Bool {
     guard stage != nil, !search.isLooking, !windowCovered else {
       return false
@@ -1325,10 +1325,11 @@ final class MobileController {
   }
 
   // Whether the list of Macs shows over the picture of a visit that has the window, the person having stepped aside
-  // from it or not.
+  // from it or not: never in a window one column wide, which shows the picture alone, whatever was made of the two
+  // while it was wider.
   private func listCoversPicture(steppedAside: Bool) -> Bool {
     let onStage = onStage(steppedAside: steppedAside)
-    return onStage != nil && columns.columns(onStage: onStage) == .both
+    return !oneColumn && onStage != nil && columns.columns(onStage: onStage) == .both
   }
 
   // The serial of the visit whose picture has the window now; nil while none has it, or the person stepped aside from
