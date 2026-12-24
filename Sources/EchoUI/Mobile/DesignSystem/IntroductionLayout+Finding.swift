@@ -9,9 +9,9 @@ extension IntroductionLayout {
   static let offButton = EdgeInsets(top: 0, leading: rowSide, bottom: rowSide, trailing: rowSide)
   /// Under the Macs found, around the question to someone whose own isn't there: it starts where a card's words do.
   static let againInset = EdgeInsets(top: 0, leading: rowSide, bottom: 0, trailing: 0)
-  /// Look Again's words there: a finger's height, and as much room round them as puts them in from a card's edge.
+  /// Look Again's words there: a finger's height, and as far in from a card's edge as what stands in its rows.
   static let again: CGFloat = 44
-  static let againSide = Spacing.m
+  static let againSide = rowSide
   /// Between its symbol and its words.
   static let againGap: CGFloat = 6
 }
