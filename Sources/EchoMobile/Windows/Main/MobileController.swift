@@ -1410,7 +1410,7 @@ final class MobileController {
   }
 
   private func onStage(steppedAside: Bool) -> Int? {
-    MobileColumnsChoice.onStage(visit?.shown, steppedAside: steppedAside)
+    MobileColumnsChoice.onStage(visit?.shown, steppedAside: steppedAside, introducing: introducing)
   }
 
   // Whether the person stepped aside from the visit under way to another page, which shows in its place.

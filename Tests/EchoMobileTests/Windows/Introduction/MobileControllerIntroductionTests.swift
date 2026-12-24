@@ -337,6 +337,17 @@ struct MobileControllerIntroductionTests {
     await untilObserved { controller.preferences.introduction.standing == .done }
   }
 
+  @Test("the list of Macs is away under the page while a Mac is paired there, and beside the home once that is left")
+  func listIsAwayUnderAVisit() async throws {
+    let (controller, _, close) = try await pairing()
+    defer { close() }
+    #expect(controller.state.columns == .page)
+    // The system says back how it laid the two out.
+    controller.send(.columns(.page))
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.columns == .both)
+  }
+
   @Test("a visit its Mac ends once it let this device in, before its picture, ends it too, and says why in its place")
   func endingOnceLetIn() async throws {
     let (controller, host, close) = try await pairing()

@@ -214,7 +214,9 @@ enum MobilePresenter {
       isOnStage: isOnStage,
       // With no key the home has nothing to list, so the page that says why is the one in front.
       front: hasKey ? selection.front : .page,
-      columns: selection.columns.columns(onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside)),
+      columns: selection.columns.columns(
+        onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside, introducing: introduction != nil)
+      ),
       settings: overlays.settings,
       keys: stage == .picture ? overlays.keys : nil,
       strip: stage == .picture ? overlays.strip : nil,
