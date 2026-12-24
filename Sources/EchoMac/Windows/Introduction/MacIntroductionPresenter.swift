@@ -29,8 +29,8 @@ enum MacIntroductionPresenter {
   }
 
   // Which step a page is, for the marks at the window's foot; nil for the welcome, which is none. The first after it is
-  // at place 1 of the whole list. They are the same whatever this Mac is for: one that only sees others has a permission
-  // to turn on too.
+  // at place 1 of the whole list. They are the same whatever this Mac is for: one that only sees others has a
+  // permission to turn on too.
   private static func steps(at step: IntroductionStep) -> IntroductionSteps? {
     let steps = IntroductionProgress.mac.dropFirst()
     return steps.firstIndex(of: step)
