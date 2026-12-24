@@ -173,6 +173,12 @@ struct MacIntroductionPresenterTests {
     #expect(seeing.frame.title == MacIntroductionWords.shortcutsTitle)
   }
 
+  @Test("a code can be asked for while sharing waits for the last page's first look")
+  func codeBeforeSharing() throws {
+    let waiting = state(.add) { facts, window in (facts.sharingWaits, window.panel.isSharing) = (true, false) }
+    #expect(try devices(waiting).phone?.isEnabled == true)
+  }
+
   @Test("the pages stay a shared Mac's while sharing can't start, and only Show Code rests")
   func sharingCantStart() throws {
     let stopped = { (facts: inout MacIntroductionFacts, window: inout MainFacts) in

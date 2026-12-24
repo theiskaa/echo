@@ -14,15 +14,14 @@ extension EchoController {
   }
 
   /// Whether sharing the person chose waits for the introduction: it says itself on this network, which brings up
-  /// macOS's Local Network question as a look does, so the first time it doesn't start on a page before the one that
-  /// says why.
+  /// macOS's Local Network question as a look does, so the first time it starts with the first look of the page that
+  /// says why, or as the introduction ends.
   var sharingWaits: Bool {
-    let introduction = preferences.shared.introduction
-    return !preferences.hasShared && introduction.step != nil && !introduction.mayLook
+    !preferences.hasShared && preferences.shared.introduction.step != nil
   }
 
-  /// Starts the sharing the person chose on the introduction, unless it did: as the page it waits for comes, or as they
-  /// ask for a code before it, which only a Mac that listens can show.
+  /// Starts the sharing the person chose on the introduction, unless it did: with the last page's first look, as the
+  /// introduction ends, or as they ask for a code before either, which only a Mac that listens can show.
   func startChosenSharing() {
     if preferences.shareThisMac, !preferences.hasShared {
       send(.share(true))

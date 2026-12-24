@@ -176,8 +176,8 @@ extension MainController {
   }
 
   // The page changed, a visit began or ended, a permission was turned on or the guide went on to one, or something was
-  // paired: the sheet with a code goes, what the page left kept goes with it, sharing that waited for the page starts,
-  // and as the introduction ends the window does what it does as it opens.
+  // paired: the sheet with a code goes, what the page left kept goes with it, and as the introduction ends sharing that
+  // still waited starts, and the window does what it does as it opens.
   private func placeChanged(_ place: IntroductionWatch.Place?) {
     let last = introduction.place
     introduction.place = place
@@ -245,7 +245,8 @@ extension MainController {
     waitToLook(look?.wait)
   }
 
-  // Only a new answer starts a wait over: what the rule reads changes far more often than what it says.
+  // Only a new answer starts a wait over: what the rule reads changes far more often than what it says. Sharing that
+  // waits starts with the look, as macOS asks its Local Network question for either; left before that, it still waits.
   private func waitToLook(_ wait: Duration?) {
     guard wait != introduction.wait else {
       return
@@ -263,6 +264,7 @@ extension MainController {
       }
       self.introduction.wait = nil
       self.lookedHere = true
+      self.echo.startChosenSharing()
       self.echo.lookForMacs(asked: true)
     }
   }

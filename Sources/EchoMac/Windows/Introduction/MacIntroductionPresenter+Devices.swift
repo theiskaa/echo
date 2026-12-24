@@ -50,7 +50,8 @@ extension MacIntroductionPresenter {
     )
   }
 
-  // No code can be shown while sharing isn't running, nor while an update hands it over.
+  // No code can be shown while sharing couldn't start, nor while an update hands it over. Sharing that waits starts as
+  // one is asked for.
   private static func phone(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacPhoneState {
     let joined = facts.directory.paired.last { $0.address == nil && !IntroductionMacs.isMac($0) }
     return MacPhoneState(
@@ -62,7 +63,7 @@ extension MacIntroductionPresenter {
         return MacIntroductionWords.joined(look.shownName(own: phone.name))
       },
       show: PairCodeWords.showCode,
-      isEnabled: window.panel.isSharing && window.panel.canShare
+      isEnabled: (window.panel.isSharing || facts.sharingWaits) && window.panel.canShare
     )
   }
 

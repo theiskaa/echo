@@ -217,7 +217,7 @@ struct MainControllerIntroductionTests {
     #expect(preferences.shared.introduction.standing == .done)
   }
 
-  @Test("sharing chosen here is kept, but off until it starts as the last page comes, after a relaunch too")
+  @Test("sharing chosen here is kept, but off until it starts with the last page's first look, after a relaunch too")
   func sharesOnLastPage() async throws {
     let kept = PreferenceStore.inMemory()
     kept.set(IntroductionStep.use.rawValue, forKey: "introduction")
@@ -228,22 +228,64 @@ struct MainControllerIntroductionTests {
     await turn()
     #expect(!main.echo.sharing)
     #expect(main.echo.service == nil)
-    let again = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let again = MainController.bare(
+      Preferences(kept),
+      thisMac: .success(try await home()),
+      serving: held.serving,
+      pause: { try await pauses.pause($0) }
+    )
     #expect(again.introductionFacts?.step == .allow)
     #expect(again.introductionFacts?.shares == true)
     #expect(!again.echo.sharing)
     #expect(again.echo.service == nil)
     #expect(again.echo.problem == nil)
+    again.keyChanged(isKey: true)
     again.introduce(.next)
+    await pauses.asked(for: IntroductionLook.first)
+    #expect(again.echo.service == nil)
+    pauses.end(IntroductionLook.first)
     await held.ran(1)
     again.introduce(.back)
     await turn()
     #expect(held.log == [.run(1)])
   }
 
+  @Test("sharing the last page is left before starts at once on Done, and after Back or closing still waits")
+  func leavesBeforeFirstLook() async throws {
+    let leaves: [(shares: Bool, (MainController) -> Void)] = [
+      (true, { $0.introduce(.next) }),
+      (false, { $0.introduce(.back) }),
+      (false, { $0.keyChanged(isKey: false) }),
+    ]
+    for (shares, leave) in leaves {
+      let preferences = choices(at: .add)
+      preferences.shareThisMac = true
+      let held = HeldServing()
+      let pauses = HeldPauses()
+      defer {
+        held.endAll()
+        pauses.cancelAll()
+      }
+      let main = MainController.bare(
+        preferences,
+        thisMac: .success(try await home()),
+        serving: held.serving,
+        pause: { try await pauses.pause($0) }
+      )
+      main.keyChanged(isKey: true)
+      await pauses.asked(for: IntroductionLook.first)
+      leave(main)
+      await turn()
+      #expect((main.echo.service != nil) == shares)
+      #expect(main.echo.sharingWaits != shares)
+    }
+  }
+
   @Test("sharing that waits is off in the menu bar, with nothing said to have failed, and one press starts it")
   func offWhileItWaits() async throws {
-    for step in IntroductionProgress.mac.dropLast() {
+    for step in IntroductionProgress.mac {
       let preferences = choices(at: step)
       preferences.shareThisMac = true
       let held = HeldServing()
