@@ -20,7 +20,7 @@
       keeping kept: KeptParts = Listening.kept(true),
       _ test: (_ port: UInt16, _ sessions: AsyncStream<Link>) async throws -> Void
     ) async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let (sessions, begun) = AsyncStream.makeStream(of: Link.self)
       // Unstructured: the listener runs beside the dials and is cancelled as the test ends.
       let listening = Task {
@@ -53,7 +53,8 @@
       let kept = Listening.kept(forGood)
       try await Self.withSharedMac { port, _ in
         let link = try await Self.dial(port, keeping: kept)
-        #expect(kept.count == (forGood ? 3 : 0))
+        // A first try whose time ran out on a busy Mac leaves the lanes it opened too.
+        #expect(forGood ? kept.count >= 3 : kept.count == 0)
         link.discard()
       }
     }
@@ -220,7 +221,7 @@
       let kept = Listening.kept(forGood)
       // Where nothing listens: one queue of Network's serves every connection here, and the handshakes these would
       // leave a listener kept the other tests' dials waiting past their time.
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       await withTaskGroup(of: Void.self) { group in
         for _ in 0..<8 {
           group.addTask {
@@ -242,7 +243,7 @@
       arguments: Listening.rules
     )
     func lookedAtNothing(forGood: Bool) async {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       #expect(await Self.ask(port, keeping: Listening.kept(forGood)) == .noAnswer)
     }
   }

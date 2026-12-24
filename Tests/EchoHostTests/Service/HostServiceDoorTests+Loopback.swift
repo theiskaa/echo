@@ -20,7 +20,7 @@
       let home = Identity.sample("home")
       let stranger = Identity.sample("stranger")
       try await store.remember(PairedMac(name: "Home", address: nil, key: home.keyHash, mayConnectHere: true))
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let states = Recorder<HostState>()
       // No place for any address, and a clock nobody moves, so no place comes back.
       let listen: HostService.Listen = { paired, session, opened throws(LinkError) in
@@ -62,7 +62,7 @@
       let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make())
       let home = Identity.sample("home")
       try await store.remember(PairedMac(name: "Home", address: nil, key: home.keyHash, mayConnectHere: true))
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let listener: @Sendable (@escaping @Sendable (KeyHash) async -> Bool) -> LinkListener = { paired in
         LinkListener(
           identity: Identity.sample("work"),
