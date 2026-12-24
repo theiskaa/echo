@@ -192,7 +192,7 @@ enum MobileWords {
 
   static let cantReachHere = String(
     localized: "Can't reach it from here",
-    comment: "A paired Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
+    comment: "A Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
   )
   static let awayFromHome = String(
     localized: "Away from home?",

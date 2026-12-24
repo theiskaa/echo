@@ -142,15 +142,15 @@ struct MacDirectoryTests {
     #expect(directory.listed.map(\.online) == [nil])
   }
 
-  @Test("a Mac never paired isn't listed as sharing once a visit finds nobody there")
+  @Test("a Mac never paired isn't listed as sharing or online once a visit finds nobody there, its advert heard or not")
   func silentUnpaired() {
-    var directory = Self.directory(
-      network: [FoundMac(name: "Office", address: "office.local", online: true)],
-      answers: ["office.local": Self.key]
-    )
+    let advert = FoundMac(name: "Office", address: "office.local", online: true)
+    var directory = Self.directory(network: [advert], answers: ["office.local": Self.key])
     #expect(directory.listed.map(\.sharing) == [true])
     directory.fellSilent("office.local")
+    directory.onNetwork = [advert]
     #expect(directory.listed.map(\.sharing) == [false])
+    #expect(directory.listed.map(\.online) == [nil])
   }
 
   @Test("a Mac found and never paired keeps its row as a visit finds nobody there, until a look hears nothing either")
