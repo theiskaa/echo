@@ -8,7 +8,7 @@ struct HeldScale: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .animation(Motion.introductionPress) { button in
+      .animation(Motion.press) { button in
         button.scaleEffect(isHeld ? scale : 1)
       }
   }

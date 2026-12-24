@@ -19,7 +19,8 @@ struct IntroductionMark: View {
       .scaleEffect(square.size.width / largest)
       .foregroundStyle(Colors.label)
       .position(x: square.size.width / 2, y: square.size.height / 2)
-      .animation(Motion.introductionFade) { drawn in
+      // From nothing it isn't seen until it has grown some way, else it comes as a dot.
+      .animation(Motion.introductionPart(comes: square.size.width > 0, after: Motion.introductionTurn)) { drawn in
         drawn.opacity(square.size.width == 0 ? 0 : 1)
       }
     }

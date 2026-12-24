@@ -40,6 +40,17 @@ struct IntroductionPresenterTests {
     #expect(frame.escape == .introduction(.back))
   }
 
+  @Test("every page says how far along it is, so the next one comes in from ahead and the last one from behind")
+  func place() throws {
+    for steps in [IntroductionProgress.mac, IntroductionProgress.mobile] {
+      let places = steps.dropFirst()
+        .map { IntroductionPresenter.page($0, title: "", line: "").place }
+      #expect([IntroductionPresenter.welcome(line: "").place] + places == Array(steps.indices))
+    }
+    let (code, _) = try Self.pairing(.waiting(SampleCode.code, matched: false))
+    #expect(code.place == IntroductionPresenter.page(.add, title: "", line: "").place)
+  }
+
   @Test("a page's button answers Return only once what the page asks for is there")
   func onward() {
     #expect(!IntroductionPresenter.onward(IntroductionWords.notNow, ready: false).takesReturn)

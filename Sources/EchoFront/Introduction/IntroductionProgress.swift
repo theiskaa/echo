@@ -20,6 +20,14 @@ package struct IntroductionProgress: Equatable, Sendable {
   package static let mac: [IntroductionStep] = [.welcome, .use, .allow, .add]
   package static let mobile: [IntroductionStep] = [.welcome, .find]
 
+  /// How far along its front end's pages a page is, 0 for the welcome. Every page but that is one front end's alone.
+  ///
+  /// - Parameter step: The page.
+  /// - Returns: Its place.
+  package static func place(of step: IntroductionStep) -> Int {
+    mac.firstIndex(of: step) ?? mobile.firstIndex(of: step) ?? 0
+  }
+
   private static let skippedWord = "skipped"
   private static let doneWord = "done"
   // Pages earlier builds had, by the word they kept, each with the page that says now what it said.

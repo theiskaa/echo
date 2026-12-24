@@ -60,7 +60,7 @@ struct FindingAgain: View {
         .padding(.horizontal, IntroductionLayout.againSide)
         .frame(minHeight: IntroductionLayout.again)
         .contentShape(.capsule)
-        .animation(Motion.introductionPress) { words in
+        .animation(Motion.press) { words in
           words.opacity(configuration.isPressed ? IntroductionLayout.quietPressed : 1)
         }
         .modifier(HeldScale(isHeld: configuration.isPressed))

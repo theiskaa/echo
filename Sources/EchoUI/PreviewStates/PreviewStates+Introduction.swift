@@ -3,8 +3,7 @@
 
   /// The introduction's pages, with words of the previews' own: the real ones are the front ends'.
   extension PreviewStates {
-    static let introductionSteps = [IntroductionStep.welcome, .use, .add]
-    static let introductionStops = introductionSteps.map { IntroductionWay.Stop(step: $0, isPairing: false) }
+    static let introductionStops = [0, 1].map { IntroductionWay.Stop(place: $0, isPairing: false) }
 
     static let introductionWelcome = IntroductionFrameState(
       step: .welcome,
@@ -22,6 +21,7 @@
     /// A page with a way back, and its two cards.
     static let introductionPage = IntroductionFrameState(
       step: .use,
+      place: 1,
       title: "How will you use it?",
       line: "You can change this later in Settings.",
       main: IntroductionButton(title: "Continue", event: .introduction(.next), isProminent: true, takesReturn: true),
@@ -32,7 +32,7 @@
 
     /// The same with a note under its cards, and a main button that isn't the thing to do.
     static let introductionNoted = variant(introductionPage) {
-      $0.step = .add
+      ($0.step, $0.place) = (.add, 3)
       $0.title = "Let your devices in"
       $0.line = "The system asks you to turn these on yourself. Echo waits here."
       $0.note = "While it is locked, only devices you let unlock it can use it. While it's asleep, none can."
@@ -70,6 +70,7 @@
       let cancel = IntroductionButton(title: "Cancel", event: .viewer(.leave))
       return IntroductionFrameState(
         step: .add,
+        place: 3,
         title: message.title,
         line: message.body,
         main: message.action.map {

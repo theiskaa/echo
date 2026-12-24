@@ -52,6 +52,7 @@ struct IntroductionRow<End: View>: View {
       .frame(maxWidth: .infinity, minHeight: look.height, alignment: .leading)
       // Offered less than its words need, as in a stack of a fixed height, it would close up on them.
       .fixedSize(horizontal: false, vertical: true)
+      .coordinateSpace(.named(IntroductionPlace.space))
   }
 
   @ViewBuilder private var row: some View {
@@ -71,10 +72,14 @@ struct IntroductionRow<End: View>: View {
   private var lead: some View {
     HStack(spacing: IntroductionLayout.rowGap) {
       IntroductionTile(symbol: symbol, look: tile, isDimmed: isDimmed, side: look.tile * tileScale)
+        .modifier(IntroductionPlace())
       VStack(alignment: .leading, spacing: IntroductionLayout.rowDetailGap) {
         FadingWords(title, alignment: .leading)
           .font(look.title)
           .foregroundStyle(isDimmed ? Colors.secondaryLabel : Colors.label)
+          // A detail that takes one row more moves it up in a row that has the room, and one that takes one less down,
+          // onto the last one's words.
+          .modifier(IntroductionPlace(comes: Motion.introductionSwapIn))
         if let detail {
           said(detail)
             .transition(Motion.introductionSwap)
@@ -98,6 +103,7 @@ struct IntroductionRow<End: View>: View {
     .font(Typography.introductionDetail)
     .foregroundStyle(.secondary)
     .animation(Motion.introductionFade, value: detail)
+    .animation(Motion.introductionFade, value: dot)
   }
 }
 

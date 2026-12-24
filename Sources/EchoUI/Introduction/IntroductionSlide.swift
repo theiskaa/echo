@@ -1,21 +1,22 @@
 import SwiftUI
 
-/// The move from one introduction page to the next, for one of a page's parts: the old page's go toward where the
-/// person came from as they fade, and the new one's come from the other side, the title first and the rest a moment
-/// later; going back, the other way round. A page the person comes back to as it leaves turns round from where it is.
-/// With Reduce Motion they only fade, together.
+/// The move from one introduction page to the next, for one of a page's parts: the old page's go at once toward where
+/// the person came from as they fade, and once they are faint the new one's come from the other side, the title first
+/// and the rest a moment later; going back, the other way round. To and from the welcome the new ones wait until the
+/// mark is clear of where they stand. A page the person comes back to as it leaves turns round from where it is. With
+/// Reduce Motion they only fade, together.
 struct IntroductionSlide: Transition {
   /// The stop the part is a page of.
   let stop: IntroductionWay.Stop
-  /// How long after the title this part moves, in seconds.
+  /// How long after the title this part comes, in seconds.
   var delay: Double = 0
 
   func body(content: Content, phase: TransitionPhase) -> some View {
-    content.modifier(Move(phase: phase, stop: stop, delay: delay))
+    content.modifier(Move(comes: phase.isIdentity, stop: stop, delay: delay))
   }
 
   private struct Move: ViewModifier {
-    let phase: TransitionPhase
+    let comes: Bool
     let stop: IntroductionWay.Stop
     let delay: Double
     @Environment(\.introductionWay) private var way
@@ -23,10 +24,17 @@ struct IntroductionSlide: Transition {
 
     func body(content: Content) -> some View {
       content
-        .opacity(phase.isIdentity ? 1 : 0)
-        .animation(Motion.introductionFade.delay(reduceMotion ? 0 : delay), value: phase)
-        .offset(x: phase.isIdentity || reduceMotion ? 0 : side)
-        .animation(Motion.introductionMove(still: reduceMotion, after: delay), value: phase)
+        .opacity(comes ? 1 : 0)
+        .animation(Motion.introductionPart(comes: comes, after: wait), value: comes)
+        .offset(x: comes || reduceMotion ? 0 : side)
+        .animation(Motion.introductionMove(still: reduceMotion, after: comes ? wait : 0), value: comes)
+    }
+
+    private var wait: Double {
+      guard !reduceMotion else {
+        return Motion.introductionTurn
+      }
+      return (way?.movesMark == true ? Motion.introductionPass : Motion.introductionTurn) + delay
     }
 
     private var side: CGFloat {
@@ -37,13 +45,10 @@ struct IntroductionSlide: Transition {
 
 #if DEBUG
   #Preview("Click to go on and back") {
-    @Previewable @State var way = IntroductionWay(
-      at: PreviewStates.introductionStops[0],
-      in: PreviewStates.introductionSteps
-    )
+    @Previewable @State var way = IntroductionWay(at: PreviewStates.introductionStops[0])
     @Previewable @State var stop = PreviewStates.introductionStops[0]
     VStack {
-      Text(stop.step.rawValue)
+      Text(stop.place, format: .number)
         .font(Typography.introductionTitle)
         .id(stop)
         .transition(IntroductionSlide(stop: stop))

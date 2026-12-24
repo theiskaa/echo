@@ -18,7 +18,6 @@
     var body: some View {
       IntroductionPage(
         frame: frame,
-        steps: PreviewStates.introductionSteps,
         isPairing: message != nil,
         rows: []
       ) { _ in

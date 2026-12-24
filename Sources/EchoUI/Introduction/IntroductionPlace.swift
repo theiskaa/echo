@@ -4,12 +4,14 @@ import SwiftUI
 /// is in its new place at once and fades in there, so nothing is seen to slide or to jump. It stays the same view then
 /// too, as a new one fading across it would lose the keyboard's focus and VoiceOver's.
 struct IntroductionPlace: ViewModifier {
-  /// The space a place is told in: a list, all that scrolls or the page, whichever is nearest, so scrolling isn't a
-  /// move.
+  /// The space a place is told in: a row, a list, all that scrolls or the page, whichever is nearest, so scrolling
+  /// isn't a move.
   nonisolated static let space = "introduction"
 
   /// The room the part's place depends on, if on any: a new one, as a window is resized, is followed without a fade.
   var room = CGSize.zero
+  /// How it fades in there: at once, or once words that went from there are gone.
+  var comes = Motion.introductionFade
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isShown = true
 
@@ -21,7 +23,7 @@ struct IntroductionPlace: ViewModifier {
       } action: { old, new in
         if reduceMotion, old.top != new.top, old.room == new.room {
           isShown = false
-          withAnimation(Motion.introductionFade) {
+          withAnimation(comes) {
             isShown = true
           }
         }

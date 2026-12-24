@@ -28,6 +28,9 @@ extension IntroductionLayout {
   static let noteGap = Spacing.l
   /// The main button's width, the same on every page: on iOS as wide as the foot is.
   static let mainWidth: CGFloat? = Platform.pick(mac: macMain, mobile: nil)
+  /// How small its words may get, of their size, before they are cut where they keep to one line: a long language's
+  /// "Allow Screen Recording…", which takes 183 of its 192 points in English.
+  static let mainLeast = 0.8
   /// Between the main button and the words under it, and those words' least size.
   static let quietGap: CGFloat = Platform.pick(mac: 4, mobile: 6)
   static let quietWidth: CGFloat = Platform.pick(mac: 140, mobile: 200)

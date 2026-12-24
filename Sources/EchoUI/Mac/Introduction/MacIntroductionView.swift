@@ -11,7 +11,6 @@ struct MacIntroductionView: View {
   var body: some View {
     IntroductionPage(
       frame: state.frame,
-      steps: Self.steps,
       isPairing: state.isPairing,
       rows: state.rows,
       hasOpened: landings.haveOpened,
@@ -78,8 +77,6 @@ struct MacIntroductionView: View {
         .post()
     }
   }
-
-  private static let steps = [IntroductionStep.welcome, .use, .allow, .add]
 
   private struct News: Equatable {
     let step: IntroductionStep

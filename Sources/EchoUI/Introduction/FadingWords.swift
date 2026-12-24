@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Words that change in their place: the old fade out as the new fade in, and neither moves, so the two stand in the
-/// whole width of their room however long they are.
+/// Words that change in their place: the old fade out and then the new fade in, and neither moves, so the two stand in
+/// the whole width of their room however long they are.
 struct FadingWords: View {
   let words: String
   let alignment: Alignment
@@ -24,6 +24,10 @@ struct FadingWords: View {
       EvenRows(isOn: isEven) {
         Text(words)
           .fixedSize(horizontal: false, vertical: true)
+        if isEven {
+          Text(wordByWord)
+            .hidden()
+        }
       }
       .id(words)
       .transition(Motion.introductionSwap)
@@ -34,6 +38,11 @@ struct FadingWords: View {
     .accessibilityElement()
     .accessibilityLabel(words)
     .accessibilityAddTraits(.isStaticText)
+  }
+
+  // A word a row, so as wide as the longest.
+  private var wordByWord: String {
+    words.replacing(" ", with: "\n")
   }
 }
 

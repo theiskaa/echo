@@ -218,7 +218,7 @@
     ) -> MacIntroductionState {
       MacIntroductionState(
         frame: variant(introductionPage) { frame in
-          frame.step = .allow
+          (frame.step, frame.place) = (.allow, 2)
           frame.title = "Let your devices in"
           frame.note = "While this Mac is locked, only devices you let unlock it can use it."
           frame.main?.title = main
@@ -248,7 +248,7 @@
 
     static let macAdd = MacIntroductionState(
       frame: variant(introductionPage) { frame in
-        frame.step = .add
+        (frame.step, frame.place) = (.add, 3)
         frame.title = "Add your other devices"
         frame.line = "Pair one now, or later from Echo's window."
         frame.main?.title = "Done"

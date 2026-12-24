@@ -10,7 +10,6 @@ import SwiftUI
 /// itself, so nothing round it may ignore that.
 struct IntroductionPage<Middle: View, Problem: View>: View {
   let frame: IntroductionFrameState
-  let steps: [IntroductionStep]
   let isPairing: Bool
   let rows: [String]
   let hasOpened: Bool
@@ -33,7 +32,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///
   /// - Parameters:
   ///   - frame: What it says, and its buttons.
-  ///   - steps: Every page there is, in order, which says from which side this one comes.
   ///   - isPairing: Whether the middle is a Mac being paired (``IntroductionPairing``), a page of its own over the
   ///     step it began on.
   ///   - rows: The Macs listed in the middle, from the top: as they change, no press counts for a moment.
@@ -44,7 +42,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///     frame's note is nil with it.
   init(
     frame: IntroductionFrameState,
-    steps: [IntroductionStep],
     isPairing: Bool = false,
     rows: [String],
     hasOpened: Bool = true,
@@ -53,7 +50,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     @ViewBuilder problem: @escaping (@escaping (MainEvent) -> Void) -> Problem
   ) {
     self.frame = frame
-    self.steps = steps
     self.isPairing = isPairing
     self.rows = rows
     self.hasOpened = hasOpened
@@ -77,7 +73,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     .environment(\.heldScale, reduceMotion ? 1 : Motion.introductionHeld)
     .accessibilityElement(children: .contain)
     .onChange(of: stop, initial: true) {
-      way = way?.gone(to: stop) ?? IntroductionWay(at: stop, in: steps)
+      way = way?.gone(to: stop) ?? IntroductionWay(at: stop)
     }
     .onChange(of: frame, initial: true) { _, new in
       current = new
@@ -125,19 +121,26 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   private func arranged(in room: IntroductionRoom) -> some View {
     IntroductionArrangement(room: room, isWelcome: isWelcome, hasBack: frame.back != nil) {
       IntroductionMark(largest: room.measures.welcome.side)
-        // One mark that moves; with Reduce Motion one that fades from place to place.
-        .id(reduceMotion ? stop : nil)
+        // One mark that moves, down to the welcome once the words on its way are faint; with Reduce Motion one that
+        // fades from its one place to the other.
+        .id(reduceMotion ? isWelcome : nil)
         .transition(Motion.introductionSwap)
+        .animation(
+          Motion.introductionMove(still: reduceMotion, after: isWelcome ? Motion.introductionMarkWait : 0),
+          value: isWelcome
+        )
         .introductionPart(.mark)
       title(in: room)
         .introductionPart(.title)
       line
         .introductionPart(.line)
-      middle(in: room)
-        .id(stop)
-        .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
-        .modifier(IntroductionPlace(room: room.size))
-        .introductionPart(.middle)
+      if !isWelcome {
+        middle(in: room)
+          .modifier(IntroductionPlace(room: room.size))
+          .id(stop)
+          .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+          .introductionPart(.middle)
+      }
     }
     .coordinateSpace(.named(IntroductionPlace.space))
   }
@@ -166,10 +169,12 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         title(in: room)
         line
           .padding(.top, room.measures.line)
-        told(in: room.scrolled)
-          .id(stop)
-          .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
-          .padding(.top, IntroductionLayout.clear)
+        if !isWelcome {
+          told(in: room.scrolled)
+            .id(stop)
+            .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+            .padding(.top, IntroductionLayout.clear)
+        }
         if hasFoot {
           foot(across: 0...room.scrolled.width, in: room)
             .padding(.top, IntroductionLayout.clear)
@@ -228,8 +233,9 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         problem(press)
       }
       .padding(.top, IntroductionLayout.noteGap)
-      .modifier(IntroductionPlace())
+      // Under the place, which is one view for both: over it, it is neither's as they come and go.
       .transition(Motion.introductionRise(still: reduceMotion))
+      .modifier(IntroductionPlace())
     }
     .frame(width: room.width)
     .frame(maxWidth: .infinity)
@@ -264,7 +270,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   }
 
   private var stop: IntroductionWay.Stop {
-    IntroductionWay.Stop(step: frame.step, isPairing: isPairing)
+    IntroductionWay.Stop(place: frame.place, isPairing: isPairing)
   }
 
   private var ground: IntroductionPresses.Ground {
@@ -272,7 +278,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   }
 
   private var isWelcome: Bool {
-    frame.step == .welcome && !isPairing
+    stop.isWelcome
   }
 
   // What VoiceOver goes to: a page's title as the page comes, and each message's as pairing goes on.
@@ -324,7 +330,6 @@ extension IntroductionPage where Problem == EmptyView {
   ///
   /// - Parameters:
   ///   - frame: What it says, and its buttons.
-  ///   - steps: Every page there is, in order.
   ///   - isPairing: Whether the middle is a Mac being paired.
   ///   - rows: The Macs listed in the middle, from the top.
   ///   - hasOpened: Whether nothing plays over the page any more.
@@ -332,7 +337,6 @@ extension IntroductionPage where Problem == EmptyView {
   ///   - middle: Draws the middle in the room it has, and sends its presses through what it is given with that.
   init(
     frame: IntroductionFrameState,
-    steps: [IntroductionStep],
     isPairing: Bool = false,
     rows: [String],
     hasOpened: Bool = true,
@@ -341,7 +345,6 @@ extension IntroductionPage where Problem == EmptyView {
   ) {
     self.init(
       frame: frame,
-      steps: steps,
       isPairing: isPairing,
       rows: rows,
       hasOpened: hasOpened,

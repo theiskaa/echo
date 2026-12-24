@@ -42,6 +42,7 @@ package enum IntroductionPresenter {
   ) -> IntroductionFrameState {
     IntroductionFrameState(
       step: step,
+      place: IntroductionProgress.place(of: step),
       title: title,
       line: line,
       note: note,
@@ -94,6 +95,7 @@ package enum IntroductionPresenter {
     let quiet = message.secondary.map { IntroductionButton(title: $0.title, event: .viewer($0.event)) }
     let frame = IntroductionFrameState(
       step: step,
+      place: IntroductionProgress.place(of: step),
       title: message.title,
       line: message.body,
       main: main,

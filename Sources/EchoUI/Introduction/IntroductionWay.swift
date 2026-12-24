@@ -1,24 +1,38 @@
-/// Where the introduction is and where it was, so a page's parts know which side they come from and go to. Pure.
+/// Where the introduction is and where it was, so a page's parts know which side they come from and go to, and whether
+/// Echo's mark goes to its other place with them. Pure.
 struct IntroductionWay: Equatable {
   /// A page, or pairing, which slides in over the page it began on and out again as a page of its own.
   struct Stop: Hashable {
-    let step: IntroductionStep
+    /// How far along the page is (``IntroductionFrameState/place``).
+    let place: Int
     let isPairing: Bool
+
+    /// Whether it is the welcome, the one with the large mark.
+    var isWelcome: Bool {
+      place == 0 && !isPairing
+    }
+
+    // Pairing comes right after the page it began on.
+    fileprivate var along: Int {
+      place * 2 + (isPairing ? 1 : 0)
+    }
   }
 
-  private let steps: [IntroductionStep]
   private var here: Stop
   private var before: Stop
 
   /// Starts at a stop, come to from nowhere.
   ///
-  /// - Parameters:
-  ///   - stop: The stop.
-  ///   - steps: Every page, in order.
-  init(at stop: Stop, in steps: [IntroductionStep]) {
-    self.steps = steps
+  /// - Parameter stop: The stop.
+  init(at stop: Stop) {
     here = stop
     before = stop
+  }
+
+  /// Whether the mark goes between its large place and its small one: it goes through where the words stand, so they
+  /// wait for it.
+  var movesMark: Bool {
+    here.isWelcome != before.isWelcome
   }
 
   /// Whether a stop lies ahead, so its parts stand on the side what comes next does: of the stop the introduction is
@@ -28,7 +42,7 @@ struct IntroductionWay: Equatable {
   /// - Parameter stop: The stop.
   /// - Returns: Whether it lies ahead.
   func isAhead(_ stop: Stop) -> Bool {
-    place(of: stop) >= place(of: stop == here ? before : here)
+    stop.along >= (stop == here ? before : here).along
   }
 
   /// The way once the introduction is at a stop; the same where it is there already.
@@ -42,11 +56,5 @@ struct IntroductionWay: Equatable {
     var way = self
     (way.before, way.here) = (here, stop)
     return way
-  }
-
-  // How far along a stop is: pairing comes right after the page it began on.
-  private func place(of stop: Stop) -> Int {
-    let page = steps.firstIndex(of: stop.step) ?? 0
-    return page * 2 + (stop.isPairing ? 1 : 0)
   }
 }
