@@ -7,16 +7,16 @@ struct FindingHelp: View {
 
   var body: some View {
     IntroductionList {
-      ForEach(Array(help.steps.enumerated()), id: \.offset) { place, step in
+      ForEach(help.rows) { row in
         VStack(alignment: .leading, spacing: 0) {
-          if place == 0 {
-            Text(help.title)
+          if let heading = row.heading {
+            Text(heading)
               .font(Typography.section)
               .foregroundStyle(.secondary)
               .accessibilityAddTraits(.isHeader)
               .padding(IntroductionLayout.helpHeading)
           }
-          MacStep(number: place + 1, text: step)
+          MacStep(number: row.number, text: row.text)
         }
       }
       Text(help.get)
