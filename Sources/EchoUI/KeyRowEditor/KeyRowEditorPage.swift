@@ -144,7 +144,7 @@ struct KeyRowEditorPage: View {
         ForEach(state.commands) { command in
           FormRow(title: command.item.name) {
             HStack(spacing: Spacing.m) {
-              Text(command.item.keys)
+              Text(keys: command.item.keys)
                 .font(Typography.rowValue)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
