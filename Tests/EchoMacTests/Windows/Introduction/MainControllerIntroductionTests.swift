@@ -203,7 +203,7 @@ struct MainControllerIntroductionTests {
     }
   }
 
-  @Test("sharing chosen here is kept and shown at once, but starts only as the last page comes, after a relaunch too")
+  @Test("sharing chosen here is kept, but off until it starts as the last page comes, after a relaunch too")
   func sharesOnLastPage() async throws {
     let kept = PreferenceStore.inMemory()
     kept.set(IntroductionStep.use.rawValue, forKey: "introduction")
@@ -212,11 +212,12 @@ struct MainControllerIntroductionTests {
     let main = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
     main.introduce(.next)
     await turn()
-    #expect(main.echo.sharing)
+    #expect(!main.echo.sharing)
     #expect(main.echo.service == nil)
     let again = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
     #expect(again.introductionFacts?.step == .allow)
-    #expect(again.echo.sharing)
+    #expect(again.introductionFacts?.shares == true)
+    #expect(!again.echo.sharing)
     #expect(again.echo.service == nil)
     #expect(again.echo.problem == nil)
     again.introduce(.next)
@@ -224,6 +225,25 @@ struct MainControllerIntroductionTests {
     again.introduce(.back)
     await turn()
     #expect(held.log == [.run(1)])
+  }
+
+  @Test("sharing that waits is off in the menu bar, with nothing said to have failed, and one press starts it")
+  func offWhileItWaits() async throws {
+    for step in IntroductionProgress.mac.dropLast() {
+      let preferences = choices(at: step)
+      preferences.shareThisMac = true
+      let held = HeldServing()
+      defer { held.endAll() }
+      let main = MainController.bare(preferences, thisMac: .success(try await home()), serving: held.serving)
+      #expect(!main.echo.panel.isSharing)
+      #expect(main.echo.glyph == .idle)
+      #expect(main.introductionFacts?.sharingWaits == true)
+      main.send(.panel(.share(true)))
+      #expect(main.echo.panel.isSharing)
+      #expect(main.echo.glyph == .sharing)
+      #expect(main.introductionFacts?.sharingWaits == false)
+      await held.ran(1)
+    }
   }
 
   @Test("sharing that ran before starts again as Echo opens, on a page before the last too")

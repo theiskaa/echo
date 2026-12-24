@@ -13,6 +13,8 @@ struct MacIntroductionFacts {
   var hasChosen: Bool
   /// Whether they chose to share it. The pages go by this, never by whether sharing runs.
   var shares: Bool
+  /// Whether that sharing hasn't started yet (``EchoController/sharingWaits``), so no page says a device can get in.
+  var sharingWaits = false
   /// Whether Echo reopened on this page, until the person leaves it.
   var isBack = false
   /// The permissions asked for on their page, and which of them it is on.

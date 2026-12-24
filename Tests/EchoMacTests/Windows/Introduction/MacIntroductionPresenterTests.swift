@@ -295,6 +295,16 @@ struct MacIntroductionPresenterTests {
     #expect(seeing.map(\.frame.quiet) == [notNow, nil])
   }
 
+  @Test("with both permissions on, the page says devices can use this Mac only once sharing has started")
+  func bothOnBeforeSharing() {
+    let waiting = state(.allow) { facts, window in
+      facts.sharingWaits = true
+      window.permissions = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, true) })
+    }
+    #expect(waiting.frame.line == MacIntroductionWords.bothOnAlone)
+    #expect(waiting.frame.main == IntroductionPresenter.onward(IntroductionWords.next, ready: true))
+  }
+
   @Test("the last page's button is Done whether or not anything is paired, and its line says once something is")
   func done() {
     let done = IntroductionPresenter.onward(IntroductionWords.done, ready: true)

@@ -209,12 +209,14 @@ final class EchoController {
       lifetime.startOver()
       if !on {
         stopSharing()
-      } else if isClosed {
-        // Shown as the person set it, and started once Echo opens again; without this Mac's key nothing can be.
-        sharing = thisMac != nil
       } else {
-        // A Stop still holding is waited out: the new service knows nothing of the Mac stopped.
-        resumeSharing(asked: !later)
+        // Shown as the person set it, unless it waits, and started once Echo is open; without this Mac's key nothing
+        // can be.
+        sharing = thisMac != nil && !(later && sharingWaits)
+        if !isClosed {
+          // A Stop still holding is waited out: the new service knows nothing of the Mac stopped.
+          resumeSharing()
+        }
       }
     case .letControl(let on):
       prompt.control = on
@@ -381,15 +383,11 @@ final class EchoController {
     await refreshMacs()
   }
 
-  /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
-  ///
-  /// - Parameter asked: Whether the person switched it on now, so it doesn't wait for the introduction.
-  func resumeSharing(asked: Bool = false) {
-    if !preferences.shareThisMac {
+  /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off. What waits
+  /// for the introduction (``sharingWaits``) stays off, unless the person has switched it on.
+  func resumeSharing() {
+    if !preferences.shareThisMac || (sharingWaits && !sharing) {
       sharing = false
-    } else if sharingWaits, !asked {
-      // Shown as the person chose, and started once the introduction lets it.
-      sharing = thisMac != nil
     } else if service == nil, let left = stopLeft {
       // A new service knows nothing of the Stop: it starts once the Stop has run its time, shown on meanwhile.
       sharing = thisMac != nil

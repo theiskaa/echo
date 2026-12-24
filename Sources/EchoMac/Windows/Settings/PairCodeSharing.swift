@@ -6,7 +6,7 @@ import EchoWire
 struct PairCodeSharing {
   /// Whether this Mac is shared and listens: turned on while the last Stop still holds, it doesn't yet.
   var isOn: () -> Bool
-  /// Starts sharing that is on but waits for the introduction, as a code is asked for.
+  /// Starts sharing the person chose that still waits for the introduction, as a code is asked for.
   var start: () -> Void = {}
   /// The device that scanned a code and waits for Allow, if one does.
   var asking: () -> PairingRequest?

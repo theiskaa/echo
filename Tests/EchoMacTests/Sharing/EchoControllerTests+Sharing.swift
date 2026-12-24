@@ -36,13 +36,31 @@ extension EchoControllerTests {
     let choices = PreferenceStore.inMemory()
     choices.set("allow", forKey: "introduction")
     let echo = EchoController.sharing(held, choices: choices)
-    #expect(echo.sharing)
+    #expect(!echo.sharing)
     #expect(echo.service == nil)
     #expect(echo.sharesAsChosen)
     echo.send(.share(true, later: true))
     #expect(echo.service == nil)
     echo.send(.share(true))
     await held.ran(1)
+  }
+
+  @Test("as an update that closed Echo gives up, sharing that waits still does, but not once switched on meanwhile")
+  func switchedOnWhileClosed() async {
+    let held = HeldServing()
+    defer { held.endAll() }
+    let choices = PreferenceStore.inMemory()
+    choices.set("allow", forKey: "introduction")
+    let echo = EchoController.sharing(held, choices: choices)
+    for presses in [false, true] {
+      #expect(await echo.closeIfIdle() == .closed)
+      echo.send(.share(true, later: !presses))
+      #expect(echo.sharing == presses)
+      #expect(echo.service == nil)
+      echo.resumeAfterUpdate()
+      #expect(echo.sharing == presses)
+      #expect((echo.service != nil) == presses)
+    }
   }
 
   @Test(

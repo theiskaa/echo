@@ -31,11 +31,11 @@ extension MacIntroductionPresenter {
     )
   }
 
-  // A shared Mac needs two, and one that only sees others one. Both on is ready only where nothing holds sharing up.
+  // A shared Mac needs two, and one that only sees others one. With both on, devices can use it only once sharing runs.
   private static func line(left: Int, _ facts: MacIntroductionFacts) -> String {
     let words = MacIntroductionWords.self
     return switch left {
-    case 0 where facts.shares: isHeld(facts) ? words.bothOnAlone : words.bothOn
+    case 0 where facts.shares: isHeld(facts) || facts.sharingWaits ? words.bothOnAlone : words.bothOn
     case 0: words.shortcutsOn
     case 1: facts.shares ? words.oneToGo : words.shortcutsLine
     default: words.allowLine

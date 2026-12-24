@@ -17,6 +17,7 @@ extension MainController {
       picked: session.shares,
       hasChosen: preferences.sharingChosen,
       shares: preferences.shareThisMac,
+      sharingWaits: echo.sharingWaits,
       isBack: session.isBack,
       asked: session.asked,
       macOS: configuration.macOS,

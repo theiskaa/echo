@@ -52,7 +52,7 @@ enum PanelPresenter {
   ///
   /// - Parameters:
   ///   - sharing: Whether this Mac is shared.
-  ///   - wanted: Whether the person chose to share it, while Echo is open to sessions.
+  ///   - wanted: Whether the person chose to share it, while Echo is open to sessions and sharing waits for nothing.
   ///   - host: What the service says.
   ///   - connection: What this Mac opens.
   ///   - looks: The names the person chose, which name the Mac using this one by its key over its own.
