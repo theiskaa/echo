@@ -4,12 +4,12 @@ import Testing
 @testable import EchoUI
 
 struct PaletteLayoutTests {
-  @Test("on a phone the panel hangs under the top, as wide as the room less its margins, and stands down to the foot")
+  @Test("on a phone the panel stands at the room's top, over the page's bar, as wide as it less its margins")
   func phone() {
     let place = PaletteLayout.panel(room: CGSize(width: 402, height: 500), width: PaletteLayout.width)
-    #expect(place.top == PaletteLayout.edge)
+    #expect(place.top == -PaletteLayout.overBar)
     #expect(place.width == 402 - PaletteLayout.edge * 2)
-    #expect(place.height == 500 - PaletteLayout.edge * 2)
+    #expect(place.height == 500 + PaletteLayout.overBar - PaletteLayout.edge)
     #expect(place.rows == place.height)
   }
 
@@ -42,7 +42,7 @@ struct PaletteLayoutTests {
   @Test("a room too short for the panel still keeps one row, under a keyboard and at the largest text")
   func shortRoom() {
     let room = CGSize(width: 402, height: 120)
-    let place = PaletteLayout.panel(room: room, keyboard: 110, width: PaletteLayout.width)
+    let place = PaletteLayout.panel(room: room, keyboard: 115, width: PaletteLayout.width)
     #expect(place.height == .zero)
     #expect(place.rows == PaletteLayout.least)
   }
