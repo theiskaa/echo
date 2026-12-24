@@ -187,8 +187,11 @@ final class PersonWatch: NSObject {
     }
     return switch event.type {
     case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp, .keyDown, .keyUp,
-      .scrollWheel, .magnify, .smartMagnify, .rotate, .swipe:
+      .magnify, .smartMagnify, .rotate, .swipe:
       true
+    case .scrollWheel:
+      // Not another program's, as one that smooths scrolling posts its own in place of a viewer's too.
+      poster == 0
     case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
       // Another program, as Universal Control, may give a move no distance.
       event.deltaX != 0 || event.deltaY != 0 || poster != 0

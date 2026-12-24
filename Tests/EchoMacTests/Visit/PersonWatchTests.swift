@@ -81,6 +81,17 @@ struct PersonWatchTests {
     }
   }
 
+  @Test("a scroll another program posts is nobody's, as one that smooths scrolling posts its own for a viewer's too")
+  func smoothedScroll() throws {
+    let scroll = try NSEvent.changed(.byPerson(.mouse(.mouseMoved, at: .zero, in: window))) {
+      $0.type = .scrollWheel
+      $0.setIntegerValueField(.eventSourceUnixProcessID, value: 1)
+    }
+    let watch = viewed(window)
+    watch.came(scroll)
+    #expect(!watch.rule.hasPerson)
+  }
+
   @Test("the viewer told again, as once it drops a file, leaves the person at the window; another in its place doesn't")
   func anotherViewer() throws {
     let watch = viewed(window)
