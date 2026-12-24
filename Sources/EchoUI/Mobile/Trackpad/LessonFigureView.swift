@@ -3,20 +3,31 @@ import SwiftUI
 /// A gesture of the trackpad's lesson, played on a loop as fingers on the pad (``LessonFigure``): each finger a soft
 /// fingertip in the accent with a soft edge, pressing and ringing out as it taps, a ring filling round it as it holds,
 /// stronger while it drags, leaving a short soft trail as it moves, as a real finger does on the pad. With Reduce
-/// Motion it is a still picture of the gesture at the moment that says it best, its trail showing which way it goes.
-/// On a small pad of its own where it stands in the card over the picture, smaller. Its fingers shrink with it where
-/// it is drawn smaller than its full size.
+/// Motion it is a still picture of the gesture at the moment that says it best, its trail showing which way it goes,
+/// and it comes to stand so once it has played a while: a person may only watch the Mac, and never do the step. On a
+/// small pad of its own where it stands in the card over the picture, smaller. Its fingers shrink with it where it is
+/// drawn smaller than its full size.
 struct LessonFigureView: View {
   let gesture: PadGesture
   /// Whether it stands on a small pad of its own, in the card, rather than on the trackpad itself.
   var framed = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var start = Date.now
+  // Whether it stands still now, so nothing is drawn again.
+  @State private var hasPlayed = false
 
   var body: some View {
-    TimelineView(.animation(paused: reduceMotion)) { timeline in
+    TimelineView(.animation(paused: reduceMotion || hasPlayed)) { timeline in
       Canvas { context, size in
         draw(in: &context, size: size, at: phase(timeline.date))
       }
+      .onChange(of: LessonFigure.hasPlayed(gesture, after: timeline.date.timeIntervalSince(start))) { _, played in
+        hasPlayed = played
+      }
+    }
+    .onAppear {
+      start = .now
+      hasPlayed = false
     }
     .background {
       if framed {
@@ -33,7 +44,7 @@ struct LessonFigureView: View {
 
   // Where in the loop the picture is: held still with Reduce Motion.
   private func phase(_ date: Date) -> Double {
-    reduceMotion ? LessonFigure.still(gesture) : LessonFigure.phase(of: date)
+    reduceMotion ? LessonFigure.still(gesture) : LessonFigure.phase(gesture, after: date.timeIntervalSince(start))
   }
 
   // The trails, then each finger: its ring of a tap, its face, its edge and its hold's ring.
