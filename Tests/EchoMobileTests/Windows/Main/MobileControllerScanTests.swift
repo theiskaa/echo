@@ -312,6 +312,24 @@ struct MobileControllerScanTests {
     #expect(!controller.scan.cameraRuns)
   }
 
+  // The wait is cancelled at the time limit, which fails the test.
+  @Test(
+    "other ways to add a Mac never asks for the camera; the row there that scans does, and the camera joins them",
+    .timeLimit(.minutes(1))
+  )
+  func otherWaysAskNothing() async throws {
+    let (controller, _) = try await window(camera: .test(.notAsked, answer: .allowed))
+    controller.send(.scan(.otherWays))
+    let sheet = try #require(controller.state.scan)
+    #expect(!sheet.camera && sheet.opensLarge)
+    #expect(sheet.page.scan != nil && sheet.page.scan?.note == nil)
+    #expect(controller.scan.facts.camera == .notAsked)
+    controller.send(.scan(.open))
+    await untilObserved { controller.scan.cameraRuns }
+    #expect(controller.state.scan?.camera == true)
+    #expect(controller.state.scan?.opensLarge == true)
+  }
+
   @Test("Type Its Name Instead under the camera asks for the name's field each time it is chosen, until the sheet goes")
   func typeName() async throws {
     let (controller, _) = try await window()
