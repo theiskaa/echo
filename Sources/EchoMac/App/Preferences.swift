@@ -9,6 +9,7 @@ final class Preferences {
   private enum Key {
     static let shareThisMac = "shareThisMac"
     static let sharingChosen = "sharingChosen"
+    static let hasShared = "hasShared"
     static let newMacsControl = "newMacsControl"
     static let showStats = "showStats"
     static let systemShortcuts = "systemShortcuts"
@@ -53,6 +54,11 @@ final class Preferences {
   /// that being kept says nothing.
   var sharingChosen: Bool {
     didSet { defaults.set(sharingChosen, forKey: Key.sharingChosen) }
+  }
+
+  /// Whether this Mac was ever shared, so macOS has asked what it asks the first time.
+  var hasShared: Bool {
+    didSet { defaults.set(hasShared, forKey: Key.hasShared) }
   }
 
   /// Whether the prompt starts with "Let it control this Mac" on.
@@ -172,6 +178,7 @@ final class Preferences {
     shared = SharedPreferences(defaults, defaults: .mac(macOSKeeps: macOSKeeps, setupDone: setupDone))
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     sharingChosen = defaults.bool(forKey: Key.sharingChosen)
+    hasShared = defaults.bool(forKey: Key.hasShared)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)

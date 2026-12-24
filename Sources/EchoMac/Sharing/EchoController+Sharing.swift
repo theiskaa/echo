@@ -18,13 +18,13 @@ extension EchoController {
   /// says why.
   var sharingWaits: Bool {
     let introduction = preferences.shared.introduction
-    return !hasShared && introduction.step != nil && !introduction.mayLook
+    return !preferences.hasShared && introduction.step != nil && !introduction.mayLook
   }
 
   /// Starts the sharing the person chose on the introduction, unless it did: as the page it waits for comes, or as they
   /// ask for a code before it, which only a Mac that listens can show.
   func startChosenSharing() {
-    if preferences.shareThisMac, !hasShared {
+    if preferences.shareThisMac, !preferences.hasShared {
       send(.share(true))
     }
   }
@@ -36,9 +36,9 @@ extension EchoController {
   }
 
   /// Whether this copy may take over from the copy an update replaces, by what that copy said of its sharing: only when
-  /// it recovered the same choice, and listens whenever that copy shared, unless it waits (``sharingWaits``); never
-  /// when what it said can't be read; and with no word from it, as from an older copy, when it shares as chosen
-  /// (``sharesAsChosen``).
+  /// it recovered the same choice, and listens whenever that copy shared, unless it waits (``sharingWaits``), as after
+  /// one that shared but never kept that it had; never when what it said can't be read; and with no word from it, as
+  /// from an older copy, when it shares as chosen (``sharesAsChosen``).
   ///
   /// - Parameter handed: What the copy before it said, as the install committed.
   /// - Returns: Whether it may say it is ready.

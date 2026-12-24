@@ -226,6 +226,39 @@ struct MainControllerIntroductionTests {
     #expect(held.log == [.run(1)])
   }
 
+  @Test("sharing that ran before starts again as Echo opens, on a page before the last too")
+  func sharesAfterRelaunch() async throws {
+    let kept = PreferenceStore.inMemory()
+    kept.set(IntroductionStep.allow.rawValue, forKey: "introduction")
+    let held = HeldServing()
+    defer { held.endAll() }
+    let main = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
+    main.echo.send(.share(true))
+    await held.ran(1)
+    let again = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
+    #expect(again.introductionFacts?.step == .allow)
+    #expect(again.echo.sharing)
+    #expect(again.echo.service != nil)
+  }
+
+  @Test("opened on the welcome again, a Mac that shares with something paired shares through every page")
+  func sharesThroughPages() async throws {
+    let phone = PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true)
+    let preferences = choices(at: .welcome)
+    preferences.shareThisMac = true
+    let held = HeldServing()
+    defer { held.endAll() }
+    let main = MainController.bare(preferences, thisMac: .success(try await home(phone)), serving: held.serving)
+    await held.ran(1)
+    for step in IntroductionProgress.mac {
+      #expect(preferences.shared.introduction.step == step)
+      #expect(main.echo.sharing)
+      main.introduce(.next)
+      await turn()
+    }
+    #expect(held.log == [.run(1)])
+  }
+
   @Test("Not Now makes the look and the check for updates the window opening held back, once, while it is open")
   func afterSkip() async throws {
     for isOpen in [true, false] {

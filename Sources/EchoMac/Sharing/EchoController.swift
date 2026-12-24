@@ -14,8 +14,6 @@ import Observation
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
   private(set) var sharing = false
-  /// Whether sharing started since launch, so what macOS asks about as it does has been asked.
-  private(set) var hasShared = false
   /// Services still winding down after sharing was switched off, whose sessions may still post until they end.
   var stopsUnderway: Int {
     lifetime.stopsUnderway
@@ -329,7 +327,10 @@ final class EchoController {
       sharingEnded()
     }
     sharing = true
-    hasShared = true
+    // Only the first time: each set writes the user defaults.
+    if !preferences.hasShared {
+      preferences.hasShared = true
+    }
   }
 
   // The service's run ended: closing stops this copy listening but not the person's choice, so the switch stays as
