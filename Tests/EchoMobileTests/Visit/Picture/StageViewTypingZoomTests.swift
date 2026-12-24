@@ -192,6 +192,28 @@
       }
     }
 
+    @Test("over the trackpad, the picture never grows over the pad on its way once Echo's keyboard tells its room")
+    func padInSightDuringTheZoom() throws {
+      // An upright phone's picture room that leaves the trackpad a place under the picture above Echo's keyboard.
+      let tall = CGSize(width: 402, height: 800)
+      let pad = ControlledStage(
+        room: PictureRoom(whole: tall, row: row, deck: true),
+        clock: ManualClock(),
+        pointing: .trackpad
+      )
+      try pad.run { stage, pane in
+        pane.caret = caret
+        pane.input.typing = true
+        refresh(stage, in: 0.02)
+        pane.room(PictureRoom(whole: tall, row: row, keyboard: keyboard, deck: true))
+        stage.update()
+        refresh(stage, in: 0.2)
+        #expect(!stage.zooming.isIdle)
+        let under = try #require(pane.padSplit(at: pane.zoomed ?? .zero)?.pad)
+        #expect(stage.card.frame.maxY < under.minY)
+      }
+    }
+
     @Test("a pan by hand during the zoom to type stays as the keyboard's room comes and as the keyboard is put away")
     func handPanStays() throws {
       try typing { stage, pane in
