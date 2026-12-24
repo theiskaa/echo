@@ -517,6 +517,23 @@ struct HomePresenterTests {
     #expect(later.add?.isPrimary == true)
   }
 
+  @Test("a Mac nearby that nobody answered at leaves Scan Code the thing to do, or another Mac found")
+  func silentDoesNotLead() {
+    var silent = mac("Garage")
+    silent.pairedKey = nil
+    silent.online = nil
+    silent.sharing = false
+    let alone = home([silent], hasPaired: false)
+    #expect(alone.nearby.map(\.isPrimary) == [false])
+    #expect(alone.add?.isPrimary == true)
+    #expect(alone.empty?.stepsHeading == nil)
+    var found = studio
+    found.pairedKey = nil
+    let both = home([silent, found], hasPaired: false)
+    #expect(both.nearby.map(\.isPrimary) == [false, true])
+    #expect(both.add?.isPrimary == false)
+  }
+
   @Test("a visit no look lists still has its card")
   func unlistedHasCard() throws {
     let shown = home([work], visit: visit(.connected(.studio)))
