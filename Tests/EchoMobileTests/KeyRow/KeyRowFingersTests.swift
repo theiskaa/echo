@@ -45,6 +45,41 @@
       }
     }
 
+    @Test("the watch is made anew once every finger lifted, as iOS waits on one never over, and not under a finger")
+    func madeAnew() async throws {
+      let window = try UIWindow.alone()
+      let host = KeyRowFingersHost(feed: KeyRowPressFeed())
+      window.addSubview(host)
+      let watches = { window.gestureRecognizers?.compactMap { $0 as? KeyRowFingers } ?? [] }
+      let first = try #require(watches().first)
+      let finger = UITouch()
+      first.touchesBegan([finger], with: StubTouchEvent([finger]))
+      first.touchesEnded([finger], with: StubTouchEvent([finger]))
+      #expect(watches() == [first])
+      await MainActor.turn()
+      #expect(watches().count == 1)
+      #expect(watches().first !== first)
+    }
+
+    @Test("a key held as the watch is to be made anew stays held, by the same watch")
+    func heldKeyKeepsWatch() throws {
+      try UIWindow.test { window in
+        window.rootViewController = UIViewController()
+        var told: [KeyRowPressChange] = []
+        let feed = KeyRowPressFeed()
+        let place = CGRect(x: 0, y: 0, width: 44, height: 44)
+        feed.show(UUID(), in: .row, at: place, takesBack: false) { told.append($0) }
+        let host = KeyRowFingersHost(feed: feed)
+        window.addSubview(host)
+        let watch = try #require(window.gestureRecognizers?.compactMap { $0 as? KeyRowFingers }.first)
+        let finger = KeyTouch(on: window.rootViewController?.view)
+        watch.touchesBegan([finger], with: StubTouchEvent([finger]))
+        host.renew()
+        #expect(watch.view === window)
+        #expect(told == [.landed(KeyTouch.place)])
+      }
+    }
+
     // The watch on a window whose page has one key at its corner.
     private func watch(_ window: UIWindow, tell: @escaping (KeyRowPressChange) -> Void) -> KeyRowFingers {
       window.rootViewController = UIViewController()
