@@ -24,6 +24,10 @@ struct FadingWords: View {
       EvenRows(isOn: isEven) {
         Text(words)
           .fixedSize(horizontal: false, vertical: true)
+        if isEven {
+          Text(wordByWord)
+            .hidden()
+        }
       }
       .id(words)
       .transition(Motion.introductionSwap)
@@ -34,6 +38,11 @@ struct FadingWords: View {
     .accessibilityElement()
     .accessibilityLabel(words)
     .accessibilityAddTraits(.isStaticText)
+  }
+
+  // A word a row, so as wide as the longest.
+  private var wordByWord: String {
+    words.replacing(" ", with: "\n")
   }
 }
 
