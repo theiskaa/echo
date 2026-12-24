@@ -22,7 +22,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   var dot: Color?
   /// Whether the line under the name says something is off, drawn in the label's colour rather than quietly.
   var detailIsWarning = false
-  /// A rarer fix, quieter still, under the line.
+  /// A rarer fix, under the line.
   var hint: String?
   @ViewBuilder let name: Name
   @ViewBuilder let trailing: Trailing
@@ -111,7 +111,7 @@ struct FormRow<Name: View, Trailing: View>: View {
       if let hint {
         Text(hint)
           .font(look.detail)
-          .foregroundStyle(.tertiary)
+          .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
