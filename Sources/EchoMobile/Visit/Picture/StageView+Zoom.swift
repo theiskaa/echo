@@ -660,14 +660,15 @@
     ) {
       let size = CGSize(width: canvas.bounds.width * shown.scale, height: canvas.bounds.height * shown.scale)
       let picture = CGRect(origin: shown.origin, size: size)
-      let stood = scroller.frame
-      let glides = picture.maxY > min(stood.maxY, room.maxY)
+      let glides = picture.maxY > min(scroller.frame.maxY, room.maxY)
       // A taller room scrolls less far, so UIKit brings back a picture scrolled near its foot. That happens here at
-      // once and the picture shows where it stood: within the glide it would jump by as much and slide back.
-      scroller.frame = room
-      scroller.layoutIfNeeded()
-      if glides {
-        scroller.frame = stood
+      // once and the picture shows where it stood: within the glide it would jump by as much and slide back. The frame
+      // is left to the glide, as one to the room told before may still be under way.
+      if !glides {
+        scroller.frame = room
+        scroller.layoutIfNeeded()
+      } else if let back = layout?.offset(scroller.contentOffset, room: room.size), back != scroller.contentOffset {
+        scroller.contentOffset = back
       }
       let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y)
       show(scale: shown.scale, offset: offset, by: mover)
