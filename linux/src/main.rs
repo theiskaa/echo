@@ -378,7 +378,11 @@ fn cmd_forget(target: &str) -> Result<()> {
 
 pub(crate) enum LockProbe {
     Unlocked,
-    Locked(EchoLink),
+    Locked {
+        link: EchoLink,
+        may_unlock: bool,
+        lid_closed: bool,
+    },
     /// Echo responded on port 7678 with an incompatible wire version (e.g. Mac updated ahead of
     /// echo-linux or vice versa). Never touch VNC/ARD in this state.
     Incompatible(String),
@@ -415,10 +419,12 @@ pub(crate) async fn probe_echo_lock_state(
         };
     }
 
-    // Echo's HostSession immediately sends Notice::Locked on connect if the Mac is locked;
-    // when unlocked, it sends Displays and no Notice::Locked.
-    let deadline = tokio::time::Instant::now() + Duration::from_millis(700);
+    // Echo's HostSession immediately sends Notice::Locked (and on 0.3.0+, MayUnlock / Lid right
+    // after) when the Mac is locked; when unlocked, it sends Displays and no Notice::Locked.
+    let mut deadline = tokio::time::Instant::now() + Duration::from_millis(700);
     let mut locked = false;
+    let mut may_unlock = false;
+    let mut lid_closed = false;
     loop {
         let now = tokio::time::Instant::now();
         if now >= deadline {
@@ -432,21 +438,84 @@ pub(crate) async fn probe_echo_lock_state(
         {
             Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Locked))) => {
                 locked = true;
-                break;
+                // Wait briefly for Echo 0.3.0+'s MayUnlock / Lid notices sent right behind Locked.
+                deadline = (tokio::time::Instant::now() + Duration::from_millis(220)).min(deadline);
             }
             Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Unlocked))) => {
+                locked = false;
                 break;
+            }
+            Ok(Ok(wire::ControlMessage::MayUnlock(allowed))) => {
+                may_unlock = allowed;
+                if locked && allowed {
+                    break;
+                }
+            }
+            Ok(Ok(wire::ControlMessage::Lid(closed))) => {
+                lid_closed = closed;
             }
             Ok(Ok(_)) => continue,
             _ => break,
         }
     }
     if locked {
-        // Keep the Echo link open so we receive Notice::Unlocked live the instant macOS unlocks!
-        LockProbe::Locked(link)
+        // Keep the Echo link open so we can send native UnlockText (0.3.0+) or watch Notice::Unlocked.
+        LockProbe::Locked {
+            link,
+            may_unlock,
+            lid_closed,
+        }
     } else {
         link.connection.close(0u32.into(), b"probe done");
         LockProbe::Unlocked
+    }
+}
+
+/// Unlocks a Mac running Echo 0.3.0+ natively over EchoWire (`InputMessage::Unlock`) without VNC.
+/// Wipes the password from memory immediately after sending and waits up to 6s for `Notice::Unlocked`.
+pub(crate) async fn unlock_via_native_echo(
+    link: &mut EchoLink,
+    mut password: String,
+) -> Result<bool> {
+    info!("Unlocking Mac natively via Echo 0.3.0+ (no VNC needed)...");
+    let send_res = transport::send_input(
+        &mut link.input_tx,
+        &InputMessage::Unlock {
+            text: password.clone(),
+            sent: 0,
+        },
+    )
+    .await;
+    unsafe {
+        for b in password.as_bytes_mut() {
+            std::ptr::write_volatile(b, 0);
+        }
+    }
+    password.clear();
+    send_res?;
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(6);
+    loop {
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return Ok(false);
+        }
+        match tokio::time::timeout(
+            deadline - now,
+            transport::recv_control_known(&mut link.control_rx, wire::Lane::Control.max_body_len()),
+        )
+        .await
+        {
+            Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Unlocked))) => {
+                info!("Echo confirmed Mac is now UNLOCKED (native)!");
+                return Ok(true);
+            }
+            Ok(Ok(wire::ControlMessage::MayUnlock(false))) => {
+                return Ok(false);
+            }
+            Ok(Ok(_)) => continue,
+            _ => return Ok(false),
+        }
     }
 }
 
@@ -479,6 +548,7 @@ fn cmd_unlock(
     let mut need_unlock = force;
     let wait_for_echo_startup = force;
     let mut watch_link: Option<EchoLink> = None;
+    let mut native_may_unlock = false;
 
     if !force {
         let Some(key) = pinned_key else {
@@ -489,12 +559,27 @@ fn cmd_unlock(
         info!("Checking whether {stable_addr} is locked before touching VNC...");
         match rt.block_on(probe_echo_lock_state(&dial_addr, &identity, key, &viewer_name)) {
             LockProbe::Unlocked => {
-                info!("{stable_addr} is already unlocked — skipping VNC unlock.");
+                info!("{stable_addr} is already unlocked — skipping unlock.");
                 need_unlock = false;
             }
-            LockProbe::Locked(link) => {
-                info!("{stable_addr} is locked — proceeding with Apple Screen Sharing (ARD) unlock.");
+            LockProbe::Locked {
+                link,
+                may_unlock,
+                lid_closed,
+            } => {
+                if lid_closed {
+                    link.connection.close(0u32.into(), b"lid closed");
+                    anyhow::bail!(
+                        "{stable_addr}'s lid is closed with nothing keeping it awake — open the lid to unlock it."
+                    );
+                }
+                if may_unlock {
+                    info!("{stable_addr} is locked — Echo 0.3.0+ native unlock is enabled!");
+                } else {
+                    info!("{stable_addr} is locked — proceeding with Apple Screen Sharing (ARD) unlock.");
+                }
                 watch_link = Some(link);
+                native_may_unlock = may_unlock;
                 need_unlock = true;
             }
             LockProbe::Incompatible(msg) => {
@@ -534,6 +619,11 @@ fn cmd_unlock(
 
         let (unlocked, hold) = rt.block_on(async {
             if let Some(mut link) = watch_link.take() {
+                if native_may_unlock {
+                    let ok = unlock_via_native_echo(&mut link, password).await?;
+                    link.connection.close(0u32.into(), b"unlock done");
+                    return Ok::<(bool, Option<UnlockHold>), anyhow::Error>((ok, None));
+                }
                 let sig = unlock::UnlockSignal::default();
                 let sig_bg = sig.clone();
                 let conn = link.connection.clone();
@@ -841,7 +931,10 @@ impl ViewerApp {
         let grab_supported = self.inhibitor.is_some();
         let grab_active = self.inhibitor.as_ref().is_some_and(|i| i.is_active());
         let clip_msg = self.clip_flash.as_ref().map(|(s, _)| s.as_str());
-        let is_locked = self.last_status.as_ref().is_some_and(|s| s.is_locked);
+        let is_locked = self
+            .last_status
+            .as_ref()
+            .is_some_and(|s| s.is_locked && !s.lid_closed);
         let view = OverlayView::from_state(
             &self.mac_name,
             self.last_status.as_ref(),
@@ -892,10 +985,14 @@ impl ViewerApp {
         if self.unlock_in_progress {
             return;
         }
-        if !self.last_status.as_ref().is_some_and(|s| s.is_locked) {
+        let Some(status) = self.last_status.as_ref() else {
+            return;
+        };
+        if !status.is_locked || status.lid_closed {
             return;
         }
-        let Some((username, password)) = keyring::lookup(&self.stable_addr) else {
+        let use_native = status.may_unlock;
+        let Some((username, mut password)) = keyring::lookup(&self.stable_addr) else {
             self.clip_flash = Some((
                 "Save login in launcher".to_owned(),
                 Instant::now() + Duration::from_millis(2400),
@@ -904,6 +1001,38 @@ impl ViewerApp {
             self.sync_overlay_and_draw();
             return;
         };
+        if use_native {
+            // Echo 0.3.0+ native unlock: send UnlockText straight over the active Echo session (zero VNC!).
+            info!("Sending native Echo unlock over active session...");
+            self.send_input(InputMessage::Unlock {
+                text: password.clone(),
+                sent: 0,
+            });
+            unsafe {
+                for b in password.as_bytes_mut() {
+                    std::ptr::write_volatile(b, 0);
+                }
+            }
+            password.clear();
+            let sig = UnlockSignal::default();
+            self.live_unlock_signal = Some(sig.clone());
+            self.unlock_in_progress = true;
+            self.sync_overlay_and_draw();
+            let proxy = self.proxy.clone();
+            self.rt_handle.spawn(async move {
+                let unlocked = sig.wait_timeout(Duration::from_secs(6)).await;
+                let _ = proxy.send_event(AppEvent::Ui(UiEvent::UnlockFinished {
+                    unlocked,
+                    hold: None,
+                    error: if unlocked {
+                        None
+                    } else {
+                        Some("Still locked — try Unlock again".to_owned())
+                    },
+                }));
+            });
+            return;
+        }
         let dial = self.dial_addr.clone();
         let sig = UnlockSignal::default();
         self.live_unlock_signal = Some(sig.clone());

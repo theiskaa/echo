@@ -74,6 +74,8 @@ pub struct StatusInfo {
     pub fps: f32,
     pub notice: Option<String>,
     pub is_locked: bool,
+    pub may_unlock: bool,
+    pub lid_closed: bool,
 }
 
 /// Latest-frame-wins slot shared between the decode thread and the wgpu UI renderer.
@@ -181,6 +183,8 @@ async fn run_session(
         fps: 0.0,
         notice: None,
         is_locked: false,
+        may_unlock: false,
+        lid_closed: false,
     }));
 
     let EchoLink {
@@ -417,10 +421,40 @@ async fn run_session(
                     if let Ok(mut s) = ctrl_status.lock() {
                         match notice {
                             Notice::Locked => s.is_locked = true,
-                            Notice::Unlocked => s.is_locked = false,
+                            Notice::Unlocked => {
+                                s.is_locked = false;
+                                s.may_unlock = false;
+                            }
                             _ => {}
                         }
-                        s.notice = text;
+                        s.notice = if s.lid_closed {
+                            Some("Mac lid is closed".to_owned())
+                        } else {
+                            text
+                        };
+                        let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
+                    }
+                }
+                ControlMessage::MayUnlock(allowed) => {
+                    info!("Mac native unlock allowed: {allowed}");
+                    if let Ok(mut s) = ctrl_status.lock() {
+                        s.may_unlock = allowed;
+                        let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
+                    }
+                }
+                ControlMessage::Lid(closed) => {
+                    info!("Mac lid closed: {closed}");
+                    if let Ok(mut s) = ctrl_status.lock() {
+                        s.lid_closed = closed;
+                        if closed {
+                            s.notice = Some("Mac lid is closed".to_owned());
+                        } else if s.notice.as_deref() == Some("Mac lid is closed") {
+                            s.notice = if s.is_locked {
+                                Some("Mac is locked".to_owned())
+                            } else {
+                                None
+                            };
+                        }
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
                 }

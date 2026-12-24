@@ -775,6 +775,9 @@ pub enum ControlMessage {
     NothingCopied {
         heard: u32,
     },
+    MayUnlock(bool),
+    Lid(bool),
+    TypesLate,
 }
 
 impl ControlMessage {
@@ -1031,6 +1034,17 @@ impl ControlMessage {
                 w.u32(*heard);
                 w.finish()
             }
+            Self::MayUnlock(allowed) => {
+                let mut w = Writer::new(38, 1);
+                w.flag(*allowed);
+                w.finish()
+            }
+            Self::Lid(closed) => {
+                let mut w = Writer::new(39, 1);
+                w.flag(*closed);
+                w.finish()
+            }
+            Self::TypesLate => Writer::new(40, 0).finish(),
         }
     }
 
@@ -1277,6 +1291,9 @@ impl ControlMessage {
             35 => Self::KeepsSentFiles,
             36 => Self::KeepsSentFilesWanted,
             37 => Self::NothingCopied { heard: r.u32()? },
+            38 => Self::MayUnlock(r.flag()?),
+            39 => Self::Lid(r.flag()?),
+            40 => Self::TypesLate,
             other => return Err(WireError::UnknownKind(other)),
         };
         r.finish()?;
@@ -1423,6 +1440,10 @@ pub enum InputMessage {
         modifiers: u8,
         sent: u64,
     },
+    Unlock {
+        text: String,
+        sent: u64,
+    },
     Clipboard(String),
 }
 
@@ -1502,6 +1523,7 @@ impl InputMessage {
                 modifiers,
                 sent: now,
             },
+            Self::Unlock { text, .. } => Self::Unlock { text, sent: now },
             other => other,
         }
     }
@@ -1662,6 +1684,13 @@ impl InputMessage {
                 w.u64(*sent);
                 w.finish()
             }
+            Self::Unlock { text, sent } => {
+                let mut w = Writer::new(11, 2 + text.len() + 8);
+                w.u16(text.len() as u16);
+                w.bytes(text.as_bytes());
+                w.u64(*sent);
+                w.finish()
+            }
             Self::Clipboard(text) => encode_clipboard(text),
         }
     }
@@ -1793,6 +1822,28 @@ impl InputMessage {
                     code,
                     down,
                     modifiers: mods,
+                    sent,
+                }
+            }
+            11 => {
+                let len = r.u16()? as usize;
+                if len > TYPED_TEXT_MAX_BYTES {
+                    return Err(WireError::TooLong(len));
+                }
+                let raw = r.bytes(len)?;
+                let text = std::str::from_utf8(raw).map_err(|_| WireError::NotText)?;
+                if text.is_empty() {
+                    return Err(WireError::UnknownValue);
+                }
+                if !text
+                    .chars()
+                    .all(|c| (c as u32) >= 0x20 && !(0x7F..=0x9F).contains(&(c as u32)))
+                {
+                    return Err(WireError::NotText);
+                }
+                let sent = r.u64()?;
+                Self::Unlock {
+                    text: text.to_owned(),
                     sent,
                 }
             }

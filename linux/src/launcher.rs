@@ -156,10 +156,25 @@ fn launch_mac(store: &PairedStore, mac: &TailscaleMac) -> Result<()> {
                 &viewer_name,
             ));
             match probe {
-                crate::LockProbe::Locked(link) => {
+                crate::LockProbe::Locked {
+                    link,
+                    may_unlock,
+                    lid_closed,
+                } => {
                     link.connection.close(0u32.into(), b"launcher probe");
+                    if lid_closed {
+                        anyhow::bail!(
+                            "{}'s lid is closed with nothing keeping it awake — open the lid to unlock it.",
+                            mac.name
+                        );
+                    }
                     println!("\n{} is currently locked.", mac.name);
-                    if prompt_yes_no("Unlock it via Apple Screen Sharing? [Y/n]: ", true) {
+                    let prompt = if may_unlock {
+                        "Unlock it natively via Echo? [Y/n]: "
+                    } else {
+                        "Unlock it via Apple Screen Sharing? [Y/n]: "
+                    };
+                    if prompt_yes_no(prompt, true) {
                         let (user, mut pass) = unlock::prompt_credentials(&mac.name, None)?;
                         if keyring::is_available()
                             && prompt_yes_no(

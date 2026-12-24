@@ -887,7 +887,18 @@ async fn connect_flow(
         send(LauncherEvent::Stage(format!("Checking {}...", mac.name)));
         match crate::probe_echo_lock_state(dial_addr, &identity, key, &viewer_name).await {
             crate::LockProbe::Unlocked => {}
-            crate::LockProbe::Locked(mut watch_link) => {
+            crate::LockProbe::Locked {
+                link: mut watch_link,
+                may_unlock,
+                lid_closed,
+            } => {
+                if lid_closed {
+                    watch_link.connection.close(0u32.into(), b"lid closed");
+                    anyhow::bail!(
+                        "{}'s lid is closed with nothing keeping it awake — open the lid to unlock it.",
+                        mac.name
+                    );
+                }
                 let creds = match explicit_creds {
                     Some((u, p, save)) => Some((u, p, save)),
                     None => keyring::lookup(stable_addr).map(|(u, p)| (u, p, false)),
@@ -909,33 +920,39 @@ async fn connect_flow(
                     None
                 };
 
-                let sig = UnlockSignal::default();
-                let sig_bg = sig.clone();
-                let watch_conn = watch_link.connection.clone();
-                let watcher = tokio::spawn(async move {
-                    while let Ok(msg) = crate::transport::recv_control_known(
-                        &mut watch_link.control_rx,
-                        crate::wire::Lane::Control.max_body_len(),
-                    )
-                    .await
-                    {
-                        if matches!(
-                            msg,
-                            crate::wire::ControlMessage::Notice(crate::wire::Notice::Unlocked)
-                        ) {
-                            info!("Echo confirmed Mac is now UNLOCKED!");
-                            sig_bg.mark_unlocked();
-                            break;
+                let (unlocked, hold) = if may_unlock {
+                    let ok = crate::unlock_via_native_echo(&mut watch_link, password).await?;
+                    watch_link.connection.close(0u32.into(), b"unlock done");
+                    (ok, None)
+                } else {
+                    let sig = UnlockSignal::default();
+                    let sig_bg = sig.clone();
+                    let watch_conn = watch_link.connection.clone();
+                    let watcher = tokio::spawn(async move {
+                        while let Ok(msg) = crate::transport::recv_control_known(
+                            &mut watch_link.control_rx,
+                            crate::wire::Lane::Control.max_body_len(),
+                        )
+                        .await
+                        {
+                            if matches!(
+                                msg,
+                                crate::wire::ControlMessage::Notice(crate::wire::Notice::Unlocked)
+                            ) {
+                                info!("Echo confirmed Mac is now UNLOCKED!");
+                                sig_bg.mark_unlocked();
+                                break;
+                            }
                         }
-                    }
-                });
+                    });
 
-                let res =
-                    unlock::unlock_via_ard(dial_addr, &username, password, Some(sig), true).await;
-                watcher.abort();
-                watch_conn.close(0u32.into(), b"unlock done");
-
-                let (unlocked, hold) = res?;
+                    let res =
+                        unlock::unlock_via_ard(dial_addr, &username, password, Some(sig), true)
+                            .await;
+                    watcher.abort();
+                    watch_conn.close(0u32.into(), b"unlock done");
+                    res?
+                };
                 if let Some((u, p)) = save_copy {
                     if unlocked {
                         let _ = keyring::store(stable_addr, &u, &p);
