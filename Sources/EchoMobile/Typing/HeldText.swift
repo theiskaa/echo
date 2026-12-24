@@ -561,16 +561,16 @@ nonisolated struct HeldText {
     }
   }
 
-  // Some of a password goes nowhere, so nothing typed after it over a pause goes by itself. A Return or Tab is none of
-  // it.
+  // Some of a password goes nowhere, so nothing typed after it over a pause goes by itself. A Return is none of it, and
+  // a Tab as good as some: what was to follow it into the next field would go into this one.
   private mutating func drops(_ password: [TypingBuffer.Sent], at time: Duration) {
-    let letters = password.filter { sent in
+    let cuts = password.contains { sent in
       guard case .typed(let character) = sent else {
         return true
       }
-      return CommittedText.key(character) == nil
+      return CommittedText.key(character) != KeyCode.returnKey
     }
-    if !letters.isEmpty {
+    if cuts {
       cut = time
     }
     aheadMoved = aheadMoved || paused

@@ -623,9 +623,9 @@ struct HeldTextTests {
     #expect(after == [true, true, true, true, false])
   }
 
-  @Test("a Return alone lost over a pause cuts no password short, and a Delete alone does")
+  @Test("a Return alone lost over a pause cuts no password short, and a Tab or a Delete alone does")
   func keysOfPassword() {
-    for (key, cuts) in [(TypingBuffer.Sent.typed("\n"), false), (.typed("\t"), false), (.delete, true)] {
+    for (key, cuts) in [(TypingBuffer.Sent.typed("\n"), false), (.typed("\t"), true), (.delete, true)] {
       var hold = HeldText()
       hold.went(secret: true, at: .milliseconds(9500))
       hold.pause(at: .seconds(10))
