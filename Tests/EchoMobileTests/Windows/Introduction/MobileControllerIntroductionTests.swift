@@ -199,6 +199,32 @@ struct MobileControllerIntroductionTests {
     #expect(looked.all.count == 2)
   }
 
+  @Test("Back from the last page stops the look under way, and no other comes on the welcome")
+  func backStopsTheLook() async throws {
+    let controller = try await controller(kept: "find", stalls: true)
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    #expect(controller.search.isLooking)
+    controller.send(.main(.introduction(.back)))
+    #expect(!controller.search.isLooking)
+    #expect(controller.state.introduction?.frame.step == .welcome)
+    #expect(clock.sleeping == 0)
+  }
+
+  @Test("a sheet over the last page, as Settings, holds the page's next look until it is put away")
+  func sheetHoldsTheLook() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    controller.send(.openSettings)
+    await eventually { clock.sleeping == 0 }
+    controller.send(.closeSettings)
+    await clock.until(asleep: .milliseconds(450))
+    #expect(looked.all.isEmpty)
+  }
+
   // Studio was found on the last page and let this device in once the codes matched; its picture hasn't come.
   private func pairing() async throws -> (MobileController, Link, @Sendable () -> Void) {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)

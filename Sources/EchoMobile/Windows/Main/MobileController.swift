@@ -53,11 +53,11 @@ final class MobileController {
   // it opens as the scene is active again.
   @ObservationIgnored private var leftWaits = false
   // Whether Settings is open, the pages open in it, and a name and icon while they are changed.
-  private var settings = MobileSettingsSession()
+  private(set) var settings = MobileSettingsSession()
   // Why the last Forget failed and for which Mac, by its choice id, which the Mac's page says until another page is
   // chosen, a Mac is opened or Forget is asked again.
   private var forgetFailed: (id: String, why: String)?
-  private var gesturesOpen = false
+  private(set) var gesturesOpen = false
   /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
   var palette = PaletteSession()
   // Whether a hardware keyboard is attached as GameController or Echo's own keyboard last told, for a window with no

@@ -4,8 +4,9 @@ import EchoUI
 
 /// The introduction, over the window while a new person is on one of its pages (``MobileIntroductionPresenter``). On
 /// its last page Echo looks for the Macs again and again until one is found, as ``IntroductionLook`` says, and only
-/// there; Not Now, or a Mac that let this device in, ends it, and Echo looks as it does every day from then on. A visit
-/// left once its Mac let this device in ends it as it goes, so no page comes back for a moment.
+/// while that page is what is in front: a sheet over it holds the next look, and Back stops one under way. Not Now, or
+/// a Mac that let this device in, ends it, and Echo looks as it does every day from then on. A visit left once its Mac
+/// let this device in ends it as it goes, so no page comes back for a moment.
 extension MobileController {
   /// Whether a page of it shows, or may as soon as the paired Macs are read, so nothing else opens over the window
   /// but its own sheets.
@@ -49,6 +50,7 @@ extension MobileController {
       lookedHere = false
     case .back:
       preferences.introduction.back()
+      search.stop()
     case .skip:
       preferences.introduction.skip()
     case .scan:
@@ -117,6 +119,7 @@ extension MobileController {
     IntroductionLook(
       onLastPage: onLastPage,
       inFront: isActive,
+      isCovered: settings.isOpen || gesturesOpen || scan.isUp,
       visiting: visit?.shown != nil,
       looking: search.isLooking,
       found: search.directory.listed.contains { $0.pairedKey == nil },
