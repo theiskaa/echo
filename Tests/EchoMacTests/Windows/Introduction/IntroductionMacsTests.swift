@@ -26,6 +26,9 @@ struct IntroductionMacsTests {
     #expect(!hasRow(found))
     found.answered("studio.local", with: .sample("studio"))
     #expect(hasRow(found))
+    // A visit found nobody there.
+    found.fellSilent("studio.local")
+    #expect(!hasRow(found))
     #expect(hasRow(MacDirectory(paired: [opened]), shares: false))
     #expect(hasRow(MacDirectory(paired: [letIn])))
     #expect(!hasRow(MacDirectory(paired: [letIn]), shares: false))

@@ -122,7 +122,7 @@ extension MobileController {
       inFront: isActive,
       visiting: visit?.shown != nil,
       looking: search.isLooking,
-      found: search.directory.listed.contains { $0.pairedKey == nil },
+      found: search.directory.listed.contains { $0.pairedKey == nil && $0.sharing == true },
       lookedHere: lookedHere,
       hasTailscale: false,
       last: search.lastLook?.browse

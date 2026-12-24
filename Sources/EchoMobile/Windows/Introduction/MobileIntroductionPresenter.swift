@@ -54,7 +54,8 @@ enum MobileIntroductionPresenter {
   }
 
   private static func find(_ facts: MobileIntroductionFacts) -> MobileIntroductionState {
-    let unpaired = facts.macs.filter { $0.pairedKey == nil }
+    // One a visit found nobody at stays listed until a look asks it again, but isn't found: the page looks for it.
+    let unpaired = facts.macs.filter { $0.pairedKey == nil && $0.sharing == true }
     guard unpaired.isEmpty else {
       return found(unpaired, facts)
     }

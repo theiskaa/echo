@@ -191,6 +191,25 @@ struct MobileControllerIntroductionTests {
     #expect(looked.all.count == 2)
   }
 
+  @Test("a Mac found that nobody answers at as it is opened leaves the page, which looks for it again after 3 s")
+  func nobodyThere() async throws {
+    let controller = try await controller(
+      kept: "find",
+      nearby: [FoundMac(name: "Studio", address: "Studio.local", online: nil)]
+    )
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await untilObserved { controller.search.lastLook != nil }
+    controller.send(.main(.open(id: "Studio.local")))
+    await untilObserved { controller.stage?.visit.shown?.unanswered == true }
+    controller.send(.main(.viewer(.leave)))
+    if case .found = controller.state.introduction?.body {
+      Issue.record("Studio is still on the page")
+    }
+    await clock.until(asleep: .seconds(3))
+  }
+
   // Studio was found on the last page and let this device in once the codes matched; its picture hasn't come.
   private func pairing() async throws -> (MobileController, Link, @Sendable () -> Void) {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)

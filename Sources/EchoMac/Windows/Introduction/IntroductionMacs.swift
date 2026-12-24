@@ -5,7 +5,8 @@ import EchoUI
 /// The Macs the introduction's last page lists, each once and by what each is to this one, which the page draws and its
 /// looks go by. Pure.
 struct IntroductionMacs {
-  /// Those to pair with: found and never paired from here.
+  /// Those to pair with: found sharing and never paired from here. One a visit found nobody at isn't, though it stays
+  /// listed until a look asks it again: the page looks for it.
   let found: [ListedMac]
   /// The keys of all that may open this Mac but were never opened from it, said only while the person shares it.
   let letIn: Set<KeyHash>
@@ -26,7 +27,7 @@ struct IntroductionMacs {
   ///   - listed: Those the directory lists (``MacDirectory/listed``), read once for a whole draw.
   ///   - shares: Whether the person chose to share this Mac.
   init(_ directory: MacDirectory, listed: [ListedMac], shares: Bool) {
-    let found = listed.filter { $0.pairedKey == nil }
+    let found = listed.filter { $0.pairedKey == nil && $0.sharing == true }
     let foundKeys = Set(found.compactMap { mac in mac.address.flatMap { directory.key(at: $0) } })
     let letIn = shares ? directory.paired.filter { $0.mayConnectHere && $0.address == nil } : []
     self.found = found
