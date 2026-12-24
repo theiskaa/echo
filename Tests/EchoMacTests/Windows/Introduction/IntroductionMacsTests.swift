@@ -51,8 +51,9 @@ struct IntroductionMacsTests {
     }
     #expect(!macs(directory).hasSilent)
     directory.fellSilent("studio.local")
-    #expect(macs(directory).found.map(\.name) == ["office"])
-    #expect(macs(directory).hasSilent)
+    let left = macs(directory)
+    #expect(left.found.map(\.name) == ["office"])
+    #expect(left.hasSilent)
     directory.answered("studio.local", with: nil)
     #expect(!macs(directory).hasSilent)
   }
