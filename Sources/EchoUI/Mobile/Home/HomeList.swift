@@ -245,8 +245,8 @@ struct HomeList<Live: View>: View {
     return overVisit ? Colors.sidebar : .clear
   }
 
-  // What its card is drawn on: the lists' card one column wide. Beside a page that colour is the list's own ground's in
-  // dark, so there the card is a lift above it, as a card on a visit's page is.
+  // What its card and the note under it are drawn on: the lists' card one column wide. Beside a page that colour is the
+  // list's own ground's in dark, so there the card is a lift above it, as a card on a visit's page is.
   private var cardGround: Color {
     oneColumn ? Colors.listCard : Colors.visitCard
   }
@@ -281,7 +281,7 @@ struct HomeList<Live: View>: View {
   // That Local Network is off for Echo, under the card, whose Mac or others it may keep away.
   @ViewBuilder private var localNetwork: some View {
     if let note = home.localNetwork {
-      LocalNetworkNote(note: note, send: send)
+      LocalNetworkNote(note: note, ground: cardGround, send: send)
         .transition(.opacity)
     }
   }

@@ -12,7 +12,7 @@ struct NoteRow: View {
     VStack(alignment: .leading, spacing: Spacing.m) {
       Text(text)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(ink)
         .fixedSize(horizontal: false, vertical: true)
       if let action {
         Button(action.title, action: action.perform)
@@ -22,6 +22,11 @@ struct NoteRow: View {
     .padding(.vertical, look.noteInset)
     .frame(maxWidth: .infinity, minHeight: look.rowHeight, alignment: .leading)
     .padding(.horizontal, look.rowInset.leading)
+  }
+
+  // Quiet words, on iOS in a colour of their own: over the list's glass SwiftUI's secondary is fainter.
+  private var ink: AnyShapeStyle {
+    Platform.pick(mac: AnyShapeStyle(.secondary), mobile: AnyShapeStyle(Colors.secondaryLabel))
   }
 }
 
