@@ -158,7 +158,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     measureButtons()
   }
 
-  // The update card is a view over the content's, which the splash's dark can't cover: it comes in once that is over.
+  // The update card is a view over the content's, which the splash can't cover: it comes in once that is over.
   private func splashEnded() {
     splash = .none
     if isPresented, updateFollowing == nil {

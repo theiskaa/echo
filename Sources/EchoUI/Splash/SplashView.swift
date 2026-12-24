@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Echo's splash over a window's root: Echo's mark comes together on a dark ground, then its ring opens onto the page,
-/// and its disc goes to one of the page's own (``SplashLandings``) and becomes it. It plays once and takes itself out,
-/// so nothing ticks afterwards. A press before the page is ready takes it on to where the ring opens, and a change of
-/// the room ends it. With Reduce Motion the mark stands, then the ground fades. VoiceOver never meets it.
+/// Echo's splash over a window's root: Echo's mark comes together on a ground as light or dark as the app, then its
+/// ring opens onto the page, and its disc goes to one of the page's own (``SplashLandings``) and becomes it. It plays
+/// once and takes itself out, so nothing ticks afterwards. A press before the page is ready takes it on to where the
+/// ring opens, and a change of the room ends it. With Reduce Motion the mark stands, then the ground fades. VoiceOver
+/// never meets it.
 struct SplashView<Page: View>: View {
   let run: SplashRun
   /// Called once it is over, however it ends; at once where there is none.

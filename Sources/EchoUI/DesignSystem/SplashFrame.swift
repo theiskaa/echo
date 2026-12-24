@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Everything the splash draws at one moment, in the room's points: the ring, the disc, and the hole in the dark
-/// ground through which the page shows. Pure.
+/// Everything the splash draws at one moment, in the room's points: the ring, the disc, and the hole in the ground
+/// through which the page shows. Pure.
 struct SplashFrame: Equatable {
   /// A circle in the room.
   struct Circle: Equatable {
@@ -53,7 +53,7 @@ struct SplashFrame: Equatable {
     ring = apart > 0.001 && opened < 1 ? Circle(center: center, radius: radius) : nil
     ringWidth = width
     ringOpacity = seen * (1 - T.ringFades * Self.out((opened - T.fadesFrom) / (1 - T.fadesFrom)))
-    // It reaches a little under the ring, so no dark line shows between the two.
+    // It reaches a little under the ring, so no line of the ground shows between the two.
     hole =
       time >= T.open && inner > SplashLayout.leastHole
       ? Circle(center: center, radius: inner + min(SplashLayout.under, width / 2)) : nil
