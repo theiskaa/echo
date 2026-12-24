@@ -33,14 +33,15 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - (row ?? .zero) - strip)
   }
 
-  /// The part of a pad its corner stands at the foot of: where the picture is the pad (``PicturePad``) and the strip
-  /// of typed text stands over the picture's foot, what the strip leaves over it, so the corner shows whole and its tap
-  /// is where it shows. A keyboard covers the corner and what is under it alike, and leaves it where it is.
+  /// The part of a pad its corner stands at the foot of: beside the rail, where the picture is the pad and the strip of
+  /// typed text covers nearly all of the picture's foot, what the strip leaves over it, so the corner shows whole and
+  /// its tap is where it shows. Under the bar the strip is no wider than the keys, clear of the corner; and a keyboard
+  /// covers the corner and what is under it alike, and leaves it where it is.
   ///
   /// - Parameter pad: The pad, in the room.
   /// - Returns: The part.
   public func overStrip(_ pad: CGRect) -> CGRect {
-    guard let cover, strip > .zero, keyboard == .zero, cover < pad.maxY else {
+    guard rail != nil, let cover, strip > .zero, keyboard == .zero, cover < pad.maxY else {
       return pad
     }
     return CGRect(x: pad.minX, y: pad.minY, width: pad.width, height: max(.zero, cover - pad.minY))

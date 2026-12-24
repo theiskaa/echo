@@ -98,7 +98,7 @@ struct PictureRoomTests {
     #expect(PictureRoom(whole: whole, strip: 60).cover == 676)
   }
 
-  @Test("the corner of a picture that is the pad stands over the strip of typed text, and at the foot without one")
+  @Test("beside the rail the pad's corner stands over the strip of typed text, and else at the picture's foot")
   func cornerOverTheStrip() {
     let pad = CGRect(origin: .zero, size: whole)
     var room = PictureRoom(whole: whole, rail: .leading)
@@ -106,6 +106,8 @@ struct PictureRoomTests {
     room.strip = 60
     let typed = PadPlaces(pad: room.overStrip(pad), leftHanded: false)
     #expect(typed.corner.maxY == whole.height - 60)
+    room.rail = nil
+    #expect(room.overStrip(pad) == pad)
   }
 
   @Test("a room no taller than the row leaves the picture no room, never less")
