@@ -8,8 +8,8 @@
   /// last clicked, never the Mac's pointer. They stand on the pad under the picture, a quiet grey, so nothing covers
   /// the words the zoom is for; with no pad, in the map's place on the overlay chips' ground, as the map is. Each has
   /// its own place whether the other shows or not, so neither comes under the finger that tapped the other. They fade
-  /// in once the keyboard and the pad on it rest, and out where they stand. Each is reachable across
-  /// ``ZoomHintLook/reach``.
+  /// in once the keyboard and the pad on it rest, glide with the pad's foot while they show, and fade out where they
+  /// stand. Each is reachable across ``ZoomHintLook/reach``.
   final class StageMapButtons: UIView {
     /// How large the two are side by side, as they stand on the pad.
     static let pair = CGSize(width: ZoomHintLook.button * 2 + ZoomHintLook.mapInset, height: ZoomHintLook.button)
@@ -56,6 +56,8 @@
     ///   - frame: Where the two stand on the stage, one at each end, whichever shows.
     ///   - mapLeads: Whether Show Map's end is the leading one.
     ///   - onPad: Whether they stand on the pad, rather than on the picture.
+    ///   - glides: Whether those that show glide to a new place on the pad, as its foot does, rather than take it at
+    ///     once, as under fingers that zoom.
     ///   - wait: How long before one that wasn't there fades in, in seconds.
     func show(
       map showsMap: Bool,
@@ -63,25 +65,38 @@
       in frame: CGRect,
       mapLeads: Bool,
       onPad: Bool,
+      glides: Bool,
       after wait: Double
     ) {
-      // From the pad to the picture, or across the pad as the stats come, they fade in afresh rather than jump.
-      let afresh = onPad != drawnOnPad || (onPad && frame.minX != self.frame.minX)
+      // From the pad to the picture, or across the pad under fingers, they fade in afresh rather than jump, after any
+      // glide under way.
+      let afresh = onPad != drawnOnPad || (onPad && !glides && frame.minX != self.frame.minX)
+      let wait = afresh ? max(wait, Motion.crossFade) : wait
       if afresh {
         for button in shown {
           button.alpha = .zero
         }
         shown = []
       }
+      if onPad, glides, !shown.isEmpty {
+        UIView.animate(Motion.strong(Motion.crossFade)) {
+          self.stand(in: frame, mapLeads: mapLeads)
+        }
+      } else {
+        stand(in: frame, mapLeads: mapLeads)
+      }
+      color(onPad: onPad)
+      fade(map, shows: showsMap, after: wait, afresh: afresh)
+      fade(back, shows: showsBack, after: wait, afresh: afresh)
+    }
+
+    private func stand(in frame: CGRect, mapLeads: Bool) {
       self.frame = frame
       let side = CGSize(width: ZoomHintLook.button, height: ZoomHintLook.button)
       let leading = CGRect(origin: .zero, size: side)
       let trailing = CGRect(origin: CGPoint(x: frame.width - side.width, y: .zero), size: side)
       map.frame = mapLeads ? leading : trailing
       back.frame = mapLeads ? trailing : leading
-      color(onPad: onPad)
-      fade(map, shows: showsMap, after: wait, afresh: afresh)
-      fade(back, shows: showsBack, after: wait, afresh: afresh)
     }
 
     /// Both go, where they stand.
