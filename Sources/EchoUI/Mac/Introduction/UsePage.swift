@@ -18,11 +18,12 @@ struct UsePage: View {
       UseChoice(use: see, isChosen: !shares) { choose(false) }
     }
     .disabled(!isEnabled)
+    // Off for the group alone, whose chosen one has the accent's edge already: a choice Tab reaches shows its ring.
+    .environment(\.isFocusEffectEnabled, true)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(question)
     .focusable()
     .focused($hasKeys)
-    // The one chosen has the accent's edge already.
     .focusEffectDisabled()
     .onKeyPress(keys: [.leftArrow, .upArrow]) { _ in pick(true) }
     .onKeyPress(keys: [.rightArrow, .downArrow]) { _ in pick(false) }
