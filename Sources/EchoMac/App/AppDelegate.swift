@@ -126,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
           letGo: echo.letGoForReopen
         ) {
         case .quit:
-          NSApplication.shared.terminate(nil)
+          outsideTasks { NSApplication.shared.terminate(nil) }
           return
         case .start(let failure):
           if let failure { container.updates.recoveryFailed(failure) }

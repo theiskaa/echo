@@ -25,7 +25,7 @@ enum Reopen {
       Task {
         do {
           _ = try await open(app, arguments: inThisPlace)
-          NSApplication.shared.terminate(nil)
+          outsideTasks { NSApplication.shared.terminate(nil) }
         } catch {
           failed()
         }
