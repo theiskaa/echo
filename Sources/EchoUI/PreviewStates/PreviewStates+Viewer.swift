@@ -32,8 +32,8 @@
         note: nil,
         controlNote: ControlNote(lead: "Your keys and clicks go to Studio", keys: "⌘ Esc", tail: "gives back"),
         statsLines: [
-          ("Delay", "18ms · 31ms"), ("Frames", "60 fps"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
-          ("Round trip", "4ms"), ("Encode", "6ms"), ("Network", "5ms"), ("Decode", "2ms"), ("Draw", "8ms"),
+          ("Delay", "18 ms · 31 ms"), ("Frames", "60 a second"), ("Picture", "2880 × 1800"), ("Data", "6.2 MB/s"),
+          ("Round trip", "4 ms"), ("Encode", "6 ms"), ("Network", "5 ms"), ("Decode", "2 ms"), ("Draw", "8 ms"),
           ("Quality", "Sharp · 22"), ("Late", "0 in 5 s"),
         ].map { StatsLine(label: $0, value: $1) }
       )

@@ -788,7 +788,7 @@ package enum ViewerWords {
   }
 
   static func perSecond(_ count: Int) -> String {
-    String(localized: "\(count) fps", comment: "Stats: frames a second")
+    String(localized: "\(count) a second", comment: "Stats: frames each second, beside Frames")
   }
 
   static func size(_ width: UInt32, _ height: UInt32) -> String {

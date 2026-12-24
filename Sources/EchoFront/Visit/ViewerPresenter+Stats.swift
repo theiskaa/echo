@@ -66,11 +66,9 @@ extension ViewerPresenter {
 
   private static let none = ViewerWords.none
 
-  private static func milliseconds(_ duration: Duration?) -> String {
-    guard let duration else {
-      return none
-    }
-    return duration.formatted(.units(allowed: [.milliseconds], width: .narrow, fractionalPart: .hide))
+  // Milliseconds with their unit after a space, as the other lines have theirs: "31 ms".
+  static func milliseconds(_ duration: Duration?) -> String {
+    duration?.formatted(.units(allowed: [.milliseconds], width: .abbreviated, fractionalPart: .hide)) ?? none
   }
 
   private static func bytes(_ count: Int) -> String {
