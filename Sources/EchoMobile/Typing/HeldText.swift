@@ -148,8 +148,8 @@ nonisolated struct HeldText {
   // went of it just before; nil while that field has all of it.
   private var cut: Duration?
 
-  /// Whether the Mac's password field may hold only part of what was typed: until the person clears it there, clicks
-  /// or the focus there moves.
+  /// Whether the Mac's password field may hold only part of what was typed: until the person clears it there, clicks,
+  /// goes to another with ⇧Tab, or the focus there goes to an ordinary field or to none.
   var passwordCut: Bool {
     cut != nil
   }
@@ -261,7 +261,7 @@ nonisolated struct HeldText {
 
   /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held. A Delete there clears a password cut short, unless it
   /// comes so soon that it mends a slip (``slip``); one with ⌥ takes all of it, however soon, as no password field
-  /// tells its words apart.
+  /// tells its words apart; and ⇧Tab leaves its field.
   ///
   /// - Parameters:
   ///   - code: The key.
@@ -272,8 +272,9 @@ nonisolated struct HeldText {
     if !KeyCode.isModifier(code) {
       went(secret: secret, at: time)
     }
-    if code == KeyCode.delete, let cut, modifiers.contains(.option) || time - cut >= Self.slip {
-      self.cut = nil
+    let clears = modifiers.contains(.option) || cut.map { time - $0 >= Self.slip } ?? false
+    if code == KeyCode.tab || code == KeyCode.delete && clears {
+      cut = nil
     }
     if Self.leavesField.contains(code) {
       unanswered.append(time)
@@ -419,7 +420,8 @@ nonisolated struct HeldText {
     } else if turned {
       unanswered.removeFirst()
     }
-    if turned, !paused {
+    // A password field newly placed may only answer a click or a Tab from before the pause: it isn't cleared by that.
+    if !paused, field == .text || field == .notText {
       cut = nil
     }
     let answers = turned && (left?.alone ?? !named)

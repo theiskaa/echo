@@ -937,20 +937,23 @@ struct StageInputTypingTests {
 
   @Test("a letter a password field dropped over a pause is said, until the person clicks or the field is none")
   func passwordCutShows() throws {
-    let (input, _) = settled()
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
-    input.type("h")
-    input.draw(paused)
-    #expect(!input.typed.holds)
-    input.type("i")
-    #expect(input.typed.passwordCut && input.typed.holds)
-    input.draw(.studio(.controlling))
-    #expect(input.typed.passwordCut)
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
-    #expect(!input.typed.passwordCut)
-    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
-    try click(input)
-    #expect(!input.typed.passwordCut)
+    let ends: [(StageInput) throws -> Void] = [
+      { try click($0) },
+      { $0.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2)) },
+    ]
+    for end in ends {
+      let (input, _) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.type("h")
+      input.draw(paused)
+      #expect(!input.typed.holds)
+      input.type("i")
+      #expect(input.typed.passwordCut && input.typed.holds)
+      input.draw(.studio(.controlling))
+      #expect(input.typed.passwordCut)
+      try end(input)
+      #expect(!input.typed.passwordCut)
+    }
   }
 
   @Test("letters typed right after a Tab, lost before the Mac named the field a password's, cut the password short")

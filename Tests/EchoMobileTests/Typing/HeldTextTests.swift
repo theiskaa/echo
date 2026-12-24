@@ -577,19 +577,23 @@ struct HeldTextTests {
     }
   }
 
-  @Test("a password a pause cut short is one until a Delete too late to mend a slip, ⌥Delete, a click or a focus move")
+  @Test("a password a pause cut short is one until a late Delete, ⌥Delete, ⇧Tab, a click or a field of another kind")
   func passwordCut() {
     let read = Duration.seconds(11) + HeldText.slip
     let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
       ({ $0.pressed(KeyCode.escape, at: .seconds(60)) }, true),
-      ({ $0.fieldHeard(.secret, turned: false, at: .seconds(60)) }, true),
+      // The Mac's answer to a click or a Tab from before the pause, told as the picture is back.
+      ({ $0.fieldHeard(.secret, turned: true, at: .milliseconds(12_100)) }, true),
+      ({ $0.fieldHeard(.unknown, turned: true, at: .seconds(13)) }, true),
+      ({ $0.fieldHeard(.text, turned: false, at: .seconds(13)) }, false),
+      ({ $0.fieldHeard(.notText, turned: true, at: .seconds(13)) }, false),
       ({ $0.pressed(KeyCode.delete, at: read - .milliseconds(1)) }, true),
       ({ $0.pressed(KeyCode.delete, at: read) }, false),
       ({ _ = ($0.keepsPassword([.typed("u")], at: read), $0.pressed(KeyCode.delete, at: read)) }, true),
       ({ _ = ($0.keepsPassword([.typed("\n")], at: read), $0.pressed(KeyCode.delete, at: read)) }, false),
       ({ $0.pressed(KeyCode.delete, with: .option, at: .seconds(12)) }, false),
+      ({ $0.pressed(KeyCode.tab, with: .shift, at: .seconds(12)) }, false),
       ({ $0.mayMove(at: .seconds(13)) }, false),
-      ({ $0.fieldHeard(.secret, turned: true, at: .seconds(13)) }, false),
     ]
     for (act, still) in acts {
       var hold = named
