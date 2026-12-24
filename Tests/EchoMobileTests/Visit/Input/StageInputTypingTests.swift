@@ -768,6 +768,31 @@ struct StageInputTypingTests {
     #expect(try Array(sent.all.dropFirst(before)) == deleted + [text("h")])
   }
 
+  @Test("neither the keypad's Enter nor Return with ⇧ or ⌥ submits what a pause left of a password till it is cleared")
+  func passwordEnters() throws {
+    let enters: [(press: KeyPress, code: UInt16, modifiers: Modifiers)] = [
+      (.test(0x58, 0, "\u{3}"), KeyCode.enter, []),
+      (.test(0x28, 1 << 17), KeyCode.returnKey, .shift),
+      (.test(0x28, 1 << 19), KeyCode.returnKey, .option),
+    ]
+    for (press, code, modifiers) in enters {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.type("hun")
+      input.draw(paused)
+      input.type("t")
+      input.draw(.studio(.controlling))
+      let before = sent.all.count
+      #expect(!input.began(press))
+      #expect(!input.ended(press))
+      #expect(sent.all.count == before)
+      input.typeDelete()
+      input.typeDelete()
+      _ = input.began(press)
+      #expect(try sent.all.last == .key(code, true, modifiers))
+    }
+  }
+
   @Test("a shortcut goes to a password field a pause cut short, and what is typed after it goes as typed")
   func passwordSelectedAll() throws {
     let ways: [(StageInput) -> Void] = [
