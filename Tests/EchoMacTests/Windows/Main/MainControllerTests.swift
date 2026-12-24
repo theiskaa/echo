@@ -113,7 +113,7 @@ struct MainControllerTests {
     #expect(shared == [true])
   }
 
-  @Test("with Local Network off the pair page and the panel say where to turn it on, until a look hears this network")
+  @Test("with Local Network off the pair page and the panel say where to turn it on, until the person is back from it")
   func localNetworkOff() async {
     let isOff = Mutex(true)
     let identity = Identity.sample("home")
@@ -135,7 +135,7 @@ struct MainControllerTests {
     await main.echo.search.lookEnds()
     #expect(lines() == [MainWords.localNetworkOff, MainWords.localNetworkOff])
     isOff.withLock { $0 = false }
-    main.send(.lookAgain)
+    main.keyChanged(isKey: true)
     await main.echo.search.lookEnds()
     #expect(lines() == [MainWords.addMacLine, MenuWords.noMacsDetail])
   }
