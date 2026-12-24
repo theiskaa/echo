@@ -17,15 +17,16 @@ struct MobileControllerMenuTests {
   private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
 
-  // A window over Studio, paired and listed by a look that ended, on a device with `camera`; every look runs `looks`,
-  // and every dial finds `link`, or nobody.
+  // A window over Studio, paired in `store` and listed by a look that ended, on a device with `camera`; every look runs
+  // `looks`, and every dial finds `link`, or nobody.
   private func window(
     over link: EchoLink.Link? = nil,
+    keeping store: PairedMacsStore? = nil,
     camera: ScanCamera = .none,
     looks: @escaping @Sendable () async -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
-    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let store = store ?? PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(studio)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
@@ -176,6 +177,19 @@ struct MobileControllerMenuTests {
       controller.send(event)
       await untilObserved { controller.menu.looksAgain }
     }
+  }
+
+  @Test("a name being changed goes with a Mac that pairing again replaced, and greys nothing after it")
+  func replacedMacsNameGreysNothing() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: Identity.sample("iPad").seal)
+    let controller = try await window(keeping: store)
+    controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
+    #expect(!controller.menu.looksAgain)
+    let again = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio again"), mayConnectHere: false)
+    try await store.remember(again)
+    controller.send(.main(.lookAgain))
+    await untilObserved { controller.search.directory.paired == [again] && !controller.search.isLooking }
+    #expect(controller.menu.looksAgain)
   }
 
   @Test(

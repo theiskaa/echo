@@ -1324,6 +1324,10 @@ final class MobileController {
     if let looks = search.read(paired: paired, looks: preferences.macLooks) {
       preferences.macLooks = looks
     }
+    // Paired again with a new key, a Mac is another one here, so nothing shows a change of the old one's name any more.
+    if case .other(let id) = settings.editing?.mac, paired.mac(choiceID: id) == nil {
+      settings.forgot(id)
+    }
     if let visit = before ?? visit {
       search.reached(by: visit)
     }
