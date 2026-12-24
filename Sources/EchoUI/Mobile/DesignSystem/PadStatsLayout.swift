@@ -32,11 +32,11 @@ enum PadStatsLayout {
   ///   - size: The text's size.
   /// - Returns: The room, in points.
   static func room(brief: Bool, at size: DynamicTypeSize) -> CGFloat {
-    (brief ? 74 : 195) + grown(brief: brief, at: size)
+    (brief ? 74 : 197) + grown(brief: brief, at: size)
   }
 
   // How much taller the card stands than at the text's usual size, where its numbers alone take 64 pt and it takes 187
-  // whole, measured on iOS 27.
+  // whole on an iPhone and 189 on an iPad, measured on iOS 27.
   private static func grown(brief: Bool, at size: DynamicTypeSize) -> CGFloat {
     switch size {
     case ...DynamicTypeSize.large: .zero
