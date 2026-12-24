@@ -121,19 +121,26 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   private func arranged(in room: IntroductionRoom) -> some View {
     IntroductionArrangement(room: room, isWelcome: isWelcome, hasBack: frame.back != nil) {
       IntroductionMark(largest: room.measures.welcome.side)
-        // One mark that moves; with Reduce Motion one that fades from place to place.
-        .id(reduceMotion ? stop : nil)
+        // One mark that moves, down to the welcome once the words on its way are faint; with Reduce Motion one that
+        // fades from its one place to the other.
+        .id(reduceMotion ? isWelcome : nil)
         .transition(Motion.introductionSwap)
+        .animation(
+          Motion.introductionMove(still: reduceMotion, after: isWelcome ? Motion.introductionMarkWait : 0),
+          value: isWelcome
+        )
         .introductionPart(.mark)
       title(in: room)
         .introductionPart(.title)
       line
         .introductionPart(.line)
-      middle(in: room)
-        .id(stop)
-        .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
-        .modifier(IntroductionPlace(room: room.size))
-        .introductionPart(.middle)
+      if !isWelcome {
+        middle(in: room)
+          .modifier(IntroductionPlace(room: room.size))
+          .id(stop)
+          .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+          .introductionPart(.middle)
+      }
     }
     .coordinateSpace(.named(IntroductionPlace.space))
   }
@@ -162,10 +169,12 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         title(in: room)
         line
           .padding(.top, room.measures.line)
-        told(in: room.scrolled)
-          .id(stop)
-          .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
-          .padding(.top, IntroductionLayout.clear)
+        if !isWelcome {
+          told(in: room.scrolled)
+            .id(stop)
+            .transition(IntroductionSlide(stop: stop, delay: Motion.introductionMiddle))
+            .padding(.top, IntroductionLayout.clear)
+        }
         if hasFoot {
           foot(across: 0...room.scrolled.width, in: room)
             .padding(.top, IntroductionLayout.clear)
@@ -224,8 +233,9 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         problem(press)
       }
       .padding(.top, IntroductionLayout.noteGap)
-      .modifier(IntroductionPlace())
+      // Under the place, which is one view for both: over it, it is neither's as they come and go.
       .transition(Motion.introductionRise(still: reduceMotion))
+      .modifier(IntroductionPlace())
     }
     .frame(width: room.width)
     .frame(maxWidth: .infinity)
