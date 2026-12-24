@@ -19,7 +19,7 @@ struct MacIntroductionView: View {
       content(in: middle, press: press)
     } problem: { press in
       if !state.problemLeads {
-        problem(press: press)
+        problem(look: .regular, press: press)
       }
     }
     // What is under something that grows or shrinks in the middle goes with it.
@@ -50,7 +50,7 @@ struct MacIntroductionView: View {
       PermissionsPage(permissions: permissions) { press(.introduction(.settings($0))) }
     case .devices(let devices):
       VStack(spacing: IntroductionLayout.groupGap) {
-        problem(press: press)
+        problem(look: .compact, press: press)
           .transition(Motion.introductionRise(still: reduceMotion))
         DevicesPage(devices: devices, send: press)
       }
@@ -59,10 +59,25 @@ struct MacIntroductionView: View {
     }
   }
 
-  @ViewBuilder private func problem(press: @escaping (MainEvent) -> Void) -> some View {
+  // A card of one row, as large as the rows it stands by.
+  @ViewBuilder private func problem(
+    look: IntroductionRowLook,
+    press: @escaping (MainEvent) -> Void
+  ) -> some View {
     if let problem = state.problem {
-      FormGroup(look: .card) {
-        WarningRow(row: problem) { press(.introduction(.settings($0))) }
+      IntroductionList {
+        IntroductionRow(
+          symbol: "exclamationmark.triangle.fill",
+          tile: .warning,
+          title: problem.title,
+          detail: problem.detail,
+          look: look
+        ) {
+          if let action = problem.action {
+            RowButton(title: action.title) { press(.introduction(.settings(action.event))) }
+              .transition(Motion.introductionSwap)
+          }
+        }
       }
     }
   }
