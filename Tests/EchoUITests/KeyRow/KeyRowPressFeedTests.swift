@@ -13,7 +13,7 @@ struct KeyRowPressFeedTests {
 
   init() {
     showLeft(takesBack: false)
-    feed.show(right, at: CGRect(x: 40, y: 0, width: 40, height: 44), takesBack: false) { [told] in
+    feed.show(right, in: .row, at: CGRect(x: 40, y: 0, width: 40, height: 44), takesBack: false) { [told] in
       told.right.append($0)
     }
   }
@@ -116,9 +116,23 @@ struct KeyRowPressFeedTests {
     #expect(told.left == [.landed(point), .taken])
   }
 
+  @Test("keys that left take no finger where they still stand, and one held as they left comes up as its finger lifts")
+  func keysThatLeft() {
+    let point = CGPoint(x: 10, y: 10)
+    feed.land(1, at: point)
+    feed.home = .rail
+    #expect(!feed.takes(point))
+    feed.land(2, at: CGPoint(x: 50, y: 10))
+    #expect(told.right.isEmpty)
+    feed.lift(1)
+    #expect(told.left == [.landed(point), .lifted])
+    feed.home = .row
+    #expect(feed.takes(point))
+  }
+
   // The left key shows, taking its press back from a finger that slides off it, as Paste does, or not.
   private func showLeft(takesBack: Bool) {
-    feed.show(left, at: CGRect(x: 0, y: 0, width: 40, height: 44), takesBack: takesBack) { [told] in
+    feed.show(left, in: .row, at: CGRect(x: 0, y: 0, width: 40, height: 44), takesBack: takesBack) { [told] in
       told.left.append($0)
     }
   }

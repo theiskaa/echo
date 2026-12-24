@@ -9,8 +9,13 @@ import SwiftUI
 /// (``KeyRowLayout/slack``), and is pressed anew as the finger slides back on. Points are the window's.
 @MainActor
 public final class KeyRowPressFeed {
-  // The keys showing: where each stands, in the window, whether it takes its press back, and where its changes go.
-  private var keys: [UUID: (frame: CGRect, takesBack: Bool, tell: (KeyRowPressChange) -> Void)] = [:]
+  /// Where the keys stand now; nil while none show. The page says so, as SwiftUI tells a view on its way out nothing:
+  /// keys that left stand on, out of sight, till the move that takes them comes to rest, most of a second later, and
+  /// take no finger meanwhile.
+  var home: KeysHome? = .row
+  // The keys showing: which of the keys' places each is in, where it stands, in the window, whether it takes its press
+  // back, and where its changes go.
+  private var keys: [UUID: (home: KeysHome, frame: CGRect, takesBack: Bool, tell: (KeyRowPressChange) -> Void)] = [:]
   // The fingers down on a key: which key, where they landed, and whether they slid off it.
   private var fingers: [AnyHashable: (key: UUID, landing: CGPoint, isOff: Bool)] = [:]
 
@@ -83,16 +88,18 @@ public final class KeyRowPressFeed {
   ///
   /// - Parameters:
   ///   - key: The key, the same while it shows.
+  ///   - home: Which of the keys' places it is in.
   ///   - frame: Where it stands, in the window.
   ///   - takesBack: Whether a finger that slides off it takes its press back.
   ///   - tell: Where its changes go.
   func show(
     _ key: UUID,
+    in home: KeysHome,
     at frame: CGRect,
     takesBack: Bool,
     tell: @escaping (KeyRowPressChange) -> Void
   ) {
-    keys[key] = (frame, takesBack, tell)
+    keys[key] = (home, frame, takesBack, tell)
   }
 
   /// A key went, or can't be touched now: its finger is taken, so it never stays down.
@@ -106,8 +113,8 @@ public final class KeyRowPressFeed {
     }
   }
 
-  // The key standing at a point.
+  // The key standing at a point, where the keys stand now.
   private func key(at point: CGPoint) -> UUID? {
-    keys.first { $0.value.frame.contains(point) }?.key
+    keys.first { $0.value.home == home && $0.value.frame.contains(point) }?.key
   }
 }

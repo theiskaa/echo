@@ -21,6 +21,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @Environment(\.verticalSizeClass) private var heightClass
   @Environment(\.windowFillsScreen) private var fillsScreen
   @Environment(\.keyboardRoom) private var keyboardRoom
+  @Environment(\.keyRowPressFeed) private var presses
+  @Environment(\.keyRowSlideFeed) private var slides
   @Environment(\.dynamicTypeSize) private var typeSize
   // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
@@ -177,6 +179,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
     .onChange(of: room, initial: true) { _, room in
       send(.pictureRoom(room))
+    }
+    .onChange(of: slot.keys, initial: true) { _, home in
+      presses?.home = home
+      slides?.home = home
     }
     .background {
       // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.

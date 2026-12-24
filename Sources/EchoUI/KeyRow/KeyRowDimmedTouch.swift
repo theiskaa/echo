@@ -5,6 +5,7 @@ import SwiftUI
 struct KeyRowDimmedTouch: ViewModifier {
   let send: (KeyRowEvent) -> Void
   @Environment(\.keyRowPressFeed) private var feed
+  @Environment(\.keysHome) private var home
   @Environment(\.isEnabled) private var isEnabled
   @State private var id = UUID()
   // Where the cards stand, in the window.
@@ -29,7 +30,7 @@ struct KeyRowDimmedTouch: ViewModifier {
       feed?.hide(id)
       return
     }
-    feed?.show(id, at: frame, takesBack: false) { change in
+    feed?.show(id, in: home, at: frame, takesBack: false) { change in
       if case .landed = change {
         send(.touchedDimmed)
       }

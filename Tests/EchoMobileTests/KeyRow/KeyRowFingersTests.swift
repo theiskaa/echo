@@ -49,7 +49,7 @@
     private func watch(_ window: UIWindow, tell: @escaping (KeyRowPressChange) -> Void) -> KeyRowFingers {
       window.rootViewController = UIViewController()
       let feed = KeyRowPressFeed()
-      feed.show(UUID(), at: CGRect(x: 0, y: 0, width: 44, height: 44), takesBack: false, tell: tell)
+      feed.show(UUID(), in: .row, at: CGRect(x: 0, y: 0, width: 44, height: 44), takesBack: false, tell: tell)
       let fingers = KeyRowFingers(feed: feed)
       window.addGestureRecognizer(fingers)
       return fingers

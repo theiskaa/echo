@@ -11,6 +11,7 @@ struct KeyRowPressing: ViewModifier {
   /// Whether a finger that slides off the key takes its press back.
   let takesBack: Bool
   let tell: (KeyRowPressChange) -> Void
+  @Environment(\.keysHome) private var home
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.keysSettle) private var settles
   @Environment(\.isEnabled) private var isEnabled
@@ -48,7 +49,7 @@ struct KeyRowPressing: ViewModifier {
       feed.hide(id)
       return
     }
-    feed.show(id, at: place.inWindow, takesBack: takesBack) { change in
+    feed.show(id, in: home, at: place.inWindow, takesBack: takesBack) { change in
       switch change {
       case .landed(let point): tell(.landed(place.row(point)))
       case .moved(let point, let translation): tell(.moved(place.row(point), translation))
