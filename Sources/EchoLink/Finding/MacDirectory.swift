@@ -153,9 +153,16 @@ public struct MacDirectory: Equatable, Sendable {
   /// then by the local network, where it is. Two that share a name but answered with different keys are two Macs; two
   /// addresses that answered with one key are one Mac, listed by the first.
   public var found: [FoundMac] {
+    var hosts: [String: String] = [:]
+    return found(hosts: &hosts)
+  }
+
+  // ``found``, with the hosts parsed so far, which a listing goes on with.
+  func found(hosts: inout [String: String]) -> [FoundMac] {
     var shadowed: Set<String> = []
     let network = onNetwork.filter { mac in
-      for known in onTailnet where Self.host(known.address) == Self.host(mac.address) {
+      for known in onTailnet
+      where Self.host(known.address, parsed: &hosts) == Self.host(mac.address, parsed: &hosts) {
         if let one = key(at: known.address), let other = key(at: mac.address), one != other {
           continue
         }
@@ -178,9 +185,9 @@ public struct MacDirectory: Equatable, Sendable {
     }
   }
 
-  /// The addresses to ask whether they are sharing, each once, besides those already asked: the paired Macs first,
-  /// found on this network by name or anywhere at one of their own routes, and always where each was opened and at its
-  /// route, then the other Macs found and not offline, at most `othersLeft` of them, so a large tailnet or a busy
+  /// The address to ask next whether it is sharing, besides those already asked: the paired Macs first, found on this
+  /// network by name or anywhere at one of their own routes, and always where each was opened and at its route, then
+  /// the other Macs found and not offline, while `othersLeft` of them may still be asked, so a large tailnet or a busy
   /// network never holds a paired Mac back or sends this Mac's certificate to everything on it. A name on a tailnet's
   /// list alone never makes a Mac a paired one, so a list can't spend asks that aren't counted. Of the others, those
   /// known to be online come first, the tailnet's then the local network's, and those only kept from a list last, so a
@@ -193,26 +200,6 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - tailnetHeard: Whether the tailnet's list may be asked; when not, its Macs are left out as if none were found.
   ///   - networkHeard: Whether this network's browse may be asked; when not, its Macs, as a network left may have
   ///     given them, are left out as if none were found.
-  /// - Returns: Each address once, in the order to ask them.
-  public func toAsk(
-    besides asked: Set<String> = [],
-    othersLeft: Int = othersAsked,
-    tailnetHeard: Bool = true,
-    networkHeard: Bool = true
-  ) -> [String] {
-    let (mine, others) = candidates(tailnetHeard: tailnetHeard, networkHeard: networkHeard)
-    let fresh = { (address: String) in !asked.contains { TailnetRoute.isSame($0, address) } }
-    let othersFresh = others.filter(fresh)
-    return mine.filter(fresh) + othersFresh.prefix(max(othersLeft, 0))
-  }
-
-  /// The address to ask next: the first of those ``toAsk(besides:othersLeft:tailnetHeard:networkHeard:)`` gives.
-  ///
-  /// - Parameters:
-  ///   - asked: Addresses already asked.
-  ///   - othersLeft: How many more Macs that aren't paired may be asked.
-  ///   - tailnetHeard: Whether the tailnet's list may be asked.
-  ///   - networkHeard: Whether this network's browse may be asked.
   /// - Returns: The address, or nil when nothing is left to ask.
   public func nextAddress(
     besides asked: Set<String> = [],
@@ -270,6 +257,7 @@ public struct MacDirectory: Equatable, Sendable {
       PairedAsksBuilt.counting?.add()
     #endif
     var asking: [String] = []
+    var hosts: [String: String] = [:]
     func add(_ address: String) {
       guard !address.isEmpty, !Self.has(asking, address) else {
         return
@@ -280,7 +268,7 @@ public struct MacDirectory: Equatable, Sendable {
     for found in present {
       let isMine = paired.contains { mac in
         let atRoute = mac.routes.contains { $0.matches(found.address) }
-        let nearby = Self.sameByName(mac, found) && network.contains { $0.address == found.address }
+        let nearby = Self.sameByName(mac, found, hosts: &hosts) && network.contains { $0.address == found.address }
         return atRoute || nearby
       }
       if isMine {
@@ -350,18 +338,35 @@ public struct MacDirectory: Equatable, Sendable {
   ///   - found: A Mac found.
   /// - Returns: Whether they are one Mac.
   public func same(_ paired: PairedMac, _ found: FoundMac) -> Bool {
+    var hosts: [String: String] = [:]
+    return same(paired, found, hosts: &hosts)
+  }
+
+  // ``same(_:_:)``, with the hosts parsed so far.
+  func same(_ paired: PairedMac, _ found: FoundMac, hosts: inout [String: String]) -> Bool {
     if let answered = key(at: found.address) {
       return answered == paired.key
     }
-    return Self.sameByName(paired, found)
+    return Self.sameByName(paired, found, hosts: &hosts)
   }
 
   // By the host's first label, so a Mac paired at "work.local" is the one found as "work.tail1234.ts.net".
-  private static func sameByName(_ paired: PairedMac, _ found: FoundMac) -> Bool {
+  private static func sameByName(_ paired: PairedMac, _ found: FoundMac, hosts: inout [String: String]) -> Bool {
     guard let address = paired.address else {
       return false
     }
-    return address == found.name || host(address) == host(found.address)
+    return address == found.name || host(address, parsed: &hosts) == host(found.address, parsed: &hosts)
+  }
+
+  // ``host(_:)``, parsed once for each address: a listing compares each with many others, and a parse takes 0.5 to
+  // 1.5 µs on an M5 Pro.
+  private static func host(_ address: String, parsed: inout [String: String]) -> String {
+    if let host = parsed[address] {
+      return host
+    }
+    let host = host(address)
+    parsed[address] = host
+    return host
   }
 
   // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work". An address, as

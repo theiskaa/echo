@@ -22,7 +22,7 @@
     func switchOpensAtKeptMiddle() throws {
       try stage { stage, pane in
         let kept = CGPoint(x: 0.75, y: 0.55)
-        pane.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: kept) : nil }
+        pane.events.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: kept) : nil }
         pane.show(display: twin)
         stage.update()
         stage.layoutIfNeeded()
@@ -35,7 +35,7 @@
     @Test("a switch stops a zoom settling on the display before, and opens at the one switched to's kept zoom")
     func switchStopsTheSettle() throws {
       try stage { stage, pane in
-        pane.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: CGPoint(x: 0.75, y: 0.7)) : nil }
+        pane.events.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: CGPoint(x: 0.75, y: 0.7)) : nil }
         _ = stage.zoom(to: .fit)
         #expect(!stage.zooming.isIdle)
         pane.show(display: twin)

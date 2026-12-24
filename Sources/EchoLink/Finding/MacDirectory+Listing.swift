@@ -5,8 +5,10 @@ extension MacDirectory {
   /// row of its own, so it is listed as found. A paired Mac answering at its own address with another key keeps its
   /// row and says so: opening it then explains, where a "Not sharing" would be a dead end.
   public var listed: [ListedMac] {
-    let opened = openedMacs
-    return opened + others(besides: opened)
+    var hosts: [String: String] = [:]
+    let found = found(hosts: &hosts)
+    let opened = opened(in: found, hosts: &hosts)
+    return opened + others(besides: opened, in: found)
   }
 
   /// The Macs found that are neither opened as paired nor allowed to open this one, as the key each answered with says;
@@ -32,12 +34,11 @@ extension MacDirectory {
   // Each paired Mac at the address it answers at. One whose address another paired Mac now answers at, or that would
   // share a row with one listed before it, isn't there: its row says so, under an identity of its own, and can't be
   // opened, so no click on one Mac's row dials another.
-  private var openedMacs: [ListedMac] {
+  private func opened(in found: [FoundMac], hosts: inout [String: String]) -> [ListedMac] {
     #if DEBUG
       MacListings.counting?.add()
     #endif
     let pairedKeys = Set(paired.map(\.key))
-    let found = found
     var listed: Set<String> = []
     return paired.compactMap { mac in
       mac.address.map { address in
@@ -46,7 +47,7 @@ extension MacDirectory {
         let candidates = found.map(\.address) + [address]
         let verified = candidates.first { key(at: $0) == mac.key }
         let atVerified = found.first { $0.address == verified }
-        let seen = atVerified ?? found.first { same(mac, $0) } ?? found.first { $0.address == address }
+        let seen = atVerified ?? found.first { same(mac, $0, hosts: &hosts) } ?? found.first { $0.address == address }
         // Else where it was found, when that is known to be online.
         let near = verified ?? (seen?.online == true ? seen?.address : nil) ?? address
         let shown = reached(mac, near: near)
@@ -92,9 +93,11 @@ extension MacDirectory {
     return route
   }
 
-  private func others(besides opened: [ListedMac]) -> [ListedMac] {
+  private func others(besides opened: [ListedMac], in found: [FoundMac]) -> [ListedMac] {
     let listed = Set(opened.map(\.id))
     let pinned = paired.filter { $0.address != nil }
+    // Heard first: a Mac that shares has told its key, which alone says whether it is paired, so an address is parsed
+    // only for one a visit found nobody at.
     return found.filter { mac in
       let heard = isSharing(mac.address) == true || silent.contains(mac.address)
       return heard && !listed.contains(mac.address) && !pinned.contains { same($0, mac) }

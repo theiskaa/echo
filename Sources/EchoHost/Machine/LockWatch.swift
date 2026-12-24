@@ -82,10 +82,10 @@ public final class LockWatch: NSObject, Sendable {
     changed(read().inFront ? .unlocked : .away)
   }
 
-  /// Whether this Mac's screen is locked: now, then on every change, for as long as it is read.
-  static var changes: AsyncStream<Bool> {
-    let (changes, report) = AsyncStream<Bool>.makeStream()
-    let watch = LockWatch { report.yield($0.isLocked) }
+  /// How this Mac's screen stands: now, then on every change, for as long as it is read.
+  static var changes: AsyncStream<ScreenLock> {
+    let (changes, report) = AsyncStream<ScreenLock>.makeStream()
+    let watch = LockWatch { report.yield($0) }
     report.onTermination = { _ in watch.stop() }
     return changes
   }

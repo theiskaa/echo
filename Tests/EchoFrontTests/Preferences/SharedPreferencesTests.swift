@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoTestClock
 import EchoTestSupport
 import EchoWire
 import Foundation
@@ -84,6 +85,25 @@ struct SharedPreferencesTests {
     #expect(SharedPreferences(store, defaults: Self.firsts).zooms.isEmpty)
   }
 
+  @Test("a display's zoom is kept by the Mac on show and the display's number there, and nowhere with no Mac on show")
+  func keptZoomOfVisit() async throws {
+    let suite = try TestDefaults()
+    let front = try await RecordedFront.home(dial: RecordedFront.unanswered)
+    let visit = Visit(front: front.front, clock: ManualClock())
+    let preferences = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
+    let kept = KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75))
+    preferences.keep(kept, for: 2, in: visit)
+    #expect(preferences.zooms.isEmpty)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    preferences.keep(kept, for: 2, in: visit)
+    #expect(preferences.zooms == ["Studio.local": ["2": kept]])
+    #expect(preferences.keptZoom(2, in: visit) == kept)
+    #expect(preferences.keptZoom(1, in: visit) == nil)
+    preferences.keep(nil, for: 2, in: visit)
+    #expect(preferences.keptZoom(2, in: visit) == nil)
+    visit.disconnect()
+  }
+
   @Test("zooms an iPad kept before the Mac kept them too read back as they were written")
   func keptZoomsFromBefore() throws {
     let suite = try TestDefaults()
@@ -120,6 +140,42 @@ struct SharedPreferencesTests {
     let kept = SharedPreferences.keptMacs(in: store)
     #expect(kept.looks == looks)
     #expect(kept.lastOpened == ["key c3R1ZGlv": opened])
+  }
+
+  @Test("a name kept by another copy of Echo outlasts this copy's next change")
+  func namesFromAnotherCopy() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    let copy = SharedPreferences(store, defaults: Self.firsts)
+    let another = SharedPreferences(store, defaults: Self.firsts)
+    another.macLooks.keep(MacLook(name: "Desk"), for: "desk")
+    copy.readListsAgain()
+    copy.macLooks.keep(MacLook(name: "Shelf"), for: "shelf")
+    let kept = SharedPreferences.keptMacs(in: store).looks
+    #expect(kept.look("desk").name == "Desk")
+    #expect(kept.look("shelf").name == "Shelf")
+  }
+
+  @Test("each list read again is as another copy of Echo kept it, or stays as it is here when none can be read")
+  func listsReadAgain() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    let copy = SharedPreferences(store, defaults: Self.firsts)
+    let another = SharedPreferences(store, defaults: Self.firsts)
+    another.opened("desk", at: Date(timeIntervalSinceReferenceDate: 786_000_000))
+    another.zooms["desk"] = ["1": KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5))]
+    another.macLooks.keep(MacLook(name: "Desk"), for: "desk")
+    func isTaken() -> Bool {
+      copy.lastOpened == another.lastOpened && copy.wireVersions == another.wireVersions
+        && copy.zooms == another.zooms && copy.macLooks == another.macLooks
+    }
+    #expect(!isTaken())
+    copy.readListsAgain()
+    #expect(isTaken())
+    suite.defaults.removePersistentDomain(forName: suite.name)
+    copy.readListsAgain()
+    #expect(isTaken())
+    #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
   }
 
   @Test("a Mac opened is kept with the wire version it spoke, and read back at the next launch")

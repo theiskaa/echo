@@ -184,7 +184,7 @@ struct StageInputOwnershipTests {
   @Test("a row key that went into the line and lost its touch to a resign comes up on the Mac when it is pressed there")
   func lineRowKeyForgotten() {
     let (input, sent) = StageInput.controlling()
-    input.lineKept = { true }
+    input.events.lineKept = { true }
     input.toggleKeyboard()
     input.type("a")
     input.row(.press(.delete), at: .zero)

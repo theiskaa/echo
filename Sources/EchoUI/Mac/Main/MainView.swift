@@ -28,6 +28,7 @@ public struct MainView<Picture: View>: View {
       window
         .disabled(state.introduction != nil)
         .accessibilityHidden(state.introduction != nil)
+        .environment(\.isUnderIntroduction, state.introduction != nil)
       introduction
     }
     // Outside what is disabled, or its buttons would be too.

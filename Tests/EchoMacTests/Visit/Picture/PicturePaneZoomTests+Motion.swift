@@ -54,7 +54,7 @@ extension PicturePaneZoomTests {
       let expected = share(under: point, in: pane)
       let clip = pane.scroller.contentView.bounds
       let location = pane.picture.convert(CGPoint(x: clip.minX + point.x, y: clip.maxY - point.y), to: nil)
-      let press = try mouse(.leftMouseDown, at: location, in: window)
+      let press = try NSEvent.mouse(.leftMouseDown, at: location, in: window)
       let from = sent.all.count
       pane.picture.mouseDown(with: press)
       let clicks = sent.all
@@ -76,6 +76,7 @@ extension PicturePaneZoomTests {
     pane.movePinch(0.1, time: 0.01)
     let wait = try #require(pane.hintTimer)
     await clock.until(asleep: ZoomHint.hold)
+    try Task.checkCancellation()
     clock.advance(by: ZoomHint.hold / 2)
     pane.movePinch(0.1, time: 0.02)
     try #require(pane.hintTimer == wait)
@@ -84,6 +85,7 @@ extension PicturePaneZoomTests {
     #expect(pane.hint.shows)
     let rest = try #require(pane.hintTimer)
     await clock.until(asleep: ZoomHint.hold / 2)
+    try Task.checkCancellation()
     clock.advance(by: ZoomHint.hold / 2)
     await rest.value
     #expect(!pane.hint.shows)

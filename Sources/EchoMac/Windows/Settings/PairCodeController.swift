@@ -34,9 +34,9 @@ final class PairCodeController {
   private var following: Following?
   // The wait for the sheet to be out of the picture, and, after it, each code with its half minute.
   private var leavingOut: Task<Void, Never>?
-  private var showing: Task<Void, Never>?
+  private(set) var showing: Task<Void, Never>?
   private var counting: Task<Void, Never>?
-  private var going: Task<Void, Never>?
+  private let going: Hold
   private var stopWaitingForEnd: (() -> Void)?
   // Called as the sheet comes up.
   private var opening: () -> Void = {}
@@ -65,6 +65,7 @@ final class PairCodeController {
     self.sheet = sheet
     self.press = press
     self.pause = pause
+    going = Hold(pause: pause)
     self.counted = counted
     self.changed = changed
   }
@@ -191,12 +192,8 @@ final class PairCodeController {
     stopWaitingForEnd = sheet.whenEnded { [weak self] in
       self?.gone()
     }
-    // Unstructured: the wait for a sheet whose end macOS never told; cancelled once it is told, or the sheet opens
-    // again.
-    going = Task { [weak self, pause] in
-      guard (try? await pause(Self.goneWithin)) != nil, !Task.isCancelled else {
-        return
-      }
+    // The wait for a sheet whose end macOS never told; stopped once it is told, or the sheet opens again.
+    going.start(for: Self.goneWithin) { [weak self] in
       self?.gone()
     }
   }
@@ -323,6 +320,10 @@ final class PairCodeController {
     // Unstructured: one code and its half minute, cancelled as the sheet closes, hides its code or asks again.
     showing = Task { [weak self, sharing, pause] in
       let invite = await sharing.newInvite()
+      guard !Task.isCancelled else {
+        return
+      }
+      let code: QRModules? = if let invite { await QRModules.make(invite.text) } else { nil }
       guard let self, !Task.isCancelled, self.session?.isShown == true else {
         return
       }
@@ -331,7 +332,7 @@ final class PairCodeController {
         self.fail(.inPicture)
         return
       }
-      guard let invite, let code = QRModules.make(invite.text) else {
+      guard let invite, let code else {
         self.fail(.nowhere)
         return
       }
@@ -402,8 +403,7 @@ final class PairCodeController {
 
   // The sheet has gone from the screen: its window is back in the picture, and nothing of it is kept.
   private func gone() {
-    going?.cancel()
-    going = nil
+    going.stop()
     stopWaitingForEnd?()
     stopWaitingForEnd = nil
     if let window = session?.window {

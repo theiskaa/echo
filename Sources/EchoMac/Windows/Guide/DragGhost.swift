@@ -33,6 +33,8 @@ final class DragGhost {
     panel.ignoresMouseEvents = true
     panel.isReleasedWhenClosed = false
     panel.hidesOnDeactivate = false
+    // As the guide's card, which it goes with: hidden alone, it would be ordered in again at each look.
+    panel.canHide = false
     panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
     panel.setAccessibilityElement(false)

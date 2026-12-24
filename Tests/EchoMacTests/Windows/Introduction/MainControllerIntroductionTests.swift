@@ -612,7 +612,7 @@ struct MainControllerIntroductionTests {
       let main = MainController.bare(preferences, thisMac: .success(try await home()))
       let actions = MainMenuActions(
         main: main,
-        settings: .bare(.bare(Preferences(PreferenceStore.inMemory()))),
+        settings: Later { .bare(.bare(Preferences(PreferenceStore.inMemory()))) },
         mainIsKey: { true },
         sheetIsKey: { false },
         checkUpdates: {},

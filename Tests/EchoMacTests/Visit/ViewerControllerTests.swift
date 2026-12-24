@@ -2,6 +2,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoHost
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoViewer
 import EchoWire
@@ -107,6 +108,7 @@ final class ViewerControllerTests {
       pane: .bare(preferences),
       dial: dial,
       signals: .coolMac,
+      clock: ManualClock(),
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
   }

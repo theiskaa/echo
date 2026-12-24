@@ -5,7 +5,7 @@ public enum AwakeRule: Equatable, Sendable {
   case activities
   /// By the screen's own idle timer: no activity is held, and the session says the screen should stay lit while the
   /// picture can be seen and a frame came within `quietAfter`. A picture that stays still that long lets the screen
-  /// sleep, as it would for a person who stopped touching it.
+  /// sleep, as it would for a person who stopped touching it; with no time at all, no frame keeps it lit.
   case screen(quietAfter: Duration)
 
   /// Whether the session notes when each frame comes and judges the screen by it: only under the screen's rule.

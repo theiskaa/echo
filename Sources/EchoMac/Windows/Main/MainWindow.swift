@@ -18,6 +18,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   /// The picture a visit shows on the card.
   let pane: PicturePane
   private let hosting: NSHostingView<MainRoot>
+  // One for the window's life, so its header is handed the very same at every draw (`CardHeader.send`).
+  private let send: (MainWindowEvent) -> Void
   // Where the splash is: held from the window's making, and none once it is over.
   private var splash: SplashRun
   private let updates: UpdateController
@@ -27,11 +29,15 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   // Kept in every layout: taken off for full screen, it would leave a plain title bar after leaving.
   private let bar = NSToolbar()
   // In full screen with a picture taking the screen, the header and the toggle ride in the title bar.
-  private lazy var fullScreenBar = FullScreenBarAccessory(window: self, state: controller.state) { [weak self] in
-    self?.controller.measureFullScreenBar($0)
-  }
+  private lazy var fullScreenBar = FullScreenBarAccessory(
+    window: self,
+    state: controller.state,
+    send: send,
+    heightChanged: { [weak self] in self?.controller.measureFullScreenBar($0) }
+  )
   private var following: Following?
-  private var isPresented = false
+  /// Whether the window is open, minimised included.
+  private(set) var isPresented = false
   // A title bar that stays in full screen shows as the layout rect falling short of the content.
   private var layoutRectObservation: NSKeyValueObservation?
   /// The window's own frames: the one from before a visit, and the one it is moving to.
@@ -72,9 +78,11 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     self.pane = pane
     let stage = PictureStage(pane: pane)
     self.stage = stage
+    let send: (MainWindowEvent) -> Void = { [weak controller] in controller?.send($0) }
+    self.send = send
     let run = splash ? SplashRun.held : .none
     self.splash = run
-    hosting = NSHostingView(rootView: MainRoot(state: controller.state, stage: stage, splash: run))
+    hosting = NSHostingView(rootView: MainRoot(state: controller.state, stage: stage, splash: run, send: send))
     super.init(
       contentRect: NSRect(origin: .zero, size: MainLayout.openingSize(screen: NSScreen.main?.visibleFrame.size)),
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -97,6 +105,10 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     isExcludedFromWindowsMenu = true
     // The window keeps the size it is given; the content fills it.
     hosting.sizingOptions = []
+    // The views keep clear of the title band themselves. AppKit gives a safe area under the toolbar too, and SwiftUI
+    // stretches a ground, or a page that scrolls, up into one it touches: a message's ground lay unseen over the band's
+    // buttons and took their clicks.
+    hosting.safeAreaRegions = []
     // The update card stands over the content, beside the hosting view rather than in it, which owns its own subviews:
     // a plain view holds both.
     let root = NSView(frame: hosting.frame)
@@ -267,6 +279,14 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     controller.keyChanged(isKey: false)
   }
 
+  func windowWillMiniaturize(_ notification: Notification) {
+    pane.isDrawnByMacOS = true
+  }
+
+  func windowDidDeminiaturize(_ notification: Notification) {
+    pane.isDrawnByMacOS = false
+  }
+
   // Closing during a visit ends it without asking, its let go first. The window is taken off the screen before the
   // visit ends, so it is back in the picture this Mac shares only once nothing of the other Mac's screen is in it.
   func windowWillClose(_ notification: Notification) {
@@ -286,6 +306,11 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     updateFollowing = nil
     controller.closed()
     slider.finish()
+    // What was drawn last stays until the next opening, and what moves in it would move on unseen: the rings of a Mac
+    // being opened took 13% of a core, and the mark of a look, which goes on for the menu bar's panel, 22%.
+    var rest = controller.state
+    rest.sidebar.isLooking = false
+    draw(rest)
     DockPresence.settle(windowOpen: false)
   }
 
@@ -294,7 +319,6 @@ final class MainWindow: NSWindow, NSWindowDelegate {
   ///
   /// - Parameter state: What the window draws.
   func draw(_ state: MainState) {
-    let send: (MainWindowEvent) -> Void = { [weak controller] in controller?.send($0) }
     hosting.rootView = MainRoot(state: state, stage: stage, splash: splash, send: send) { [weak self] in
       self?.splashEnded()
     }
@@ -305,7 +329,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     if appearance?.name != look?.name {
       appearance = look
     }
-    fullScreenBar.show(state, landed: controller.session.fullScreen.hasLanded) { send(.main($0)) }
+    fullScreenBar.show(state, landed: controller.session.fullScreen.hasLanded)
   }
 
   /// Where the window buttons end, measured (``NSWindow/buttonsEnd``): the toggle stands a gap after them.

@@ -22,13 +22,13 @@
 
     // A link over lanes and datagrams in memory, made with known parts, dialled at "work.local", whose side streams
     // arrive back on it, and the other ends of its lanes and datagrams, with what it was told of being let in and
-    // quieted.
-    private func made(keptBy kept: KeptParts, calls: Recorder<String>) -> (link: Link, ends: Ends, ending: Ending) {
+    // ended.
+    private func made(calls: Recorder<String>) -> (link: Link, ends: Ends, ending: Ending) {
       let (control, otherControl, _) = LaneStream<ControlMessage>.memoryPair()
       let (input, otherInput, _) = LaneStream<InputMessage>.memoryPair()
       let (video, otherVideo, _) = LaneStream<Frame>.memoryPair()
       let datagrams = Datagrams.memoryPair()
-      let arrivals = SideArrivals(keptBy: kept) { _ in }
+      let arrivals = SideArrivals()
       let ending = Ending()
       var link = Link(
         local: viewerKey,
@@ -38,7 +38,7 @@
         video: video,
         datagrams: datagrams.first,
         ending: ending,
-        opening: { _ throws(LinkError) in
+        opening: { () throws(LinkError) in
           let (opened, arrived, _) = SideStream<FileMessage>.memoryPair()
           guard arrivals.offer(arrived) else {
             await arrived.end()
@@ -47,9 +47,8 @@
           return opened
         },
         arrivals: arrivals,
-        kept: kept,
         cleared: { calls.record("cleared") },
-        quiet: { calls.record("quiet") },
+        ends: { calls.record("ended") },
         health: { Self.health },
         tally: LinkTally(),
         interface: .wired
@@ -87,48 +86,44 @@
       await arrived.end()
     }
 
-    // Whether `decorated` is let in, let go and ended as the link it came from is.
-    private func expectSameEnd(_ decorated: Link, kept: KeptParts, calls: Recorder<String>, ending: Ending) {
+    // Whether `decorated` is let in and ended as the link it came from is.
+    private func expectSameEnd(_ decorated: Link, calls: Recorder<String>, ending: Ending) {
       decorated.cleared()
-      #expect(decorated.letGo(endedHere: false))
-      #expect(kept.count == 1)
-      #expect(calls.all == ["cleared", "quiet"])
+      decorated.discard()
+      #expect(calls.all == ["cleared", "ended"])
       ending.finish()
       #expect(decorated.hasEnded)
     }
 
     @Test("a link reporting another interface keeps every part of the link it came from, but where it was dialled")
     func reporting() async throws {
-      let kept = KeptParts(most: .max, forGood: true)
       let calls = Recorder<String>()
-      let (link, ends, ending) = made(keptBy: kept, calls: calls)
+      let (link, ends, ending) = made(calls: calls)
       let reported = link.reporting(.cellular)
       #expect(reported.interface == .cellular)
       try await expectSameParts(reported, as: link, ends: ends)
-      expectSameEnd(reported, kept: kept, calls: calls, ending: ending)
+      expectSameEnd(reported, calls: calls, ending: ending)
     }
 
     @Test("a held link keeps every part of the link it came from, but where it was dialled")
     func held() async throws {
-      let kept = KeptParts(most: .max, forGood: true)
       let calls = Recorder<String>()
-      let (link, ends, ending) = made(keptBy: kept, calls: calls)
+      let (link, ends, ending) = made(calls: calls)
       let held = link.held(by: LinkFault())
       #expect(held.interface == .wired)
       try await expectSameParts(held, as: link, ends: ends)
-      expectSameEnd(held, kept: kept, calls: calls, ending: ending)
+      expectSameEnd(held, calls: calls, ending: ending)
     }
 
     @Test("a held link reporting another interface keeps every part of the link it came from, but where it was dialled")
     func heldReporting() async throws {
-      let kept = KeptParts(most: .max, forGood: true)
       let calls = Recorder<String>()
-      let (link, ends, ending) = made(keptBy: kept, calls: calls)
+      let (link, ends, ending) = made(calls: calls)
       let both = link.held(by: LinkFault())
         .reporting(.wifi)
       #expect(both.interface == .wifi)
       try await expectSameParts(both, as: link, ends: ends)
-      expectSameEnd(both, kept: kept, calls: calls, ending: ending)
+      expectSameEnd(both, calls: calls, ending: ending)
     }
   }
 #endif

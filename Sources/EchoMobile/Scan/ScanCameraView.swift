@@ -22,6 +22,9 @@
       let scanner = DataScannerViewController(
         recognizedDataTypes: [.barcode(symbologies: [.qr])],
         recognizesMultipleItems: false,
+        // On unless said otherwise: the scanner then also follows what it found from frame to frame, for as long as the
+        // camera runs. A code is read once, so nothing needs following.
+        isHighFrameRateTrackingEnabled: false,
         isPinchToZoomEnabled: true,
         isGuidanceEnabled: true,
         isHighlightingEnabled: true

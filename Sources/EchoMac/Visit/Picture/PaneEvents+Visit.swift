@@ -4,9 +4,16 @@ extension PaneEvents {
   /// The pane's events as the visit on the main window's card takes them. Without a visit to tell, as before this
   /// Mac's identity is read, nothing is told and no drop is taken.
   ///
-  /// - Parameter visit: The visit, asked for as each event comes: it is made after the pane it shows on.
+  /// - Parameters:
+  ///   - visit: The visit, asked for as each event comes: it is made after the pane it shows on.
+  ///   - choices: Where the zoom of each Mac's displays is kept.
+  ///   - openPalette: Opens the command palette.
   /// - Returns: The events.
-  static func telling(_ visit: @escaping () -> Visit?) -> PaneEvents {
+  static func telling(
+    _ visit: @escaping () -> Visit?,
+    choices: SharedPreferences,
+    openPalette: @escaping () -> Void
+  ) -> PaneEvents {
     let files: () -> VisitFiles? = {
       let visit = visit()
       return visit?.files
@@ -34,7 +41,13 @@ extension PaneEvents {
       },
       watchingInput: { tell { $0.watchingInput() } },
       zoomed: { standing in tell { $0.zoomed(standing) } },
-      noPicture: { tell { $0.pictureNeverDrew() } }
+      keptZoom: { choices.keptZoom($0, in: visit()) },
+      keepZoom: { choices.keep($1, for: $0, in: visit()) },
+      noPicture: { tell { $0.pictureNeverDrew() } },
+      focusWanted: { wanted in tell { $0.wantFocus(wanted) } },
+      placesInput: { visit()?.placesInput ?? false },
+      startedAsked: { visit()?.startedAsked ?? false },
+      openPalette: openPalette
     )
   }
 }

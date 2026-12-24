@@ -49,7 +49,7 @@ final class StageInput {
       if !typing {
         keyboardWent()
       } else if buffer.unsent.isEmpty, buffer.marked == nil {
-        line = lineKept()
+        line = events.lineKept()
       }
       showTyped()
       for follower in followers.values {
@@ -82,15 +82,8 @@ final class StageInput {
   @ObservationIgnored var pointerPlace: PointerPlace?
   /// Where the zoom to type aims while the Mac names no caret: about the last click, once typing starts soon after it.
   @ObservationIgnored var clickAim = ClickAim()
-  /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
-  @ObservationIgnored var lineKept: () -> Bool = { false }
-  /// Told as the stage comes in front in an active scene or leaves it, watching or controlling: whether the person can
-  /// read what is over the picture now.
-  @ObservationIgnored var frontChanged: (Bool) -> Void = { _ in }
   // Whether the stage was last told in front.
   @ObservationIgnored private var wasInFront = false
-  /// Told as a ⌘V pasted nothing, since a new copy here couldn't go: why.
-  @ObservationIgnored var pasteMissed: (PasteMiss) -> Void = { _ in }
   // The hardware keys that went down into the line, or into what else they write here (``writesHere(tab:)``), rather
   // than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
@@ -264,9 +257,12 @@ final class StageInput {
   @ObservationIgnored var braked = false
   // Whether the Pencil's squeeze under way may click, settled as it began; nil with none, or one told only as it ends.
   @ObservationIgnored var squeezeGoes: Bool?
-  /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
-  /// after the remaps.
-  @ObservationIgnored private(set) var macModifiers: Modifiers = []
+  /// The modifiers the Mac holds down from here, as the visit's input alone keeps them: those of the last key sent,
+  /// which the shared Mac gives what follows, after the remaps; none once the input brought what was held up there, by
+  /// itself too.
+  var macModifiers: Modifiers {
+    visit?.modifiers ?? []
+  }
   /// What the trackpad's strokes and coasts did, for a debug build's log.
   @ObservationIgnored var padMeasure = PadMeasure()
   /// One finger's stroke on Trackpad mode's pad, and what it does as it landed.
@@ -642,7 +638,7 @@ final class StageInput {
     let inFront = keyHolders.inFront && isActive
     if inFront != wasInFront {
       wasInFront = inFront
-      frontChanged(inFront)
+      events.frontChanged(inFront)
     }
     let holds = controlling && inFront
     guard holds != holding else {
@@ -658,13 +654,13 @@ final class StageInput {
   /// that ⌘V alone, text just ahead of it and files or a picture as a paste the Mac makes itself once they are there,
   /// as a Mac's; in Line it is written into the line instead. With nothing new copied the ⌘V goes as a Mac's does. A
   /// new copy that can't go sends nothing, not even the ⌘V, which would paste the Mac's older copy in its place, and
-  /// ``pasteMissed`` says why.
+  /// ``StageEvents/pasteMissed`` says why.
   func paste() {
     // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
     // password field, where nothing waits. A copy that can't be written says why, as in Live.
     if lineEdits {
       if case .missed(let miss) = pasteIntoLine() {
-        pasteMissed(miss)
+        events.pasteMissed(miss)
       }
       return
     }
@@ -677,7 +673,7 @@ final class StageInput {
       read = copy
     case .failure(let miss):
       keys.refusePaste()
-      pasteMissed(miss)
+      events.pasteMissed(miss)
       return
     case nil:
       read = nil
@@ -1069,7 +1065,7 @@ final class StageInput {
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
-  /// what may move the Mac's focus or leave its field is kept in mind for a pause, and so are the modifiers it holds.
+  /// and what may move the Mac's focus or leave its field is kept in mind for a pause.
   func noted(_ message: InputMessage) {
     let cut = hold.passwordCut
     if message.mayMoveFocus(holding: macModifiers) {
@@ -1099,14 +1095,6 @@ final class StageInput {
       for follower in followers.values {
         follower.sent(message, macModifiers)
       }
-    }
-    switch message {
-    case .key(let key):
-      macModifiers = key.modifiers
-    case .letGo:
-      macModifiers = []
-    default:
-      break
     }
   }
 }

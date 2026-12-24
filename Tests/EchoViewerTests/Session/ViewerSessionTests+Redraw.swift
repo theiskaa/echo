@@ -78,6 +78,9 @@ extension ViewerSessionTests {
       // key also takes the place of the one the first round left.
       #expect(decode.dropped == [120, 241][round])
     }
+    // Left out, replaced or waiting, each counts once in the data that arrived.
+    let sizes = [key, following].map { FrameRecord($0, received: 0).bytes }
+    #expect(session.bytesArrived.load(ordering: .relaxed) == 4 * sizes[0] + 400 * sizes[1])
     close()
     receiving.cancel()
     _ = try? await receiving.value

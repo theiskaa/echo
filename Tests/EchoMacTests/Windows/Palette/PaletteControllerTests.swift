@@ -50,7 +50,7 @@ struct PaletteControllerTests {
       preferences: main.preferences,
       actions: MainMenuActions(
         main: main,
-        settings: .bare(.bare(main.preferences)),
+        settings: Later { .bare(.bare(main.preferences)) },
         mainIsKey: { true },
         sheetIsKey: { false },
         checkUpdates: {},

@@ -17,7 +17,8 @@ public struct KeyRowState: Equatable, Sendable {
   public var swapped: Bool
   /// The list of every key and command while it is open from All Keys; nil while it is closed.
   public var allKeys: AllKeysState?
-  /// The tip over it, about pasting or about the middle's keys; nil while none shows.
+  /// The tip about the keys, about pasting or about the middle's keys; nil while none shows. The pad says it where it
+  /// holds the visit's notes, else it stands over the row (``rowTip``).
   public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
   public var isEnabled: Bool
@@ -64,6 +65,11 @@ public struct KeyRowState: Equatable, Sendable {
         latches[cap.key] = latch
       }
     }
+  }
+
+  /// The tip as it stands over the row: none while ``panel`` is open, as that opens in its place.
+  package var rowTip: KeyRowTip? {
+    panel == nil ? tip : nil
   }
 
   /// Whether More wears its dot: while the shortcut keys stand in the middle, a modifier of the person's keys out of

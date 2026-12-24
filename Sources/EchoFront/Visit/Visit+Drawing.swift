@@ -30,9 +30,7 @@ extension Visit {
     defer { announceCard() }
     countDown()
     connection = state.connection
-    if state.screenAwake != screenAwake {
-      screenAwake = state.screenAwake
-    }
+    lightScreen()
     let drawn = current
     front.surface.draw(drawn)
     let next = state.shown(drawn, icon: state.macs(front.facts()).icon)
@@ -46,6 +44,16 @@ extension Visit {
       switching { shown = next }
     } else {
       shown = next
+    }
+  }
+
+  // The screen stays lit for a picture in sight: under the list of Macs or Settings it sleeps by its own idle timer,
+  // as a Mac that never stops changing would otherwise keep it lit for good, behind a page that shows a small still of
+  // it at most.
+  func lightScreen() {
+    let lit = state.screenAwake && !covered
+    if lit != screenAwake {
+      screenAwake = lit
     }
   }
 
@@ -70,14 +78,16 @@ extension Visit {
     }
     // Unstructured: says a wait has lasted, at each mark once; cancelled when the wait changes or the visit ends.
     waitLasts = Task { [weak self, clock] in
+      // A mark that came just as the wait was cancelled is never said of the wait that took its place.
       if let chip = wait.reconnectingAfter {
-        guard (try? await clock.sleep(for: chip)) != nil, let self else {
+        guard (try? await clock.sleep(for: chip)) != nil, !Task.isCancelled, let self else {
           return
         }
         self.state.reconnectingLasted()
         self.redraw()
       }
-      guard (try? await clock.sleep(for: wait.patience - (wait.reconnectingAfter ?? .zero))) != nil, let self else {
+      let rest = wait.patience - (wait.reconnectingAfter ?? .zero)
+      guard (try? await clock.sleep(for: rest)) != nil, !Task.isCancelled, let self else {
         return
       }
       self.state.waitLasted()
@@ -97,12 +107,7 @@ extension Visit {
   // Shows a note for a few seconds.
   func showNote(_ note: String) {
     state.show(note: note)
-    notePasses?.cancel()
-    // Unstructured: the note shows for a few seconds; cancelled with the visit.
-    notePasses = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Self.passingNote)) != nil else {
-        return
-      }
+    notePasses.start(for: Self.passingNote) { [weak self] in
       self?.state.notePassed()
       self?.redraw()
     }

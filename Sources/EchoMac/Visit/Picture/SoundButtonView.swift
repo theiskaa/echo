@@ -5,12 +5,13 @@ import SwiftUI
 /// The speaker at the picture's top right, on the pane over the picture: it takes clicks only over itself, so a press
 /// on it never reaches the other Mac, and the rest of the picture gets them as before. With no speaker it is hidden.
 final class SoundButtonView: NSView {
+  private static let muted = SoundButtonState(look: .muted, label: "", value: "")
   private let hosted: NSHostingView<SoundButton>
   private var shown: SoundButtonState?
 
   /// Creates the speaker, hidden.
   override init(frame: NSRect) {
-    hosted = NSHostingView(rootView: SoundButton(state: SoundButtonState(look: .muted, label: "", value: "")) { _ in })
+    hosted = NSHostingView(rootView: SoundButton(state: Self.muted) { _ in })
     super.init(frame: frame)
     isHidden = true
     hosted.sizingOptions = []
@@ -27,7 +28,7 @@ final class SoundButtonView: NSView {
     hosted.frame = bounds
   }
 
-  /// Shows the speaker, or hides it with none.
+  /// Shows the speaker, or hides it with none, as in a pause: it keeps what it drew, so it is back as it was.
   ///
   /// - Parameters:
   ///   - state: The speaker, or nil for none.
@@ -41,6 +42,13 @@ final class SoundButtonView: NSView {
     if let state {
       hosted.rootView = SoundButton(state: state, press: press)
     }
+  }
+
+  /// Hides the speaker as its visit ends, muted as every visit starts: one still waiting for sound would pulse on
+  /// unseen, which took 3% of a core.
+  func startOver() {
+    show(nil) { _ in }
+    hosted.rootView = SoundButton(state: Self.muted) { _ in }
   }
 
   /// Stands the speaker at the top right of `area`, at once.

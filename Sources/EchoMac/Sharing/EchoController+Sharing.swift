@@ -3,16 +3,6 @@ import EchoLink
 import EchoWire
 
 extension EchoController {
-  /// Whether Echo's own windows must drop posted input.
-  ///
-  /// - Parameters:
-  ///   - sharing: Whether this Mac is shared.
-  ///   - stopsUnderway: Services switched off whose sessions may still post until they end.
-  /// - Returns: Whether posted input is dropped.
-  static func guarding(sharing: Bool, stopsUnderway: Int) -> Bool {
-    sharing || stopsUnderway > 0
-  }
-
   /// Whether sharing the person chose waits for the introduction: it says itself on this network, which brings up
   /// macOS's Local Network question as a look does, so the first time it starts with the first look of the page that
   /// says why, or as the introduction ends.

@@ -23,13 +23,10 @@ extension Visit {
     session.send(.unlock(sent))
     state.unlockTry = .sending
     redraw()
-    unlockWait?.cancel()
-    // Unstructured: the wait for the Mac to unlock, cancelled with the visit or by the next try; a try the lock's end
-    // already closed is left as it is.
-    unlockWait = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Self.unlockWaits)) != nil, !Task.isCancelled, let self,
-        state.unlockTry == .sending
-      else {
+    // The wait for the Mac to unlock, stopped with the visit or by the next try; a try the lock's end already closed is
+    // left as it is.
+    unlockWait.start(for: Self.unlockWaits) { [weak self] in
+      guard let self, state.unlockTry == .sending else {
         return
       }
       state.unlockTry = state.watched?.locked == true ? .stillLocked : .ready

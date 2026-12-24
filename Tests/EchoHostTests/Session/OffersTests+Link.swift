@@ -67,7 +67,7 @@ extension OffersTests {
     // A tick of the probes' clock at a time, until this Mac's own probe comes before the answer to the viewer's.
     var probes = 0
     for id in UInt32(1)...50 where probes == 0 {
-      await eventually { clock.sleeping > 0 }
+      await clock.until(asleep: ProbeBeat.interval)
       clock.advance(by: ProbeBeat.interval)
       try await viewer.control.send(.clockProbe(ClockProbe(id: id, sent: 42)))
       while true {

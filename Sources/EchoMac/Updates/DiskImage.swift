@@ -33,9 +33,12 @@ nonisolated struct DiskImage: Sendable {
     }
     let attached = Self(mount: mount, folder: folder, lock: lock)
     do throws(UpdateFailure) {
+      // Without macOS's own check of a downloaded image's disk. It runs in Echo's name, and at times needs access to
+      // removable volumes: a question in the middle of an update, and a failed update where nobody answers it, 4 of 21
+      // measured. The image is the one the feed signed, byte for byte, so the check can find nothing new.
       try await ChildProcess.run(
         "/usr/bin/hdiutil",
-        ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount.path, image.path],
+        ["attach", "-readonly", "-nobrowse", "-noautoopen", "-noautofsck", "-mountpoint", mount.path, image.path],
         failing: .invalid
       )
     } catch {

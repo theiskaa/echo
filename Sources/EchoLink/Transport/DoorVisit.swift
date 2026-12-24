@@ -2,12 +2,14 @@ import Synchronization
 
 /// One connection at the shared Mac's door, from when the listener takes it until it ends.
 ///
-/// Network hands a connection over before its handshake, and the other Mac's key can be read only once a stream has
-/// arrived, so the door decides as the first stream comes, of any lane or none: a paired key goes through, never
-/// waiting or charged, and any other key goes to the ``Doorway``. Until then the connection proved nothing, not even
-/// its address, so one whose handshake never finishes charges no address. One whose handshake finished and on which no
-/// stream at all arrived charges its address, as it may not be paired: a paired Mac's dial that lost its race, or a
-/// probe that hung up, once it opened a stream, showed its key and is never charged, and one that opened none can be.
+/// Network hands a connection over before its handshake, when the other Mac's key can't be read yet; it can once a
+/// stream has arrived, so the door decides as the first stream comes, of any lane or none: a paired key goes through,
+/// never waiting or charged, and any other key goes to the ``Doorway``. Until then the connection proved nothing, not
+/// even its address, so one whose handshake never finishes charges no address. One whose handshake finished and on
+/// which no stream at all arrived charges its address, as it may not be paired: so does every look, whoever looks, and
+/// a paired Mac's dial that lost its race before it opened one, or was gone before its key was read. That costs a
+/// paired Mac nothing, as its key never waits for a place; a device not yet paired at its address has one fewer for up
+/// to thirty-two seconds.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as Network says the handshake finished from a handler
 /// that can't wait, and a link says it was let in from where nothing waits.

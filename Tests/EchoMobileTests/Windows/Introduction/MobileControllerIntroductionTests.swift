@@ -332,8 +332,8 @@ struct MobileControllerIntroductionTests {
     #expect(looked.all.isEmpty)
   }
 
-  // Studio was found on the last page and let this device in once the codes matched; its picture hasn't come.
-  private func pairing() async throws -> (MobileController, Link, @Sendable () -> Void) {
+  // Studio was found on the last page and opened there; it hasn't let this device in.
+  private func opening() async throws -> (MobileController, Link, @Sendable () -> Void) {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     let controller = try await controller(
       kept: "find",
@@ -344,6 +344,12 @@ struct MobileControllerIntroductionTests {
     controller.send(.main(.lookAgain))
     await untilObserved { !controller.search.directory.listed.isEmpty }
     controller.send(.main(.open(id: "Studio.local")))
+    return (controller, host, close)
+  }
+
+  // Studio, opened on the last page, let this device in once the codes matched; its picture hasn't come.
+  private func pairing() async throws -> (MobileController, Link, @Sendable () -> Void) {
+    let (controller, host, close) = try await opening()
     try await host.pairByHand()
     await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
@@ -386,9 +392,13 @@ struct MobileControllerIntroductionTests {
 
   @Test("Not Now after a pairing that went away with nobody looking leaves the home in front, with no Mac chosen")
   func notNowShowsTheHome() async throws {
-    let controller = try await controller(kept: "find")
-    await onPage(controller)
-    controller.preferences.choice = MobileChoice(chosen: .mac(choiceID: "Studio.local"), front: .page)
+    let (controller, _, close) = try await opening()
+    defer { close() }
+    controller.enter(.background)
+    clock.advance(by: SceneRule.lasting + .seconds(1))
+    controller.enter(.active)
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .page)
     controller.send(.main(.introduction(.next)))
     #expect(controller.state.introduction == nil)
     #expect(controller.state.front == .list)

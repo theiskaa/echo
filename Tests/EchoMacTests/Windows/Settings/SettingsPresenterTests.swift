@@ -311,7 +311,7 @@ struct SettingsPresenterTests {
     #expect(both.openAtLoginProblem?.text == SettingsWords.needsApplications)
   }
 
-  @Test("Open at login that failed says Echo needs to be in Applications, with Show in Finder")
+  @Test("Open at login that failed says to move Echo to Applications, with Show in Finder")
   func openAtLoginFailed() {
     #expect(sharing().openAtLoginProblem == nil)
     let failed = sharing(openAtLoginFailed: true)

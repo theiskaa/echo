@@ -2,32 +2,38 @@ import EchoModel
 import EchoWire
 
 /// The keys of the Mac's commands, on the panel shown while ⌘ is held and in the menu named for the Mac: each one's
-/// letter and the modifiers it goes with, as a Mac's menus give them, and how they are written. A letter is typed as
+/// key and the modifiers it goes with, as a Mac's menus give them, and how they are written. A letter is typed as
 /// the Mac's layout types it, so the command is the same on any layout. Pure.
 package enum MacCommandKeys {
-  /// A command's letter and its modifiers.
+  /// A key, a character typed as the Mac's layout types it or a key by its code, and the modifiers it goes with.
+  package typealias Chord = (key: KeyRowKey, modifiers: Modifiers)
+
+  /// Spotlight's keys.
+  package static let spotlight: Chord = (.space, .command)
+
+  /// A command's keys.
   ///
   /// - Parameter command: The command.
-  /// - Returns: The letter; nil for Tab, which Switch App goes with. And the modifiers it goes with.
-  package static func chord(_ command: MacCommand) -> (letter: Character?, modifiers: Modifiers) {
+  /// - Returns: Its key and its modifiers.
+  package static func chord(_ command: MacCommand) -> Chord {
     switch command {
-    case .undo: ("z", .command)
-    case .redo: ("z", [.command, .shift])
-    case .cut: ("x", .command)
-    case .copy: ("c", .command)
-    case .paste: ("v", .command)
-    case .selectAll: ("a", .command)
-    case .find: ("f", .command)
-    case .save: ("s", .command)
-    case .newTab: ("t", .command)
-    case .closeWindow: ("w", .command)
-    case .minimize: ("m", .command)
-    case .hideApp: ("h", .command)
-    case .commandB: ("b", .command)
-    case .quitApp: ("q", .command)
-    case .switchApp: (nil, .command)
-    case .screenshot: ("4", [.command, .shift])
-    case .screenshotToolbar: ("5", [.command, .shift])
+    case .undo: (.character("z"), .command)
+    case .redo: (.character("z"), [.command, .shift])
+    case .cut: (.character("x"), .command)
+    case .copy: (.character("c"), .command)
+    case .paste: (.character("v"), .command)
+    case .selectAll: (.character("a"), .command)
+    case .find: (.character("f"), .command)
+    case .save: (.character("s"), .command)
+    case .newTab: (.character("t"), .command)
+    case .closeWindow: (.character("w"), .command)
+    case .minimize: (.character("m"), .command)
+    case .hideApp: (.character("h"), .command)
+    case .commandB: (.character("b"), .command)
+    case .quitApp: (.character("q"), .command)
+    case .switchApp: (.tab, .command)
+    case .screenshot: (.character("4"), [.command, .shift])
+    case .screenshotToolbar: (.character("5"), [.command, .shift])
     }
   }
 
@@ -50,9 +56,6 @@ package enum MacCommandKeys {
   /// - Returns: Its keys.
   package static func written(_ command: MacCommand) -> String {
     let chord = chord(command)
-    return KeyCharacters.symbols(chord.modifiers) + (chord.letter.map { $0.uppercased() } ?? tab)
+    return KeyCharacters.symbols(chord.modifiers) + RowShortcutRules.face(chord.key)
   }
-
-  // Tab as a menu writes it.
-  private static let tab = "⇥"
 }

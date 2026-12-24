@@ -155,7 +155,7 @@ extension MainMenuTests {
   ) -> MainMenuActions {
     var actions = MainMenuActions(
       main: main,
-      settings: .bare(.bare(main.preferences)),
+      settings: Later { .bare(.bare(main.preferences)) },
       mainIsKey: mainIsKey,
       sheetIsKey: sheetIsKey,
       checkUpdates: {},

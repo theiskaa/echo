@@ -1,9 +1,11 @@
 import EchoLink
 
-/// What the frames of one session went through on this Mac, a second at a time, for the log: how long each waited from
-/// its capture to its encode, the encode, the wait in the queue to the link and the handing over, its age as the link
-/// took it, how many still waited behind it, its quantizer, and what the schedule believed of the link meanwhile. Each
-/// stage is a ``Spread``, so a script adds the lines of a run up and reads its median and p95 from every frame.
+/// What the frames of one session went through on this Mac, a second at a time, for the log: how long after the screen
+/// showed its picture the capture queue took it (`came`), Echo's own work there on the picture before counted in it,
+/// and how long after the screen showed it its encode began (`held`), the encode, the wait in the queue to the link and
+/// the handing over, its age as the link took it, how many still waited behind it, its quantizer, and what the schedule
+/// believed of the link meanwhile. Each stage is a ``Spread``, so a script adds the lines of a run up and reads its
+/// median and p95 from every frame.
 ///
 /// A debug build also logs each frame that was slow to leave (``slow(_:handing:handed:waiting:)``), by its generation
 /// and number, so the viewer's line for a gap that frame ended can be split into what waited here and what was on the
@@ -28,6 +30,7 @@ struct HostMeasure {
   private var repairs = 0
   private var bytes = 0
   private var largest = 0
+  private var came = Spread(.time)
   private var held = Spread(.time)
   private var encode = Spread(.time)
   private var wait = Spread(.time)
@@ -67,6 +70,7 @@ struct HostMeasure {
     repairs += frame.isSharpening ? 1 : 0
     bytes += frame.bytes
     largest = max(largest, frame.bytes)
+    came.add(Self.span(frame.capturedAt, notes.came))
     held.add(Self.span(frame.capturedAt, notes.encodeStarted))
     encode.add(Self.span(notes.encodeStarted, frame.encodedAt))
     wait.add(Self.span(frame.encodedAt, handing))
@@ -108,7 +112,8 @@ struct HostMeasure {
     }
     slowTold += 1
     let stages =
-      "held=\(Self.milliseconds(Self.span(frame.capturedAt, notes.encodeStarted))) "
+      "came=\(Self.milliseconds(Self.span(frame.capturedAt, notes.came))) "
+      + "held=\(Self.milliseconds(Self.span(frame.capturedAt, notes.encodeStarted))) "
       + "encode=\(Self.milliseconds(encode)) wait=\(Self.milliseconds(wait)) "
       + "handing=\(Self.milliseconds(handover)) age=\(Self.milliseconds(age))"
     return
@@ -155,8 +160,8 @@ struct HostMeasure {
       + "largest=\(largest / Self.kilobyte) dropped=\(dropped - droppedBefore) "
       + "captures=\(last.captures - base.captures) clumps=\(clumps.take())"
     let stages =
-      "held=\(held.line) encode=\(encode.line) wait=\(wait.line) handing=\(handover.line) age=\(age.line) "
-      + "behind=\(behind.line) qp=\(quantizers.line)"
+      "came=\(came.line) held=\(held.line) encode=\(encode.line) wait=\(wait.line) handing=\(handover.line) "
+      + "age=\(age.line) behind=\(behind.line) qp=\(quantizers.line)"
     let line = "run=\(run) side=mac span=\(span) size=\(last.width)x\(last.height) \(counts) \(stages) \(link)"
     clear()
     return line
@@ -171,6 +176,7 @@ struct HostMeasure {
     repairs = 0
     bytes = 0
     largest = 0
+    came.clear()
     held.clear()
     encode.clear()
     wait.clear()

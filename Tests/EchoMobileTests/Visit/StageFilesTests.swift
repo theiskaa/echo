@@ -170,6 +170,7 @@ struct StageFilesTests {
         copies: copies
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
   }

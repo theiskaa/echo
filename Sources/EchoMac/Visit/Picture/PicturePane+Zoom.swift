@@ -314,7 +314,7 @@ extension PicturePane {
   ///
   /// - Parameter display: The display.
   func takeKeptZoom(of display: DisplayInfo) {
-    let kept = keptZoom(display.id)
+    let kept = events.keptZoom(display.id)
     zooms.zoom = .fit
     zooms.laidOut = nil
     picture.isScrolling = false
@@ -369,7 +369,7 @@ extension PicturePane {
       return
     }
     let kept = zooms.laidOut.map { KeptZoom(zoom: $0, middle: shownPart?.middle ?? PaneZooming.centre) }
-    keepZoom(display.id, kept)
+    events.keepZoom(display.id, kept)
   }
 
   /// The stills stand where they show in the picture as laid out now.

@@ -27,7 +27,7 @@ struct PaneInputTests {
       window: { nil },
       onToggle: {},
       controlChanged: {},
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     let key = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
@@ -50,7 +50,7 @@ struct PaneInputTests {
       window: { nil },
       onToggle: {},
       controlChanged: {},
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -299,13 +299,13 @@ struct PaneInputTests {
   func menuCommandGoesAlone() throws {
     let (routing, recorder, _) = try controlling()
     let sent = recorder.all.count
-    routing.send(letter: "h", code: KeyCode.tab, modifiers: .command)
-    let hide = ChordMessages.messages(letter: "h", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("h"), .command))
+    let hide = ChordMessages.messages((.character("h"), .command))
     #expect(Array(recorder.all.dropFirst(sent)) == hide)
     let shift = try #require(Key(code: KeyCode.leftShift, down: true, modifiers: .shift))
     routing.caught(shift, isPaste: false)
     let held = recorder.all.count
-    routing.send(letter: "q", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("q"), .command))
     #expect(recorder.all.count == held)
     routing.end()
   }
@@ -328,7 +328,7 @@ struct PaneInputTests {
     routing.caught(try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock)), isPaste: false)
     #expect(!routing.holdsKeys)
     let sent = recorder.all.count
-    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("z"), .command))
     let undo = Array(recorder.all.dropFirst(sent))
     #expect(undo.first == .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command))))
     #expect(undo.contains(.text(try #require(TypedText("z")))))
@@ -343,7 +343,7 @@ struct PaneInputTests {
     let (routing, recorder, _) = try controlling()
     let on = try #require(Key(code: KeyCode.capsLock, down: true, modifiers: .capsLock))
     routing.caught(on, isPaste: false)
-    routing.send(letter: "z", code: KeyCode.tab, modifiers: .command)
+    routing.send((.character("z"), .command))
     var mac = InputState()
     for message in recorder.all {
       mac.note(message)
@@ -533,7 +533,7 @@ struct PaneInputTests {
       let window = KeyWindow()
       let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
       let flags = NSEvent.ModifierFlags(rawValue: held.rawValue | (held.isEmpty ? 0 : 0x08))
-      let pane = testInput(picture, preferences, in: window, clock: ManualClock(), heldFlags: { flags })
+      let pane = testInput(picture, preferences, in: window, clock: ManualClock(), heldFlags: { _ in flags })
       pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
       pane.route(PreviewStates.controlling, covered: false)
       try #require(pane.controlling)
@@ -551,7 +551,7 @@ struct PaneInputTests {
     let window = KeyWindow()
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
     let flags = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue | 0x08 | 0x02)
-    let pane = testInput(picture, preferences, in: window, clock: ManualClock(), heldFlags: { flags })
+    let pane = testInput(picture, preferences, in: window, clock: ManualClock(), heldFlags: { _ in flags })
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     #expect(picture.performKeyEquivalent(with: try NSEvent.stroke(KeyCode.escape, "\u{1B}", flags: .command)))
     pane.route(PreviewStates.controlling, covered: false)
@@ -610,7 +610,7 @@ struct PaneInputTests {
       preferences,
       in: window,
       clock: ManualClock(),
-      heldFlags: { NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x08) }
+      heldFlags: { _ in NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x08) }
     )
     let recorder = Recorder<InputMessage>()
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
@@ -628,7 +628,7 @@ struct PaneInputTests {
     _ preferences: Preferences,
     in window: KeyWindow,
     clock: any Clock<Duration> = ManualClock(),
-    heldFlags: @escaping () -> NSEvent.ModifierFlags = { [] }
+    heldFlags: @escaping (CGEventSourceStateID) -> NSEvent.ModifierFlags = { _ in [] }
   ) -> PaneInput {
     PaneInput(
       picture: picture,
@@ -638,7 +638,8 @@ struct PaneInputTests {
       controlChanged: {},
       clock: clock,
       catchesKeys: { false },
-      heldFlags: heldFlags
+      heldFlags: heldFlags,
+      holdsButton: { false }
     )
   }
 
@@ -720,5 +721,73 @@ struct PaneInputTests {
     #expect(!routing.controlling)
     #expect(copies.isEmpty)
     routing.end()
+  }
+
+  @Test(
+    "while a viewer controls this Mac, its window becoming key sends nothing to the Mac it shows until this Mac's own person is there"
+  )
+  func thirdMacWaitsForPerson() throws {
+    let window = KeyWindow()
+    window.key = false
+    let (routing, recorder) = try beingViewed(in: window)
+    window.key = true
+    routing.route()
+    #expect(!routing.controlling)
+    #expect(recorder.all.isEmpty)
+    // The person presses at the window: it is in control before the press reaches the picture, with what they copied
+    // here last and none of the ⌘ the viewer holds here.
+    routing.person.came(try .byPerson(.mouse(.leftMouseDown, at: .zero, in: window)))
+    #expect(routing.controlling)
+    #expect(recorder.all == [.clipboard(try #require(ClipboardText("copied here")))])
+    routing.end()
+  }
+
+  @Test("a viewer controlling this Mac that brings the window's Space back finds nothing going to the third Mac")
+  func viewerBringsSpaceBack() async throws {
+    let window = KeyWindow()
+    let (routing, _) = try beingViewed(in: window)
+    routing.person.came(try .byPerson(.mouse(.leftMouseDown, at: .zero, in: window)))
+    try #require(routing.controlling)
+    window.onSpace = false
+    routing.route()
+    await Task {}.value
+    window.onSpace = true
+    routing.route()
+    #expect(!routing.controlling)
+    routing.end()
+  }
+
+  @Test("a viewer coming while the person types to the third Mac has the key held there let go, until their next one")
+  func viewerComesWhileTyping() throws {
+    let window = KeyWindow()
+    let (routing, recorder) = try beingViewed(in: window, from: false)
+    routing.person.came(try .byPerson(.mouse(.leftMouseDown, at: .zero, in: window)))
+    let letter = try #require(Key(code: KeyCode.c, down: true, modifiers: []))
+    routing.caught(letter, isPaste: false)
+    try #require(recorder.all.last == .key(letter))
+    routing.person.viewed(by: HostState.usingKey)
+    #expect(!routing.controlling)
+    #expect(recorder.all.last == .letGo(LetGo()))
+    routing.person.came(try .byPerson(.stroke(KeyCode.c, "c", window: window.windowNumber)))
+    #expect(routing.controlling)
+    routing.end()
+  }
+
+  // A visit in Control as a viewer controls this Mac, or before one does: the viewer copied something here, or the
+  // person did, and ⌘ is held here, by the viewer once there is one.
+  private func beingViewed(in window: KeyWindow, from start: Bool = true) throws -> (
+    PaneInput, Recorder<InputMessage>
+  ) {
+    let preferences = Preferences(PreferenceStore.inMemory())
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let command = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x08)
+    let routing = testInput(picture, preferences, in: window) { $0 == .hidSystemState ? [] : command }
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .alwaysAllow })) { recorder.record($0) })
+    routing.person.viewed(by: start ? HostState.usingKey : nil)
+    pasteboard.clearContents()
+    pasteboard.setString("copied here", forType: .string)
+    routing.route(PreviewStates.controlling, covered: false)
+    return (routing, recorder)
   }
 }

@@ -35,7 +35,7 @@ struct PictureViewPaletteTests {
       window: { nil },
       onToggle: {},
       controlChanged: {},
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     var opened = 0
     picture.onPalette = { opened += 1 }

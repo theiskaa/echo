@@ -90,10 +90,10 @@ struct ShieldedReceiveTests {
     #expect(full.filled.hasEnded)
   }
 
-  @Test("a caller cancelled before it asks starts no receive")
-  func cancelledFirst() async {
+  @Test("a caller cancelled before it asks starts no receive, shielded or plain", arguments: [true, false])
+  func cancelledFirst(shielded: Bool) async {
     let stream = FakeStream()
-    let shield = Self.shield()
+    let shield = shielded ? Self.shield() : .plain
     let caller = Task {
       withUnsafeCurrentTask { $0?.cancel() }
       return try await shield.receive(on: stream) { try await $0.receive() }

@@ -1,6 +1,7 @@
+import EchoTestClock
 import Testing
 
-@testable import EchoMac
+@testable import EchoFront
 
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
@@ -9,13 +10,13 @@ struct HoldTests {
 
   @Test("what a hold waits for happens once its time has passed, and the hold is over")
   func acts() async {
-    let pauses = HeldPauses()
+    let clock = ManualClock()
     let (acted, act) = AsyncStream<Int>.makeStream()
-    let hold = Hold { try await pauses.pause($0) }
+    let hold = Hold { try await clock.sleep(for: $0) }
     hold.start(for: Self.moment) { act.yield(1) }
     #expect(hold.isHolding)
-    await pauses.asked(for: Self.moment)
-    pauses.end(Self.moment)
+    await clock.until(asleep: Self.moment)
+    clock.advance(by: Self.moment)
     for await which in acted {
       #expect(which == 1)
       break

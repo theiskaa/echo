@@ -44,8 +44,8 @@ struct ViewerMeasureTests {
     measure.arrived(Self.record(capturedAt: 120 * ms, encodedAt: 130 * ms, bytes: 1_000, at: 50 * ms))
     measure.decoding(received: 50 * ms, began: 52 * ms, waiting: 1, drawn: false)
     measure.decoded(began: 52 * ms, ended: 60 * ms)
-    #expect(measure.line(at: 500 * ms) == nil)
-    let line = measure.line(at: 1_020 * ms)
+    #expect(measure.line(at: 500 * ms, closest: nil) == nil)
+    let line = measure.line(at: 1_020 * ms, closest: nil)
     let run = "\(String(100 * ms, radix: 16))-\(String(110 * ms, radix: 16))"
     #expect(line?.hasPrefix("run=\(run) side=viewer span=1000") == true)
     #expect(line?.contains("frames=2 keys=1 repairs=0 kb=4 largest=3 skipped=1 dropped=0 unaligned=1") == true)
@@ -67,11 +67,11 @@ struct ViewerMeasureTests {
     measure.decoding(received: 50 * ms, began: 52 * ms, waiting: 1, drawn: false, dropped: 2)
     measure.decoded(began: 52 * ms, ended: 60 * ms)
     measure.inputSent(age: 3 * ms)
-    let line = measure.line(at: 1_020 * ms)
+    let line = measure.line(at: 1_020 * ms, closest: 8_333_333)
     #expect(
       line == "run=5f5e100-68e7780 side=viewer span=1000 frames=2 keys=1 repairs=0 kb=4 largest=3 skipped=1 dropped=2 "
         + "unaligned=1 clumps=1/0/0/0 transit=1/20/18:1 age=1/30/20:1 queued=1/2/5:1 behind=1/1/1:1 decode=1/8/13:1 "
-        + "present=0 glass=0 rtt=1/12/15:1 input=1/3/7:1"
+        + "present=0 glass=0 rtt=1/12/15:1 input=1/3/7:1 closest=8.3"
     )
   }
 
@@ -87,7 +87,7 @@ struct ViewerMeasureTests {
     #expect(
       line == "run=5f5e100-68e7780 side=viewer span=20 frames=1 keys=1 repairs=0 kb=3 largest=3 skipped=0 dropped=0 "
         + "unaligned=1 clumps=0/0/0/0 transit=0 age=0 queued=0 behind=0 decode=0 present=1/4/9:1 glass=1/24/19:1 rtt=0 "
-        + "input=0"
+        + "input=0 closest=-"
     )
   }
 
@@ -128,7 +128,7 @@ struct ViewerMeasureTests {
     let last = measure.last(at: 9)
     #expect(
       last == "run=7-8 side=viewer span=0 frames=1 keys=0 repairs=0 kb=0 largest=0 skipped=0 dropped=0 unaligned=1 "
-        + "clumps=0/0/0/0 transit=0 age=0 queued=0 behind=0 decode=0 present=0 glass=0 rtt=0 input=0"
+        + "clumps=0/0/0/0 transit=0 age=0 queued=0 behind=0 decode=0 present=0 glass=0 rtt=0 input=0 closest=-"
     )
     #expect(measure.last(at: 9) == nil)
   }
@@ -139,12 +139,28 @@ struct ViewerMeasureTests {
     let ms = Self.millisecond
     measure.begin()
     measure.arrived(Self.record(capturedAt: 1, encodedAt: 2, at: 0))
-    #expect(measure.line(at: 1_000 * ms) != nil)
+    #expect(measure.line(at: 1_000 * ms, closest: nil) != nil)
     measure.decoded(began: 1_001 * ms, ended: 1_005 * ms)
     measure.arrived(Self.record(capturedAt: 3, encodedAt: 4, at: 1_010 * ms))
-    let next = measure.line(at: 2_000 * ms)
+    let next = measure.line(at: 2_000 * ms, closest: nil)
     #expect(next?.contains("span=1000 frames=1") == true)
     #expect(next?.contains("decode=1/4/") == true)
-    #expect(measure.line(at: 3_000 * ms) == nil)
+    #expect(measure.line(at: 3_000 * ms, closest: nil) == nil)
+  }
+
+  @Test("a line says how close two pictures lately landed, the session's last line too, and none before it is known")
+  func closest() {
+    let measure = ViewerMeasure()
+    let ms = Self.millisecond
+    measure.begin()
+    measure.arrived(Self.record(capturedAt: 1, encodedAt: 2, at: 0))
+    let untold = measure.line(at: 1_000 * ms, closest: nil)
+    #expect(untold?.hasSuffix(" closest=-") == true)
+    measure.arrived(Self.record(capturedAt: 3, encodedAt: 4, at: 1_010 * ms))
+    let told = measure.line(at: 2_000 * ms, closest: 16_666_667)
+    #expect(told?.hasSuffix(" closest=16.7") == true)
+    measure.arrived(Self.record(capturedAt: 5, encodedAt: 6, at: 2_010 * ms))
+    let last = measure.last(at: 2_020 * ms)
+    #expect(last?.hasSuffix(" closest=16.7") == true)
   }
 }

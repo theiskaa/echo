@@ -114,7 +114,7 @@ struct KeyRail: View {
     }
   }
 
-  // The panel of the Mac's commands while it is open, else the row's tip while there is one: beside the card, toward
+  // The panel of the Mac's commands or the row's tip, whichever shows (``KeyRowState/rowTip``): beside the card, toward
   // the picture, the panel's foot on the card's, which is `foot` down the rails' room, and the tip's over the files
   // card's place.
   private func beside(foot: CGFloat) -> some View {
@@ -129,7 +129,8 @@ struct KeyRail: View {
         )
         .fixedSize()
         .transition(panelMotion)
-      } else if let tip = state.tip {
+      }
+      if let tip = state.rowTip {
         VStack(spacing: .zero) {
           NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
             .layoutPriority(1)

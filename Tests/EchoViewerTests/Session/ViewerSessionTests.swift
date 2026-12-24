@@ -196,32 +196,21 @@ struct ViewerSessionTests {
     close()
   }
 
-  @Test("a session the other Mac ended keeps its link, with its pings stopped, rather than letting it go")
-  func keepsALinkEndedThere() async throws {
-    let quieted = Mutex(0)
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: viewerKey,
-      host: hostKey,
-      quiet: { quieted.withLock { $0 += 1 } }
-    )
-    let session = try makeSession(dial: { _, _, _, _, _ in viewer }, report: { _ in })
-    async let leave: Void = {
-      _ = try? await host.control.receive()
-      close()
-    }()
-    _ = await session.connect(to: "work", called: "work", expecting: nil) { _ in true }
-    await leave
-    #expect(quieted.withLock { $0 } == 1)
+  @Test("a session the other Mac ended ends its link too, rather than leaving it to time out")
+  func endsALinkEndedThere() async throws {
+    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = try await pairedStore(at: "work")
+    let session = try makeSession(store: store, dial: { _, _, _, _, _ in viewer }, report: { _ in })
+    async let connect = session.connect(to: "work", called: "work", expecting: hostKey) { _ in true }
+    try await host.welcome(as: "work")
+    try await host.control.send(.notice(.ended))
+    _ = await connect
+    #expect(host.hasEnded)
   }
 
-  @Test("cancelled once in, the session ends as closed here and lets its link go rather than keeping it")
+  @Test("cancelled once in, the session ends as closed here, and ends its link")
   func cancelledOnceIn() async throws {
-    let quieted = Mutex(0)
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: viewerKey,
-      host: hostKey,
-      quiet: { quieted.withLock { $0 += 1 } }
-    )
+    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let store = try await pairedStore(at: "work")
     let isIn = Told<Bool>()
     let session = try makeSession(
@@ -241,8 +230,7 @@ struct ViewerSessionTests {
       Issue.record("not ended as closed")
       return
     }
-    #expect(quieted.withLock { $0 } == 0)
-    close()
+    #expect(host.hasEnded)
   }
 
   @Test("a session keeps what counts its link's data, from the Mac letting it in to after the link has gone")

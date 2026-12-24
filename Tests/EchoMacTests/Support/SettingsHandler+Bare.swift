@@ -39,16 +39,19 @@ extension SettingsHandler {
       echo: echo,
       preferences: preferences,
       permissions: permissions,
-      loginItem: LoginItemState(LoginItem(isOn: { false }, set: { _ in false }, waits: { false }, openApproval: {})),
+      loginItem: LoginItemState(LoginItem(status: { (false, false) }, set: { _ in false }, openApproval: {})),
       configuration: configuration,
-      guide: GuideController(
-        echo: echo,
-        permissions: permissions,
-        preferences: preferences,
-        configuration: configuration,
-        reopen: {},
-        bringBack: { _ in }
-      ),
+      guide: Later {
+        GuideController(
+          echo: echo,
+          permissions: permissions,
+          preferences: preferences,
+          configuration: configuration,
+          reopen: {},
+          bringBack: { _ in },
+          openList: { _ in }
+        )
+      },
       shortcut: ShortcutRecorder(preferences: preferences) { [] }
     )
   }

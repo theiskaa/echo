@@ -135,7 +135,8 @@ extension EchoController {
   /// - Parameter id: Its row.
   /// - Returns: Whether it is.
   func leaves(row id: String) -> Bool {
-    visits(row: id) && viewer?.visit.shown?.ended == false
+    // The visit first: finding the row's Mac lists them all, and Settings asks for each paired Mac as it draws.
+    viewer?.visit.shown?.ended == false && visits(row: id)
   }
 
   /// Keeps the name and icon chosen for another Mac, but for one forgotten while they were being changed, whose name

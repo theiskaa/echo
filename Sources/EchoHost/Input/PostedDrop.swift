@@ -174,7 +174,7 @@ final class PostedDrop {
     }
   }
 
-  private static func panel() -> NSPanel {
+  static func panel() -> NSPanel {
     let panel = NSPanel(
       contentRect: NSRect(x: 0, y: 0, width: side, height: side),
       styleMask: [.nonactivatingPanel, .borderless],
@@ -184,6 +184,8 @@ final class PostedDrop {
     panel.level = .popUpMenu
     panel.isFloatingPanel = true
     panel.hidesOnDeactivate = false
+    // Ordered in while Echo is hidden, a panel that hides brings Echo's windows back, maybe over the place dropped on.
+    panel.canHide = false
     panel.becomesKeyOnlyIfNeeded = true
     panel.isReleasedWhenClosed = false
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]

@@ -18,9 +18,9 @@ final class PictureLanding: Sendable {
       .asyncAfter(deadline: .now() + wait, execute: work)
   }
 
-  // Whether the landing was told, and whether the GPU failed the picture.
-  private let state = Mutex((told: false, failed: false))
-  private let landed: @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
+  // Who is told, until they were, and whether the GPU failed the picture. They hold the picture, which so goes as it
+  // lands and not at the wait's end: at 60 a second that kept five more, 23 MB each at 3456 × 2234.
+  private let state: Mutex<(landed: (@Sendable (_ time: UInt64, _ drawn: Bool) -> Void)?, failed: Bool)>
   private let later: Later
 
   /// A landing that tells `landed` once, with the host time it counts from and whether the picture was drawn: not
@@ -34,20 +34,18 @@ final class PictureLanding: Sendable {
     _ landed: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
   ) {
     self.later = later
-    self.landed = landed
+    state = Mutex((landed, false))
   }
 
   /// The picture landed at `time`, in host nanoseconds, unless it already counted as landed.
   ///
   /// - Parameter time: When.
   func land(at time: UInt64) {
-    let told = state.withLock { state in
-      defer { state.told = true }
-      return state.told ? nil : !state.failed
+    let (landed, failed) = state.withLock { state in
+      defer { state.landed = nil }
+      return state
     }
-    if let drawn = told {
-      landed(time, drawn)
-    }
+    landed?(time, !failed)
   }
 
   /// The GPU finished the picture, or failed it: it lands after the wait, at the time `now` reads then, unless the

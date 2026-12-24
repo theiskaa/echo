@@ -2,6 +2,7 @@ import AppKit
 import EchoFront
 import EchoFrontTestSupport
 import EchoLink
+import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoWire
@@ -387,6 +388,7 @@ struct MainMenuTests {
       pane: .bare(preferences),
       dial: { _, name, _, _, _ async throws(LinkError) in try dials.next(name) },
       signals: .coolMac,
+      clock: ManualClock(),
       asks: ViewerAsks(present: {}, download: {}, changed: {})
     )
   }

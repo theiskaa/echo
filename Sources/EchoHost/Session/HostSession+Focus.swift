@@ -25,17 +25,32 @@ extension HostSession {
     let part: Bool
   }
 
-  // How often the pointer's shape is read while the viewer controls: a new shape is at most this late. A read costs a
-  // median 0.76 ms (p95 2.6 ms), about 1.5% of one core at this beat, on macOS 26.2.
+  /// What has the pointer's shape looked at while the viewer rests: its input, once posted, or the time since the last
+  /// look.
+  enum PointerCue {
+    case input
+    case beat
+  }
+
+  // How often the pointer's shape is read for a while after the viewer's input: a new shape is at most this late. A
+  // read takes a median 0.76 ms (p95 2.6 ms, on macOS 26.2) and costs Echo 0.32 to 0.39 ms of CPU, about 0.7% of one
+  // core at this beat.
   private static let pointerBeat = Duration.milliseconds(50)
+  // How many reads at that beat follow input: two seconds of them, as what a click brings often comes more than half a
+  // second after it. Not measured: a choice.
+  private static let pointerReads = 40
+  // How often it is read while the viewer rests, so how late a shape that changes by itself may be, as a wait cursor
+  // going. Not measured: a choice, a twentieth of the reads.
+  private static let pointerRest = Duration.seconds(1)
   // The least time between two focuses sent, at most ten a second.
   private static let focusGap = Duration.milliseconds(100)
   // How long after the viewer's input the focus is looked at, for the app to have moved it. Not measured: a guess.
   private static let lookAfter = Duration.milliseconds(100)
 
-  /// While this viewer controls and the screen is unlocked, the pointer's shape is read 20 times a second and told
-  /// when it changed, and once as control starts or comes back; otherwise only whether it came back is looked at, once
-  /// a second, and nothing is read.
+  /// While this viewer controls and the screen is unlocked, the pointer's shape is read and told when it changed, and
+  /// once as control starts or comes back. It is read 20 times a second for two seconds as the session starts, and
+  /// until two to four seconds after the viewer's last input; then once a second, a wait the next input ends. While
+  /// control is gone only whether it came back is looked at, once a second, or 50 ms after input, and nothing is read.
   ///
   /// - Parameters:
   ///   - read: Reads the pointer's shape.
@@ -43,28 +58,51 @@ extension HostSession {
   /// - Throws: ``LinkError`` when the link ends.
   func pointer(_ read: @Sendable () async -> PointerShape, _ wires: Wires) async throws(LinkError) {
     let gate = wires.gate
+    var cues = wires.pointerCues.makeAsyncIterator()
     var said: PointerShape?
-    var beat = Self.pointerBeat
-    while (try? await waits.pause(beat)) != nil {
+    var quick = Self.pointerReads
+    while true {
+      if quick > 0 {
+        quick -= 1
+        guard (try? await waits.pause(Self.pointerBeat)) != nil else {
+          return
+        }
+      } else {
+        // Input cancels this wait alone, never a read or a send: a send cancelled reads as the link closed.
+        async let _: Void = rest(wires)
+        guard let cue = await cues.next() else {
+          return
+        }
+        if cue == .input {
+          quick = Self.pointerReads
+          continue
+        }
+      }
       // Asked again once read, as the read may be slow: a shape read across a lock or the session handed over is
       // never told.
       let stops = gate.stops
       guard gate.goes(.keys, since: stops) else {
         said = nil
-        beat = Self.recheck
+        quick = 0
         continue
       }
-      beat = Self.pointerBeat
       let shape = await read()
       guard gate.goes(.keys, since: stops) else {
         said = nil
-        beat = Self.recheck
+        quick = 0
         continue
       }
       if shape != said {
         try await link.control.send(.pointerShape(shape))
         said = shape
       }
+    }
+  }
+
+  // The time between two looks at the pointer's shape while the viewer rests, then the cue for the next.
+  private func rest(_ wires: Wires) async {
+    if (try? await waits.pause(Self.pointerRest)) != nil {
+      wires.cuePointer.yield(.beat)
     }
   }
 

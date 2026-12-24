@@ -45,7 +45,7 @@ struct PictureViewEditKeysTests {
       window: { nil },
       onToggle: {},
       controlChanged: {},
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     let letters = try [NSEvent.stroke(0, "a"), NSEvent.stroke(0, "a", isARepeat: true)]
     let click = try #require(

@@ -18,6 +18,11 @@ enum UpdateLaunch {
   /// before it waits (``HandoffLaunch/launchLimit``), and past the tries sharing makes while a port is let go.
   static let listenLimit = Duration.seconds(10)
 
+  /// The longest a launch waits for the copy it gives way to: what quitting takes at most, and a little more, as a copy
+  /// that opens this one before it quits only begins to once macOS says this one opened. In a model of 184,274 random
+  /// orders of opens, quits and reopens, 120 such copies outlasted the two seconds alone, and none this.
+  static let givingWayLimit = AppDelegate.quitLimit + .milliseconds(500)
+
   /// What comes after recovery.
   enum Outcome: Equatable {
     /// Start this copy, with what recovery couldn't do, if anything, for the card to say.
@@ -34,7 +39,7 @@ enum UpdateLaunch {
   static func register(_ configuration: Configuration) -> Registration {
     guard let asked = configuration.updateLaunchID else { return .ordinary }
     let transaction: UpdateTransaction?
-    if isUnfinished(configuration) {
+    if isUnfinished(at: configuration.app) {
       // A pending install that can't be read may be the one this copy was opened for: it never starts beside the copy
       // that may still be handing over.
       guard let pending = try? UpdateTransaction.load(at: configuration.app) else {
@@ -74,9 +79,71 @@ enum UpdateLaunch {
     }
   }
 
-  /// Whether an update was left unfinished at this copy's location, so startup waits for ``recover(_:)``.
-  static func isUnfinished(_ configuration: Configuration) -> Bool {
-    FileManager.default.fileExists(atPath: UpdateFiles.pending(for: configuration.app).path)
+  /// Starts this copy: at once, or once the update left unfinished is undone, told whether macOS opened Echo at login.
+  /// That is read before anything is waited for, as the event that says so is gone once the launch has been handled.
+  /// Beside a copy that started before it, it first gives way (``GivingWay``), showing nothing meanwhile: one the
+  /// person opened brings that copy forward, as opening Echo again does; one macOS opened at login leaves it as it is.
+  ///
+  /// - Parameters:
+  ///   - isAtLogin: Whether the event being handled now says macOS opened Echo at login.
+  ///   - earlier: The first to have started of the copies that started before this one; nil when none runs now.
+  ///   - another: Whether any other copy runs now, whenever it started.
+  ///   - recover: Undoes the update left unfinished; nil when none was.
+  ///   - pause: Waits out ``givingWayLimit``.
+  ///   - start: Starts this copy, told that and what recovery couldn't do, if anything.
+  ///   - quit: Quits, as another copy stays, or the previous version was put back and opened in this copy's place.
+  static func begin(
+    isAtLogin: () -> Bool,
+    earlier: @escaping @MainActor () -> EarlierCopy?,
+    another: @escaping @MainActor () -> Bool,
+    recover: (() async -> Outcome)?,
+    pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    start: @escaping (_ atLogin: Bool, UpdateFailure?) -> Void,
+    quit: @escaping @MainActor () -> Void
+  ) {
+    let atLogin = isAtLogin()
+    var way = GivingWay()
+    func look() {
+      let copy = earlier()
+      switch way.look(copy?.pid, besideAnother: another) {
+      case .start:
+        guard let recover else {
+          start(atLogin, nil)
+          return
+        }
+        // Unstructured: an update cut short is undone before startup, which waits for it; its signature checks
+        // run as child processes, off the main thread.
+        Task {
+          switch await recover() {
+          case .start(let failure):
+            start(atLogin, failure)
+          case .quit:
+            quit()
+          }
+        }
+      case .wait:
+        Log.updates.notice("Another copy of Echo runs, so this one gives way to it")
+        firstOf(
+          {
+            if !atLogin { await copy?.bringForward() }
+            await copy?.ended()
+          },
+          orAfter: givingWayLimit,
+          pause: pause,
+          then: look
+        )
+      case .quit:
+        Log.updates.notice("Another copy stays, so this one quits")
+        quit()
+      }
+    }
+    look()
+  }
+
+  /// Whether an update of the Echo at `app` is unfinished: one being installed now, or one left so, for which startup
+  /// waits (``recover(_:)``).
+  static func isUnfinished(at app: URL) -> Bool {
+    FileManager.default.fileExists(atPath: UpdateFiles.pending(for: app).path)
   }
 
   /// Finishes or undoes an update left unfinished, checking both copies' signatures before either is swapped.
@@ -139,7 +206,7 @@ enum UpdateLaunch {
   ) async -> Outcome {
     guard await confirm(handoff.handshake, takesOver: takesOver) else { return .quit }
     await OtherCopies.ended(handoff.outgoing)
-    guard isUnfinished(configuration) else { return .start(nil) }
+    guard isUnfinished(at: configuration.app) else { return .start(nil) }
     Log.updates.notice("The copy before ended without handing over, so its install is undone")
     await letGo()
     return await recover(configuration)

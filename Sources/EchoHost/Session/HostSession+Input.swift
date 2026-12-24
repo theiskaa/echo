@@ -14,10 +14,10 @@ extension HostSession {
   /// posted is held all the same (``InputFreshness``). When the viewer lets go, the person is leaving for their own
   /// Mac, so what was copied here goes with them, on its own task so a long copy never holds input back; input of its
   /// own makes an iPhone or iPad hold this Mac, which looks for copies as they are made (``watchCopies(_:)``). A drag
-  /// the pointer carries out is the poster's to hand on, in turn (``drags(_:_:)``). What is posted goes on to the look
-  /// at the focus it may bring, while the focus is followed, and the first key down after every key was up has this
-  /// Mac's key repeat read again. Input is posted under the gate's lock (``InputGate/admit(_:)``), so none lands after
-  /// the let go Accessibility going off makes.
+  /// the pointer carries out is the poster's to hand on, in turn (``drags(_:_:)``). What is posted has the pointer's
+  /// shape read often again (``pointer(_:_:)``) and goes on to the look at the focus it may bring, while the focus is
+  /// followed, and the first key down after every key was up has this Mac's key repeat read again. Input is posted
+  /// under the gate's lock (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -59,6 +59,7 @@ extension HostSession {
       guard let stops = posted else {
         continue
       }
+      wires.cuePointer.yield(.input)
       // Input posting dropped, as the screen locked before the gate heard of it, moved no focus to look at.
       if !lock.locked, wires.following.withLock({ $0 }), let found = FocusLook.after(went) {
         wires.look.yield((found, stops, lock.locks))

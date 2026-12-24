@@ -341,17 +341,22 @@ struct MobileSettingsPresenterTests {
     menuBar: Bool = true
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
-      ownName: kind.defaultName,
-      look: MacLook(name: name.flatMap { MacName.chosen($0, own: kind.defaultName) }),
-      editing: editing,
-      keys: keys,
-      pointing: pointing,
-      saveEnergy: saveEnergy,
-      sentFiles: sentFiles,
-      path: path,
-      version: ("1.0", "7"),
-      here: here,
-      menuBar: menuBar
+      session: MobileSettingsSession(path: path, editing: editing),
+      facts: MobileSettingsFacts(
+        ownName: kind.defaultName,
+        look: MacLook(name: name.flatMap { MacName.chosen($0, own: kind.defaultName) }),
+        keys: keys,
+        pointing: pointing,
+        tracking: .standard,
+        leftHanded: false,
+        dragLock: false,
+        saveEnergy: saveEnergy,
+        sentFiles: sentFiles,
+        version: "1.0",
+        build: "7",
+        here: here,
+        menuBar: menuBar
+      )
     )
   }
 

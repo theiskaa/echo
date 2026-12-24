@@ -25,6 +25,14 @@ struct RunningCopiesTests {
     #expect(RunningCopies.inside(bundle, besides: 1, among: [1: inside, 2: inside, 3: elsewhere]) == [2])
   }
 
+  @Test("a process started before the one it opened, and one that has ended is told no start")
+  func startsInOrder() throws {
+    let own = try #require(RunningCopies.started(getpid()))
+    let opener = try #require(RunningCopies.started(getppid()))
+    #expect(opener < own)
+    #expect(RunningCopies.started(-1) == nil)
+  }
+
   @Test("the process list names this process by its executable")
   func listsProcesses() throws {
     let own = try #require(RunningCopies.running()?[getpid()])

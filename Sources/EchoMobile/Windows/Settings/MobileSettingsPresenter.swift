@@ -17,37 +17,12 @@ enum MobileSettingsPresenter {
   /// Settings.
   ///
   /// - Parameters:
-  ///   - ownName: What the Macs call this device until the person names it.
-  ///   - look: The name chosen for this device, if one is.
-  ///   - editing: This device's name, or a Mac's name and icon, while they are changed, if they are.
-  ///   - keys: The keyboard's choices, and the shortcut's recording.
-  ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
-  ///   - tracking: How fast Trackpad mode's pointer goes, as the person set it.
-  ///   - leftHanded: Whether the pad's corner stands on its left.
-  ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
-  ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
-  ///   - sentFiles: Where files sent or pasted go on every Mac, as the person chose.
-  ///   - path: The pages open over the first.
-  ///   - version: The app's version and build.
-  ///   - here: The device, which Settings' words name, and whose system a refused shortcut names.
-  ///   - menuBar: Whether the device has a menu bar; with none, Never says the keyboard comes from the visit's ⋯ menu.
+  ///   - session: What Settings keeps of its own: the pages open over the first, and this device's name, or a Mac's
+  ///     name and icon, while they are changed.
+  ///   - facts: Everything else it draws from.
   /// - Returns: What Settings draws.
-  static func state(
-    ownName: String,
-    look: MacLook,
-    editing: MacEdit?,
-    keys: MobileKeysChoice,
-    pointing: TouchMode?,
-    tracking: TrackingSpeed = .standard,
-    leftHanded: Bool = false,
-    dragLock: Bool = false,
-    saveEnergy: Bool,
-    sentFiles: SentFiles = .place,
-    path: [MobileSettingsPage],
-    version: (number: String, build: String),
-    here: Here,
-    menuBar: Bool
-  ) -> MobileSettingsState {
+  static func state(session: MobileSettingsSession, facts: MobileSettingsFacts) -> MobileSettingsState {
+    let (keys, here, editing) = (facts.keys, facts.here, session.editing)
     let shortcut = ShortcutCardPresenter.card(
       keys.keyboard.shortcut,
       standard: .standard,
@@ -55,33 +30,39 @@ enum MobileSettingsPresenter {
       typed: keys.typed,
       here: here
     )
-    let keyboard = keyboard(keys, shortcut: shortcut, menuBar: menuBar)
+    let keyboard = keyboard(keys, shortcut: shortcut, menuBar: facts.menuBar)
     return MobileSettingsState(
       title: MobileSettingsWords.title,
       close: MobileSettingsWords.close,
       closesOnEscape: !keys.recording && editing == nil && keyboard.shortcutForm?.isChanged != true,
-      path: path,
-      sections: sections.map { row($0, pointing: pointing) },
-      device: device(look, ownName: ownName, editing: editing, here: here),
-      files: sentFilesMenu(sentFiles),
+      path: session.path,
+      sections: sections.map { row($0, pointing: facts.pointing) },
+      device: device(facts.look, ownName: facts.ownName, editing: editing, here: here),
+      files: sentFilesMenu(facts.sentFiles),
       filesFootnote: MobileSettingsWords.sentFilesFootnote,
       saveEnergy: SwitchRowState(
         title: SettingLabelWords.saveEnergy,
         detail: nil,
-        isOn: saveEnergy,
+        isOn: facts.saveEnergy,
         symbol: SettingsRowSymbols.saveEnergy,
         tint: .green
       ),
       saveEnergyNote: MobileSettingsWords.saveEnergyNote,
       keyboard: keyboard,
-      touch: touch(pointing, tracking: tracking, leftHanded: leftHanded, dragLock: dragLock, here: here),
-      gestures: GestureListPresenter.state(
-        keys.keyboard,
-        inUse: pointing ?? .trackpad,
-        dragLock: dragLock,
+      touch: touch(
+        facts.pointing,
+        tracking: facts.tracking,
+        leftHanded: facts.leftHanded,
+        dragLock: facts.dragLock,
         here: here
       ),
-      aboutTitle: MobileSettingsWords.aboutTitle(version.number, version.build),
+      gestures: GestureListPresenter.state(
+        keys.keyboard,
+        inUse: facts.pointing ?? .trackpad,
+        dragLock: facts.dragLock,
+        here: here
+      ),
+      aboutTitle: MobileSettingsWords.aboutTitle(facts.version, facts.build),
       aboutNote: MobileSettingsWords.aboutNote
     )
   }

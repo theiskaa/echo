@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import EchoLink
 import Testing
 
@@ -15,6 +15,37 @@ struct PostedInputGuardTests {
     event.setIntegerValueField(.eventSourceUserData, value: tagged ? InputTag.value : 0)
     event.location = location
     return event
+  }
+
+  // A window that keeps what reaches it.
+  private final class Reached: NSWindow {
+    var events: [NSEvent.EventType] = []
+
+    override func sendEvent(_ event: NSEvent) {
+      events.append(event.type)
+    }
+  }
+
+  @MainActor
+  @Test("Echo's windows drop posted input whether or not this copy shares, and only the person's own is told as theirs")
+  func dropsUnshared() throws {
+    let window = Reached(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let press = try NSEvent.mouse(.leftMouseDown, at: .zero, in: window)
+    let tagged = try #require(press.cgEvent)
+    tagged.setIntegerValueField(.eventSourceUserData, value: InputTag.value)
+    let posted = try #require(NSEvent(cgEvent: tagged))
+    // Made as a copy launches, with nothing said of sharing.
+    var own: [NSEvent.EventType] = []
+    let guarding = PostedInputGuard(opening: DropOpening(), own: { own.append($0.type) }, clicked: { _ in })
+    withExtendedLifetime(guarding) {
+      NSApplication.shared.sendEvent(posted)
+      #expect(window.events.isEmpty)
+      #expect(own.isEmpty)
+      NSApplication.shared.sendEvent(press)
+      #expect(window.events == [.leftMouseDown])
+      #expect(own == [.leftMouseDown])
+    }
   }
 
   @Test("an event Echo posted is dropped on its way into Echo; the person's own passes")

@@ -39,6 +39,7 @@ struct Wait: Sendable {
   ///
   /// - Returns: Whether it lasted; false when its task was cancelled first, as when the finger lets go.
   func lasts() async -> Bool {
-    (try? await clock.sleep(for: length)) != nil
+    // A task cancelled just as its sleep ends is told nothing of it by the sleep.
+    (try? await clock.sleep(for: length)) != nil && !Task.isCancelled
   }
 }

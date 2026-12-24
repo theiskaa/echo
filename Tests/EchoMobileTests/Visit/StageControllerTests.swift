@@ -493,11 +493,11 @@ struct StageControllerTests {
     _ = controlling(stage)
     let why = ViewerWords.pasteMissedLine(.marked, here: .iPad, mac: "")
     stage.row(shows: true)
-    stage.pane.input.pasteMissed(.marked)
+    stage.pane.events.pasteMissed(.marked)
     #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.marked, here: .iPad, mac: ""))
     #expect(stage.visit.state.passingNote == nil)
     stage.row(shows: false)
-    stage.pane.input.pasteMissed(.marked)
+    stage.pane.events.pasteMissed(.marked)
     #expect(stage.pane.rowTip == nil)
     #expect(stage.visit.state.passingNote == why)
   }
@@ -619,6 +619,36 @@ struct StageControllerTests {
     stage.switchPointing()
     #expect(stage.pane.input.touchMode == .trackpad)
     #expect(preferences.pointing[mac] == nil)
+  }
+
+  @Test("a Mac opened again has fingers point, and type in Line, as the person last chose there")
+  func choicesKeptForTheMac() async throws {
+    let (stage, preferences, host, close) = try await pairedStage()
+    defer { close() }
+    preferences.pointingDefault = .touch
+    preferences.pointing = [studio.choiceID: .trackpad]
+    preferences.lineTyping = true
+    preferences.lines = [studio.choiceID]
+    try await open(stage, at: host)
+    stage.pane.room(PictureRoom(whole: CGSize(width: 1000, height: 600)))
+    stage.pane.input.typing = true
+    #expect(stage.pane.input.touchMode == .trackpad)
+    #expect(stage.pane.input.line)
+  }
+
+  @Test("a zoom the person comes to is kept for the visited Mac's display, which shows at it again after another")
+  func zoomKeptThroughTheVisit() async throws {
+    let (stage, _, host, close) = try await pairedStage()
+    defer { close() }
+    try await open(stage, at: host)
+    let middle = CGPoint(x: 0.25, y: 0.5)
+    stage.pane.show(display: .retina14)
+    stage.pane.zoomed(to: .zoomed(1), middle: middle)
+    stage.pane.show(display: .screen(2, width: 1920, height: 1080))
+    #expect(stage.pane.zoom == .fit)
+    stage.pane.show(display: .retina14)
+    #expect(stage.pane.zoom == .zoomed(1))
+    #expect(stage.pane.middle == middle)
   }
 
   @Test("a system key asks the Mac for its action as it lands, and its lift sends nothing")
@@ -1186,6 +1216,7 @@ struct StageControllerTests {
         pasteboard: pasteboard
       ),
       uncover: {},
+      openPalette: {},
       onChange: {}
     )
     return (stage, preferences)

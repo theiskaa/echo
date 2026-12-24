@@ -36,5 +36,7 @@ struct WakefulnessTests {
     #expect(!rule.screenAwake(pictureVisible: true, sinceFrame: .seconds(301)))
     #expect(!rule.screenAwake(pictureVisible: true, sinceFrame: nil))
     #expect(!rule.screenAwake(pictureVisible: false, sinceFrame: .seconds(1)))
+    let noTime = rule.quiet(after: .zero)
+    #expect(!noTime.screenAwake(pictureVisible: true, sinceFrame: .milliseconds(1)))
   }
 }

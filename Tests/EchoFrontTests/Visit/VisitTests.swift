@@ -428,10 +428,9 @@ struct VisitTests {
     }
   }
 
-  @Test("They Don't Match cancels the dial before it answers no")
+  @Test("They Don't Match ends the link at once, with no word sent on it")
   func codesDifferCancels() async throws {
-    let quiets = Recorder<Int>()
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey, quiet: { quiets.record(1) })
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
     let front = try await RecordedFront.home(dials: [.success(link)])
     let visit = Visit(front: front.front, clock: clock)
@@ -443,7 +442,6 @@ struct VisitTests {
       try await mac.control.receive()
     }
     await settle()
-    #expect(quiets.all.isEmpty)
     #expect(visit.shown?.ended == true)
   }
 
@@ -865,7 +863,7 @@ struct VisitTests {
     // picture.
     await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
     clock.advance(by: Visit.connectingDelay)
-    // A frame as big as a typed letter's, which needn't decode to count.
+    // A frame large enough to be the Mac's screen changing, which needn't decode to count.
     let change = Frame(
       id: 1,
       generation: 1,
@@ -874,7 +872,7 @@ struct VisitTests {
       capturedAt: 1,
       encodedAt: 2,
       parameterSets: [],
-      units: Data(count: 2_000)
+      units: Data(count: 4_000)
     )
     try await macAgain.video.send(try #require(change))
     // The session judges the screen once a second on the visit's clock: lit at the first judgement after a change

@@ -88,7 +88,7 @@ struct VisitStateLifecycleTests {
     #expect(state.writesCopy(from: second))
   }
 
-  @Test("a paused visit goes on under a new serial with its sessions stopped, and only then is it resumed")
+  @Test("a paused visit is the same opening under a new serial with its sessions stopped, and only then is it resumed")
   func pausedGoesOn() throws {
     var state = VisitState.open()
     let before = try #require(state.serial)
@@ -98,6 +98,7 @@ struct VisitStateLifecycleTests {
     let paused = state.pause()
     #expect(paused == VisitState.Leaving(stopsAttempt: false, left: before))
     #expect(state.serial != before)
+    #expect(state.opened?.opening == before)
     #expect(!state.isCurrent(before))
     #expect(state.writesCopy(from: before))
     #expect(!state.runs)

@@ -86,8 +86,6 @@ final class StageKeys {
   // The hardware V of the ⌘V that went on to the system and pasted nothing, until it comes up, so its repeats paste
   // nothing either.
   private var refusedPaste: UInt16?
-  // The modifiers the last key sent went with, which the Mac's next text and click go with.
-  private var lastModifiers: Modifiers?
   private var command: CommandPress?
   private var resigned: Duration?
   // Where keys go, while controlling.
@@ -589,19 +587,19 @@ final class StageKeys {
   ///
   /// - Parameter command: The command.
   func run(_ command: MacCommand) {
-    let (letter, modifiers) = MacCommandKeys.chord(command)
-    if let letter {
-      run(letter, with: modifiers)
+    let (pressed, modifiers) = MacCommandKeys.chord(command)
+    if case .character(let character) = pressed {
+      run(character, with: modifiers)
       return
     }
-    // A Tab already down here would go down twice.
-    guard isControlling, !held.isDown(KeyCode.tab) else {
+    // A key already down here would go down twice.
+    guard isControlling, let code = KeyRowCodes.code(pressed), !held.isDown(code) else {
       return
     }
     beginCommand()
     isolated(modifiers) { chord in
       for down in [true, false] {
-        if let key = Key(code: KeyCode.tab, down: down, modifiers: chord) {
+        if let key = Key(code: code, down: down, modifiers: chord) {
           go(key)
         }
       }
@@ -909,9 +907,9 @@ final class StageKeys {
     for code in pressed {
       flip(code, true)
     }
-    // A key that went with modifiers other than those down, as ⌘. going as a bare Esc, left the Mac going with those:
-    // a key of the chord comes up and goes down again, so the command's keys go with the chord.
-    if lastModifiers != chord, let code = down.min() {
+    // With nothing to lift or press, the Mac may still go with other modifiers than those down, as after ⌘. went as a
+    // bare Esc or a let go: a key of the chord comes up and goes down again, so the command's keys go with the chord.
+    if lifted.isEmpty, pressed.isEmpty, input?.gives(chord) == false, let code = down.min() {
       flip(code, false)
       flip(code, true)
     }
@@ -944,7 +942,6 @@ final class StageKeys {
 
   // A key goes to the Mac as it is.
   private func go(_ key: Key) {
-    lastModifiers = key.modifiers
     input?.input(.key(key))
     sent(.key(key))
   }

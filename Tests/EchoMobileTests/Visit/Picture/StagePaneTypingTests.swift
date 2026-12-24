@@ -94,7 +94,7 @@ struct StagePaneTypingTests {
   func leavingKeepsTheZoomBeforeTyping() {
     let (pane, _) = pane()
     let keeps = Recorder<KeptZoom?>()
-    pane.keepZoom = { _, zoom in keeps.record(zoom) }
+    pane.events.keepZoom = { _, zoom in keeps.record(zoom) }
     pane.input.typing = true
     #expect(pane.zoom == .zoomed(1))
     pane.slidesAway = true
@@ -107,8 +107,8 @@ struct StagePaneTypingTests {
   func displaySwitchEndsTheZoomToType() {
     let (pane, _) = pane()
     let keeps = Recorder<KeptZoom?>()
-    pane.keepZoom = { _, zoom in keeps.record(zoom) }
-    pane.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1.5, middle: StagePane.centre) : nil }
+    pane.events.keepZoom = { _, zoom in keeps.record(zoom) }
+    pane.events.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1.5, middle: StagePane.centre) : nil }
     pane.input.typing = true
     #expect(pane.zoom == .zoomed(1))
     var second = builtIn

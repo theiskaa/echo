@@ -8,8 +8,8 @@ struct Configuration {
   nonisolated static let bundleID = "dev.theiskaa.echo"
   /// The argument a copy opened to finish an update is given, before the update's identifier.
   nonisolated static let updateArgument = "--echo-update"
-  /// The argument a copy Echo opens in its own place is given, as once a permission is on.
-  nonisolated static let reopenArgument = "--echo-reopened"
+  /// The argument a copy opened to take another's place is given, before the process of the copy it replaces.
+  nonisolated static let reopenArgument = "--echo-reopen"
 
   /// This Mac's name, as the other Mac shows it.
   let name: String
@@ -36,6 +36,8 @@ struct Configuration {
   let app: URL
   /// The update this copy was opened to finish, if any, from ``updateArgument``.
   var updateLaunchID: UUID?
+  /// The process of the copy that opened this one in its place and then quits, if any did, from ``reopenArgument``.
+  var openedBy: pid_t?
   /// Whether Echo opened this copy in its own place (``isReopened(_:)``), rather than the person or macOS.
   var isReopened = false
   /// Where a newer Echo is downloaded by hand, for a build that can't update itself.
@@ -84,14 +86,23 @@ struct Configuration {
       macOS: ProcessInfo.processInfo.operatingSystemVersion
     )
     let arguments = ProcessInfo.processInfo.arguments
-    if let flag = arguments.firstIndex(of: updateArgument), arguments.indices.contains(flag + 1) {
-      configuration.updateLaunchID = UUID(uuidString: arguments[flag + 1])
-    }
+    configuration.updateLaunchID = value(after: updateArgument, in: arguments)
+      .flatMap { UUID(uuidString: $0) }
+    configuration.openedBy = value(after: reopenArgument, in: arguments)
+      .flatMap { pid_t($0) }
     configuration.isReopened = isReopened(arguments)
     #if DEBUG
       configuration.relay = ProcessInfo.processInfo.environment["ECHO_RELAY"].flatMap(Relay.init)
     #endif
     return configuration
+  }
+
+  /// What follows `argument` among those Echo was opened with, if anything does.
+  nonisolated static func value(after argument: String, in arguments: [String]) -> String? {
+    guard let flag = arguments.firstIndex(of: argument), arguments.indices.contains(flag + 1) else {
+      return nil
+    }
+    return arguments[flag + 1]
   }
 
   // The Bonjour host name, as other Macs on the network resolve it.

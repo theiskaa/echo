@@ -27,6 +27,20 @@ struct MovePacingTests {
     #expect(after == .goes)
   }
 
+  @Test("a move three quarters of a refresh after the last went goes at once, and one sooner waits the whole refresh")
+  func threeQuartersOfARefresh() throws {
+    var pacing = MovePacing()
+    _ = pacing.moved(try move(1), at: .zero)
+    _ = pacing.moved(try move(2), at: .milliseconds(4))
+    let went = refresh + .milliseconds(2)
+    let late = pacing.woke(at: went)
+    let sooner = pacing.moved(try move(3), at: went + refresh * 3 / 4 - .microseconds(1))
+    let next = pacing.moved(try move(4), at: went + refresh * 3 / 4)
+    #expect(late.move == (try move(2)))
+    #expect(sooner == .waits(until: went + refresh))
+    #expect(next == .goes)
+  }
+
   @Test("the move waiting goes before a button, a scroll's start or a key, and the first move after a press at once")
   func flushedFirst() throws {
     var pacing = MovePacing()

@@ -29,6 +29,24 @@
       #expect(landing(on: state, in: MainLayout.leastSize) == nil)
     }
 
+    @Test("what is under the introduction is told so, and nothing there goes on moving unseen")
+    func tellsWhatIsUnderIt() {
+      var state = PreviewStates.mainOnStage
+      var told: [Bool] = []
+      for introduction in [nil, PreviewStates.macUse] {
+        state.introduction = introduction
+        let view = MainView(state: state) { _ in
+        } picture: {
+          EnvironmentReader(\.isUnderIntroduction) { told.append($0) }
+        }
+        let host = NSHostingView(rootView: view)
+        host.frame = CGRect(origin: .zero, size: PreviewStates.mainSize)
+        host.layoutSubtreeIfNeeded()
+      }
+      #expect(told.first == false)
+      #expect(told.last == true)
+    }
+
     @Test("only Finish setting up's page is drawn as it comes, and a page is drawn back unless another Mac opens")
     func drawsPage() {
       var state = PreviewStates.mainNoMacs

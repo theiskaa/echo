@@ -156,13 +156,19 @@ struct PictureLeftOutTests {
     _ = await leftOut
   }
 
+  // On the picture's own queue, so no update reads the windows between the two: one that did would miss the window, and
+  // look for it again only after a wait.
+  private func hideAgain(_ number: Int, on _: isolated Picture) {
+    hidden.unhide(number)
+    hidden.hide(number)
+  }
+
   @Test("a window let back and hidden again at once, its filter left as it was, is said to be left out again")
   func hiddenAgainAtOnce() async throws {
     hidden.hide(42)
     _ = try await picture.start(for: viewport)
     #expect(await hidden.whenLeftOut(42))
-    hidden.unhide(42)
-    hidden.hide(42)
+    await hideAgain(42, on: picture)
     #expect(await hidden.whenLeftOut(42))
     await picture.finish()
   }
@@ -552,12 +558,11 @@ struct PictureLeftOutTests {
     await eventually { await picture.windowChanges == heard + 2 }
     streams.letThrough(.hide)
     deadline?.open()
-    await eventually { await !picture.isUpdating }
+    await eventually { streams.stops == [1] }
     // The first filter lands last.
     hide?.open()
     await eventually { streams.filters.contains([7]) }
-    // The stream is let go once its update is over.
-    await eventually { streams.stops == [1] }
+    try #require(streams.stops == [1])
     #expect(await restarts.next() != nil)
     _ = try await picture.start(for: viewport)
     let opened = streams.asked.compactMap { event in
@@ -568,14 +573,22 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  // The deadlines that end are of every filter up to this one, and of each stop of a stream retired before it.
-  private func expireFilter(_ round: Int) async -> [FakeStreams.Gate] {
-    hidden.hide(round)
-    let held = [await streams.waiting(.hide)].compactMap(\.self)
-    for deadline in await streams.sleeps(2 * round - 1, of: Picture.answerLasts) {
-      deadline.open()
-    }
-    return held
+  // Lets a filter's time run out, which stops its stream. The stop is held until its own deadline is told: one answered
+  // at once may be over before its deadline begins, which is then never told, and the next told would be another's.
+  private func expire(_ deadline: FakeStreams.Gate?) async {
+    streams.hold(.stop)
+    deadline?.open()
+    let (stop, _) = await streams.held(.stop, until: Picture.answerLasts)
+    streams.letThrough(.stop)
+    stop?.open()
+    _ = await streams.stopped()
+  }
+
+  // The filter set next, left unanswered until its time is up.
+  private func expireFilter() async -> [FakeStreams.Gate] {
+    let (hide, deadline) = await streams.held(.hide, until: Picture.answerLasts)
+    await expire(deadline)
+    return [hide].compactMap(\.self)
   }
 
   private func expireUntilLastFilter(_ restarts: AsyncStream<Void>) async throws -> [FakeStreams.Gate] {
@@ -584,7 +597,8 @@ struct PictureLeftOutTests {
     streams.hold(.hide)
     var hides: [FakeStreams.Gate] = []
     for round in 1..<Picture.unansweredFilters {
-      hides += await expireFilter(round)
+      hidden.hide(round)
+      hides += await expireFilter()
       #expect(await restarts.next() != nil)
       _ = try await picture.start(for: viewport)
     }
@@ -596,14 +610,14 @@ struct PictureLeftOutTests {
     let ends = picture.attach()
     var notices = ends.notices.makeAsyncIterator()
     var hides = try await expireUntilLastFilter(ends.restarts)
-    hides += await expireFilter(Picture.unansweredFilters)
-    #expect(await notices.next() == .pictureFailed)
-    await eventually { streams.stops.count == Picture.unansweredFilters }
+    hidden.hide(Picture.unansweredFilters)
+    hides += await expireFilter()
     #expect(streams.stops.count == Picture.unansweredFilters)
     for hide in hides {
       hide.open()
     }
     await picture.finish()
+    #expect(await notices.next() == .pictureFailed)
   }
 
   @Test("the last filter left unanswered as a resize settles fails that start, which starts no stream in its place")
@@ -615,17 +629,12 @@ struct PictureLeftOutTests {
     async let resized = Result { () async throws(HostError) in
       try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
     }
-    let resize = await streams.waiting(.resize)
+    let (resize, _) = await streams.held(.resize, until: Picture.answerLasts)
     hidden.hide(Picture.unansweredFilters)
     resize?.open()
-    hides += [await streams.waiting(.hide)].compactMap(\.self)
-    // Those of the streams retired before, of the resize, and of this filter.
-    for deadline in await streams.sleeps(2 * Picture.unansweredFilters, of: Picture.answerLasts) {
-      deadline.open()
-    }
-    let streamsBefore = streams.streams
+    hides += await expireFilter()
     #expect(await resized == .failure(.captureFailed))
-    #expect(streams.streams == streamsBefore)
+    #expect(streams.streams == Picture.unansweredFilters)
     for hide in hides {
       hide.open()
     }
@@ -639,24 +648,18 @@ struct PictureLeftOutTests {
     var notices = ends.notices.makeAsyncIterator()
     var hides = try await expireUntilLastFilter(ends.restarts)
     hidden.hide(Picture.unansweredFilters)
-    hides += [await streams.waiting(.hide)].compactMap(\.self)
-    // Those of the streams retired before, which are over, and of this filter.
-    let untilFilter = await streams.sleeps(2 * Picture.unansweredFilters - 1, of: Picture.answerLasts)
+    let (hide, deadline) = await streams.held(.hide, until: Picture.answerLasts)
+    hides += [hide].compactMap(\.self)
     streams.hold(.resize)
     async let resized = Result { () async throws(HostError) in
       try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
     }
-    let resize = await streams.waiting(.resize)
-    let stopsBefore = streams.stops.count
+    let (resize, _) = await streams.held(.resize, until: Picture.answerLasts)
     // The filter's time is up while the resize still waits.
-    for deadline in untilFilter {
-      deadline.open()
-    }
-    await eventually { streams.stops.count > stopsBefore }
-    let streamsBefore = streams.streams
+    await expire(deadline)
     resize?.open()
     #expect(await resized == .failure(.captureFailed))
-    #expect(streams.streams == streamsBefore)
+    #expect(streams.streams == Picture.unansweredFilters)
     for hide in hides {
       hide.open()
     }
@@ -695,16 +698,20 @@ struct PictureLeftOutTests {
 
   @Test("an update whose listing never answers lists again once its time is up, so a stream settling on it goes on")
   func updateListingUnanswered() async throws {
-    _ = try await picture.start(for: viewport)
-    hidden.hide(8)
-    #expect(await hidden.whenLeftOut(8))
+    // The start's listing is held until its own deadline is told, which would be taken for the update's.
     streams.hold(.list)
+    async let started = picture.start(for: viewport)
+    let (first, _) = await streams.held(.list, until: Picture.listingLasts)
+    first?.open()
+    _ = try await started
     streams.deaf.withLock { $0 = [.list] }
+    hidden.hide(8)
     async let settled = picture.settled(1, hiding: [])
     let (listing, deadline) = await streams.held(.list, until: Picture.listingLasts)
     streams.letThrough(.list)
     deadline?.open()
     #expect(await settled)
+    #expect(streams.filters.last == [8])
     listing?.open()
     await picture.finish()
   }

@@ -95,8 +95,7 @@ extension Fetches {
 
   // The first answer, raced against the person's cancel and the time it is given. On a cancel the other Mac is told,
   // and its read is left to come back, as the other Mac ends its side once told, for as long as it is given, as
-  // `FileReceiving` does. A read cut short ends a stream this Mac opened and is giving up, which its hold keeps rather
-  // than let go unconnected.
+  // `FileReceiving` does. A read cut short gives up a stream that is ended right after.
   private func answer(on stream: SideStream<FileMessage>) async -> FetchAnswer {
     let (cancels, cancel) = AsyncStream<Void>.makeStream()
     cancelling { cancel.yield() }

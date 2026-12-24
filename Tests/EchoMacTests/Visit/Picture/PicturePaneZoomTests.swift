@@ -45,6 +45,8 @@ final class PicturePaneZoomTests {
     var events = PaneEvents.none
     events.resized = { [weak self] in self?.told.append($0) }
     events.zoomed = { [weak self] in self?.standings.append($0) }
+    events.keptZoom = { [weak self] in self?.kept[$0] }
+    events.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
     var window = PaneWindow.none
     window.reshaped = { [weak self] in self?.reshaped.append($0) }
     window.window = { key }
@@ -56,12 +58,10 @@ final class PicturePaneZoomTests {
       clock: clock,
       reduceMotion: { reduceMotion },
       catchesKeys: { false },
-      heldFlags: { [] }
+      heldFlags: { _ in [] }
     )
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     pane.picture.setScale = scale
-    pane.keptZoom = { [weak self] in self?.kept[$0] }
-    pane.keepZoom = { [weak self] display, zoom in self?.kept[display] = zoom }
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { [sent] in sent.record($0) })
     pane.show(display: display ?? self.display)
     pane.layoutSubtreeIfNeeded()

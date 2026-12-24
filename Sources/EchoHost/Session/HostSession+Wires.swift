@@ -51,6 +51,9 @@ extension HostSession {
     /// and the screen had locked, as its input was posted.
     let looks: AsyncStream<(look: FocusLook, stops: Int, locks: Int)>
     let look: AsyncStream<(look: FocusLook, stops: Int, locks: Int)>.Continuation
+    /// What ends the wait before the next look at the pointer's shape while the viewer rests, the newest waiting.
+    let pointerCues: AsyncStream<PointerCue>
+    let cuePointer: AsyncStream<PointerCue>.Continuation
     /// Each time the viewer asks for the tailnet's Macs, the first waiting, until the session ends.
     let tailnetWanted: AsyncStream<Void>
     let wantTailnet: AsyncStream<Void>.Continuation
@@ -91,6 +94,7 @@ extension HostSession {
       (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (follows, follow) = AsyncStream.makeStream()
       (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (pointerCues, cuePointer) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -151,6 +155,7 @@ extension HostSession {
       holding.finish()
       follow.finish()
       look.finish()
+      cuePointer.finish()
       wantTailnet.finish()
       wantRepeat.finish()
       checkRepeat.finish()

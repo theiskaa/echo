@@ -31,7 +31,6 @@ final class StageController {
   @ObservationIgnored private var visitFeel = VisitFeel()
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
-  @ObservationIgnored private let clock: any Clock<Duration>
   // The time on the presses' clock, since the device started, which the scene's resign is told by.
   @ObservationIgnored private let uptime: @MainActor @Sendable () -> Duration
   // The date and time now, which the visit left is kept by.
@@ -39,12 +38,10 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
-  // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
-  @ObservationIgnored private var inactive: Task<Void, Never>?
+  // Waits out the scene's minute inactive; stopped as the scene comes back or leaves.
+  @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
-  // Whether a visit was under way when the visit last moved on.
-  @ObservationIgnored private var wasUnderWay = false
   // Whether the trackpad's lesson was wanted as last looked at, so its note shows as it comes and not at each step.
   @ObservationIgnored private var lessonWasWanted = false
   // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
@@ -74,6 +71,7 @@ final class StageController {
   ///   - seams: The system, the clipboard, the clock, the device's uptime, the date and time now, its signals and how
   ///     each link is reached.
   ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
+  ///   - openPalette: Called for the palette's key while controlling.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   ///   - heardTailnet: Called once a paired Mac's tailnet's Macs are kept, so a look can ask them while the visit goes
@@ -84,6 +82,7 @@ final class StageController {
     preferences: MobilePreferences,
     seams: MobileSeams,
     uncover: @escaping () -> Void,
+    openPalette: @escaping () -> Void,
     onChange: @escaping () -> Void,
     heardTailnet: @escaping () -> Void = {}
   ) {
@@ -102,7 +101,7 @@ final class StageController {
     self.pane = pane
     self.preferences = preferences
     system = seams.system
-    self.clock = clock
+    inactive = Hold(on: clock)
     uptime = seams.uptime
     now = seams.now
     elapsed = clock.elapsed()
@@ -161,39 +160,7 @@ final class StageController {
     )
     self.visit = visit
     saving.visit = visit
-    pane.picked = { [weak visit] in
-      visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
-    }
-    pane.preferred = { preferences.pointingDefault }
-    pane.input.pasteMissed = { [weak self] miss in
-      self?.showPasteMissed(miss, rowSeen: self?.rowShows == true)
-    }
-    pane.input.frontChanged = { [weak visit] inFront in
-      visit?.keyChanged(inFront)
-    }
-    pane.input.lineKept = { [weak visit] in
-      preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
-    }
-    pane.keptZoom = { [weak visit] display in
-      visit?.shown.flatMap { preferences.zooms[$0.choiceID]?[String(display)] }
-    }
-    pane.keepZoom = { [weak visit] display, kept in
-      if let mac = visit?.shown?.choiceID {
-        preferences.zooms[mac, default: [:]][String(display)] = kept
-      }
-    }
-    pane.trackingSpeed = { preferences.trackingSpeed }
-    pane.dragLock = { preferences.dragLock }
-    pane.padPlaces = { preferences.padPlaces }
-    pane.usedPlace = { place in
-      let used = preferences.padPlaces.using(place)
-      if used != preferences.padPlaces {
-        preferences.padPlaces = used
-      }
-    }
-    pane.typeAt(CGFloat(preferences.typingZoom)) {
-      preferences.typingZoom = Double($0)
-    }
+    pane.typingZoom = TypingZoom(zoom: CGFloat(preferences.typingZoom))
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
@@ -218,7 +185,9 @@ final class StageController {
         let mac = visit?.shown?.chrome.name ?? ""
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       },
+      pasteMissed: { [weak self] in self?.showPasteMissed($0, rowSeen: self?.rowShows == true) },
       focusWanted: { [weak visit] in visit?.wantFocus($0) },
+      frontChanged: { [weak visit] in visit?.keyChanged($0) },
       noPicture: { [weak visit] in visit?.pictureNeverDrew() },
       dragging: { [weak visit] over in
         let files = visit?.files
@@ -228,6 +197,24 @@ final class StageController {
         pane?.input.filesDropped()
         let files = visit?.files
         files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
+      },
+      palette: openPalette,
+      keptZoom: { [weak visit] in preferences.shared.keptZoom($0, in: visit) },
+      keepZoom: { [weak visit] in preferences.shared.keep($1, for: $0, in: visit) },
+      keepTypingZoom: { preferences.typingZoom = Double($0) },
+      lineKept: { [weak visit] in
+        preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
+      },
+      picked: { [weak visit] in visit?.shown.flatMap { preferences.pointing[$0.choiceID] } },
+      preferred: { preferences.pointingDefault },
+      trackingSpeed: { preferences.trackingSpeed },
+      dragLock: { preferences.dragLock },
+      padPlaces: { preferences.padPlaces },
+      usedPlace: { place in
+        let used = preferences.padPlaces.using(place)
+        if used != preferences.padPlaces {
+          preferences.padPlaces = used
+        }
       }
     )
     let shown = follow { [weak self] in
@@ -297,13 +284,7 @@ final class StageController {
         pane?.input.line = false
       }
     }
-    // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
-    let saveEnergy = follow { [weak preferences] in
-      preferences?.saveEnergy ?? true
-    } apply: { [weak saving] _ in
-      saving?.save()
-    }
-    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping, saveEnergy]
+    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
@@ -318,7 +299,7 @@ final class StageController {
     if screenLit {
       system.keepsScreenLit(false)
     }
-    saving.stop()
+    saving.end()
     if scene.leftAt == nil {
       visit.disconnect()
     }
@@ -592,8 +573,7 @@ final class StageController {
       case .startWait:
         waitWhileInactive()
       case .cancelWait:
-        inactive?.cancel()
-        inactive = nil
+        inactive.stop()
       case .away:
         pane.hide(true)
         pane.away(true)
@@ -614,18 +594,16 @@ final class StageController {
         visit.disconnect()
         // The paused visit is over here and now: a Mac opened before the stage next looks at its visit is a visit
         // newly under way, whose device is followed again.
-        wasUnderWay = false
+        saving.visitMoved(underWay: false, left: false)
       }
     }
   }
 
   private func waitWhileInactive() {
-    // Unstructured: waits out the minute; a wait cancelled as the scene came back or left does nothing.
-    inactive = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: SceneRule.inactiveLimit)) != nil, !Task.isCancelled, let self else {
+    inactive.start(for: SceneRule.inactiveLimit) { [weak self] in
+      guard let self else {
         return
       }
-      inactive = nil
       apply(scene.waitEnded(at: elapsed(), visitUnderWay: visitUnderWay))
     }
   }
@@ -668,22 +646,16 @@ final class StageController {
   }
 
   // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left, is
-  // no longer kept as left. A visit seen to begin only once the scene had left it, as a move queued before a pause, is
-  // followed from its resume.
+  // no longer kept as left.
   private func visitMoved() {
     restoreScale()
     // The interval to a first picture is over once the visit has the stage, ended or was left.
     if visit.shown.map({ $0.onStage || $0.ended }) ?? true {
       endCount()
     }
-    let underWay = visitUnderWay
-    if wasUnderWay, !underWay {
+    if saving.visitMoved(underWay: visitUnderWay, left: scene.leftAt != nil) {
       preferences.left = nil
-      saving.stop()
-    } else if underWay, !wasUnderWay, scene.leftAt == nil {
-      saving.follow()
     }
-    wasUnderWay = underWay
   }
 
   // Echo took control for something the person asked for while they watched: the note says why, and VoiceOver

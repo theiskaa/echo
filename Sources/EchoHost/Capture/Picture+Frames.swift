@@ -7,16 +7,13 @@ extension Picture {
   /// picture or at the wrong size.
   ///
   /// - Parameters:
-  ///   - picture: The captured picture.
-  ///   - at: When the screen showed it, in host time.
-  ///   - changed: What changed in it.
+  ///   - held: The capture.
   ///   - halts: How many times the picture had halted when the stream was made.
-  nonisolated func deliver(_ picture: CVPixelBuffer, _ at: UInt64, _ changed: ChangedArea, under halts: UInt32) {
-    let held = Captured(picture: picture, at: at, changed: changed)
-    let width = CVPixelBufferGetWidth(picture)
-    let height = CVPixelBufferGetHeight(picture)
+  nonisolated func deliver(_ held: Captured, under halts: UInt32) {
+    let width = CVPixelBufferGetWidth(held.picture)
+    let height = CVPixelBufferGetHeight(held.picture)
     assumeIsolated { owner in
-      guard owner.life.halts == halts, owner.line.takes(width: width, height: height, shownAt: at) else {
+      guard owner.life.halts == halts, owner.line.takes(width: width, height: height, shownAt: held.at) else {
         return
       }
       // While a start is under way only the stream it starts gets here: its picture shows it runs.
@@ -93,7 +90,8 @@ extension Picture {
       await running.stream.snapshot()
         .map { picture in
           let whole = ChangedArea(nil, width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
-          return Captured(picture: picture, at: now(), changed: whole)
+          let taken = now()
+          return Captured(picture: picture, at: taken, came: taken, changed: whole)
         }
     }
     guard line.generation == generation, !line.hasCapture, life.holds(id) else {
@@ -152,7 +150,7 @@ extension Picture {
     case .heldBack:
       break
     case .sent(var frame):
-      frame.notes = line.notes(started: started, at: frame.encodedAt)
+      frame.notes = line.notes(of: held, started: started, at: frame.encodedAt)
       emit(frame)
       if let spacing = line.tallied(frame, as: request) {
         Log.picture.notice("Spacing: \(spacing, privacy: .public)")

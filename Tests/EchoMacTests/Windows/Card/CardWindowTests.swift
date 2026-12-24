@@ -42,4 +42,9 @@ struct CardWindowTests {
     #expect(window.canBecomeKey)
     #expect(!window.ignoresMouseEvents)
   }
+
+  @Test("a card stays on the screen when Echo is hidden")
+  func staysWhenHidden() {
+    #expect(!CardWindow(content: NSView()).canHide)
+  }
 }

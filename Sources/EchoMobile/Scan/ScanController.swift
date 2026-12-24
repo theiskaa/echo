@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 import EchoUI
 import EchoWire
@@ -22,15 +23,15 @@ final class ScanController {
   // How many times the person chose, in the sheet up now, to type a Mac's name rather than scan.
   private var nameAsks = 0
   @ObservationIgnored private let camera: ScanCamera
-  @ObservationIgnored private let clock: any Clock<Duration>
   // What the person feels of a code read.
   @ObservationIgnored private let haptics: Haptics
   #if DEBUG
     // How long a read waits before its dial: nothing, unless the build was launched to hold it.
     @ObservationIgnored private let hold: Duration
+    @ObservationIgnored private let clock: any Clock<Duration>
   #endif
-  // Takes away what the sheet says of a read after its moment; cancelled as another read comes or the sheet goes.
-  @ObservationIgnored private var noting: Task<Void, Never>?
+  /// Takes away what the sheet says of a read after its moment; stopped as another read comes or the sheet goes.
+  @ObservationIgnored let noting: Hold
   // The wait for the person's answer about the camera before the sheet goes up, cancelled as the sheet is put away or
   // asked for again.
   @ObservationIgnored private var askingCamera: Task<Void, Never>?
@@ -45,16 +46,17 @@ final class ScanController {
   ///   - haptics: What the person feels of a code read.
   init(seams: MobileSeams, haptics: Haptics) {
     camera = seams.camera
-    clock = seams.clock
+    noting = Hold(on: seams.clock)
     self.haptics = haptics
     #if DEBUG
       hold = seams.scanHold
+      clock = seams.clock
     #endif
     cameraAccess = seams.camera.isSupported() ? seams.camera.access() : nil
   }
 
   isolated deinit {
-    noting?.cancel()
+    noting.stop()
   }
 
   /// What the window shows of scanning.
@@ -145,7 +147,7 @@ final class ScanController {
   /// The sheet comes down with nothing read, and what it said of the last read goes with it.
   func close() {
     askingCamera?.cancel()
-    noting?.cancel()
+    noting.stop()
     refused = nil
     scanned = nil
     nameAsks = 0
@@ -181,15 +183,12 @@ final class ScanController {
     }
     let read = ScanRule.read(text, paired: paired)
     sheet.read(read)
-    noting?.cancel()
+    noting.stop()
     refused = read.opensVisit ? nil : read
     switch read {
     case .notEcho:
-      // Unstructured: takes the note away after its moment; cancelled as another read comes or the sheet goes.
-      noting = Task { [weak self, clock] in
-        if (try? await clock.sleep(for: Motion.scanNote)) != nil {
-          self?.refused = nil
-        }
+      noting.start(for: Motion.scanNote) { [weak self] in
+        self?.refused = nil
       }
     case .newer:
       break
@@ -205,7 +204,13 @@ final class ScanController {
   ///
   /// - Parameter visit: The visit as the sheet follows it; nil with none.
   func wait(on visit: ScanVisit?) {
-    sheet.visit(visit)
+    // Told with every change of what the visit shows, so a sheet that stays as it was is not written again and the
+    // window isn't drawn for it.
+    var moved = sheet
+    moved.visit(visit)
+    if moved != sheet {
+      sheet = moved
+    }
   }
 
   // A code was read and taken: it is felt and said, and handed to the window.

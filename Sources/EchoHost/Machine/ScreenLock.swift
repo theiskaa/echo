@@ -1,6 +1,6 @@
 /// How this account's screen stands: unlocked in front, locked at its own lock screen, or away, as another account is
 /// in front or its session can't be read.
-enum ScreenLock: Sendable, Equatable {
+public enum ScreenLock: Sendable, Equatable {
   /// Unlocked, with this account in front.
   case unlocked
   /// Locked, with this account's own lock screen in front: only its password unlocks it.

@@ -28,9 +28,9 @@ extension ViewerAndSharedMacTests {
     let placed = Mutex(false)
     var landing = Self.landing(in: target)
     landing.folder.reveal = { _ in placed.withLock { $0 = true } }
-    landing.save = { _, _ in
+    landing.save = { items, _ in
       placed.withLock { $0 = true }
-      return nil
+      return KeptItems(moved: [], left: items)
     }
     landing.saveSent = { items in
       saved.withLock { $0 += items.map(\.lastPathComponent) }

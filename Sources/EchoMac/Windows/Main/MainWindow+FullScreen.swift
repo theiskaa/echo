@@ -9,7 +9,8 @@ import SwiftUI
 /// the window's style for where it is, as a failed exit can be followed by a real one, already out of full screen.
 /// The screen's edges are settled whenever control changes, the window lands or becomes key, and whenever it hears its
 /// screen change: macOS puts its own options back as the window lands and as it comes back to its Space, and the
-/// window hears that as a change of screen, after the options have changed.
+/// window hears that as a change of screen, after the options have changed. While another device sees this Mac, the way
+/// in is Echo's too.
 extension MainWindow {
   func window(
     _ window: NSWindow,
@@ -26,11 +27,25 @@ extension MainWindow {
   // Full screen takes the frame: where the window comes to rest is kept and the picture's size held before a slide on
   // its way lets go.
   func windowWillEnterFullScreen(_ notification: Notification) {
+    pane.input.person.isOnItsWay = true
     pane.holdReports(.fullScreen)
     let resting = frames.resting(frame)
     slider.release()
     controller.enterFullScreen(from: resting, within: screen?.visibleFrame, screen: screenNumber)
     settle()
+  }
+
+  // macOS's own way in shows a picture of the window in a window of macOS's, which the picture this Mac shares would
+  // have, as only Echo's own windows are left out of it.
+  func customWindowsToEnterFullScreen(for window: NSWindow) -> [NSWindow]? {
+    controller.echo.host.viewer == nil ? nil : [self]
+  }
+
+  // In its place from the first frame; on a screen with a camera housing, or in Split View, macOS gives the window its
+  // frame as it lands.
+  func window(_ window: NSWindow, startCustomAnimationToEnterFullScreenWithDuration duration: TimeInterval) {
+    styleMask.insert(.fullScreen)
+    setFrame(screen?.frame ?? frame, display: true)
   }
 
   func windowDidEnterFullScreen(_ notification: Notification) {
@@ -93,7 +108,11 @@ extension MainWindow {
   }
 
   /// Draws the state now, and lays it out and draws it at once with no animation, so the window is whole in this turn.
+  /// Closed, it stays as its closing drew it, at rest: a window closed in full screen lands out of it only after.
   func settle() {
+    guard isPresented else {
+      return
+    }
     var still = Transaction()
     still.disablesAnimations = true
     withTransaction(still) {
@@ -109,6 +128,7 @@ extension MainWindow {
     if let target = frames.exitFrame {
       return target
     }
+    pane.input.person.isOnItsWay = true
     pane.holdReports(.fullScreen)
     let target = chooseExitFrame()
     controller.leaveFullScreen(from: contentLayoutSize, to: contentRect(forFrameRect: target).size)
@@ -123,6 +143,8 @@ extension MainWindow {
     controller.endScreenChange(isFullScreen: styleMask.contains(.fullScreen), band: .zero)
     frames.abandonExit()
     pane.releaseReports(.fullScreen)
+    pane.input.person.isOnItsWay = false
+    pane.isDrawnByMacOS = false
   }
 
   /// The band a title bar that stays in full screen covers: the layout rect falls that much short of the content.
@@ -144,6 +166,7 @@ extension MainWindow {
     settle()
     afterLanding()
     pane.releaseReports(.fullScreen)
+    pane.input.person.isOnItsWay = false
     settleEdges()
   }
 

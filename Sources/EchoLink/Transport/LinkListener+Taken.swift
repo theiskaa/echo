@@ -9,6 +9,8 @@ extension LinkListener {
     let arrivals = LaneArrivals<QUIC.Stream<QUICStream>>()
     /// Fires once the connection's session is over, or it can have none, or it opened more streams than it may.
     let over = Ending()
+    /// What this Mac is opening on the connection now: its datagrams' channel alone.
+    let openings: Openings
     private let connection: NetworkConnection<QUIC>
     private let local: KeyHash
     private let ending: Ending
@@ -45,6 +47,7 @@ extension LinkListener {
       now: @escaping @Sendable () -> Duration,
       health: @escaping @Sendable () async -> LinkHealth?
     ) {
+      openings = Openings(pause: pause)
       self.connection = connection
       self.local = local
       self.ending = ending
@@ -53,7 +56,7 @@ extension LinkListener {
       self.pause = pause
       self.now = now
       self.health = health
-      receiving = kept.forGood ? ShieldedReceive(kept: kept) { try await Self.dropChunk(from: $0) } : .plain
+      receiving = ShieldedReceive(keptBy: kept)
       sides = SideArrivals(keptBy: kept) { Self.grantStreams($0, on: connection, unless: ending) }
     }
 
@@ -88,13 +91,14 @@ extension LinkListener {
         await keepUnread(stream, since: arrived)
         return
       }
-      // Any stream shows the key, as one has now arrived, and the door decides on the first; none is read before.
+      // Any stream shows the key, as one has now arrived, and the door decides on the first; none is read before. A
+      // connection already gone shows none, and counts at the door as one that isn't paired.
       guard await visit.through(LinkParameters.peer(of: connection)) else {
         await keepUnread(stream, since: arrived)
         await arrivals.untilFinished()
         return
       }
-      // A stream whose lane byte never came within the stream's second, as a probe that hangs up at once leaves, is
+      // A stream whose lane byte never came within the stream's second, as a viewer that hangs up at once leaves, is
       // kept, as are those of a lane this version doesn't know, which end that stream only, so a later viewer's extra
       // lanes don't end the link. Read as bytes: a stream that ends empty hands back none, which Network's typed
       // receive traps on.
@@ -143,23 +147,27 @@ extension LinkListener {
       }
       if let peer = LinkParameters.peer(of: connection) {
         tally.takes(DataCount.Route(connection.currentPath?.remoteEndpoint))
-        await session(
-          Link(
-            local: local,
-            peer: peer,
-            control: LaneStream(stream: streams.control, counting: tally, receiving: receiving),
-            input: LaneStream(stream: streams.input, counting: tally, receiving: receiving),
-            video: LaneStream(stream: streams.video, counting: tally, receiving: receiving),
-            datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
-            ending: ending,
-            arrivals: sides,
-            kept: kept,
-            cleared: visit.letIn,
-            health: health,
-            tally: tally
-          )
+        let link = Link(
+          local: local,
+          peer: peer,
+          control: LaneStream(stream: streams.control, counting: tally, receiving: receiving),
+          input: LaneStream(stream: streams.input, counting: tally, receiving: receiving),
+          video: LaneStream(stream: streams.video, counting: tally, receiving: receiving),
+          datagrams: Datagrams(connection: connection, through: openings, counting: tally, pause: pause),
+          ending: ending,
+          arrivals: sides,
+          cleared: visit.letIn,
+          health: health,
+          tally: tally
         )
+        // Cancelled as the listener stops or the viewer goes: the connection is over then, so nothing opens on it.
+        await withTaskCancellationHandler {
+          await session(link)
+        } onCancel: {
+          openings.close()
+        }
       }
+      openings.close()
       sides.close()
       // What the viewer sent on the lanes after the session stopped reading them, as when it wasn't let in, is read and
       // dropped before they are kept on.
@@ -167,6 +175,8 @@ extension LinkListener {
       async let input: Void = drain(streams.input)
       async let video: Void = drain(streams.video)
       _ = await (control, input, video)
+      // Ended now, the connection would cut short what is still opening on it.
+      await openings.over.wait()
       await arrivals.finish()
       over.finish()
       throw .closed
@@ -197,7 +207,7 @@ extension LinkListener {
         return
       }
       await Self.readToEnd(within: left, pause: pause) { [receiving] in
-        try await receiving.receive(on: stream) { try await Self.dropChunk(from: $0) }
+        try await receiving.receive(on: stream) { try await ShieldedReceive.dropChunk(from: $0) }
       }
     }
 
@@ -216,31 +226,20 @@ extension LinkListener {
       }
     }
 
-    // Reads what came on a stream and drops it, saying whether the stream ended.
-    private static func dropChunk(from stream: QUIC.Stream<QUICStream>) async throws -> Bool {
-      try await stream.receive(atMost: unreadChunk)
-        .metadata
-        .endOfStream
-    }
-
     // Lets the viewer open `more` streams. Network grants a new one only as an earlier one is let go, which this side
     // never does where it keeps them, so there it raises the limit itself, in turn with every other grant on the
     // connection (`SideArrivals`); with the connection ended there is nothing to grant.
     private static func grantStreams(_ more: Int, on connection: NetworkConnection<QUIC>, unless ending: Ending) {
-      guard !ending.hasEnded,
-        let quic = connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata
-      else {
+      guard !ending.hasEnded, let quic = LinkParameters.quic(of: connection) else {
         return
       }
       quic.localMaxStreamsBidirectional += more
     }
 
     /// How long the handler of a stream no session reads waits for it to end before it goes on: a second. One that
-    /// ends, as an unknown lane's or a probe's does, ends a round trip after its last byte, which on a network Echo
-    /// crosses takes well under that; one still sending after it is read on to its end by the read the handler left.
+    /// ends, as an unknown lane's does, ends a round trip after its last byte, which on a network Echo crosses takes
+    /// well under that; one still sending after it is read on to its end by the read the handler left.
     static let unreadLimit = Duration.seconds(1)
-    // What one read takes at most, dropped as it comes.
-    private static let unreadChunk = 65_536
 
     /// What `work` gives back, or nil once `limit` is up or it fails.
     ///

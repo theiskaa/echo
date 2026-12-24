@@ -784,6 +784,22 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
+  @Test("a visit to the chosen Mac that no look lists shows the code to compare, not the first Mac's page")
+  func unlistedVisitShowsItsCode() {
+    let work = ListedMac(
+      id: "Work.local",
+      name: "Work",
+      address: "Work.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let pairing = visit(.waiting(SampleCode.code, matched: false))
+    let shown = state([work], paired: [pairedStudio.known], chosen: chosen, visit: pairing)
+    #expect(shown.selected == nil)
+    #expect(shown.stage.note?.code != nil)
+  }
+
   @Test("a visit from a row no look lists any more chooses no row, as no Mac is being added beside the list")
   func visitWithoutARow() {
     let work = ListedMac(

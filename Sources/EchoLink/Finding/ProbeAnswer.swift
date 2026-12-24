@@ -45,10 +45,10 @@ public enum ProbeAnswer: Equatable, Sendable {
     }
   }
 
-  /// Why a probe that made no link has no answer: Local Network holding its path first, as nothing else could pass
-  /// it; then Tailscale off at a tailnet address, as ``LinkDialer`` judges it; then what the connection last waited or
-  /// failed on: no such name, turned away, or out of time. One that only ran out of time heard nothing; one that ended
-  /// any other way, for no reason it said, can't be told.
+  /// Why a probe has no answer: Local Network holding its path first, as nothing else could pass it; then Tailscale off
+  /// at a tailnet address, as ``LinkDialer`` judges it; then what the connection last waited or failed on: no such
+  /// name, turned away, or out of time. One that only ran out of time heard nothing; one that ended any other way, for
+  /// no reason it said, can't be told.
   ///
   /// - Parameters:
   ///   - error: How the dial ended.

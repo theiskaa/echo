@@ -98,7 +98,7 @@ struct PreferencesTests {
     let defaults = PreferenceStore.inMemory()
     defaults.set(true, forKey: "shareThisMac")
     let updated = Preferences(defaults)
-    updated.readSharingAgain()
+    updated.readAgain()
     #expect(updated.shareThisMac)
     #expect(!updated.sharingChosen)
     EchoController.keyless(updated)

@@ -28,5 +28,20 @@
       #expect(landing(under: looking.state) == nil)
       #expect(landing(under: nil)?.kind == .live)
     }
+
+    @Test("what is under the introduction is told so, and nothing there goes on moving unseen")
+    func tellsWhatIsUnderIt() throws {
+      let looking = try #require(PreviewStates.mobileIntroductions.first { $0.name == "intro-looking" })
+      var told: [Bool] = []
+      for page in [nil, looking.state] {
+        let window = EnvironmentReader(\.isUnderIntroduction) { told.append($0) }
+          .modifier(IntroductionPresenting(page: page, toPicture: false) { _ in })
+        let host = NSHostingView(rootView: window)
+        host.frame = CGRect(origin: .zero, size: PreviewStates.introductionRooms[0].size)
+        host.layoutSubtreeIfNeeded()
+      }
+      #expect(told.first == false)
+      #expect(told.last == true)
+    }
   }
 #endif

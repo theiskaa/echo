@@ -65,6 +65,52 @@ struct PictureRendererTests {
     #expect(kept.all == [true])
   }
 
+  // Hung on a texture, notes as the texture goes whether the cache it came from is still there.
+  private final class Parting {
+    private weak var cache: CVMetalTextureCache?
+    private let kept: Recorder<Bool>
+
+    init(from cache: CVMetalTextureCache, _ kept: Recorder<Bool>) {
+      self.cache = cache
+      self.kept = kept
+    }
+
+    deinit {
+      kept.record(cache != nil)
+    }
+  }
+
+  @Test(
+    "a picture on its way lets each of its textures go while the cache they came from is still there",
+    .enabled(if: MTLCreateSystemDefaultDevice() != nil)
+  )
+  func texturesGoBeforeCache() throws {
+    let kept = Recorder<Bool>()
+    var inUse: PictureRenderer.InUse?
+    do {
+      let device = try #require(MTLCreateSystemDefaultDevice())
+      let picture = try #require(Self.picture())
+      var made: CVMetalTextureCache?
+      CVMetalTextureCacheCreate(nil, nil, device, nil, &made)
+      let cache = try #require(made)
+      let planes = try [MTLPixelFormat.r8Unorm, .rg8Unorm].enumerated()
+        .map { plane, format in
+          var made: CVMetalTexture?
+          CVMetalTextureCacheCreateTextureFromImage(nil, cache, picture, nil, format, 64, 40, plane, &made)
+          let texture = try #require(made)
+          let parting = Parting(from: cache, kept)
+          let key = Unmanaged.passUnretained(parting)
+            .toOpaque()
+          objc_setAssociatedObject(texture, key, parting, .OBJC_ASSOCIATION_RETAIN)
+          return texture
+        }
+      inUse = PictureRenderer.InUse(picture, planes: (planes[0], planes[1]), of: cache)
+    }
+    #expect(inUse != nil && kept.all.isEmpty)
+    inUse = nil
+    #expect(kept.all == [true, true])
+  }
+
   // A small 4:4:4 picture, as the decoder hands them over.
   private static func picture() -> CVPixelBuffer? {
     let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary

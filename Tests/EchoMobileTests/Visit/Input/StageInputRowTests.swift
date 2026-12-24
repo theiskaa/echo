@@ -218,7 +218,7 @@ struct StageInputRowTests {
   func hardwarePasteRepeatsAfterCopies() async throws {
     let (input, sent, board) = controlling(copied: "A")
     var missed: [PasteMiss] = []
-    input.pasteMissed = { missed.append($0) }
+    input.events.pasteMissed = { missed.append($0) }
     _ = input.began(.test(leftCommand, commandFlag))
     let before = sent.all.count
     #expect(input.began(.test(usageV, commandFlag, "v")))
@@ -251,7 +251,7 @@ struct StageInputRowTests {
   func hardwarePasteMissed() async throws {
     let (input, sent, _) = controlling(copied: "secret", isPrivate: true)
     var missed: [PasteMiss] = []
-    input.pasteMissed = { missed.append($0) }
+    input.events.pasteMissed = { missed.append($0) }
     let before = sent.all.count
     input.paste()
     #expect(sent.all.count == before)

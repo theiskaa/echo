@@ -6,8 +6,8 @@ struct EndedConnectionsTests {
   @Test("what the shared Mac takes is weighed as it is kept, and what a viewer keeps of its own links weighs nothing")
   func weighed() {
     let kept = KeptParts(most: 100, forGood: true)
-    #expect(kept.keep(0, weighing: 7))
-    #expect(kept.keep(0))
+    kept.keep(0, weighing: 7)
+    kept.keep(0)
     #expect(kept.bytes == 7)
     #expect(kept.count == 2)
   }
@@ -29,7 +29,7 @@ struct EndedConnectionsTests {
     do {
       let part = Part()
       gone = part
-      #expect(!kept.keep(part, weighing: 11))
+      kept.keep(part, weighing: 11)
     }
     #expect(gone == nil)
     #expect(kept.count == 0)

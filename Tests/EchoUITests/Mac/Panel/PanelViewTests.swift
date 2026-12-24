@@ -13,7 +13,7 @@
       var elsewhere = opening
       elsewhere.macs[0].id = "imac.example.ts.net"
       let panels = [opening, elsewhere].map { state in
-        PanelView(state: state, opening: 0) { _ in }
+        PanelView(state: state, opening: 0, isOpen: true) { _ in }
       }
       #expect(
         UnseenWindow.keeps(NSProgressIndicator.self, in: panels, size: CGSize(width: PanelLayout.width, height: 600))

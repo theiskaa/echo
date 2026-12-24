@@ -130,6 +130,37 @@ package final class SharedPreferences {
     wireVersions[id] = Int(WireVersion.current)
   }
 
+  /// The zoom a display of the Mac `visit` shows was left at, by its number there; nil for Fit, or with no Mac on show.
+  package func keptZoom(_ display: UInt32, in visit: Visit?) -> KeptZoom? {
+    visit?.shown.flatMap { zooms[$0.choiceID]?[String(display)] }
+  }
+
+  /// Keeps the zoom a display of the Mac `visit` shows was left at, nil for Fit; with no Mac on show, nothing.
+  package func keep(_ zoom: KeptZoom?, for display: UInt32, in visit: Visit?) {
+    if let mac = visit?.shown?.choiceID {
+      zooms[mac, default: [:]][String(display)] = zoom
+    }
+  }
+
+  /// Reads the lists again, as another copy of Echo may have changed them since this one read them: a change to a list
+  /// writes the whole of it, so one made over the older reading would drop what that copy kept. A list that can't be
+  /// read now stays as it is here, and isn't written.
+  package func readListsAgain() {
+    let opened = store.keptMoments(forKey: Key.lastOpened)
+    if !opened.isEmpty {
+      lastOpened = opened
+    }
+    if let kept = store.kept([String: Int].self, forKey: Key.wireVersions) {
+      wireVersions = kept
+    }
+    if let kept = store.kept(MacLooks.self, forKey: Key.macLooks) {
+      macLooks = kept
+    }
+    if let kept = store.kept([String: [String: KeptZoom]].self, forKey: Key.zooms) {
+      zooms = kept
+    }
+  }
+
   /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:
   /// nothing is written. Looks from another version that no longer read are dropped: each Mac shows its own name and
   /// icon again.

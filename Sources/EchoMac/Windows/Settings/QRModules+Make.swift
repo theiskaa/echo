@@ -6,11 +6,12 @@ import Foundation
 extension QRModules {
   /// The QR code that holds `text`, at level Q, which restores a quarter of it: enough for the clear circle the view
   /// draws Echo's mark in and a glare or a moiré over a tenth of it besides. Its modules alone, with no quiet zone, as
-  /// the view draws its own.
+  /// the view draws its own. Made off the main actor: on an M5 Pro the first of a launch takes 41 to 85 ms, and each
+  /// after it 9 to 10.
   ///
   /// - Parameter text: What the code holds.
   /// - Returns: The code, or nil when Core Image can't make it.
-  static func make(_ text: String) -> QRModules? {
+  @concurrent static func make(_ text: String) async -> QRModules? {
     let filter = CIFilter.qrCodeGenerator()
     filter.message = Data(text.utf8)
     filter.correctionLevel = "Q"
@@ -40,6 +41,6 @@ extension QRModules {
     return QRModules(side: rows.count, dark: rows.flatMap { Array($0) })
   }
 
-  private static let bitsPerByte = 8
-  private static let midGrey: UInt8 = 128
+  private nonisolated static let bitsPerByte = 8
+  private nonisolated static let midGrey: UInt8 = 128
 }

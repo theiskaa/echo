@@ -212,7 +212,7 @@ struct SideArrivalsTests {
     let made = SideArrivals(keptBy: Self.keeping) { _ in
       // Taking the same lock again on this thread stops the process, so this fails loudly if the grant holds it.
       let offered = arrivals.withLock { $0 }?
-        .offer(Self.side(SideHold("stream") { _ in }))
+        .offer(Self.side(SideHold("stream") {}))
       handed.store(offered == true, ordering: .relaxed)
     }
     arrivals.withLock { $0 = made }

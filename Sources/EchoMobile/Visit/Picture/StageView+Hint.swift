@@ -85,7 +85,7 @@
           map: offersMap,
           back: offersBack,
           in: onPad ?? onPicture,
-          mapLeads: onPad == nil ? byRail : pane.padPlaces().leftHanded,
+          mapLeads: onPad == nil ? byRail : pane.events.padPlaces().leftHanded,
           onPad: onPad != nil,
           glides: zooming.isIdle && !marks.reduceMotion,
           after: pane.keyboardSettles

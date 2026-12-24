@@ -1,18 +1,27 @@
 /// One wait at a time, after which something happens unless a newer wait or a stop came first: how a note, a banner
 /// or a card holds for a moment before it goes.
-final class Hold {
+@MainActor
+package final class Hold {
   private let pause: (Duration) async throws -> Void
-  private var waiting: Task<Void, Never>?
+  /// The wait under way, read so a test can wait until the one it saw has acted or given up.
+  private(set) var waiting: Task<Void, Never>?
 
   /// Creates a hold with no wait under way.
   ///
   /// - Parameter pause: Waits for a while, or throws once cancelled; the real clock unless given.
-  init(pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+  package init(pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
     self.pause = pause
   }
 
+  /// Creates a hold with no wait under way, whose waits are on a clock.
+  ///
+  /// - Parameter clock: What its waits are timed on.
+  package convenience init(on clock: any Clock<Duration>) {
+    self.init { try await clock.sleep(for: $0) }
+  }
+
   /// Whether a wait is under way.
-  var isHolding: Bool {
+  package var isHolding: Bool {
     waiting != nil
   }
 
@@ -21,7 +30,7 @@ final class Hold {
   /// - Parameters:
   ///   - duration: How long to wait.
   ///   - then: What happens once the time has passed, unless a newer wait or a stop came first.
-  func start(for duration: Duration, then: @escaping () -> Void) {
+  package func start(for duration: Duration, then: @escaping () -> Void) {
     waiting?.cancel()
     // Unstructured: the hold's one wait, cancelled by the next wait or by `stop()`, and acting only while it stands.
     waiting = Task { [weak self, pause] in
@@ -35,7 +44,7 @@ final class Hold {
   }
 
   /// Ends the wait under way, which then never acts.
-  func stop() {
+  package func stop() {
     waiting?.cancel()
     waiting = nil
   }

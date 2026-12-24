@@ -38,16 +38,22 @@ extension MobilePresenterTests {
   // Settings as open over the window.
   private var settings: MobileSettingsState {
     MobileSettingsPresenter.state(
-      ownName: "iPad",
-      look: MacLook(),
-      editing: nil,
-      keys: MobileKeysChoice(),
-      pointing: .touch,
-      saveEnergy: true,
-      path: [],
-      version: (number: "1.0", build: "1"),
-      here: .iPad,
-      menuBar: false
+      session: MobileSettingsSession(),
+      facts: MobileSettingsFacts(
+        ownName: "iPad",
+        look: MacLook(),
+        keys: MobileKeysChoice(),
+        pointing: .touch,
+        tracking: .standard,
+        leftHanded: false,
+        dragLock: false,
+        saveEnergy: true,
+        sentFiles: .place,
+        version: "1.0",
+        build: "1",
+        here: .iPad,
+        menuBar: false
+      )
     )
   }
 
