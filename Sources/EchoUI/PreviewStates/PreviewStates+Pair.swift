@@ -46,7 +46,7 @@
 
     /// The page of a new Mac: none listed, and this one not shared.
     static let pairPageFirst = PairPageState(
-      title: "Add your first Mac",
+      title: "Pair your first Mac",
       line: "On your other Mac, open Echo and turn on Share this Mac. Then click Look Again.",
       look: lookAgainMain,
       also: pairAlso
@@ -65,7 +65,7 @@
 
     /// The page for "Pair…", with two Macs nearby.
     static let pairPage = variant(pairPageFirst) { page in
-      page.title = "Add a Mac"
+      page.title = "Pair a Mac"
       page.look = lookAgain
       page.nearby = nearbyMacs
       page.also = pairAlsoShared

@@ -271,11 +271,11 @@ struct MainPresenterTests {
     return page
   }
 
-  @Test("with no Macs the card says how to add the first, and Look Again is its main button once no look is under way")
+  @Test("with no Macs the card says how to pair the first, and Look Again is its main button once no look is under way")
   func noMacs() throws {
     let empty = state()
     let page = try #require(pairPage(empty))
-    #expect(page.title == MacWords.addFirstMac)
+    #expect(page.title == MainWords.pairFirstTitle)
     #expect(page.nearby == nil)
     #expect(page.look == LookAgainState(title: MacWords.lookAgain, isLooking: false, isMain: true))
     #expect(empty.sidebar.selected == nil)
@@ -291,7 +291,7 @@ struct MainPresenterTests {
     #expect(MainPresenter.state(facts, session: session).stage == .reading)
     facts.macsKnown = false
     let shown = MainPresenter.state(facts, session: session)
-    #expect(try #require(pairPage(shown)).title == MacWords.addMacTitle)
+    #expect(try #require(pairPage(shown)).title == MainWords.pairTitle)
   }
 
   @Test(
@@ -327,7 +327,7 @@ struct MainPresenterTests {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     #expect(nearbyOnly(session).sidebar.selected == nil)
     let page = try #require(pairPage(nearbyOnly(session)))
-    #expect(page.title == MacWords.addFirstMac)
+    #expect(page.title == MainWords.pairFirstTitle)
     #expect(page.nearby?.macs.map(\.id) == ["Studio", "Office"])
     session.chosen = .mac(choiceID: "Office")
     #expect(nearbyOnly(session).sidebar.selected == .mac("Office"))
@@ -343,7 +343,7 @@ struct MainPresenterTests {
     let shown = state(macs: macs, unpaired: ["Studio", "Mac mini"], opening: "Mac mini", session: session)
     #expect(shown.sidebar.selected == .add)
     let page = try #require(pairPage(shown))
-    #expect(page.title == MacWords.addMacTitle)
+    #expect(page.title == MainWords.pairTitle)
     #expect(page.look?.isMain == false)
     #expect(page.nearby?.macs.map(\.id) == ["Studio", "Mac mini"])
     #expect(page.nearby?.macs.map(\.canPair) == [true, false])

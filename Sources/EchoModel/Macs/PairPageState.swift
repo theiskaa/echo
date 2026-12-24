@@ -2,7 +2,7 @@
 /// the Macs found nearby that this one can pair with, and what else this Mac offers. With no key to look with, it only
 /// says why.
 public struct PairPageState: Equatable, Sendable {
-  /// "Add your first Mac", or "Add a Mac" once one is the person's, or while Echo can't tell.
+  /// "Pair your first Mac", or "Pair a Mac" once one is the person's, or while Echo can't tell.
   public var title: String
   /// What to do on the other Mac, or why Echo can't look for one.
   public var line: String

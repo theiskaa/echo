@@ -48,6 +48,14 @@ enum MainWords {
     localized: "Others can't click or type.",
     comment: "Main window and panel, under Accessibility is off"
   )
+  static let pairTitle = String(
+    localized: "Pair a Mac",
+    comment: "Main window, pair page: its title, as the sidebar's Pair… opens it"
+  )
+  static let pairFirstTitle = String(
+    localized: "Pair your first Mac",
+    comment: "Main window, pair page: its title while this Mac knows no other"
+  )
   static let addMacLine = String(
     localized:
       "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). Then click \(MacWords.lookAgain).",

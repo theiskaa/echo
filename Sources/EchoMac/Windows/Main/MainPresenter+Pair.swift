@@ -19,7 +19,7 @@ extension MainPresenter {
     let rows = apart(facts.panel.macs, facts)
     let macs = rows.nearby.map(nearby)
     return PairPageState(
-      title: rows.own.isEmpty && facts.macsKnown == true ? MacWords.addFirstMac : MacWords.addMacTitle,
+      title: rows.own.isEmpty && facts.macsKnown == true ? MainWords.pairFirstTitle : MainWords.pairTitle,
       line: facts.localNetworkOff ? MainWords.localNetworkOff : MainWords.addMacLine,
       // With Macs found, Pair is the thing to do.
       look: lookAgain(facts, isMain: macs.isEmpty),
