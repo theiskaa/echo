@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// A bar's View menu, named by its title beside an ellipsis, as VoiceOver reads it too: the one the picture's controls
-/// fold into where the bar has no room for them, and the one the window's own items stand in where no menu bar holds
-/// them.
+/// fold into, with the window's own items after them.
 struct ViewMenu<Content: View>: View {
   /// "View".
   let title: String

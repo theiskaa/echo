@@ -31,7 +31,7 @@
         "Work MacBook",
         symbol: "laptopcomputer",
         detail: "Not sharing",
-        hint: "Turn on sharing on \("Work MacBook".inSentence) to open it"
+        hint: "Turn on sharing there to open it."
       ),
       panelMac(
         "air",
@@ -45,18 +45,25 @@
 
     static let panelInUse = PanelState(
       shareTitle: "Share this Mac",
-      shareDetail: "On. Macs you approved can open it.",
+      shareDetail: "On. Approved devices can open it.",
       isSharing: true,
       callout: nil,
       problemLine: nil,
-      person: PanelPerson(name: "Maya's iMac", symbol: "display", detail: "Controlling · since 10:31", stop: "Stop"),
+      person: PanelPerson(
+        name: "Maya's iMac",
+        symbol: "display",
+        detail: "Controlling · since 10:31",
+        doing: "Controlling",
+        stop: "Stop"
+      ),
       section: "Your Macs",
       macs: macs,
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
       emptyTitle: "No other Macs yet",
       emptyDetail: "On your other Mac, open Echo and turn on Share this Mac.",
-      openSetup: "Open Setup",
+      addMac: "Pair…",
+      openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",
       settingsKey: ",",
@@ -68,12 +75,18 @@
 
     /// A Mac allowed to control, with Accessibility off here.
     static let panelWatchingOnly = variant(panelInUse) { state in
+      state.shareDetail = thisMacShared.line
+      state.need = PanelCallout(
+        title: "Accessibility is off",
+        detail: "Others can't click or type.",
+        actions: [.init(title: "Allow…", event: .allow("accessibility"))]
+      )
       state.person = PanelPerson(
         name: "MacBook Pro",
         symbol: "laptopcomputer",
         detail: "Watching only · since 10:31",
-        stop: "Stop",
-        fix: "To let it control this Mac, turn on Accessibility for Echo."
+        doing: "Watching",
+        stop: "Stop"
       )
     }
 
@@ -81,6 +94,19 @@
     static let panelHearing = variant(panelInUse) { state in
       state.person?.hearing = "Hears this Mac's sound"
       state.person?.stopSound = "Stop Sound"
+    }
+
+    /// Twelve Macs: five that can be opened, and the rest counted.
+    static let panelMany = variant(panelPairs) { state in
+      state.person = nil
+      state.macs = [
+        panelMac("pro", "Maya's MacBook Pro", symbol: "laptopcomputer"),
+        panelMac("living", "Living room iMac", symbol: "display"),
+        studioRow,
+        panelMac("office", "Office", symbol: "laptopcomputer"),
+        panelMac("garage", "Garage", symbol: "macmini"),
+      ]
+      state.more = "7 more are in Echo"
     }
 
     static let panelOpening = variant(panelInUse) { state in
@@ -92,7 +118,7 @@
 
     /// Sharing off, and no other Mac found.
     static let panelEmpty = variant(panelInUse) { state in
-      state.shareDetail = "Off. No other Mac can see it."
+      state.shareDetail = "Off. No other device can see it."
       state.isSharing = false
       state.person = nil
       state.macs = []
@@ -105,18 +131,18 @@
       state.callout = PanelCallout(
         title: "Sharing couldn't start",
         detail: "Another copy of Echo may be open. Quit it, then try again.",
-        actions: [.init(title: "Try Again", event: .share(true), isPrimary: true)]
+        actions: [.init(title: "Try Again", event: .share(true))]
       )
       state.macs = [studioRow]
     }
 
     static let panelPairAgain = variant(panelCantListen) { state in
-      state.shareDetail = "On. Macs you approved can open it."
+      state.shareDetail = "On. Approved devices can open it."
       state.isSharing = true
       state.callout = PanelCallout(
         title: "Pair your Macs again",
         detail: "Echo keeps this Mac's key safer now, so earlier pairings ended.",
-        actions: [.init(title: "Show Macs", event: .showMacs), .init(title: "Done", event: .pairAgainSeen)]
+        actions: [.init(title: "Show Macs", event: .openEcho), .init(title: "Done", event: .pairAgainSeen)]
       )
     }
 

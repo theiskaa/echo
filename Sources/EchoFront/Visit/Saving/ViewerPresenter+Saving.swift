@@ -1,8 +1,9 @@
 import EchoModel
 
 /// What a visit shows of what the device saves: the mark beside its state, a leaf for the person's own modes and a
-/// thermometer for heat, the card the mark opens, with a line for each step that holds and Save Energy's switch, the
-/// note at the picture's foot, and the stats card's line. A Mac shows the stats card's line alone.
+/// thermometer for heat, the card the mark opens, with a line for each step that holds and Save Energy's switch where
+/// a mode is the reason, the note at the picture's foot, and the stats card's line. A Mac shows the stats card's
+/// line alone.
 extension ViewerPresenter {
   // A leaf reads as saving without naming a battery, which Low Data Mode has nothing to do with, and iOS shows Low
   // Power Mode's own battery in its status bar. A thermometer says the picture is slower for the device's sake.
@@ -26,7 +27,7 @@ extension ViewerPresenter {
       tone: tone,
       label: ViewerWords.savingLabel,
       value: ViewerWords.savingReason(reason, here: here),
-      hint: ViewerWords.savingHint
+      hint: tone == .heat ? ViewerWords.savingHeatHint : ViewerWords.savingHint
     )
   }
 
@@ -42,6 +43,38 @@ extension ViewerPresenter {
       return nil
     }
     let (symbol, tone) = figure(reason)
+    let title = ViewerWords.savingReason(reason, here: here)
+    switch tone {
+    case .heat:
+      return SavingCardState(
+        symbol: symbol,
+        tone: tone,
+        title: title,
+        lines: [heatLine(saving, name: name)],
+        close: ViewerWords.savingClose
+      )
+    case .chosen:
+      return SavingCardState(
+        symbol: symbol,
+        tone: tone,
+        title: title,
+        lines: savingLines(saving, name: name, here: here),
+        saveEnergy: SwitchRowState(title: SettingLabelWords.saveEnergy, detail: nil, isOn: saving.saveEnergy),
+        footnote: ViewerWords.saveEnergyAlso,
+        close: ViewerWords.savingClose
+      )
+    }
+  }
+
+  // How slow the picture is, and that it lasts until the device cools, unless a mode keeps it as slow after that.
+  private static func heatLine(_ saving: SavingShown, name: String) -> String {
+    saving.cap == saving.cooledCap
+      ? ViewerWords.savingCap(name, cap: saving.cap)
+      : ViewerWords.savingHeat(name, cap: saving.cap)
+  }
+
+  // Each step that holds for a mode the person chose.
+  private static func savingLines(_ saving: SavingShown, name: String, here: Here) -> [String] {
     var lines: [String] = []
     if saving.cap != .sixty {
       lines.append(ViewerWords.savingCap(name, cap: saving.cap))
@@ -49,15 +82,7 @@ extension ViewerPresenter {
     if saving.sleepsSooner {
       lines.append(ViewerWords.savingScreen(name, here: here))
     }
-    return SavingCardState(
-      symbol: symbol,
-      tone: tone,
-      title: ViewerWords.savingReason(reason, here: here),
-      lines: lines,
-      saveEnergy: SwitchRowState(title: SettingLabelWords.saveEnergy, detail: nil, isOn: saving.saveEnergy),
-      footnote: tone == .heat ? ViewerWords.savingHeatFootnote(here) : ViewerWords.saveEnergyAlso,
-      close: ViewerWords.savingClose
-    )
+    return lines
   }
 
   /// The stats card's line that says why the device saves, or that it saves nothing.

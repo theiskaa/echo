@@ -3,7 +3,8 @@ import EchoUI
 
 /// The panel of the Mac's commands over the pad, open: its commands in the person's order, where each stands, which is
 /// under the finger on ⌘ that opened it, and whether that finger is still down, so its lift picks the command under it.
-/// A finger lifted on none leaves the panel open for a tap. Pure.
+/// A finger lifted on none leaves the panel open for a tap. Quit App stands nearest ⌘, so a finger on its way up over
+/// it never picks it: only one that has been over another command does. Pure.
 nonisolated struct CommandPanel: Equatable {
   /// How long ⌘ is held still, with nothing else touched, before the panel opens: longer than a hold of ⌘ for a
   /// ⌘-click (``StageGesture/holdTime``), so a hold that clicks never waits on it.
@@ -19,6 +20,8 @@ nonisolated struct CommandPanel: Equatable {
   private var frames: [MacCommand: CGRect] = [:]
   // Where the finger that opened it is, in the row's room, while it follows it.
   private var finger: CGPoint?
+  // Whether that finger has been over a command that isn't Quit App, so it may now pick Quit App.
+  private var passedQuit = false
 
   /// Opens the panel.
   ///
@@ -36,7 +39,7 @@ nonisolated struct CommandPanel: Equatable {
   mutating func laidOut(_ frames: [MacCommand: CGRect]) {
     self.frames = frames
     if let finger {
-      under = command(at: finger)
+      find(at: finger)
     }
   }
 
@@ -48,7 +51,15 @@ nonisolated struct CommandPanel: Equatable {
       return
     }
     finger = point
-    under = command(at: point)
+    find(at: point)
+  }
+
+  private mutating func find(at point: CGPoint) {
+    let found = command(at: point)
+    if let found, found != .quitApp {
+      passedQuit = true
+    }
+    under = found == .quitApp && !passedQuit ? nil : found
   }
 
   /// The finger it follows lifted: the command under it is picked; with none, the panel stays open for a tap.

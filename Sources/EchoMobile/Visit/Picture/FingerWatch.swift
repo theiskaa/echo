@@ -11,6 +11,8 @@
   /// between them, which their pinch or scroll is decided by (``TwoFingerPan``), and where each finger is, which the
   /// trackpad's lights follow.
   final class FingerWatch: UIGestureRecognizer {
+    /// A finger is landing, told before it is counted.
+    var landing: (UITouch) -> Void = { _ in }
     /// A finger landed, at this time.
     var landed: (Duration) -> Void = { _ in }
     /// The fingers' middle moved this far in the window, by this time.
@@ -22,6 +24,12 @@
     /// A finger lifted, or its touch was cancelled: its touch, where and when, and whether it was cancelled. Told
     /// before its lift is counted.
     var ended: (ObjectIdentifier, FingerSample, Bool) -> Void = { _, _, _ in }
+    /// iOS lost a finger: it is gone from the screen with no word of its lift, its phase still down. Told before it
+    /// counts as lifted.
+    var lost: () -> Void = {}
+    /// The fingers were taken while still on the screen, as iOS's swipe back takes them. Told before they count as
+    /// lifted.
+    var taken: () -> Void = {}
     /// Two fingers alone are down: their middle in the watched view, the distance between them, and the time, told as
     /// the second lands and as they move.
     var paired: (CGPoint, CGFloat, Duration) -> Void = { _, _, _ in }
@@ -41,10 +49,10 @@
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-      for touch in touches {
-        guard fingers.insert(touch).inserted else {
-          continue
-        }
+      keepOnly(touchesOf: event)
+      for touch in touches where !fingers.contains(touch) {
+        landing(touch)
+        fingers.insert(touch)
         landed(.seconds(touch.timestamp))
       }
       pair(at: event.timestamp)
@@ -71,56 +79,58 @@
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
       lift(touches, at: event.timestamp, cancelled: false)
+      end(with: event)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
       lift(touches, at: event.timestamp, cancelled: true)
+      end(with: event)
     }
 
-    // The watch was ended from outside with fingers still down, as when it is turned off: they count as lifted, so
-    // the count never stands with fingers that no touch will lift.
+    // The watch was ended from outside with fingers still down, as when iOS's swipe back begins: they count as lifted,
+    // so the count never stands with fingers that no touch will lift.
     override func reset() {
       super.reset()
-      let now = ProcessInfo.processInfo.systemUptime
-      let down = fingers
-      fingers.removeAll()
-      for touch in down {
-        ended(ObjectIdentifier(touch), FingerSample(point: touch.location(in: view), time: .seconds(now)), true)
-        lifted(.seconds(now))
+      if !fingers.isEmpty {
+        taken()
       }
-      place()
+      lift(fingers, at: ProcessInfo.processInfo.systemUptime, cancelled: true)
     }
 
-    /// Fingers whose touch ended without the watch hearing it, as when the stage left the window with fingers down,
-    /// count as lifted now, cancelled, so the count never stands with fingers that no touch will lift: one marked
-    /// ended, or one no longer among the touches on the screen, whatever its phase says. Asked as a finger lands,
-    /// before the watch takes it, and as each touch event comes.
-    ///
-    /// - Parameter down: The touches on the screen now, as an event has them; nil where none is at hand.
-    /// - Returns: How many there were.
-    @discardableResult
-    func dropLifted(down: Set<UITouch>? = nil) -> Int {
-      let gone = fingers.filter { finger in
-        finger.phase == .ended || finger.phase == .cancelled || down.map { !$0.contains(finger) } == true
+    // Only fingers among the event's touches stay counted, as one lands or lifts: one that lifts in the same event
+    // lifts now, and one not among them is lost and counts as cancelled. Never asked before the event reaches the
+    // gestures: as UIKit asks which take a finger that lands, its event can still lack others that are down.
+    private func keepOnly(touchesOf event: UIEvent) {
+      guard let touches = event.allTouches else {
+        return
       }
+      for finger in fingers.intersection(touches) where [.ended, .cancelled].contains(finger.phase) {
+        lift([finger], at: finger.timestamp, cancelled: finger.phase == .cancelled)
+      }
+      let gone = fingers.subtracting(touches)
       guard !gone.isEmpty else {
-        return 0
+        return
       }
-      lift(gone, at: ProcessInfo.processInfo.systemUptime, cancelled: true, over: false)
-      return gone.count
+      Log.stage.notice("Fingers gone from the screen, their lift unseen: \(gone.count, privacy: .public)")
+      lost()
+      lift(gone, at: ProcessInfo.processInfo.systemUptime, cancelled: true)
     }
 
-    // Fingers lifted; with none left the watch is over, and is made ready for the next, unless the lift is found as
-    // another finger lands, which the watch is to take.
-    private func lift(_ touches: Set<UITouch>, at time: TimeInterval, cancelled: Bool, over: Bool = true) {
+    // After a lift: any finger lost meanwhile goes too, and with none left the watch is over, ready for the next.
+    private func end(with event: UIEvent) {
+      keepOnly(touchesOf: event)
+      if fingers.isEmpty {
+        state = .failed
+      }
+    }
+
+    // Fingers lifted, each told.
+    private func lift(_ touches: Set<UITouch>, at time: TimeInterval, cancelled: Bool) {
       for touch in touches where fingers.remove(touch) != nil {
         ended(ObjectIdentifier(touch), FingerSample(point: touch.location(in: view), time: .seconds(time)), cancelled)
         lifted(.seconds(time))
       }
       place()
-      if over, fingers.isEmpty {
-        state = .failed
-      }
     }
 
     // One place of a finger, in the watched view, at its own time.

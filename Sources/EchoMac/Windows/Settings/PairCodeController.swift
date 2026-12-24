@@ -3,10 +3,10 @@ import EchoHost
 import EchoLink
 import EchoUI
 
-/// The life of the sheet that pairs an iPhone or iPad, over Settings: the sheet is left out of the picture this Mac
-/// shares before any code draws in it, a new code shows every 30 seconds, and once a device scanned one the sheet asks
-/// whether to allow it, by the prompt's own rule. Closing the sheet, locking the screen or closing Settings ends every
-/// code.
+/// The life of the sheet that pairs an iPhone or iPad, over Settings or the introduction: the sheet is left out of the
+/// picture this Mac shares before any code draws in it, a new code shows every 30 seconds, and once a device scanned
+/// one the sheet asks whether to allow it, by the prompt's own rule. Closing the sheet, locking the screen or closing
+/// the window under it ends every code.
 final class PairCodeController {
   /// How often the sheet's window is looked for once the sheet is asked for: SwiftUI brings it up a turn or more
   /// later. Not measured; with ``looks``, two seconds bound a sheet that never comes.
@@ -38,17 +38,19 @@ final class PairCodeController {
   private var counting: Task<Void, Never>?
   private var going: Task<Void, Never>?
   private var stopWaitingForEnd: (() -> Void)?
+  // Called as the sheet comes up.
+  private var opening: () -> Void = {}
 
   /// Creates the controller, with no sheet up.
   ///
   /// - Parameters:
   ///   - sharing: This Mac's sharing, its invites and who waits for Allow.
   ///   - hidden: Where windows are left out of the picture this Mac shares.
-  ///   - sheet: The sheet's window, as AppKit has it over Settings.
+  ///   - sheet: The sheet's window, as AppKit has it over the window it is on.
   ///   - press: What a press on Allow does.
   ///   - pause: Waits for a while, or throws once cancelled.
   ///   - counted: Draws the time left to answer a device that scanned a code again, a second later.
-  ///   - changed: Draws Settings again.
+  ///   - changed: Draws the window under the sheet again.
   init(
     sharing: PairCodeSharing,
     hidden: HiddenWindows,
@@ -67,14 +69,46 @@ final class PairCodeController {
     self.changed = changed
   }
 
-  /// The person asked for a code in Settings: on Sharing's row, or with the sheet's own button while the sheet is up,
-  /// the only place it can be asked then.
+  /// The person asked for a code: on Sharing's row in Settings, on the introduction's page, or with the sheet's own
+  /// button while the sheet is up, the only place it can be asked then.
   func ask() {
     show(fromSheet: session?.isShown == true)
   }
 
-  /// Allow, on the sheet, for the device that scanned a code and waits.
-  func allow() {
+  /// The person turned sharing on, or tried it again, with the sheet's own button: a sheet that stopped, or couldn't
+  /// show a code, starts over with it. With no sheet up, nothing does.
+  func startOver() {
+    if session?.isShown == true {
+      ask()
+    }
+  }
+
+  /// Keeps this sheet and another's from being up at once: each closes the other as it comes up, so the code shown is
+  /// always of the sheet in front, and a device that scanned one is asked about in one place.
+  ///
+  /// - Parameter other: The other window's.
+  func takesTurns(with other: PairCodeController) {
+    opening = { [weak other] in other?.close() }
+    other.opening = { [weak self] in self?.close() }
+  }
+
+  /// What the person did with the question about the device that scanned a code and waits.
+  ///
+  /// - Parameter answer: What they did.
+  func answer(_ answer: ApprovalEvent) {
+    switch answer {
+    case .allow: allow()
+    case .deny: deny()
+    case .letHear(let on): letHear(on)
+    case .letUnlock(let on): letUnlock(on)
+    case .letControl, .remember:
+      // Never asked on the sheet: a device that scanned may what new Macs may, and is always remembered.
+      break
+    }
+  }
+
+  // Allow, for the device that scanned a code and waits.
+  private func allow() {
     // The press is read while AppKit is still handling the click or key that ran the action, if one did.
     guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
       return
@@ -82,11 +116,8 @@ final class PairCodeController {
     press.allow(request, from: origin)
   }
 
-  /// Let it hear this Mac, on the sheet, for the device that scanned a code and waits: counted as a choice beside
-  /// Allow, as Unlock is.
-  ///
-  /// - Parameter on: Whether it may hear this Mac.
-  func letHear(_ on: Bool) {
+  // Whether that device may hear this Mac: counted as a choice beside Allow, as Unlock is.
+  private func letHear(_ on: Bool) {
     guard sharing.asking() != nil, let origin = sheet.pressOrigin() else {
       return
     }
@@ -94,12 +125,9 @@ final class PairCodeController {
     sharing.letHear(on)
   }
 
-  /// Let it unlock this Mac, on the sheet, for the device that scanned a code and waits: counted as a choice beside
-  /// Allow, so one changed other than by the person's own click or key has macOS confirm the owner before Allow lets
-  /// the device in.
-  ///
-  /// - Parameter on: Whether it may unlock this Mac.
-  func letUnlock(_ on: Bool) {
+  // Whether that device may unlock this Mac: counted as a choice beside Allow, so one changed other than by the
+  // person's own click or key has macOS confirm the owner before Allow lets the device in.
+  private func letUnlock(_ on: Bool) {
     guard sharing.asking() != nil, let origin = sheet.pressOrigin() else {
       return
     }
@@ -107,8 +135,8 @@ final class PairCodeController {
     sharing.letUnlock(on)
   }
 
-  /// Don't Allow, on the sheet, for the device that scanned a code and waits.
-  func deny() {
+  // Don't Allow, for that device.
+  private func deny() {
     if let request = sharing.asking() {
       press.deny(request)
     }
@@ -173,8 +201,8 @@ final class PairCodeController {
     }
   }
 
-  /// Settings' window closes: the sheet goes with it, and its window comes back into the picture only once it has
-  /// gone from the screen.
+  /// The window under the sheet closes: the sheet goes with it, and its window comes back into the picture only once
+  /// it has gone from the screen.
   func windowClosed() {
     session?.wanted = false
     close()
@@ -185,6 +213,8 @@ final class PairCodeController {
     guard session == nil, sheet.attached() == nil else {
       return
     }
+    opening()
+    sharing.start()
     session = PairCodeSession()
     changed()
     following = follow { [sharing] in
@@ -332,7 +362,7 @@ final class PairCodeController {
     let was = session?.asking
     session?.asking = request?.id
     if let request, press.shows(request) {
-      sheet.announce(PairCodeWords.allow(ApprovalPresenter.shown(request.name)))
+      sheet.announce(ApprovalWords.title(ApprovalPresenter.shown(request.name)))
       count()
     }
     if request == nil, was != nil {

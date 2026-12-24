@@ -1,8 +1,8 @@
 import EchoLink
 import EchoModel
 
-/// The editor's state, from the draft, wherever a Mac's name and icon are changed. An iPhone's or an iPad's own name is
-/// changed in the same editor, drawn with its own icon and no icons to pick. Pure.
+/// The editor's state, from the draft, wherever a Mac's name and icon are changed. An iPhone's or an iPad's own name
+/// has no editor: Settings changes it where it stands. Pure.
 package enum MacEditorPresenter {
   /// The editor.
   ///
@@ -13,18 +13,17 @@ package enum MacEditorPresenter {
   /// - Returns: What the editor draws.
   package static func state(_ edit: MacEdit, target: EditTarget, here: Here) -> MacEditorState {
     let look = edit.look
-    let own = edit.mac == .thisDevice ? here.ownIcon : nil
-    let icon = own ?? look.shownIcon(own: edit.own)
-    let offered = own == nil ? MacIcon.macs : []
+    let icon = look.shownIcon(own: edit.own)
     return MacEditorState(
       target: target,
       place: edit.place,
+      title: MacEditorWords.title,
       name: edit.name,
       placeholder: edit.own,
       nameLabel: MacEditorWords.name,
-      note: edit.mac == .thisDevice ? MacEditorWords.othersSee(here) : MacEditorWords.onlyHere(here),
+      note: edit.mac == .thisDevice ? MacEditorWords.othersSee : MacEditorWords.onlyHere(here),
       icon: icon,
-      choices: offered.map { MacIconChoice(icon: $0, name: MacEditorWords.icon($0), isSelected: $0 == icon) },
+      choices: MacIcon.macs.map { MacIconChoice(icon: $0, name: MacEditorWords.icon($0), isSelected: $0 == icon) },
       iconsLabel: MacEditorWords.icon,
       reset: MacEditorWords.reset,
       canReset: !look.isEmpty,
@@ -39,12 +38,15 @@ package enum MacEditorPresenter {
   ///   - edit: The draft.
   ///   - macs: The Macs the window lists.
   ///   - here: The device the person is at.
-  /// - Returns: What the editor draws; nil once another Mac being changed is no longer listed.
+  /// - Returns: What the editor draws; nil once another Mac being changed is no longer listed, and for an iPhone's or
+  ///   an iPad's own name.
   package static func state(_ edit: MacEdit, in macs: [ListedMac], here: Here) -> MacEditorState? {
-    switch edit.mac {
-    case .thisDevice:
+    switch (edit.mac, here) {
+    case (.thisDevice, .mac):
       state(edit, target: .thisMac, here: here)
-    case .other(let id):
+    case (.thisDevice, .iPad), (.thisDevice, .iPhone):
+      nil
+    case (.other(let id), _):
       macs.first { $0.choiceID == id }
         .map { state(edit, target: .mac($0.id), here: here) }
     }

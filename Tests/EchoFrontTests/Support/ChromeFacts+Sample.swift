@@ -9,7 +9,7 @@ extension ChromeFacts {
   static let here = MacIcon.iMac.symbol
 
   /// What the chrome is drawn from as "home iMac" visits "work": watching, fitted, with each wait already said to have
-  /// lasted long enough to show, and a newer Echo to get only on a Mac.
+  /// lasted long enough to show.
   ///
   /// - Parameters:
   ///   - phase: Where the visit has got to.
@@ -32,8 +32,7 @@ extension ChromeFacts {
       pairAgainFailed: nil,
       routed: false,
       keys: "⌘Esc",
-      keysCapped: "⌘ Esc",
-      canDownload: here == .mac
+      keysCapped: "⌘ Esc"
     )
   }
 

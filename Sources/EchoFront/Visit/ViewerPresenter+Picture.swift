@@ -21,17 +21,17 @@ extension ViewerPresenter {
       let says = facts.connectingShown || watching.retrying
       state.status = ViewerWords.connectingState
       state.dot = .waiting
-      state.message = says ? connecting(facts.name, still: facts.stillWaiting, cancel: false) : nil
+      state.message = says ? connecting(facts.name, still: facts.stillWaiting) : nil
       return
     }
     live(&state, watching, facts)
   }
 
-  /// A picture that isn't live: dimmed, Reconnecting in the header, and nothing typed is sent, control coming back
-  /// with the next picture if it was on; the chip says so over it once the pause has lasted, so a short one shows
-  /// little. Only a Mac says that nothing typed is sent: an iPad sends none. Watch · Control stays as it was while
-  /// control comes back, Control chosen, so a short pause doesn't grey it out and back; Watch then gives control back
-  /// for good. Otherwise Control waits for the picture. No speaker shows over it.
+  /// A picture that isn't live: dimmed, Reconnecting in the header, control coming back with the next picture if it was
+  /// on; the chip says so over it once the pause has lasted, so a short one shows little. Only a Mac says that nothing
+  /// typed is sent: an iPhone or iPad keeps it and sends it once the picture is back. Watch · Control stays as it was
+  /// while control comes back, Control chosen, so a short pause doesn't grey it out and back; Watch then gives control
+  /// back for good. Otherwise Control waits for the picture. No speaker shows over it.
   static func pause(_ state: inout ViewerChromeState, _ facts: ChromeFacts) {
     // A paused picture has no speaker: the sound it played is muted, and a press on it could reach the next link.
     state.sound = nil
@@ -105,19 +105,19 @@ extension ViewerPresenter {
         device: facts.otherFigure,
         badge: orange(ViewerFigure.recording),
         title: ViewerWords.noPicture(name),
-        body: ViewerWords.noPictureBody(name),
+        body: ViewerWords.noPictureBody(name, here: facts.here),
         waiting: ViewerWords.waitingFor(name)
       )
-      return Said(status: ViewerWords.waitingTitle(name), dot: .waiting, message: message)
+      return Said(status: ViewerWords.waitingState(for: name, here: facts.here), dot: .waiting, message: message)
     }
     if watching.pictureProblem != nil {
       let message = ViewerMessage(
         device: facts.otherFigure,
         badge: grey(ViewerFigure.failed),
-        title: ViewerWords.pictureStopped(name),
-        body: ViewerWords.pictureStoppedBody(name),
+        title: ViewerWords.pictureStopped(name, here: facts.here),
+        body: ViewerWords.pictureStoppedBody(name, here: facts.here),
         action: next(ViewerWords.tryAgain, .retryPicture),
-        help: ViewerWords.pictureStoppedHelp(name)
+        help: ViewerWords.pictureStoppedHelp(name, here: facts.here)
       )
       return Said(status: ViewerWords.noPictureState, message: message)
     }
@@ -153,7 +153,7 @@ extension ViewerPresenter {
     case .allowed:
       message.body = ViewerWords.notAllowedToUnlock(name, here: facts.here)
       message.help = ViewerWords.allowOn(name, here: facts.here)
-      message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice.inSentence)
+      message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice)
     case .needsAccessibility:
       message.body = ViewerWords.unlockNeedsAccessibility(name, here: facts.here)
     case .watchOnly:
@@ -165,7 +165,11 @@ extension ViewerPresenter {
   // The picture shows: its stats, who controls it and why not, and what the device saves.
   private static func live(_ state: inout ViewerChromeState, _ watching: Watching, _ facts: ChromeFacts) {
     state.hasPicture = true
-    state.statsLines = state.showsStats ? stats(watching, device: deviceLines(facts)) : []
+    if state.showsStats {
+      let device = deviceLines(facts)
+      state.statsLines = stats(watching, device: device)
+      state.padStats = padStats(watching, device: device, here: facts.here)
+    }
     state.canControl = watching.control == .allowed
     state.mode = state.canControl ? facts.mode : .watching
     state.status =
@@ -186,7 +190,10 @@ extension ViewerPresenter {
       state.saving = savingMark(saving, here: facts.here)
       state.savingCard = savingCard(saving, name: facts.name, here: facts.here)
       // Why the picture is slower gives way to a note already there.
-      state.note = state.note ?? saving.note.map { ViewerWords.savingNote($0, name: facts.name, here: facts.here) }
+      if state.note == nil, let note = saving.note {
+        state.note = ViewerWords.savingNote(note, name: facts.name, here: facts.here)
+        state.noteSaysHeat = true
+      }
     }
   }
 

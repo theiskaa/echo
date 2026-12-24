@@ -1,18 +1,22 @@
 #if os(iOS)
   import EchoFront
   import EchoUI
+  import SwiftUI
   import UIKit
 
   extension StageView {
-    /// The view moved, to the picture's view at `scale` as if scrolled to `offset`: the map in the corner follows it
-    /// while zoomed past Fit (``ZoomMap``), and the zoom hint says the zoom while the person moves it by hand
-    /// (``ZoomHint``), and goes a moment after the last move.
+    /// The view moved, to the picture's view at `scale` as if scrolled to `offset`: the map in the corner shows it
+    /// while zoomed past Fit and the person moves it by hand (``ZoomMap``), and the zoom hint says the zoom while the
+    /// person moves it by hand (``ZoomHint``); each goes a moment after the last move.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
     ///   - mover: What moved it.
     func hintFollows(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
+      if let pane, mapRule.moved(by: mover, at: pane.elapsed()) {
+        waitToHideMap()
+      }
       mapFollows(scale: scale, offset: offset)
       guard let pane, let fit = pane.fit, let points = pane.points, points.width > 0,
         let chrome = pane.chrome
@@ -32,10 +36,12 @@
     }
 
     /// The map in the corner shows what of the display shows with the picture's view at `scale` as if scrolled to
-    /// `offset`, standing in the top trailing corner of what shows of the picture, or beside the rail in its top
-    /// corner by the rail, while zoomed past Fit and Echo's keyboard is down, or the person asked for it back;
-    /// otherwise it goes. While the keyboard is up, Show Map stands in its place, and Back to Last Click beside it, or
-    /// beside the map, toward the picture's middle.
+    /// `offset`, standing in the top trailing corner of what shows of the picture, or between the rails in its top
+    /// corner by the keys' rail, while zoomed past Fit and the person moves the view, or drags in the map, with Echo's
+    /// keyboard down, or asked for it back with it up; otherwise it goes. While the keyboard is up, Show Map and Back
+    /// to Last Click stand on the pad under the picture, clear of the stats there, from when the keyboard and the pad
+    /// on it rest; where no pad has the room, Show Map stands in the map's corner and Back to Last Click beside the
+    /// map's place, toward the picture's middle.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
@@ -52,25 +58,38 @@
       let zoomed = ZoomHint.pastFit(picture.width / points.width, fit: fit)
       let shown = shownFrame(scale: scale, offset: offset, in: scroller.frame)
         .intersection(uncovered)
-      let showsMap = ZoomMap.shows(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
+      let showsMap = ZoomMap.shows(
+        zoomed: zoomed,
+        typing: pane.keyboardUp,
+        asked: pane.mapAsked,
+        moving: mapRule.shows(at: pane.elapsed())
+      )
       let offersMap = ZoomMap.offers(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
       let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
       let mapWidth = ZoomMap.size(display, look: .tokens).width
       let byRail = pane.room?.rail == .leading
-      var corner = CGPoint(
+      let corner = CGPoint(
         x: byRail ? shown.minX + ZoomHintLook.mapInset + mapWidth : shown.maxX - ZoomHintLook.mapInset,
         y: shown.minY + ZoomHintLook.mapInset
       )
-      let beside = showsMap ? mapWidth + ZoomHintLook.mapInset : .zero
-      let count = CGFloat([offersMap, offersBack].filter { $0 }.count)
-      let buttons = count * ZoomHintLook.button + max(.zero, count - 1) * ZoomHintLook.mapInset
-      let trailing = byRail ? corner.x - mapWidth + beside + buttons : corner.x - beside
-      // The speaker stands in the card's top trailing corner: what would reach under it stands below it instead.
-      let speaker = ZoomMap.speakerRoom(in: scroller.frame, look: .tokens)
-      let reach = byRail && count > 0 ? max(corner.x, trailing) : corner.x
-      corner = ZoomMap.corner(corner, reach: reach, clearOf: speaker)
       if offersMap || offersBack {
-        mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: trailing, y: corner.y))
+        let onPad = padButtons(at: picture.width / points.width)
+        let width = mapWidth + ZoomHintLook.mapInset + ZoomHintLook.button
+        let onPicture = CGRect(
+          x: byRail ? corner.x - mapWidth : corner.x - width,
+          y: corner.y,
+          width: width,
+          height: ZoomHintLook.button
+        )
+        mapButtons.show(
+          map: offersMap,
+          back: offersBack,
+          in: onPad ?? onPicture,
+          mapLeads: onPad == nil ? byRail : pane.padPlaces().leftHanded,
+          onPad: onPad != nil,
+          glides: zooming.isIdle && !marks.reduceMotion,
+          after: pane.keyboardSettles
+        )
       } else {
         mapButtons.hide()
       }
@@ -82,7 +101,19 @@
       map.show(part.rect, display: display, corner: corner, reduceMotion: marks.reduceMotion)
     }
 
-    /// The map and its buttons follow what shows now, as the keyboard came or went or the person asked for the map.
+    // Where the map's buttons stand on the pad under the picture at a zoom, a pinch's own while one moves it; nil where
+    // no pad stands under it, or it is too short.
+    private func padButtons(at zoom: CGFloat) -> CGRect? {
+      guard let pane, let pad = pane.padSplit(at: zoom)?.pad else {
+        return nil
+      }
+      let textSize = DynamicTypeSize(traitCollection.preferredContentSizeCategory) ?? .large
+      return padPlaces(pad)
+        .buttons(StageMapButtons.pair, on: pad, stats: pane.chrome?.padStats != nil, at: textSize)
+    }
+
+    /// The map and its buttons follow what shows now, as the keyboard came or went, the person asked for the map, or
+    /// they stopped moving the view.
     func refreshMap() {
       guard zooming.isIdle else {
         return
@@ -105,6 +136,32 @@
       pane?.movedByHand(to: nil)
       scroll(to: offset, by: .hand)
       rests(at: offset)
+    }
+
+    // One wait at a time for the map to go, on the pane's clock, waiting on while moves by hand go on or a finger holds
+    // the map.
+    private func waitToHideMap() {
+      guard mapTimer == nil, let pane, let wait = mapRule.goes(after: pane.elapsed()) else {
+        return
+      }
+      mapTimer = pane.after(wait) { [weak self] _ in
+        self?.mapWaited()
+      }
+    }
+
+    /// The map's wait is over: it goes, unless the view moved since or a finger holds the map, when it waits on.
+    func mapWaited() {
+      mapTimer = nil
+      guard let pane else {
+        return
+      }
+      let holds = map.dragging && mapRule.moved(by: .hand, at: pane.elapsed())
+      guard !holds, !mapRule.shows(at: pane.elapsed()) else {
+        waitToHideMap()
+        return
+      }
+      mapRule.went()
+      refreshMap()
     }
 
     // One wait at a time for the hint to go, on the pane's clock, waiting on while moves by hand go on.

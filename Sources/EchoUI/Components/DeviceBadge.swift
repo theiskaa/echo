@@ -18,7 +18,7 @@ struct DeviceBadge: View {
   ///   - badge: What happened, or nil for no badge.
   ///   - figure: The sizes it is drawn at.
   ///   - ground: What it stands on, which the badge's ring is drawn in.
-  ///   - faded: Whether a Mac on a tile is drawn faded, as a row's for a Mac out of reach.
+  ///   - faded: Whether the Mac is drawn faded, as a row's for a Mac out of reach; its badge never is.
   init(device: String, badge: ViewerBadge?, figure: DeviceFigure, ground: Color, faded: Bool = false) {
     self.device = device
     self.badge = badge
@@ -65,6 +65,7 @@ struct DeviceBadge: View {
         .scaledToFit()
         .fontWeight(.thin)
         .foregroundStyle(.secondary)
+        .opacity(faded ? MainLayout.dimmed : 1)
         .frame(width: figure.device.width, height: figure.device.height)
     }
   }

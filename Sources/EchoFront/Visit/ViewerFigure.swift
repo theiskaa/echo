@@ -11,7 +11,6 @@ enum ViewerFigure {
   static let recording = "record.circle"
   static let reopening = "arrow.clockwise"
   static let failed = "exclamationmark"
-  static let matched = "checkmark"
   static let differ = "xmark"
   static let locked = "lock.fill"
   static let lidClosed = "moon.fill"

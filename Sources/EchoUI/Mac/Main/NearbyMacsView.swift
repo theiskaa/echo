@@ -1,23 +1,20 @@
 import SwiftUI
 
-/// The Macs found nearby, each with Pair, or what stands in their place.
+/// The Macs found nearby, on the pair page, each with Pair.
 struct NearbyMacsView: View {
   let nearby: NearbyMacsState
   let send: (MainWindowEvent) -> Void
 
   var body: some View {
-    if let note = nearby.note {
-      NearbyNote(note: note, send: send)
-    } else {
-      FormGroup(title: nearby.heading, look: .card) {
-        ForEach(nearby.macs) { mac in
-          FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
-            Button(nearby.pair) { send(mac.event) }
-              .formButton(.quiet)
-              .disabled(!mac.canPair)
-          }
-          .opacity(mac.isDimmed ? MainLayout.dimmed : 1)
+    FormGroup(title: nearby.heading, look: .card, titleLook: .page, rowsLead: .device) {
+      ForEach(nearby.macs) { mac in
+        FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
+          Button(nearby.pair) { send(mac.event) }
+            .buttonStyle(.capsule)
+            .disabled(!mac.canPair)
+            .accessibilityValue(mac.name)
         }
+        .opacity(mac.isDimmed ? MainLayout.dimmed : 1)
       }
     }
   }
@@ -28,7 +25,7 @@ struct NearbyMacsView: View {
     LightAndDark(alignment: .top) {
       NearbyMacsView(nearby: PreviewStates.nearbyMacs) { _ in }
         .padding(Spacing.xxl)
-        .frame(width: MainLayout.pageWidth)
+        .frame(width: MainLayout.pairPageWidth)
         .background(Colors.card)
     }
   }

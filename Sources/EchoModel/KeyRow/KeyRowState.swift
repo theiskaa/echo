@@ -88,4 +88,13 @@ public struct KeyRowState: Equatable, Sendable {
   public func caps(_ keys: [KeyRowKey]) -> [KeyRowCap] {
     keys.compactMap(cap(for:))
   }
+
+  /// Whether a key stands on the left card or on the page the middle shows, so it is there to press.
+  ///
+  /// - Parameter key: The key.
+  /// - Returns: Whether it does.
+  public func shows(_ key: KeyRowKey) -> Bool {
+    let page = swapped ? shortcuts : middle
+    return left.contains(key) || page.contains(key)
+  }
 }

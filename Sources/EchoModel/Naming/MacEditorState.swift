@@ -5,6 +5,8 @@ public struct MacEditorState: Equatable, Sendable {
   public var target: EditTarget
   /// Where it is being changed.
   public var place: EditPlace
+  /// "Rename", over it where it is a page of a sheet.
+  public var title: String
   /// The name as typed so far; empty for the Mac's own name.
   public var name: String
   /// The Mac's own name, shown in the empty field.
@@ -32,6 +34,7 @@ public struct MacEditorState: Equatable, Sendable {
   public init(
     target: EditTarget,
     place: EditPlace,
+    title: String,
     name: String,
     placeholder: String,
     nameLabel: String,
@@ -46,6 +49,7 @@ public struct MacEditorState: Equatable, Sendable {
   ) {
     self.target = target
     self.place = place
+    self.title = title
     self.name = name
     self.placeholder = placeholder
     self.nameLabel = nameLabel

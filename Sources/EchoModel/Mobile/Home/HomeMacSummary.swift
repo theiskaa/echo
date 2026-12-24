@@ -5,7 +5,7 @@ public struct HomeMacSummary: Equatable, Sendable {
   public var name: String
   /// The symbol for its kind of Mac.
   public var symbol: String
-  /// "Ready", "Can't reach", "Didn't answer just now": the line's first half, which stands alone where the whole
+  /// "Ready", "Can't reach", "Didn't answer": the line's first half, which stands alone where the whole
   /// doesn't fit.
   public var status: String
   /// "Ready · opened 2 h ago", "Can't reach · opened Tuesday", "Connecting…".

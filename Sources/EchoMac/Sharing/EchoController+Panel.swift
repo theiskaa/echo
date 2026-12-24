@@ -1,6 +1,7 @@
 import EchoFront
 import EchoLink
 import EchoUI
+import Foundation
 
 extension EchoController {
   /// This Mac's name, as other Macs see it: the one the person chose, else its own.
@@ -28,14 +29,20 @@ extension EchoController {
     directory.paired
   }
 
-  /// The Macs found that this one neither opens nor lets in as paired, for Settings.
-  var otherMacs: [ListedMac] {
-    directory.unpaired
-  }
-
   /// What the menu bar panel draws.
-  var panel: PanelState {
-    panel(looks: preferences.looks, macs: directory.listed)
+  ///
+  /// - Parameters:
+  ///   - permissions: Whether each permission is on.
+  ///   - macOS: This Mac's macOS, which names the permissions.
+  /// - Returns: The panel.
+  func panel(permissions: [Permission: Bool], macOS: OperatingSystemVersion) -> PanelState {
+    panel(
+      looks: preferences.looks,
+      macs: directory.listed,
+      most: PanelPresenter.most,
+      permissions: permissions,
+      macOS: macOS
+    )
   }
 
   /// What the menu bar panel draws, with the names and icons given, as while the main window shows a name being typed.
@@ -43,21 +50,38 @@ extension EchoController {
   /// - Parameters:
   ///   - looks: The names and icons to show.
   ///   - macs: The Macs to list, from ``MacDirectory/listed`` as the draw already read them.
+  ///   - most: How many of them to list at most; every one unless given, as the main window does.
+  ///   - permissions: Whether each permission is on.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   /// - Returns: The panel.
-  func panel(looks: MacLooks, macs: [ListedMac]) -> PanelState {
-    PanelPresenter.state(
+  func panel(
+    looks: MacLooks,
+    macs: [ListedMac],
+    most: Int = .max,
+    permissions: [Permission: Bool],
+    macOS: OperatingSystemVersion
+  ) -> PanelState {
+    let visit = viewer?.visit
+    return PanelPresenter.state(
       PanelFacts(
         sharing: sharing,
         host: host,
         since: personSince,
         macs: macs,
-        connection: viewer?.visit.connection ?? .idle,
+        most: most,
+        connection: visit?.connection ?? .idle,
         problem: problem,
         looking: isLooking,
-        visiting: viewer?.visit.visiting,
+        localNetworkOff: search.localNetworkOff,
+        visiting: visit?.visiting,
+        visit: visit?.shown,
         looks: looks,
         now: now(),
-        handingOver: handingOver
+        handingOver: handingOver,
+        permissions: permissions,
+        asked: preferences.asked,
+        reopening: isClosed,
+        macOS: macOS
       )
     )
   }
@@ -66,7 +90,7 @@ extension EchoController {
   var glyph: GlyphState {
     PanelPresenter.glyph(
       sharing: sharing,
-      wanted: preferences.shareThisMac && !isClosed,
+      wanted: preferences.shareThisMac && !isClosed && !sharingWaits,
       host: host,
       connection: viewer?.visit.connection ?? .idle,
       looks: looks

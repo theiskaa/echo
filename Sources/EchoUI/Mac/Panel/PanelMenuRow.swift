@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings… and Quit, as menu items with their shortcuts.
+/// One of the panel's last rows, such as Open Echo or Quit, as a menu's item with its shortcut if it has one.
 struct PanelMenuRow: View {
   let title: String
   let keys: String

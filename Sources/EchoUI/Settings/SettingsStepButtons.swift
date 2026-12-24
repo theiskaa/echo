@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The previous and next section's buttons before the section's name, in one capsule as System Settings' toolbar has
-/// them, each lit under the pointer as the sidebar toggle is, and pale at the first or last section.
+/// The previous and next section's buttons before the section's name, in one capsule, each lit under the pointer as the
+/// sidebar toggle is, and pale at the first or last section.
 struct SettingsStepButtons: View {
   let state: SettingsStepState
   let send: (SettingsEvent) -> Void
@@ -45,7 +45,7 @@ struct SettingsStepButtons: View {
         SettingsStepButtons(state: PreviewStates.settingsHome.steps) { _ in }
         SettingsStepButtons(state: PreviewStates.settings(.picture).steps) { _ in }
       }
-      .sampleOver(Colors.settingsPane)
+      .sampleOver(Colors.groundRecessed)
     }
   }
 #endif

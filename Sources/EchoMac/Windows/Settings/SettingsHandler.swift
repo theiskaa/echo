@@ -2,7 +2,8 @@ import AppKit
 import EchoHost
 import EchoUI
 
-/// What Setup, Settings and the banner do with the person's choices: the app's, and none of a window's own.
+/// What Settings, the introduction, the banner and the main window's sidebar do with the person's choices: the app's,
+/// and none of a window's own.
 struct SettingsHandler {
   let echo: EchoController
   let preferences: Preferences
@@ -30,7 +31,6 @@ struct SettingsHandler {
       }
       // The guide, never macOS's own prompt: the prompt lists Echo switched off, where dragging it in again may not
       // turn it on.
-      preferences.noteAsked(permission)
       guide.open(permission, from: origin)
     case .reopen:
       reopen()
@@ -63,7 +63,7 @@ struct SettingsHandler {
     case .showInFinder:
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
     case .choose, .toggleSidebar, .search, .previous, .next, .editThisMac, .editor, .showPairCode, .closePairCode,
-      .allowScan, .hearScan, .unlockScan, .denyScan, .letHear, .letUnlock:
+      .answerScan, .letHear, .letUnlock:
       // Settings' own, which its window answers and never hands on: its section, the previous and next one, its search,
       // its sidebar, the draft of this Mac's name and icon, the sheet that pairs an iPhone or iPad, and Sound, whose
       // press it reads.
@@ -71,8 +71,8 @@ struct SettingsHandler {
     }
   }
 
-  /// Reopens Echo, so it sees Screen Recording turned on: once, and not while an update closed it, as a second click,
-  /// or another Reopen's, while Echo reopens would open a second copy.
+  /// Reopens Echo, so it sees Screen Recording turned on, or can share again: once, and not while an update closed it,
+  /// as a second click, or another Reopen's, while Echo reopens would open a second copy.
   func reopen() {
     guard !echo.isClosed else {
       return

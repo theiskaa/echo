@@ -13,10 +13,13 @@ public struct PictureRenderer: @unchecked Sendable {
   // centred at its own size rather than stretched by a fraction of a pixel.
   private static let slack = 2
 
-  // Unchecked: the GPU reads these until the command buffer completes; they are only kept alive, never touched.
+  // Unchecked: the GPU reads these until the command buffer completes; they are only kept alive, never touched. The
+  // planes keep the cache they came from: freed as the renderer goes, on one thread, while the last picture's planes go
+  // on another, it crashed CoreVideo within 10,000 tries on macOS 27.0.1, and never in 120,000 once kept.
   private struct InUse: @unchecked Sendable {
     let picture: CVPixelBuffer
     let planes: [CVMetalTexture]
+    let textures: CVMetalTextureCache
   }
 
   private let layer: CAMetalLayer
@@ -100,7 +103,7 @@ public struct PictureRenderer: @unchecked Sendable {
     guard encode(lumaTexture, chromaTexture, into: drawable.texture, on: commands) else {
       return false
     }
-    let inUse = InUse(picture: picture, planes: [luma, chroma])
+    let inUse = InUse(picture: picture, planes: [luma, chroma], textures: textures)
     // A picture handed to the layer has landed whether or not the screen showed it: a layer kept clear until a new
     // part's picture lands is never composited, so its drawables report no time, and waiting for one would keep it
     // clear for good.

@@ -7,9 +7,9 @@ import EchoViewer
 import EchoWire
 import Observation
 
-/// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, Setup, Settings, the prompt
-/// and the banner ask, and holds what each of them draws. Its state is set only in this file, which starts and stops
-/// sharing and closes Echo for an update or a reopen; its extensions read it and ask for those changes.
+/// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, the main window, Settings,
+/// the prompt and the banner ask, and holds what each of them draws. Its state is set only in this file, which starts
+/// and stops sharing and closes Echo for an update or a reopen; its extensions read it and ask for those changes.
 @Observable
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
@@ -31,9 +31,11 @@ final class EchoController {
   var directory: MacDirectory {
     search.directory
   }
-  /// Whether the last read of the paired Macs could say which they are.
-  var macsKnown = false
-  /// What went wrong last, until the person acts again.
+  /// Whether the last read of the paired Macs could say which they are; nil until the first, moments into a launch.
+  var macsKnown: Bool?
+  /// How many Macs the last paired list that could be read held; nil until one could.
+  @ObservationIgnored var pairedCount: Int?
+  /// What went wrong last, until the person acts again or, where the service said it, the service is over it.
   private(set) var failure: Problem?
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until
   /// Echo quits, as what it keeps is never let go, so this stays once sharing has stopped for it.
@@ -152,6 +154,10 @@ final class EchoController {
     case .success(let thisMac):
       self.thisMac = thisMac
       viewer = makeViewer(thisMac) { [weak self] in
+        // Told at once, as a visit being left is gone by the time the paired Macs are read.
+        if let visit = self?.viewer?.visit {
+          self?.search.ended(visit)
+        }
         // Unstructured: reads the paired Macs again after a connection moved on.
         Task { await self?.refreshMacs() }
       }
@@ -175,14 +181,14 @@ final class EchoController {
     case .failure(let error):
       self.thisMac = nil
       failure = .link(error)
+      // With no key there is nothing to pair with, and the window says why.
+      preferences.shared.introduction.setAside()
     }
     if handingOver {
       self.handingOver = true
       shutForUpdate(true)
     }
-    if preferences.shareThisMac {
-      startSharing()
-    }
+    resumeSharing()
   }
 
   /// Does what the person asked. While Echo is closed, nothing that would let a session start goes through: sharing
@@ -191,7 +197,7 @@ final class EchoController {
   /// - Parameter action: What they asked.
   func send(_ action: EchoAction) {
     switch action {
-    case .share(let on):
+    case .share(let on, let later):
       // An install has handed sharing as it stood to the new copy: it changes only once that copy is in charge.
       guard !handingOver else { return }
       // Without this Mac's key nothing can be shared, and saying so stays.
@@ -199,15 +205,20 @@ final class EchoController {
         failure = nil
       }
       preferences.shareThisMac = on
+      if !preferences.sharingChosen {
+        preferences.sharingChosen = true
+      }
       lifetime.startOver()
       if !on {
         stopSharing()
-      } else if isClosed {
-        // Shown as the person set it, and started once Echo opens again; without this Mac's key nothing can be.
-        sharing = thisMac != nil
       } else {
-        // A Stop still holding is waited out: the new service knows nothing of the Mac stopped.
-        resumeSharing()
+        // Shown as the person set it, unless it waits, and started once Echo is open; without this Mac's key nothing
+        // can be.
+        sharing = thisMac != nil && !(later && sharingWaits)
+        if !isClosed {
+          // A Stop still holding is waited out: the new service knows nothing of the Mac stopped.
+          resumeSharing()
+        }
       }
     case .letControl(let on):
       prompt.control = on
@@ -261,7 +272,7 @@ final class EchoController {
       failure = nil
       forgetOpened(id)
     case .keepLook(let look, let id):
-      preferences.looks.keep(look, for: id)
+      keepLook(look, for: id)
     case .keepThisMacLook(let look):
       let was = name
       preferences.looks.thisDevice = look
@@ -320,6 +331,10 @@ final class EchoController {
       sharingEnded()
     }
     sharing = true
+    // Only the first time: each set writes the user defaults.
+    if !preferences.hasShared {
+      preferences.hasShared = true
+    }
   }
 
   // The service's run ended: closing stops this copy listening but not the person's choice, so the switch stays as
@@ -349,8 +364,8 @@ final class EchoController {
   }
 
   // What the service says now: a Mac that begins to ask starts the prompt's choices afresh, and its moment; a Mac
-  // that begins to use this one starts its own; this Mac filling stays said; and the paired Macs are read again.
-  // Internal, so tests can say it.
+  // that begins to use this one starts its own; what went wrong there is said until the service is over it; this Mac
+  // filling stays said; and the paired Macs are read again. Internal, so tests can say it.
   func heard(_ state: HostState) async {
     if state.request != host.request {
       prompt = PromptChoice(control: preferences.newMacsControl)
@@ -359,17 +374,21 @@ final class EchoController {
     if state.viewerKey != host.viewerKey {
       personSince = state.viewer == nil ? nil : now()
     }
+    let said = host.problem
     host = state
     isFull = isFull || state.isFull
     if let problem = state.problem {
       failure = .link(problem)
+    } else if let said, failure == .link(said) {
+      failure = nil
     }
     await refreshMacs()
   }
 
-  /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
+  /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off. What waits
+  /// for the introduction (``sharingWaits``) stays off, unless the person has switched it on.
   func resumeSharing() {
-    if !preferences.shareThisMac {
+    if !preferences.shareThisMac || (sharingWaits && !sharing) {
       sharing = false
     } else if service == nil, let left = stopLeft {
       // A new service knows nothing of the Stop: it starts once the Stop has run its time, shown on meanwhile.

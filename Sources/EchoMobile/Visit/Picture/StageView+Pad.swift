@@ -155,6 +155,7 @@
             cornerShown()
           }
         case .pressed(let point):
+          swipeBackGuard?.hold()
           fingers.held = Click.primary
           fingerWatch?.placeAgain()
           marks.showPointer(at: point)

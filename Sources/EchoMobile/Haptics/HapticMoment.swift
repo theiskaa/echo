@@ -53,6 +53,8 @@ nonisolated enum HapticMoment: Hashable {
   case answered
   /// A Mac the person opened, paired with or asked again ended the visit without letting this device in.
   case notReached
+  /// The password typed for a locked Mac left it locked.
+  case unlockMissed
 
   /// What it plays.
   var haptic: Haptic {
@@ -64,7 +66,7 @@ nonisolated enum HapticMoment: Hashable {
     case .place, .drop, .gaveBack: .soft
     case .pasteRefused: .warning
     case .lessonStep, .scanRead, .answered: .success
-    case .notReached: .error
+    case .notReached, .unlockMissed: .error
     }
   }
 

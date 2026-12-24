@@ -5,16 +5,13 @@ public struct MacRowMenuState: Equatable, Sendable {
   public var rename: String
   /// "Details".
   public var details: String
-  /// "Forget", in the menu and in the question it asks first.
-  public var forget: String
-  /// The paired Macs as Forget asks about them, by their rows' ids; a row with none here has no menu.
-  public var macs: [String: RememberedMac]
+  /// Forget for each paired Mac, by its row's id; a row with none here has no menu.
+  public var forgets: [String: MacForgetState]
 
   /// Creates the menu.
-  public init(rename: String, details: String, forget: String, macs: [String: RememberedMac]) {
+  public init(rename: String, details: String, forgets: [String: MacForgetState]) {
     self.rename = rename
     self.details = details
-    self.forget = forget
-    self.macs = macs
+    self.forgets = forgets
   }
 }

@@ -29,6 +29,15 @@ struct VisitWaitShownTests {
     visit.disconnect()
   }
 
+  @Test("Connecting shows at once where the front end asks for it, with no wait")
+  func connectingAtOnce() async throws {
+    let front = try await RecordedFront.home(paired: [RecordedFront.studio], dial: RecordedFront.unanswered)
+    let visit = front.openStudio(on: clock)
+    visit.showConnecting()
+    #expect(visit.shown?.chrome.message?.title == ViewerWords.connecting("Studio"))
+    visit.disconnect()
+  }
+
   @Test("Reconnecting shows over a paused picture only once the pause has lasted, and what to check later still")
   func reconnectingLasts() async throws {
     let (link, mac, close) = RecordedFront.studioPair()

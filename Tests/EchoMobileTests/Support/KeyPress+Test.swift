@@ -10,6 +10,6 @@ extension KeyPress {
   ///   - time: When.
   /// - Returns: The press.
   static func test(_ usage: Int, _ flags: Int = 0, _ characters: String = "", at time: Duration = .zero) -> KeyPress {
-    KeyPress(usage: usage, flags: flags, characters: characters, time: time)
+    KeyPress(usage: usage, flags: flags, characters: characters, typed: characters, time: time)
   }
 }

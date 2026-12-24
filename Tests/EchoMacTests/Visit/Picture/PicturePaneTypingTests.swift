@@ -192,6 +192,20 @@ final class PicturePaneTypingTests {
     #expect(focusWanted == [true, false, true, false, true, false, true, false, true, false])
   }
 
+  @Test("a pause control comes back from leaves focus wanted, and one that ends in watching doesn't")
+  func pauseKeepsFocusWanted() {
+    let pane = pane()
+    defer { pane.end() }
+    pane.apply(controlling)
+    pane.show(scale: .actual)
+    pane.apply(paused)
+    pane.apply(controlling)
+    #expect(focusWanted == [true])
+    pane.apply(paused)
+    pane.apply(watching)
+    #expect(focusWanted == [true, false])
+  }
+
   @Test("input stopping for a moment, as the window stops being key, keeps a zoom to type; giving control back ends it")
   func awayKeepsTheZoom() async {
     let pane = zoomedToType()

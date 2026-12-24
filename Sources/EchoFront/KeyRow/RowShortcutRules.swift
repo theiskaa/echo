@@ -48,30 +48,22 @@ package enum RowShortcutRules {
   ///
   /// - Returns: Its keys.
   package static func keys(_ shortcut: RowShortcut) -> String {
-    caps(shortcut)
-      .joined()
+    KeyCharacters.symbols(shortcut.modifiers) + face(shortcut.key)
   }
 
-  /// A shortcut's keys one cap each, as the Mac's shortcut card draws them: "⌘", "F5".
-  ///
-  /// - Returns: Its caps.
-  package static func caps(_ shortcut: RowShortcut) -> [String] {
-    KeyCharacters.symbolList(shortcut.modifiers) + [face(shortcut.key)]
-  }
-
-  /// A key as a shortcut writes it.
+  /// A key as a shortcut writes it, a symbol iOS would draw as a picture asked for as text.
   ///
   /// - Returns: Its symbol or name.
   package static func face(_ key: KeyRowKey) -> String {
     switch key {
     case .escape: "Esc"
     case .tab: "⇥"
-    case .returnKey: "↩"
+    case .returnKey: "↩\u{FE0E}"
     case .delete: "⌫"
     case .space: "Space"
     case .forwardDelete: "⌦"
-    case .home: "↖"
-    case .end: "↘"
+    case .home: "↖\u{FE0E}"
+    case .end: "↘\u{FE0E}"
     case .pageUp: "⇞"
     case .pageDown: "⇟"
     case .left: "←"

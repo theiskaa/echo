@@ -10,4 +10,6 @@ nonisolated enum RowPaste: Equatable {
   case watching
   /// Nothing went, as a V held on the keyboard, a ⌘V among them, comes up first.
   case keyHeld
+  /// Nothing went, as a pause kept what was typed just before it from the Mac; asked for again, it goes.
+  case afterKept
 }

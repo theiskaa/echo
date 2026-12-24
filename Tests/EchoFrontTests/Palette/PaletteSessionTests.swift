@@ -96,6 +96,14 @@ struct PaletteSessionTests {
     #expect(!run.runs(among: []))
   }
 
+  @Test("Cancel run from the palette still leaves where it has turned into Disconnect meanwhile")
+  func leavingRunsByAnyName() {
+    let run = PaletteRun(PaletteRow(action: .disconnect, title: "Cancel", symbol: ""))
+    let disconnect = PaletteRow(action: .disconnect, title: "Disconnect", symbol: "")
+    #expect(run.runs(among: [disconnect]))
+    #expect(!run.runs(among: []))
+  }
+
   @Test("the run of a row is found by its action only where that row runs now")
   func runFoundWhereItRuns() {
     let giveBack = PaletteRow(action: .toggleControl, title: "Give Back Control", symbol: "")
@@ -145,6 +153,34 @@ struct PaletteSessionTests {
     session.run(Self.ran(.fit))
     #expect(session.settled() == nil)
     #expect(session.dismissed() == Self.ran(.fit))
+  }
+
+  @Test("the row lit stays lit as one before it comes to run, as Look Again once a look ends, until more is typed")
+  func litStays() {
+    var session = PaletteSession()
+    session.toggle(heard: 0)
+    // The first row lit as it draws on a Mac: Look Again, greyed while a look runs, comes before Pair… for this letter.
+    func draw(looking: Bool) -> PaletteAction? {
+      let facts = PaletteFacts(
+        here: .mac,
+        visit: nil,
+        items: nil,
+        looking: looking,
+        shortcut: ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command),
+        showsKeys: true,
+        query: session.query,
+        chosen: session.chosen
+      )
+      let chosen = PalettePresenter.state(facts).chosen
+      session.drew(lit: chosen)
+      return chosen
+    }
+    session.type("a")
+    #expect(draw(looking: true) == .addMac)
+    #expect(draw(looking: false) == .addMac)
+    session.escape()
+    session.type("a")
+    #expect(draw(looking: false) == .lookAgain)
   }
 
   // The run of a row with `action`.

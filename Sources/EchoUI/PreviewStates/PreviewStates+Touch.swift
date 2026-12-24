@@ -1,63 +1,87 @@
 #if DEBUG
   extension PreviewStates {
-    /// Help › Gestures, in the words iOS shows in English.
-    static let gestures = GestureListState(
-      title: "Gestures",
-      done: "Done",
-      lines: [
-        .init(symbol: "hand.tap", words: "Tap to click"),
-        .init(symbol: "hand.draw", words: "In Touch mode, slide one finger to scroll"),
-        .init(symbol: "hand.point.up", words: "In Touch mode, touch and hold, then lift, for a right click"),
-        .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag; lifting drops"),
-        .init(
-          symbol: "hand.point.up.left.and.text",
-          words: """
-            In Trackpad mode, tap, then touch again, pause and move to drag farther. Lift and touch again within a \
-            moment to keep dragging; tap to drop, or lift and wait
+    /// Help › Gestures, in the words iOS shows in English, open on the way fingers point on the sample's device.
+    static var gestures: GestureListState {
+      GestureListState(
+        title: "Gestures",
+        close: "Close",
+        trackpad: GestureWayState(
+          name: "Trackpad",
+          groups: [
+            GestureGroupState(
+              title: "On the pad",
+              rows: [
+                .init(want: "Move", fingers: "Slide"),
+                .init(want: "Click", fingers: "Tap"),
+                .init(want: "Right Click", fingers: "Tap with two fingers"),
+                .init(want: "Drag", fingers: "Touch and hold, then move"),
+                .init(want: "Scroll", fingers: "Slide two fingers"),
+              ]
+            ),
+            GestureGroupState(title: "On the screen", rows: gesturesWithMoreFingers),
+          ],
+          lesson: lessonAgain,
+          notes: [
+            SampleDevice.current.padPicture,
+            "A tap in the pad's corner is a right click too.",
             """
+            To drag farther, tap, then touch again, pause and move. Lift and touch again within a moment to keep \
+            dragging; tap to drop, or lift and wait.
+            """,
+          ] + gestureNotes
         ),
-        .init(symbol: "scroll", words: "In Trackpad mode, two fingers to scroll"),
-        .init(
-          symbol: "contextualmenu.and.cursorarrow",
-          words: "Two-finger tap for a right click, or in Trackpad mode a tap in the pad's corner"
+        touch: GestureWayState(
+          name: "Touch",
+          groups: [
+            GestureGroupState(
+              title: "With one finger",
+              rows: [
+                .init(want: "Click", fingers: "Tap"),
+                .init(want: "Right Click", fingers: "Touch and hold, then lift"),
+                .init(want: "Drag", fingers: "Touch and hold, then move"),
+                .init(want: "Scroll", fingers: "Slide"),
+              ]
+            ),
+            GestureGroupState(
+              title: "With more fingers",
+              rows: [.init(want: "Move a Zoomed Picture", fingers: "Slide two fingers")] + gesturesWithMoreFingers
+            ),
+          ],
+          notes: ["A tap with two fingers is a right click too."] + gestureNotes
         ),
-        .init(symbol: "hand.pinch", words: "Pinch to zoom the picture"),
-        .init(
-          symbol: "arrow.up.and.down.and.arrow.left.and.right",
-          words: "In Touch mode, two fingers move a zoomed picture"
-        ),
-        .init(symbol: "character.book.closed", words: "Three-finger tap to look up a word"),
-        .init(symbol: "rectangle.on.rectangle", words: "Three fingers sideways on the screen to switch desktops"),
-        .init(
-          symbol: "rectangle.3.group",
-          words: "Three fingers up on the screen for Mission Control, down for the app's windows"
-        ),
-        .init(symbol: "bell.badge", words: "Two fingers in from the right edge for Notification Center"),
-        .init(
-          symbol: "rectangle.and.hand.point.up.left",
-          words: """
-            In Trackpad mode, a finger on the pad moves the pointer, a touch on the picture puts it there, and a tap \
-            only clicks
-            """
-        ),
-      ],
-      notes: [
-        "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
-        """
-        Desktops and Mission Control use the Mac's ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
-        swipes may move a window instead.
-        """,
-        "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
-        "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
-        "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
-      ],
-      lesson: lessonAgain
-    )
+        opensOnTouch: !SampleDevice.current.trackpad
+      )
+    }
+
+    // What two and three fingers do in either way of pointing.
+    private static let gesturesWithMoreFingers: [GestureGroupState.Row] = [
+      .init(want: "Zoom", fingers: "Pinch"),
+      .init(want: "Look Up a Word", fingers: "Tap with three fingers"),
+      .init(want: "Switch Desktops", fingers: "Three fingers sideways"),
+      .init(want: "Mission Control", fingers: "Three fingers up"),
+      .init(want: "App's Windows", fingers: "Three fingers down"),
+      .init(want: "Notification Center", fingers: "Two fingers from the picture's right edge"),
+    ]
+
+    // What the glass doesn't do and the ways round it, at each way's end.
+    private static let gestureNotes = [
+      "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
+      """
+      Desktops and Mission Control use the Mac's ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
+      swipes may move a window instead.
+      """,
+      "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
+      """
+      On a keyboard, ⌘/ takes control and gives it back. While you control the Mac, every other key goes to it. The \
+      menu named for the Mac, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q and ⌘H.
+      """,
+      "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
+      "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
+    ]
 
     /// The way to the trackpad's lesson again, in the words iOS shows in English.
     static let lessonAgain = LessonAgainState(
-      title: "Trackpad Lesson",
-      again: "Show Me Again",
+      again: "Play the Trackpad Lesson",
       footnote: "It plays on the trackpad the next time you control a Mac with it."
     )
 
@@ -66,19 +90,7 @@
       variant(mobileKeys(keyRow)) { $0.gestures = gestures }
     }
 
-    /// Studio's picture as control first begins by touch: the note says the taps go there, with no key.
-    static var mobileTouchNote: MobileMainState {
-      var state = mobileKeys(keyRow)
-      state.picture?.chrome.controlNote = ControlNote(
-        lead: "Your taps and typing go to Studio. Tap Watch to stop.",
-        keys: nil,
-        tail: nil
-      )
-      state.picture?.showsControlNote = true
-      return state
-    }
-
-    /// The tip about the Mac trackpad's gestures in the control note's place, once ever, just after the note.
+    /// The tip about the Mac trackpad's gestures in the control note's place, once ever.
     static var mobileGestureTip: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.chrome.controlNote = ControlNote(

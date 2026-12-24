@@ -4,15 +4,15 @@
   extension PreviewStates {
     /// The files card while files go to Studio from a phone or a tablet, two more waiting after them.
     static let mobileSending = transferInProgress(
-      "Sending report.pdf to Studio…",
+      "Sending report.pdf",
       percent: 40,
-      detail: "and 2 more after it"
+      detail: "2 more after it"
     )
 
     /// The files card while files copied on Studio wait for Bring, as they come to a phone or a tablet only when the
     /// person asks.
     static let mobileBring = CornerCardState(
-      line: "Bring 3 items here?",
+      line: "3 items copied",
       detail: "18 MB on Studio",
       action: "Bring",
       cancel: "Cancel",
@@ -46,14 +46,13 @@
     }
 
     /// Studio's picture, controlled, with the files card in each state it takes on iOS: going, waiting for Bring,
-    /// coming, saved with Share…, ended, failed, and failed for no room. The control note shows over the card while
-    /// files go, as it may as control begins.
+    /// coming, saved with Share…, ended, failed, and failed for no room.
     static var mobileFilesCards: [PreviewSample<MobilePictureState>] {
       [
-        PreviewSample(name: "files-sending", state: mobileFiles(mobileSending, controlNote: true)),
+        PreviewSample(name: "files-sending", state: mobileFiles(mobileSending)),
         PreviewSample(name: "files-bring", state: mobileFiles(mobileBring)),
         PreviewSample(name: "files-copied", state: mobileFiles(mobileCopied)),
-        PreviewSample(name: "files-failed", state: mobileFiles(transferFailed)),
+        PreviewSample(name: "files-failed", state: mobileFiles(transferNotSent)),
         PreviewSample(name: "files-coming", state: mobileFiles(mobileComing)),
         PreviewSample(name: "files-saved", state: mobileFiles(mobileSaved)),
         PreviewSample(name: "files-no-room", state: mobileFiles(mobileNoRoom)),
@@ -61,53 +60,65 @@
     }
 
     /// The window over Studio's picture, controlled, with the keys row at its foot, and the files card in each state
-    /// it takes on iOS; then with what else stands on the picture: the stats, a keyboard's lift, and the trackpad with
+    /// it takes on iOS; then with what else shows with the picture: the stats, a keyboard's lift, and the trackpad with
     /// its corner on either hand, over a display turned upright.
     static var mobileFilesWindows: [PreviewSample<MobileMainState>] {
       let alone = mobileFilesCards.map { sample in
         PreviewSample(name: sample.name, state: mobileFilesWindow(sample.state))
       }
-      var stats = mobileFiles(mobileBring)
-      stats.chrome.showsStats = true
-      stats.chrome.statsLines = controlling.statsLines
-      let lifted = mobileFiles(transferFailed, lift: 160)
+      let stats = variant(mobileFiles(mobileBring)) {
+        $0.chrome.showsStats = true
+        $0.chrome.statsLines = controlling.statsLines
+        $0.chrome.padStats = padStats
+      }
+      let lifted = mobileFiles(transferNotSent, lift: 160)
       return alone + [
         PreviewSample(name: "files-bring-stats", state: mobileFilesWindow(stats)),
+        PreviewSample(name: "files-watching-stats", state: mobileFilesWatchingStats),
         PreviewSample(name: "files-failed-lifted", state: mobileFilesWindow(lifted)),
         PreviewSample(name: "files-bring-pad", state: mobileFilesPad(mobileBring, leftHanded: false)),
         PreviewSample(name: "files-bring-pad-left", state: mobileFilesPad(mobileBring, leftHanded: true)),
-        PreviewSample(name: "files-failed-pad", state: mobileFilesPad(transferFailed, leftHanded: false)),
+        PreviewSample(name: "files-failed-pad", state: mobileFilesPad(transferNotSent, leftHanded: false)),
       ]
+    }
+
+    // The files card under the stats while the person only watches.
+    private static var mobileFilesWatchingStats: MobileMainState {
+      variant(mobileStats) { $0.picture?.chrome.transfer = transferNotSent }
     }
 
     // The window over `picture`, with the keys row at its foot.
     private static func mobileFilesWindow(_ picture: MobilePictureState) -> MobileMainState {
       var state = mobileShowing(picture)
       state.keys = keyRow
-      state.windowItems?.keys = hideKeys
+      state.windowItems = windowItems(keys: hideKeys, sends: true)
       return state
     }
 
     // The window over a display turned upright, controlled with the trackpad, its corner on the hand given, and
-    // `card` on the picture.
+    // `card` showing.
     private static func mobileFilesPad(_ card: CornerCardState, leftHanded: Bool) -> MobileMainState {
       var picture = mobileFiles(card)
       picture.shape = uprightDisplayShape
       picture.padPlaces.leftHanded = leftHanded
       var state = mobileShowing(picture)
       state.picture?.trackpadRoom = true
+      state.keys = keyRow
       return state
     }
 
-    // Studio's picture, controlled, with `card` at its foot.
-    private static func mobileFiles(
-      _ card: CornerCardState,
-      controlNote: Bool = false,
-      lift: CGFloat = 0
-    ) -> MobilePictureState {
+    /// Studio's picture, controlled with the trackpad under it, with files going to Studio.
+    static var mobileFilesOnPad: MobilePictureState {
+      var picture = mobileFiles(mobileSending)
+      picture.trackpadRoom = true
+      return picture
+    }
+
+    // Studio's picture, controlled, with `card` showing.
+    private static func mobileFiles(_ card: CornerCardState, lift: CGFloat = 0) -> MobilePictureState {
       var chrome = mobileControlled
       chrome.transfer = card
-      return MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: controlNote, lift: lift)
+      return MobilePictureState(shape: displayShape, chrome: chrome, lift: lift)
     }
   }
 #endif

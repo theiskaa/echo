@@ -231,6 +231,93 @@ final class InputPosterKeyTests {
     }
   }
 
+  @Test("a character after a modifier only held goes as its shortcut, and nothing of the modifier is pressed or let go")
+  func heldUnpressed() async throws {
+    let table = try LayoutFixture.table("US")
+    let letter = InputMessage.text(try #require(TypedText("c")))
+    try await InputPoster.exercise(poster()) { poster in
+      poster.layout(table)
+      poster.hold(.command)
+      poster.post(letter)
+      poster.post(.letGo(LetGo()))
+      poster.post(letter)
+      await poster.settled()
+      // Held while the screen was locked counts as nothing.
+      poster.lock(true)
+      poster.hold(.command)
+      poster.lock(false)
+      poster.post(letter)
+      await poster.settled()
+    }
+    // The key that types it, then text on no key of its own.
+    #expect(events.all == ["8 down", "8 up", "0 down", "0 up", "0 down", "0 up"])
+  }
+
+  @Test("a key that came bunched up with the let go after it, as after a stall, goes before it is let go")
+  func bunchedUpWithALetGo() async throws {
+    let poster = try poster()
+    // Both queued before the first has its turn.
+    try post(poster, 51, down: true)
+    poster.post(.letGo(LetGo()))
+    try await InputPoster.exercise(poster) { _ in
+      await eventually { self.events.all.count == 2 }
+      #expect(self.events.all == ["51 down", "51 up"])
+    }
+  }
+
+  @Test(
+    "keys waiting behind a drop as the viewer lets go never go, a first down among them, and what was held is let go",
+    .enabled(if: hasDisplay)
+  )
+  func letGoDropsKeysHeldUp() async throws {
+    try await InputPoster.exercise(poster()) { poster in
+      let dropped = try await downThenDrop(poster)
+      try post(poster, 51, down: true)
+      try post(poster, 52, down: true)
+      poster.post(.letGo(LetGo()))
+      open.yield()
+      _ = await dropped.value
+      #expect(stillGoes.all == [false])
+      await eventually { self.events.all.count == 2 }
+      try post(poster, 53, down: true)
+      await eventually { self.events.all.count == 3 }
+      #expect(self.events.all == ["51 down", "51 up", "53 down"])
+    }
+  }
+
+  // What the viewer sends ahead of a key, each going only while no let go waits behind it, but for a copy.
+  enum Ahead: CaseIterable {
+    case copy
+    case pastedText
+    case pastedFiles
+    case action
+  }
+
+  @Test(
+    "with a let go waiting, what was typed after a paste or a system action goes no more than it does, and after a copy it goes",
+    arguments: Ahead.allCases
+  )
+  func behindWhatGoesNoMore(ahead: Ahead) async throws {
+    let poster = try poster()
+    let text = try #require(ClipboardText("copied there"))
+    let key = try #require(Key(code: 9, down: true, modifiers: .command))
+    var pasting: Task<FileFailure?, Never>?
+    switch ahead {
+    case .copy: poster.post(.clipboard(text))
+    case .pastedText: poster.post(.paste(try #require(PastedText(text, key: key))))
+    case .pastedFiles:
+      // Unstructured: waits for its turn, which comes only once the poster works.
+      pasting = Task { await poster.paste({ .picture(Self.png) }, while: { false }) }
+      await settle()
+    case .action: poster.post(.systemAction(SystemActionRequest(.missionControl)))
+    }
+    try post(poster, 52, down: true)
+    poster.post(.letGo(LetGo()))
+    try await InputPoster.exercise(poster) { await $0.settled() }
+    _ = await pasting?.value
+    #expect(events.all == (ahead == .copy ? ["52 down", "52 up"] : []))
+  }
+
   @Test(
     "keys waiting behind a drop as the session is cut never go, a first down among them, and the end lets go",
     .enabled(if: hasDisplay)

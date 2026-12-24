@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The title over a ``FormGroup``, or over anything that stands in a group's place, as a card, in the look's type: a
-/// heading over a window's group, a quiet label over a card's and a page's, as on Settings' pages on the Mac and iOS.
+/// label in the Mac's Settings, a quiet one on a page, as on Settings' pages on iOS.
 struct FormTitle: View {
   let title: String
   let look: FormLook
@@ -15,9 +15,9 @@ struct FormTitle: View {
 }
 
 #if DEBUG
-  #Preview("Over a group in a window, and over a page's") {
+  #Preview("In the Mac's Settings, and over a page's group") {
     VStack(alignment: .leading, spacing: Spacing.l) {
-      FormTitle(title: PreviewStates.settingsSharing.sharingTitle, look: .window)
+      FormTitle(title: PreviewStates.settingsSharing.sharingTitle, look: .card)
       FormTitle(title: PreviewStates.settingsSharing.sharingTitle, look: .page)
     }
     .padding()

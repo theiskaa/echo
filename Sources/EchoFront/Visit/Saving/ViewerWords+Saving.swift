@@ -13,10 +13,14 @@ extension ViewerWords {
     localized: "Shows what Echo saves, and turns it off.",
     comment: "Viewer: VoiceOver's hint for the mark beside the visit's state while this device saves"
   )
+  static let savingHeatHint = String(
+    localized: "Shows how much slower the picture is.",
+    comment: "Viewer: VoiceOver's hint for the mark beside the visit's state while this device is warm or hot"
+  )
   static let saving = String(localized: "Saving", comment: "Stats: why this device saves, or nothing")
   static let saveEnergyAlso = String(
-    localized: "Also in Settings, under Picture.",
-    comment: "Viewer: under Save Energy on the card the saving mark opens"
+    localized: "Also in Settings.",
+    comment: "Viewer: under Save Energy on the card the saving mark opens, which an iPhone and an iPad show"
   )
   static let savingClose = String(
     localized: "Close",
@@ -52,7 +56,7 @@ extension ViewerWords {
 
   static func savingScreen(_ name: String, here: Here) -> String {
     String(
-      localized: "\(here.namedFirst)'s screen may sleep sooner while \(name)'s screen is still.",
+      localized: "\(here.namedFirst)'s screen may sleep sooner while \(name)'s screen is\u{00A0}still.",
       comment: """
         Viewer: on the saving card, when this device's screen sleeps sooner; it is named as "This iPad", and the \
         second name is the Mac's
@@ -60,10 +64,10 @@ extension ViewerWords {
     )
   }
 
-  static func savingHeatFootnote(_ here: Here) -> String {
+  static func savingHeat(_ name: String, cap: FrameCap) -> String {
     String(
-      localized: "A warm \(here.kind) slows the picture even with Save Energy off, to protect it.",
-      comment: "Viewer: under Save Energy on the saving card, while this device, named as \"iPad\", is warm or hot"
+      localized: "\(name)'s picture shows up to \(Int(cap.rawValue)) frames a second until it cools.",
+      comment: "Viewer: on the saving card, under \"This iPad is hot\", which \"it\" is; the name is the Mac's"
     )
   }
 

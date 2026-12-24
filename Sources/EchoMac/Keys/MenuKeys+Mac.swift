@@ -2,6 +2,10 @@ import EchoFront
 import EchoWire
 
 extension MenuKeys {
+  /// Undo, Redo and Cut, beside the Copy, Paste and Select All every front end has.
+  static let undo = MenuChord("z")
+  static let redo = MenuChord("z", [.shift, .command])
+  static let cut = MenuChord("x")
   /// Zoom In as a US keyboard types ⌘+, recorded by its key: ⇧⌘=.
   static let zoomInTyped = MenuChord("=", [.shift, .command])
   /// Settings' sections in its sidebar's order, ⌘1 to ⌘N, and the section above and below the one shown, ⌘[ and ⌘].
@@ -15,7 +19,7 @@ extension MenuKeys {
   /// Every key of the Mac's menus, Zoom In as its key types it included, and the palette's two, none of which the
   /// control shortcut takes.
   static let macChords = chords.union(
-    settingsChords.union([zoomInTyped, PaletteShortcut.menu, PaletteShortcut.menuControlling])
+    settingsChords.union([undo, redo, cut, zoomInTyped, PaletteShortcut.menu, PaletteShortcut.menuControlling])
   )
 
   /// Whether a key is Zoom In or Zoom Out, as the View menu matches them: by the character it types, Shift or not.

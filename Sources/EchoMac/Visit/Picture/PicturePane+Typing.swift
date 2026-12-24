@@ -141,8 +141,12 @@ extension PicturePane {
   }
 
   /// Tells the visit whether the other Mac's focus is wanted, where that changed: while the person's input goes there
-  /// zoomed past Fit or with Zoom to Type on. No longer wanted, the caret it told is forgotten.
+  /// zoomed past Fit or with Zoom to Type on. No longer wanted, the caret it told is forgotten. A pause control comes
+  /// back from leaves it as it was, so the other Mac still knows whether its focus moved since a key a stall held up.
   func tellFocus() {
+    guard input.controlling || chrome?.controlReturns != true else {
+      return
+    }
     let wanted = PaneTyping.wantsFocus(typingRoom)
     guard wanted != focusTold else {
       return

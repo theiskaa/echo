@@ -12,35 +12,38 @@ struct NoteRow: View {
     VStack(alignment: .leading, spacing: Spacing.m) {
       Text(text)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(ink)
         .fixedSize(horizontal: false, vertical: true)
       if let action {
         Button(action.title, action: action.perform)
-          .formButton(look.button)
+          .buttonStyle(.capsule(.quiet, .small))
       }
     }
     .padding(.vertical, look.noteInset)
     .frame(maxWidth: .infinity, minHeight: look.rowHeight, alignment: .leading)
     .padding(.horizontal, look.rowInset.leading)
   }
+
+  // Quiet words, on iOS in a colour of their own: over the list's glass SwiftUI's secondary is fainter.
+  private var ink: AnyShapeStyle {
+    Platform.pick(mac: AnyShapeStyle(.secondary), mobile: AnyShapeStyle(Colors.secondaryLabel))
+  }
 }
 
 #if DEBUG
   #Preview("Alone in the Mac's Settings, and over a button on a page, light and dark") {
-    let add = PreviewStates.addMacLocalNetworkOff
+    let note = PreviewStates.localNetworkOff
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
         FormGroup(look: .card) {
-          NoteRow(text: PreviewStates.settingsNoMacs.allowed.empty)
+          NoteRow(text: PreviewStates.settingsNoMacs.empty)
         }
-        if let sentence = add.localNetwork {
-          FormGroup(look: .page) {
-            NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
-          }
+        FormGroup(look: .page) {
+          NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
         }
       }
       .padding(Spacing.xl)
-      .frame(width: SettingsLayout.setupWidth)
+      .frame(width: SettingsLayout.formWidth)
       .background(Colors.page)
     }
   }

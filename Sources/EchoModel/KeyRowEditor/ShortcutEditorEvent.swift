@@ -8,8 +8,6 @@ public enum ShortcutEditorEvent: Equatable, Sendable {
   case key(Int)
   /// Keeps it and goes back.
   case save
-  /// Goes back without keeping it.
-  case cancel
   /// Deletes it, off the row too, and goes back.
   case delete
 }

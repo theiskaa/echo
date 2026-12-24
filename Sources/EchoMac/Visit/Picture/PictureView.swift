@@ -46,9 +46,12 @@ final class PictureView: NSView {
       needsLayout = true
     }
   }
-  /// Whether control is chosen, so ⌘+ and ⌘- reach no menu while input waits, as under the sidebar: they are the other
-  /// Mac's keys then.
+  /// Whether control is chosen, so while input waits, as over a paused picture or under the sidebar, nothing typed or
+  /// clicked bounces Control, and ⌘+ and ⌘- reach no menu: they are the other Mac's keys then.
   var controlChosen = false
+  /// Whether every key is the other Mac's (``InputRoute/keysAreTheirs(_:covered:)``), over a paused picture too, where
+  /// it goes nowhere rather than to a menu.
+  var keysAreTheirs: () -> Bool = { false }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -419,7 +422,7 @@ final class PictureView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     guard isTakingInput else {
-      events.watchingInput()
+      bounceControl()
       return
     }
     drag.pressed(onPicture: area.contains(onPicture(event.locationInWindow)))
@@ -460,7 +463,7 @@ final class PictureView: NSView {
       return
     }
     guard isTakingInput else {
-      events.watchingInput()
+      bounceControl()
       return
     }
     key(event, down: true)
@@ -486,14 +489,15 @@ final class PictureView: NSView {
     if takesShortcut(event) {
       return true
     }
-    guard isTakingInput else {
-      return controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
+    guard isTakingInput || keysAreTheirs() else {
+      return editsWatched(event)
+        || controlChosen && MenuKeys.zooms(event.charactersIgnoringModifiers, Modifiers(event.modifierFlags))
     }
     if takesPalette(event) {
       return true
     }
     // This Mac's own repeats: the other Mac's pace makes them there.
-    guard !event.isARepeat else {
+    guard isTakingInput, !event.isARepeat else {
       return true
     }
     if InputMapping.isPaste(event.characters(byApplyingModifiers: .command), event.modifierFlags),

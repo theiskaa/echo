@@ -103,14 +103,11 @@ struct Card<Picture: View>: View {
     case .pair(let page):
       PairPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .connecting(let message):
-      ConnectingPage(message: message) { sendMain(.viewer($0)) }
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .message(let message):
+    case .connecting(let message), .message(let message):
       ViewerMessageView(message: message, ground: messageGround) { sendMain(.viewer($0)) }
         .darkOnStage(state.isOnStage)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .picture:
+    case .reading, .picture:
       EmptyView()
     }
   }

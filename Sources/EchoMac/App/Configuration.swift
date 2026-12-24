@@ -8,6 +8,8 @@ struct Configuration {
   nonisolated static let bundleID = "dev.theiskaa.echo"
   /// The argument a copy opened to finish an update is given, before the update's identifier.
   nonisolated static let updateArgument = "--echo-update"
+  /// The argument a copy Echo opens in its own place is given, as once a permission is on.
+  nonisolated static let reopenArgument = "--echo-reopened"
 
   /// This Mac's name, as the other Mac shows it.
   let name: String
@@ -34,6 +36,8 @@ struct Configuration {
   let app: URL
   /// The update this copy was opened to finish, if any, from ``updateArgument``.
   var updateLaunchID: UUID?
+  /// Whether Echo opened this copy in its own place (``isReopened(_:)``), rather than the person or macOS.
+  var isReopened = false
   /// Where a newer Echo is downloaded by hand, for a build that can't update itself.
   let releases: URL?
   /// Where this copy's updates come from and who signs them; nil for a build that names none.
@@ -83,6 +87,7 @@ struct Configuration {
     if let flag = arguments.firstIndex(of: updateArgument), arguments.indices.contains(flag + 1) {
       configuration.updateLaunchID = UUID(uuidString: arguments[flag + 1])
     }
+    configuration.isReopened = isReopened(arguments)
     #if DEBUG
       configuration.relay = ProcessInfo.processInfo.environment["ECHO_RELAY"].flatMap(Relay.init)
     #endif
@@ -93,6 +98,14 @@ struct Configuration {
   private static func localHost() -> String? {
     let name = SCDynamicStoreCopyLocalHostName(nil) as String?
     return name.map { $0 + ".local" }
+  }
+
+  /// Whether a copy opened with `arguments` is one Echo opened in its own place: reopened, or to finish an update.
+  ///
+  /// - Parameter arguments: What the copy was opened with.
+  /// - Returns: Whether Echo opened it.
+  nonisolated static func isReopened(_ arguments: [String]) -> Bool {
+    arguments.contains(reopenArgument) || arguments.contains(updateArgument)
   }
 
   /// Whether this copy runs from where macOS moves a downloaded app it hasn't seen moved, which it throws away later:

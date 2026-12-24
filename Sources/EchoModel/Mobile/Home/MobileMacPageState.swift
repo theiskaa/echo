@@ -1,29 +1,45 @@
-/// A Mac's page as iOS shows it: the page every front end draws, and what iOS adds to it. Above Open, the field for
-/// this device's name until it first pairs. Below it, for a Mac out of reach that can't be reached away, how to reach
-/// it there, in place of the page's own note; and for a paired Mac, its facts and the links that rename and forget it.
+import Foundation
+
+/// A Mac's page as iOS shows it: the page every front end draws, and what iOS adds to it. Above Open, what to do on a
+/// Mac that isn't sharing, or the field for this device's name until it first pairs. Below it, for a Mac out of reach
+/// that can't be reached away, that Local Network is off for Echo, while it is, and what it takes to reach it away; and
+/// for a paired Mac, its facts and the rows that rename and forget it.
 public struct MobileMacPageState: Equatable, Sendable {
   /// The page.
   public var page: MacPageState
+  /// What to do on a Mac that isn't sharing, a step each, with the names of what to choose there in bold; none
+  /// otherwise.
+  public var steps: [AttributedString]
+  /// In Open's place, what to know before pairing again with a Mac that answered with another key; nil otherwise.
+  public var otherKey: OtherKeyNoteState?
   /// The field for this device's name, until it first pairs.
   public var naming: NameFieldState?
   /// How to reach a Mac out of reach away from its network, when no route there is kept.
   public var away: AwayNoteState?
+  /// That Local Network is off for Echo, over ``away``; nil while it isn't, and where a route away is kept.
+  public var localNetwork: LocalNetworkNoteState?
   /// When a paired Mac was last opened, its address and how fingers point on it.
   public var facts: MacFactsState?
-  /// Rename… and Forget, for a paired Mac.
+  /// Rename and Forget This Mac, for a paired Mac.
   public var links: MacLinksState?
 
   /// Creates the page.
   public init(
     page: MacPageState,
+    steps: [AttributedString] = [],
+    otherKey: OtherKeyNoteState? = nil,
     naming: NameFieldState? = nil,
     away: AwayNoteState? = nil,
+    localNetwork: LocalNetworkNoteState? = nil,
     facts: MacFactsState? = nil,
     links: MacLinksState? = nil
   ) {
     self.page = page
+    self.steps = steps
+    self.otherKey = otherKey
     self.naming = naming
     self.away = away
+    self.localNetwork = localNetwork
     self.facts = facts
     self.links = links
   }

@@ -12,6 +12,15 @@ struct ZoomMapTests {
     #expect(!ZoomMap.shows(zoomed: true, typing: true))
   }
 
+  @Test("where the map comes only as the view moves it is away at rest, and one asked for while typing stays")
+  func showsWhileMoving() {
+    #expect(ZoomMap.shows(zoomed: true, typing: false, moving: true))
+    #expect(!ZoomMap.shows(zoomed: true, typing: false, moving: false))
+    #expect(!ZoomMap.shows(zoomed: false, typing: false, moving: true))
+    #expect(!ZoomMap.shows(zoomed: true, typing: true, moving: true))
+    #expect(ZoomMap.shows(zoomed: true, typing: true, asked: true, moving: false))
+  }
+
   @Test("while Echo's keyboard is up the map shows only when asked for, Show Map offered until then")
   func askedWhileTyping() {
     #expect(ZoomMap.shows(zoomed: true, typing: true, asked: true))

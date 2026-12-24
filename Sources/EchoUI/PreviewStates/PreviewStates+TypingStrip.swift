@@ -1,18 +1,20 @@
 #if DEBUG
   extension PreviewStates {
-    /// The typing row: dictation waiting, an input method composing inside it, text kept through a pause, text with a
-    /// line break that can't go until it is removed, Live, and Line empty, with a line and with a long one.
+    /// The typing row: dictation waiting, an input method composing inside it, a line kept through a pause and Live's
+    /// typing over one, text with a line break that can't go until it is removed, in the field and as it comes in Live,
+    /// Live, and Line empty, with a line and with a long one.
     static var typingStrips: [TypingStripState] {
       [
-        stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts, stripLive,
-        stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
+        stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripRefused, stripMoved, stripHidden,
+        stripAttempts, stripAttemptEdited, stripKeys, stripLive, stripLine, stripLineLong, stripLineLonger,
+        stripLineEmpty,
       ]
     }
 
     /// Live typing with the keyboard up and nothing waiting: only the choice of Live or Line shows.
     static var stripLive: TypingStripState {
       var strip = strip("", composing: "", note: nil, canSend: false)
-      strip.modes = modes(line: false, canSwitch: true)
+      strip.modes = modes(line: false)
       return strip
     }
 
@@ -36,7 +38,7 @@
 
     private static func line(_ words: String) -> TypingStripState {
       var strip = strip(words, composing: "", note: nil, canSend: true)
-      strip.modes = modes(line: true, canSwitch: false)
+      strip.modes = modes(line: true)
       strip.placeholder = "Line for Studio"
       strip.caret = words.count
       return strip
@@ -47,13 +49,13 @@
       var strip = stripLine
       strip.waiting = ""
       strip.canSend = false
-      strip.modes = modes(line: true, canSwitch: true)
+      strip.modes = modes(line: true)
       strip.caret = .zero
       return strip
     }
 
-    private static func modes(line: Bool, canSwitch: Bool) -> TypingStripModes {
-      TypingStripModes(label: "Typing", live: "Live", line: "Line", lineOn: line, canSwitch: canSwitch)
+    private static func modes(line: Bool) -> TypingStripModes {
+      TypingStripModes(label: "Typing", live: "Live", line: "Line", lineOn: line)
     }
 
     /// Dictation waiting.
@@ -64,14 +66,30 @@
     /// An input method composing a word in the middle of a line, the caret at the composition's end.
     static var stripComposing: TypingStripState {
       var strip = strip("今日は", composing: "てんき", after: "です", note: nil, canSend: false)
-      strip.modes = modes(line: true, canSwitch: false)
+      strip.modes = modes(line: true)
       strip.caret = "今日はてんき".count
       return strip
     }
 
-    /// Text kept through a pause.
+    /// A line kept through a pause.
     static var stripPaused: TypingStripState {
-      strip("git push", composing: "", note: "The picture is paused. What you type waits here.", canSend: false)
+      var strip = line("git push")
+      strip.note = "The picture is paused. What you type waits here."
+      strip.canSend = false
+      return strip
+    }
+
+    /// What was typed in Live over a paused picture, what may be a password as dots, which goes by itself as the
+    /// picture is back.
+    static var stripAhead: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.ahead = TypingStripAttempt(
+        id: 0,
+        text: "ssh studio↵•••••••",
+        heading: "Not sent yet",
+        hidden: "ssh studio↵, the rest hidden, as it may be a password"
+      )
+      return strip
     }
 
     /// Text with a line break inside, shown by its symbol, which can't go until it is removed.
@@ -82,6 +100,19 @@
         note: "Remove the line break ↵ to send. It would press Return partway.",
         canSend: false
       )
+    }
+
+    /// Text with a line break inside that came in Live, kept apart with no field, as what is typed next goes.
+    static var stripRefused: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.attempts = [
+        TypingStripAttempt(
+          id: 0,
+          text: "rm -rf build↵make test",
+          heading: "Remove the line break ↵ to send. It would press Return partway."
+        )
+      ]
+      return strip
     }
 
     /// Text whose place on the Mac may have changed since it was typed: it goes only by Insert Here.
@@ -112,12 +143,32 @@
       var strip = strip("git status", composing: "", note: nil, canSend: true)
       strip.attempts = [
         TypingStripAttempt(
+          id: 0,
           text: "git commit -m \"fix the build\"",
-          detail: "May not have reached Studio. Return was asked for too."
+          heading: "May not have reached Studio",
+          returned: "Return was asked for too."
         ),
-        TypingStripAttempt(text: "and push it", detail: "May not have reached Studio."),
+        TypingStripAttempt(id: 1, text: "and push it"),
       ]
-      strip.edit = "Edit"
+      return strip
+    }
+
+    /// One of them brought back to edit, the line that was being typed waiting its turn.
+    static var stripAttemptEdited: TypingStripState {
+      var strip = strip("and push it", composing: "", note: nil, canSend: true)
+      strip.attempts = [
+        TypingStripAttempt(id: 0, text: "git commit -m \"fix the build\"", heading: "May not have reached Studio"),
+        TypingStripAttempt(id: 1, text: "git status", heading: "Comes back next"),
+      ]
+      return strip
+    }
+
+    /// A Return pressed in Live as the picture froze, which may not have reached Studio.
+    static var stripKeys: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.attempts = [
+        TypingStripAttempt(id: 0, text: "↵", heading: "May not have reached Studio", keys: "Return")
+      ]
       return strip
     }
 

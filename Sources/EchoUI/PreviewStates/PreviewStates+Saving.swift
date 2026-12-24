@@ -19,16 +19,13 @@
         tone: tone,
         label: "Saving energy",
         value: reason,
-        hint: "Shows what Echo saves, and turns it off."
+        hint: tone == .heat ? "Shows how much slower the picture is." : "Shows what Echo saves, and turns it off."
       )
     }
 
     static let savingCapLine = "Studio's picture shows up to 30 frames a second."
     static var savingScreenLine: String {
-      "This \(SampleDevice.current.name)'s screen may sleep sooner while Studio's screen is still."
-    }
-    static var savingHeatFootnote: String {
-      "A warm \(SampleDevice.current.name) slows the picture even with Save Energy off, to protect it."
+      "This \(SampleDevice.current.name)'s screen may sleep sooner while Studio's screen is\u{00A0}still."
     }
     static var savingHotNote: String {
       "This \(SampleDevice.current.name) is hot. Studio's picture is slower until it cools."
@@ -37,15 +34,15 @@
       "This \(SampleDevice.current.name) is warm. Studio's picture is slower until it cools."
     }
 
-    /// The card as the mark `mark` opens it, with `lines` for its steps.
-    static func savingCard(_ mark: SavingMarkState, lines: [String], isOn: Bool = true) -> SavingCardState {
+    /// The card as the mark `mark` opens it, with `lines` for its steps, and the switch where heat isn't the reason.
+    static func savingCard(_ mark: SavingMarkState, lines: [String]) -> SavingCardState {
       SavingCardState(
         symbol: mark.symbol,
         tone: mark.tone,
         title: mark.value,
         lines: lines,
-        saveEnergy: SwitchRowState(title: "Save Energy", detail: nil, isOn: isOn),
-        footnote: mark.tone == .heat ? savingHeatFootnote : "Also in Settings, under Picture.",
+        saveEnergy: mark.tone == .heat ? nil : SwitchRowState(title: "Save Energy", detail: nil, isOn: true),
+        footnote: mark.tone == .heat ? nil : "Also in Settings.",
         close: "Close"
       )
     }
@@ -58,28 +55,23 @@
       lines: [savingCapLine]
     )
     static var savingWarm: SavingCardState {
-      savingCard(savingMarks[1].state, lines: [savingCapLine])
+      savingCard(savingMarks[1].state, lines: ["Studio's picture shows up to 30 frames a second until it cools."])
     }
     static var savingHot: SavingCardState {
-      savingCard(savingMarks[2].state, lines: ["Studio's picture shows up to 15 frames a second.", savingScreenLine])
-    }
-    /// A warm device whose person turned Save Energy off: the picture is slower all the same.
-    static var savingWarmOff: SavingCardState {
-      savingCard(savingMarks[1].state, lines: [savingCapLine], isOn: false)
+      savingCard(savingMarks[2].state, lines: ["Studio's picture shows up to 15 frames a second until it cools."])
     }
 
-    /// The card for each reason, and for a warm device with Save Energy off.
+    /// The card for each reason.
     static var savingCards: [PreviewSample<SavingCardState>] {
       [
         PreviewSample(name: "low-power", state: savingLowPower),
         PreviewSample(name: "low-data", state: savingLowData),
         PreviewSample(name: "warm", state: savingWarm),
         PreviewSample(name: "hot", state: savingHot),
-        PreviewSample(name: "warm-off", state: savingWarmOff),
       ]
     }
 
-    /// The card a mark opens where a sample has none of its own: the one that names the mark's reason.
+    /// The card a mark opens: the one that names the mark's reason.
     static func savingCard(for mark: SavingMarkState?) -> SavingCardState {
       savingCards.first { $0.state.title == mark?.value }?
         .state ?? savingLowPower
@@ -106,17 +98,16 @@
       var chrome = mobileWatched
       chrome.showsStats = true
       chrome.statsLines = macSavingStats
+      chrome.padStats = padStatsSaving
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
       state.bar?.saving = savingMarks[0].state
       return state
     }
 
-    /// Settings' Picture with Save Energy turned off.
+    /// Settings with Save Energy turned off.
     static var mobileSettingsSaveEnergyOff: MobileSettingsState {
-      var settings = mobileSettings(at: [.section(.picture)])
-      settings.picture.saveEnergy?.isOn = false
-      settings.picture.saveEnergy?.detail = "Off"
-      settings.sections[1][0].value = "Off"
+      var settings = mobileSettings
+      settings.saveEnergy.isOn = false
       return settings
     }
   }

@@ -87,16 +87,13 @@ public struct PanelView: View {
     ) {
       send(.share($0))
     }
-    if let callout = state.callout {
+    ForEach(state.callouts, id: \.title) { callout in
       PanelCalloutView(callout: callout, send: send)
         .padding(PanelLayout.calloutMargin)
         .transition(entrance)
     }
     if let problem = state.problemLine {
-      Label(problem, systemImage: "exclamationmark.triangle.fill")
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .symbolRenderingMode(.multicolor)
+      WarningLabel(text: problem)
         .padding(.horizontal, PanelLayout.rowPadding)
         .padding(.bottom, Spacing.s)
         .transition(entrance)
@@ -107,7 +104,7 @@ public struct PanelView: View {
     }
   }
 
-  // The Macs nearby under their heading: looking, none, or a row each.
+  // The other Macs under their heading: looking, none, or a row each, and how many more there are.
   @ViewBuilder private var macs: some View {
     Text(state.section)
       .font(Typography.section)
@@ -120,21 +117,30 @@ public struct PanelView: View {
         .transition(.opacity)
     }
     if state.isEmpty {
-      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, openSetup: state.openSetup) {
-        send(.openSetup)
+      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, addMac: state.addMac) {
+        send(.addMac)
       }
       .transition(.opacity)
     }
-    ForEach(state.macs) { mac in
+    ForEach(state.macs, id: \.choiceID) { mac in
       PanelMacRow(
         mac: mac,
-        isHighlighted: highlighted == .mac(mac.id),
-        isPointed: pointed == mac.id,
+        isHighlighted: highlighted == .mac(mac.choiceID),
+        isPointed: pointed == mac.choiceID,
         hover: point(mac)
       ) {
         send(.open(id: mac.id))
       }
       .transition(entrance)
+    }
+    if let more = state.more {
+      Text(more)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .padding(
+          EdgeInsets(top: Spacing.xs, leading: PanelLayout.rowPadding, bottom: Spacing.s, trailing: 0)
+        )
+        .transition(.opacity)
     }
   }
 
@@ -179,12 +185,12 @@ public struct PanelView: View {
 
   // The pointer on a Mac's row: the row says its hint while the pointer stays, and is lit when it can be opened.
   private func point(_ mac: PanelMac) -> (Bool) -> Void {
-    let lights = light(.mac(mac.id), if: mac.canOpen)
+    let lights = light(.mac(mac.choiceID), if: mac.canOpen)
     return { hovering in
       withAnimation(Motion.strong(hovering ? Motion.lightIn : Motion.lightOut)) {
         if hovering {
-          pointed = mac.id
-        } else if pointed == mac.id {
+          pointed = mac.choiceID
+        } else if pointed == mac.choiceID {
           pointed = nil
         }
       }
@@ -224,6 +230,15 @@ public struct PanelView: View {
     samplePanel(PreviewStates.panelPairs)
   }
 
+  #Preview("More Macs than it lists") {
+    samplePanel(PreviewStates.panelMany)
+  }
+
+  #Preview("More Macs than it lists, dark") {
+    samplePanel(PreviewStates.panelMany)
+      .preferredColorScheme(.dark)
+  }
+
   #Preview("Opening a Mac") {
     samplePanel(PreviewStates.panelOpening)
   }
@@ -244,6 +259,10 @@ public struct PanelView: View {
   #Preview("Looking for your Macs, dark") {
     samplePanel(PreviewStates.panelLooking)
       .preferredColorScheme(.dark)
+  }
+
+  #Preview("Accessibility is off, with a Mac here that would control") {
+    samplePanel(PreviewStates.panelWatchingOnly)
   }
 
   #Preview("Sharing couldn't start") {

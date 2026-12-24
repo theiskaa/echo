@@ -54,9 +54,13 @@ When you choose **View → Show Stats**, the app sends the `toggleStats` event d
 [Visit](../Sources/EchoFront/Visit/Visit+Controls.swift) handles it and
 [asks the presenter](../Sources/EchoFront/Visit/Visit+Drawing.swift) for an updated
 [ViewerChromeState](../Sources/EchoModel/Viewer/ViewerChromeState.swift).
-[ViewerOverlay](../Sources/EchoUI/Viewer/ViewerOverlay.swift) draws the result.
+[ViewerOverlay](../Sources/EchoUI/Viewer/ViewerOverlay.swift) draws the result over the picture.
+On an iPhone or iPad with a trackpad under the picture,
+[PadStatsView](../Sources/EchoUI/Mobile/Visit/PadStatsView.swift) draws it there instead;
+[PadCards](../Sources/EchoUI/Mobile/DesignSystem/PadCards.swift) decides what that trackpad has room for.
 
 If a number is missing, you can test [which rows the presenter includes](../Sources/EchoFront/Visit/ViewerPresenter+Stats.swift)
+([or the trackpad's](../Sources/EchoFront/Visit/ViewerPresenter+PadStats.swift))
 without creating a SwiftUI view. If the rows don't fit, look at
 [StatsView](../Sources/EchoUI/Viewer/StatsView.swift). For the frame timings themselves, start
 with [ViewerMeasure](../Sources/EchoViewer/Timing/ViewerMeasure.swift).

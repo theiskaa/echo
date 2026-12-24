@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A Mac as the panel and the sidebar both list it: its kind in a round tile, its name, and its state with its dot; an
-/// offline one faded. Its name is words, or a field while it is renamed in place.
+/// offline one faded. Its name is words, or a field while it is renamed in place; a long one is cut in its middle, as
+/// the names of a person's Macs often differ only at their ends.
 struct MacRowLabel<Name: View>: View {
   /// The SF Symbol for its kind.
   let symbol: String
@@ -18,6 +19,7 @@ struct MacRowLabel<Name: View>: View {
       Tile(symbol: symbol, iconSize: ControlLayout.macRowIcon, foreground: isDimmed ? Colors.resting : .primary)
       VStack(alignment: .leading, spacing: Typography.lineGap) {
         name
+          .truncationMode(.middle)
         StateLine(detail: detail, dot: dot, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
           .font(Typography.caption)
           .foregroundStyle(.secondary)

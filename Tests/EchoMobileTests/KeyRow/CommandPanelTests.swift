@@ -56,6 +56,23 @@ struct CommandPanelTests {
     #expect(!panel.following)
   }
 
+  @Test("a finger on its way up from ⌘ never picks Quit App; one that comes back down to it does")
+  func quitApp() {
+    var panel = CommandPanel(commands: [.undo, .quitApp], following: true)
+    let quit = CGPoint(x: 50, y: -10)
+    panel.laidOut([
+      .undo: CGRect(x: 0, y: -100, width: 90, height: 70), .quitApp: CGRect(x: 0, y: -25, width: 290, height: 24),
+    ])
+    panel.moved(to: quit)
+    #expect(panel.under == nil)
+    var early = panel
+    #expect(early.lift() == nil)
+    panel.moved(to: CGPoint(x: 50, y: -60))
+    #expect(panel.under == .undo)
+    panel.moved(to: quit)
+    #expect(panel.lift() == .quitApp)
+  }
+
   @Test("a finger whose touch the system took picks nothing")
   func lost() {
     var panel = opened()

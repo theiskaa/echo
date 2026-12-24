@@ -17,34 +17,44 @@ struct ViewerPresenterSoundTests {
 
   @Test("a picture starts with the speaker muted, offering to hear the Mac")
   func mutedFirst() {
-    #expect(chrome(.off).sound == SoundButtonState(look: .muted, label: "Hear Studio", value: "Off"))
+    #expect(chrome(.off).sound == SoundButtonState(look: .muted, label: "Hear Studio", value: "Sound off"))
   }
 
   @Test("each sound state draws its own speaker, symbol and words, and a press mutes only what is asked for")
   func everyState() {
     let table: [(SoundStanding, SoundButtonState, symbol: String, pressHears: Bool)] = [
-      (.off, SoundButtonState(look: .muted, label: "Hear Studio", value: "Off"), "speaker.slash.fill", true),
-      (.starting, SoundButtonState(look: .starting, label: "Mute Studio", value: "Starting"), "speaker.fill", false),
+      (.off, SoundButtonState(look: .muted, label: "Hear Studio", value: "Sound off"), "speaker.slash.fill", true),
+      (
+        .starting, SoundButtonState(look: .starting, label: "Mute Studio", value: "Sound starting"), "speaker.fill",
+        false
+      ),
       (
         .asking,
-        SoundButtonState(look: .starting, label: "Waiting for Studio to allow sound", value: "Waiting"),
+        SoundButtonState(look: .starting, label: "Waiting for Studio to allow sound", value: "Sound waiting"),
         "speaker.fill",
         false
       ),
-      (.on, SoundButtonState(look: .playing, label: "Mute Studio", value: "Playing"), "speaker.wave.2.fill", false),
+      (
+        .on, SoundButtonState(look: .playing, label: "Mute Studio", value: "Sound playing"), "speaker.wave.2.fill",
+        false
+      ),
       (
         .unavailable,
         SoundButtonState(
           look: .unavailable,
           label: "Studio's sound isn't available. Try again",
-          value: "Not available"
+          value: "Sound not available"
         ),
         "speaker.badge.exclamationmark",
         true
       ),
       (
         .denied,
-        SoundButtonState(look: .refused, label: "Studio doesn't allow sound now. Try again", value: "Not allowed"),
+        SoundButtonState(
+          look: .refused,
+          label: "Studio doesn't allow sound now. Try again",
+          value: "Sound not allowed"
+        ),
         "speaker.slash",
         true
       ),
@@ -53,7 +63,7 @@ struct ViewerPresenterSoundTests {
         SoundButtonState(
           look: .unavailable,
           label: "Studio's sound stopped. Reconnect to try again",
-          value: "Not available"
+          value: "Sound not available"
         ),
         "speaker.badge.exclamationmark",
         true

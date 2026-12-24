@@ -95,8 +95,8 @@
       inputDelegate?.selectionDidChange(self)
     }
 
-    // Dictation begins as the input mode becomes dictation's, and ends as it becomes another; what it writes waits in
-    // the strip until Send. Where the mode doesn't say, dictation goes as it commits, as typing does.
+    // Dictation begins as the input mode becomes dictation's, before its first words, and ends as it becomes another,
+    // after its last. Where the mode doesn't say, dictation goes as it commits, as typing does.
     @objc private func inputModeChanged() {
       guard isFirstResponder else {
         return

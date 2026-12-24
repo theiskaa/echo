@@ -1,13 +1,14 @@
 import EchoFront
 import EchoLink
 
-/// What the menu bar, Setup, Settings, the main window, the prompt and the banner ask of the app.
+/// What the menu bar, Settings, the main window, the prompt and the banner ask of the app.
 enum EchoAction: Equatable {
-  /// Turns sharing on or off.
-  case share(Bool)
+  /// Turns sharing on or off. `later` is for the choice made on the introduction: on, it is kept, and sharing starts
+  /// once the introduction lets it (``EchoController/sharingWaits``).
+  case share(Bool, later: Bool = false)
   /// The prompt's "Let it control this Mac".
   case letControl(Bool)
-  /// The prompt's "Remember this Mac".
+  /// The prompt's "Remember it".
   case remember(Bool)
   /// The prompt's "Let it hear this Mac", which the sheet that pairs an iPhone or iPad asks too.
   case promptHear(Bool)

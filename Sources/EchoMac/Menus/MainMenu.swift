@@ -2,12 +2,11 @@ import AppKit
 import EchoFront
 import EchoUI
 
-/// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, the command
-/// palette, a visit's control, stats, sound and scale, or Settings' sections while it is key, the sidebar and full
-/// screen, the menu named
-/// for the visited Mac (``MacMenu``), and Window with the main window in it. Each View item says whether it applies and
-/// is on as its menu opens. While controlling, the picture takes every shortcut but the control shortcut before the
-/// menus see it, ⌃⌘S too.
+/// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, File with Pair… and
+/// Open, Edit, the command palette, a visit's control, stats, sound and scale, or Settings' sections while it is key,
+/// Look Again, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and Window with the main
+/// window in it. Each of Echo's own items says whether it applies and is on as its menu opens. While controlling, the
+/// picture takes every shortcut but the control shortcut before the menus see it, ⌘N and ⌃⌘S too.
 enum MainMenu {
   /// Builds the menus, and makes Window the menu AppKit lists the windows in.
   ///
@@ -16,9 +15,11 @@ enum MainMenu {
   static func make(_ actions: MainMenuActions) -> NSMenu {
     let hold = ZoomKeyHold(viewer: actions.viewer)
     let menu = MainMenuBar(hold: hold)
+    let isRepeat = { [weak menu] in menu?.isRepeat == true }
     menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
+    menu.addItem(submenu(MainMenuWords.file) { fillFile($0, actions, isRepeat: isRepeat) })
     menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
-    menu.addItem(view(actions, hold: hold))
+    menu.addItem(view(actions, hold: hold, isRepeat: isRepeat))
     menu.addItem(MacMenu.item(actions))
     let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
@@ -65,7 +66,12 @@ enum MainMenu {
     )
   }
 
+  // Undo and Redo go to the window that is key, which keeps what was typed in it and says what each would undo.
   private static func fillEdit(_ edit: NSMenu) {
+    edit.addItem(NSMenuItem(title: MainMenuWords.undo, action: Selector(("undo:")), chord: MenuKeys.undo))
+    edit.addItem(NSMenuItem(title: MainMenuWords.redo, action: Selector(("redo:")), chord: MenuKeys.redo))
+    edit.addItem(.separator())
+    edit.addItem(NSMenuItem(title: MainMenuWords.cut, action: #selector(NSText.cut(_:)), chord: MenuKeys.cut))
     edit.addItem(
       NSMenuItem(
         title: MainMenuWords.copy,
@@ -182,7 +188,11 @@ enum MainMenu {
 
   // View: the command palette, a visit's items, or Settings' while it is key (``ViewMenuItems``), then the window's
   // own.
-  private static func view(_ actions: MainMenuActions, hold: ZoomKeyHold) -> NSMenuItem {
+  private static func view(
+    _ actions: MainMenuActions,
+    hold: ZoomKeyHold,
+    isRepeat: @escaping () -> Bool
+  ) -> NSMenuItem {
     var visit: [NSMenuItem] = []
     var settings: [NSMenuItem] = []
     let item = submenu(MenuBarWords.view) { view in
@@ -195,18 +205,18 @@ enum MainMenu {
       fillSettings(view, actions)
       view.addItem(.separator())
       settings = Array(view.items.dropFirst(own + visit.count))
-      fillWindowView(view, actions)
+      fillWindowView(view, actions, isRepeat: isRepeat)
     }
     ViewMenuItems.swap(item, visit: visit, settings: settings) { actions.settingsMenu() != nil }
     return item
   }
 
-  // Command Palette…, which its key opens over the main window: ⌘K, or ⌃⌘K while the keys go to the other Mac, as ⌘K
-  // is that Mac's then. A hidden twin answers ⌃⌘K always.
+  // Actions, the command palette, which its key opens over the main window: ⌘K, or ⌃⌘K while the keys go to the other
+  // Mac, as ⌘K is that Mac's then. A hidden twin answers ⌃⌘K always.
   private static func fillPalette(_ view: NSMenu, _ actions: MainMenuActions) {
     let applies = { MenuAction.Look(enabled: actions.paletteApplies()) }
     let item = MenuAction.item(
-      MainMenuWords.palette,
+      PaletteWords.title,
       chord: PaletteShortcut.menu,
       look: applies,
       action: actions.palette
@@ -216,7 +226,7 @@ enum MainMenu {
       item.keyEquivalentModifierMask = chord.modifiers.eventFlags
     }
     let twin = MenuAction.item(
-      MainMenuWords.palette,
+      PaletteWords.title,
       chord: PaletteShortcut.menuControlling,
       look: applies,
       action: actions.palette
@@ -227,8 +237,18 @@ enum MainMenu {
     view.addItem(twin)
   }
 
-  // The window's own items in View: the sidebar and full screen.
-  private static func fillWindowView(_ view: NSMenu, _ actions: MainMenuActions) {
+  // The window's own items in View: Look Again, the sidebar and full screen.
+  private static func fillWindowView(_ view: NSMenu, _ actions: MainMenuActions, isRepeat: @escaping () -> Bool) {
+    view.addItem(
+      MenuAction.item(
+        MacWords.lookAgain,
+        chord: MenuKeys.lookAgain,
+        isRepeat: isRepeat,
+        // With the palette open too, which has it among its rows with this key.
+        look: { MenuAction.Look(enabled: actions.paletteApplies() && actions.lookAgainApplies()) },
+        action: actions.lookAgain
+      )
+    )
     // For the main window or Settings while it is key: Hide while the sidebar shows, beside the card or over it.
     view.addItem(
       MenuAction.item(
@@ -262,13 +282,6 @@ enum MainMenu {
     )
     window.addItem(
       NSMenuItem(title: MainMenuWords.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-    )
-    window.addItem(
-      NSMenuItem(
-        title: MainMenuWords.close,
-        action: #selector(NSWindow.performClose(_:)),
-        chord: MenuKeys.close
-      )
     )
     window.addItem(.separator())
     window.addItem(MenuAction.item(MainWords.windowTitle, chord: nil, action: actions.showWindow))

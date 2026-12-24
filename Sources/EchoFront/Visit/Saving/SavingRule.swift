@@ -32,11 +32,12 @@ package enum SavingRule {
   package static func saving(_ facts: SavingFacts, heat: Heat, quiet: ScreenQuiet?) -> Saving {
     let asked = facts.saveEnergy
     let inMode = asked && (facts.lowPowerMode || facts.lowDataMode)
+    let cooledCap = inMode ? modeCap : .sixty
     let cap: FrameCap =
       switch heat {
       case .hot: .fifteen
       case .warm: .thirty
-      case .fair, .cool: inMode ? modeCap : .sixty
+      case .fair, .cool: cooledCap
       }
     let lit = quiet.map { quiet in
       var lit = quiet.usual
@@ -57,6 +58,7 @@ package enum SavingRule {
       }
     return Saving(
       cap: cap,
+      cooledCap: cooledCap,
       quietAfter: lit,
       reason: reason,
       note: note,

@@ -4,6 +4,10 @@ import Foundation
 package enum ViewerWords {
   static let watch = String(localized: "Watch", comment: "Viewer: watch only")
   static let control = String(localized: "Control", comment: "Viewer: control the other Mac")
+  static let displayMenu = String(
+    localized: "Display",
+    comment: "Viewer: names the list of the other Mac's displays, as its own menu or as a heading over them"
+  )
   static let stats = String(localized: "Stats", comment: "Viewer: shows the stats")
   static let fit = String(localized: "Fit", comment: "Viewer: the whole screen in the window")
   static let actual = String(localized: "100%", comment: "Viewer: one pixel there per pixel here")
@@ -31,9 +35,9 @@ package enum ViewerWords {
     localized: "Pair Again…",
     comment: "Viewer: forgets the Mac paired at that address and pairs again, comparing a code"
   )
-  static let downloadUpdate = String(
-    localized: "Download Update",
-    comment: "Viewer: opens the page Echo is downloaded from"
+  static let pairAgainNow = String(
+    localized: "Pair Again",
+    comment: "Viewer on an iPad or iPhone: pairs again, once the old pairing is removed on the Mac"
   )
   static let theyDontMatch = String(
     localized: "They Don't Match",
@@ -44,6 +48,17 @@ package enum ViewerWords {
   static let controlling = String(localized: "Controlling", comment: "Viewer state")
   static let connectingState = String(localized: "Connecting…", comment: "Viewer state")
   static let waitingState = String(localized: "Waiting for approval", comment: "Viewer state")
+  static let waitingShort = String(
+    localized: "Waiting",
+    comment: """
+      Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on Allow, or on the other Mac's \
+      picture: one word, so it fits the narrowest bar
+      """
+  )
+  static let comparingState = String(
+    localized: "Check the code",
+    comment: "Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on a code to compare"
+  )
   static let reconnectingState = String(localized: "Reconnecting", comment: "Viewer state")
   static let lockedState = String(localized: "Locked", comment: "Viewer state")
   static let lidClosedState = String(localized: "Lid closed", comment: "Viewer state: the other Mac's lid is closed")
@@ -84,10 +99,6 @@ package enum ViewerWords {
       "It answered with a different key, as it does after Echo is installed again. Pair again only if you know that happened.",
     comment: "Viewer: under the other-key title"
   )
-  static let reopeningBody = String(
-    localized: "Screen Recording is on. This window reconnects as soon as Echo is back.",
-    comment: "Viewer: under Echo is reopening on the other Mac"
-  )
   static let cantDecodeBody = String(
     localized: "What arrived couldn't be shown here.",
     comment: "Viewer: the picture doesn't decode on this Mac"
@@ -99,6 +110,15 @@ package enum ViewerWords {
   static let givesBack = String(localized: "gives back", comment: "Viewer: control note, after the key")
   static let delay = String(localized: "Delay", comment: "Stats: screen there to screen here")
   static let frames = String(localized: "Frames", comment: "Stats: frames shown a second")
+  static let milliseconds = String(localized: "ms", comment: "Stats: milliseconds, small after a large number")
+  static let framesUnit = String(
+    localized: "a second",
+    comment: "Stats: frames each second, small after a large number: 60 a second"
+  )
+  static let slowest = String(
+    localized: "Slowest",
+    comment: "Stats: the delay of the slowest twentieth of the pictures, under the typical one"
+  )
   static let picture = String(localized: "Picture", comment: "Stats: the picture's size in pixels")
   static let data = String(localized: "Data", comment: "Stats: picture data a second")
   static let thisVisit = String(
@@ -143,8 +163,14 @@ package enum ViewerWords {
     String(localized: "\(name) ended the session", comment: "Viewer: the other Mac ended the session")
   }
 
-  static func stoppedBody(_ name: String) -> String {
-    String(
+  static func stoppedBody(_ name: String, here: Here) -> String {
+    guard !here.isTapped else {
+      return String(
+        localized: "You can open it again while \(name) is shared.",
+        comment: "Viewer on an iPad or iPhone: under the other Mac ended the session"
+      )
+    }
+    return String(
       localized: "It was stopped on \(name). You can open it again while it's shared.",
       comment: "Viewer: under the other Mac ended the session"
     )
@@ -156,7 +182,7 @@ package enum ViewerWords {
 
   static func cantReachBody(_ name: String) -> String {
     String(
-      localized: "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac) on.",
+      localized: "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac.unbroken) on.",
       comment: "Viewer: under Can't reach"
     )
   }
@@ -273,7 +299,7 @@ package enum ViewerWords {
     String(
       localized: """
         It isn't the \(name) paired at that address, so nothing was opened. If \(name) was replaced or Echo was \
-        installed on it again, forget it in Settings › Macs first, then scan again.
+        installed on it again, forget it first, then scan again.
         """,
       comment: "Viewer: under This code is for a different Mac; the name is the paired Mac's"
     )
@@ -283,13 +309,45 @@ package enum ViewerWords {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }
 
-  static func lostPairingBody(_ name: String, _ thisMac: String, here: Here) -> String {
+  static func lostPairingBody(_ name: String) -> String {
     String(
-      localized: "\(here.namedFirst) lost its pairing. On \(name), forget \(thisMac), then try again.",
-      comment: """
-        Viewer: under the lost-pairing title; the first name is this device, as "This Mac", and the last its own name
-        """
+      localized: "This Mac lost its pairing, and \(name) still has the old one. Remove it there, then try again.",
+      comment: "Viewer: under the lost-pairing title, over the path to where it is removed on the other Mac"
     )
+  }
+
+  static func pairWithAgain(_ name: String) -> String {
+    String(localized: "Pair with \(name) again", comment: "Viewer on an iPad or iPhone: this device lost its pairing")
+  }
+
+  static func oldPairingBody(_ name: String) -> String {
+    String(
+      localized: "\(name) still has the old pairing. Remove it there, then come back.",
+      comment: "Viewer on an iPad or iPhone: under Pair with the Mac again, over the steps"
+    )
+  }
+
+  static func forgetSteps(_ name: String, _ thisDevice: String) -> [AttributedString] {
+    [
+      AttributedString(
+        localized: "On \(AttributedString.namePlace), open **Echo Settings**, then **Macs**.",
+        comment: "Viewer on an iPad or iPhone, pairing again: the first step on the Mac; the words in ** are bold"
+      )
+      .naming(name),
+      AttributedString(
+        localized: "Click **···** beside **\(AttributedString.namePlace)**, then **\(MacWords.dontLetOpen)**.",
+        comment: """
+          Viewer on an iPad or iPhone, pairing again: the second step on the Mac; ··· is the menu on this device's \
+          card there, the names this device's own and that of the item Don't Let It Open This Mac, and the words in \
+          ** are bold
+          """
+      )
+      .naming(thisDevice),
+      AttributedString(
+        localized: "Come back here and pair.",
+        comment: "Viewer on an iPad or iPhone, pairing again: the last step, over Pair Again"
+      ),
+    ]
   }
 
   static func onMac(_ name: String) -> String {
@@ -298,8 +356,11 @@ package enum ViewerWords {
 
   static func forgetPath(_ thisMac: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisMac) › Forget",
-      comment: "Viewer: help line's path to forget this Mac on the other Mac"
+      localized: "Echo Settings › Macs › \(thisMac.unbroken) › \(MacWords.dontLetOpen.unbroken)",
+      comment: """
+        Viewer: help line's path to remove this Mac's pairing on the other Mac; its last step is the item Don't Let \
+        It Open This Mac
+        """
     )
   }
 
@@ -307,23 +368,35 @@ package enum ViewerWords {
     String(localized: "This may not be your \(name)", comment: "Viewer: the Mac answered with another key")
   }
 
-  static func newerThere(_ name: String) -> String {
-    String(localized: "Update Echo to open \(name)", comment: "Viewer: the other Mac's Echo is newer")
+  static func newerThere(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Update Echo on \(here.named)",
+        comment: "Viewer on an iPad or iPhone, named as \"this iPhone\": the other Mac's Echo is newer"
+      )
+      : String(localized: "Update Echo to open \(name)", comment: "Viewer: the other Mac's Echo is newer")
   }
 
   static func newerThereBody(_ name: String, here: Here) -> String {
-    // A Mac downloads Echo from its page; an iPad or an iPhone updates it where it got it.
-    let update =
-      here.isTapped
-      ? String(localized: "Update Echo", comment: "Viewer on an iPad or iPhone: how a newer Echo is got, in a sentence")
-      : String(localized: "Download the update", comment: "Viewer: how a newer Echo is got on a Mac, in a sentence")
-    return String(
-      localized: "\(name) has a newer Echo than \(here.named). \(update), then try again.",
-      comment: """
-        Viewer: under the newer-version title; the second name is this device, as "this Mac", then how the update is \
-        got
-        """
-    )
+    here.isTapped
+      ? String(
+        localized: "\(name) has a newer Echo. Once Echo here is updated, open \(name) again.",
+        comment: "Viewer on an iPad or iPhone: under Update Echo on this iPhone"
+      )
+      : String(
+        localized: "\(name) has a newer Echo than this Mac. Download the update, then try again.",
+        comment: "Viewer: under the newer-version title"
+      )
+  }
+
+  static func getUpdate(_ here: Here) -> String {
+    // An iPad's or an iPhone's Echo comes from TestFlight until it is on the App Store.
+    here.isTapped
+      ? String(
+        localized: "Open TestFlight",
+        comment: "Viewer on an iPad or iPhone: opens the app Echo is updated in"
+      )
+      : String(localized: "Download Update", comment: "Viewer: opens the page Echo is downloaded from")
   }
 
   static func olderThere(_ name: String) -> String {
@@ -341,8 +414,26 @@ package enum ViewerWords {
     String(localized: "\(name) can't share its screen yet", comment: "Viewer: no Screen Recording there")
   }
 
-  static func noPictureBody(_ name: String) -> String {
-    String(
+  static func reopeningBody(_ here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Screen Recording is on. The picture comes as soon as Echo is back.",
+        comment: "Viewer on an iPad or iPhone, which has no windows: under Echo is reopening on the other Mac"
+      )
+      : String(
+        localized: "Screen Recording is on. This window reconnects as soon as Echo is back.",
+        comment: "Viewer: under Echo is reopening on the other Mac"
+      )
+  }
+
+  static func noPictureBody(_ name: String, here: Here) -> String {
+    guard !here.isTapped else {
+      return String(
+        localized: "Someone on \(name) needs to turn on Screen Recording for Echo. Echo picks up by itself.",
+        comment: "Viewer on an iPad or iPhone, which has no windows: under the other Mac can't share its screen"
+      )
+    }
+    return String(
       localized: "Someone on \(name) needs to turn on Screen Recording for Echo. This window picks up by itself.",
       comment: "Viewer: under the other Mac can't share its screen"
     )
@@ -362,22 +453,34 @@ package enum ViewerWords {
     String(localized: "Echo is reopening on \(name)", comment: "Viewer: Echo quits and opens again on the other Mac")
   }
 
-  static func pictureStopped(_ name: String) -> String {
-    String(localized: "The picture stopped on \(name)", comment: "Viewer: the picture stopped")
+  static func pictureStopped(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(localized: "The picture stopped", comment: "Viewer on an iPad or iPhone: the picture stopped")
+      : String(localized: "The picture stopped on \(name)", comment: "Viewer: the picture stopped")
   }
 
-  static func pictureStoppedBody(_ name: String) -> String {
-    String(
-      localized: "Something went wrong on \(name)'s side.",
-      comment: "Viewer: under the picture stopped, for a reason other than Screen Recording"
-    )
+  static func pictureStoppedBody(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "Something went wrong on \(name).",
+        comment: "Viewer on an iPad or iPhone: under The picture stopped"
+      )
+      : String(
+        localized: "Something went wrong on \(name)'s side.",
+        comment: "Viewer: under the picture stopped, for a reason other than Screen Recording"
+      )
   }
 
-  static func pictureStoppedHelp(_ name: String) -> String {
-    String(
-      localized: "If it keeps stopping, quit and reopen Echo on \(name).",
-      comment: "Viewer: help line when the picture stopped on the other Mac"
-    )
+  static func pictureStoppedHelp(_ name: String, here: Here) -> String {
+    here.isTapped
+      ? String(
+        localized: "If it keeps stopping, quit and reopen Echo there.",
+        comment: "Viewer on an iPad or iPhone: after Something went wrong on the other Mac, which \"there\" means"
+      )
+      : String(
+        localized: "If it keeps stopping, quit and reopen Echo on \(name).",
+        comment: "Viewer: help line when the picture stopped on the other Mac"
+      )
   }
 
   static func cantDecode(_ name: String, here: Here) -> String {
@@ -424,26 +527,22 @@ package enum ViewerWords {
   }
 
   static func checkCode(_ name: String) -> String {
-    String(localized: "Check the code on \(name)", comment: "Viewer: pairing, compare the code on both Macs")
+    String(
+      localized: "Does \(name) show this code?",
+      comment: "Viewer: pairing, over the code to compare with the one on the other Mac"
+    )
   }
 
   static func checkCodeBody(_ name: String, here: Here) -> String {
     here.isTapped
       ? String(
-        localized: "If \(name) shows the same code, tap They Match, then click Allow on \(name).",
-        comment: "Viewer on an iPad or iPhone: under Check the code"
+        localized: "Tap They Match, then click Allow on \(name).",
+        comment: "Viewer on an iPad or iPhone: with the question Does Studio show this code?"
       )
       : String(
-        localized: "If \(name) shows the same code, click They Match, then Allow on \(name).",
-        comment: "Viewer: under Check the code"
+        localized: "Click They Match, then Allow on \(name).",
+        comment: "Viewer: with the question Does Studio show this code?"
       )
-  }
-
-  static func thisDeviceShows(_ here: Here) -> String {
-    String(
-      localized: "\(here.namedFirst) shows",
-      comment: "Viewer: over the code this device shows; it is named as \"This Mac\""
-    )
   }
 
   package static func waitingTitle(_ name: String) -> String {
@@ -460,12 +559,55 @@ package enum ViewerWords {
     )
   }
 
+  /// The state while pairing waits, on the code being compared and then on Allow there: a few words on a device that is
+  /// tapped, whose bar is narrow, which say while the person is asked to compare the code.
+  static func waitingState(comparing: Bool, here: Here) -> String {
+    guard here.isTapped else {
+      return waitingState
+    }
+    return comparing ? comparingState : waitingShort
+  }
+
+  /// The state while the other Mac has no picture to send yet: one word on a device that is tapped, as its name is
+  /// over it in the bar; on a Mac, whom it waits for.
+  static func waitingState(for name: String, here: Here) -> String {
+    here.isTapped ? waitingShort : waitingTitle(name)
+  }
+
+  /// What the wait for Allow is called: what to do on a device that is tapped, where the title is the first thing
+  /// read; on a Mac, that it waits.
+  static func allowTitle(_ name: String, here: Here) -> String {
+    guard here.isTapped else {
+      return waitingTitle(name)
+    }
+    return String(
+      localized: "Click Allow on \(name)",
+      comment: "Viewer on an iPad or iPhone: the title while the other Mac asks its person to let this device in"
+    )
+  }
+
+  static func allowBody(_ name: String, here: Here) -> String {
+    guard here.isTapped else {
+      return clickAllowThere(name)
+    }
+    return String(
+      localized: "\(name) is asking the person there to let \(here.named) in.",
+      comment: "Viewer on an iPad or iPhone: under Click Allow on; the second name is this device, as \"this iPhone\""
+    )
+  }
+
   static func codeMatched(_ code: String) -> String {
     String(localized: "Code \(code) matched", comment: "Viewer: the wait for Allow, with the code compared")
   }
 
   static func codesDifferBody(_ name: String, here: Here) -> String {
-    String(
+    guard !here.isTapped else {
+      return String(
+        localized: "The codes didn't match, so \(here.named) didn't connect. That Mac may not be \(name).",
+        comment: "Viewer on an iPad or iPhone: under Nothing was shared; the first name is this device"
+      )
+    }
+    return String(
       localized: """
         The codes didn't match, so \(here.named) didn't connect. If they differ again, the Mac at that address may \
         not be \(name).
@@ -571,7 +713,7 @@ package enum ViewerWords {
 
   static func unlockPath(_ thisDevice: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisDevice) › Unlock",
+      localized: "Echo Settings › Macs › \(thisDevice.unbroken) › Unlock",
       comment: "Viewer: help line's path to the switch on the other Mac that lets this device unlock it"
     )
   }
@@ -628,13 +770,16 @@ package enum ViewerWords {
   private static let sharpUpTo: UInt8 = 24
   private static let clearUpTo: UInt8 = 34
 
-  static func qp(_ value: UInt8) -> String {
-    let word =
-      value <= sharpUpTo
+  static func sharpness(_ value: UInt8) -> String {
+    value <= sharpUpTo
       ? String(localized: "Sharp", comment: "Stats: picture quality")
       : value <= clearUpTo
         ? String(localized: "Clear", comment: "Stats: picture quality")
         : String(localized: "Soft", comment: "Stats: picture quality")
+  }
+
+  static func qp(_ value: UInt8) -> String {
+    let word = sharpness(value)
     return String(localized: "\(word) · \(String(value))", comment: "Stats: quality in a word, then its number")
   }
 
@@ -643,7 +788,7 @@ package enum ViewerWords {
   }
 
   static func perSecond(_ count: Int) -> String {
-    String(localized: "\(count) fps", comment: "Stats: frames a second")
+    String(localized: "\(count) a second", comment: "Stats: frames each second, beside Frames")
   }
 
   static func size(_ width: UInt32, _ height: UInt32) -> String {

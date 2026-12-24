@@ -17,12 +17,18 @@ public enum MainLayout {
   static let headingInset = EdgeInsets(top: Spacing.xs, leading: rowInset, bottom: 6, trailing: rowInset)
   /// Above a section's heading after another section.
   static let sectionGap: CGFloat = 14
-  /// Round the gear at the sidebar's foot.
-  static let footInset = EdgeInsets(top: 10, leading: 14, bottom: Spacing.m, trailing: 14)
   /// The glyph in "Pair…"'s dashed ring, and the ring's line.
-  static let pairGlyph: CGFloat = Platform.pick(mac: 12, mobile: 14)
-  static let pairRing: CGFloat = Platform.pick(mac: 1.2, mobile: 1.5)
+  static let pairGlyph: CGFloat = 12
+  static let pairRing: CGFloat = 1.2
   static let pairDash: [CGFloat] = [3, 2]
+  /// Round the gear at the sidebar's foot, under ``listFoot``.
+  static let footInset = EdgeInsets(top: 0, leading: 14, bottom: Spacing.m, trailing: 14)
+  /// Over the list's first row and under its last, where the rows scrolled past fade out.
+  static let listTop = Spacing.xs
+  static let listFoot: CGFloat = 10
+  /// The least of the list, about two rows, that shows under what stays put over it; in a window with less room than
+  /// that all of the sidebar scrolls.
+  static let listLeast: CGFloat = 90
   /// The sidebar toggle and the gear: a symbol alone in a circle.
   static let toggleSide: CGFloat = 28
   static let glyph: CGFloat = 15
@@ -33,10 +39,6 @@ public enum MainLayout {
   /// The header's inset at its sides, and between its parts.
   static let headerInset: CGFloat = 14
   static let headerGap: CGFloat = 10
-  /// The header's name's priority over its state, whose own is the default 0, when both can't have their room. On the
-  /// Mac the name keeps its room, and the state is cut first. On iOS the two share the room, so a short one stays
-  /// whole and the longer is cut at its end, and neither is cut to nothing.
-  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: 0)
   /// The room round a header control in the title band: from the window's top edge to it, from it to the card under
   /// the band, and from the last one to the window's trailing edge.
   static let headerRoom = WindowChrome.centreLine - ViewerLayout.control / 2
@@ -54,10 +56,12 @@ public enum MainLayout {
   public static let typingCaret = CGSize(width: 2, height: 20)
   /// A page's widest line, and how far above the middle it stands.
   static let pageWidth: CGFloat = 420
-  /// The pair page's width: the card and the list of Macs under it.
-  static let pairPageWidth: CGFloat = 460
-  /// The height of the line under the pair card while no Mac is nearby, the same in each of its states.
-  static let noteSlot: CGFloat = 28
+  /// The pair page's width with its inset, which its groups fill; its Macs' size; its line's width, which breaks it in
+  /// two like halves; and the gap between its parts.
+  static let pairPageWidth: CGFloat = 464
+  static let pairDevice: CGFloat = 68
+  static let pairLineWidth: CGFloat = 280
+  static let pairPartGap: CGFloat = 40
   static let pageLift: CGFloat = Platform.pick(mac: 80, mobile: 114)
   static let pageGap = Spacing.m
   /// A Mac drawn on its page, and the badge on its corner. On iOS the Mac stands on a tile, as on the home's rows and
@@ -73,25 +77,29 @@ public enum MainLayout {
   static let pageBadgeOffset = Platform.pick(mac: CGSize(width: -2, height: -6), mobile: CGSize(width: 10, height: -14))
   /// The group of a Mac's facts under Open on its page, as wide as a long address shortened in its middle needs.
   static let pageFactsWidth: CGFloat = 340
-  /// How faded an offline Mac's page is drawn. Not at all on iOS, where the button that is off and the line under it
-  /// are drawn to read on the page's grey ground, and the Mac in grey, the line and the button say it is offline.
-  static let dimmed = Platform.pick(mac: 0.5, mobile: 1)
+  /// How faded an offline Mac is drawn on its page.
+  static let dimmed = 0.5
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
-  /// Above the page's name, and above its button.
-  static let pageTitleGap = Platform.pick(mac: Spacing.s, mobile: 10)
-  static let openGap: CGFloat = Platform.pick(mac: 10, mobile: 16)
+  /// Above the page's name, and above its button and its facts.
+  static let pageTitleGap = Spacing.s
+  static let openGap: CGFloat = 6
+  /// How tall a Mac's page is on the Mac with all it may hold, a Mac's facts and Forget…, measured; and the least above
+  /// a page in a low card.
+  static let pageHeight: CGFloat = 361
+  static let pageTop = Spacing.l
   /// The connecting mark's rings, the mark in them, and their line.
   static let rings: CGFloat = Platform.pick(mac: 84, mobile: 96)
   static let ringMark: CGFloat = 52
   static let ringWidth: CGFloat = 2
   static let ringCount = 3
-  /// A ring's scale and opacity as it leaves the mark, and its scale as it goes. On iOS a ring goes before it reaches
-  /// the title: at its widest its outer edge is 66 from the middle, (96 + 2) / 2 × 1.35, and the title 68 below it.
+  /// A ring's scale and opacity as it leaves the mark, and its scale as it goes, before it reaches the title: at its
+  /// widest its outer edge is 58 from the middle on the Mac, (84 + 2) / 2 × 1.35, and the title 62 below it; on iOS 66
+  /// and 68.
   static let ringFrom = 0.6
-  static let ringTo = Platform.pick(mac: 1.9, mobile: 1.35)
+  static let ringTo = 1.35
   static let ringOpacity = 0.55
-  /// Between the rings, the words and Cancel while connecting.
+  /// Between a note's figure, as the rings, and its words.
   static let connectingGap = Spacing.xl
   /// The switch prompt: its width, its inset, how far down the stage it stands, its corner and its gaps.
   static let promptWidth: CGFloat = 320
@@ -109,10 +117,9 @@ public enum MainLayout {
   static let stageRise: CGFloat = 6
   /// The window's first size, as much of a small screen as it can take.
   public static let firstSize = CGSize(width: 1120, height: 728)
-  /// The least the window can be made: room for the header's narrowest controls, and tall enough for a Mac's page.
+  /// The least the window can be made: room for the header's folded controls and the start of a Mac's name, and tall
+  /// enough for a Mac's page.
   public static let leastSize = CGSize(width: 480, height: 360)
   /// How far past a threshold the window must go to cross back.
   static let fitRoom = Spacing.m
-  /// The most the field for this device's name takes across over Open on a Mac's page: as wide as Open at its least.
-  static let nameField = ControlLayout.pageButtonMinWidth
 }

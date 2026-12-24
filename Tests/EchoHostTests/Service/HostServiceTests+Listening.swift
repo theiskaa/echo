@@ -89,6 +89,26 @@ extension HostServiceTests {
     await #expect(throws: LinkError.closed) { try await running.value }
   }
 
+  @Test("sharing whose listener failed says it no longer listens while it tries again")
+  func saysNotListening() async throws {
+    let (failing, fail) = AsyncStream<Void>.makeStream()
+    let (service, _, clock, states) = try make(listen: { _, _, opened throws(LinkError) in
+      opened()
+      for await _ in failing {
+        break
+      }
+      throw .cantListen
+    })
+    // Unstructured: the service listens until the test cancels it.
+    let running = Task { try await service.run() }
+    await eventually { states.all.last?.isListening == true }
+    fail.yield()
+    await eventually { clock.sleeping == 1 }
+    #expect(states.all.last?.isListening == false)
+    running.cancel()
+    await #expect(throws: LinkError.closed) { try await running.value }
+  }
+
   @Test("sharing that can't listen never says it listens")
   func neverSaysListening() async throws {
     let (service, _, clock, states) = try make(listen: { _, _, _ throws(LinkError) in

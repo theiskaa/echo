@@ -7,7 +7,8 @@ public enum Motion {
   public static let curve = (0.23, 1.0, 0.32, 1.0)
   /// The panel's fade as it closes.
   public static let panelClose = 0.1
-  /// The panel's rows coming, going and changing, and the panel's height following them.
+  /// The panel's and the sidebar's rows coming, going and changing, with what they push and the panel's height
+  /// following them.
   public static let panelChange = 0.2
   /// The corner card coming, going, or changing shape around its next message as its words cross-fade, in one
   /// animation: as long as a window easing to its new frame, long enough to follow, short enough that its words never
@@ -81,6 +82,18 @@ public enum Motion {
   /// A tick landing once a permission is on: a spring with a little give, the one mark that overshoots, as it answers
   /// something the person did.
   static let tickIn = Animation.spring(duration: 0.3, bounce: 0.2)
+  /// How far a key swings to either side while another is dragged in Customize Keys, as the Home Screen's apps do:
+  /// measured there on iOS 27.0.
+  static let jiggle = Angle.degrees(1.7)
+  /// How long a jiggling key takes from one side to the other, in seconds, each its own: 0.13 measured there.
+  static let jiggleSwing = 0.12...0.14
+  /// A jiggling key coming to rest upright.
+  static let jiggleRest = strong(0.25)
+  /// Before iOS 27, how long nothing is heard of a dragged key, which what it is over hears of on every frame, before
+  /// it counts as let go, and as long again before its place fills. By then the system has taken it back there, in
+  /// 0.38 s, and its copy covers the place until 1.28 s, as measured on iOS 26.5.
+  static let dragSilence = Duration.milliseconds(200)
+
   /// A number changing in place, as the prompt's countdown: its digits roll to the new one.
   static let numberChange = strong(0.25)
 

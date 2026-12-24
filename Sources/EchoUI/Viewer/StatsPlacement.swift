@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Where the stats card stands on the picture: against its right side, inset from both sides, and as far down as
-/// ``ViewerLayout/statsTop``, clear of the speaker and, on iOS, the zoom's map, which stand in the same corner. In a
-/// shorter picture it keeps its top and its rows close up, each step continuous, so the card never jumps as a window
-/// is resized, and ``ViewerLayout/statsTrailing`` stays free below it. The least room it asks for is its rows closed up
-/// with all of that above and below.
+/// ``ViewerLayout/statsTop``, clear of what stands above it, the speaker on a Mac and the zoom's map and the files card
+/// on iOS. In a shorter picture it keeps its top and its rows close up, each step continuous, so the card never jumps
+/// as a window is resized, and ``ViewerLayout/statsTrailing`` stays free below it. The least room it asks for is its
+/// rows closed up with all of that above and below.
 struct StatsPlacement: Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let card = subviews.first else {

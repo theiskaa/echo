@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The card's header, in the title band over it: the Mac's name and where it stands with its dot, and while a visit
-/// goes on, its controls and Disconnect, or Cancel while a code is checked, on a glass capsule of its own, all on the
-/// window buttons' line with as much room above them as below. On full screen's dark bar its words turn pale and its
+/// The card's header, in the title band over it, empty but while a visit has the card: the Mac's name and where it
+/// stands with its dot, its controls and Disconnect, or Cancel until it lets this one in, on a glass capsule of its
+/// own, all on the window buttons' line with as much room above them as below. The words take their room first, and
+/// the controls fold into what they leave (``HeaderControls``). On full screen's dark bar its words turn pale and its
 /// glass dark. The window can be dragged by it.
 struct CardHeader: View {
   let header: HeaderState
@@ -17,8 +18,10 @@ struct CardHeader: View {
 
   var body: some View {
     HStack(spacing: MainLayout.headerGap) {
-      HeaderTitle(header: header, onStage: onStage)
-        .padding(.trailing, hold)
+      HeldWordsLayout(hold: hold) {
+        HeaderTitle(header: header, onStage: onStage, dropsState: true)
+      }
+      .layoutPriority(1)
       Spacer(minLength: 0)
       HStack(spacing: MainLayout.controlGap) {
         if let controls = header.controls {
@@ -48,10 +51,8 @@ struct CardHeader: View {
 }
 
 #if DEBUG
-  #Preview("A Mac's page, connecting and on the stage") {
+  #Preview("Connecting and on the stage") {
     VStack(spacing: 0) {
-      CardHeader(header: PreviewStates.headerHome, leading: MainLayout.headerInset, hold: 0, onStage: false) { _ in }
-        .background(Colors.card)
       CardHeader(header: PreviewStates.headerConnecting, leading: MainLayout.headerInset, hold: 0, onStage: false) {
         _ in
       }
@@ -63,9 +64,11 @@ struct CardHeader: View {
     .frame(width: PreviewStates.cardWidth)
   }
 
-  #Preview("A Mac's page and Cancel, dark") {
+  #Preview("Connecting and checking a code, dark") {
     VStack(spacing: 0) {
-      CardHeader(header: PreviewStates.headerHome, leading: MainLayout.headerInset, hold: 0, onStage: false) { _ in }
+      CardHeader(header: PreviewStates.headerConnecting, leading: MainLayout.headerInset, hold: 0, onStage: false) {
+        _ in
+      }
       CardHeader(header: PreviewStates.headerChecking, leading: MainLayout.headerInset, hold: 0, onStage: false) {
         _ in
       }

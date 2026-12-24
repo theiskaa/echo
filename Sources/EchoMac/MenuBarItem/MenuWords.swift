@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 import Foundation
 
 /// The menu bar item's and panel's words.
@@ -9,22 +10,22 @@ enum MenuWords {
     comment: "Panel and main menu: checks for a newer Echo, on the update card"
   )
   static let sharingOn = String(
-    localized: "On. Macs you approved can open it.",
+    localized: "On. Approved devices can open it.",
     comment: "Panel: what sharing means while on"
   )
   static let sharingOff = String(
-    localized: "Off. No other Mac can see it.",
+    localized: "Off. No other device can see it.",
     comment: "Panel: what sharing means while off"
   )
   static let noMacsTitle = String(localized: "No other Macs yet", comment: "Panel: the Mac list is empty")
   static let noMacsDetail = String(
-    localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
+    localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac.unbroken).",
     comment: "Panel: what to do when the Mac list is empty"
   )
-  static let openSetup = String(localized: "Open Setup", comment: "Panel: opens Setup, from the empty Mac list")
+  static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")
   static let reopenFailed = String(
     localized: "Echo couldn't open again. Quit it, then open it yourself.",
-    comment: "Setup and Settings: Reopen failed"
+    comment: "Settings and the introduction: Reopen failed"
   )
   static let sharingCouldntStart = String(
     localized: "Sharing couldn't start",
@@ -49,16 +50,19 @@ enum MenuWords {
   )
   static let listLost = String(
     localized: """
-      This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, forget \
-      this Mac in Settings, then pair again.
+      This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, remove \
+      this Mac with the ⋯ menu on its card in Settings › Macs, then pair again.
       """,
-    comment: "Setup and Settings: the saved list of paired Macs was gone or couldn't be trusted at launch"
+    comment: "Settings and the introduction: the saved list of paired Macs was gone or couldn't be trusted at launch"
   )
   static let choicesUnread = String(
     localized: "Echo couldn't read its settings at launch. Check them in Settings.",
     comment: "Panel and Settings: macOS didn't give back the saved choices, so some may read as new"
   )
-  static let showMacs = String(localized: "Show Macs", comment: "Panel: opens Settings at the Macs")
+  static let showMacs = String(
+    localized: "Show Macs",
+    comment: "Panel: opens Echo's window, which lists the Macs nearby to pair with"
+  )
   static let done = String(localized: "Done", comment: "Panel: puts away that the Macs must pair again")
   static let couldntReopen = String(
     localized: "Echo couldn't reopen",
@@ -68,7 +72,10 @@ enum MenuWords {
     localized: "Quit it, then open it again.",
     comment: "Panel: what to do when Reopen failed"
   )
-  static let inUse = String(localized: "In use by another Mac", comment: "Menu bar item, spoken: someone uses this Mac")
+  static let inUse = String(
+    localized: "In use by another device",
+    comment: "Menu bar item, spoken: someone uses this Mac"
+  )
   static let off = String(localized: "Not sharing", comment: "Menu bar item, spoken: sharing is off")
   static let stop = String(localized: "Stop", comment: "Panel: ends the session of the Mac using this one")
   static let stopSound = String(
@@ -80,6 +87,15 @@ enum MenuWords {
     comment: "Panel: under the Mac using this one, while it hears what this Mac plays"
   )
 
+  static func more(_ count: Int) -> String {
+    count == 1
+      ? String(localized: "1 more is in Echo", comment: "Panel: under the Macs listed, the one only the window lists")
+      : String(
+        localized: "\(count) more are in Echo",
+        comment: "Panel: under the Macs listed, how many only the window lists"
+      )
+  }
+
   static func hearing(_ name: String) -> String {
     String(
       localized: "In use by \(name), which hears this Mac's sound",
@@ -87,6 +103,19 @@ enum MenuWords {
     )
   }
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
+
+  static let controlling = String(
+    localized: "Controlling",
+    comment: "Main window, under this Mac: what the Mac using it does, under its name"
+  )
+  static let watching = String(
+    localized: "Watching",
+    comment: "Main window, under this Mac: what the Mac using it does, under its name"
+  )
+  static let connected = String(
+    localized: "Connected",
+    comment: "Main window, under this Mac: the Mac using it sees no picture yet, under its name"
+  )
 
   static func controlling(since time: String) -> String {
     String(localized: "Controlling · since \(time)", comment: "Panel: a Mac controlling this one, and since when")

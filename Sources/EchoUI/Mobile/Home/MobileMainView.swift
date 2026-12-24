@@ -6,18 +6,24 @@ import SwiftUI
 /// window nothing of the sort is asked, as the system's overlays there include the window's own buttons. A keyboard
 /// takes none of the picture's room: the card rises at Fit as the state says. The sheet that scans a Mac's code is up
 /// while the state has one, with the front end's camera in it, and a code read and taken is felt once. The home's card
-/// of the Mac open here holds the front end's still of the visit's picture.
+/// of the Mac open here holds the front end's still of the visit's picture. The introduction stands over all of it but
+/// the sheets, for a person new to Echo.
 public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
+  let look: @MainActor () async -> Void
   let picture: Picture
   let recorder: Recorder
   let camera: Camera
   let live: Live
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.verticalSizeClass) private var heightClass
   @Environment(\.windowFillsScreen) private var fillsScreen
   @Environment(\.keyboardRoom) private var keyboardRoom
+  @Environment(\.keyRowPressFeed) private var presses
+  @Environment(\.keyRowSlideFeed) private var slides
+  @Environment(\.dynamicTypeSize) private var typeSize
   // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
@@ -27,12 +33,20 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var statusBarHidden = false
   // The picture's whole room, as it lays out.
   @State private var wholeRoom = CGSize.zero
+  // The places where the display divides, in that room's space, while the device is partly open.
+  @State private var divisions: [CGRect] = []
   // Whether the command palette is in sight or coming into it, which the keys row makes way for on the same curve.
   @State private var paletteRisen = false
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
+  // Whether the strip held lines kept apart or a note then; nil while none shows.
+  @State private var stripNotes: Bool?
+  // Whether the files card's place on the picture is at its top, as the stats leave it too little room at the foot.
+  @State private var filesAtTop = false
   // The page's whole size, its safe area and the bar's room included, which the rail beside a picture is measured in.
   @State private var pageWhole = CGSize.zero
+  // The places the display reserves on that whole page, in its space, as a camera's, which the rails end over.
+  @State private var reserved: [CGRect] = []
   // A key's height at the person's text size, which the rail's width follows.
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaledKey = KeyRowLayout.key
 
@@ -41,6 +55,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   /// - Parameters:
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
+  ///   - look: Looks for the Macs again as the person pulls their list down, whose spinner stays until it returns.
   ///   - picture: The Mac's picture, shown while the stage has it.
   ///   - recorder: The view that takes the next key typed while Settings waits for a new control shortcut.
   ///   - camera: The camera that reads a Mac's code, shown while the scan sheet is up.
@@ -48,6 +63,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   public init(
     state: MobileMainState,
     send: @escaping (MobileEvent) -> Void,
+    look: @escaping @MainActor () async -> Void = {},
     @ViewBuilder picture: () -> Picture,
     @ViewBuilder recorder: () -> Recorder,
     @ViewBuilder camera: () -> Camera,
@@ -55,6 +71,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   ) {
     self.state = state
     self.send = send
+    self.look = look
     self.picture = picture()
     self.recorder = recorder()
     self.camera = camera()
@@ -65,16 +82,21 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   public var body: some View {
     NavigationSplitView(columnVisibility: columns, preferredCompactColumn: front) {
       HomeList(
-        home: state.home,
+        home: state.listHome(oneColumn: oneColumn, lowRoom: lowRoom),
         chosen: state.chosenRow(oneColumn: oneColumn),
         oneColumn: oneColumn,
+        overVisit: !state.stage.isListPage,
         inSight: state.listInSight(oneColumn: oneColumn),
         live: live,
-        send: send
+        send: send,
+        look: look
       )
       .navigationSplitViewColumnWidth(HomeLayout.listColumn)
     } detail: {
       page
+    }
+    .onChange(of: oneColumn, initial: true) { _, oneColumn in
+      send(.oneColumn(oneColumn))
     }
     // While a picture shows, no keyboard makes room here: iPadOS gives this room for any app's keyboard, another's
     // beside Echo too, and within the split view's page it is counted twice. The keys row stands on Echo's own keyboard
@@ -107,11 +129,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         on: state.deferredEdges(oneColumn: oneColumn, fillsScreen: fillsScreen, foot: room.foot)
       )
     #endif
+    // Under the sheets, as Settings may open over it, and its Other Ways to Add a Mac opens the sheet for adding one.
+    .modifier(IntroductionPresenting(page: state.introduction, toPicture: showsPicture) { send(.main($0)) })
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
         MobileSettingsView(state: settings, send: { send(MobileEvent($0)) }) {
           recorder
         }
+        .modifier(BarOnTop())
         .presentationSizing(.form)
       }
     }
@@ -119,7 +144,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .sheet(isPresented: Binding(get: { state.scan != nil }, set: { if !$0 { send(.scan(.cancel)) } })) {
       if let scan = state.scan {
         // The window's width, not the sheet's own, which a form makes compact, says which sheet it is.
-        ScanSheet(state: scan, send: send) {
+        ScanSheet(state: scan, rises: oneColumn, send: send) {
           camera
         }
       }
@@ -138,6 +163,22 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
     // end while a keyboard takes the page's foot, as one does going down as the device turns.
     .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity)
+    // A page that slides in over the home comes as it stands, with none of it still fading in from the page before.
+    .transaction(value: oneColumn ? state.front : nil) { change in
+      change.animation = nil
+      change.disablesAnimations = true
+    }
+    // What changes on it behind the home changes at once: a page out of its window plays nothing, so what moved there
+    // would move only as the page comes again.
+    .transaction { change in
+      if oneColumn, state.front == .list {
+        change.animation = nil
+        change.disablesAnimations = true
+      }
+    }
+    .onAppear { send(.pageInSight(true)) }
+    .onDisappear { send(.pageInSight(false)) }
+    .modifier(AllKeysPresenting(list: keys?.allKeys) { send(.keys($0)) })
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
@@ -147,9 +188,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .onChange(of: room, initial: true) { _, room in
       send(.pictureRoom(room))
     }
+    .onChange(of: slot.keys, initial: true) { _, home in
+      presses?.home = home
+      slides?.home = home
+    }
     .background {
       // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.
       ground
+        .onGeometryChange(for: [CGRect].self) { proxy in
+          proxy.reserved()
+        } action: { places in
+          reserved = places
+        }
         .ignoresSafeArea()
     }
     // The page's whole size: its own and its safe area's, which the bar's room is part of while it shows.
@@ -168,6 +218,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       pageWidth = width
     }
     .toolbarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(!state.hasHomeBehind)
     // With the editor's role the system's bar keeps its title at the leading side, in any room.
     .toolbarRole(.editor)
     #if os(iOS)
@@ -180,7 +231,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       if let bar = state.bar {
         MobileToolbar(
           bar: bar,
-          windowItems: state.windowItems,
+          windowItems: state.windowItems?.laidOut(slot, rail: nil),
           savingCard: state.savingCard,
           width: pageWidth,
           oneColumn: oneColumn,
@@ -195,25 +246,25 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
   // which the window's own safe area holds. The keys row's place is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
-    PictureRoomLayout(fits: fitsRoom, rests: restsAtFit, room: room, display: state.picture?.shape) {
+    PictureRoomLayout(rests: restsAtFit, room: room, display: state.picture?.shape) {
       PictureCard(
         state: state.picture,
         room: room,
-        fits: fitsRoom,
         besideRail: stand != nil,
-        controlAt: slot.take,
+        slot: slot,
+        filesOnGround: filesPlace != nil,
         skipLesson: { send(.skipLesson) },
-        take: { send(.main(.viewer(.control))) },
-        wantSound: { send(.main(.viewer(.wantSound($0)))) },
-        act: { send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles))) },
-        cancelTransfer: { send(.main(.viewer(.cancelTransfer))) }
+        take: take,
+        act: actOnFiles,
+        tip: state.keys?.tip,
+        tipActs: state.keys?.isEnabled ?? false,
+        answerTip: { send(.keys($0)) },
+        cancelTransfer: { send(.main(.viewer(.cancelTransfer))) },
+        filesAtTop: { filesAtTop = $0 }
       ) {
         picture
       }
-      // On the change's own curve where it comes with one, as Echo's keyboard's beside the rail, else on the slide.
-      .transaction(value: slot.stands) { change in
-        change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
-      }
+      .transaction(value: slot.stands) { slides(&$0) }
       .opacity(showsPicture ? 1 : 0)
       .accessibilityHidden(!showsPicture)
       keyRow
@@ -221,6 +272,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // The picture and the row under it go between the room's top and its middle as one move where the person changes
     // the way they point; watching and controlling move them on that switch's own spring.
     .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
+    // The same as a fold across the room comes or goes, or the row leaves it for the room's foot.
+    .transaction(value: room.halves) { slides(&$0) }
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -228,31 +281,48 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     } action: { size in
       wholeRoom = size
     }
+    .onGeometryChange(for: [CGRect].self) { proxy in
+      proxy.reserved(divisionsOnly: true)
+    } action: { places in
+      divisions = places
+    }
+    .overlay {
+      groundFiles
+    }
     .overlay(alignment: .bottom) {
       loneStrip
+    }
+    // The strip of typed text takes its room as it fades in and gives it back as it fades out, on the change's own
+    // curve where it comes with one, as Echo's keyboard's.
+    .transaction(value: state.strip == nil) { change in
+      change.animation = change.animation ?? stripMotion
     }
     .padding(cardInsets)
     .ignoresSafeArea(edges: stand == nil ? [.horizontal, .bottom] : .all)
   }
 
-  // The rail beside a picture at the page's whole height, where the page gives the picture more room that way.
+  // The rails either side of a picture at the page's whole height, where the page gives the picture more room that
+  // way.
   @ViewBuilder private var rail: some View {
     if let stand, let bar = state.bar {
-      // Over a clear room the page's size, which the rail, placed in the page's whole size, never makes larger.
+      // Over a clear room the page's size, which the rails, placed in the page's whole size, never make larger.
       Color.clear
         .overlay(alignment: .topLeading) {
           StageRail(
             bar: bar,
-            items: state.windowItems,
-            keys: slot.row ? nil : keys,
+            items: state.windowItems?.laidOut(slot, rail: railKeys),
+            keys: railKeys,
             watching: slot.take == .rail ? state.picture?.watching : nil,
             side: stand.side,
+            width: stand.rail.width,
+            height: stand.rails.height,
             panelWidth: stand.picture.width * RailLayout.panelShare,
+            filesTop: filesTop(stand),
             send: send
           )
           .coordinateSpace(KeyRowLayout.room)
-          .frame(width: stand.rail.width, height: stand.rail.height)
-          .offset(x: stand.rail.minX, y: stand.rail.minY)
+          .frame(width: stand.rails.width, height: stand.rails.height)
+          .offset(x: stand.rails.minX, y: stand.rails.minY)
           // On the curve Echo's keyboard comes and goes on, which the keys row it hands its keys to rides.
           .transaction(value: keyboardRoom > .zero) { change in
             change.animation = reduceMotion ? Motion.reduced : change.animation
@@ -262,7 +332,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // Where the picture and the rail stand where the page gives the picture more room beside a rail than under the bar,
+  // Where the picture and the rails stand where the page gives the picture more room between them than under the bar,
   // with the keys row at its foot (``StageStand``); nil while they stand under the bar, and while no picture shows.
   private var stand: StageStand? {
     guard showsPicture, state.bar != nil else {
@@ -271,11 +341,16 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     return StageStand.rail(
       page: pageWhole,
       insets: windowInsets,
+      reserved: reserved,
       key: scaledKey,
       row: KeyRowFit.height(key: scaledKey),
-      leftHanded: state.picture?.padPlaces.leftHanded ?? false,
-      toEdge: state.picture?.restsZoomed ?? false
+      leftHanded: state.picture?.padPlaces.leftHanded ?? false
     )
+  }
+
+  // How far down the rails the files card's place at the picture's foot begins; nil while it is at the picture's top.
+  private func filesTop(_ stand: StageStand) -> CGFloat? {
+    filesAtTop ? nil : stand.filesTop(display: state.picture?.shape, rests: restsAtFit, key: scaledKey)
   }
 
   // The columns in sight, as the state has them; the person's change of them is sent.
@@ -299,13 +374,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // to how it ended, and Try Again, change what it says in place (``VisitNotePage``).
   @ViewBuilder private var stage: some View {
     if let note = state.stage.note {
-      VisitNotePage(note: note, ground: Colors.page) { send(.main(.viewer($0))) }
+      VisitNotePage(note: note) { send(.main(.viewer($0))) }
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     }
     switch state.stage {
+    case .welcome:
+      if state.pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom) {
+        HomeWelcome(home: state.home, send: send, look: look)
+          .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      }
     case .mac(let page):
-      PageScroll {
-        HomeMacPage(shown: page, send: send)
+      PageScroll(alignment: .top, inset: HomeLayout.inset, top: HomeLayout.pageTop) {
+        HomeMacPage(shown: page, width: pageWidth, send: send)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
@@ -313,17 +393,16 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         AddMacPage(page: page, send: send)
       }
       // Pulling the page down looks for the Macs again, as on the home.
-      .refreshable { send(.main(.lookAgain)) }
+      .refreshable { await look() }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting, .message, .picture, .ground:
       EmptyView()
     }
   }
 
-  // The keys row's place, as wide as the picture's room, whose layout stands it across the room's foot: the keys row,
+  // The keys row's place, as wide as the picture's room, whose layout stands it (``PictureRoomLayout``): the keys row,
   // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
-  // may control, the watching bar in the row's place, which Take Control turns into the row; where the trackpad under
-  // the picture holds Take Control, the row stands in its place instead, dimmed as its keys don't send. While they
+  // may control, the watching bar in the row's place, which Take Control turns into the row. While they
   // control with the row away, as with a hardware keyboard or Never, or watch with no Take Control at hand, the place
   // stands empty (``KeySlotRule``). It is the row's height whatever stands in it, as the bar's is, so the picture's
   // room is the same for all three. Beside the rail the row comes and goes with Echo's keyboard, on its curve.
@@ -333,8 +412,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         keys: slot.row ? keys : nil,
         watching: slot.take == .slot ? state.picture?.watching : nil,
         strip: strip,
+        stacks: rowStacks,
         send: { send(.keys($0)) },
-        take: { send(.main(.viewer(.control))) }
+        take: take
       )
       .frame(height: slotHeight)
       .transition(
@@ -345,54 +425,194 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
+  // Takes control as Take Control on the pad or in the keys row's place asks, telling the pad where it has the button's
+  // place next.
+  private func take() {
+    send(slot.takesOnPad ? .takeOnPad : .main(.viewer(.control)))
+  }
+
+  // The keys as the rail beside the picture has them: none while Echo's keyboard has them at the picture's foot.
+  private var railKeys: KeyRowState? {
+    slot.row ? nil : keys
+  }
+
   // The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
-  // as the palette and its keyboard come, on their curve.
+  // as the palette and its keyboard come, on their curve. Its tip goes to the pad where that holds the visit's notes,
+  // and to the ground under the row where that has the room.
   private var keys: KeyRowState? {
-    paletteRisen ? nil : state.keys
+    guard !paletteRisen, var keys = state.keys else {
+      return nil
+    }
+    if padCards.notes || groundTip != nil {
+      keys.tip = nil
+    }
+    return keys
   }
 
-  // The keys row's height at the person's text size, which the watching bar and an empty place take too.
+  // The tip about the keys while the page's ground holds it under the row; nil elsewhere.
+  private var groundTip: KeyRowTip? {
+    let holds = slot.row && filesPlace?.holdsTip(at: typeSize) == true
+    return holds ? state.keys?.tip : nil
+  }
+
+  // Which of the visit's cards the pad under the picture holds (``PadCards``), by the pad as the picture's card draws
+  // it.
+  private var padCards: PadCards {
+    guard let picture = state.picture else {
+      return PadCards()
+    }
+    let size = room.fitting
+    let split = CardSplit.card(size, room: room, besideRail: stand != nil, state: picture)
+    let pad = split.drawnPad(in: size, lift: picture.lift, watched: slot.watchedPad)
+    return PadCards.on(pad, state: picture, at: typeSize)
+  }
+
+  // The files card on the page's ground, where that has room for it, and the tip about the keys over it. It moves with
+  // the keys, the fold and the pad on the change's own curve where it comes with one, else on the slide.
+  private var groundFiles: some View {
+    ZStack {
+      if let place = filesPlace {
+        GroundCards(
+          place: place,
+          tip: groundTip,
+          tipActs: state.keys?.isEnabled ?? false,
+          files: state.picture?.chrome.transfer,
+          answerTip: { send(.keys($0)) },
+          act: actOnFiles,
+          cancel: { send(.main(.viewer(.cancelTransfer))) }
+        )
+        .transition(.opacity)
+      }
+    }
+    .transaction(value: filesPlace) { slides(&$0) }
+  }
+
+  // What moves about the picture's room moves on the change's own curve where it comes with one, as Echo's keyboard's,
+  // else on the slide; behind the home, and on a page that slides in over it, it is in its place at once.
+  private func slides(_ change: inout Transaction) {
+    change.animation = reduceMotion || change.disablesAnimations ? nil : change.animation ?? Motion.slide
+  }
+
+  // Where the files card stands on the page's ground, beside or under the keys row's place (``GroundCardPlace``); nil
+  // where the pad holds it or the ground has no room for it, and while no picture shows.
+  private var filesPlace: GroundCardPlace? {
+    guard showsPicture, stand == nil, !padCards.files else {
+      return nil
+    }
+    return GroundCardPlace.place(
+      in: room,
+      display: state.picture?.shape ?? .zero,
+      rests: restsAtFit,
+      keys: rowSpan,
+      fold: foldDown,
+      at: typeSize,
+      key: scaledKey,
+      margin: cardInsets.bottom
+    )
+  }
+
+  // What stands in the keys row's place, across the room: the row, also while it makes way for the command palette, so
+  // the card stays where it is; the watching bar; or the strip of typed text.
+  private var rowSpan: ClosedRange<CGFloat>? {
+    let makesWay = paletteRisen && state.keys != nil
+    guard !slot.row, !makesWay, slot.take != .slot else {
+      return cardsSpan
+    }
+    return state.strip == nil ? nil : loneStripSpan
+  }
+
+  // Does what the files card's button names.
+  private func actOnFiles() {
+    send(.main(.viewer(state.picture?.chrome.transferAction ?? .bringFiles)))
+  }
+
+  // The height of the keys row's place as it stands now, on its one line or its two.
   private var slotHeight: CGFloat {
-    KeyRowFit.height(key: scaledKey)
+    rowLayout(stacks: rowStacks).height
   }
 
-  // The strip of typed text while it shows, measured for the picture's room.
+  // Whether the keys row may take two lines now: not while a keyboard takes the room.
+  private var rowStacks: Bool {
+    stand == nil && keyboardRoom == .zero
+  }
+
+  // How the row's cards lay out in the picture's room, by the person's cards alone, so its place is as tall with the
+  // row, the watching bar or nothing in it.
+  private func rowLayout(stacks: Bool) -> KeyRowFit.Layout {
+    let cards = state.picture?.rowCards ?? KeyRowCards(left: [], middle: [], right: [])
+    return KeyRowFit.layout(width: wholeRoom.width, key: scaledKey, cards: cards, stacks: stacks)
+  }
+
+  // The strip of typed text while it shows, measured for the picture's room, which opens as lines kept apart or a note
+  // fade in over the field and closes as they fade out. A line more in the field takes its room at once, so the words
+  // typed stay where they are.
   private var strip: (some View)? {
     state.strip.map { strip in
       TypingStrip(state: strip) { send(.strip($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
-          stripHeight = height
+          withAnimation(stripNotes == strip.showsNotes ? nil : stripMotion) {
+            stripHeight = height
+          }
+          stripNotes = strip.showsNotes
         }
+        .onDisappear { stripNotes = nil }
     }
   }
 
+  // The curve the strip's room opens and closes on, as long as its fade.
+  private var stripMotion: Animation? {
+    reduceMotion ? nil : Motion.strong(Motion.crossFade)
+  }
+
   // The strip of typed text with no keys row to stand on, as with Never or a hardware keyboard: in the row's empty
-  // place where that stands, else as far above Echo's own keyboard, or the room's foot, as it stands above the row,
-  // and at Fit where the picture is centred in the room, ``PictureRoom/gap`` under it, as the row stands.
+  // place where that stands, over Take Control where that is in the place, else as far above Echo's own keyboard, or
+  // the room's foot, as it stands above the row, and at Fit where the picture is centred in the room,
+  // ``PictureRoom/gap`` under it, as the row stands.
   @ViewBuilder private var loneStrip: some View {
     if !slot.row, let strip {
       strip
-        .frame(maxWidth: TypingRowLayout.column)
-        .padding(.bottom, keyboardReach + KeyRowLayout.lift)
+        .frame(maxWidth: loneStripSpan.upperBound - loneStripSpan.lowerBound)
+        .dynamicTypeSize(...(slot.take == .slot ? KeyRowLayout.largestText : .accessibility5))
+        .padding(.bottom, keyboardReach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift)
         .offset(y: -stripRise)
+        .padding(.leading, loneStripSpan.lowerBound)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+  }
+
+  // Where it stands across the room: over Take Control as over the row's cards, which come there, so taking control
+  // moves nothing of it; with nothing under it, in its own column.
+  private var loneStripSpan: ClosedRange<CGFloat> {
+    slot.take == .slot ? cardsSpan : TypingRowLayout.column(in: wholeRoom.width)
+  }
+
+  // Where the keys row's cards stand across the room, and the watching bar in their place.
+  private var cardsSpan: ClosedRange<CGFloat> {
+    KeyRowParting.span(rowLayout(stacks: rowStacks), in: wholeRoom.width, fold: foldDown)
+  }
+
+  // The span of the picture's room a fold down through it takes, while the device is partly open.
+  private var foldDown: ClosedRange<CGFloat>? {
+    KeyRowParting.fold(divisions, width: wholeRoom.width)
   }
 
   // How far the strip with no keys row under it rises at Fit: as the row's empty place rises, or to stand a gap under
   // the picture where no place stands.
   private var stripRise: CGFloat {
-    guard fitsRoom, restsAtFit else {
+    guard restsAtFit || room.rowTop != nil else {
       return .zero
     }
     return room.rowRise(display: state.picture?.shape ?? .zero)
   }
 
   // How much of the room over the row the strip takes while it shows, with the lift under it: none in the row's empty
-  // place, which it stands in.
+  // place, which it stands in, but where a fold runs across the room, as the strip takes that place down to the room's
+  // foot, where it has the room to grow clear of the crease.
   private var stripRoom: CGFloat {
-    state.strip == nil || !slot.stripOver ? .zero : stripHeight + KeyRowLayout.lift
+    let stands = slot.stripOver || foldAcross != nil
+    return state.strip != nil && stands ? stripHeight + KeyRowLayout.lift : .zero
   }
 
   // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.
@@ -430,11 +650,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     PictureRoom(
       whole: wholeRoom,
       row: slot.stands ? slotHeight : nil,
+      rowAtRest: rowLayout(stacks: stand == nil).height,
       keyboard: keyboardReach,
       strip: stripRoom,
       rail: stand?.side,
-      deck: state.picture?.trackpadRoom ?? false
+      deck: state.picture?.trackpadRoom ?? false,
+      fold: foldAcross
     )
+  }
+
+  // The span of the picture's room a fold across it takes, while the device is partly open.
+  private var foldAcross: ClosedRange<CGFloat>? {
+    PictureRoom.fold(divisions, height: wholeRoom.height)
   }
 
   // Whether the picture rests at Fit (``MobilePictureState/restsAtFit``); the row's place goes to the room's foot, or
@@ -443,18 +670,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.picture?.restsAtFit ?? true
   }
 
-  // Whether the picture's room ends above the keys row (``MobilePictureState/fitsRoom``).
-  private var fitsRoom: Bool {
-    state.picture?.fitsRoom ?? true
-  }
-
   // Where Take Control, the keys row and the strip stand at the picture's foot (``KeySlotRule``): the row beside the
   // rail only while Echo's keyboard brings it to the foot, the place under the bar whatever stands in it, and Take
   // Control in exactly one place: the keys row's, the trackpad under the picture, or the rail.
   private var slot: KeySlot {
-    KeySlotRule.slot(
-      keys: keys != nil,
-      watching: state.picture?.watching != nil,
+    let watching = state.picture?.watching
+    return KeySlotRule.slot(
+      keys: watching?.row ?? (!paletteRisen && state.keys != nil),
+      watching: watching != nil,
       underBar: stand == nil,
       keyboardUp: keyboardRoom > .zero,
       deck: deckStands
@@ -467,9 +690,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   private var deckStands: Bool {
     let room = PictureRoom(
       whole: wholeRoom,
-      row: slotHeight,
+      row: rowLayout(stacks: stand == nil).height,
       rail: stand?.side,
-      deck: state.picture?.trackpadRoom ?? false
+      deck: state.picture?.trackpadRoom ?? false,
+      fold: foldAcross
     )
     return room.hasDeck(display: state.picture?.roomShape ?? .zero)
   }
@@ -498,6 +722,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       top: windowInsets.top,
       hidden: statusBarHidden
     )
+  }
+
+  // As low as a phone held sideways.
+  private var lowRoom: Bool {
+    heightClass == .compact
   }
 
   // The split view's own measure: one column wide, it shows the list or the page.

@@ -1,38 +1,33 @@
 import SwiftUI
 
-/// Where a permission stands, at the end of its row: On, or the buttons that move it on, in the group's look
-/// (``FormLook/allow``, ``FormLook/reopen``).
+/// Where a permission stands, at the end of its row: On, as System Settings says it, or the buttons that move it on,
+/// Allow… in the accent as the one that needs the person.
 struct PermissionStatus: View {
   let row: PermissionRowState
   let send: (SettingsEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.formLook) private var look
 
   var body: some View {
     Group {
       switch row.status {
       case .on(let on):
-        OnStatus(text: on, ticked: look.ticksOn)
+        OnStatus(text: on, tick: nil)
           .transition(MarkEntrance.landing(still: reduceMotion))
       case .allow(let allow):
         Button(allow) { send(.allow(row.id)) }
-          .formButton(look.allow)
+          .buttonStyle(.capsule(.quietDefault, .small))
           .transition(.opacity)
       case .reopening(let reopening):
-        HStack(spacing: Spacing.s) {
-          ProgressView()
-            .controlSize(.small)
-          Text(reopening)
-            .font(Typography.small)
-            .foregroundStyle(.secondary)
-        }
-        .transition(.opacity)
+        WorkingStatus(text: reopening)
+          .transition(.opacity)
       case .reopen(let reopen, let allow):
         HStack(spacing: Spacing.s) {
-          Button(allow) { send(.allow(row.id)) }
-            .formButton(look.allow)
+          if let allow {
+            Button(allow) { send(.allow(row.id)) }
+              .buttonStyle(.capsule(.quietDefault, .small))
+          }
           Button(reopen) { send(.reopen) }
-            .formButton(look.reopen)
+            .buttonStyle(.capsule(allow == nil ? .quietDefault : .quiet, .small))
         }
         .transition(.opacity)
       }
@@ -43,17 +38,13 @@ struct PermissionStatus: View {
 }
 
 #if DEBUG
-  #Preview("Each status, on the window and in the Mac's Settings") {
-    HStack(spacing: Spacing.xxl) {
-      ForEach([FormLook.window, .card], id: \.self) { look in
-        VStack(alignment: .trailing, spacing: Spacing.m) {
-          PermissionStatus(row: PreviewStates.screenRecording) { _ in }
-          PermissionStatus(row: PreviewStates.accessibility) { _ in }
-          PermissionStatus(row: PreviewStates.permission(.reopen("Reopen", allow: "Allow…"))) { _ in }
-          PermissionStatus(row: PreviewStates.permission(.reopening("Reopening…"))) { _ in }
-        }
-        .environment(\.formLook, look)
-      }
+  #Preview("Each status") {
+    VStack(alignment: .trailing, spacing: Spacing.m) {
+      PermissionStatus(row: PreviewStates.screenRecording) { _ in }
+      PermissionStatus(row: PreviewStates.accessibility) { _ in }
+      PermissionStatus(row: PreviewStates.permission(.reopen("Reopen", allow: "Allow…"))) { _ in }
+      PermissionStatus(row: PreviewStates.permission(.reopening("Reopening…"))) { _ in }
+      PermissionStatus(row: PreviewStates.screenRecordingRefused) { _ in }
     }
     .padding()
   }

@@ -16,7 +16,7 @@ public struct FileDrop: Sendable {
   public var source: FileSource?
   /// How many items dropped with them never reached this Mac, as an app that promised them didn't hand them over.
   public var missed: Int
-  /// Called once its transfer is over, however it went: to remove copies made for it, as of promised files.
+  /// Called once it goes no more, however its transfer ended: to remove copies made for it, as of promised files.
   public var finished: @Sendable () -> Void
   /// For a paste, the number of the ⌘V it was sent for, which its card carries, so its end is told to that ⌘V.
   public var paste: Int?
@@ -42,7 +42,7 @@ public struct FileDrop: Sendable {
   ///   - purpose: Why they go.
   ///   - source: Where they are read, when not from the disk.
   ///   - missed: How many items dropped with them never reached this Mac.
-  ///   - finished: Called once its transfer is over.
+  ///   - finished: Called once it goes no more.
   public init(
     files: [URL],
     x: UInt16,

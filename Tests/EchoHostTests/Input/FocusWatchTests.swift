@@ -60,9 +60,9 @@ struct FocusWatchTests {
     }
   }
 
-  private func watch(_ apps: Apps) -> (FocusWatch, Recorder<Focus>) {
+  private func watch(_ apps: Apps, placed: Recorder<Bool> = Recorder()) -> (FocusWatch, Recorder<Focus>) {
     let told = Recorder<Focus>()
-    return (FocusWatch(source: apps.source) { told.record($0) }, told)
+    return (FocusWatch(source: apps.source, placed: { placed.record($0) }, report: { told.record($0) }), told)
   }
 
   @Test("an app that refuses observers sends focus as all zero, and its focus is never read")
@@ -119,6 +119,22 @@ struct FocusWatchTests {
     apps.frontChanged?(2)
     #expect(told.all.map(\.field) == [.text, .text, .notText, .notText, .notText])
     #expect(told.all.map(\.turn) == [0, 0, 0, 1, 2])
+  }
+
+  @Test("focus is placed as following starts and with each new turn, never by a caret that moved, and no longer after")
+  func placed() {
+    let apps = Apps()
+    let placed = Recorder<Bool>()
+    let (watch, _) = watch(apps, placed: placed)
+    watch.follow(display)
+    apps.caret = CGRect(x: 10, y: 10, width: 1, height: 20)
+    apps.observed[1]?()
+    #expect(placed.all == [true])
+    apps.element = 2
+    apps.observed[1]?()
+    #expect(placed.all == [true, true])
+    watch.follow(nil)
+    #expect(placed.all == [true, true, false])
   }
 
   @Test("a click on the element that has focus raises the turn, and a click elsewhere or a key only when it changed")

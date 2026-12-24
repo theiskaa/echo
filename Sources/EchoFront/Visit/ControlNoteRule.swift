@@ -2,7 +2,8 @@ import EchoModel
 
 /// When the control note starts showing over a visit's picture: as control begins on a live picture, the first time in
 /// a visit, and each time while the picture has the screen, where the note is the only words left; elsewhere the ring
-/// then says it. It shows only while the person controls. Pure; each pane times its own note.
+/// then says it. It shows only while the person controls. Pure; the pane times its note. On iOS, where the bar over the
+/// picture always says it, control beginning shows no note, and only ``shows(_:)`` is asked.
 package struct ControlNoteRule: Equatable, Sendable {
   // Whether the note has shown in this visit, and whether the visit as last drawn was under control.
   private var seen = false

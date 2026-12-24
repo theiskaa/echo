@@ -12,12 +12,13 @@
   /// Notification Center's band. A finger's landing is told once for
   /// each touch, and a let go cuts every one short. What lands in the room around the picture reaches none of them, but
   /// a finger's as ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of
-  /// them takes. The watch of every finger runs beside them all, as the system's do. A finger on a control over the
-  /// picture, and control starting or stopping or the way fingers point changing with fingers down, hold every
-  /// finger's gesture off until all lift (``FingerHold``), and either cuts short what the fingers had under way, a tap
-  /// waiting on a double tap or a drag included, and a click of the secondary or middle button pressed before, so
-  /// nothing one way began carries on the other way. A Pencil's or a pointer's touch
-  /// on a control over the picture reaches none of them.
+  /// them takes. The watch of every finger runs beside them all, as the system's do but its swipe back, which takes a
+  /// finger from every one. A finger on a control over the picture, and control starting or stopping or the way fingers
+  /// point changing with fingers down, hold every finger's gesture off until all lift (``FingerHold``), and either cuts
+  /// short what the fingers had under way, a tap waiting on a double tap or a drag included, and a click of the
+  /// secondary or middle button pressed before, so nothing one way began carries on the other way. A Pencil's or a
+  /// pointer's touch on a control over the picture reaches none of them. The fingers' gestures are made anew as control
+  /// starts, and once every finger lifts after iOS lost one.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
     /// A finger's touches alone.
@@ -38,6 +39,8 @@
     var landed: (UITouch) -> Void = { _ in }
     /// The fingers' gestures under way were cut short, as a finger landed on a control or control or the mode changed.
     var fingersCut: () -> Void = {}
+    /// The fingers' gestures were made anew, as may whatever else holds a finger iOS lost.
+    var renewed: () -> Void = {}
     /// Whether the Pencil's tip is down, which makes a finger that lands a palm's.
     var pencilDown = false
 
@@ -45,22 +48,22 @@
     private var kinds: [ObjectIdentifier: StageGesture] = [:]
     // The gestures a let go cuts short.
     private var cut: [UIGestureRecognizer] = []
-    // The fingers' gestures, on only as control and the mode say.
-    private var fingers: [UIGestureRecognizer] = []
+    // The fingers' gestures, on only as control and the mode say, each with its action, so it can be made anew.
+    private var fingers: [(gesture: UIGestureRecognizer, action: Selector)] = []
     // The scroll view's own pan, one finger's while watching and two fingers' while controlling.
     private weak var picturePan: UIGestureRecognizer?
-    // The trackpad's and wheel's scrolls, which are the Mac's while the person controls it.
-    private var scrolls: Set<ObjectIdentifier> = []
-    // The primary button's press, held from down to up, which takes no other button's.
-    private weak var primaryPress: UIGestureRecognizer?
     // The secondary and middle buttons' clicks, told only as they are let go, which control changing cuts short.
     private var clicks: [UIGestureRecognizer] = []
     // The watch of every finger, which counts them while the fingers' gestures hold off.
     private weak var watcher: FingerWatch?
+    // Whether iOS lost a finger since the fingers' gestures were last made anew.
+    private var fingerLost = false
+    // Whether the last fingers were taken while still on the screen, as iOS's swipe back takes them, until one lands.
+    private var fingersTaken = false
     // Whether the fingers' gestures hold off until every finger lifts.
     private var hold = FingerHold()
-    // When the last finger landed, on the touches' clock.
-    private var landing: Duration?
+    // When a touch last landed on a control over the picture, on the touches' clock.
+    private var asideAt: Duration?
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them; nil until
     // they first are, when the person only watches.
     private var applied: (mode: TouchMode, controlling: Bool)?
@@ -70,15 +73,16 @@
       applied?.mode
     }
 
-    /// What a gesture does: one the stage made or knows, else the system's. The scroll view's own pan is two fingers'
-    /// pan of the picture while the person controls the Mac in Touch mode, and one finger's otherwise.
+    /// What a gesture does: one the stage made or knows, else iOS's swipe back or another of the system's. The scroll
+    /// view's own pan is two fingers' pan of the picture while the person controls the Mac in Touch mode, and one
+    /// finger's otherwise.
     ///
     /// - Returns: What it does.
     func kind(of gesture: UIGestureRecognizer) -> StageGesture {
       if gesture === picturePan {
         return applied?.controlling == true && applied?.mode == .touch ? .picturePan : .pictureScroll
       }
-      return kinds[ObjectIdentifier(gesture)] ?? .system
+      return kinds[ObjectIdentifier(gesture)] ?? (gesture.swipesBack ? .swipeBack : .system)
     }
 
     /// The scroll view's own pan, which the stage's gestures are ordered against.
@@ -90,42 +94,10 @@
     ///
     /// - Parameters:
     ///   - kind: What it does.
-    ///   - view: The view it goes on.
-    ///   - target: Its target.
+    ///   - view: The view it goes on, which is its target.
     ///   - action: Its action.
-    func fingers(_ kind: StageGesture, on view: UIView, target: Any, action: Selector) {
-      let gesture: UIGestureRecognizer
-      let count = kind.fingers ?? 1
-      switch kind {
-      case .tap, .twoFingerTap, .threeFingerTap:
-        let tap = UITapGestureRecognizer(target: target, action: action)
-        tap.numberOfTouchesRequired = count
-        gesture = tap
-      case .doubleTap:
-        // A tap, then a touch held from the moment it lands, however far it moves: a quick lift is the double tap,
-        // and a drag the one-finger zoom.
-        let second = UILongPressGestureRecognizer(target: target, action: action)
-        second.numberOfTapsRequired = 1
-        second.minimumPressDuration = .zero
-        second.allowableMovement = .greatestFiniteMagnitude
-        gesture = second
-      case .hold, .twoFingerHold:
-        let hold = UILongPressGestureRecognizer(target: target, action: action)
-        hold.numberOfTouchesRequired = count
-        hold.allowableMovement = StageGesture.holdSlack
-        hold.minimumPressDuration = (kind == .hold ? StageGesture.touchHoldTime : StageGesture.holdTime) / .seconds(1)
-        gesture = hold
-      case .pinch:
-        gesture = UIPinchGestureRecognizer(target: target, action: action)
-      case .edgeSwipe, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
-        .pointerDevice, .system:
-        let pan = UIPanGestureRecognizer(target: target, action: action)
-        pan.minimumNumberOfTouches = count
-        pan.maximumNumberOfTouches = count
-        gesture = pan
-      }
-      add(gesture, kind, touches: Self.fingerTouches, on: view, cutShort: true)
-      fingers.append(gesture)
+    func fingers(_ kind: StageGesture, on view: UIView, action: Selector) {
+      fingers.append((finger(kind, on: view, action: action), action))
     }
 
     /// A trackpad's, mouse's or the Pencil's gesture on `view`, which a let go cuts short when `cutShort`.
@@ -144,7 +116,9 @@
       add(gesture, .pointerDevice, touches: [NSNumber(value: type.rawValue)], on: view, cutShort: cutShort)
     }
 
-    /// The watch of every finger on `view`, which recognizes nothing and so runs beside every gesture.
+    /// The watch of every finger on `view`, which recognizes nothing and so runs beside every gesture but iOS's swipe
+    /// back, which takes its fingers. It goes on before the fingers' gestures, so a finger is counted, and any iOS lost
+    /// let go of, before they take it.
     ///
     /// - Parameters:
     ///   - watch: The watch.
@@ -153,7 +127,11 @@
       watch.allowedTouchTypes = Self.fingerTouches
       watch.cancelsTouchesInView = false
       watch.delegate = self
+      watch.lost = { [weak self] in self?.fingerLost = true }
+      watch.taken = { [weak self] in self?.fingersTaken = true }
+      watch.landing = { [weak self] in self?.tellLanding($0) }
       view.addGestureRecognizer(watch)
+      kinds[ObjectIdentifier(watch)] = .watch
       watcher = watch
     }
 
@@ -165,9 +143,31 @@
       }
     }
 
-    /// Every finger lifted from the stage: the fingers' gestures take touches again.
+    /// Every finger lifted from the stage: the fingers' gestures take touches again, made anew if iOS lost a finger.
     func fingersLifted() {
       hold.lifted()
+      // Unstructured: UIKit resets its gestures only once the touch event is over, so they are looked at a turn later.
+      // It runs to its end on its own, and does nothing with a finger down again.
+      Task { [weak self] in
+        self?.renewIfNeeded()
+      }
+    }
+
+    /// Whether one of the fingers' gestures is stuck, asked with no finger on the stage: under way, or still holding a
+    /// finger. A tap waiting for the double tap to fail holds its finger past the lift and is about to act, so a tap is
+    /// stuck only once it failed or was cancelled.
+    ///
+    /// - Parameters:
+    ///   - kind: What it does.
+    ///   - state: Its state.
+    ///   - touches: How many fingers it holds.
+    /// - Returns: Whether it is.
+    static func isStuck(_ kind: StageGesture, in state: UIGestureRecognizer.State, touches: Int) -> Bool {
+      switch state {
+      case .began, .changed: true
+      case .possible, .ended: touches > 0 && ![.tap, .twoFingerTap, .threeFingerTap].contains(kind)
+      default: touches > 0
+      }
     }
 
     /// A click of the secondary or middle button on `view`, told only as it is let go: control starting or stopping
@@ -187,8 +187,8 @@
     ///   - press: The press.
     ///   - view: The view it goes on.
     func primary(_ press: UIGestureRecognizer, on view: UIView) {
-      pointer(press, on: view, cutShort: true)
-      primaryPress = press
+      let touches = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+      add(press, .pointerPress, touches: touches, on: view, cutShort: true)
     }
 
     /// A trackpad's or wheel's scroll on `view`, never a touch's drag, which goes to the Mac only while controlling.
@@ -197,12 +197,12 @@
     ///   - scroll: The scroll's pan.
     ///   - view: The view it goes on.
     func scroll(_ scroll: UIPanGestureRecognizer, on view: UIView) {
-      add(scroll, .pointerDevice, touches: [], on: view, cutShort: true)
-      scrolls.insert(ObjectIdentifier(scroll))
+      add(scroll, .pointerScroll, touches: [], on: view, cutShort: true)
     }
 
     /// Turns the fingers' gestures on and off as control and how fingers point say, when either changed since they
-    /// were last set. Either changing cuts short what the fingers have under way, and holds them off until all lift.
+    /// were last set. Either changing cuts short what the fingers have under way, holds them off until all lift and,
+    /// while controlling with none down, makes their gestures anew.
     ///
     /// - Parameters:
     ///   - mode: How fingers point.
@@ -215,11 +215,15 @@
       let switched = applied != nil
       applied = (mode, controlling)
       if switched {
-        hold.switched(fingersDown: watcher?.isEmpty == false)
+        hold.switched(fingersDown: fingersDown)
         cutFingers()
         Self.cut(clicks)
+        // One can be dead and look at rest with no finger seen lost, so control starts with none of the old ones.
+        if controlling, !fingersDown {
+          renew()
+        }
       }
-      for gesture in fingers {
+      for (gesture, _) in fingers {
         let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode)
         if gesture.isEnabled != on {
           gesture.isEnabled = on
@@ -237,7 +241,7 @@
       _ gestureRecognizer: UIGestureRecognizer,
       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
-      GestureOrder.together(kind(of: gestureRecognizer), kind(of: other))
+      GestureOrder.together(kind(of: gestureRecognizer), kind(of: other), controlling: controlling)
     }
 
     func gestureRecognizer(
@@ -258,16 +262,17 @@
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
       let watches = gestureRecognizer === watcher
       let at = Duration.seconds(touch.timestamp)
-      if landing != at {
-        settleLifted()
+      // No finger is down as this one lands, so no hold stands: one left standing kept every gesture but the watch off.
+      if asideAt != at, !fingersDown {
+        hold.lifted()
       }
       if aside(touch) {
         let direct = touch.type == .direct
         if direct, hold.holdOff() {
           cutFingers()
         }
-        if landing != at {
-          landing = at
+        if asideAt != at {
+          asideAt = at
           landedAside()
         }
         return GestureOrder.takesAside(watches: watches, direct: direct)
@@ -286,37 +291,23 @@
       guard !pencilDown else {
         return false
       }
-      guard !hold.holds else {
-        return hold.takes(watches: watches)
-      }
-      if landing != at {
-        landing = at
-        landed(touch)
-      }
-      return true
+      return hold.takes(watches: watches)
     }
 
     // The primary button's press takes only the primary button's, so a secondary or middle click is the tap's alone.
-    // Each touch event first lets go of fingers the watch holds that are no longer on the screen: iOS can leave a
-    // finger it stopped telling about in a phase still down, which held every gesture but the pointer and a tap off
-    // until the session was opened again.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-      if event.type == .touches, let down = event.allTouches {
-        settleLifted(down: down)
-      }
-      guard gestureRecognizer === primaryPress else {
+      guard kind(of: gestureRecognizer) == .pointerPress else {
         return true
       }
       return event.buttonMask.isEmpty || event.buttonMask == .primary
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-      if scrolls.contains(ObjectIdentifier(gestureRecognizer)) {
+      switch kind(of: gestureRecognizer) {
+      case .pointerScroll:
         let flags = (gestureRecognizer as? UIPanGestureRecognizer)?.modifierFlags.rawValue ?? 0
         let route = ScrollRoute(controlling: controlling, held: ModifierKeys.modifiers(flags))
         return route != .view && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
-      }
-      switch kind(of: gestureRecognizer) {
       case .pinch:
         return gestureRecognizer.numberOfTouches == StageGesture.pinch.fingers
       case .edgeSwipe:
@@ -334,26 +325,62 @@
       }
     }
 
-    // A finger landing counts the fingers whose lift the watch missed as lifted, and with none left down the hold ends.
-    // Without it one missed lift, as when the stage left the window under a finger, held every gesture but the watch
-    // off until Echo quit: in Trackpad mode only the pointer and a tap still worked.
-    private func settleLifted(down: Set<UITouch>? = nil) {
-      guard let watcher else {
+    // Tells a finger's landing, unless the fingers' gestures hold off.
+    private func tellLanding(_ touch: UITouch) {
+      fingersTaken = false
+      if !hold.holds {
+        landed(touch)
+      }
+    }
+
+    // Whether any finger is on the stage, as the watch counts them.
+    private var fingersDown: Bool {
+      watcher?.isEmpty == false
+    }
+
+    // iOS can stop telling of a finger and never say it lifted: the watch lets go of it, but UIKit's gestures keep it
+    // and never begin again, so two and three fingers did nothing while the pointer, which follows the watch, still
+    // moved. A pinch can be dead so and look at rest, so all of them are made anew, not only those that look stuck.
+    // Fingers that were taken still hold theirs until they lift, which is no sign of it.
+    private func renewIfNeeded() {
+      guard !fingersDown, !fingersTaken else {
         return
       }
-      let missed = watcher.dropLifted(down: down)
-      if missed > 0 {
-        let how = down == nil ? "marked lifted" : "gone from the screen"
-        Log.stage.notice("Fingers whose lift went unseen, \(how, privacy: .public): \(missed, privacy: .public)")
+      let stuck = fingers.map(\.gesture)
+        .filter { Self.isStuck(kind(of: $0), in: $0.state, touches: $0.numberOfTouches) }
+      guard fingerLost || !stuck.isEmpty else {
+        return
       }
-      if watcher.isEmpty, down == nil || missed > 0 {
-        hold.lifted()
+      let names = stuck.map { String(describing: kind(of: $0)) }
+        .joined(separator: " ")
+      let why = "finger lost: \(fingerLost), stuck: \(names)"
+      Log.stage.notice("The fingers' gestures made anew, \(why, privacy: .public)")
+      renew()
+    }
+
+    // Makes each of the fingers' gestures anew, on if it was, with no finger on the stage. The old one is turned off
+    // before it goes, which tells its action it was cancelled, so what it had under way ends on the Mac.
+    private func renew() {
+      fingerLost = false
+      for index in fingers.indices {
+        let (gesture, action) = fingers[index]
+        guard let view = gesture.view else {
+          continue
+        }
+        let kind = kind(of: gesture)
+        let on = gesture.isEnabled
+        gesture.isEnabled = false
+        remove(gesture, from: view)
+        let made = finger(kind, on: view, action: action)
+        made.isEnabled = on
+        fingers[index].gesture = made
       }
+      renewed()
     }
 
     // Every finger's gesture under way is cut short, the pad's stroke told; each that was on stays on.
     private func cutFingers() {
-      Self.cut(fingers)
+      Self.cut(fingers.map(\.gesture))
       fingersCut()
     }
 
@@ -370,6 +397,42 @@
       applied?.controlling == true
     }
 
+    // A finger's gesture that does `kind`, made and put on `view`, its target.
+    private func finger(_ kind: StageGesture, on view: UIView, action: Selector) -> UIGestureRecognizer {
+      let gesture: UIGestureRecognizer
+      let count = kind.fingers ?? 1
+      switch kind {
+      case .tap, .twoFingerTap, .threeFingerTap:
+        let tap = UITapGestureRecognizer(target: view, action: action)
+        tap.numberOfTouchesRequired = count
+        gesture = tap
+      case .doubleTap:
+        // A tap, then a touch held from the moment it lands, however far it moves: a quick lift is the double tap,
+        // and a drag the one-finger zoom.
+        let second = UILongPressGestureRecognizer(target: view, action: action)
+        second.numberOfTapsRequired = 1
+        second.minimumPressDuration = .zero
+        second.allowableMovement = .greatestFiniteMagnitude
+        gesture = second
+      case .hold, .twoFingerHold:
+        let hold = UILongPressGestureRecognizer(target: view, action: action)
+        hold.numberOfTouchesRequired = count
+        hold.allowableMovement = StageGesture.holdSlack
+        hold.minimumPressDuration = (kind == .hold ? StageGesture.touchHoldTime : StageGesture.holdTime) / .seconds(1)
+        gesture = hold
+      case .pinch:
+        gesture = UIPinchGestureRecognizer(target: view, action: action)
+      case .edgeSwipe, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
+        .pointerDevice, .pointerPress, .pointerScroll, .watch, .swipeBack, .system:
+        let pan = UIPanGestureRecognizer(target: view, action: action)
+        pan.minimumNumberOfTouches = count
+        pan.maximumNumberOfTouches = count
+        gesture = pan
+      }
+      add(gesture, kind, touches: Self.fingerTouches, on: view, cutShort: true)
+      return gesture
+    }
+
     private func add(
       _ gesture: UIGestureRecognizer,
       _ kind: StageGesture,
@@ -384,6 +447,13 @@
       if cutShort {
         cut.append(gesture)
       }
+    }
+
+    // Undoes `add`: the gesture is off `view` and forgotten.
+    private func remove(_ gesture: UIGestureRecognizer, from view: UIView) {
+      view.removeGestureRecognizer(gesture)
+      kinds[ObjectIdentifier(gesture)] = nil
+      cut.removeAll { $0 === gesture }
     }
   }
 #endif

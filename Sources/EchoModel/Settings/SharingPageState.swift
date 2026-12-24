@@ -4,7 +4,7 @@ public struct SharingPageState: Equatable, Sendable {
   public var name: String
   /// The SF Symbol for its icon.
   public var symbol: String
-  /// "Your other Macs see this name and icon."
+  /// "Your other devices see this name and icon."
   public var nameDetail: String
   /// "Edit…", which opens the editor of its name and icon.
   public var edit: String

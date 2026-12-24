@@ -1,20 +1,20 @@
 #if DEBUG
   extension PreviewStates {
-    /// Customize Keys with the row as it comes: esc and ⌘ on the left, the other modifiers, tab, Paste and Pointing in
-    /// the middle, the favorites after, and the keys in no part to add.
+    /// Customize Keys with the sample's row: Actions leading its left card, the middle's keys, the favorites after, and
+    /// the keys in no part to add.
     static var keyRowEditor: KeyRowEditorState {
       let row = keyRow
       let cap = keyRowCap
       let names: [KeyRowPart: String] = [.left: "Left", .middle: "Middle", .more: "Favorites"]
-      let place = { (key: KeyRowKey, part: KeyRowPart) in
+      let place = { (key: KeyRowKey, part: KeyRowPart, removable: Bool) in
         KeyRowEditorState.Row(
           key: key,
           cap: cap(key),
           spoken: "\(cap(key).name), \(names[part] ?? "")",
-          removable: true,
+          removable: removable,
           places: [KeyRowPart.left, .middle, .more]
             .filter { $0 != part }
-            .map { KeyRowEditorState.Place(title: "Move to \(names[$0] ?? "")", part: $0, isEnabled: $0 != .left) }
+            .map { KeyRowEditorState.Place(title: "Move to \(names[$0] ?? "")", part: $0, isEnabled: true) }
         )
       }
       let add = { (key: KeyRowKey, name: String, face: KeyRowFace) in
@@ -24,41 +24,42 @@
           spoken: name,
           removable: false,
           places: [KeyRowPart.left, .middle, .more]
-            .map { KeyRowEditorState.Place(title: "Add to \(names[$0] ?? "")", part: $0, isEnabled: $0 != .left) }
+            .map { KeyRowEditorState.Place(title: "Add to \(names[$0] ?? "")", part: $0, isEnabled: true) }
         )
       }
       let more = row.shortcuts.filter { $0 != .allKeys }
+      let stays = { (key: KeyRowKey) in
+        KeyRowEditorState.Row(key: key, cap: cap(key), spoken: "\(cap(key).name), Right", removable: false, places: [])
+      }
       return KeyRowEditorState(
         title: "Customize Keys",
-        preview: row,
-        previewWidth: nil,
-        scrolls: "At this width, the middle scrolls.",
-        fits: "At this width, every key fits.",
+        yourKeys: "Your keys",
         parts: [
           KeyRowEditorState.Part(
             part: .left,
             title: "Left",
-            footnote: "Up to two keys, always at the left end. On a very narrow screen they scroll with the middle.",
-            rows: row.left.map { place($0, .left) }
+            footnote: "Always there",
+            rows: [place(.palette, .left, false)]
           ),
           KeyRowEditorState.Part(
             part: .middle,
             title: "Middle",
-            footnote: "Scrolls sideways when the keys don't fit.",
-            rows: row.middle.map { place($0, .middle) }
+            footnote: "Scrolls",
+            rows: row.middle.map { place($0, .middle, true) }
           ),
           KeyRowEditorState.Part(
             part: .more,
             title: "Favorites",
-            footnote: "More swaps these in for your keys.",
-            rows: more.map { place($0, .more) }
+            footnote: "Behind More",
+            rows: more.map { place($0, .more, true) }
           ),
         ],
         rightTitle: "Right",
-        more: KeyRowEditorState.Row(key: .more, cap: cap(.more), spoken: cap(.more).name, removable: false, places: []),
+        right: row.right.map(stays),
+        rightFootnote: "Always there",
         arrows: SwitchRowState(title: "Arrows", detail: nil, isOn: true),
-        rightFootnote: "Always in view.",
-        addTitle: "Add Keys",
+        dragHint: "Drag a key to move it. Drag it out to remove it.",
+        addTitle: "Add",
         groups: [
           KeyRowEditorState.Group(
             title: "Keys",
@@ -76,19 +77,13 @@
               add(.lookUp, "Look Up", .symbol(KeyRowSymbols.lookUp)),
             ]
           ),
-          KeyRowEditorState.Group(title: "Your Shortcuts", rows: [], new: "New Shortcut…"),
         ],
-        words: KeyRowEditorState.Words(
-          move: "Move",
-          remove: "Remove",
-          moveUp: "Move Up",
-          moveDown: "Move Down",
-          add: "Add"
-        ),
+        newShortcut: "New Shortcut…",
+        words: KeyRowEditorState.Words(remove: "Remove", moveUp: "Move Up", moveDown: "Move Down"),
         reset: "Reset to Default",
         resetQuestion: QuestionState(
           title: "Reset the keys row?",
-          message: "Your keys and their order go back to the default. Your shortcuts stay under Add Keys.",
+          message: "Your keys and their order go back to the default. Your shortcuts stay under Add.",
           confirm: "Reset",
           cancel: "Cancel"
         ),
@@ -98,30 +93,44 @@
       )
     }
 
-    /// The form for a new shortcut: ⌘⇧ and 4 picked, named Screenshot.
+    /// The form for a new shortcut: ⇧⌘ and F4 picked, named Screenshot.
     static var shortcutEditor: ShortcutEditorState {
       ShortcutEditorState(
         title: "New Shortcut",
-        nameTitle: "Name",
-        name: "Screenshot",
-        nameFootnote: "Leave empty to name it after its keys.",
         keysTitle: "Keys",
         modifiers: [
-          SwitchRowState(title: "Control", detail: nil, isOn: false),
-          SwitchRowState(title: "Option", detail: nil, isOn: false),
-          SwitchRowState(title: "Shift", detail: nil, isOn: true),
-          SwitchRowState(title: "Command", detail: nil, isOn: true),
+          ShortcutEditorState.Modifier(glyph: "⌃", name: "Control", isOn: false, value: "Off"),
+          ShortcutEditorState.Modifier(glyph: "⌥", name: "Option", isOn: false, value: "Off"),
+          ShortcutEditorState.Modifier(glyph: "⇧", name: "Shift", isOn: true, value: "On"),
+          ShortcutEditorState.Modifier(glyph: "⌘", name: "Command", isOn: true, value: "On"),
         ],
         key: MenuRowState(title: "Key", choices: ["None", "Return", "Delete", "F4"], chosen: 3),
-        shown: ["⇧", "⌘", "F4"],
-        spoken: "Shift Command F4",
-        warning: nil,
+        keyFace: "F4",
+        keysFootnote: "Tap the keys that go together, then choose the last one.",
+        nameTitle: "Name",
+        name: "Screenshot",
+        nameFootnote: "Left empty, it is called ⇧⌘F4.",
         save: "Save",
         canSave: true,
-        cancel: "Cancel",
+        isChanged: true,
         delete: nil,
         deleteQuestion: nil
       )
+    }
+
+    /// The form as it opens for a new shortcut: no key held, none picked, and Save off.
+    static var shortcutEditorEmpty: ShortcutEditorState {
+      var form = shortcutEditor
+      form.modifiers = form.modifiers.map {
+        ShortcutEditorState.Modifier(glyph: $0.glyph, name: $0.name, isOn: false, value: "Off")
+      }
+      form.key.chosen = 0
+      form.keyFace = "Key"
+      form.name = ""
+      form.nameFootnote = "Leave empty to name it after its keys."
+      form.canSave = false
+      form.isChanged = false
+      return form
     }
   }
 #endif

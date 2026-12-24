@@ -24,7 +24,7 @@ struct TypingBufferTests {
     #expect(buffer.selection == 5..<5)
   }
 
-  @Test("a password field keeps no tail, so Delete is a plain Delete, and nothing typed while nothing goes waits")
+  @Test("a password field keeps no tail, so Delete is a plain Delete, and what is dictated into it goes nowhere")
   func secret() {
     var buffer = TypingBuffer()
     buffer.secret = true
@@ -34,7 +34,7 @@ struct TypingBufferTests {
     #expect(buffer.replace(0..<0, with: "x") == [.typed("x")])
     buffer.holds = true
     #expect(buffer.insert("p") == [.typed("p")])
-    buffer.dropsSecret = true
+    buffer.dictates = true
     #expect(buffer.insert("secret").isEmpty)
     #expect(buffer.text.isEmpty)
   }
@@ -91,7 +91,7 @@ struct TypingBufferTests {
     #expect(buffer.waiting == "hi")
   }
 
-  @Test("a fix reaching what was sent while dictation holds deletes there, and its words wait for Send")
+  @Test("a fix reaching what was sent while text waits here deletes there, and its words wait for Send")
   func replaceTailWhileHolding() {
     var buffer = typed(sent: "hello ", held: "world")
     #expect(buffer.replace(4..<11, with: "o World") == [.fix(deletes: 2, text: "")])
@@ -177,6 +177,15 @@ struct TypingBufferTests {
     _ = buffer.insert("🇬🇪")
     #expect(buffer.deleteBackward() == [.delete])
     #expect(buffer.text == "ok ")
+  }
+
+  @Test("a replacement of Thai takes each mark there, and Delete takes only the last of them")
+  func replaceMarks() {
+    var buffer = typed(sent: "ที่นี่")
+    #expect(buffer.replace(3..<6, with: "นั่น") == [.fix(deletes: 3, text: "นั่น")])
+    _ = buffer.replace(3..<7, with: "นี่")
+    #expect(buffer.deleteBackward() == [.delete])
+    #expect(buffer.text == "ที่นี")
   }
 
   @Test("a click, a row key, Return or a let go empties the tail")

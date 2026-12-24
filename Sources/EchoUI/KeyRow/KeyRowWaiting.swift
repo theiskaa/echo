@@ -8,8 +8,8 @@ struct KeyRowWaiting {
   let land: (KeyRowKey) -> Void
   /// The finger stayed still past a hold.
   let stay: (KeyRowKey) -> Void
-  /// The finger lifted on the key.
-  let lift: (KeyRowKey) -> Void
+  /// The finger lifted on the key. It says whether another finger stays on one there.
+  let lift: (KeyRowKey) -> Bool
   /// The touch ended with no lift: the scroll took it, or the system.
   let end: (KeyRowKey) -> Void
   /// On ⌘, what its slide told (``KeyRowSlideFeed``).

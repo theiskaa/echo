@@ -9,13 +9,15 @@ extension HostSession {
   private static let dragLookAgain = Duration.milliseconds(100)
 
   /// Acknowledgements are stamped here, as they arrive, and input is handed to the poster without waiting on it, only
-  /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way. When
-  /// the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
-  /// task so a long copy never holds input back; input of its own makes an iPhone or iPad hold this Mac, which looks
-  /// for copies as they are made (``watchCopies(_:)``). A drag the pointer carries out is the poster's to hand on, in
-  /// turn (``drags(_:_:)``). What is posted goes on to the look at the focus it may bring, while the focus is
-  /// followed, and the first key down after every key was up has this Mac's key repeat read again. Input is posted
-  /// under the gate's lock (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
+  /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way, but for
+  /// what lets go of something, Caps Lock, and typing that still goes where it was typed for; a modifier too late to be
+  /// posted is held all the same (``InputFreshness``). When the viewer lets go, the person is leaving for their own
+  /// Mac, so what was copied here goes with them, on its own task so a long copy never holds input back; input of its
+  /// own makes an iPhone or iPad hold this Mac, which looks for copies as they are made (``watchCopies(_:)``). A drag
+  /// the pointer carries out is the poster's to hand on, in turn (``drags(_:_:)``). What is posted goes on to the look
+  /// at the focus it may bring, while the focus is followed, and the first key down after every key was up has this
+  /// Mac's key repeat read again. Input is posted under the gate's lock (``InputGate/admit(_:)``), so none lands after
+  /// the let go Accessibility going off makes.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -33,12 +35,16 @@ extension HostSession {
       // A let go ends every paste offered before it, whether it is posted or not.
       if case .letGo = message {
         wires.gate.viewerLetGo()
+        freshness.letGo()
         letGoes &+= 1
       }
       var went = message
       var lock = (locked: false, locks: 0)
       let posted = wires.gate.admit {
-        guard freshness.admits(message, arrived: arrived) else {
+        guard freshness.admits(message, arrived: arrived, placed: posting.focusPlaced()) else {
+          if case .key(let key) = message, InputFreshness.holds(key) {
+            posting.hold(key.modifiers)
+          }
           // A late paste leaves its text on the clipboard, as its ⌘V, late, isn't posted.
           guard case .paste(let paste) = message else {
             return false

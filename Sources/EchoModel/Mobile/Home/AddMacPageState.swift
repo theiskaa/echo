@@ -1,39 +1,45 @@
 import CoreGraphics
 import Foundation
 
-/// The page for adding a Mac on iOS, down one column: Echo's icon and the title, then, where the device can scan, what
-/// to do on the Mac and Scan Code; that Local Network is off for Echo, when a look found it so; until this device first
-/// pairs, what the Mac will see it as; the Macs found, each with Pair, in a group for each place they were found that
-/// shows only with one; the field for a Mac's Tailscale name; and at the foot where to get Echo for the Mac, with
-/// Share.
+/// The page for adding a Mac on iOS, down one column from one leading edge: its title; that Local Network is off for
+/// Echo, when a look found it so; the Macs found, each with Pair, in a group for each place they were found that shows
+/// only with one; under "Somewhere else" the field for a Mac's Tailscale name and, where the device can scan, the way
+/// to scan a Mac's code; and under "Before you pair" what Macs will see this device as, until it first pairs, and where
+/// to get Echo for the Mac.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
-  /// What to do on the Mac and Scan Code, under the title; nil where the device can't scan.
+  /// How the page offers to scan a Mac's code, under the field; nil where the device can't scan.
   public var scan: AddMacScanState?
-  /// What the Mac will see this device as, with Change, until it first pairs; nil once it has.
+  /// What Macs will see this device as, until it first pairs; nil once it has.
   public var seenAs: SeenAsState?
   /// The Macs found that this device isn't paired with, on this network and then on Tailscale; none while none is.
   public var groups: [AddMacGroupState]
   /// "Pair", on each of them and at the end of the Tailscale field.
   public var pair: String
-  /// That Local Network is off for Echo, so it can't find Macs on this network; nil hides it with Open Settings.
-  public var localNetwork: String?
-  /// "Open Settings", under ``localNetwork``.
-  public var openSettings: String
-  /// "Or type its Tailscale name", the title over the field.
+  /// That Local Network is off for Echo; nil while it isn't.
+  public var localNetwork: LocalNetworkNoteState?
+  /// "Somewhere else", over the field and the way to scan.
+  public var elsewhere: String
+  /// "Its Tailscale name", what the field says while nothing is typed and what VoiceOver calls it.
   public var tailscale: String
-  /// "studio.example.ts.net", shown in the field while nothing is typed.
-  public var typedPlaceholder: String
   /// What is typed in it.
   public var typed: String
   /// Whether what is typed is a name or an address, so Pair shows at the field's end.
   public var canPairTyped: Bool
-  /// "No Echo on your Mac yet? Get it at echotail.net.", at the page's foot.
+  /// "Type a name like my-macbook-pro or an address like 100.64.0.7.", under the field where it is needed.
+  public var typeHelp: String
+  /// Whether what is typed can't be a name or an address, nor go on to be one, so the page says what to type.
+  public var needsTypeHelp: Bool
+  /// "Before you pair", over this device's name and where to get Echo.
+  public var before: String
+  /// "Get Echo for your Mac", the row that shares ``link``.
   public var getEcho: String
-  /// "Share", which shares ``link``.
+  /// "echotail.net", at that row's end: where ``link`` leads.
+  public var site: String
+  /// "Share", what VoiceOver reads at that row's end.
   public var share: String
-  /// Where Echo for the Mac is downloaded; nil shows no Share.
+  /// Where Echo for the Mac is downloaded; nil shows no such row.
   public var link: URL?
 
   /// Creates the page.
@@ -43,13 +49,16 @@ public struct AddMacPageState: Equatable, Sendable {
     seenAs: SeenAsState?,
     groups: [AddMacGroupState],
     pair: String,
-    localNetwork: String?,
-    openSettings: String,
+    localNetwork: LocalNetworkNoteState?,
+    elsewhere: String,
     tailscale: String,
-    typedPlaceholder: String,
     typed: String,
     canPairTyped: Bool,
+    typeHelp: String,
+    needsTypeHelp: Bool = false,
+    before: String,
     getEcho: String,
+    site: String,
     share: String,
     link: URL?
   ) {
@@ -59,12 +68,15 @@ public struct AddMacPageState: Equatable, Sendable {
     self.groups = groups
     self.pair = pair
     self.localNetwork = localNetwork
-    self.openSettings = openSettings
+    self.elsewhere = elsewhere
     self.tailscale = tailscale
-    self.typedPlaceholder = typedPlaceholder
     self.typed = typed
     self.canPairTyped = canPairTyped
+    self.typeHelp = typeHelp
+    self.needsTypeHelp = needsTypeHelp
+    self.before = before
     self.getEcho = getEcho
+    self.site = site
     self.share = share
     self.link = link
   }

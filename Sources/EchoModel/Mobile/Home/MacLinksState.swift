@@ -1,17 +1,17 @@
-/// The two links at the foot of a paired Mac's page on iOS: Rename…, which opens the editor of its name and icon, and
-/// Forget, which asks first.
+/// The two rows at the foot of a paired Mac's page on iOS: Rename, which opens the editor of its name and icon, and
+/// Forget This Mac, which asks first; and, under them, why the Mac couldn't be forgotten, should Forget have failed.
 public struct MacLinksState: Equatable, Sendable {
-  /// "Rename…".
+  /// "Rename".
   public var rename: String
-  /// "Forget", the link and the question's answer.
-  public var forget: String
-  /// The Mac as Forget asks about it.
-  public var mac: RememberedMac
+  /// Forget This Mac, with what it asks.
+  public var forget: MacForgetState
+  /// Why the last Forget of this Mac failed, as a sentence; nil where none did.
+  public var failure: String?
 
-  /// Creates the links.
-  public init(rename: String, forget: String, mac: RememberedMac) {
+  /// Creates the rows.
+  public init(rename: String, forget: MacForgetState, failure: String? = nil) {
     self.rename = rename
     self.forget = forget
-    self.mac = mac
+    self.failure = failure
   }
 }

@@ -1,86 +1,161 @@
+import EchoFront
 import Foundation
 
-/// The words of Help › Gestures: each gesture on the Mac's picture, what the glass doesn't do, and the keyboard's and
-/// trackpad's ways to the swipes.
+/// The words of Help › Gestures: the groups of each way of pointing's gestures, what a person wants and what their
+/// fingers do for it, the longer ways, what the glass doesn't do, and the keyboard's and trackpad's ways to the swipes.
 nonisolated enum GestureWords {
   static let title = String(localized: "Gestures", comment: "Help › Gestures: the sheet's title")
-  static let done = String(localized: "Done", comment: "Help › Gestures: closes the sheet")
-  static let lessonTitle = String(
-    localized: "Trackpad Lesson",
-    comment: "Help › Gestures and Settings › Touch: the group over the button that plays the trackpad's lesson again"
+  static let close = String(
+    localized: "Close",
+    comment: "Help › Gestures: what VoiceOver reads for the ✕ that closes the sheet"
   )
-  static let lessonAgain = String(
-    localized: "Show Me Again",
+  static let playLesson = String(
+    localized: "Play the Trackpad Lesson",
     comment: "Help › Gestures and Settings › Touch: plays the trackpad's short hands-on lesson again"
   )
   static let lessonFootnote = String(
     localized: "It plays on the trackpad the next time you control a Mac with it.",
     comment: "Help › Gestures and Settings › Touch: when the trackpad's lesson asked for again plays"
   )
-  static let tap = String(localized: "Tap to click", comment: "Help › Gestures: a tap on the Mac's picture")
-  static let hold = String(
-    localized: "Touch and hold, then move, to drag; lifting drops",
-    comment: "Help › Gestures: a hold on the Mac's picture presses, moving drags, and the finger lifting drops at once"
+  static let trackpadWay = String(
+    localized: "Trackpad",
+    comment: "Help › Gestures: the choice that shows Trackpad mode's gestures"
+  )
+  static let touchWay = String(
+    localized: "Touch",
+    comment: "Help › Gestures: the choice that shows Touch mode's gestures"
+  )
+  static let onPad = String(
+    localized: "On the pad",
+    comment: "Help › Gestures, Trackpad: the group of gestures made on the trackpad under the Mac's picture"
+  )
+  static let onScreen = String(
+    localized: "On the screen",
+    comment: "Help › Gestures, Trackpad: the group of gestures made anywhere on this device's screen"
+  )
+  static let oneFinger = String(
+    localized: "With one finger",
+    comment: "Help › Gestures, Touch: the group of gestures one finger makes on the Mac's picture"
+  )
+  static let moreFingers = String(
+    localized: "With more fingers",
+    comment: "Help › Gestures, Touch: the group of gestures two or three fingers make on the Mac's picture"
+  )
+
+  static let wantMove = String(localized: "Move", comment: "Help › Gestures: moving the Mac's pointer")
+  static let wantClick = String(localized: "Click", comment: "Help › Gestures: a click on the Mac")
+  static let wantRightClick = String(localized: "Right Click", comment: "Help › Gestures: a right click on the Mac")
+  static let wantDrag = String(localized: "Drag", comment: "Help › Gestures: dragging something on the Mac")
+  static let wantScroll = String(localized: "Scroll", comment: "Help › Gestures: scrolling on the Mac")
+  static let wantZoom = String(
+    localized: "Zoom",
+    comment: "Help › Gestures: switching the Mac's picture between Fit and Actual Size"
+  )
+  static let wantMovePicture = String(
+    localized: "Move a Zoomed Picture",
+    comment: "Help › Gestures, Touch: moving the Mac's picture while it is zoomed past Fit"
+  )
+  static let wantLookUp = String(localized: "Look Up a Word", comment: "Help › Gestures: the Mac's Look Up")
+  static let wantDesktops = String(
+    localized: "Switch Desktops",
+    comment: "Help › Gestures: moving between the Mac's desktops"
+  )
+  static let wantMissionControl = String(
+    localized: "Mission Control",
+    comment: "Help › Gestures: the Mac's Mission Control"
+  )
+  static let wantAppWindows = String(
+    localized: "App's Windows",
+    comment: "Help › Gestures: the Mac's App Exposé, every window of the app in front"
+  )
+  static let wantNotificationCenter = String(
+    localized: "Notification Center",
+    comment: "Help › Gestures: the Mac's Notification Center"
+  )
+
+  static let bySlide = String(localized: "Slide", comment: "Help › Gestures: what one finger does to move or scroll")
+  static let byTap = String(localized: "Tap", comment: "Help › Gestures: what one finger does to click")
+  static let byTwoFingerTap = String(
+    localized: "Tap with two fingers",
+    comment: "Help › Gestures, Trackpad: what fingers do for a right click"
+  )
+  static let byHoldThenLift = String(
+    localized: "Touch and hold, then lift",
+    comment: "Help › Gestures, Touch: what a finger does for a right click, held still and lifted"
+  )
+  static let byHoldThenMove = String(
+    localized: "Touch and hold, then move",
+    comment: "Help › Gestures: what a finger does to drag: a hold presses, and moving drags"
+  )
+  static let bySlideTwo = String(
+    localized: "Slide two fingers",
+    comment: "Help › Gestures: what fingers do to scroll in Trackpad mode, or to move a zoomed picture in Touch mode"
+  )
+  static let byPinch = String(localized: "Pinch", comment: "Help › Gestures: what fingers do to zoom the picture")
+  static let byThreeFingerTap = String(
+    localized: "Tap with three fingers",
+    comment: "Help › Gestures: what fingers do to look up a word"
+  )
+  static let byThreeSideways = String(
+    localized: "Three fingers sideways",
+    comment: "Help › Gestures: what fingers do to switch desktops"
+  )
+  static let byThreeUp = String(
+    localized: "Three fingers up",
+    comment: "Help › Gestures: what fingers do for Mission Control"
+  )
+  static let byThreeDown = String(
+    localized: "Three fingers down",
+    comment: "Help › Gestures: what fingers do for the app's windows"
+  )
+  static let byTwoFromRight = String(
+    localized: "Two fingers from the picture's right edge",
+    comment: "Help › Gestures: what fingers do for Notification Center, in from the right edge of the Mac's picture"
+  )
+
+  /// Where else Trackpad mode's pad reaches on this device: the Mac's picture on a phone, and on an iPad the picture
+  /// while it is held sideways, where upright a touch on the picture places the pointer.
+  static func padPicture(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: """
+          Held sideways, the Mac's picture works like the pad too. Upright, a touch on the picture puts the pointer \
+          there.
+          """,
+        comment: """
+          Help › Gestures on an iPad, Trackpad: the picture is part of the pad while the iPad is held sideways, and \
+          places the pointer while it is upright
+          """
+      )
+    case .iPhone:
+      String(
+        localized: "The Mac's picture works like the pad too.",
+        comment: "Help › Gestures on an iPhone, Trackpad: the picture is part of the pad"
+      )
+    }
+  }
+  static let cornerRightClick = String(
+    localized: "A tap in the pad's corner is a right click too.",
+    comment: "Help › Gestures, Trackpad: the pad's other way to a right click"
   )
   static let tapDrag = String(
     localized: """
-      In Trackpad mode, tap, then touch again, pause and move to drag farther. Lift and touch again within a moment \
-      to keep dragging; tap to drop, or lift and wait
+      To drag farther, tap, then touch again, pause and move. Lift and touch again within a moment to keep \
+      dragging; tap to drop, or lift and wait.
       """,
     comment: """
-      Help › Gestures: Trackpad mode's second way to drag: a tap, then a touch that rests and moves; a short grace \
+      Help › Gestures, Trackpad: the second way to drag: a tap, then a touch that rests and moves; a short grace \
       after a lift lets the finger come back, and a tap or the grace running out drops
       """
   )
-  static let slide = String(
-    localized: "In Touch mode, slide one finger to scroll",
-    comment: "Help › Gestures: one finger sliding on the Mac's picture in Touch mode scrolls the Mac"
+  static let lockedDrag = String(
+    localized: "To drag farther, lift and touch again. What you drag is held until you tap.",
+    comment: "Help › Gestures, Trackpad, with Dragging set to drop on a tap: a drag stays held as the finger lifts"
   )
-  static let holdStill = String(
-    localized: "In Touch mode, touch and hold, then lift, for a right click",
-    comment: "Help › Gestures: a finger held still on the Mac's picture in Touch mode right-clicks as it lifts"
-  )
-  static let scroll = String(
-    localized: "In Trackpad mode, two fingers to scroll",
-    comment: "Help › Gestures: two fingers moving in Trackpad mode"
-  )
-  static let rightClick = String(
-    localized: "Two-finger tap for a right click, or in Trackpad mode a tap in the pad's corner",
-    comment: "Help › Gestures: a tap of two fingers on the Mac's picture, or of one in the trackpad's corner"
-  )
-  static let pan = String(
-    localized: "In Touch mode, two fingers move a zoomed picture",
-    comment: "Help › Gestures: two fingers moving on the Mac's picture zoomed past Fit in Touch mode"
-  )
-  static let pinch = String(
-    localized: "Pinch to zoom the picture",
-    comment: "Help › Gestures: a pinch switches the picture between Fit and Actual Size"
-  )
-  static let lookUp = String(
-    localized: "Three-finger tap to look up a word",
-    comment: "Help › Gestures: a tap of three fingers is the Mac's Look Up"
-  )
-  static let desktops = String(
-    localized: "Three fingers sideways on the screen to switch desktops",
-    comment: "Help › Gestures: three fingers sideways move between the Mac's desktops"
-  )
-  static let missionControl = String(
-    localized: "Three fingers up on the screen for Mission Control, down for the app's windows",
-    comment: "Help › Gestures: three fingers up or down on the Mac's picture"
-  )
-  static let notificationCenter = String(
-    localized: "Two fingers in from the right edge for Notification Center",
-    comment: "Help › Gestures: two fingers in from the picture's right edge"
-  )
-  static let trackpad = String(
-    localized: """
-      In Trackpad mode, a finger on the pad moves the pointer and a tap only clicks. On iPhone, and on iPad held \
-      sideways, the picture works like the pad; on an upright iPad, a touch on the picture puts the pointer there
-      """,
-    comment: """
-      Help › Gestures: how one finger points in Trackpad mode, which the View menu's Use Trackpad picks; the picture \
-      is part of the pad on a phone and on an iPad held sideways, and places the pointer on an upright iPad
-      """
+  static let twoFingerRightClick = String(
+    localized: "A tap with two fingers is a right click too.",
+    comment: "Help › Gestures, Touch: the other way to a right click"
   )
   static let notOnGlass = String(
     localized: "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
@@ -97,9 +172,10 @@ nonisolated enum GestureWords {
     String(
       localized: """
         On a keyboard, \(shortcut) takes control and gives it back. While you control the Mac, every other key goes \
-        to it. The menu named for the Mac sends the keys this device keeps, like ⌘Q and ⌘H.
+        to it. The menu named for the Mac, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q \
+        and ⌘H.
         """,
-      comment: "Help › Gestures: where keys go, the control shortcut first, and the menu that sends the keys iOS keeps"
+      comment: "Help › Gestures: where keys go, the control shortcut first, and what sends the keys iOS keeps"
     )
   }
   static let switchApps = String(

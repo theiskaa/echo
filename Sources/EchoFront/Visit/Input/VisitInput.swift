@@ -46,6 +46,10 @@ package final class VisitInput {
   private let sendRepeat: (Key) -> Void
   private let endMoves: () -> Void
   private let aim: (InputMessage) -> InputMessage?
+  /// Whether the other Mac posts typing that waited out a stall, where only this visit's input moved its focus since.
+  package let typesLate: () -> Bool
+  /// Whether the other Mac's replies come late, after a silence just over a second (``Watching/repliesLate``).
+  package let repliesLate: () -> Bool
   private var queue: [Held] = []
   // The number of the ⌘V whose copy is being read or taken now.
   private var reading: Int?
@@ -101,6 +105,8 @@ package final class VisitInput {
   ///     behind transfers; nobody unless said.
   ///   - aim: Aims a message at the picture shown as it comes, before any wait, or drops it when it would land on no
   ///     picture of the display asked for; as it is unless said.
+  ///   - typesLate: Whether the other Mac said it posts typing that waited out a stall; that it doesn't unless said.
+  ///   - repliesLate: Whether the other Mac's replies come late, after a silence just over a second; never unless said.
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
@@ -111,6 +117,8 @@ package final class VisitInput {
     endMoves: @escaping () -> Void = {},
     lettingGo: @escaping (Bool, Int) -> Void = { _, _ in },
     aim: @escaping (InputMessage) -> InputMessage? = { $0 },
+    typesLate: @escaping () -> Bool = { false },
+    repliesLate: @escaping () -> Bool = { false },
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
@@ -121,6 +129,8 @@ package final class VisitInput {
     self.endMoves = endMoves
     self.lettingGo = lettingGo
     self.aim = aim
+    self.typesLate = typesLate
+    self.repliesLate = repliesLate
     self.send = send
   }
 

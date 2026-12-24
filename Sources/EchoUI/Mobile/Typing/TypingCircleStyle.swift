@@ -23,6 +23,8 @@ struct TypingCircleStyle: ButtonStyle {
           .brightness(configuration.isPressed && filled ? ControlLayout.pressedDarken : 0)
       }
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
+      // Its colours alone cross-fade: where the field put it moves with the field.
+      .geometryGroup()
       .contentShape(ControlTouch.circle)
   }
 

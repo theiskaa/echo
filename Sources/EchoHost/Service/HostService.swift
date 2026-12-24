@@ -308,6 +308,7 @@ public actor HostService {
           throw .cantListen
         }
         tries = ranAWhile ? 2 : tries + 1
+        state.isListening = false
         Log.sharing.notice("Listening again in a moment, in case a copy of Echo quitting still holds the port")
         do {
           try await pause(Self.listenRetry)

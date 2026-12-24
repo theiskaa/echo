@@ -6,6 +6,8 @@ import EchoWire
 /// picture here (``ZoomKeyHold``).
 nonisolated final class MainMenuBar: NSMenu {
   private let hold: ZoomKeyHold?
+  /// Whether the key being answered is one held down, repeating.
+  private(set) var isRepeat = false
 
   /// Creates the main menu.
   ///
@@ -30,6 +32,8 @@ nonisolated final class MainMenuBar: NSMenu {
     let held = MainActor.assumeIsolated {
       hold?.holds(characters, modifiers) == true
     }
+    isRepeat = event.isARepeat
+    defer { isRepeat = false }
     return held ? false : super.performKeyEquivalent(with: event)
   }
 }

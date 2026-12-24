@@ -8,12 +8,12 @@ import SwiftUI
 /// modifier types nothing and a repeating key repeats, and up at the lift; one on any other key waits for its lift
 /// however long it stays. Holding never keeps the middle still: a finger that moves past the scroll's slop, rested or
 /// not, scrolls it, and the scroll taking a touch sends nothing, or the up of a key it put down, never a tap. One that
-/// lands while the middle still moves only stops it, and one on a key cut at the edge only brings that key into view at
-/// the lift. On ⌘ the device's slide beside the key's button (``KeyRowSlideFeed``) times the hold from the landing and,
-/// once it is held, has the touch: it tells where the finger landed and is, so only a still hold opens the panel of the
-/// Mac's commands, and where it lifts, so the lift picks the command under it. Until the panel opens the scroll can
-/// still take the touch from the button; once it is open the middle stands still, and the button, which lets go of a
-/// finger that leaves it, tells nothing more. Pure: the scroll view decides what is a scroll, and this what is a press.
+/// lands while the middle still moves only stops it. On ⌘ the device's slide beside the key's button
+/// (``KeyRowSlideFeed``) times the hold from the landing and, once it is held, has the touch: it tells where the finger
+/// landed and is, so only a still hold opens the panel of the Mac's commands, and where it lifts, so the lift picks the
+/// command under it. Until the panel opens the scroll can still take the touch from the button; once it is open the
+/// middle stands still, and the button, which lets go of a finger that leaves it, tells nothing more. Pure: the scroll
+/// view decides what is a scroll, and this what is a press.
 struct KeyRowTouch: Equatable {
   /// What a key's touch is now.
   enum Phase: Equatable {
@@ -23,8 +23,6 @@ struct KeyRowTouch: Equatable {
     case held
     /// The finger landed while the middle moved, which it stopped: nothing it does presses.
     case stopping
-    /// The finger landed on the key cut at the edge, which it brings into view at the lift.
-    case cut
     /// The finger stayed for the hold its slide timed, so the key is down and the slide has the touch. Whether the
     /// key's button told its lift already, which then tells nothing more.
     case sliding(lifted: Bool)
@@ -40,14 +38,13 @@ struct KeyRowTouch: Equatable {
   /// - Parameters:
   ///   - key: The key.
   ///   - moving: Whether the middle was still moving, coasting or settling.
-  ///   - cut: Whether the key shows only in part, cut at the edge.
   /// - Returns: What the row sends.
-  mutating func land(_ key: KeyRowKey, moving: Bool, cut: Bool) -> [KeyRowEvent] {
+  mutating func land(_ key: KeyRowKey, moving: Bool) -> [KeyRowEvent] {
     // A finger sliding from the key back onto it is no landing: its slide still has it.
     if case .sliding = phases[key] {
       return []
     }
-    let phase = Self.phase(moving: moving, cut: cut)
+    let phase = Self.phase(moving: moving)
     phases[key] = phase
     return phase == .waiting ? [.landed(key)] : []
   }
@@ -109,14 +106,12 @@ struct KeyRowTouch: Equatable {
   /// - Parameters:
   ///   - key: The key.
   ///   - moving: Whether the middle is moving.
-  ///   - cut: Whether the key shows only in part.
-  /// - Returns: What the row sends, and the key cut at the edge to bring into view, if it was on one.
-  mutating func lift(_ key: KeyRowKey, moving: Bool, cut: Bool) -> (events: [KeyRowEvent], reveal: KeyRowKey?) {
-    switch phases.removeValue(forKey: key) ?? Self.phase(moving: moving, cut: cut) {
-    case .waiting: ([.press(key), .lift(key)], nil)
-    case .held: ([.lift(key)], nil)
-    case .cut: ([], key)
-    case .stopping, .slid: ([], nil)
+  /// - Returns: What the row sends.
+  mutating func lift(_ key: KeyRowKey, moving: Bool) -> [KeyRowEvent] {
+    switch phases.removeValue(forKey: key) ?? Self.phase(moving: moving) {
+    case .waiting: [.press(key), .lift(key)]
+    case .held: [.lift(key)]
+    case .stopping, .slid: []
     case .sliding:
       // The slide tells the lift, where the finger lifts.
       liftedFirst(key)
@@ -140,20 +135,20 @@ struct KeyRowTouch: Equatable {
     case .waiting, .held, .sliding:
       phases[key] = nil
       return [.cancel(key)]
-    case .stopping, .cut, nil:
+    case .stopping, nil:
       phases[key] = nil
       return []
     }
   }
 
   // The key's button told the lift of a touch its slide has, which tells it in turn.
-  private mutating func liftedFirst(_ key: KeyRowKey) -> (events: [KeyRowEvent], reveal: KeyRowKey?) {
+  private mutating func liftedFirst(_ key: KeyRowKey) -> [KeyRowEvent] {
     phases[key] = .sliding(lifted: true)
-    return ([], nil)
+    return []
   }
 
   // What a touch landing now is.
-  private static func phase(moving: Bool, cut: Bool) -> Phase {
-    moving ? .stopping : cut ? .cut : .waiting
+  private static func phase(moving: Bool) -> Phase {
+    moving ? .stopping : .waiting
   }
 }

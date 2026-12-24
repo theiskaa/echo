@@ -1,26 +1,27 @@
 import EchoViewer
 import Foundation
 
-/// The viewer's words for the speaker at the picture's top right. `name` is the other Mac's name.
+/// The viewer's words for the speaker, at the picture's top right on a Mac and in the bar and its menu on iOS. `name`
+/// is the other Mac's name.
 extension ViewerWords {
   static func hearSound(_ name: String) -> String {
     String(
       localized: "Hear \(name)",
-      comment: "Viewer: the speaker over the picture while muted, as VoiceOver and the pointer resting on it say"
+      comment: "Viewer: the speaker while muted, as VoiceOver and the pointer resting on it say"
     )
   }
 
   static func muteSound(_ name: String) -> String {
     String(
       localized: "Mute \(name)",
-      comment: "Viewer: the speaker over the picture while the other Mac's sound plays, or is asked for"
+      comment: "Viewer: the speaker while the other Mac's sound plays, or is asked for"
     )
   }
 
   static func soundUnavailable(_ name: String) -> String {
     String(
       localized: "\(name)'s sound isn't available. Try again",
-      comment: "Viewer: the speaker over the picture when the other Mac can't send its sound, as on an older Echo"
+      comment: "Viewer: the speaker when the other Mac can't send its sound, as on an older Echo"
     )
   }
 
@@ -28,7 +29,7 @@ extension ViewerWords {
     String(
       localized: "\(name) doesn't allow sound now. Try again",
       comment:
-        "Viewer: the speaker over the picture when the other Mac won't send its sound: the person there said no, or it is locked"
+        "Viewer: the speaker when the other Mac won't send its sound: the person there said no, or it is locked"
     )
   }
 
@@ -36,7 +37,7 @@ extension ViewerWords {
     String(
       localized: "Waiting for \(name) to allow sound",
       comment:
-        "Viewer: the speaker over the picture, and a note, while the person at the other Mac is asked about sound"
+        "Viewer: the speaker, and a note, while the person at the other Mac is asked about sound"
     )
   }
 
@@ -50,37 +51,37 @@ extension ViewerWords {
   static func soundLost(_ name: String) -> String {
     String(
       localized: "\(name)'s sound stopped. Reconnect to try again",
-      comment: "Viewer: the speaker over the picture when the connection's way for sound ended"
+      comment: "Viewer: the speaker when the connection's way for sound ended"
     )
   }
 
   static let soundOff = String(
-    localized: "Off",
-    comment: "Viewer: what VoiceOver says the speaker over the picture stands at while muted"
+    localized: "Sound off",
+    comment: "Viewer: what VoiceOver says the speaker stands at while muted"
   )
 
   static let soundStarting = String(
-    localized: "Starting",
+    localized: "Sound starting",
     comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac's sound is asked for"
   )
 
   static let soundPlaying = String(
-    localized: "Playing",
+    localized: "Sound playing",
     comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac's sound plays"
   )
 
   static let soundWaiting = String(
-    localized: "Waiting",
+    localized: "Sound waiting",
     comment: "Viewer: what VoiceOver says the speaker stands at while the person at the other Mac is asked about sound"
   )
 
   static let soundNotAllowed = String(
-    localized: "Not allowed",
+    localized: "Sound not allowed",
     comment: "Viewer: what VoiceOver says the speaker stands at while the other Mac won't send its sound"
   )
 
   static let soundNotAvailable = String(
-    localized: "Not available",
+    localized: "Sound not available",
     comment: "Viewer: what VoiceOver says the speaker stands at when the other Mac's sound can't come"
   )
 

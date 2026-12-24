@@ -47,6 +47,20 @@
       mark: .problem
     )
 
+    /// The same on an iPhone or iPad, whose card sends the file again.
+    static let transferNotSent: CornerCardState = {
+      var card = CornerCardState(
+        line: "report.pdf not sent",
+        lineLimit: nil,
+        detail: "The connection dropped",
+        action: "Send Again",
+        cancel: "Close",
+        mark: .problem
+      )
+      card.actionIsQuiet = true
+      return card
+    }()
+
     static let dropping = variant(controlling) { state in
       state.dropping = true
       state.note = "Drop to send to Studio"

@@ -5,11 +5,12 @@ package enum KeyCode {
   /// shortcut Echo starts with.
   package static let escape: UInt16 = 53
   package static let tab: UInt16 = 48
-  /// ↑ and ↓: in Settings, the section before or after.
+  /// ↑ and ↓: in Settings, the section before or after; in the main window, the row.
   package static let up: UInt16 = 126
   package static let down: UInt16 = 125
   package static let space: UInt16 = 49
   package static let returnKey: UInt16 = 36
+  package static let enter: UInt16 = 76
   /// Delete, ⌫, which deletes back.
   package static let delete: UInt16 = 51
   /// The modifier keys, each by its side, as macOS numbers them.
@@ -35,6 +36,12 @@ package enum KeyCode {
   package static let h: UInt16 = 4
   /// K, which opens the command palette with ⌘, or with ⌃⌘ while controlling.
   package static let k: UInt16 = 40
+  /// N, which adds a Mac with ⌘.
+  package static let n: UInt16 = 45
+  /// O, which opens the Mac chosen with ⌘.
+  package static let o: UInt16 = 31
+  /// R, which looks for the Macs again with ⌘.
+  package static let r: UInt16 = 15
   package static let q: UInt16 = 12
   /// V, which pastes with ⌘.
   package static let v: UInt16 = 9

@@ -1,25 +1,33 @@
 import SwiftUI
 
 /// The typing row over the keys row while this device holds typed text, or the keyboard is up (``TypingStripState``),
-/// the way Messages types: one row, no card. Live · Line leads it on its own glass, the same in both modes; in Line the
-/// field fills the rest (``TypingField``), with Insert and Insert and Return as two circles inside it. Words waiting
-/// outside Line, as spoken ones, take the same field with Discard in the switch's place; in Live with nothing waiting
-/// only the switch shows. The switch, Discard and the field's single line are one height, so every piece shares one
-/// centre line, and as the field grows upward they stay on its last line (``TypingRowLayout``). Above the row, on
-/// glass, each send that may not have reached the Mac, from its start, with what it asked for, Edit and Discard, and
-/// the note. It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as
-/// one column (``KeyRow``); with no keys row under it, its room's width up to a column.
+/// the way Messages types: one row, no card. Live · Line leads it on its own glass while nothing is written, the same
+/// in both modes; in Line the field fills the rest (``TypingField``), with Insert and Insert and Return as two circles
+/// inside it. Once there are words, written in Line or waiting outside it, as spoken ones, the switch steps aside, as
+/// it can't change under them, and the field has the whole row, with Discard at its start; it is back as they go. In
+/// Live with nothing waiting only the switch shows. The switch and the field's single line are one height, so the row
+/// keeps its centre line, and as the field grows upward its buttons stay on its last (``TypingRowLayout``). Above the
+/// row, on glass, the sends that may not have reached the Mac, said once over them, each whole with the ↩ it went with,
+/// which a tap brings back to edit, and Discard; under them the line that comes back after one; keys alone, and what
+/// was typed over a paused picture, with Discard alone; and the note. That glass fades in and out over the row, which
+/// stays where it is.
+/// It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column
+/// (``KeyRow``); with no keys row under it, its room's width up to a column.
 struct TypingStrip: View {
   let state: TypingStripState
   let send: (TypingStripEvent) -> Void
-  @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // A line of the field's words' height at the person's text size, as measured.
   @State private var text: CGFloat = 0
 
   var body: some View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
-      if !state.attempts.isEmpty || state.note != nil {
+      if state.showsNotes {
         notes
+          .transition(
+            AnyTransition(.opacity)
+              .animation(Motion.strong(Motion.crossFade))
+          )
       }
       if state.showsRow {
         row
@@ -40,18 +48,21 @@ struct TypingStrip: View {
     }
   }
 
-  // Live · Line or Discard, then the field.
+  // Live · Line while nothing is written, then the field, which has the whole row once something is.
   private var row: some View {
     HStack(alignment: .bottom, spacing: TypingRowLayout.gap) {
       if state.leadsWithSwitch, let modes = state.modes {
         choice(modes)
-      } else if state.leadsWithDiscard {
-        discard
       }
       if state.showsField {
         TypingField(state: state, text: text, send: send)
       }
     }
+    // Only as it steps aside: coming back, the glass of the two would lie on each other on the way.
+    .animation(
+      reduceMotion || state.leadsWithSwitch ? nil : Motion.strong(Motion.crossFade),
+      value: state.leadsWithSwitch
+    )
   }
 
   // Live · Line, in the field's type, on its own glass.
@@ -63,72 +74,117 @@ struct TypingStrip: View {
       font: Typography.headline,
       onGlass: true
     ) { send(.line($0)) }
-    .disabled(!modes.canSwitch)
     .fixedSize()
   }
 
-  // Discard, a glass circle as tall as the switch, in its place while words wait outside Line.
-  private var discard: some View {
-    Button {
-      send(.discard)
-    } label: {
-      Image(systemName: KeyRowSymbols.discard)
-        .font(Typography.headline)
-        .frame(width: TypingRowLayout.line(text: text), height: TypingRowLayout.line(text: text))
-        .contentShape(ControlTouch.circle)
-    }
-    .buttonStyle(.plain)
-    .glassEffect(.regular.interactive(), in: .circle)
-    .accessibilityLabel(state.discard)
-    .accessibilityShowsLargeContentViewer {
-      Label(state.discard, systemImage: KeyRowSymbols.discard)
-    }
-  }
-
-  // The sends that may not have reached the Mac, then the note, on glass above the row.
+  // The lines kept apart and what was typed over a paused picture, then the note, on glass above the row.
   private var notes: some View {
-    VStack(alignment: .leading, spacing: Spacing.s) {
-      ForEach(Array(state.attempts.enumerated()), id: \.offset) { index, attempt in
-        attemptLine(attempt, at: index)
+    VStack(alignment: .leading, spacing: .zero) {
+      if !state.attempts.isEmpty || state.ahead != nil {
+        lines
       }
       if let note = state.note {
         Text(note)
           .font(Typography.caption)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
+          .padding(.vertical, Spacing.xxs)
       }
     }
     .padding(KeyRowLayout.stripPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .glassCard(radius: KeyRowLayout.tipCorner)
+    .glassCardApart(radius: KeyRowLayout.stripCorner)
   }
 
-  // A send that may not have reached the Mac: its text from the start, so its first line reads whole, then Edit and
-  // Discard.
-  private func attemptLine(_ attempt: TypingStripAttempt, at index: Int) -> some View {
+  // The lines kept apart, then what was typed over a paused picture, its end in sight as it grows, no taller than the
+  // room over a phone's keyboard, where they scroll. They have their height as they come, not once measured, so the
+  // room they take opens in one move.
+  private var lines: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .zero) {
+        ForEach(state.attempts) { attempt in
+          if attempt.heading == nil {
+            Divider()
+              .padding(.trailing, Spacing.s)
+          }
+          line(attempt, discard: .discardAttempt(attempt.id)) {
+            if attempt.keys == nil {
+              Button {
+                send(.editAttempt(attempt.id))
+              } label: {
+                words(attempt)
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(attempt.spoken)
+              .accessibilityHint(state.bringsBack)
+            } else {
+              words(attempt)
+            }
+          }
+        }
+        if let ahead = state.ahead {
+          line(ahead, discard: .discardAhead) {
+            words(ahead)
+          }
+        }
+      }
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .defaultScrollAnchor(state.ahead == nil ? .top : .bottom)
+    .frame(maxHeight: TypingRowLayout.mostKept)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  // A line's text, whole, and the ↩ it was sent with.
+  private func words(_ line: TypingStripAttempt) -> some View {
     HStack(spacing: Spacing.s) {
-      VStack(alignment: .leading, spacing: Spacing.xxs) {
-        Text(attempt.text)
-          .font(Typography.body)
-          .lineLimit(lines)
-          .truncationMode(.tail)
-        Text(attempt.detail)
-          .font(Typography.caption)
+      Text(line.text)
+        .font(Typography.body)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel(line.spoken)
+      if line.returned != nil {
+        Image(systemName: KeyRowSymbols.insertAndReturn)
+          .font(Typography.small)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding(.vertical, Spacing.s)
+    .frame(minHeight: ControlLayout.largeButton)
+    .contentShape(.rect)
+  }
+
+  // A line above the row: what its part is, once over the first, its words, and Discard.
+  private func line(
+    _ line: TypingStripAttempt,
+    discard: TypingStripEvent,
+    @ViewBuilder words: () -> some View
+  ) -> some View {
+    VStack(alignment: .leading, spacing: .zero) {
+      if let heading = line.heading {
+        Text(heading)
+          .font(Typography.keysGroupTitle)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, Spacing.s)
+          .accessibilityAddTraits(.isHeader)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .accessibilityElement(children: .combine)
-      Button(state.edit) { send(.editAttempt(index)) }
-        .buttonStyle(.capsule(.quiet, .small))
-        .disabled(!state.canEdit)
-      Button(state.discard) { send(.discardAttempt(index)) }
-        .buttonStyle(.capsule(.quiet, .small))
+      HStack(spacing: Spacing.s) {
+        words()
+        Button {
+          send(discard)
+        } label: {
+          Image(systemName: KeyRowSymbols.discard)
+            .font(Typography.small.weight(.medium))
+            .foregroundStyle(.secondary)
+            .frame(width: ControlLayout.largeButton, height: ControlLayout.largeButton)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(state.discard)
+      }
     }
-  }
-
-  private var lines: Int {
-    textSize.isAccessibilitySize ? 2 : 1
   }
 }
 

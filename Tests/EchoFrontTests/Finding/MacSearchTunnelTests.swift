@@ -31,6 +31,7 @@ struct MacSearchTunnelTests {
     search.look(as: Identity.sample("home"))
     await eventually { !search.isLooking }
     #expect(Set(asked.all) == ["100.64.0.9", "100.64.0.2", "mini.local"])
+    #expect(search.hasTunnel)
     up.record(false)
     search.look(as: Identity.sample("home"))
     await eventually { !search.isLooking }
@@ -38,6 +39,7 @@ struct MacSearchTunnelTests {
     #expect(asked.all.count == 4)
     #expect(asked.last == "mini.local")
     #expect(search.lastLook?.line.contains("Tailscale off") == true)
+    #expect(!search.hasTunnel)
   }
 
   @Test("the tailnet's Macs a look before found aren't asked until this look's own list came, nor if it lacks them")

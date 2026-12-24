@@ -2,6 +2,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoLink
 import EchoTestSupport
+import EchoUI
 import EchoWire
 import Foundation
 import Observation
@@ -36,6 +37,8 @@ final class PairCodeBench {
   let limits = HeldPauses()
   /// The number of the window of the sheet up now, if one is.
   var attached: Int?
+  /// The choices the device waiting for Allow got, as they were made.
+  private(set) var chosen: [ApprovalEvent] = []
   /// How many invites were asked for, and how many times they were all ended.
   private(set) var invites = 0
   private(set) var endings = 0
@@ -72,7 +75,9 @@ final class PairCodeBench {
       newInvite: { [weak self] in await self?.newInvite() },
       endInvites: { [weak self] in self?.endings += 1 },
       isFull: { [sharing] in sharing.isFull },
-      isClosed: { [sharing] in sharing.isClosed }
+      isClosed: { [sharing] in sharing.isClosed },
+      letHear: { [weak self] in self?.chosen.append(.letHear($0)) },
+      letUnlock: { [weak self] in self?.chosen.append(.letUnlock($0)) }
     ),
     hidden: hidden,
     sheet: PairCodeSheet(

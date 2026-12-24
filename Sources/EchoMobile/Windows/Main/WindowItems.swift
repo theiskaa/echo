@@ -2,9 +2,9 @@ import EchoFront
 import EchoUI
 
 /// What the window adds after a visit's controls in the bar's View menu. Show Keys or Hide Keys and Customize Keys are
-/// always there, for the menu the controls fold into one column wide. On a device with no menu bar the bar also holds
-/// what the menu bar would: Show Keyboard or Hide Keyboard and the Mac's own items, with a View menu of their own two
-/// columns wide. Actions, which opens the command palette, stands first in the menu the controls fold into. Pure.
+/// always there, for the menu the controls fold into. On a device with no menu bar the bar also holds what the menu bar
+/// would: Show Keyboard or Hide Keyboard and the Mac's own items. Actions, which opens the command palette, stands
+/// first in the menu the controls fold into, where the page doesn't hold it already. Pure.
 nonisolated enum WindowItems {
   /// The items.
   ///
@@ -27,6 +27,7 @@ nonisolated enum WindowItems {
   ) -> WindowItemsState {
     guard !menuBar else {
       return WindowItemsState(
+        keysMenu: MobileMenuWords.keys,
         keys: keys,
         customize: KeyRowEditorWords.menuItem,
         pointing: pointing,
@@ -35,16 +36,35 @@ nonisolated enum WindowItems {
       )
     }
     return WindowItemsState(
+      keysMenu: MobileMenuWords.keys,
       keys: keys,
       customize: KeyRowEditorWords.menuItem,
       keyboard: keyboard,
       keyboardUp: keyboardUp,
       pointing: pointing,
       mac: mac?.items,
-      ownMenu: true,
       palette: PaletteWords.title,
       back: MobileWords.back
     )
+  }
+
+  /// The items without what the page already holds under the thumb: Actions while the keys row has it to
+  /// press, and the Mac's own items while the row does, whose All Keys lists every one, or while none of them applies.
+  /// A row dimmed as the picture is paused takes no press, so it holds nothing. Where Actions stands beside Take
+  /// Control only the page's layout knows, which leaves it out of the menu then.
+  ///
+  /// - Parameters:
+  ///   - items: The items.
+  ///   - keys: The keys row, while it shows.
+  /// - Returns: The items left.
+  static func beside(_ items: WindowItemsState, keys: KeyRowState?) -> WindowItemsState {
+    var items = items
+    let pressable = keys?.isEnabled == true
+    items.paletteInMenu = !(pressable && keys?.shows(.palette) == true)
+    if pressable || items.mac?.sends == false {
+      items.mac = nil
+    }
+    return items
   }
 
   /// Show Keyboard, or Hide Keyboard while Echo's keyboard is up: a menu brings it up or puts it away only where

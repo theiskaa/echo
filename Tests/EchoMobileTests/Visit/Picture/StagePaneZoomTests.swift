@@ -298,19 +298,20 @@ struct StagePaneZoomTests {
   }
 
   @Test(
-    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, in the whole room"
+    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, all above the row"
   )
   func stands() throws {
     let (pane, _, _) = pane()
-    pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true))
+    let room = PictureRoom(whole: CGSize(width: 386, height: 700), row: 48, deck: true)
+    pane.room(room)
     pane.show(display: builtIn)
     pane.pick(.touch)
     let fit = try #require(pane.stands(at: .fit))
     #expect(fit.frame.minY == 0)
     #expect(fit.frame.height < 700)
     let zoomed = try #require(pane.stands(at: .zoomed(1)))
-    #expect(zoomed.frame.size == CGSize(width: 386, height: 700))
-    #expect(zoomed.shown.height < 700)
+    #expect(zoomed.frame == CGRect(origin: .zero, size: room.fitting))
+    #expect(zoomed.shown == room.fitting)
     let open = PictureRoom(whole: CGSize(width: 386, height: 700), row: 48)
     pane.room(open)
     let centred = try #require(pane.stands(at: .fit))
@@ -335,8 +336,8 @@ struct StagePaneZoomTests {
     pane.take(.zoomed(fit * 3), middle: nil)
     #expect(pane.covered.bottom == 0)
     pane.pick(.touch)
-    #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.whole)
-    #expect(pane.covered.bottom == room.foot)
+    #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.fitting)
+    #expect(pane.covered.bottom == 0)
   }
 
   @Test(

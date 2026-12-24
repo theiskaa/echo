@@ -14,10 +14,8 @@
     let menuBar: Bool
     /// Whether fingers point on it as a trackpad's while it controls a Mac, as its room's size says they do.
     let trackpad: Bool
-    /// What Settings › Touch says Automatically picks on it.
-    let automatically: String
-    /// Whether the keys row's tools card holds Actions before the arrows, as an iPhone's does.
-    let actionsKey: Bool
+    /// What Help › Gestures says of where Trackpad mode's pad reaches on it.
+    let padPicture: String
 
     /// An iPad.
     public static let iPad = SampleDevice(
@@ -26,10 +24,9 @@
       symbol: MacIcon.iPad.symbol,
       menuBar: true,
       trackpad: false,
-      automatically: """
-        Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad
-        """,
-      actionsKey: false
+      padPicture: """
+        Held sideways, the Mac's picture works like the pad too. Upright, a touch on the picture puts the pointer there.
+        """
     )
     /// An iPhone.
     public static let iPhone = SampleDevice(
@@ -38,8 +35,7 @@
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
       trackpad: true,
-      automatically: "Trackpad on this iPhone",
-      actionsKey: true
+      padPicture: "The Mac's picture works like the pad too."
     )
 
     /// The device with fingers pointing as asked, as a sample launched to show one way of pointing has it.
@@ -53,8 +49,7 @@
         symbol: symbol,
         menuBar: menuBar,
         trackpad: trackpad,
-        automatically: automatically,
-        actionsKey: actionsKey
+        padPicture: padPicture
       )
     }
 

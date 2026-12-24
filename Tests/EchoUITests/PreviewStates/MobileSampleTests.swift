@@ -22,6 +22,7 @@ struct MobileSampleTests {
     let failed = try #require(fails.state.stage.note)
     #expect(!failed.isBusy)
     #expect(failed.action?.event == .again)
+    #expect(failed.secondary == nil)
     #expect(!fails.failsSoon)
     fails.answer(.main(.viewer(.again)))
     #expect(fails.state.stage.note?.isBusy == true)
@@ -36,7 +37,7 @@ struct MobileSampleTests {
     #expect(connecting.state.stage.note?.isBusy == true)
   }
 
-  @Test("Type Your Mac's Name in the scan sheet asks for the name's field")
+  @Test("Type Its Name Instead in the scan sheet asks for the name's field")
   func typeName() throws {
     var scan = try sample("scan")
     #expect(scan.state.scan?.typeName != nil)
@@ -74,23 +75,24 @@ struct MobileSampleTests {
 
   @Test("the gear brings back a sample's own Settings, as it stood, not the usual one")
   func ownSettings() throws {
-    var macs = try sample("settings-macs")
-    let own = try #require(macs.state.settings)
+    var keyboard = try sample("settings-keyboard")
+    let own = try #require(keyboard.state.settings)
     #expect(own != PreviewStates.mobileSettings)
-    macs.answer(.closeSettings)
-    macs.answer(.openSettings)
-    #expect(macs.state.settings == own)
+    keyboard.answer(.closeSettings)
+    keyboard.answer(.openSettings)
+    #expect(keyboard.state.settings == own)
   }
 
-  @Test("changing this device's name opens Settings with its editor by the card, and Save or Cancel closes the editor")
+  @Test("changing this device's name opens Settings with the name being changed, and ending the change leaves it open")
   func deviceName() throws {
     var add = try sample("add-found")
     add.answer(.deviceName)
     #expect(add.state.settings?.path == [])
-    #expect(add.state.settings?.deviceEditor?.shows(.thisMac, at: .onRow) == true)
-    #expect(add.state.settings?.deviceEditor?.choices.isEmpty == true)
+    #expect(add.state.settings?.device.isEditing == true)
+    add.answer(.settings(.editor(.name("Desk"))))
+    #expect(add.state.settings?.device.name == "Desk")
     add.answer(.settings(.editor(.cancel)))
-    #expect(add.state.settings?.deviceEditor == nil)
+    #expect(add.state.settings?.device.isEditing == false)
     #expect(add.state.settings != nil)
   }
 
@@ -159,25 +161,16 @@ struct MobileSampleTests {
     #expect(leaf.state.savingCard == nil)
   }
 
-  @Test("the saving mark brings back a sample's own card, as it stood")
-  func ownSavingCard() throws {
-    var warm = try sample("saving-card-warm-off")
-    let own = try #require(warm.state.savingCard)
-    warm.answer(.closeSaving)
-    warm.answer(.openSaving)
-    #expect(warm.state.savingCard == own)
-  }
-
-  @Test("the card's switch turns saving energy on and off on the card, and Settings' on the page in Settings")
+  @Test("the card's switch turns saving energy on and off on the card, and Settings' on its first page")
   func saveEnergy() throws {
-    var card = try sample("saving-card-warm")
+    var card = try sample("saving-card-low-power")
     let onCard = try #require(card.state.savingCard?.saveEnergy)
     card.answer(.saveEnergy(!onCard.isOn))
-    #expect(card.state.savingCard?.saveEnergy.isOn == !onCard.isOn)
-    var settings = try sample("settings-picture")
-    let onPage = try #require(settings.state.settings?.picture.saveEnergy)
-    settings.answer(.saveEnergy(!onPage.isOn))
-    #expect(settings.state.settings?.picture.saveEnergy?.isOn == !onPage.isOn)
+    #expect(card.state.savingCard?.saveEnergy?.isOn == !onCard.isOn)
+    var settings = try sample("settings")
+    let onPage = try #require(settings.state.settings?.saveEnergy)
+    settings.answer(.settings(.picture(.saveEnergy(!onPage.isOn))))
+    #expect(settings.state.settings?.saveEnergy.isOn == !onPage.isOn)
   }
 
   @Test("the paste tip's button takes the tip away and leaves the keys row")
@@ -207,17 +200,6 @@ struct MobileSampleTests {
     #expect(watching.state.keys == nil)
   }
 
-  @Test("Save or Cancel in the editor of a Mac in Settings puts it away, and Settings closes on Escape again")
-  func settingsEditor() throws {
-    for event in [MacEditorEvent.save, .cancel] {
-      var editing = try sample("settings-mac-editing")
-      #expect(editing.state.settings?.macs.editor != nil)
-      editing.answer(.settings(.editor(event)))
-      #expect(editing.state.settings?.macs.editor == nil)
-      #expect(editing.state.settings?.closesOnEscape == true)
-    }
-  }
-
   @Test("Save in the editor on a Mac's page puts it away")
   func pageEditorSaved() throws {
     var editing = try sample("mac-page-editing")
@@ -238,7 +220,7 @@ struct MobileSampleTests {
   func unanswered() throws {
     var keys = try sample("keys")
     let before = keys.state
-    for event in [MobileEvent.addMac, .toggleControl, .main(.toggleSidebar), .keys(.press(.escape))] {
+    for event in [MobileEvent.toggleControl, .main(.toggleSidebar), .keys(.press(.escape))] {
       keys.answer(event)
     }
     #expect(keys.state == before)
@@ -301,7 +283,7 @@ struct MobileSampleTests {
     #expect(keys.state.keys?.caps([.more]).first?.isOn == false)
   }
 
-  @Test("All Keys opens the list of every key, and Done closes it")
+  @Test("All Keys opens the list of every key, and Close closes it")
   func allKeys() throws {
     var keys = try sample("keys-swapped")
     keys.answer(.keys(.press(.allKeys)))
@@ -338,7 +320,7 @@ struct MobileSampleTests {
     #expect(page.state == before)
   }
 
-  @Test("at 100% the picture has the whole room, and at Fit the shape it was asked to take")
+  @Test("at 100% the picture has no shape to fit, and at Fit the shape it was asked to take")
   func scale() throws {
     let shape = CGSize(width: 3440, height: 1440)
     let watching = try sample("watching", shape: shape)

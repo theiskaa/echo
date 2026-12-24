@@ -2,7 +2,8 @@ import EchoModel
 
 /// A palette row run, waiting for the palette to be gone: its action, and its name as it was run, which says what it
 /// was to do, as Give Back Control or Show LG. It runs once the palette is gone only if a row of that action and name
-/// still runs then, so a toggle switched meanwhile is never switched back, nor a display taken for another. Pure.
+/// still runs then, so a toggle switched meanwhile is never switched back, nor a display taken for another. Leaving a
+/// visit runs whatever it is called by then, as Cancel turns into Disconnect once the other Mac lets this one in. Pure.
 package struct PaletteRun: Equatable {
   /// The row's action.
   package let action: PaletteAction
@@ -29,11 +30,11 @@ package struct PaletteRun: Equatable {
     self.init(row)
   }
 
-  /// Whether it still runs among the rows as they are now: one of its action and name runs.
+  /// Whether it still runs among the rows as they are now: one of its action and name runs, or the one that leaves.
   ///
   /// - Parameter rows: The palette's rows now.
   /// - Returns: Whether it does.
   package func runs(among rows: [PaletteRow]) -> Bool {
-    rows.contains { $0.action == action && $0.title == title && $0.runs }
+    rows.contains { $0.action == action && ($0.title == title || action == .disconnect) && $0.runs }
   }
 }

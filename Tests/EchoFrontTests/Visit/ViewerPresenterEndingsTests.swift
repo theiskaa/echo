@@ -181,13 +181,30 @@ struct ViewerPresenterEndingsTests {
     #expect(state.message?.secondary?.event == .close)
   }
 
-  @Test("a lost pairing names this Mac to forget there, with the path as a help line")
+  @Test("a lost pairing asks for this Mac to be removed there, with the path to it as a help line")
   func lostPairing() {
     let message = ChromeFacts.chrome(.ended(.lostPairing)).message
-    #expect(message?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .mac))
+    #expect(
+      message?.body == "This Mac lost its pairing, and work still has the old one. Remove it there, then try again."
+    )
     #expect(message?.help == ViewerWords.onMac("work"))
-    #expect(message?.helpPath == ViewerWords.forgetPath("home iMac"))
+    let item = "Don't Let It Open This Mac".unbroken
+    #expect(message?.helpPath == "Echo Settings › Macs › \("home iMac".unbroken) › \(item)")
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
+  }
+
+  @Test("a lost pairing on an iPhone says what to do on the Mac in steps, in the order they are done, then pairs again")
+  func lostPairingSteps() {
+    let message = ChromeFacts.chrome(.ended(.lostPairing), here: .iPhone).message
+    #expect(message?.title == "Pair with work again")
+    #expect(
+      message?.steps.map { String($0.characters) } == [
+        "On work, open Echo Settings, then Macs.",
+        "Click ··· beside home iMac, then Don't Let It Open This Mac.", "Come back here and pair.",
+      ]
+    )
+    #expect(message?.action == ViewerAction(title: "Pair Again", event: .again, isDefault: true))
+    #expect(message?.help == nil)
   }
 
   @Test("a Mac with another key cautions in orange, and Close, not Pair Again…, is the default")
@@ -207,10 +224,10 @@ struct ViewerPresenterEndingsTests {
   func otherVersion() {
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)))
     #expect(newer.status == ViewerWords.needsUpdateState)
-    #expect(newer.message?.title == ViewerWords.newerThere("work"))
+    #expect(newer.message?.title == ViewerWords.newerThere("work", here: .mac))
     #expect(newer.message?.device == ChromeFacts.here)
     #expect(
-      newer.message?.action == ViewerAction(title: ViewerWords.downloadUpdate, event: .download, isDefault: true)
+      newer.message?.action == ViewerAction(title: ViewerWords.getUpdate(.mac), event: .download, isDefault: true)
     )
     let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)))
     #expect(older.status == ViewerWords.otherVersionState)
@@ -219,21 +236,21 @@ struct ViewerPresenterEndingsTests {
     #expect(older.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 
-  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers Close alone")
+  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers TestFlight")
   func onAnIPad() {
-    let code = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
-    #expect(code?.codeLabel == ViewerWords.thisDeviceShows(.iPad))
+    let comparing = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: .iPad)
+    #expect(comparing.status == ViewerWords.comparingState)
+    let code = comparing.message
+    #expect(code?.title == ViewerWords.checkCode("work"))
     #expect(code?.body == ViewerWords.checkCodeBody("work", here: .iPad))
     #expect(
       ChromeFacts.chrome(.ended(.notApproved), here: .iPad).message?.title
         == ViewerWords.notAllowed("work", here: .iPad)
     )
-    let lost = ChromeFacts.chrome(.ended(.lostPairing), here: .iPad).message
-    #expect(lost?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .iPad))
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
-    #expect(newer?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
-    #expect(newer?.secondary == nil)
+    #expect(newer?.action == ViewerAction(title: "Open TestFlight", event: .download, isDefault: true))
+    #expect(newer?.device == ChromeFacts.here)
     let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
     #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
     #expect(ChromeFacts.chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))
@@ -247,10 +264,8 @@ struct ViewerPresenterEndingsTests {
     #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .iPad))
     #expect(undecoded?.help == ViewerWords.cantDecodeHelp(.iPad))
     let differs = { (words: (Here) -> String) in words(.mac) != words(.iPad) }
-    #expect(differs(ViewerWords.thisDeviceShows))
     #expect(differs { ViewerWords.checkCodeBody("work", here: $0) })
     #expect(differs { ViewerWords.notAllowed("work", here: $0) })
-    #expect(differs { ViewerWords.lostPairingBody("work", "home iMac", here: $0) })
     #expect(differs { ViewerWords.newerThereBody("work", here: $0) })
     #expect(differs { ViewerWords.olderThereBody("work", here: $0) })
     #expect(differs(ViewerWords.cantDrawTitle))

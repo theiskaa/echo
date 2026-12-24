@@ -10,11 +10,6 @@ package enum PaletteShortcut {
   package static let menuControlling = MenuChord("k", [.control, .command])
   /// ⌃⌘K by where its key is, as the iPad's stage and the Mac's picture see it.
   package static let controlling = ControlShortcut(keyCode: KeyCode.k, character: "k", modifiers: [.control, .command])
-  /// ⌘K and ⌃⌘K by where their key is, which the control shortcut can't be, whatever a layout types there: the
-  /// control shortcut is caught by that place before either.
-  package static let chords: Set<KeyChord> = [
-    KeyChord(keyCode: KeyCode.k, modifiers: .command), KeyChord(keyCode: KeyCode.k, modifiers: [.control, .command]),
-  ]
 
   /// The palette item's key now.
   ///

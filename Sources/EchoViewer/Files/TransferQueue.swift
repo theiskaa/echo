@@ -58,6 +58,10 @@ struct TransferQueue {
   private(set) var keeps: Bool?
   // The visit is over: nothing waits from now.
   private var visitOver = false
+  // The last drop that failed and may go again, held with its files until it is taken, let go or another goes.
+  private(set) var failed: FileDrop?
+  // Whether such a drop is held at all.
+  private let holdsFailed: Bool
   // The offer of a drop cancelled while it waited for the connection, whose other half is told on the next session.
   private var cancelledOffer: FileOffer?
   // The ``TransferReport/order`` of the last card made, each in the step that made it.
@@ -75,10 +79,13 @@ struct TransferQueue {
 
   /// Creates the queue, empty.
   ///
-  /// - Parameter awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``knowsPlaces()``; it
+  /// - Parameters:
+  ///   - awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``knowsPlaces()``; it
   ///   goes in its turn unless said.
-  init(awaitsDisplay: Bool = false) {
+  ///   - holdsFailed: Whether a drop that failed and may go again is held for that; not unless said.
+  init(awaitsDisplay: Bool = false, holdsFailed: Bool = false) {
     self.awaitsDisplay = awaitsDisplay
+    self.holdsFailed = holdsFailed
     placesKnown = !awaitsDisplay
   }
 
@@ -125,6 +132,28 @@ struct TransferQueue {
     }
     isCancelled = true
     return .underWay(cancel)
+  }
+
+  /// A drop ended: it is held where it may go again, until the person answers its card.
+  ///
+  /// - Parameters:
+  ///   - drop: The drop.
+  ///   - end: How it ended.
+  /// - Returns: Whether it is held; its files are let go at once otherwise.
+  mutating func holds(_ drop: FileDrop, after end: FileEnd) -> Bool {
+    guard holdsFailed, !visitOver, drop.purpose == .dropped, end.sendsAgain else {
+      return false
+    }
+    failed = drop
+    return true
+  }
+
+  /// The drop held to go again leaves the queue: to go again, or to be let go with its files.
+  ///
+  /// - Returns: The drop; nil when none is held.
+  mutating func takeFailed() -> FileDrop? {
+    defer { failed = nil }
+    return failed
   }
 
   /// The visit is over: nothing waits from now.

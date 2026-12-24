@@ -1,28 +1,36 @@
 import SwiftUI
 
-/// "✓ On": a permission or a way of finding Macs that works; or "On" alone, as System Settings says it.
+/// "✓ On": something that works; "On" alone, as System Settings says it; or the tick alone.
 struct OnStatus: View {
-  let text: String
-  /// Whether the green tick stands before the word.
-  var ticked = true
+  var text: String?
+  /// The tick's colour; nil for none.
+  var tick: Color? = Colors.live
 
   var body: some View {
     HStack(spacing: Spacing.xs) {
-      if ticked {
+      if let tick {
         Image(systemName: "checkmark")
           .font(.system(size: ControlLayout.onIcon, weight: .semibold))
-          .foregroundStyle(Colors.live)
+          .foregroundStyle(tick)
+          .accessibilityHidden(true)
       }
-      Text(text)
-        .font(Typography.callout)
-        .foregroundStyle(.secondary)
+      if let text {
+        Text(text)
+          .font(Typography.callout)
+          .foregroundStyle(.secondary)
+      }
     }
   }
 }
 
 #if DEBUG
-  #Preview("On") {
-    OnStatus(text: "On")
-      .padding()
+  #Preview("On, with a tick of each colour, and alone") {
+    HStack(spacing: Spacing.xl) {
+      OnStatus(text: "On")
+      OnStatus(text: "On", tick: Colors.label)
+      OnStatus(text: "On", tick: nil)
+      OnStatus(tick: Colors.label)
+    }
+    .padding()
   }
 #endif

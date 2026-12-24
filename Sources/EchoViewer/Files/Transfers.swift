@@ -38,11 +38,14 @@ public actor Transfers {
   ///     and what each transfer is timed by.
   ///   - awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``displayKnown()``; it goes in
   ///     its turn unless said.
+  ///   - holdsFailed: Whether a drop that failed and may go again is held with its files until it is taken
+  ///     (``takeFailed()``) or let go; not unless said.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   public init(
     source: FileSource = .disk,
     clock: any Clock<Duration> = ContinuousClock(),
     awaitsDisplay: Bool = false,
+    holdsFailed: Bool = false,
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
     self.init(
@@ -51,6 +54,7 @@ public actor Transfers {
       quiet: { try await clock.sleep(for: $0) },
       elapsed: clock.elapsed(),
       awaitsDisplay: awaitsDisplay,
+      holdsFailed: holdsFailed,
       report: report
     )
   }
@@ -63,6 +67,7 @@ public actor Transfers {
   ///   - quiet: Waits out how long the other Mac may say nothing.
   ///   - elapsed: Time on the clock `pause` sleeps on, which each transfer is timed by.
   ///   - awaitsDisplay: Whether a drop let go at a place waits, on each session, until ``displayKnown()``.
+  ///   - holdsFailed: Whether a drop that failed and may go again is held until it is taken or let go.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   init(
     source: FileSource,
@@ -70,9 +75,10 @@ public actor Transfers {
     quiet: @escaping @Sendable (Duration) async throws -> Void,
     elapsed: @escaping @Sendable () -> Duration,
     awaitsDisplay: Bool = false,
+    holdsFailed: Bool = false,
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
-    queue = Mutex(TransferQueue(awaitsDisplay: awaitsDisplay))
+    queue = Mutex(TransferQueue(awaitsDisplay: awaitsDisplay, holdsFailed: holdsFailed))
     self.source = source
     self.pause = pause
     self.quiet = quiet
@@ -153,11 +159,33 @@ public actor Transfers {
     }
   }
 
-  /// The visit is over: whatever waits, for its turn or for the connection, fails, as the link went.
+  /// The drop that failed and is held to go again; nil when none is.
+  public nonisolated var failed: FileDrop? {
+    queue.withLock { $0.failed }
+  }
+
+  /// The drop that failed and is held to go again, taken from those held, to be added anew.
+  ///
+  /// - Returns: The drop; nil when none is held.
+  public nonisolated func takeFailed() -> FileDrop? {
+    queue.withLock { $0.takeFailed() }
+  }
+
+  /// The drop held to go again never does: its files are let go.
+  public nonisolated func letGoFailed() {
+    if let drop = takeFailed() {
+      drop.finished()
+    }
+  }
+
+  /// The visit is over: whatever waits, for its turn or for the connection, fails, as the link went, and what was held
+  /// to go again is let go.
   public nonisolated func close() {
     for job in queue.withLock({ $0.closed() }) {
       end(job, .dropped)
     }
+    // Last, as nothing is held once the queue is closed.
+    letGoFailed()
   }
 
   /// A clock probe came back, which sets the pace.
@@ -221,6 +249,8 @@ public actor Transfers {
         _ = await waking.next(isolation: #isolation)
         continue
       }
+      // Its card takes the place of the one that failed.
+      letGoFailed()
       await run(job, on: link)
     }
     let pastes = queue.withLock { $0.stopServing() }
@@ -278,8 +308,11 @@ public actor Transfers {
     job.shown = shown
     switch next {
     case .end(let end):
+      shown.sendsAgain = queue.withLock { [drop = job.drop] in $0.holds(drop, after: end) }
       update(&shown, .ended(end))
-      job.drop.finished()
+      if !shown.sendsAgain {
+        job.drop.finished()
+      }
     case .keep(let resumes):
       job.cut = resumes ? job.cut : nil
       job.restarts = 0

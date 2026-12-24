@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// Where the files card stands on the picture on iOS, and the room it has there, clear of what else stands on the
-/// picture: in the bottom corner the pad's corner leaves free (``CornerCardLayout/side(padOnPicture:leftHanded:)``),
-/// no wider than the picture less its insets and, where the picture is the pad, its corner, or where that leaves it
-/// too narrow, over the pad's corner, across the picture; and no taller than the picture less what covers its foot
-/// and its top, and the speaker over it, or the stats where they stand over that corner. Where the stats leave too
-/// little room under them, it stands at the picture's top left instead, above the stats and clear of the speaker. In a
-/// narrow room its buttons go under its words, and a card too tall for its room shows its words shorter
-/// (``CornerCardCorner``). Pure.
+/// picture: in the bottom corner the pad's corner leaves free (``CornerCardLayout/side(padOnPicture:leftHanded:)``), no
+/// wider than the picture less its insets and, where the picture is the pad, its corner, or where that leaves it too
+/// narrow, over the pad's corner, across the picture; and no taller than the picture less what covers its foot and its
+/// top, or the stats where they stand over that corner. Where the stats leave too little room under them, it stands at
+/// the picture's top left instead, above the stats. In a narrow room its buttons go under its words, and a card too
+/// tall for its room shows its words shorter (``CornerCardCorner``). Pure.
 struct CornerCardPlacement: Equatable {
   /// The side it stands at.
   var side: HorizontalEdge
@@ -18,10 +17,9 @@ struct CornerCardPlacement: Equatable {
   /// The room it has: as wide as it may spread, as tall as it may stand, from the corner's insets.
   var room: CGSize
 
-  /// How the card fits its room with its text at `size`: its buttons beside its words, or under them where the room is
-  /// too narrow for both or the text is at an accessibility size, so the words have the card's whole width.
+  /// How the card fits its room with its text at `size`.
   func fit(at size: DynamicTypeSize) -> CornerCardFit {
-    room.width < CornerCardLayout.besideWidth || size.isAccessibilitySize ? .stacked : .whole
+    CornerCardLayout.fit(width: room.width, at: size)
   }
 
   /// Where the card stands on a picture.
@@ -58,7 +56,7 @@ struct CornerCardPlacement: Equatable {
     }
     let foot = picture.height - foot - inset - raise
     guard let under else {
-      let height = max(.zero, foot - head - ViewerLayout.soundFoot)
+      let height = max(.zero, foot - head - inset)
       return CornerCardPlacement(side: side, atTop: false, raise: raise, room: CGSize(width: width, height: height))
     }
     let below = foot - under.maxY - CornerCardLayout.noteGap
@@ -66,7 +64,7 @@ struct CornerCardPlacement: Equatable {
       return CornerCardPlacement(side: side, atTop: false, raise: raise, room: CGSize(width: width, height: below))
     }
     let top = CGSize(
-      width: max(.zero, min(CornerCardLayout.width, room - ViewerLayout.soundReach)),
+      width: max(.zero, min(CornerCardLayout.width, room)),
       height: max(.zero, under.minY - head - inset - CornerCardLayout.noteGap)
     )
     return CornerCardPlacement(side: .leading, atTop: true, room: top)

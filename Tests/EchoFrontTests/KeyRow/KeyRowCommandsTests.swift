@@ -16,13 +16,13 @@ struct KeyRowCommandsTests {
   }
 
   @Test(
-    "every command stands in the catalog once, the standard ones first, then Minimize, Hide, ⌘B, the screenshots and Quit App"
+    "every command stands in the catalog once: those that edit, the windows' and the app's, the screenshots, ⌘B, and Quit App last"
   )
   func catalog() {
     #expect(
       KeyRowCommands.catalog == [
         .undo, .redo, .cut, .copy, .paste, .selectAll, .find, .save, .newTab, .closeWindow, .switchApp, .minimize,
-        .hideApp, .commandB, .screenshot, .screenshotToolbar, .quitApp,
+        .hideApp, .screenshot, .screenshotToolbar, .commandB, .quitApp,
       ]
     )
     #expect(Set(KeyRowCommands.catalog) == Set(MacCommand.allCases))

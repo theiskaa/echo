@@ -1,33 +1,40 @@
-/// Settings on iOS: a first page with this device's card and a row for each section, where it stands at its end, in
-/// groups; each section's page; and the pages open over the first.
+/// Settings on iOS, which are about Echo on this device, as each Mac has its page on the home: a first page with this
+/// device's name, a row for each section, Files' menu, Save Energy's switch, and the app's name, version and a line on
+/// it at the foot; each section's page; and the pages open over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
   public var title: String
   /// "Close", which VoiceOver reads for the button that closes Settings.
   public var close: String
   /// Whether Esc on a keyboard closes Settings: not while the control shortcut is recorded or a Mac's name and icon
-  /// are changed, where Esc stops the recording or cancels the change, and Settings stays.
+  /// are changed, or this device's name is, where Esc stops the recording or cancels the change, and Settings stays;
+  /// nor over a shortcut the person changed, which would go with it.
   public var closesOnEscape: Bool
   /// The pages open over the first, in the order they opened; the last shows.
   public var path: [MobileSettingsPage]
-  /// The first page's rows, in their groups.
-  public var sections: [[SettingsSectionRow]]
-  /// This device, on its card at the top of the first page, with Edit….
-  public var device: DeviceSummary
-  /// The editor of this device's name, opened from its card, while it is open.
-  public var deviceEditor: MacEditorState?
-  /// Macs: the paired Macs, each with a page of its own, and the way to add one.
-  public var macs: MobileMacsSettingsState
-  /// Picture: Save Energy.
-  public var picture: PicturePageState
+  /// The first page's rows that open a section's page, in one group.
+  public var sections: [SettingsSectionRow]
+  /// This device's name, at the top of the first page, changed where it stands.
+  public var device: DeviceNameState
+  /// Files' menu, after the sections' rows: where files sent or pasted go on every Mac, placed where the person works
+  /// or saved in the Mac's Downloads, in Echo.
+  public var files: MenuRowState
+  /// Under the group: what Files is for, and what it leaves alone.
+  public var filesFootnote: String
+  /// Save Energy's switch, on the first page.
+  public var saveEnergy: SwitchRowState
+  /// Under it, what it does: "Fewer frames a second in Low Power Mode and Low Data Mode."
+  public var saveEnergyNote: String
   /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
   /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
   public var touch: MobileTouchSettingsState
   /// The gestures on the Mac's picture, from Touch.
   public var gestures: GestureListState
-  /// About: the app's name and version.
-  public var about: AboutPageState
+  /// At the first page's foot, the app's name and version: "Echo 0.1.0 (1)".
+  public var aboutTitle: String
+  /// Under them: "Your Mac's screen comes straight to you. No account, no servers."
+  public var aboutNote: String
 
   /// Creates Settings.
   public init(
@@ -35,15 +42,17 @@ public struct MobileSettingsState: Equatable, Sendable {
     close: String,
     closesOnEscape: Bool,
     path: [MobileSettingsPage],
-    sections: [[SettingsSectionRow]],
-    device: DeviceSummary,
-    deviceEditor: MacEditorState?,
-    macs: MobileMacsSettingsState,
-    picture: PicturePageState,
+    sections: [SettingsSectionRow],
+    device: DeviceNameState,
+    files: MenuRowState,
+    filesFootnote: String,
+    saveEnergy: SwitchRowState,
+    saveEnergyNote: String,
     keyboard: MobileKeyboardSettingsState,
     touch: MobileTouchSettingsState,
     gestures: GestureListState,
-    about: AboutPageState
+    aboutTitle: String,
+    aboutNote: String
   ) {
     self.title = title
     self.close = close
@@ -51,21 +60,22 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.path = path
     self.sections = sections
     self.device = device
-    self.deviceEditor = deviceEditor
-    self.macs = macs
-    self.picture = picture
+    self.files = files
+    self.filesFootnote = filesFootnote
+    self.saveEnergy = saveEnergy
+    self.saveEnergyNote = saveEnergyNote
     self.keyboard = keyboard
     self.touch = touch
     self.gestures = gestures
-    self.about = about
+    self.aboutTitle = aboutTitle
+    self.aboutNote = aboutNote
   }
 
   /// A section's name, as its row on the first page says it, which its page's bar shows.
   ///
   /// - Returns: Its name; empty for a section the first page doesn't list.
   public func title(of section: SettingsSection) -> String {
-    let rows = sections.joined()
-    return rows.first { $0.section == section }?
+    sections.first { $0.section == section }?
       .title ?? ""
   }
 }

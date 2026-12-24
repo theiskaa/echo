@@ -30,6 +30,18 @@ struct GuideProgressTests {
     #expect(progress == GuideProgress(permission: .accessibility, dropped: true))
   }
 
+  @Test("the person saying Echo is listed takes its entry as an old one, also after a drop, but not once it is on")
+  func saidListed() {
+    for permission in both {
+      var progress = GuideProgress(permission: permission, dropped: true)
+      progress.saidListed()
+      #expect(progress == GuideProgress(permission: permission, stale: true))
+    }
+    var done = GuideProgress(permission: .accessibility, done: true)
+    done.saidListed()
+    #expect(done == GuideProgress(permission: .accessibility, done: true))
+  }
+
   @Test("a change notice that leaves Accessibility off means an old entry")
   func noticed() {
     var off = GuideProgress(permission: .accessibility, dropped: true)
@@ -57,10 +69,19 @@ struct GuideProgressTests {
     "reopening after a landed drop with Screen Recording still off means an old entry; reopening without a drop starts over"
   )
   func resumedOff() {
-    let dropped = GuideMark(permission: .screenRecording, origin: .setup, dropped: true, at: .now)
+    let dropped = GuideMark(permission: .screenRecording, origin: .introduction, dropped: true, at: .now)
     #expect(GuideProgress.resumed(dropped, on: false) == GuideProgress(permission: .screenRecording, stale: true))
-    let plain = GuideMark(permission: .screenRecording, origin: .setup, dropped: false, at: .now)
+    let plain = GuideMark(permission: .screenRecording, origin: .introduction, dropped: false, at: .now)
     #expect(GuideProgress.resumed(plain, on: false) == GuideProgress(permission: .screenRecording))
+  }
+
+  @Test("an old entry the person was removing is one still after a relaunch, unless the permission is on by then")
+  func resumedStale() {
+    for permission in both {
+      let mark = GuideMark(permission: permission, origin: .introduction, dropped: false, stale: true, at: .now)
+      #expect(GuideProgress.resumed(mark, on: false) == GuideProgress(permission: permission, stale: true))
+      #expect(GuideProgress.resumed(mark, on: true) == GuideProgress(permission: permission, done: true))
+    }
   }
 
   @Test("Accessibility picked up after a relaunch goes on where it was, as reopening changes nothing for it")

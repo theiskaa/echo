@@ -32,12 +32,6 @@ extension Typography {
     mac: Font.system(size: 11, weight: .semibold),
     mobile: Font.footnote.weight(.semibold)
   )
-  /// A count in a badge at a row's end.
-  static let badge = Platform.pick(
-    mac: Font.system(size: 11, weight: .medium),
-    mobile: Font.subheadline.weight(.medium)
-  )
-  .monospacedDigit()
   /// A choice's name under its tile, as Pointing's.
   static let choiceTitle = Platform.pick(mac: Font.system(size: 12), mobile: Font.footnote)
 }

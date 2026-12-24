@@ -50,7 +50,7 @@
       fitShape = sample.picture?.shape
       keys = sample.keys
       settings = sample.settings ?? device.samples { PreviewStates.mobileSettings }
-      savingCard = sample.savingCard ?? device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
+      savingCard = device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
       rowEditor = device.samples { PreviewStates.mobileRowEditing.home.editor }
       connectingFails = name == PreviewStates.connectFails
       palette = sample.palette
@@ -70,7 +70,9 @@
       guard failsSoon, let name = state.bar?.name else {
         return
       }
-      state.stage = .message(PreviewStates.cantReach(name, device: MacIcon.laptop.symbol))
+      let (page, close) = PreviewStates.cantReach(name, device: MacIcon.laptop.symbol).asPage
+      state.stage = .message(page)
+      state.bar?.close = close
       state.bar?.status = "Can't reach"
       state.bar?.dot = .resting
       state.bar?.leave = nil
@@ -87,8 +89,8 @@
     }
 
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
-    /// update and with its animation: at 100% the picture has the whole room. Its trackpad shows the live stage's
-    /// lesson where it has one.
+    /// update and with its animation: at 100% the picture has all the room above the keys row. Its trackpad shows the
+    /// live stage's lesson where it has one.
     ///
     /// - Parameters:
     ///   - scale: The live stage's scale, which the bar's Fit and 100% show as the product's does.
@@ -99,6 +101,7 @@
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words;
     ///     nil for the sample's own.
     ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
+    ///   - editor: Customize Keys as the keys stand now; nil for the sample's own.
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
@@ -107,9 +110,13 @@
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)? = nil,
-      lift: CGFloat? = nil
+      lift: CGFloat? = nil,
+      editor: KeyRowEditorState? = nil
     ) -> MobileMainState {
       var scaled = state
+      if let editor {
+        scaled.settings?.keyboard.editor = editor
+      }
       if let lift {
         scaled.picture?.lift = lift
       }
@@ -124,12 +131,6 @@
         scaled.picture?.lesson = pad.room ? pad.lesson : nil
         scaled.picture?.padPlaces = pad.places
         scaled.picture?.padNote = pad.note
-        // Over a live stage's pad the keys row stands while watching too, dimmed, as a visit's does.
-        if pad.room, scaled.picture?.watching != nil, scaled.keys == nil {
-          var row = PreviewStates.keyRow
-          row.isEnabled = false
-          scaled.keys = row
-        }
       }
       scaled.picture?.shape = scale == .fit ? fitShape : nil
       return scaled
@@ -142,6 +143,8 @@
       switch event {
       case .main(let event):
         answer(event)
+      case .takeOnPad:
+        answer(.viewer(.control))
       case .showVisit:
         state.front = .page
         state.columns = .page
@@ -155,30 +158,36 @@
         let editing = device.samples { PreviewStates.mobileSettingsDeviceEditing }
         state.settings = state.settings ?? settings
         state.settings?.device = editing.device
-        state.settings?.deviceEditor = editing.deviceEditor
         state.settings?.closesOnEscape = false
       case .closeSettings:
         state.settings = nil
       case .settingsPath(let path):
         state.settings?.path = path
+      case .settings(.editor(.name(let name))) where state.settings?.device.isEditing == true:
+        state.settings?.device.name = name
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
         state.home.editor = nil
-        state.settings?.macs.editor = nil
-        state.settings?.deviceEditor = nil
+        state.settings?.device.isEditing = false
         state.settings?.closesOnEscape = true
       case .keys(let event):
         answer(event)
       case .toggleKeys:
         state.keys = state.keys == nil ? keys : nil
-        state.windowItems?.keys = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+        let title = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+        let sends = state.picture?.chrome.mode == .controlling
+        state.windowItems = device.samples { PreviewStates.windowItems(keys: title, sends: sends) }
       case .closeGestures:
         state.gestures = nil
       case .scan(.open):
         state.scan = device.samples { PreviewStates.scanSheet }
       case .scan(.cancel):
         state.scan = nil
+      case .scan(.otherWays):
+        state.scan = device.samples { PreviewStates.scanSheetOtherWays }
       case .scan(.typeName):
+        state.scan = state.scan ?? device.samples { PreviewStates.scanSheetOtherWays }
         state.scan?.nameAsks += 1
+        state.scan?.title = PreviewStates.scanSheetDenied.title
       case .skipLesson:
         state.picture?.lesson = nil
       case .showLesson:
@@ -189,8 +198,8 @@
       case .closeSaving:
         state.savingCard = nil
       case .saveEnergy(let on), .settings(.picture(.saveEnergy(let on))):
-        state.savingCard?.saveEnergy.isOn = on
-        state.settings?.picture.saveEnergy?.isOn = on
+        state.savingCard?.saveEnergy?.isOn = on
+        state.settings?.saveEnergy.isOn = on
       case .openPalette:
         openPalette()
       case .palette(let event):
@@ -217,7 +226,7 @@
       case .editor(.save), .editor(.cancel):
         pageEditor(nil)
       case .viewer(.control):
-        // Control taken by touch shows the keys row, as a visit's does with Show Keys at Automatically.
+        // Control taken by touch shows the keys row, as a visit's does with Show Keys at When I touch.
         switchMode { PreviewStates.mobileKeys(PreviewStates.keyRow) }
       case .viewer(.watch):
         switchMode { PreviewStates.mobileWatching }
@@ -226,7 +235,7 @@
       }
     }
 
-    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Done closes it, the paste tip's
+    // More swaps the shortcut keys in or out, All Keys opens the list of every key and Close closes it, the paste tip's
     // button takes the tip away, and Actions opens the palette.
     private mutating func answer(_ event: KeyRowEvent) {
       switch event {
@@ -244,7 +253,7 @@
         state.keys?.allKeys = PreviewStates.allKeys
       case .closeAllKeys:
         state.keys?.allKeys = nil
-      case .openSystemSettings, .takeControl:
+      case .closeTip, .openSystemSettings, .pasteMacCopy:
         state.keys?.tip = nil
       case .lift(.palette), .activate(.palette):
         openPalette()

@@ -9,15 +9,12 @@ public struct TypingStripModes: Equatable, Sendable {
   public var line: String
   /// Whether Line is on.
   public var lineOn: Bool
-  /// Whether the choice can change now: nothing waits in the line.
-  public var canSwitch: Bool
 
   /// Creates the choice.
-  public init(label: String, live: String, line: String, lineOn: Bool, canSwitch: Bool) {
+  public init(label: String, live: String, line: String, lineOn: Bool) {
     self.label = label
     self.live = live
     self.line = line
     self.lineOn = lineOn
-    self.canSwitch = canSwitch
   }
 }

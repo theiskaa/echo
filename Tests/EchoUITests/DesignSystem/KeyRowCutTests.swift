@@ -11,9 +11,8 @@ struct KeyRowCutTests {
     let cut = KeyRowCut(count: 8, key: key, offset: 0, view: key * 3.5)
     #expect(cut.leading == .zero)
     #expect(cut.trailing == key / 2)
-    #expect(cut.isWhole(2))
-    #expect(!cut.isWhole(3))
-    #expect(cut.isAfter(3))
+    #expect(cut.side(of: 2, leading: 0, trailing: 0) == .inView)
+    #expect(cut.side(of: 3, leading: 0, trailing: 0) == .after)
   }
 
   @Test("scrolled to its end a middle cuts only the key before the part in view")
@@ -22,9 +21,8 @@ struct KeyRowCutTests {
     let cut = KeyRowCut(count: 8, key: key, offset: key * 8 - view, view: view)
     #expect(cut.leading == key / 2)
     #expect(cut.trailing == .zero)
-    #expect(!cut.isWhole(4))
-    #expect(!cut.isAfter(4))
-    #expect(cut.isWhole(7))
+    #expect(cut.side(of: 4, leading: 0, trailing: 0) == .before)
+    #expect(cut.side(of: 7, leading: 0, trailing: 0) == .inView)
   }
 
   @Test("an offset past either end counts as that end")
@@ -38,6 +36,6 @@ struct KeyRowCutTests {
   func slack() {
     let cut = KeyRowCut(count: 8, key: key, offset: key - 0.3, view: key * 3)
     #expect(cut.leading == .zero)
-    #expect(cut.isWhole(1))
+    #expect(cut.side(of: 1, leading: 0, trailing: 0) == .inView)
   }
 }

@@ -29,6 +29,13 @@ struct MobileBarLayoutTests {
     }
   }
 
+  @Test("Watch and Control show their words on every iPad upright or wider, and their symbols in a narrower window")
+  func words() {
+    let widths: [CGFloat] = [500, 743, 744, 820, 1180]
+    let icons = widths.map { MobileBarLayout(width: $0, oneColumn: false, controls: true).iconsOnly }
+    #expect(icons == [true, true, false, false, false])
+  }
+
   @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")
   func wide() {
     for width: CGFloat in [ViewerLayout.middleBar, 1180, 1366] {

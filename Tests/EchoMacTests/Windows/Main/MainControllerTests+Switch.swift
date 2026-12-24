@@ -1,3 +1,4 @@
+import AppKit
 import EchoFront
 import EchoFrontTestSupport
 import EchoLink
@@ -67,6 +68,59 @@ extension MainControllerTests {
     main.echo.viewer?.visit.disconnect()
   }
 
+  @Test("a double-click opens the Mac of its row, and on another one over a picture asks once and leaves nothing")
+  func doubleClick() async throws {
+    let (main, _) = try await asking()
+    main.send(.press(row: "Studio.local"))
+    #expect(answers(main) == Self.asked)
+    main.echo.viewer?.visit.shown = nil
+    main.send(.main(.select(.mac("Studio.local"))))
+    main.send(.press(row: "Office.local"))
+    #expect(main.echo.viewer?.visit.visiting == nil)
+    main.send(.press(row: "Studio.local"))
+    #expect(main.echo.viewer?.visit.visiting == "Studio.local")
+    main.echo.viewer?.visit.disconnect()
+  }
+
+  @Test("the second click on a Mac in the sidebar over the card opens it, as the first put its row away")
+  func doubleClickOverCard() async throws {
+    let (main, _) = try await asking()
+    let window = MainWindow.bare(main)
+    main.echo.viewer?.visit.shown = nil
+    main.send(.select(.mac("Studio.local")))
+    #expect(!main.clicked(count: 2))
+    main.resized(to: CGSize(width: 600, height: 600))
+    let choose = {
+      main.toggleSidebar()
+      main.send(.select(.mac("Studio.local")))
+    }
+    choose()
+    #expect(!main.overlayShown)
+    // A click elsewhere comes between, so the next double-click is what it lands on's.
+    #expect(!main.clicked(count: 1) && !main.clicked(count: 2))
+    #expect(main.echo.viewer?.visit.visiting == nil)
+    choose()
+    window.sendEvent(try secondClick(in: window))
+    #expect(main.echo.viewer?.visit.visiting == "Studio.local")
+    main.echo.viewer?.visit.disconnect()
+  }
+
+  @Test(
+    "a Mac first let in here keeps the card until its picture comes, whether its visit knew its key or its address",
+    arguments: ["Studio.local", ListedMac.choiceID(key: .sample("Studio"))]
+  )
+  func pairedInItsVisit(known: String) async throws {
+    let (main, _) = try await asking(onStage: false)
+    main.echo.viewer?.visit.shown = .office(letIn: false, address: "Studio.local", choiceID: known)
+    // The question goes as the window sees the visit.
+    await eventually { main.session.switching == nil }
+    main.session.chosen = .mac(choiceID: "Studio.local")
+    let key = ListedMac.choiceID(key: Self.studio.key)
+    main.echo.viewer?.visit.shown = .office(onStage: false, address: "Studio.local", choiceID: key)
+    await eventually { main.session.chosen == .mac(choiceID: key) }
+    #expect(main.state.sidebar.selected == .mac("Studio.local"))
+  }
+
   @Test("a visit replaced hides the question at once, and the picture is uncovered once the window sees the new one")
   func visitReplaced() async throws {
     let (main, _) = try await asking()
@@ -104,15 +158,31 @@ extension MainControllerTests {
     return (main, store)
   }
 
+  // The press of the second click in one place, as a window hears it.
+  private func secondClick(in window: NSWindow) throws -> NSEvent {
+    let press = NSEvent.mouseEvent(
+      with: .leftMouseDown,
+      location: .zero,
+      modifierFlags: [],
+      timestamp: .zero,
+      windowNumber: window.windowNumber,
+      context: nil,
+      eventNumber: 0,
+      clickCount: 2,
+      pressure: 1
+    )
+    return try #require(press)
+  }
+
   private func answers(_ main: MainController) -> Answers {
     Answers(
       prompt: main.state.prompt?.title,
       covered: main.echo.viewer?.visit.covered == true,
-      escape: MainKeys.event(
-        keyCode: KeyCode.escape,
-        hasModifiers: false,
+      escape: MainKeys.escape(
         prompting: main.prompting,
-        overlayShown: main.overlayShown
+        overlayShown: main.overlayShown,
+        connecting: main.connecting,
+        isRepeat: false
       )
     )
   }

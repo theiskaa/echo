@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoTestClock
 import EchoUI
 import EchoWire
 import Testing
@@ -37,6 +38,35 @@ struct TrackpadClickTests {
     #expect(clicks.map(\.count) == [1, 1, 2, 2])
     let moves = sent.all.compactMap { if case .pointer(let pointer) = $0 { pointer } else { nil } }
     #expect(moves.allSatisfy { $0.buttons.isEmpty })
+  }
+
+  @Test("a finger landing just after Take Control on the pad may slide, but its tap clicks nothing, as a second tap")
+  func landsAsControlIsTaken() {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.kept(clock: clock)
+    input.touchMode = .trackpad
+    input.show(.watching)
+    input.takenOnPad()
+    input.show(.controlling)
+    slide(input, landing: .zero, steps: 3, by: CGPoint(x: 8, y: 0), every: .milliseconds(16))
+    #expect(sent.all.contains { if case .pointer = $0 { true } else { false } })
+    clock.advance(by: KeyRowLayout.settle - .milliseconds(1))
+    land(input, at: .milliseconds(200))
+    clock.advance(by: .milliseconds(80))
+    _ = input.padLifted(sample(.zero, at: .milliseconds(280)), cancelled: false, in: travel)
+    #expect(!sent.all.contains { if case .click = $0 { true } else { false } })
+    tap(input, landing: .milliseconds(400), lifting: .milliseconds(480))
+    #expect(sent.all.contains { if case .click = $0 { true } else { false } })
+  }
+
+  @Test("a tap as soon as control comes back clicks, as nobody pressed Take Control on the pad")
+  func tapsAsControlComesBack() {
+    let (input, sent) = StageInput.kept()
+    input.touchMode = .trackpad
+    input.show(.watching)
+    input.show(.controlling)
+    tap(input, landing: .zero, lifting: .milliseconds(80))
+    #expect(sent.all.contains { if case .click = $0 { true } else { false } })
   }
 
   @Test("a six-point nudge at 500 points a second moves the pointer and never taps")

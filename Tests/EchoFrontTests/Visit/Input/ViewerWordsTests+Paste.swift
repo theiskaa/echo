@@ -7,13 +7,13 @@ extension ViewerWordsTests {
   @Test("a paste that sent nothing says why, naming the iPad or the iPhone whose copy it is")
   func onADevice() {
     let said: [(PasteMiss, String)] = [
-      (.nothing, "Nothing copied on this iPad to paste."),
-      (.notText, "Echo can't send this kind of copy from this iPad."),
-      (.marked, "Its app marked the copy on this iPad private, so Echo doesn't send it."),
-      (.several, "The copy on this iPad holds several things. Copy one at a time."),
+      (.nothing, "Nothing is copied on this iPad."),
+      (.notText, "Echo can't send this kind of copy."),
+      (.marked, "The app you copied from keeps this private, so Echo doesn't send it."),
+      (.several, "You copied several things. Copy one at a time."),
       (.unreadable, "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo."),
-      (.tooLong, "The copy on this iPad is too long to send. Copy a smaller part."),
-      (.changed, "The copy on this iPad changed while Echo read it. Paste again."),
+      (.tooLong, "Your copy is too long to send. Copy a smaller part."),
+      (.changed, "Your copy changed while Echo read it. Paste again."),
     ]
     for (miss, words) in said {
       #expect(ViewerWords.pasteMissed(miss, here: .iPad, mac: "Studio") == words)
@@ -21,6 +21,14 @@ extension ViewerWordsTests {
         ViewerWords.pasteMissed(miss, here: .iPhone, mac: "Studio") == words.replacing("this iPad", with: "this iPhone")
       )
     }
+  }
+
+  @Test("a paste that sent nothing says so first where no title does, but on a Mac, whose words say it")
+  func inOneLine() {
+    let line = "Not pasted. Your copy is too long to send. Copy a smaller part."
+    #expect(ViewerWords.pasteMissedLine(.tooLong, here: .iPhone, mac: "Studio") == line)
+    let onMac = ViewerWords.pasteMissed(.tooLong, here: .mac, mac: "Studio")
+    #expect(ViewerWords.pasteMissedLine(.tooLong, here: .mac, mac: "Studio") == onMac)
   }
 
   @Test("on a Mac, a paste that sent nothing says why in the other Mac's name")

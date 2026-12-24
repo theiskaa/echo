@@ -1,9 +1,10 @@
 import EchoModel
 import EchoWire
 
-/// The form for a shortcut of the person's own as it shows: new or edited, its name, the four modifiers in macOS's
-/// order, its key from the keys a shortcut holds, how it will show on its key, what it does on the Mac without asking,
-/// and Save while it has a key; editing, Delete, which asks first while the shortcut stands on the row. Pure.
+/// The form for a shortcut of the person's own as it shows: new or edited, the four modifiers in macOS's order, its
+/// key from the keys a shortcut holds, what to do under them or what the shortcut does on the Mac without asking, its
+/// name and what it is called with none, and Save while it has a key; editing, Delete, which asks first while the
+/// shortcut stands on the row. Pure.
 package enum ShortcutEditorPresenter {
   /// The form's state.
   ///
@@ -15,14 +16,19 @@ package enum ShortcutEditorPresenter {
   package static func state(_ draft: ShortcutDraft, choice: KeyRowChoice, mac: String?) -> ShortcutEditorState {
     let shortcut = draft.written
     let onRow = choice.row.part(of: .shortcut(draft.id)) != nil
+    let kept = choice.shortcut(draft.id)
+    let start = kept.map(ShortcutDraft.init(editing:)) ?? ShortcutDraft(new: draft.id)
     return ShortcutEditorState(
       title: draft.isNew ? KeyRowEditorWords.newTitle : KeyRowEditorWords.editTitle,
-      nameTitle: KeyRowEditorWords.name,
-      name: draft.name,
-      nameFootnote: KeyRowEditorWords.nameFootnote,
       keysTitle: KeyRowEditorWords.shortcutKeys,
       modifiers: RowShortcutRules.modifiers.map { key, modifier in
-        SwitchRowState(title: title(key, modifier), detail: nil, isOn: draft.modifiers.contains(modifier))
+        let isOn = draft.modifiers.contains(modifier)
+        return ShortcutEditorState.Modifier(
+          glyph: KeyCharacters.symbols(modifier),
+          name: name(key),
+          isOn: isOn,
+          value: isOn ? KeyRowEditorWords.on : KeyRowEditorWords.off
+        )
       },
       key: MenuRowState(
         title: KeyRowEditorWords.key,
@@ -30,13 +36,16 @@ package enum ShortcutEditorPresenter {
         chosen: draft.key.flatMap { RowShortcutRules.keys.firstIndex(of: $0) }
           .map { $0 + 1 } ?? .zero
       ),
-      shown: shortcut.map(RowShortcutRules.caps) ?? [],
-      spoken: shortcut.map(KeyRowCapPresenter.spoken) ?? "",
-      warning: shortcut.flatMap(RowShortcutRules.warning)
-        .map { warning($0, mac: mac ?? KeyRowEditorWords.theMac) },
+      keyFace: draft.key.map(RowShortcutRules.face) ?? KeyRowEditorWords.key,
+      keysFootnote: shortcut.flatMap(RowShortcutRules.warning)
+        .map { warning($0, mac: mac ?? KeyRowEditorWords.theMac) } ?? KeyRowEditorWords.keysHint,
+      nameTitle: KeyRowEditorWords.name,
+      name: draft.name,
+      nameFootnote: draft.shortcut.map { KeyRowEditorWords.calledWithNoName(RowShortcutRules.keys($0)) }
+        ?? KeyRowEditorWords.nameFootnote,
       save: KeyRowEditorWords.save,
       canSave: draft.shortcut != nil,
-      cancel: KeyRowEditorWords.cancel,
+      isChanged: draft != start,
       delete: draft.isNew ? nil : KeyRowEditorWords.delete,
       deleteQuestion: draft.isNew || !onRow
         ? nil
@@ -50,7 +59,7 @@ package enum ShortcutEditorPresenter {
   }
 
   /// The draft after the person typed its name, turned a modifier on or off, or picked its key; the same draft for
-  /// Save, Cancel and Delete, which the controller does.
+  /// Save and Delete, which the controller does.
   ///
   /// - Parameters:
   ///   - event: What they did.
@@ -74,7 +83,7 @@ package enum ShortcutEditorPresenter {
     case .key(let place):
       let index = place - 1
       draft.key = RowShortcutRules.keys.indices.contains(index) ? RowShortcutRules.keys[index] : nil
-    case .save, .cancel, .delete:
+    case .save, .delete:
       break
     }
     return draft
@@ -84,10 +93,6 @@ package enum ShortcutEditorPresenter {
   private static func name(_ key: KeyRowKey) -> String {
     KeyRowCapPresenter.cap(key, shortcuts: [])
       .name
-  }
-
-  private static func title(_ key: KeyRowKey, _ modifier: Modifiers) -> String {
-    KeyRowEditorWords.modifier(KeyCharacters.symbols(modifier), name(key))
   }
 
   private static func warning(_ warning: RowShortcutRules.Warning, mac: String) -> String {

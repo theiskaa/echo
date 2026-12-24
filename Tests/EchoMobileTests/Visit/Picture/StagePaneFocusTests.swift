@@ -104,7 +104,7 @@ struct StagePaneFocusTests {
     #expect(pane.input.typing)
   }
 
-  @Test("with a hardware keyboard a zoomed view follows a caret typed along one field, and at Fit asks for no focus")
+  @Test("with a hardware keyboard a zoomed view follows a caret typed along one field, and at Fit still asks for focus")
   func hardwareKeyboardFollowsTheCaret() {
     let (pane, followed) = followingCaret()
     #expect(pane.input.focusWanted)
@@ -115,7 +115,7 @@ struct StagePaneFocusTests {
     pane.heard(carets[1])
     #expect(followed.all == carets.compactMap(Self.followed))
     pane.zoomed(to: .fit, middle: StagePane.centre)
-    #expect(!pane.input.focusWanted)
+    #expect(pane.input.focusWanted)
   }
 
   @Test("once the person moves the view, only a key typed brings caret following back, never a modifier pressed")
