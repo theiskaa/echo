@@ -21,4 +21,13 @@ public struct MacForgetState: Equatable, Sendable {
     self.confirm = confirm
     self.event = event
   }
+
+  /// Whether it can still be chosen, whatever its words are by now: not once its Mac was forgotten in another window,
+  /// so its question goes with the Mac.
+  ///
+  /// - Parameter offered: What can be chosen now.
+  /// - Returns: Whether it can.
+  package func isOffered(in offered: some Sequence<MacForgetState>) -> Bool {
+    offered.contains { $0.event == event }
+  }
 }

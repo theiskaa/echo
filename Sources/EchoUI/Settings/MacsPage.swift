@@ -27,6 +27,12 @@ struct MacsPage: View {
       }
     }
     .forgetQuestion($forgetting, send: send)
+    // The question goes with its Mac as that is forgotten in the main window.
+    .onChange(of: state) { _, now in
+      if forgetting?.isOffered(in: now.macs.flatMap(\.forgets)) == false {
+        forgetting = nil
+      }
+    }
     .animation(Motion.strong(Motion.crossFade), value: state)
   }
 }
