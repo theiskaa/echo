@@ -101,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     menuBar = MenuBarController(
       echo: container.echo,
       permissions: container.permissions,
+      macOS: configuration.macOS,
       router: router(container, handler: handler, settings: settings) { controller.open($0) }
     )
     open(container)

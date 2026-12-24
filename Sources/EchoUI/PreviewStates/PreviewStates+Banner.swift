@@ -40,7 +40,7 @@
       detail: "Watching only · since 10:31",
       stop: "Stop",
       fix: BannerState.Fix(
-        line: "To let it control this Mac, turn on Accessibility for Echo.",
+        line: "Echo needs Accessibility to let it control this Mac.",
         action: RowAction(title: "Allow…", event: .allow("accessibility")),
         isPrimary: false
       )

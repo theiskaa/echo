@@ -291,11 +291,11 @@ struct MainControllerIntroductionTests {
       let held = HeldServing()
       defer { held.endAll() }
       let main = MainController.bare(preferences, thisMac: .success(try await home()), serving: held.serving)
-      #expect(!main.echo.panel(permissions: [:]).isSharing)
+      #expect(!main.echo.panel(permissions: [:], macOS: .tahoe).isSharing)
       #expect(main.echo.glyph == .idle)
       #expect(main.introductionFacts?.sharingWaits == true)
       main.send(.panel(.share(true)))
-      #expect(main.echo.panel(permissions: [:]).isSharing)
+      #expect(main.echo.panel(permissions: [:], macOS: .tahoe).isSharing)
       #expect(main.echo.glyph == .sharing)
       #expect(main.introductionFacts?.sharingWaits == false)
       await held.ran(1)

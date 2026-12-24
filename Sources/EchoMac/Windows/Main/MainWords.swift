@@ -33,13 +33,20 @@ enum MainWords {
     localized: "Reopen Echo to fix it.",
     comment: "Main window, under Others can't see this Mac; Reopen is under it"
   )
-  static let accessibilityOff = String(
-    localized: "Accessibility is off",
-    comment: "Main window, under this Mac: it is shared, but Accessibility is off for Echo; Allow… is under it"
-  )
+
+  static func accessibilityOff(_ name: String) -> String {
+    String(
+      localized: "\(name) is off",
+      comment: """
+        Main window and panel, under this Mac: it is shared, but Accessibility is off for Echo; the name is the one \
+        System Settings has for it; Allow… is under it
+        """
+    )
+  }
+
   static let accessibilityOffDetail = String(
     localized: "Others can't click or type.",
-    comment: "Main window, under Accessibility is off"
+    comment: "Main window and panel, under Accessibility is off"
   )
   static let addMacLine = String(
     localized:

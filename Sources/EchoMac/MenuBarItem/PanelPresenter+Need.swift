@@ -20,7 +20,8 @@ extension PanelPresenter {
     let (off, missed) =
       switch permission {
       case .screenRecording: (MainWords.screenRecordingOff, MainWords.screenRecordingOffDetail)
-      case .accessibility: (MainWords.accessibilityOff, MainWords.accessibilityOffDetail)
+      case .accessibility:
+        (MainWords.accessibilityOff(permission.title(on: facts.macOS)), MainWords.accessibilityOffDetail)
       }
     let status = SettingsPresenter.status(
       permission,

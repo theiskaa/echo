@@ -25,7 +25,8 @@ struct PanelPresenterTests {
     since: Date? = nil,
     looks: MacLooks = MacLooks(),
     handingOver: Bool = false,
-    permissions: [Permission: Bool] = [:]
+    permissions: [Permission: Bool] = [:],
+    macOS: OperatingSystemVersion = .tahoe
   ) -> PanelState {
     var facts = PanelFacts(
       sharing: sharing,
@@ -39,7 +40,8 @@ struct PanelPresenterTests {
       visiting: visiting,
       visit: visit,
       looks: looks,
-      now: .now
+      now: .now,
+      macOS: macOS
     )
     facts.handingOver = handingOver
     facts.permissions = permissions
@@ -190,6 +192,13 @@ struct PanelPresenterTests {
     #expect(panel().shareDetail == MenuWords.sharingOn)
     let notShared = panel(sharing: false, permissions: off)
     #expect(notShared.need == nil)
+  }
+
+  @Test("Accessibility off is said by the name this Mac's own System Settings has for it")
+  func needsByName() {
+    let titles = [OperatingSystemVersion.tahoe, .macOS27]
+      .map { panel(permissions: [.accessibility: false], macOS: $0).need?.title }
+    #expect(titles == ["Accessibility is off", "Device Control and Data Access is off"])
   }
 
   @Test("the person row says the Mac sees nothing, else that it only watches, else whether it controls, never a drop")

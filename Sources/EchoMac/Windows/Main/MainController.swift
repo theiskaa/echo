@@ -60,7 +60,8 @@ final class MainController {
   ///   - echo: The app's state.
   ///   - preferences: What the person chose.
   ///   - permissions: Whether each permission is on, watched while the window is open.
-  ///   - configuration: This copy of Echo and the Mac it runs on, which the introduction's words depend on.
+  ///   - configuration: This copy of Echo and the Mac it runs on, whose macOS names the permissions, and which the
+  ///     introduction's words depend on.
   ///   - presence: Whether the person is at this Mac.
   ///   - clock: The clock the introduction's looks wait on.
   ///   - pane: The picture a visit shows on the card.
@@ -120,7 +121,7 @@ final class MainController {
     // One listing for the whole draw: the panel's rows, the Macs and their pages all come from it.
     let listed = echo.directory.listed
     let facts = MainFacts(
-      panel: echo.panel(looks: looks, macs: listed, permissions: permissions.states),
+      panel: echo.panel(looks: looks, macs: listed, permissions: permissions.states, macOS: configuration.macOS),
       macs: listed,
       macsKnown: echo.macsKnown,
       pages: PageFacts(here: .mac, directory: echo.directory, listed: listed, lastOpened: preferences.lastOpened),

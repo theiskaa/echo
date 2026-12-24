@@ -7,10 +7,16 @@ enum SharingWords {
     localized: "Echo needs Screen Recording to share it.",
     comment: "Banner: Screen Recording is off for Echo on this Mac, so the Mac connected sees no picture"
   )
-  static let needsAccessibility = String(
-    localized: "To let it control this Mac, turn on Accessibility for Echo.",
-    comment: "Banner: a Mac allowed to control this one only watches, as Accessibility is off for Echo here"
-  )
+
+  static func needsAccessibility(_ name: String) -> String {
+    String(
+      localized: "Echo needs \(name) to let it control this Mac.",
+      comment: """
+        Banner: a Mac allowed to control this one only watches, as Accessibility is off for Echo here; the name is the \
+        one System Settings has for it
+        """
+    )
+  }
 
   static func connected(since time: String) -> String {
     String(

@@ -105,10 +105,10 @@ struct EchoControllerMacsTests {
       PairedMac(name: "Mac \($0)", address: "mac\($0).local", key: .sample("Mac \($0)"), mayConnectHere: false)
     }
     let echo = try await keyed(paired, Preferences(choices))
-    let panel = echo.panel(permissions: [:])
+    let panel = echo.panel(permissions: [:], macOS: .tahoe)
     #expect(panel.macs.count == 5)
     #expect(panel.more == MenuWords.more(2))
-    let window = echo.panel(looks: echo.looks, macs: echo.directory.listed, permissions: [:])
+    let window = echo.panel(looks: echo.looks, macs: echo.directory.listed, permissions: [:], macOS: .tahoe)
     #expect(window.macs.count == 7)
     #expect(window.more == nil)
   }

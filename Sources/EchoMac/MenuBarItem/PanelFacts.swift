@@ -39,4 +39,6 @@ struct PanelFacts {
   var asked: Set<Permission> = []
   /// Whether Echo is about to open again: reopening, or closed for an update.
   var reopening = false
+  /// This Mac's macOS, which names the permissions; as before macOS 27 unless given.
+  var macOS = OperatingSystemVersion()
 }

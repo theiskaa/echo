@@ -9,6 +9,7 @@ final class MenuBarController: NSObject {
 
   private let echo: EchoController
   private let permissions: PermissionWatch
+  private let macOS: OperatingSystemVersion
   private let router: PanelRouter
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let hosting: CardHostingView<PanelView>
@@ -30,12 +31,14 @@ final class MenuBarController: NSObject {
   /// - Parameters:
   ///   - echo: The app's state.
   ///   - permissions: Whether each permission is on, watched while the panel is open.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   ///   - router: What the panel's buttons do.
-  init(echo: EchoController, permissions: PermissionWatch, router: PanelRouter) {
+  init(echo: EchoController, permissions: PermissionWatch, macOS: OperatingSystemVersion, router: PanelRouter) {
     self.echo = echo
     self.permissions = permissions
+    self.macOS = macOS
     self.router = router
-    let first = echo.panel(permissions: permissions.states)
+    let first = echo.panel(permissions: permissions.states, macOS: macOS)
     hosting = CardHostingView(rootView: PanelView(state: first, opening: 0) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
@@ -88,8 +91,8 @@ final class MenuBarController: NSObject {
     openings += 1
     isOpen = true
     permissions.begin()
-    contents = follow { [echo, permissions] in
-      echo.panel(permissions: permissions.states)
+    contents = follow { [echo, permissions, macOS] in
+      echo.panel(permissions: permissions.states, macOS: macOS)
     } apply: { [weak self] in
       self?.draw($0)
     }

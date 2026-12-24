@@ -42,12 +42,13 @@ final class BannerController {
     hosting.resized = { [weak self] in
       self?.fit($0)
     }
-    follow { [echo = handler.echo, permissions = handler.permissions, preferences = handler.preferences, now] in
+    follow { [handler, echo = handler.echo, now] in
       BannerPresenter.banner(
         echo.host,
+        on: handler.configuration.macOS,
         since: echo.personSince ?? now(),
-        permissions: permissions.states,
-        asked: preferences.asked,
+        permissions: handler.permissions.states,
+        asked: handler.preferences.asked,
         reopening: echo.reopening,
         looks: echo.looks
       )

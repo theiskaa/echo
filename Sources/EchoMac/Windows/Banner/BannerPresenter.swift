@@ -14,6 +14,7 @@ enum BannerPresenter {
   ///
   /// - Parameters:
   ///   - host: The shared Mac's state.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   ///   - since: When the Mac came in.
   ///   - permissions: Where each permission stands.
   ///   - asked: The permissions the person asked to allow.
@@ -22,6 +23,7 @@ enum BannerPresenter {
   /// - Returns: What the banner draws, or nil while no Mac is connected.
   static func banner(
     _ host: HostState,
+    on macOS: OperatingSystemVersion,
     since: Date,
     permissions: [Permission: Bool] = [:],
     asked: Set<Permission> = [],
@@ -31,7 +33,7 @@ enum BannerPresenter {
     guard let person = SharingPerson(host, since: since, looks: looks) else {
       return nil
     }
-    var banner = session(person, transferred: host.transferred) { permission, line in
+    var banner = session(person, on: macOS, transferred: host.transferred) { permission, line in
       let status = SettingsPresenter.status(
         permission,
         on: permissions[permission] ?? false,
@@ -60,6 +62,7 @@ enum BannerPresenter {
   // What this Mac can't give the session with the step that fixes it, or what it last dropped, or what it does here.
   private static func session(
     _ person: SharingPerson,
+    on macOS: OperatingSystemVersion,
     transferred: Transferred?,
     fix: (Permission, String) -> BannerState.Fix
   ) -> BannerState {
@@ -76,7 +79,7 @@ enum BannerPresenter {
         title: BannerWords.connected(person.name),
         detail: SharingWords.watchingOnly(since: person.since),
         stop: BannerWords.stop,
-        fix: fix(.accessibility, SharingWords.needsAccessibility)
+        fix: fix(.accessibility, SharingWords.needsAccessibility(Permission.accessibility.title(on: macOS)))
       )
     case (_, let transferred?):
       BannerState(

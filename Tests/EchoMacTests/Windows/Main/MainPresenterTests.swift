@@ -388,7 +388,7 @@ struct MainPresenterTests {
     #expect(both.callouts.map(\.title) == [MainWords.screenRecordingOff])
     let accessibility = needs(true, [.accessibility])
     #expect(accessibility.line == MainWords.thisMacShared)
-    #expect(accessibility.callouts.map(\.title) == [MainWords.accessibilityOff])
+    #expect(accessibility.callouts.map(\.title) == [MainWords.accessibilityOff(SettingsWords.accessibility)])
     #expect(accessibility.callouts.first?.actions.map(\.event) == [.allow(Permission.accessibility.rawValue)])
     #expect(needs(true, []).callouts.isEmpty)
     let off = needs(false, [.screenRecording, .accessibility])
@@ -426,7 +426,8 @@ struct MainPresenterTests {
   func needsOverProblem() {
     let off: [Permission: Bool] = [.screenRecording: true, .accessibility: false]
     let callouts = state(permissions: off, problem: .pairAgain).sidebar.thisMac.callouts
-    #expect(callouts.map(\.title) == [MainWords.accessibilityOff, MenuWords.pairAgainTitle])
+    let accessibility = MainWords.accessibilityOff(SettingsWords.accessibility)
+    #expect(callouts.map(\.title) == [accessibility, MenuWords.pairAgainTitle])
   }
 
   @Test("a problem beside the window's own Macs has no button that only brings this window up")

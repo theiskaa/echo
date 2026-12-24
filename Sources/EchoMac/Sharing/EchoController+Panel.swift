@@ -1,6 +1,7 @@
 import EchoFront
 import EchoLink
 import EchoUI
+import Foundation
 
 extension EchoController {
   /// This Mac's name, as other Macs see it: the one the person chose, else its own.
@@ -30,10 +31,18 @@ extension EchoController {
 
   /// What the menu bar panel draws.
   ///
-  /// - Parameter permissions: Whether each permission is on.
+  /// - Parameters:
+  ///   - permissions: Whether each permission is on.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   /// - Returns: The panel.
-  func panel(permissions: [Permission: Bool]) -> PanelState {
-    panel(looks: preferences.looks, macs: directory.listed, most: PanelPresenter.most, permissions: permissions)
+  func panel(permissions: [Permission: Bool], macOS: OperatingSystemVersion) -> PanelState {
+    panel(
+      looks: preferences.looks,
+      macs: directory.listed,
+      most: PanelPresenter.most,
+      permissions: permissions,
+      macOS: macOS
+    )
   }
 
   /// What the menu bar panel draws, with the names and icons given, as while the main window shows a name being typed.
@@ -43,12 +52,14 @@ extension EchoController {
   ///   - macs: The Macs to list, from ``MacDirectory/listed`` as the draw already read them.
   ///   - most: How many of them to list at most; every one unless given, as the main window does.
   ///   - permissions: Whether each permission is on.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   /// - Returns: The panel.
   func panel(
     looks: MacLooks,
     macs: [ListedMac],
     most: Int = .max,
-    permissions: [Permission: Bool]
+    permissions: [Permission: Bool],
+    macOS: OperatingSystemVersion
   ) -> PanelState {
     let visit = viewer?.visit
     return PanelPresenter.state(
@@ -69,7 +80,8 @@ extension EchoController {
         handingOver: handingOver,
         permissions: permissions,
         asked: preferences.asked,
-        reopening: isClosed
+        reopening: isClosed,
+        macOS: macOS
       )
     )
   }
