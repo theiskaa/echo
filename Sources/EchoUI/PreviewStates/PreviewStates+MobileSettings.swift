@@ -43,7 +43,7 @@
           symbol: SettingsRowSymbols.saveEnergy,
           tint: .green
         ),
-        saveEnergyNote: "Fewer pictures a second in Low Power Mode and Low Data Mode.",
+        saveEnergyNote: "Fewer frames a second in Low Power Mode and Low Data Mode.",
         keyboard: MobileKeyboardSettingsState(
           keys: "Keys",
           customize: "Customize Keys",

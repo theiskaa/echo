@@ -231,7 +231,7 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
   )
   static let saveEnergyNote = String(
-    localized: "Fewer pictures a second in Low Power Mode and Low Data Mode.",
+    localized: "Fewer frames a second in Low Power Mode and Low Data Mode.",
     comment: "Settings: under Save Energy's switch, what it does"
   )
   static let aboutNote = String(

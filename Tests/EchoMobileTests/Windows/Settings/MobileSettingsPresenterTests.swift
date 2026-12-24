@@ -323,7 +323,7 @@ struct MobileSettingsPresenterTests {
     #expect(on.saveEnergy.detail == nil)
     #expect(on.saveEnergy.symbol == SettingsRowSymbols.saveEnergy)
     #expect(on.saveEnergy.isOn)
-    #expect(on.saveEnergyNote == "Fewer pictures a second in Low Power Mode and Low Data Mode.")
+    #expect(on.saveEnergyNote == "Fewer frames a second in Low Power Mode and Low Data Mode.")
     #expect(!settings(saveEnergy: false).saveEnergy.isOn)
   }
 

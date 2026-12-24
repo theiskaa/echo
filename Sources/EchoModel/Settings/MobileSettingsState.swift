@@ -23,7 +23,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var filesFootnote: String
   /// Save Energy's switch, on the first page.
   public var saveEnergy: SwitchRowState
-  /// Under it, what it does: "Fewer pictures a second in Low Power Mode and Low Data Mode."
+  /// Under it, what it does: "Fewer frames a second in Low Power Mode and Low Data Mode."
   public var saveEnergyNote: String
   /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
