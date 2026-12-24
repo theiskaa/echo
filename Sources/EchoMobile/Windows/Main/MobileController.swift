@@ -432,23 +432,34 @@ final class MobileController {
   var menu: MobileMenuState {
     var menu = menu(covered: pictureCovered)
     menu.open = open
+    menu.looksAgain = looksAgain
     return menu
   }
 
   // What Open in File does on the page in front: nothing while a visit is under way or something is over the window.
   // The page is the window's own as it draws, so ``menu(covered:)``, which that draw reads, never asks for it.
   private var open: MainEvent? {
-    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered else {
+    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered, !scan.isUp, !palette.isOpen
+    else {
       return nil
     }
     return current.stage.open
   }
 
-  // Whether something of Echo's is over the window's page and its list: Settings, Gestures, the sheet for adding a Mac,
-  // Actions, a picker, the card of what the device saves, or a Mac's name being changed.
+  // Whether Look Again in View applies: none runs yet, and what it finds is in sight, as the list of Macs, a page in
+  // the picture's place or the sheet for adding a Mac is, also behind Actions, which shows its key.
+  private var looksAgain: Bool {
+    guard stage != nil, !search.isLooking, !windowCovered else {
+      return false
+    }
+    let aside = steppedAside(in: search.directory.listed)
+    return scan.isUp || front == .list || onStage(steppedAside: aside) == nil || listCoversPicture(steppedAside: aside)
+  }
+
+  // Whether something of Echo's is over the window's page and its list, the sheet for adding a Mac and Actions aside:
+  // Settings, Gestures, a picker, the card of what the device saves, or a Mac's name being changed.
   private var windowCovered: Bool {
-    settings.isOpen || gesturesOpen || scan.isUp || palette.isOpen || picking != nil || savingOpen
-      || settings.editing != nil
+    settings.isOpen || gesturesOpen || picking != nil || savingOpen || settings.editing != nil
   }
 
   // What the menu bar shows, with the picture covered or not.
@@ -462,7 +473,6 @@ final class MobileController {
       pointing: stage?.pane.input.touchMode,
       covered: covered || savingOpen || picking != nil,
       addsMac: stage != nil && !scan.isUp && picking == nil,
-      looks: stage != nil && !search.isLooking,
       keysDown: stage?.pane.input.commandKeysDown ?? []
     )
   }

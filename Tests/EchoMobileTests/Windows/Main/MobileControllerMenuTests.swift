@@ -142,4 +142,40 @@ struct MobileControllerMenuTests {
     controller.send(.goBack)
     #expect(controller.menu.looksAgain)
   }
+
+  @Test("Look Again is greyed behind what hides the list of Macs, and not behind Actions or the sheet for adding one")
+  func looksOnlyInSight() async throws {
+    let over: [(String, MobileEvent)] = [
+      ("Settings", .openSettings), ("Gestures", .showGestures),
+      ("a name being changed", .main(.edit(.mac("Studio.local"), .onRow))),
+    ]
+    for (name, event) in over {
+      let controller = try await window()
+      controller.send(event)
+      #expect(!controller.menu.looksAgain, "a look would run behind \(name)")
+    }
+    for event: MobileEvent in [.openPalette, .main(.select(.add))] {
+      let controller = try await window()
+      controller.send(event)
+      await untilObserved { controller.menu.looksAgain }
+    }
+  }
+
+  @Test(
+    "Look Again stays greyed over a Mac whose picture stopped, as when it locks, until the list of Macs is in front",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func looksNotOverStopped() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage }
+    try await host.control.send(.notice(.locked))
+    await untilObserved { controller.stage?.visit.shown?.chrome.hasPicture == false }
+    #expect(!controller.menu.looksAgain)
+    controller.send(.goBack)
+    #expect(controller.menu.looksAgain)
+  }
 }

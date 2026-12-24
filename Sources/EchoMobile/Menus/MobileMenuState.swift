@@ -26,7 +26,7 @@ nonisolated struct MobileMenuState: Equatable {
   /// What Open does: opens the Mac whose page is in front, or opens it again where its visit ended; nil, for greyed,
   /// with no such page, one whose Mac can't be opened, something over it, or a Mac open.
   var open: MainEvent?
-  /// Whether Look Again applies: not with a Mac's picture in front, nor while a look is under way.
+  /// Whether Look Again applies: while what a look finds is in sight, and none is under way.
   var looksAgain = false
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
