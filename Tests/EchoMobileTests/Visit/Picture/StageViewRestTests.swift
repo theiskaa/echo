@@ -291,6 +291,20 @@
       }
     }
 
+    @Test("a zoomed picture casts no shadow on the trackpad as it grows with Echo's keyboard going")
+    func noShadowOnThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, deck: true))
+        stage.update()
+        let stands = try #require(pane.stands(at: pane.zoom)).frame
+        stage.stand(at: stands)
+        #expect(stage.card.ground.layer.shadowOpacity == 0)
+        // The window moves the card first, and tells the pane its room after.
+        stage.stand(at: CGRect(x: stands.minX, y: stands.minY, width: stands.width, height: stands.height + 100))
+        #expect(stage.card.ground.layer.shadowOpacity == 0)
+      }
+    }
+
     @Test("Show Map stays on the pad as the strip of typed text shortens the pad and the picture lays out the same")
     func showMapFollowsThePad() throws {
       try zoomed(pointing: .trackpad) { stage, pane in

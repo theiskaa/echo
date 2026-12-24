@@ -563,15 +563,16 @@
     /// - Parameter frame: What shows of the picture, on the stage.
     func standShown(_ frame: CGRect) {
       ring.place(frame)
-      card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(apartFrom: frame))
+      card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(under: frame))
     }
 
-    // Whether the trackpad stands in the room apart from the picture, as under it, rather than being the picture.
-    private func padStands(apartFrom picture: CGRect) -> Bool {
+    // Whether the trackpad stands in the room under the picture, rather than being the picture: as it begins below the
+    // picture's top, also while its place is told after the picture grew over the one it had.
+    private func padStands(under picture: CGRect) -> Bool {
       guard pane?.input.roomIsTrackpad == true, let pad else {
         return false
       }
-      return !pad.intersects(picture)
+      return pad.minY > picture.minY
     }
 
     /// The screen's pixels per point as the panel draws them.
