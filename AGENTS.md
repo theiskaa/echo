@@ -98,7 +98,8 @@ Four things decide every change, in this order when they conflict:
 - Never cancel a pending receive on a lane that stays in use: on QUIC it ends the stream. Each lane has one
   reader for the session's life; `Link.untilClosed()` notices the other Mac leaving without reading. Both Macs
   read every stream through `ShieldedReceive`: where streams are kept no cancellation reaches a receive, and one
-  whose reader gave up reads its stream to its end.
+  whose reader gave up reads its stream to its end. Each stream and datagram channel opens through its connection's
+  `Openings`, as an opening cut short stops the process, and so does a receive begun in a cancelled task: none is.
 - A frame stays on one serial queue from capture to encode, and on one from decode to draw. It never
   touches the main actor.
 - Pixels are never copied in our code: they move as `CVPixelBuffer` and `CMSampleBuffer`. Compressed

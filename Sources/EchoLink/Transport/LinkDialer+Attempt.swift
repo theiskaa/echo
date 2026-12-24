@@ -36,7 +36,10 @@ extension LinkDialer {
       }
       return accepted
     }
-    guard let dialled = await DialledConnection.to(endpoint, using: parameters, keptBy: kept) else {
+    let dialling = await DialledConnection.to(endpoint, using: parameters, keptBy: kept) {
+      try await clock.sleep(for: $0)
+    }
+    guard let dialled = dialling else {
       throw .closed
     }
     let connection = dialled.connection
@@ -116,12 +119,12 @@ extension LinkDialer {
       control: control,
       input: input,
       video: video,
-      datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
+      datagrams: Datagrams(connection: connection, through: dialled.openings, counting: tally, pause: pause),
       ending: dialled.ending,
       opening: sides(
         keptBy: dialled.kept,
         pause: pause,
-        open: { try await connection.openStream() },
+        open: { [openings = dialled.openings] in try await openings.open { try await connection.openStream() } },
         start: { hold throws(LinkError) in
           try await SideStream.started(on: hold, counting: tally, receiving: receiving)
         }

@@ -1,6 +1,7 @@
 #if DEBUG
   import EchoTestSupport
   import EchoWire
+  import Foundation
   import Testing
 
   @testable import EchoLink
@@ -87,6 +88,34 @@
         #expect(link?.hasEnded == false)
         link = nil
         await shared.untilClosed()
+      }
+    }
+
+    @Test(
+      "a datagram asked for by a cancelled task isn't read, as Network would end the channel for every read after",
+      .timeLimit(.minutes(1))
+    )
+    func datagramUnread() async throws {
+      try await Self.withSharedMac { port, sessions in
+        var sessions = sessions.makeAsyncIterator()
+        let link = try await Self.dial(port, keeping: Listening.kept(false))
+        let shared = try #require(await sessions.next())
+        #expect(await link.datagrams.open())
+        await withTaskGroup(of: Void.self) { group in
+          group.cancelAll()
+          group.addTask {
+            await #expect(throws: LinkError.closed) {
+              try await link.datagrams.receive()
+            }
+          }
+        }
+        let datagram = Data(repeating: 7, count: 200)
+        // More than one, as a datagram may be lost.
+        for _ in 0..<5 {
+          try await shared.datagrams.send(datagram)
+        }
+        #expect(try await link.datagrams.receive() == datagram)
+        link.discard()
       }
     }
 

@@ -42,9 +42,10 @@ package enum EndedConnections {
   /// Whether what the shared Mac takes, and every stream a viewer opens, is kept for good: below macOS 27 it is, for
   /// the traps above and for a connection's last copy going inside Network's own cleanup, under the lock that cleanup
   /// holds (`LinkListener`), all seen on 26.2, with no later 26 shown to have fixed them. macOS 27 runs that release
-  /// after the lock is dropped, and letting go of every connection and stream there, those that never reached ready,
-  /// those dropped as their sessions ended, side streams and unread ones alike, never trapped (thousands of dials on
-  /// loopback, 27.0.1), so there nothing is kept, and nothing weighs. An iPad or iPhone keeps on every version.
+  /// after the lock is dropped, and letting go of every connection there, those that never reached ready too, and of
+  /// every stream, lanes, side streams and unread ones alike, never trapped where it had opened (`Openings`) and no
+  /// cancelled task had begun to read it (`ShieldedReceive`): thousands of dials on loopback, 27.0.1. So there nothing
+  /// is kept, and nothing weighs. An iPad or iPhone keeps on every version.
   ///
   /// - Parameter major: The major version of macOS this Mac runs; nil on an iPad or iPhone.
   /// - Returns: Whether it is kept for good.

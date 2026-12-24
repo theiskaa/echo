@@ -8,7 +8,7 @@ extension LinkDialer {
   /// - Parameters:
   ///   - kept: What keeps the streams.
   ///   - pause: The clock's sleep.
-  ///   - open: Opens a stream on the connection; it throws once the connection has ended or the caller was cancelled.
+  ///   - open: Opens a stream on the connection; it throws once that has ended or the opening was given up on.
   ///   - start: Starts the side stream on its hold, as its lane byte is sent.
   /// - Returns: What opens one.
   static func sides<Stream: Sendable>(

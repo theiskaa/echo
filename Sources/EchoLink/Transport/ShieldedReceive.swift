@@ -97,6 +97,11 @@ struct ShieldedReceive<Stream: AnyObject & Sendable>: Sendable {
     on stream: Stream,
     _ receiving: @escaping @Sendable (Stream) async throws -> Value
   ) async throws(LinkError) -> Value {
+    // A receive begun by a task already cancelled cancels its stream, and Network then sets the stream up anew, in a
+    // task that stops the process when the stream goes before it has run (4 of 1,256 connections, macOS 27.0.1).
+    guard !Task.isCancelled else {
+      throw .closed
+    }
     guard let drains else {
       do {
         return try await receiving(stream)
@@ -105,7 +110,7 @@ struct ShieldedReceive<Stream: AnyObject & Sendable>: Sendable {
       }
     }
     let id = ObjectIdentifier(stream)
-    guard !Task.isCancelled, !drains.isTaken(id) else {
+    guard !drains.isTaken(id) else {
       throw .closed
     }
     let race = Race<Result<Value, LinkError>>()

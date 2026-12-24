@@ -21,13 +21,14 @@ final class DialledConnection: Sendable {
   let kept: KeptParts
   /// Fires when it ends, whichever Mac ended it.
   let ending = Ending()
+  /// What Network is opening on it now, which it stays up for.
+  let openings: Openings
   private let trouble = Trouble()
-  private let over: Ending
 
-  private init(_ connection: NetworkConnection<QUIC>, keptBy kept: KeptParts, over: Ending) {
+  private init(_ connection: NetworkConnection<QUIC>, keptBy kept: KeptParts, openings: Openings) {
     self.connection = connection
     self.kept = kept
-    self.over = over
+    self.openings = openings
     connection.onStateUpdate { [ending, trouble] _, state in
       LinkParameters.report(state, to: ending)
       switch state {
@@ -49,15 +50,17 @@ final class DialledConnection: Sendable {
   ///   - endpoint: Where the Mac is.
   ///   - parameters: How it connects.
   ///   - kept: What keeps the streams opened on it.
+  ///   - pause: The clock's sleep.
   /// - Returns: The connection, or nil when the caller was cancelled.
   static func to(
     _ endpoint: NWEndpoint,
     using parameters: sending NWParametersBuilder<QUIC>,
-    keptBy kept: KeptParts
+    keptBy kept: KeptParts,
+    pause: @escaping @Sendable (Duration) async throws -> Void
   ) async -> DialledConnection? {
-    let over = Ending()
+    let openings = Openings(pause: pause)
     guard kept.forGood else {
-      return DialledConnection(NetworkConnection(to: endpoint, using: parameters), keptBy: kept, over: over)
+      return DialledConnection(NetworkConnection(to: endpoint, using: parameters), keptBy: kept, openings: openings)
     }
     let (made, hand) = AsyncStream<NetworkConnection<QUIC>>.makeStream()
     // Unstructured: Network's scope, which lives as long as the connection and returns once that is over.
@@ -65,15 +68,15 @@ final class DialledConnection: Sendable {
       defer { hand.finish() }
       try? await withNetworkConnection(to: endpoint, using: parameters) { connection in
         hand.yield(connection)
-        await over.wait()
+        await openings.over.wait()
       }
     }
     var making = made.makeAsyncIterator()
     guard let connection = await making.next() else {
-      over.finish()
+      openings.close()
       return nil
     }
-    return DialledConnection(connection, keptBy: kept, over: over)
+    return DialledConnection(connection, keptBy: kept, openings: openings)
   }
 
   /// What it last waited or failed on, as its state or a stream that couldn't open said: what tells a look's missing
@@ -85,10 +88,10 @@ final class DialledConnection: Sendable {
   /// Opens a stream, kept from the moment it opens. The first starts the connection, and waits for its handshake.
   ///
   /// - Returns: The stream.
-  /// - Throws: ``LinkError/closed`` when the connection ended first, or the caller was cancelled.
+  /// - Throws: ``LinkError/closed`` when the connection ended first, or its opening was given up on (``Openings``).
   func openStream() async throws(LinkError) -> QUIC.Stream<QUICStream> {
     do {
-      let stream = try await connection.openStream()
+      let stream = try await openings.open { [connection] in try await connection.openStream() }
       kept.keep(stream)
       return stream
     } catch {
@@ -118,7 +121,7 @@ final class DialledConnection: Sendable {
   /// Ends the connection, whatever still holds or reads it, where what it opened is kept for good: Network cancels it a
   /// moment later, as its scope returns.
   func end() {
-    over.finish()
+    openings.close()
     ending.finish()
   }
 }

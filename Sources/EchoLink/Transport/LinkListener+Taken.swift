@@ -9,6 +9,8 @@ extension LinkListener {
     let arrivals = LaneArrivals<QUIC.Stream<QUICStream>>()
     /// Fires once the connection's session is over, or it can have none, or it opened more streams than it may.
     let over = Ending()
+    /// What this Mac is opening on the connection now: its datagrams' channel alone.
+    let openings: Openings
     private let connection: NetworkConnection<QUIC>
     private let local: KeyHash
     private let ending: Ending
@@ -45,6 +47,7 @@ extension LinkListener {
       now: @escaping @Sendable () -> Duration,
       health: @escaping @Sendable () async -> LinkHealth?
     ) {
+      openings = Openings(pause: pause)
       self.connection = connection
       self.local = local
       self.ending = ending
@@ -144,22 +147,27 @@ extension LinkListener {
       }
       if let peer = LinkParameters.peer(of: connection) {
         tally.takes(DataCount.Route(connection.currentPath?.remoteEndpoint))
-        await session(
-          Link(
-            local: local,
-            peer: peer,
-            control: LaneStream(stream: streams.control, counting: tally, receiving: receiving),
-            input: LaneStream(stream: streams.input, counting: tally, receiving: receiving),
-            video: LaneStream(stream: streams.video, counting: tally, receiving: receiving),
-            datagrams: Datagrams(connection: connection, counting: tally, pause: pause),
-            ending: ending,
-            arrivals: sides,
-            cleared: visit.letIn,
-            health: health,
-            tally: tally
-          )
+        let link = Link(
+          local: local,
+          peer: peer,
+          control: LaneStream(stream: streams.control, counting: tally, receiving: receiving),
+          input: LaneStream(stream: streams.input, counting: tally, receiving: receiving),
+          video: LaneStream(stream: streams.video, counting: tally, receiving: receiving),
+          datagrams: Datagrams(connection: connection, through: openings, counting: tally, pause: pause),
+          ending: ending,
+          arrivals: sides,
+          cleared: visit.letIn,
+          health: health,
+          tally: tally
         )
+        // Cancelled as the listener stops or the viewer goes: the connection is over then, so nothing opens on it.
+        await withTaskCancellationHandler {
+          await session(link)
+        } onCancel: {
+          openings.close()
+        }
       }
+      openings.close()
       sides.close()
       // What the viewer sent on the lanes after the session stopped reading them, as when it wasn't let in, is read and
       // dropped before they are kept on.
@@ -167,6 +175,8 @@ extension LinkListener {
       async let input: Void = drain(streams.input)
       async let video: Void = drain(streams.video)
       _ = await (control, input, video)
+      // Ended now, the connection would cut short what is still opening on it.
+      await openings.over.wait()
       await arrivals.finish()
       over.finish()
       throw .closed

@@ -7,14 +7,16 @@ extension Datagrams {
   ///
   /// - Parameters:
   ///   - connection: The connection.
+  ///   - openings: What its channel opens through.
   ///   - tally: Counts what goes and comes.
   ///   - pause: The clock's sleep, which bounds the channel's opening.
   init(
     connection: NetworkConnection<QUIC>,
+    through openings: Openings,
     counting tally: LinkTally,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) {
-    let door = DatagramDoor(connection, pause: pause)
+    let door = DatagramDoor(connection, through: openings, pause: pause)
     self.init(
       open: { await door.channel() != nil },
       send: { (datagram: Data, permitted: @escaping @Sendable () -> Bool) async throws(LinkError) -> Bool in
@@ -49,7 +51,9 @@ extension Datagrams {
         }
       },
       receive: { () async throws(LinkError) -> Data in
-        guard let channel = await door.channel() else {
+        // Never begun by a task already cancelled, as `ShieldedReceive` says: a session's reader, cancelled just as a
+        // datagram came, asks once more.
+        guard let channel = await door.channel(), !Task.isCancelled else {
           throw .closed
         }
         do {
