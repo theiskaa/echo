@@ -118,8 +118,10 @@ struct MobileControllerIntroductionTests {
     await untilObserved { !controller.search.isLooking }
     controller.send(.main(.lookAgain))
     await nextLook()
+    await untilObserved { !controller.search.isLooking }
+    await MainActor.turn()
     #expect(looked.all.count == 2)
-    #expect(clock.sleeping == 0)
+    #expect(controller.lookWait == nil)
   }
 
   @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way, and it turns to the camera")
