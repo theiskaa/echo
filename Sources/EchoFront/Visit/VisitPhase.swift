@@ -32,7 +32,8 @@ package enum VisitPhase: Equatable {
     }
   }
 
-  /// Whether the visit ended with nobody there, the Mac never having let this device in.
+  /// Whether the visit ended with nobody answering as it was opened, or opened again after it ended; never one whose
+  /// link dropped, which is tried again for a while first.
   package var isUnanswered: Bool {
     foundNobody && self != .ended(.cantReach(afterDrop: true))
   }
