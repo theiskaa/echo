@@ -10,6 +10,8 @@ struct IntroductionPlace: ViewModifier {
 
   /// The room the part's place depends on, if on any: a new one, as a window is resized, is followed without a fade.
   var room = CGSize.zero
+  /// How it fades in there: at once, or once words that went from there are gone.
+  var comes = Motion.introductionFade
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isShown = true
 
@@ -21,7 +23,7 @@ struct IntroductionPlace: ViewModifier {
       } action: { old, new in
         if reduceMotion, old.top != new.top, old.room == new.room {
           isShown = false
-          withAnimation(Motion.introductionFade) {
+          withAnimation(comes) {
             isShown = true
           }
         }

@@ -77,8 +77,9 @@ struct IntroductionRow<End: View>: View {
         FadingWords(title, alignment: .leading)
           .font(look.title)
           .foregroundStyle(isDimmed ? Colors.secondaryLabel : Colors.label)
-          // A detail that takes one row more moves it up in a row that has the room.
-          .modifier(IntroductionPlace())
+          // A detail that takes one row more moves it up in a row that has the room, and one that takes one less down,
+          // onto the last one's words.
+          .modifier(IntroductionPlace(comes: Motion.introductionSwapIn))
         if let detail {
           said(detail)
             .transition(Motion.introductionSwap)

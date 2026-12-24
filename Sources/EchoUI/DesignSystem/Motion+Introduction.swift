@@ -20,6 +20,8 @@ extension Motion {
   /// the one fade's time.
   static let introductionSwapOut = 0.09
   static let introductionSwapWait = 0.08
+  static let introductionSwapIn = eased(introductionFades - introductionSwapWait)
+    .delay(introductionSwapWait)
 
   /// How far a page's parts slide as one gives way to another.
   static let introductionSlide: CGFloat = Platform.pick(mac: 24, mobile: 36)
@@ -99,11 +101,7 @@ extension Motion {
   /// One thing giving way to another in its place, as words that change (``FadingWords``), or the row that looks for a
   /// Mac to the first one found: the old fades out, then the new fades in, and neither moves.
   @MainActor static var introductionSwap: some Transition {
-    IntroductionFading(
-      comes: eased(introductionFades - introductionSwapWait)
-        .delay(introductionSwapWait),
-      goes: eased(introductionSwapOut)
-    )
+    IntroductionFading(comes: introductionSwapIn, goes: eased(introductionSwapOut))
   }
 
   /// Back coming and going: it fades and grows a little in its place. With Reduce Motion it only fades.
