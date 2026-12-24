@@ -495,21 +495,27 @@ struct StageInputTypingTests {
     #expect(!input.typed.drafts)
   }
 
-  // When the Mac's focus moves over a silence just over a second, if it does.
+  // When the Mac's focus moves over a silence just over a second, if it does; on an older Mac it needn't, as that one
+  // drops what came late.
   enum OverSilence: CaseIterable {
     case beforeItsReplies
     case amongItsReplies
+    case neverOnAnOlderMac
     case never
   }
 
   @Test(
-    "what a silence just over a second may have lost, as the Mac's focus moved in it, is kept apart, and else nothing",
+    "what a silence just over a second may have lost, to a moved focus or an older Mac, is kept apart, and no more",
     arguments: OverSilence.allCases
   )
   func silenceJustOverASecond(moves: OverSilence) {
     let clock = ManualClock()
     var late = false
-    let (input, _) = StageInput.controlling(clock: clock, repliesLate: { late })
+    let (input, _) = StageInput.controlling(
+      clock: clock,
+      typesLate: moves != .neverOnAnOlderMac,
+      repliesLate: { late }
+    )
     input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
     clock.advance(by: .seconds(2))
     input.type("hello")

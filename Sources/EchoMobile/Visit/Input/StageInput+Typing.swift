@@ -297,11 +297,12 @@ extension StageInput {
   }
 
   /// A silence just over a second pauses nothing, and what went over it is judged at its end, once what the Mac said
-  /// meanwhile was heard: it is kept apart, as after a pause, only where something may have moved the Mac's focus. What
-  /// a pause kept apart is joined after it as after another pause.
+  /// meanwhile was heard: it is kept apart, as after a pause, only where something may have moved the Mac's focus, or
+  /// the Mac types nothing that came late (``VisitInput/typesLate``). What a pause kept apart is joined after it as
+  /// after another pause.
   func judgeSilence() {
     let late = visit?.repliesLate() == true
-    if repliedLate, !late, hold.joins || hold.movedJust(before: elapsed()) {
+    if repliedLate, !late, hold.joins || hold.movedJust(before: elapsed()) || visit?.typesLate() != true {
       pauseTyping(true)
     }
     repliedLate = late
