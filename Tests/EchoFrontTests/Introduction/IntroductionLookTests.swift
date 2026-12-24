@@ -54,6 +54,16 @@ struct IntroductionLookTests {
     #expect(Self.rule(last: .held).wait == IntroductionLook.first)
   }
 
+  @Test("a launch's first look is held no longer than 4 s, but as long as the system's question has the front")
+  func heldFirst() {
+    var rule = Self.rule(last: nil)
+    rule.looking = true
+    rule.mayBeHeld = true
+    #expect(rule.wait == .seconds(4))
+    rule.inFront = false
+    #expect(rule.wait == nil)
+  }
+
   @Test("with a Mac found the looks stop, but for one more after coming back in front")
   func found() {
     #expect(Self.rule(found: true).wait == nil)

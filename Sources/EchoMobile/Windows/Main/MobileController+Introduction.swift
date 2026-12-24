@@ -129,6 +129,7 @@ extension MobileController {
       isCovered: isUnderSplash || settings.isOpen || gesturesOpen || scan.isUp,
       visiting: visit?.shown.map { !($0.unanswered && search.localNetworkOff) } ?? false,
       looking: search.isLooking,
+      mayBeHeld: search.lastLook == nil && search.directory.onNetwork.isEmpty,
       found: !unpaired.isEmpty && unpaired.allSatisfy { $0.sharing == true },
       lookedHere: lookedHere,
       last: search.lastLook?.browse
@@ -136,7 +137,8 @@ extension MobileController {
     .wait
   }
 
-  // Waits, then looks. An answer that stays the same goes on with the wait it began.
+  // Waits, then looks, or stops the look held all that while. An answer that stays the same goes on with the wait it
+  // began.
   private func wait(toLook wait: Duration?) {
     guard wait != lookWait?.length else {
       return
@@ -149,6 +151,12 @@ extension MobileController {
           return
         }
         lookWait = nil
+        guard !search.isLooking else {
+          // The next waits its moment, as one begun before this one is gone would count as the launch's first too.
+          search.stop()
+          lookedHere = false
+          return
+        }
         lookedHere = true
         lookForMacs(asked: true)
       }

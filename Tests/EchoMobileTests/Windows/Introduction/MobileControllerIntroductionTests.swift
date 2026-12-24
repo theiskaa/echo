@@ -29,8 +29,8 @@ struct MobileControllerIntroductionTests {
   )
 
   // A device whose window hasn't been in front yet. A look finds `nearby`, sharing, each with a key of its own, its
-  // browse going as `browse` says, and takes until the test ends the looks where it `stalls`. It has no camera but the
-  // one given.
+  // browse going as `browse` says, and the first goes on until it is stopped where it `stalls`. It has no camera but
+  // the one given.
   private func controller(
     paired: [PairedMac] = [],
     kept: String? = nil,
@@ -56,7 +56,7 @@ struct MobileControllerIntroductionTests {
         nearby: Nearby { [looks, looked] in
           looked.record(1)
           looks.continuation.yield()
-          if stalls {
+          if stalls, looked.all.count == 1 {
             let never = ManualClock()
             try? await never.sleep(for: .seconds(1))
           }
@@ -219,6 +219,18 @@ struct MobileControllerIntroductionTests {
     #expect(looked.all.count == 2)
   }
 
+  @Test("a launch's first look held with Echo in front all the while gives way to one that says Local Network is off")
+  func heldLookGivesWay() async throws {
+    let controller = try await controller(kept: "find", browse: { .refused }, stalls: true)
+    await onPage(controller)
+    for wait in [IntroductionLook.first, IntroductionLook.held, IntroductionLook.first] {
+      await clock.until(asleep: wait)
+      clock.advance(by: wait)
+    }
+    await untilObserved { controller.state.introduction?.frame.title == IntroductionWords.cantLook }
+    #expect(looked.all.count == 2)
+  }
+
   @Test("a Mac nobody answers at as it is opened leaves the page, which looks for it again though it lists another")
   func nobodyThere() async throws {
     let controller = try await controller(
@@ -292,7 +304,8 @@ struct MobileControllerIntroductionTests {
     controller.send(.main(.introduction(.back)))
     #expect(!controller.search.isLooking)
     #expect(controller.state.introduction?.frame.step == .welcome)
-    #expect(clock.sleeping == 0)
+    await MainActor.turn()
+    #expect(controller.lookWait == nil)
   }
 
   @Test(
