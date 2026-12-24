@@ -1,4 +1,5 @@
 #if os(macOS)
+  import AppKit
   import SwiftUI
   import Testing
 
@@ -6,14 +7,17 @@
 
   @MainActor
   struct PanelViewTests {
-    @Test("a Mac that answers at another address stays as it is in its row, with nothing fading out or in")
+    @Test("a Mac being opened keeps its row, and the spinner turning in it, as it answers at another address")
     func anotherAddress() {
-      var elsewhere = PreviewStates.panelInUse
-      elsewhere.macs[1].id = "studio.example.ts.net"
-      let panels = [PreviewStates.panelInUse, elsewhere].map { state in
+      let opening = PreviewStates.panelOpening
+      var elsewhere = opening
+      elsewhere.macs[0].id = "imac.example.ts.net"
+      let panels = [opening, elsewhere].map { state in
         PanelView(state: state, opening: 0) { _ in }
       }
-      #expect(UnseenWindow.keeps(panels, size: CGSize(width: PanelLayout.width, height: 600)))
+      #expect(
+        UnseenWindow.keeps(NSProgressIndicator.self, in: panels, size: CGSize(width: PanelLayout.width, height: 600))
+      )
     }
   }
 #endif

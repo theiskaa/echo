@@ -2,16 +2,13 @@
   import AppKit
   import SwiftUI
 
-  /// A window that is never shown, which draws views in turn, each the moment it takes the place of the one before:
-  /// what moves there still stands where it stood, and what shows at once is in its place. No time passes, so no test
-  /// that asks needs a clock.
+  /// A window that is never shown, where views take each other's place, each looked at the moment it comes: what moves
+  /// there still stands where it stood, and what shows at once is in its place. No time passes, so no test that asks
+  /// needs a clock.
   @MainActor
   enum UnseenWindow {
     // How often a move is looked for: a busy Mac may draw one a moment after it began.
     private static let tries = 0..<10
-    // The moments a change is looked at after it came, longer in all than anything here moves, in seconds. The view is
-    // told each as gone by; none is waited for.
-    private static let moments = Array(repeating: 0.05, count: 12)
 
     /// Whether what one view changes in the other moves there, first drawn where it stood, rather than being there at
     /// once.
@@ -27,28 +24,46 @@
       }
     }
 
-    /// Whether one view takes the other's place with nothing seen to change, neither as it comes nor at any moment
-    /// something there would still be moving or fading.
+    /// Whether the row that holds a control stays the same row as one view takes the other's place: its field, with the
+    /// letters and the caret in it, or its spinner is the very one that was there. A row made anew makes another,
+    /// whether it fades in or is there at once.
     ///
     /// - Parameters:
+    ///   - control: The kind of AppKit view the row holds.
     ///   - views: The two views, the later one second.
-    ///   - size: How large they are drawn.
-    /// - Returns: Whether it looks the same throughout.
-    static func keeps(_ views: [some View], size: CGSize) -> Bool {
-      let drawn = drawings(views, size: size, moments: moments)
-      // The first view come to rest, then the second as it comes and at each moment.
-      let seen = drawn.suffix(moments.count + 2)
-      return drawn.count == views.count * (moments.count + 1) && Set(seen).count == 1
+    ///   - size: How large they are laid out.
+    /// - Returns: Whether the later view shows the first one's controls of that kind, and no others.
+    static func keeps<Control: NSView>(_ control: Control.Type, in views: [some View], size: CGSize) -> Bool {
+      let shown = show(views, size: size) { controls(control, in: $0) }
+      guard shown.count == 2, let first = shown.first, let last = shown.last else {
+        return false
+      }
+      return !first.isEmpty && first.elementsEqual(last, by: ===)
     }
 
-    /// The pictures of `views`, each as it takes the place of the one before, then at each of `moments` after it came.
+    /// The pictures of `views`, each as it takes the place of the one before.
     ///
     /// - Parameters:
     ///   - views: The views, in turn.
     ///   - size: How large they are drawn.
-    ///   - moments: How long after the picture before each further one is, in seconds; none unless given.
     /// - Returns: The pictures, in the order drawn.
-    static func drawings(_ views: some Sequence<some View>, size: CGSize, moments: [Double] = []) -> [Data] {
+    static func drawings(_ views: some Sequence<some View>, size: CGSize) -> [Data] {
+      show(views, size: size) { hosting in
+        let picture = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds)
+        if let picture {
+          hosting.cacheDisplay(in: hosting.bounds, to: picture)
+        }
+        return picture?.tiffRepresentation
+      }
+      .compactMap(\.self)
+    }
+
+    // Shows each view in turn, and hands back what `look` finds there.
+    private static func show<Found>(
+      _ views: some Sequence<some View>,
+      size: CGSize,
+      look: (NSView) -> Found
+    ) -> [Found] {
       let frame = CGRect(origin: .zero, size: size)
       let views = views.map { $0.frame(width: size.width, height: size.height, alignment: .top) }
       let hosting = NSHostingView(rootView: views.first)
@@ -56,24 +71,17 @@
       window.isReleasedWhenClosed = false
       window.contentView = hosting
       defer { window.close() }
-      return views.flatMap { view in
+      return views.map { view in
         hosting.rootView = view
         hosting.layoutSubtreeIfNeeded()
-        var pictures = [picture(of: hosting)]
-        for moment in moments {
-          hosting._renderForTest(interval: moment)
-          pictures.append(picture(of: hosting))
-        }
-        return pictures.compactMap(\.self)
+        return look(hosting)
       }
     }
 
-    private static func picture(of view: NSView) -> Data? {
-      let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-      if let picture {
-        view.cacheDisplay(in: view.bounds, to: picture)
+    private static func controls<Control: NSView>(_ control: Control.Type, in view: NSView) -> [Control] {
+      view.subviews.flatMap { child in
+        [child as? Control].compactMap(\.self) + controls(control, in: child)
       }
-      return picture?.tiffRepresentation
     }
   }
 #endif
