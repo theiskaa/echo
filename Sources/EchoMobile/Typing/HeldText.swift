@@ -114,12 +114,12 @@ nonisolated struct HeldText {
   // When Discard last emptied the field.
   private var discarded: Duration?
   // What went, from the strip and as typed in Live, with when, as long as a pause could still find it on its way; and
-  // with what was typed so, what is typed in Live over the paused picture, or was and is kept apart since, until
-  // nothing joins it and a password field heard of next isn't the one it was typed for (``gathers()``).
+  // with what was typed so, what is typed in Live over the paused picture, or was and is kept apart since, as long as
+  // more may join it.
   private var sent: [(attempt: Attempt, at: Duration)] = []
   private var typed: [Typed] = []
   // When the picture came back and what was typed over it couldn't go, or more of that was typed since; nil once
-  // something went to the Mac.
+  // nothing joins it (``closes()``).
   private var restAt: Duration?
   // When something last went that may move the Mac's focus, or that moved with nothing sent that took it.
   private var lastMove: Duration?
@@ -149,14 +149,19 @@ nonisolated struct HeldText {
   }
 
   /// What was typed in Live over the paused picture, which goes as it is back or is kept apart then; nil for nothing to
-  /// read.
+  /// read, and for more of what an earlier pause kept apart, which stands with it among the ``attempts``.
   var ahead: Attempt? {
-    Self.line(typed.filter(\.waits))
+    joins ? nil : Self.line(typed.filter(\.waits))
   }
 
   /// The lines kept apart.
   var attempts: [Attempt] {
-    paused ? apart : apart + Self.lines(ahead)
+    joins ? apart + Self.lines(Self.line(typed.filter(\.waits))) : apart
+  }
+
+  /// Whether more may still join what a pause kept apart.
+  var joins: Bool {
+    restAt != nil
   }
 
   /// Whether committed text waits in the strip instead of going.
@@ -175,17 +180,19 @@ nonisolated struct HeldText {
     paused || keepsRest(at: time)
   }
 
-  /// Something is typed or composed at `time`: as the rest of what a pause kept from the Mac, more of it may follow.
+  /// Something is typed or composed at `time`. As the rest of what a pause kept from the Mac, or over the next pause,
+  /// more of it may follow; else nothing joins that any more, and typing goes as typed.
   ///
   /// - Parameter time: When.
-  /// - Returns: Whether the last of that came before, told once: the keyboard may still have it to fix, and none of it
-  ///   is on the Mac.
-  mutating func typesOn(at time: Duration) -> Bool {
-    guard restAt != nil else {
-      return false
+  mutating func typesOn(at time: Duration) {
+    guard joins else {
+      return
     }
-    restAt = keepsRest(at: time) ? time : nil
-    return restAt == nil
+    if keeps(at: time) {
+      restAt = time
+    } else {
+      closes()
+    }
   }
 
   /// The strip sent `text`, at `time`, with Return after it or not.
@@ -231,7 +238,7 @@ nonisolated struct HeldText {
   ///   - time: When.
   mutating func went(secret: Bool, at time: Duration) {
     went = (time, secret)
-    restAt = nil
+    closes()
   }
 
   /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held. A Delete there clears a password cut short, unless it
@@ -260,7 +267,7 @@ nonisolated struct HeldText {
   /// that may, as ⌘ held for the next key.
   mutating func mayMove(at time: Duration) {
     lastMove = time
-    restAt = nil
+    closes()
     // From here the password is the person's to judge: a ⌘A or a click there is how a field is cleared too, and only
     // they see what a ⌘V left in it.
     if !paused {
@@ -296,15 +303,15 @@ nonisolated struct HeldText {
   }
 
   /// The visit was seen to pause at `time`: what went within ``late`` before is on its way or lost, and what is typed
-  /// next waits. As the rest of what the last pause kept apart it doesn't go either.
+  /// next waits. What could still join what the last pause kept apart as this one began, up to ``late`` before, does.
   ///
   /// - Parameters:
   ///   - time: When.
   ///   - leaving: Whether it paused as the person left Echo, when all that went before is first seen to the Mac.
   mutating func pause(at time: Duration, leaving: Bool = false) {
-    let keepsRest = keepsRest(at: time)
-    restAt = nil
-    gathers()
+    if leaving || !keepsRest(at: time - Self.late) {
+      closes()
+    }
     passes(to: time)
     paused = true
     if leaving {
@@ -312,7 +319,7 @@ nonisolated struct HeldText {
       typed = []
       went = nil
     }
-    aheadMoved = !leaving && (keepsRest || movedJust(before: time))
+    aheadMoved = joins || !leaving && movedJust(before: time)
     lost = false
   }
 
@@ -339,7 +346,7 @@ nonisolated struct HeldText {
       if lost, went?.secret == true {
         cut = cut ?? time
       }
-      restAt = wordMoved || !sent.isEmpty || !typed.isEmpty ? time : nil
+      restAt = joins || wordMoved || !sent.isEmpty || !typed.isEmpty ? time : nil
       apart += sent.map(\.attempt)
       for index in typed.indices {
         typed[index].waits = true
@@ -356,7 +363,7 @@ nonisolated struct HeldText {
 
   /// The word composed where the Mac's focus may have moved from is chosen: it is kept apart, and typing goes on live.
   mutating func wordChosen(_ word: [TypingBuffer.Sent]) {
-    gathers()
+    closes()
     apart += Self.lines(Attempt(text: TypedAhead(word).text, returned: false))
     cleared()
   }
@@ -390,7 +397,7 @@ nonisolated struct HeldText {
     if turned, !paused {
       cut = nil
     }
-    let answers = turned && left?.alone != false
+    let answers = turned && (left?.alone ?? !named)
     if answers {
       left = nil
     }
@@ -398,17 +405,10 @@ nonisolated struct HeldText {
     if field == .secret {
       takesPassword(at: time)
     } else if named, left == nil {
-      if answers {
-        uncovers()
-      }
       for index in typed.indices {
         typed[index].heard = true
+        typed[index].hidden = typed[index].hidden && !answers
       }
-    } else {
-      return
-    }
-    if !keepsRest(at: time) {
-      gathers()
     }
   }
 
@@ -442,7 +442,7 @@ nonisolated struct HeldText {
   mutating func putAside(_ text: String) {
     let reason = editing == nil ? Attempt.Reason.waits : .uncertain
     let shown = editing?.hides == true ? TypedAhead.dots(text) : text
-    gathers()
+    closes()
     apart.append(Attempt(text: text, returned: editing?.returned ?? false, reason: reason, shown: shown))
   }
 
@@ -490,8 +490,7 @@ nonisolated struct HeldText {
       return nil
     }
     if !apart.indices.contains(index) {
-      restAt = nil
-      gathers()
+      closes()
     }
     return apart.remove(at: index)
   }
@@ -502,9 +501,6 @@ nonisolated struct HeldText {
   private mutating func mayLeave(at time: Duration, submits: Bool = false) {
     passes(to: time)
     let keeps = keeps(at: time)
-    if !keeps {
-      gathers()
-    }
     left = (time, !keeps && left == nil && !typed.contains(where: \.hidden))
     for index in typed.indices where !submits {
       typed[index].past = true
@@ -542,14 +538,14 @@ nonisolated struct HeldText {
     aheadMoved = aheadMoved || paused
   }
 
-  // The lines typed in Live last and kept apart are whole: nothing joins them, and a field heard of next isn't the one
-  // they were typed for.
-  private mutating func gathers() {
-    guard !paused else {
+  // The lines typed in Live last and kept apart are whole: nothing joins them any more.
+  private mutating func closes() {
+    guard joins else {
       return
     }
     apart = attempts
     typed.removeAll(where: \.waits)
+    restAt = nil
   }
 
   // While typing goes to the Mac, what went longer than ``late`` ago arrived, and what may have left the Mac's field
@@ -566,15 +562,8 @@ nonisolated struct HeldText {
       return
     }
     self.left = nil
-    gathers()
-    if named {
-      uncovers()
-    }
-  }
-
-  // What was typed since anything may have left the Mac's field went into an ordinary text one, so it shows.
-  private mutating func uncovers() {
-    for index in typed.indices {
+    // What never went may have been meant for a field the focus never reached, so it stays as it shows.
+    for index in typed.indices where named && !typed[index].waits {
       typed[index].hidden = false
     }
   }

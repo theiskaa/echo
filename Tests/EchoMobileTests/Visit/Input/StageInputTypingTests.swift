@@ -564,6 +564,42 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("what is typed as the picture is back again, or after a silence just over a second, joins what was kept apart")
+  func restAfterNothing() {
+    let clock = ManualClock()
+    var late = false
+    let gaps: [(StageInput) -> Void] = [
+      { input in
+        input.draw(paused)
+        clock.advance(by: .seconds(5))
+      },
+      { input in
+        clock.advance(by: .milliseconds(1100))
+        late = true
+        input.draw(.studio(.controlling))
+        late = false
+      },
+    ]
+    for gap in gaps {
+      let (input, sent) = StageInput.controlling(clock: clock, repliesLate: { late })
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      clock.advance(by: .seconds(2))
+      input.draw(paused)
+      input.type("hello wor")
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+      clock.advance(by: .seconds(2))
+      input.draw(.studio(.controlling))
+      input.type("ld")
+      gap(input)
+      input.draw(.studio(.controlling))
+      clock.advance(by: HeldText.restWithin / 2)
+      input.type(" again")
+      input.type("\n")
+      #expect(sent.all.allSatisfy { $0 == .letGo(LetGo()) })
+      #expect(input.typed.attempts == [.init(text: "hello world again", returned: true)])
+    }
+  }
+
   @Test("a word composed as the picture is back joins what the pause kept apart, however long it takes to choose")
   func composedRest() {
     let clock = ManualClock()

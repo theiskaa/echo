@@ -349,8 +349,7 @@ struct HeldTextTests {
     var time = Duration.seconds(12)
     for character in "ld\nhunter2" {
       time += HeldText.restWithin - .milliseconds(1)
-      let over = hold.typesOn(at: time)
-      #expect(!over)
+      hold.typesOn(at: time)
       hold.typed([.typed(character)], at: time)
     }
     #expect(
@@ -360,8 +359,9 @@ struct HeldTextTests {
     )
     time += HeldText.restWithin
     #expect(!hold.keepsRest(at: time))
-    let told = [hold.typesOn(at: time), hold.typesOn(at: time)]
-    #expect(told == [true, false])
+    hold.typesOn(at: time)
+    #expect(!hold.joins)
+    #expect(hold.attempts.count == 2)
   }
 
   @Test("a click, text, a key or the line let go ends the rest of it, and a modifier or an older line let go doesn't")
@@ -386,17 +386,38 @@ struct HeldTextTests {
     }
   }
 
-  @Test("the rest of what a pause kept apart, typed over the next pause, doesn't go without its start")
+  @Test("what a pause kept apart takes the rest of it over the next pause, and after it as long again, but not later")
   func restOverNextPause() {
+    let over = Duration.seconds(12) + HeldText.restWithin + HeldText.late
+    for (next, joins) in [(over - .milliseconds(1), true), (over, false)] {
+      var hold = named
+      hold.pause(at: .seconds(10))
+      hold.typed([.text("hello wor")], at: .seconds(11))
+      hold.aheadMoves()
+      _ = hold.resume(at: .seconds(12))
+      hold.pause(at: next)
+      var typing = hold
+      typing.typesOn(at: .seconds(16))
+      typing.typed([.typed("l")], at: .seconds(16))
+      #expect(typing.ahead == (joins ? nil : .init(text: "l", returned: false)))
+      #expect(typing.resume(at: .seconds(20)).isEmpty == joins)
+      #expect(typing.attempts.map(\.text) == [joins ? "hello worl" : "hello wor"])
+      _ = hold.resume(at: .seconds(20))
+      #expect(hold.keepsRest(at: .seconds(20) + HeldText.restWithin - .milliseconds(1)) == joins)
+    }
+  }
+
+  @Test("leaving Echo ends the rest of what a pause kept apart, which stays")
+  func leavingEndsRest() {
     var hold = named
     hold.pause(at: .seconds(10))
     hold.typed([.text("hello wor")], at: .seconds(11))
     hold.aheadMoves()
     _ = hold.resume(at: .seconds(12))
-    hold.pause(at: .milliseconds(12_500))
-    hold.typed([.text("ld")], at: .seconds(13))
-    #expect(hold.resume(at: .seconds(14)).isEmpty)
-    #expect(hold.attempts.map(\.text) == ["hello wor", "ld"])
+    hold.pause(at: .seconds(12), leaving: true)
+    hold.typed([.text("ld")], at: .seconds(12))
+    #expect(hold.resume(at: .seconds(12)) == [.fix(deletes: 0, text: "ld")])
+    #expect(hold.attempts.map(\.text) == ["hello wor"])
   }
 
   @Test("what is typed after a pause that kept nothing from the Mac is no rest, though where it goes may have changed")

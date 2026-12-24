@@ -287,10 +287,11 @@ extension StageInput {
   }
 
   /// A silence just over a second pauses nothing, and what went over it is judged at its end, once what the Mac said
-  /// meanwhile was heard: it is kept apart, as after a pause, only where something may have moved the Mac's focus.
+  /// meanwhile was heard: it is kept apart, as after a pause, only where something may have moved the Mac's focus. What
+  /// a pause kept apart is joined after it as after another pause.
   func judgeSilence() {
     let late = visit?.repliesLate() == true
-    if repliedLate, !late, hold.movedJust(before: elapsed()) {
+    if repliedLate, !late, hold.joins || hold.movedJust(before: elapsed()) {
       pauseTyping(true)
     }
     repliedLate = late
@@ -425,7 +426,9 @@ extension StageInput {
   // Something is typed or composed. Once the rest of what a pause kept from the Mac is over, the keyboard forgets it: a
   // fix of it would delete something else there.
   private func typesOn() {
-    if hold.typesOn(at: elapsed()) {
+    let joined = hold.joins
+    hold.typesOn(at: elapsed())
+    if joined, !hold.joins {
       forgetTail(.move, settling: false)
     }
   }
