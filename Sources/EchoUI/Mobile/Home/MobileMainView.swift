@@ -240,7 +240,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         slot: slot,
         filesOnGround: filesPlace != nil,
         skipLesson: { send(.skipLesson) },
-        take: { send(.takeOnPad) },
+        take: take,
         act: actOnFiles,
         tip: state.keys?.tip,
         tipActs: state.keys?.isEnabled ?? false,
@@ -405,7 +405,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         strip: strip,
         stacks: rowStacks,
         send: { send(.keys($0)) },
-        take: { send(.main(.viewer(.control))) }
+        take: take
       )
       .frame(height: slotHeight)
       .transition(
@@ -414,6 +414,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           : AnyTransition(KeyRowEntrance(travels: !reduceMotion))
       )
     }
+  }
+
+  // Takes control as Take Control on the pad or in the keys row's place asks, telling the pad where it has the button's
+  // place next.
+  private func take() {
+    send(slot.takesOnPad ? .takeOnPad : .main(.viewer(.control)))
   }
 
   // The keys as the rail beside the picture has them: none while Echo's keyboard has them at the picture's foot.

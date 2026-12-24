@@ -443,23 +443,34 @@ final class MobileController {
   var menu: MobileMenuState {
     var menu = menu(covered: pictureCovered)
     menu.open = open
+    menu.looksAgain = looksAgain
     return menu
   }
 
   // What Open in File does on the page in front: nothing while a visit is under way or something is over the window.
   // The page is the window's own as it draws, so ``menu(covered:)``, which that draw reads, never asks for it.
   private var open: MainEvent? {
-    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered else {
+    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered, !scan.isUp, !palette.isOpen
+    else {
       return nil
     }
     return current.stage.open
   }
 
-  // Whether something of Echo's is over the window's page and its list: Settings, Gestures, the sheet for adding a Mac,
-  // Actions, a picker, the card of what the device saves, or a Mac's name being changed.
+  // Whether Look Again in View applies: none runs yet, and what it finds has a place in sight, as on the list of Macs,
+  // a page in the picture's place and the sheet for adding a Mac, also behind Actions, which shows its key.
+  private var looksAgain: Bool {
+    guard stage != nil, !search.isLooking, !windowCovered else {
+      return false
+    }
+    let aside = steppedAside(in: search.directory.listed)
+    return scan.isUp || front == .list || onStage(steppedAside: aside) == nil || listCoversPicture(steppedAside: aside)
+  }
+
+  // Whether something of Echo's is over the window's page and its list, the sheet for adding a Mac and Actions aside:
+  // the introduction, Settings, Gestures, a picker, the card of what the device saves, or a Mac's name being changed.
   private var windowCovered: Bool {
-    settings.isOpen || gesturesOpen || scan.isUp || palette.isOpen || picking != nil || savingOpen
-      || settings.editing != nil
+    introducing || settings.isOpen || gesturesOpen || picking != nil || savingOpen || settings.editing != nil
   }
 
   // What the menu bar shows, with the picture covered or not.
@@ -473,7 +484,6 @@ final class MobileController {
       pointing: stage?.pane.input.touchMode,
       covered: covered || savingOpen || picking != nil,
       addsMac: stage != nil && !scan.isUp && picking == nil,
-      looks: stage != nil && !search.isLooking,
       keysDown: stage?.pane.input.commandKeysDown ?? [],
       introducing: introducing
     )
@@ -1359,10 +1369,11 @@ final class MobileController {
   }
 
   // Whether the list of Macs shows over the picture of a visit that has the window, the person having stepped aside
-  // from it or not.
+  // from it or not: never in a window one column wide, which shows the picture alone, whatever was made of the two
+  // while it was wider.
   private func listCoversPicture(steppedAside: Bool) -> Bool {
     let onStage = onStage(steppedAside: steppedAside)
-    return onStage != nil && columns.columns(onStage: onStage) == .both
+    return !oneColumn && onStage != nil && columns.columns(onStage: onStage) == .both
   }
 
   // The serial of the visit whose picture has the window now; nil while none has it, or the person stepped aside from

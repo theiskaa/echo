@@ -156,7 +156,6 @@ final class StageInput {
   @ObservationIgnored var hold = HeldText() {
     didSet {
       buffer.holds = hold.holds
-      buffer.dropsSecret = hold.stops
       buffer.dictates = hold.dictating
     }
   }
@@ -273,7 +272,8 @@ final class StageInput {
   /// Whether the pad's stroke under way landed as the lesson's practice: once the lesson ends, what it would still
   /// press or click goes nowhere.
   @ObservationIgnored var padPractised = false
-  /// When the person last pressed Take Control on the pad (``takenOnPad()``), on the input's own clock; nil before.
+  /// When the person last pressed a Take Control in the pad's place (``takenOnPad()``), on the input's own clock; nil
+  /// before.
   @ObservationIgnored var tookOnPad: Duration?
   /// Whether the pad's stroke under way landed just after that press (``KeyRowLayout/settle``), so its tap may be the
   /// second of a quick two on the button, and clicks nothing.
@@ -392,14 +392,14 @@ final class StageInput {
       insertAndReturn()
       return false
     }
-    let written = WrittenPress(press, shortcut: choice().shortcut)
+    let written = WrittenPress(press, shortcut: choice().shortcut, passwordCut: secret && hold.passwordCut)
     if let written, writesHere(tab: written == .text("\t")) {
       return writeHere(written, by: press.usage)
     }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
     let code = HIDKeyCodes.code(press.usage)
     let isKey = code.map { !KeyCode.isModifier($0) } ?? false
-    forgetTail(elsewhere: isKey)
+    forgetTail(code.map(DictatedText.Gap.init(after:)) ?? .pause)
     if isKey {
       typedMayMove()
     }
@@ -608,7 +608,7 @@ final class StageInput {
     if !controlReturns {
       typingEnds()
     }
-    forgetTail(elsewhere: !controlReturns)
+    forgetTail(controlReturns ? .pause : .move)
     pointer.letGo()
     forgetPad()
     practice.letGo()

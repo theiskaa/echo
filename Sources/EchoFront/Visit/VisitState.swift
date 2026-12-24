@@ -93,7 +93,8 @@ struct VisitState {
 
   /// The Mac open, until its visit is left; nil while there is none.
   private(set) var opened: VisitOpened?
-  /// The paired Mac a session of this visit got into, from then until the visit is left, whether that session lasts.
+  /// The paired Mac a session of this visit got into, from then until the visit is left or starts afresh, whether that
+  /// session lasts.
   var gotInto: KeyHash?
   /// Whether the visit's sessions run, one after another: from the Mac being opened, or tried again, until the visit
   /// is left, paused or told the codes differ. An ended visit ran out of sessions by itself.
@@ -407,6 +408,7 @@ struct VisitState {
     stillWaiting = false
     pairAgainFailed = nil
     paused = nil
+    gotInto = nil
     mode = .watching
     takenFor = nil
     tookControl = false

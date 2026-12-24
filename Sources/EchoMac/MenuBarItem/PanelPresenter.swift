@@ -30,7 +30,7 @@ enum PanelPresenter {
       isLooking: facts.looking && macs.isEmpty,
       lookingTitle: MacWords.lookingForMacs,
       emptyTitle: MenuWords.noMacsTitle,
-      emptyDetail: MenuWords.noMacsDetail,
+      emptyDetail: facts.localNetworkOff ? MainWords.localNetworkOff : MenuWords.noMacsDetail,
       addMac: MacWords.pair,
       openEcho: MenuWords.openEcho,
       settings: MenuBarWords.settings,

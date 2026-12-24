@@ -757,6 +757,21 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
+  @Test("a visit from a row no look lists any more chooses no row, as no Mac is being added beside the list")
+  func visitWithoutARow() {
+    let work = ListedMac(
+      id: "Work.local",
+      name: "Work",
+      address: "Work.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let shown = state([work], chosen: chosen, visit: visit(.ended(.cantReach(afterDrop: false))))
+    #expect(shown.bar?.name == "Studio")
+    #expect(shown.selected == nil)
+  }
+
   @Test("the page offers to scan a Mac's code before the camera was asked for and once allowed")
   func scanOffered() throws {
     for camera in [CameraAccess.notAsked, .allowed] {
@@ -887,6 +902,16 @@ struct MobilePresenterTests {
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let routed = try #require(page(state([away], paired: [paired], chosen: chosen)))
     #expect(routed.away == nil)
+  }
+
+  @Test("a Mac never paired that didn't answer says so on its page, and nothing of being away from home")
+  func unpairedOutOfReach() throws {
+    var silent = studio
+    (silent.online, silent.sharing) = (nil, false)
+    let chosen = Chosen.mac(choiceID: silent.choiceID)
+    let shown = try #require(page(state([silent], paired: [pairedStudio.known], chosen: chosen)))
+    #expect(shown.page.line == MobileWords.cantReachHere)
+    #expect(shown.away == nil)
   }
 
   @Test("a Mac that can be reached has no away note")

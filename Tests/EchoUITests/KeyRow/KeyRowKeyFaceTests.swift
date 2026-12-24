@@ -10,10 +10,11 @@
   struct KeyRowKeyFaceTests {
     @Test("a key that goes with no finger on it sends nothing, as a finger may hold it where it stands by then")
     func goesUntouched() async {
-      let (going, tell) = AsyncStream.makeStream(of: KeyRowEvent?.self)
-      var told = going.makeAsyncIterator()
+      let (going, tell) = AsyncStream.makeStream(of: Void.self)
+      var gone = going.makeAsyncIterator()
+      var sent: [KeyRowEvent] = []
       let place = { (shows: Bool) in
-        Place(shows: shows, send: { tell.yield($0) }, gone: { tell.yield(nil) })
+        Place(shows: shows, send: { sent.append($0) }, gone: { tell.yield() })
       }
       let hosting = NSHostingView(rootView: place(true))
       hosting.frame = CGRect(x: 0, y: 0, width: Place.side * 2, height: Place.side)
@@ -24,12 +25,14 @@
       hosting.layoutSubtreeIfNeeded()
       hosting.rootView = place(false)
       hosting.layoutSubtreeIfNeeded()
-      #expect(await told.next() == .some(nil))
+      // The row tells that it went before its keys do, all in one turn, so what they sent is there as this goes on.
+      await gone.next()
+      #expect(sent.isEmpty)
       window.close()
     }
   }
 
-  // A key and the arrows' joystick, which go together, and then what tells that they went.
+  // A key and the arrows' joystick, which go together, and what tells that they went.
   private struct Place: View {
     static let side: CGFloat = 44
     let shows: Bool

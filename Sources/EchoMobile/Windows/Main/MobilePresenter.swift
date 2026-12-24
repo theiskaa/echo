@@ -92,7 +92,8 @@ enum MobilePresenter {
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows where it was asked
     // for, also once a look lists its Mac while it pairs, unless the person stepped aside from it to that page.
-    let asked = !steppedAside && (visit?.typed == true || visit?.scanned == true || unlisted)
+    let adds = visit?.typed == true || visit?.scanned == true
+    let asked = !steppedAside && (adds || unlisted)
     let showsVisit = selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked)
     if introduction == nil, showsVisit, let page = visitPage {
       (bar, visitStage) = Self.shown(page.0, page.1)
@@ -149,7 +150,7 @@ enum MobilePresenter {
       if mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
         shown.localNetwork = localNetwork
       }
-      if mac.isOutOfReach, !directory.hasRoute(to: mac.choiceID) {
+      if mac.isOutOfReach, mac.pairedKey != nil, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
           title: MobileWords.awayFromHome,
           detail: MobileWords.needsTailscale,
@@ -198,7 +199,8 @@ enum MobilePresenter {
         editor: editor,
         camera: selection.scan.camera
       ),
-      selected: selected,
+      // A visit begun from a row since gone adds no Mac, so the list beside it stays whole.
+      selected: selected == .add && visitStage != nil && !adds ? nil : selected,
       stage: stage,
       bar: bar,
       picture: shownPicture,

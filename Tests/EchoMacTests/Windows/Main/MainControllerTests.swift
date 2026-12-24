@@ -7,8 +7,10 @@ import EchoTestSupport
 import EchoUI
 import EchoViewer
 import Foundation
+import Synchronization
 import Testing
 
+@testable import EchoFront
 @testable import EchoMac
 
 @MainActor
@@ -111,6 +113,33 @@ struct MainControllerTests {
     #expect(shared == [true])
   }
 
+  @Test("with Local Network off the pair page and the panel say where to turn it on, until a look hears this network")
+  func localNetworkOff() async {
+    let isOff = Mutex(true)
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let main = MainController.bare(
+      Preferences(PreferenceStore.inMemory()),
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      nearby: Nearby { NearbyLook(macs: [], browse: isOff.withLock(\.self) ? .refused : .underWay(after: .zero)) }
+    )
+    // The pair page shows once the Macs are read.
+    await main.echo.refreshMacs()
+    let lines = { () -> [String]? in
+      guard case .pair(let page) = main.state.stage, page.look?.isLooking == false else {
+        return nil
+      }
+      return [page.line, main.echo.panel.emptyDetail]
+    }
+    main.send(.lookAgain)
+    await main.echo.search.lookEnds()
+    #expect(lines() == [MainWords.localNetworkOff, MainWords.localNetworkOff])
+    isOff.withLock { $0 = false }
+    main.send(.lookAgain)
+    await main.echo.search.lookEnds()
+    #expect(lines() == [MainWords.addMacLine, MenuWords.noMacsDetail])
+  }
+
   @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")
   func renameStarts() async throws {
     let preferences = Preferences(PreferenceStore.inMemory())
@@ -167,6 +196,34 @@ struct MainControllerTests {
     await eventually { main.visit?.ended == true }
     main.echo.send(.forgetOpened(id: work.rowID))
     #expect(main.visit == nil)
+  }
+
+  @Test(
+    "a Mac reads as out of reach as soon as its visit is lost, or left while reconnecting, on its row and its page",
+    arguments: [true, false]
+  )
+  func outOfReach(lost: Bool) async throws {
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let (viewer, host, close) = Link.memoryPair(viewer: .sample("home"), host: work.key)
+    defer { close() }
+    let main = try await opening(work) { _, _, _, _, _ in viewer }
+    try await host.welcome()
+    await untilObserved { main.echo.directory.isHeard(at: "work.local") }
+    let visit = try #require(main.echo.viewer?.visit)
+    if lost {
+      visit.end(.cantReach(afterDrop: true))
+      #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])
+    } else {
+      let watching = try #require(visit.state.watched)
+      visit.state.retry(from: watching)
+    }
+    visit.disconnect()
+    #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])
+    guard case .mac(let page) = main.state.stage else {
+      Issue.record("work's own page didn't show")
+      return
+    }
+    #expect(page.line == MacWords.cantReach)
   }
 
   @Test("a Mac being opened is cancelled by Esc until it lets this one in, never after, nor once the visit ended")

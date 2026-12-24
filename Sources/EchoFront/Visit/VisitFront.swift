@@ -35,7 +35,8 @@ package struct VisitFront: Sendable {
   package var present: @MainActor @Sendable () -> Void
   /// Gets the newer Echo the other Mac asked for.
   package var download: @MainActor @Sendable () -> Void
-  /// Called after a visit moves on, so the paired Macs can be read again.
+  /// Called after a visit moves on, so the paired Macs can be read again, and just before one is left while nobody
+  /// answers in it.
   package var changed: @MainActor @Sendable () -> Void
   /// Given how long a visit took to its first picture, once it drew; nil where nothing counts it.
   package var firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?

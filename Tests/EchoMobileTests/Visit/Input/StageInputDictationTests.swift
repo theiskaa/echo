@@ -129,6 +129,27 @@ struct StageInputDictationTests {
     #expect(sent.all.count == before)
   }
 
+  @Test("after a Delete of the row, a hardware comma or ⌘S in a sentence its next word goes with the space before it")
+  func keysInSentence() throws {
+    let commandFlag = 1 << 20
+    let ways: [[(StageInput) -> Void]] = [
+      [{ $0.tapRow(.delete) }],
+      [{ _ = $0.began(.test(0x36, 0, ",")) }],
+      [{ _ = $0.began(.test(0xE3, commandFlag)) }, { _ = $0.began(.test(0x16, commandFlag, "s")) }],
+    ]
+    for way in ways {
+      let (input, sent) = dictating("Hello word")
+      for act in way {
+        act(input)
+      }
+      let before = sent.all.count
+      change("Hello word", to: "Hello world again.", in: input)
+      let after = sent.all.dropFirst(before)
+      #expect(try after.contains(text(" again.")))
+      #expect(try !after.contains(.key(KeyCode.delete, true)))
+    }
+  }
+
   @Test(
     "last words that come once the microphone is off never go where the Mac's focus moved since, for a password too",
     arguments: [Focus.Field.text, .secret]
@@ -169,35 +190,53 @@ struct StageInputDictationTests {
     #expect(try sent.all == [text("Hello word"), text(" it"), text(" is late")])
   }
 
+  @Test("a key by hand once the microphone is off goes at once, by itself, after a phrase that waits for iOS")
+  func keyAfterPhrase() throws {
+    let (input, sent) = dictating("Hello")
+    focus(on: .notText, turn: 1, in: input)
+    input.typeReplacing(0..<5, with: "Hello there")
+    input.dictating(false)
+    input.type("j")
+    #expect(try sent.all == [text("Hello"), text(" there"), text("j")])
+  }
+
   @Test("one Delete by hand as iOS takes its guess back for the final words never sends the sentence twice")
   func deleteBeforeFinalWords() throws {
     let (input, sent) = dictating("Hello word")
     input.typeDelete()
     change("Hello word", to: "Hello world.", in: input)
-    #expect(try sent.all == [text("Hello word"), .key(KeyCode.delete, true), .key(KeyCode.delete, false), text("ld.")])
+    #expect(try sent.all == [text("Hello word"), .key(KeyCode.delete, true)])
   }
 
-  @Test("a letter typed while the person dictates goes with the row's modifier, which it uses up")
+  @Test("a letter typed while the person dictates goes with the row's modifier, which it uses up, and the words go on")
   func letterWithModifier() throws {
     let (input, sent) = dictating("Hello")
     input.tapRow(.command)
     let before = sent.all.count
     input.type("c")
-    #expect(try sent.all.dropFirst(before) == [text("c"), .key(KeyCode.leftCommand, false)])
+    input.typeReplacing(0..<5, with: "Hello world")
+    #expect(try sent.all.dropFirst(before) == [text("c"), .key(KeyCode.leftCommand, false), text(" world")])
   }
 
-  @Test("Line begun in the middle of a sentence takes nothing of it, and all of the next dictation")
+  @Test("Line begun in a sentence, though a Delete by hand came first, takes nothing of it, and all of the next one")
   func lineInSentence() throws {
-    let (input, sent) = dictating("Hello")
-    input.line = true
-    input.typeReplacing(0..<5, with: "Hello world")
-    change("Hello", to: "Hello, world.", in: input)
-    #expect(!input.typed.drafts)
-    input.dictating(false)
-    input.dictating(true)
-    input.type("Bye")
-    #expect(input.typed.waiting == "Bye")
-    #expect(try sent.all == [text("Hello")])
+    for deletes in [false, true] {
+      let (input, sent) = dictating("Hello")
+      if deletes {
+        input.typeDelete()
+      }
+      let before = sent.all.count
+      input.line = true
+      let guess = input.buffer.text
+      input.typeReplacing(0..<guess.utf16.count, with: "Hello world")
+      change("Hello", to: "Hello, world.", in: input)
+      #expect(!input.typed.drafts)
+      input.dictating(false)
+      input.dictating(true)
+      input.type("Bye")
+      #expect(input.typed.waiting == "Bye")
+      #expect(sent.all.count == before)
+    }
   }
 
   @Test("words dictated on over a paused picture go once it is back as iOS last gave them, leaving what went before")
@@ -208,7 +247,19 @@ struct StageInputDictationTests {
     change("Hello there", to: "Hallo, they are", in: input)
     let before = sent.all.count
     input.draw(.studio(.controlling))
-    #expect(try sent.all.dropFirst(before) == [text(" they are")])
+    #expect(try sent.all.dropFirst(before) == [text(", they are")])
+  }
+
+  @Test("words let go over a paused picture leave the space before the next one in")
+  func discardedOverPause() throws {
+    let (input, sent) = dictating("Hello")
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    input.typeReplacing(0..<5, with: "Hello there")
+    input.discardAhead()
+    let before = sent.all.count
+    input.draw(.studio(.controlling))
+    input.typeReplacing(0..<11, with: "Hello there again")
+    #expect(try sent.all.dropFirst(before) == [text(" again")])
   }
 
   @Test("what is said over a pause the Mac's focus moves in is kept apart as one text, with what iOS adds to it after")
@@ -273,11 +324,12 @@ struct StageInputDictationTests {
     input.typeReplacing(0..<10, with: "Dear Anna,\nhow are")
     focus(on: .text, turn: 2, in: input)
     change("Dear Anna,\nhow are", to: "Dear Anna,\nHow are you?", in: input)
+    input.type(" Bye.")
     #expect(input.typed.attempts.isEmpty)
     input.dictating(false)
     try await over(input)
     #expect(try sent.all == [text("Dear Anna,")])
-    #expect(input.typed.attempts == [.init(text: "\nHow are you?", returned: false, reason: .refused)])
+    #expect(input.typed.attempts == [.init(text: "\nHow are you? Bye.", returned: false, reason: .refused)])
     #expect(!input.typed.drafts)
   }
 }

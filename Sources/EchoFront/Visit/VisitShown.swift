@@ -20,7 +20,7 @@ package struct VisitShown: Equatable {
   package let letIn: Bool
   /// Whether the visit ended, and shows how.
   package let ended: Bool
-  /// Whether it ended with nothing answering, never let in.
+  /// Whether it ended with nothing answering as it was opened, or opened again after it ended.
   package let unanswered: Bool
   /// Whether it is pairing: the code being compared, or the other Mac asking its person to allow this device.
   package let pairing: Bool

@@ -149,15 +149,13 @@ struct MacRowPresenterTests {
     }
     #expect(
       shown.map(\.detail) == [
-        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.notSharing,
+        MacWords.otherKey, MacWords.cantReach, MacWords.offline, MacWords.looking, MacWords.cantReach,
         MacWords.connecting, MacWords.openHere, MacWords.connecting,
       ]
     )
     #expect(shown.map(\.dot) == [.caution, nil, nil, nil, nil, nil, .open, nil])
-    #expect(
-      shown.map(\.hint) == [nil, nil, MacWords.offlineHint, nil, MacWords.turnOnSharing("work"), nil, nil, nil]
-    )
-    #expect(shown.map(\.reach) == [.open, .open, .closed, .open, .closed, .opening, .open, .opening])
+    #expect(shown.map(\.hint) == [nil, nil, MacWords.offlineHint, nil, nil, nil, nil, nil])
+    #expect(shown.map(\.reach) == [.open, .open, .closed, .open, .open, .opening, .open, .opening])
     #expect(
       shown.map(\.open) == [
         MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.open, MacWords.show,

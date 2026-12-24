@@ -143,12 +143,12 @@ struct MacPagePresenterTests {
     #expect(shown.map(\.badge?.tone) == [.waiting, .ended, nil, nil, .ended])
     #expect(
       shown.map(\.line) == [
-        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking, MacWords.notSharingTurnOn,
+        MacWords.otherKey, MacWords.cantReach, MacWords.offlineWakeIt, MacWords.looking, MacWords.cantReach,
       ]
     )
     #expect(shown.map(\.open) == [MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open])
-    #expect(shown.map(\.canOpen) == [true, true, false, true, false])
-    #expect(shown.map(\.note) == [nil, opened, nil, openedThere, nil])
+    #expect(shown.map(\.canOpen) == [true, true, false, true, true])
+    #expect(shown.map(\.note) == [nil, opened, nil, openedThere, openedThere])
     #expect(shown.map(\.dot) == [nil, nil, nil, nil, nil])
   }
 

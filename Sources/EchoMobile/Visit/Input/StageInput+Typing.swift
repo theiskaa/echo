@@ -25,7 +25,7 @@ extension StageInput {
   /// - Parameter text: The text.
   func type(_ text: String) {
     // With the keyboard the person's again, one character is typed by hand, unless iOS took words back for it.
-    if dictationEnds != nil, text.count == 1, !buffer.owes {
+    if dictationEnds != nil, text.count == 1, buffer.dictated?.tookBack != true {
       dictationEnded()
     }
     guard !(dropsDictation && hold.dictating) else {
@@ -45,9 +45,7 @@ extension StageInput {
       }
       return
     }
-    // A character typed with a modifier of the row on is that modifier's key, never a word.
-    let pressed = text.count == 1 && !keys.rowModifiers.isEmpty
-    go { $0.insert(text, pressed: pressed) }
+    go { $0.insert(text, held: keys.rowModifiers) }
   }
 
   /// Text written into Line's line as it is, line breaks and all, as a paste writes it.
@@ -77,14 +75,15 @@ extension StageInput {
   }
 
   /// Whether what a key writes stays here, as what the on-screen keyboard types does, rather than going to the Mac as a
-  /// key: over a picture paused with control to come back, as the rest of what a pause kept from the Mac, and in a line
-  /// brought back to edit in Live, but for a Tab, which still takes the Mac's focus on to where that line is to go.
+  /// key: over a picture paused with control to come back, as the rest of what a pause kept from the Mac, in a password
+  /// field to clear first as a pause cut the password short, and in a line brought back to edit in Live, but for a Tab,
+  /// which still takes the Mac's focus on to where that line is to go.
   ///
   /// - Parameter tab: Whether the key is Tab.
   /// - Returns: Whether it stays here.
   func writesHere(tab: Bool) -> Bool {
     let edits = !line && !secret && !commands && !buffer.waiting.isEmpty
-    return edits ? !tab : controlReturns || typesRest
+    return edits ? !tab : controlReturns || (secret ? hold.passwordCut : typesRest)
   }
 
   /// A hardware key went down where what it writes stays here (``writesHere(tab:)``). While the on-screen keyboard's
@@ -264,18 +263,18 @@ extension StageInput {
     dropsDictation = hold.dictating
   }
 
-  /// The tail empties, as the Mac's caret may move, and the keyboard is told. Dictated words that wait for iOS to go on
-  /// with them go first, unless the caret may have moved already.
+  /// The tail empties, as what is before the Mac's caret may not be it any more, and the keyboard is told.
   ///
   /// - Parameters:
-  ///   - moved: Whether it may have.
-  ///   - elsewhere: Whether what is typed next goes to another place, as after a click. Over a pause it never does: all
-  ///     that is typed then goes together, or is kept apart as one.
-  func forgetTail(moved: Bool = false, elsewhere: Bool = true) {
-    if controlling, !moved {
+  ///   - gap: What comes, as what is dictated next begins after it: a key by hand unless said. Over a pause nothing
+  ///     does, as all that is typed then goes together, or is kept apart as one.
+  ///   - settling: Whether dictated words that wait for iOS to go on with them go before it, as they do unless it came
+  ///     already.
+  func forgetTail(_ gap: DictatedText.Gap = .key, settling: Bool = true) {
+    if controlling, settling {
       settleDictated()
     }
-    if buffer.forgetTail(elsewhere: elsewhere && !hold.paused) {
+    if buffer.forgetTail(hold.paused ? .pause : gap) {
       tellTyped()
     }
   }
@@ -300,7 +299,7 @@ extension StageInput {
     }
     guard !paused else {
       hold.pause(at: elapsed(), leaving: !isActive)
-      forgetTail(moved: true)
+      forgetTail(.pause, settling: false)
       return
     }
     settleDictated()
@@ -316,7 +315,7 @@ extension StageInput {
     }
     let ahead = hold.resume(at: elapsed())
     if ahead.isEmpty {
-      forgetTail(elsewhere: moved && !typesRest)
+      forgetTail(moved && !typesRest ? .move : .pause)
     }
     send(ahead)
   }
@@ -377,17 +376,15 @@ extension StageInput {
   // pressed by themselves go as keys with the row's latches, each using up a once; Delete goes as one held Delete for a
   // run of calls, or alone with a once. Longer text and a fix of what was sent go with nothing held there, so no piece
   // of them becomes a shortcut, and leave the latches as they were. Over a paused picture all of it waits for it to be
-  // back, but for a password, and the rest of what a pause kept from the Mac is kept from it too, but for a Delete in a
-  // password field, which clears what a pause left there. A word chosen where the Mac's focus may have moved from goes
-  // nowhere, kept apart, and so does text that can't go as it is: in Live it never waits in the field, where all that
-  // is typed next would join it.
+  // back, but for a password, and the rest of what a pause kept from the Mac is kept from it too. A word chosen where
+  // the Mac's focus may have moved from goes nowhere, kept apart, and so does text that can't go as it is: in Live it
+  // never waits in the field, where all that is typed next would join it.
   private func go(_ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
     typesOn()
     let waited = !buffer.waiting.isEmpty
     let sent = change(&buffer)
-    let isRest = typesRest && !(secret && sent == [.delete])
-    let stays = hold.paused || isRest
-    guard !hold.wordMoved || buffer.marked != nil || isRest else {
+    let stays = secret ? hold.keepsPassword(sent) : hold.paused || typesRest
+    guard !hold.wordMoved || buffer.marked != nil || typesRest else {
       wordChosen(sent)
       return
     }
@@ -397,9 +394,7 @@ extension StageInput {
       buffer.clear()
     }
     forgetMoveOnceEmpty()
-    if secret, stays {
-      hold.cutsPassword()
-    } else if !secret, stays || controlling && !commands {
+    if !secret, stays || controlling && !commands {
       hold.typed(sent, at: elapsed())
     }
     if refused || buffer.changedItself {
@@ -424,7 +419,7 @@ extension StageInput {
   // fix of it would delete something else there.
   private func typesOn() {
     if hold.typesOn(at: elapsed()) {
-      forgetTail(moved: true)
+      forgetTail(.move, settling: false)
     }
   }
 

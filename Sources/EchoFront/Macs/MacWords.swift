@@ -7,7 +7,7 @@ package enum MacWords {
   package static let offline = String(localized: "Offline", comment: "A Mac's row: a Mac the tailnet sees offline")
   package static let cantReach = String(
     localized: "Can't reach",
-    comment: "A Mac's row: a paired Mac that didn't answer, shown neither online nor offline; it can still be opened"
+    comment: "A Mac's row: it didn't answer, and is shown neither online nor offline; it can still be opened"
   )
   package static let looking = String(localized: "Looking…", comment: "A Mac's row: a Mac not yet checked")
   package static let connecting = String(localized: "Connecting…", comment: "A Mac's row: the Mac being opened")

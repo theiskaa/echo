@@ -602,12 +602,12 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
-  @Test("a Mac paired again that no look lists shows the code to compare on the page for adding a Mac")
+  @Test("a Mac paired again that no look lists shows the code to compare, not the first Mac's page")
   func pairedAgainUnlistedShowsItsCode() async throws {
     let (controller, _, close) = try await pairAgain(found: [])
     defer { close() }
     let message = try #require(controller.stage?.visit.shown?.chrome.message)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.selected == nil)
     #expect(controller.state.stage == .message(message))
   }
 
@@ -868,6 +868,39 @@ struct MobileControllerTests {
     controller.stage?.visit.end(.cantReach(afterDrop: true))
     controller.send(.goBack)
     #expect(controller.state.home.everyMac.map(\.summary.status) == [MacWords.cantReach])
+  }
+
+  /// Where a visit stands as it is left.
+  enum Leaving: CaseIterable {
+    /// Its link went silent.
+    case silent
+    /// Its link dropped, and is tried again.
+    case triedAgain
+    /// Echo was away.
+    case paused
+  }
+
+  @Test(
+    "a Mac whose visit is left while nobody answers can't be reached, not ready; left while paused, it stays ready",
+    arguments: Leaving.allCases
+  )
+  func leftUnanswered(_ leaving: Leaving) async throws {
+    let (controller, _, close) = try await letInOnce()
+    defer { close() }
+    let visit = try #require(controller.stage?.visit)
+    var watching = try #require(visit.state.watched)
+    switch leaving {
+    case .silent:
+      watching.silent = true
+      _ = visit.state.heard(.connected(watching))
+    case .triedAgain:
+      visit.state.retry(from: watching)
+    case .paused:
+      visit.pause()
+    }
+    controller.send(.main(.viewer(.leave)))
+    let expected = leaving == .paused ? HomeWords.ready : MacWords.cantReach
+    #expect(controller.state.home.everyMac.map(\.summary.status) == [expected])
   }
 
   @Test("a name typed that nobody answered at gives the page to its Mac once a look hears it there")
@@ -1376,6 +1409,7 @@ struct MobileControllerTests {
   func takeControlUncovers() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
+    controller.send(.oneColumn(false))
     controller.send(.main(.viewer(.watch)))
     await eventually { !input.controlling }
     controller.send(.columns(.both))
@@ -1464,7 +1498,7 @@ struct MobileControllerTests {
     #expect(controller.state.bar == nil)
     controller.send(.showVisit)
     #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.selected == nil)
     #expect(controller.state.stage == .message(message))
   }
 
@@ -1805,6 +1839,7 @@ struct MobileControllerTests {
   func pressUncoversOnlyTheList() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
+    controller.send(.oneColumn(false))
     let picture = CGSize(width: 1000, height: 500)
     controller.send(.columns(.both))
     await eventually { !input.controlling }

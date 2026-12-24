@@ -55,6 +55,14 @@
     /// The same while a look is under way.
     static let pairPageLooking = variant(pairPageFirst) { $0.look = lookingAgain }
 
+    /// The same while Local Network is off for Echo.
+    static let pairPageLocalNetworkOff = variant(pairPageFirst) { page in
+      page.line = """
+        Local Network is off for Echo, so it can't find Macs on this network. Turn it on in System Settings, under \
+        Privacy & Security.
+        """
+    }
+
     /// The page for "Pair…", with two Macs nearby.
     static let pairPage = variant(pairPageFirst) { page in
       page.title = "Add a Mac"
@@ -73,6 +81,7 @@
     static let pairPages = [
       PreviewSample(name: "No Mac yet", state: pairPageFirst),
       PreviewSample(name: "Looking", state: pairPageLooking),
+      PreviewSample(name: "Local Network off", state: pairPageLocalNetworkOff),
       PreviewSample(name: "Macs nearby", state: pairPage),
       PreviewSample(name: "No key", state: pairPageNoKey),
     ]

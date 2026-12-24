@@ -82,6 +82,12 @@ struct SidebarStateTests {
     lost.nearby = [Self.mac("den.local")]
     lost.selected = .mac("office")
     #expect(!lost.choseAnother(since: den) && !den.choseAnother(since: lost))
+    // The card may stay that Mac's though its row is gone, as over how a visit there ended.
+    var gone = lost
+    gone.selected = .mac("den")
+    pair.nearby = lost.nearby
+    #expect(gone.chosenRow == nil && pair.choseAnother(since: gone))
+    #expect(!gone.choseAnother(since: den) && !den.choseAnother(since: gone))
   }
 
   @Test("while the sidebar shows over the card, only that copy carries the editor, so it never opens twice")

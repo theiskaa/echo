@@ -1,4 +1,5 @@
 #if os(macOS)
+  import AppKit
   import SwiftUI
   import Testing
 
@@ -27,14 +28,15 @@
       #expect(UnseenWindow.moves(sidebars([home, offline]), size: PreviewStates.mainSize))
     }
 
-    @Test("a Mac that answers at another address stays as it is in its row, also while its name is typed there")
+    @Test("a Mac's name goes on being typed in the same field as the Mac answers at another address")
     func anotherAddress() {
       let renaming = PreviewStates.sidebarRenaming
       var elsewhere = renaming
       elsewhere.macs[0].id = "office.example.ts.net"
       elsewhere.selected = .mac(elsewhere.macs[0].id)
       elsewhere.editor?.target = .mac(elsewhere.macs[0].id)
-      #expect(UnseenWindow.keeps(sidebars([renaming, elsewhere]), size: PreviewStates.mainSize))
+      let renamed = sidebars([renaming, elsewhere])
+      #expect(UnseenWindow.keeps(NSTextField.self, in: renamed, size: PreviewStates.mainSize))
     }
 
     @Test("a Mac chosen out of the list's sight is scrolled into it, wherever it answers")

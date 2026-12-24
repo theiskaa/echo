@@ -18,7 +18,9 @@
 
     @Test("the field stands one line tall as it comes")
     func oneLine() {
-      let line = NSHostingController(rootView: Text(verbatim: " ").font(Typography.body))
+      let text = Text(verbatim: " ")
+        .font(Typography.body)
+      let line = NSHostingController(rootView: text)
         .sizeThatFits(in: CGSize(width: 377, height: 1000))
         .height
       #expect(Self.height(kept: 0) == TypingRowLayout.line(text: line))

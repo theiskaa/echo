@@ -38,7 +38,7 @@
       }
     }
 
-    @Test("beside a small iPhone's sideways picture every tip stands whole, its ✕ in reach, at any text size")
+    @Test("beside a small iPhone's sideways picture every tip stands whole under a files card at its top, at any size")
     func besideThePicture() throws {
       for size in DynamicTypeSize.allCases where size <= KeyRowLayout.largestText {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
@@ -53,8 +53,10 @@
         )
         let rails = try #require(stand)
         let width = RailLayout.tipWidth(panel: rails.picture.width * RailLayout.panelShare, key: key)
+        // The card stands at the top only over the stats, which begin where it has ended.
+        let room = rails.rails.maxY - rails.picture.minY - ViewerLayout.statsTop
         for tip in tips {
-          #expect(height(tip, width: width, at: size) <= rails.rails.height, "\(size): \(tip.note.words)")
+          #expect(height(tip, width: width, at: size) <= room, "\(size): \(tip.note.words)")
         }
       }
     }

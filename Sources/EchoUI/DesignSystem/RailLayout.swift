@@ -25,15 +25,18 @@ enum RailLayout {
   /// each large instead.
   static let largestText = DynamicTypeSize.xxxLarge
 
-  /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands, and wider as its words
-  /// grow, so on a small iPhone it stands under a files card at the picture's top, its ✕ in reach at any text size.
+  /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands at the text's usual
+  /// size, and up to the whole of it in larger text, whose words take room as the square of their size where the
+  /// picture grows no taller, so on a small iPhone it stands under a files card at the picture's top, its ✕ in reach
+  /// at any text size. Never wider than a note's card spreads, which would then stand away from the keys.
   ///
   /// - Parameters:
   ///   - panel: How wide the panel is.
   ///   - key: A key's height, as scaled.
   /// - Returns: The width.
   static func tipWidth(panel: CGFloat, key: CGFloat) -> CGFloat {
-    panel / 2 * key / KeyRowLayout.key
+    let grown = key / KeyRowLayout.key
+    return min(panel, NoteCardLayout.width, panel / 2 * grown * max(1, grown))
   }
 
   /// How far over the foot of the keys' card the tip about them ends, beside the card over the picture's near side:

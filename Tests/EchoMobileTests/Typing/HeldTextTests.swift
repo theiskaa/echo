@@ -519,12 +519,13 @@ struct HeldTextTests {
     }
   }
 
-  @Test("a password a pause cut short is one until Return goes, the person clicks or the Mac's focus moves")
+  @Test("a password a pause cut short is one until the person clears it, clicks or the Mac's focus moves")
   func passwordCut() {
     let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
-      ({ $0.pressed(KeyCode.k, at: .seconds(13)) }, true),
-      ({ $0.fieldHeard(.secret, turned: false, at: .seconds(13)) }, true),
-      ({ $0.pressed(KeyCode.returnKey, at: .seconds(13)) }, false),
+      ({ $0.pressed(KeyCode.escape, at: .seconds(13)) }, true),
+      ({ $0.fieldHeard(.secret, turned: false, at: .seconds(60)) }, true),
+      ({ _ = $0.keepsPassword([.delete]) }, true),
+      ({ _ = ($0.keepsPassword([.delete]), $0.keepsPassword([.delete])) }, false),
       ({ $0.mayMove(at: .seconds(13)) }, false),
       ({ $0.fieldHeard(.secret, turned: true, at: .seconds(13)) }, false),
     ]
@@ -540,6 +541,35 @@ struct HeldTextTests {
       #expect(hold.passwordCut)
       act(&hold)
       #expect(hold.passwordCut == still)
+    }
+  }
+
+  @Test("of a password a pause cut short nothing goes till Deletes took back what went nowhere, and one more goes")
+  func clearsPassword() {
+    var hold = HeldText()
+    hold.pause(at: .seconds(10))
+    var kept = [
+      hold.keepsPassword([.typed("h")]), hold.keepsPassword([.text("un")]), hold.keepsPassword([.typed("\n")]),
+    ]
+    _ = hold.resume(at: .seconds(12))
+    kept += [hold.keepsPassword([.typed("t")]), hold.keepsPassword([.typed("\n")])]
+    kept += (0..<4)
+      .map { _ in hold.keepsPassword([.delete]) }
+    #expect(!kept.contains(false))
+    let cleared = [hold.keepsPassword([.delete]), hold.keepsPassword([.typed("h")])]
+    #expect(cleared == [false, false])
+  }
+
+  @Test("a Return alone lost over a pause cuts no password short, and a Delete alone does")
+  func keysOfPassword() {
+    for (key, cuts) in [(TypingBuffer.Sent.typed("\n"), false), (.typed("\t"), false), (.delete, true)] {
+      var hold = HeldText()
+      hold.went(secret: true, at: .milliseconds(9500))
+      hold.pause(at: .seconds(10))
+      let kept = hold.keepsPassword([key])
+      _ = hold.resume(at: .seconds(12))
+      #expect(kept)
+      #expect(hold.passwordCut == cuts)
     }
   }
 
@@ -560,8 +590,98 @@ struct HeldTextTests {
       }
       _ = hold.resume(at: .seconds(12))
       #expect(hold.passwordCut == cut)
-      #expect(hold.keepsRest(at: .seconds(12)) == cut)
     }
+  }
+
+  // What was typed and pressed just before a pause, before the Mac named the password field it went into.
+  enum BeforeNamed: CaseIterable {
+    case tabThenLetters
+    case clickThenLetters
+    case lettersThenReturn
+    case lettersThenTab
+    case lettersThenClick
+  }
+
+  @Test(
+    "letters typed just before the Mac names their field a password's cut the password short once they may be lost",
+    arguments: BeforeNamed.allCases,
+    [true, false]
+  )
+  func passwordBeforeNamed(typed: BeforeNamed, over: Bool) {
+    var hold = named
+    if over {
+      hold.pause(at: .seconds(10))
+    }
+    let time = Duration.milliseconds(over ? 10_500 : 9500)
+    let letters = { (hold: inout HeldText) in
+      hold.typed([.typed("h")], at: time)
+      if !over {
+        hold.went(secret: false, at: time)
+      }
+    }
+    let press = { (hold: inout HeldText, code: UInt16, key: Character) in
+      hold.typed([.typed(key)], at: time)
+      if !over {
+        hold.pressed(code, at: time)
+      }
+    }
+    switch typed {
+    case .tabThenLetters:
+      press(&hold, KeyCode.tab, "\t")
+      letters(&hold)
+    case .clickThenLetters:
+      over ? hold.acts(at: time) : hold.mayMove(at: time)
+      letters(&hold)
+    case .lettersThenReturn:
+      letters(&hold)
+      press(&hold, KeyCode.returnKey, "\n")
+    case .lettersThenTab:
+      letters(&hold)
+      press(&hold, KeyCode.tab, "\t")
+    case .lettersThenClick:
+      letters(&hold)
+      over ? hold.acts(at: time) : hold.mayMove(at: time)
+    }
+    if !over {
+      hold.pause(at: .seconds(10))
+    }
+    hold.aheadMoves()
+    var early = hold
+    early.fieldHeard(.secret, turned: true, at: .seconds(11))
+    _ = early.resume(at: .seconds(12))
+    _ = hold.resume(at: .seconds(12))
+    hold.fieldHeard(.secret, turned: true, at: .milliseconds(12_100))
+    let cuts = typed != .lettersThenTab && typed != .lettersThenClick
+    #expect(hold.passwordCut == cuts)
+    #expect(early.passwordCut == cuts)
+  }
+
+  @Test("letters of a password that arrived cut nothing short, though a click just before them took the focus there")
+  func passwordArrived() {
+    for tapsThePause in [false, true] {
+      var hold = named
+      hold.mayMove(at: .milliseconds(9400))
+      hold.typed([.typed("h")], at: .milliseconds(9500))
+      hold.went(secret: false, at: .milliseconds(9500))
+      hold.pause(at: .seconds(10))
+      hold.fieldHeard(.secret, turned: true, at: .seconds(11))
+      if tapsThePause {
+        hold.acts(at: .seconds(11))
+      }
+      _ = hold.resume(at: .seconds(12))
+      #expect(!hold.passwordCut)
+    }
+  }
+
+  @Test("a password field heard of a while after a line was kept apart cuts no password short")
+  func passwordFieldLater() {
+    var hold = named
+    hold.pause(at: .seconds(10))
+    hold.typed([.text("hello")], at: .seconds(11))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    hold.fieldHeard(.secret, turned: true, at: .seconds(30))
+    #expect(!hold.passwordCut)
   }
 
   @Test("the Mac's focus moving by itself just before a pause keeps what is typed over it apart, and earlier doesn't")
@@ -588,13 +708,5 @@ struct HeldTextTests {
     #expect(hold.dropAttempt(0) == .init(text: "a", returned: false))
     #expect(hold.attempts == [.init(text: "b", returned: true)])
     #expect(hold.dropAttempt(5) == nil)
-  }
-
-  @Test("dictation holds nothing it writes, and stops only what would go into a password field")
-  func dictation() {
-    var hold = HeldText()
-    hold.dictating = true
-    #expect(!hold.holds)
-    #expect(hold.stops)
   }
 }

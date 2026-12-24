@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoUI
 
 extension StageInput {
@@ -58,7 +59,7 @@ extension StageInput {
         }
         break
       }
-      forgetTail(elsewhere: !key.isModifier)
+      forgetTail(gap(after: key))
       // A key straight to the Mac may move its focus from where waiting text was typed for, as a keyboard's does.
       if !key.isModifier {
         typedMayMove()
@@ -122,6 +123,12 @@ extension StageInput {
     }
     keys.armPanel(now: time)
     return chosen == .paste
+  }
+
+  // What a key of the row leaves between what was dictated and what is said next: the joystick's are arrows.
+  private func gap(after key: KeyRowKey) -> DictatedText.Gap {
+    let code = key == .arrows ? KeyCode.left : KeyRowCodes.code(key)
+    return code.map(DictatedText.Gap.init(after:)) ?? .key
   }
 
   /// A finger on the pad slid while the keys row's Switch Apps is held: the Mac's switcher steps, an app for each

@@ -1,4 +1,5 @@
 import EchoFront
+import EchoWire
 
 /// The text the on-screen keyboard reads and writes through the stage's text input, counted in UTF-16 units as UIKit
 /// counts them. It is a short tail of what was already sent, which a keyboard reads back to fix (dictation correcting
@@ -8,7 +9,7 @@ import EchoFront
 /// that reaches the tail goes as the Deletes that take what it changes there (``MacDelete``), then the new text. What
 /// is dictated in Live is changed again and again by iOS, which looks for all it wrote: the tail is never cut
 /// meanwhile, and the Mac is made to match it (``DictatedText``). For a password field nothing is kept: no tail, and
-/// nothing waits, so what is typed while it holds goes nowhere. Pure.
+/// nothing waits, so what is dictated into it goes nowhere. Pure.
 nonisolated struct TypingBuffer: Equatable {
   /// What goes to the Mac, in order.
   enum Sent: Equatable {
@@ -36,8 +37,6 @@ nonisolated struct TypingBuffer: Equatable {
   private(set) var selection = 0..<0
   /// Whether committed text waits here instead of going, as while the person writes a line in Line.
   var holds = false
-  /// Whether what is typed into a password field goes nowhere, as while the picture is paused.
-  var dropsSecret = false
   /// Whether the person dictates now. Each dictation changes only what it typed itself.
   var dictates = false {
     didSet {
@@ -52,7 +51,7 @@ nonisolated struct TypingBuffer: Equatable {
       dictated?.whole = dictatesWhole
     }
   }
-  /// What the Mac has of what was dictated last, until a key is typed by hand.
+  /// What the Mac has of what was dictated last, until a key is typed by hand once the dictation is over.
   private(set) var dictated: DictatedText?
   /// Whether the Mac's field is a password field, of which nothing is kept here. An input method's word being chosen
   /// as it becomes one stays as waiting text, chosen no more, so nothing typed for the password joins it.
@@ -89,9 +88,10 @@ nonisolated struct TypingBuffer: Equatable {
     return String(decoding: Array(units[..<start]) + Array(units[end...]), as: UTF16.self)
   }
 
-  /// Whether something dictated waits for iOS to go on with it (``settleDictated()``).
+  /// Whether something dictated waits for iOS to go on with it (``settleDictated()``): once the dictation is over the
+  /// final words for some it took back too, as what is typed after those is the person's.
   var owes: Bool {
-    dictated?.owes(tail) ?? false
+    dictated.map { $0.owes(tail) || !dictates && $0.tookBack } ?? false
   }
 
   // Whether text from the keyboard is dictation's: while the person dictates, and after it as long as a change iOS
@@ -115,9 +115,10 @@ nonisolated struct TypingBuffer: Equatable {
   ///
   /// - Parameters:
   ///   - string: The text.
-  ///   - pressed: Whether it is a key pressed by hand, which goes as that key even while the person dictates.
+  ///   - held: The modifiers of the keys row that are on, which a key pressed by hand goes with, even while the person
+  ///     dictates.
   /// - Returns: What goes to the Mac.
-  mutating func insert(_ string: String, pressed: Bool = false) -> [Sent] {
+  mutating func insert(_ string: String, held: Modifiers = []) -> [Sent] {
     changedItself = false
     if let marked {
       return commit(replacing: marked, with: string)
@@ -126,7 +127,7 @@ nonisolated struct TypingBuffer: Equatable {
       return typeSecret(string)
     }
     guard keepsHere || waits(string) else {
-      return send(string, pressed: pressed)
+      return send(string, held: held)
     }
     put(string, replacing: selectionInHeld)
     return []
@@ -141,7 +142,7 @@ nonisolated struct TypingBuffer: Equatable {
     if secret {
       return [.delete]
     }
-    let owed = endDictated()
+    let owed = pressOwed()
     if !selection.isEmpty, selection.lowerBound >= tailLength {
       remove(selection)
       return owed
@@ -171,7 +172,8 @@ nonisolated struct TypingBuffer: Equatable {
   /// - Parameters:
   ///   - range: The range, in units of the whole text.
   ///   - string: The new text.
-  ///   - deleting: Whether the keyboard's Delete is held now, its calls a run (``DeleteRun``).
+  ///   - deleting: Whether the keyboard's Delete is held now, its calls a run (``DeleteRun``). A range past the text's
+  ///     end is none it deletes: dictation takes back what it wrote before a Delete by hand.
   /// - Returns: What goes to the Mac.
   mutating func replace(_ range: Range<Int>, with string: String, deleting: Bool = false) -> [Sent] {
     changedItself = false
@@ -179,6 +181,7 @@ nonisolated struct TypingBuffer: Equatable {
     if secret {
       return typeSecret(string)
     }
+    let deleting = deleting && range.upperBound <= length
     let range = range.clamped(to: 0..<length)
     // Nothing replaced with nothing changes nothing.
     if range.isEmpty, string.isEmpty {
@@ -191,10 +194,10 @@ nonisolated struct TypingBuffer: Equatable {
         as: UTF16.self
       )
       // One Delete at the Mac's caret, the tail's end; what waits here, as a composition, stays as it is.
-      dictated = nil
+      let owed = pressOwed()
       deleteTail()
       changedItself = text != wanted
-      return [.delete]
+      return owed + [.delete]
     }
     if range.lowerBound >= tailLength {
       if range.isEmpty, range.lowerBound == length, !keepsHere, !waits(string) {
@@ -292,15 +295,15 @@ nonisolated struct TypingBuffer: Equatable {
     return owed
   }
 
-  /// The tail empties, as the Mac's caret may have moved: after a click, a row key, a hardware key, a let go or a
-  /// pause. Nothing already sent is deleted from here after it. While the person dictates it stays, only to be read, as
-  /// iOS stops the dictation once it no longer finds what it wrote.
+  /// The tail empties, as what is before the Mac's caret may not be it any more: after a click, a row key, a hardware
+  /// key, a let go or a pause. Nothing already sent is deleted from here after it. While the person dictates it stays,
+  /// only to be read, as iOS stops the dictation once it no longer finds what it wrote.
   ///
-  /// - Parameter elsewhere: Whether what is typed next goes to another place, as after a click; not over a pause.
+  /// - Parameter gap: What came, as what is dictated next begins after it.
   /// - Returns: Whether the text changed.
-  mutating func forgetTail(elsewhere: Bool = true) -> Bool {
+  mutating func forgetTail(_ gap: DictatedText.Gap = .key) -> Bool {
     if dictated != nil, dictatesOn {
-      dictated?.keep(elsewhere: elsewhere)
+      dictated?.keep(gap)
       return false
     }
     dictated = nil
@@ -376,9 +379,9 @@ nonisolated struct TypingBuffer: Equatable {
     return send(committed)
   }
 
-  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless nothing goes now.
+  // Text typed into a password field, of which nothing is kept here, goes as it is typed, and none dictated does.
   private mutating func typeSecret(_ string: String) -> [Sent] {
-    dropsSecret ? [] : send(string)
+    dictates ? [] : send(string)
   }
 
   // Dictation makes the tail `text`, and `change` says what goes of it.
@@ -391,8 +394,14 @@ nonisolated struct TypingBuffer: Equatable {
     return sent
   }
 
-  // The dictation is over, or a key typed by hand came: what is owed goes, the tail is what is known to be there before
-  // the Mac's caret, and what can't go waits here.
+  // A key is pressed by hand: what is owed of the dictated words goes before it. While the person dictates iOS still
+  // looks for all it wrote, so the text stays.
+  private mutating func pressOwed() -> [Sent] {
+    dictates ? dictated?.press(tail) ?? [] : endDictated()
+  }
+
+  // The dictation is over: what is owed goes, the tail is what is known to be there before the Mac's caret, and what
+  // can't go waits here.
   private mutating func endDictated() -> [Sent] {
     guard var said = dictated else {
       return []
@@ -408,15 +417,29 @@ nonisolated struct TypingBuffer: Equatable {
     return owed
   }
 
+  // Whether text that comes while the person dictates is a key they press with a modifier of the row on, rather than
+  // words of iOS's: one character, but neither a space, which iOS types by itself, nor a final word for what it took
+  // back.
+  private func isPressed(_ string: String, held: Modifiers) -> Bool {
+    !held.isEmpty && string.count == 1 && string != " " && dictated?.tookBack != true
+  }
+
   // Committed text goes, and joins the tail: what follows a line break or tab alone, as the Mac's line or field is a
-  // new one, and the last characters only. While the person dictates iOS still looks for all of it.
-  private mutating func send(_ string: String, pressed: Bool = false) -> [Sent] {
+  // new one, and the last characters only. While the person dictates iOS still looks for all it wrote, which a key
+  // pressed by hand isn't part of.
+  private mutating func send(_ string: String, held: Modifiers = []) -> [Sent] {
     guard !string.isEmpty else {
       return []
     }
-    if !secret, !pressed, dictatesOn {
+    if !secret, dictatesOn, !isPressed(string, held: held) {
       let before = tail
       return dictate(before + string) { $0.type(string, after: before) }
+    }
+    if !secret, dictates, dictated != nil, let key = string.first {
+      let owed = pressOwed()
+      dictated?.keep(CommittedText.key(key) == nil ? .key : .move)
+      changedItself = true
+      return owed + [.typed(key)]
     }
     let owed = endDictated()
     if secret {
@@ -488,6 +511,7 @@ nonisolated struct TypingBuffer: Equatable {
     shift(by: left.utf16.count - tailLength)
     tail = left
     settle()
+    dictated?.keep(.key, all: tail)
   }
 
   private mutating func settle() {

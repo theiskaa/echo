@@ -24,7 +24,7 @@ struct TypingBufferTests {
     #expect(buffer.selection == 5..<5)
   }
 
-  @Test("a password field keeps no tail, so Delete is a plain Delete, and nothing typed while nothing goes waits")
+  @Test("a password field keeps no tail, so Delete is a plain Delete, and what is dictated into it goes nowhere")
   func secret() {
     var buffer = TypingBuffer()
     buffer.secret = true
@@ -34,7 +34,7 @@ struct TypingBufferTests {
     #expect(buffer.replace(0..<0, with: "x") == [.typed("x")])
     buffer.holds = true
     #expect(buffer.insert("p") == [.typed("p")])
-    buffer.dropsSecret = true
+    buffer.dictates = true
     #expect(buffer.insert("secret").isEmpty)
     #expect(buffer.text.isEmpty)
   }

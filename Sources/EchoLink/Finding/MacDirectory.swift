@@ -20,6 +20,8 @@ public struct MacDirectory: Equatable, Sendable {
   private var otherKeys: Set<String> = []
   // The addresses a visit got in at since the last look began, which no silence from that look can take back.
   private var reachedNow: Set<String> = []
+  // The addresses a visit found nobody at that no look has asked since; never a paired Mac's, which keeps its row.
+  private(set) var silent: Set<String> = []
 
   /// Creates a directory.
   ///
@@ -45,6 +47,7 @@ public struct MacDirectory: Equatable, Sendable {
     }
     answers[address] = .some(key)
     otherKeys.remove(address)
+    silent.remove(address)
   }
 
   /// Notes that an address answered with another key than the paired Mac's whose route it is: it isn't sharing as
@@ -54,11 +57,12 @@ public struct MacDirectory: Equatable, Sendable {
   public mutating func answeredWithOtherKey(_ address: String) {
     answers[address] = .some(nil)
     otherKeys.insert(address)
+    silent.remove(address)
   }
 
   /// Notes that a visit found nobody at an address, nor where else a dial tries the paired Mac listed there: each reads
-  /// as asked with no answer, whatever a look heard of it before. A Mac found on this network at one stays found, as a
-  /// name typed goes where it was heard (``address(typed:hasTunnel:)``), but is no longer known to be online.
+  /// as asked with no answer, whatever a look heard of it before. A Mac found at one stays found, as a name typed goes
+  /// where it was heard (``address(typed:hasTunnel:)``), but is no longer known to be online, whatever its list said.
   ///
   /// - Parameter address: The address the Mac is listed at.
   public mutating func fellSilent(_ address: String) {
@@ -67,11 +71,17 @@ public struct MacDirectory: Equatable, Sendable {
     for index in onNetwork.indices where Self.has(dialled, onNetwork[index].address) {
       onNetwork[index].online = nil
     }
+    for index in onTailnet.indices where Self.has(dialled, onTailnet[index].address) {
+      onTailnet[index].online = nil
+    }
     // However each is written: a Mac paired by scanning is kept with its name's capitals, and found without them.
     let written = dialled + [mac?.address].compactMap(\.self) + onNetwork.map(\.address)
     for address in written where Self.has(dialled, address) {
       answers[address] = .some(nil)
       otherKeys.remove(address)
+      if mac?.address == nil {
+        silent.insert(address)
+      }
     }
   }
 
@@ -108,6 +118,7 @@ public struct MacDirectory: Equatable, Sendable {
   public mutating func forgetAnswers(besides asked: Set<String>) {
     answers = answers.filter { asked.contains($0.key) }
     otherKeys.formIntersection(asked)
+    silent.formIntersection(asked)
   }
 
   /// Notes that a look begins: everything it hears comes after any visit got in, so its silence counts.

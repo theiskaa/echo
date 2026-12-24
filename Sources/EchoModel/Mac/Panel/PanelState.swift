@@ -29,7 +29,7 @@ public struct PanelState: Equatable, Sendable {
   public var lookingTitle: String
   /// "No other Macs yet".
   public var emptyTitle: String
-  /// What to do on the other Mac.
+  /// What to do on the other Mac, or why Echo can't look for one.
   public var emptyDetail: String
   /// "Pair…".
   public var addMac: String
