@@ -52,7 +52,7 @@ extension MobileController {
     case .skip:
       preferences.introduction.skip()
     case .scan:
-      scan.open()
+      send(.scan(.otherWays))
     case .openSystemSettings:
       openSettings()
     case .resume, .share, .settings:

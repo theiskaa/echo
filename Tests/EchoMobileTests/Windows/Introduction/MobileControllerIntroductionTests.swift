@@ -116,6 +116,15 @@ struct MobileControllerIntroductionTests {
     #expect(clock.sleeping == 0)
   }
 
+  @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way in it, over the page")
+  func otherWays() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    controller.send(.main(.introduction(.scan)))
+    #expect(controller.state.scan?.opensLarge == true)
+    #expect(controller.state.introduction?.frame.step == .find)
+  }
+
   @Test("Not Now on the welcome is followed by one look, and no page comes back at the next launch")
   func looksOnceSkipped() async throws {
     let controller = try await controller()
