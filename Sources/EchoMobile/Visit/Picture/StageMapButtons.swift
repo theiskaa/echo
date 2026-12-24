@@ -8,8 +8,8 @@
   /// last clicked, never the Mac's pointer. They stand on the pad under the picture, a quiet grey, so nothing covers
   /// the words the zoom is for; with no pad, in the map's place on the overlay chips' ground, as the map is. Each has
   /// its own place whether the other shows or not, so neither comes under the finger that tapped the other. They fade
-  /// in once the keyboard and the pad on it rest, glide with the pad's foot while they show, and fade out where they
-  /// stand. Each is reachable across ``ZoomHintLook/reach``.
+  /// in once the keyboard and the pad on it rest, glide to where the pad's foot takes them while they show, and fade
+  /// out where they stand. Each is reachable across ``ZoomHintLook/reach``.
   final class StageMapButtons: UIView {
     /// How large the two are side by side, as they stand on the pad.
     static let pair = CGSize(width: ZoomHintLook.button * 2 + ZoomHintLook.mapInset, height: ZoomHintLook.button)
@@ -56,8 +56,8 @@
     ///   - frame: Where the two stand on the stage, one at each end, whichever shows.
     ///   - mapLeads: Whether Show Map's end is the leading one.
     ///   - onPad: Whether they stand on the pad, rather than on the picture.
-    ///   - glides: Whether those that show glide to a new place on the pad, as its foot does, rather than take it at
-    ///     once, as under fingers that zoom.
+    ///   - glides: Whether those that show glide to a new place on the pad, rather than take it at once, as under
+    ///     fingers that zoom.
     ///   - wait: How long before one that wasn't there fades in, in seconds.
     func show(
       map showsMap: Bool,
