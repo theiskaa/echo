@@ -24,7 +24,8 @@ If Echo offers to **Reopen**, click it to apply the change.
 ## From another Mac
 
 1. In Echo's sidebar, click **Pair** beside the shared Mac. If you don't see it, choose **Pair…**
-   there or press **⌘ N** to find out what to check.
+   there or press **⌘ N** to find out what to check. The first time you open Echo, you'll find
+   **Pair** on the last page of its introduction instead.
 2. Compare all six digits on both screens. If they differ, choose **They Don't Match** and
    decline the request. If they're the same, click **They Match**.
 3. On the shared Mac, [choose what to allow](#choose-what-a-device-can-do) and click **Allow**.
@@ -40,6 +41,8 @@ asks before leaving the one that's open.
 
 1. On the shared Mac, click Echo in the menu bar and choose **Pair iPhone or iPad…**.
 2. On your iPhone or iPad, open Echo, tap **Scan Code** and point the camera at the code on the Mac.
+   The first time you open Echo, tap **Get Started**, then **Other Ways to Add a Mac** and
+   **Scan its code** instead.
 3. Wait until your iPhone or iPad says **Click Allow**. Check the request on the Mac, then click
    **Allow** if it's yours. Keep the code private.
 4. Tap the Mac in Echo to open it.
