@@ -68,11 +68,16 @@ extension MobileController {
   }
 
   /// Echo is in front again: on the last page a look still under way stops, as one begun before the system's Local
-  /// Network question was answered never learns the answer, and the page looks afresh.
+  /// Network question was answered never learns the answer, and the page looks afresh. The sheet for adding a Mac holds
+  /// the page's own looks back and shows what they find itself, so one goes at once with it up and no visit.
   func returnToIntroduction() {
-    if onLastPage {
-      search.stop()
-      lookedHere = false
+    guard onLastPage else {
+      return
+    }
+    search.stop()
+    lookedHere = scan.isUp && visit?.shown == nil
+    if lookedHere {
+      lookForMacs(asked: true)
     }
   }
 

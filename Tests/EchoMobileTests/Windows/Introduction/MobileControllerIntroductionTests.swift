@@ -262,6 +262,24 @@ struct MobileControllerIntroductionTests {
     #expect(controller.state.introduction?.frame.line == ViewerWords.typedCantReach)
   }
 
+  @Test("Echo back in front with the sheet over the last page looks once, and finds Local Network turned on there")
+  func sheetLooksOnceBack() async throws {
+    let isOff = Mutex(true)
+    let controller = try await controller(
+      kept: "find",
+      browse: { isOff.withLock(\.self) ? .refused : .underWay(after: .zero) }
+    )
+    await onPage(controller)
+    controller.send(.main(.introduction(.otherWays)))
+    await untilObserved { controller.state.scan?.page.localNetwork != nil && !controller.search.isLooking }
+    let looks = looked.all.count
+    isOff.withLock { $0 = false }
+    controller.enter(.inactive)
+    controller.enter(.active)
+    await untilObserved { controller.state.scan?.page.localNetwork == nil }
+    #expect(looked.all.count == looks + 1)
+  }
+
   @Test("Back from the last page stops the look under way, and no other comes on the welcome")
   func backStopsTheLook() async throws {
     let controller = try await controller(kept: "find", stalls: true)
