@@ -131,9 +131,9 @@ extension VisitState {
     watched != nil
   }
 
-  /// Whether nobody answers in the visit now, for as long as the window takes to say so: its link went silent, or
-  /// dropped and is tried again. A shorter silence is most often over at once, and a paused visit asks nobody, nor has
-  /// one just back from it asked yet.
+  /// Whether nobody answers in the visit now, and hasn't for as long as the window takes to say Reconnecting over the
+  /// picture: its link went silent, or dropped and is tried again. A shorter silence is most often over at once, a
+  /// paused visit asks nobody, and one just back from it hasn't had time for an answer.
   var isSilent: Bool {
     guard reconnectingShown else {
       return false

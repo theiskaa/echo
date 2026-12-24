@@ -860,9 +860,9 @@ struct MobileControllerTests {
 
   /// Where a visit stands as it is left.
   enum Leaving: CaseIterable {
-    /// Its link went silent, and the window says so.
+    /// Its link went silent, and the picture says so.
     case silent
-    /// Its link dropped and is tried again, and the window says so.
+    /// Its link dropped and is tried again, and the picture says so.
     case triedAgain
     /// Its link dropped just now.
     case dropped
@@ -873,7 +873,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "a Mac whose visit is left once it says Reconnecting can't be reached; left sooner, or while paused, it's ready",
+    "a Mac whose visit is left once its picture says Reconnecting can't be reached; left sooner, or paused, it's ready",
     arguments: Leaving.allCases
   )
   func leftUnanswered(_ leaving: Leaving) async throws {

@@ -199,7 +199,7 @@ struct MainControllerTests {
   }
 
   @Test(
-    "a Mac reads as out of reach as soon as its visit is lost, or left while reconnecting, on its row and its page",
+    "a Mac reads as out of reach on its row and page once its visit is lost, or left as the picture says Reconnecting",
     arguments: [true, false]
   )
   func outOfReach(lost: Bool) async throws {
