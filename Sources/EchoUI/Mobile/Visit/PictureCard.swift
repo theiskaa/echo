@@ -169,7 +169,7 @@ struct PictureCard<Picture: View>: View {
         mark(shows: padPlaces != nil) {
           if padOnPicture, let places = padPlaces {
             let whole = CGRect(origin: .zero, size: self.room.card(room.size).screen)
-            let pad = state?.restsZoomed == true ? whole : lifted(frame)
+            let pad = self.room.overStrip(state?.restsZoomed == true ? whole : lifted(frame))
             PadPlacesView(state: places)
               .frame(width: pad.width, height: pad.height)
               .offset(x: pad.minX, y: pad.minY)
