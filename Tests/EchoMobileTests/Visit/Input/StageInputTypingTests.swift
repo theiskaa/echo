@@ -1107,6 +1107,28 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("a Return pressed over a pause its line had gone before, and lost there, goes as it is pressed again")
+  func returnAgain() throws {
+    let returns: [(StageInput) -> Void] = [
+      { $0.type("\n") },
+      { input in
+        _ = input.began(.test(0x28))
+        _ = input.ended(.test(0x28))
+      },
+    ]
+    for press in returns {
+      let (input, sent) = settled()
+      input.draw(paused)
+      press(input)
+      beginAgain(input)
+      #expect(input.typed.attempts.map(\.text) == ["\n"])
+      let before = sent.all.count
+      press(input)
+      #expect(try sent.all.dropFirst(before) == [.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
+      #expect(input.typed.attempts.map(\.text) == ["\n"])
+    }
+  }
+
   @Test("no key that writes, deletes or submits reaches the Mac behind a line a pause kept apart, or one brought back")
   func writingKeysStay() {
     let presses: [KeyPress] = [

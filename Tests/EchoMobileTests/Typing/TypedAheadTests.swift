@@ -57,8 +57,10 @@ struct TypedAheadTests {
     #expect(ahead.text == "••")
   }
 
-  @Test("what is typed and deleted again leaves nothing to go")
+  @Test("what is typed and deleted again leaves nothing to go, nor to show, and Deletes alone show as one")
   func nothingLeft() {
     #expect(typed([.typed("a")], [.delete]).sent.isEmpty)
+    #expect(typed([.typed("a")], [.delete]).text.isEmpty)
+    #expect(typed([.typed("a")], [.delete, .delete, .delete]).text == "\u{8}")
   }
 }

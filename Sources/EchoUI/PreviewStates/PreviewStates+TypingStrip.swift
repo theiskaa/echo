@@ -6,7 +6,8 @@
     static var typingStrips: [TypingStripState] {
       [
         stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripRefused, stripMoved, stripHidden,
-        stripAttempts, stripAttemptEdited, stripLive, stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
+        stripAttempts, stripAttemptEdited, stripKeys, stripLive, stripLine, stripLineLong, stripLineLonger,
+        stripLineEmpty,
       ]
     }
 
@@ -158,6 +159,15 @@
       strip.attempts = [
         TypingStripAttempt(id: 0, text: "git commit -m \"fix the build\"", heading: "May not have reached Studio"),
         TypingStripAttempt(id: 1, text: "git status", heading: "Comes back next"),
+      ]
+      return strip
+    }
+
+    /// A Return pressed in Live as the picture froze, which may not have reached Studio.
+    static var stripKeys: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.attempts = [
+        TypingStripAttempt(id: 0, text: "↵", heading: "May not have reached Studio", keys: "Return")
       ]
       return strip
     }

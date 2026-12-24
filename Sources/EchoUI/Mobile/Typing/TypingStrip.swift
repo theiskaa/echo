@@ -8,8 +8,9 @@ import SwiftUI
 /// Live with nothing waiting only the switch shows. The switch and the field's single line are one height, so the row
 /// keeps its centre line, and as the field grows upward its buttons stay on its last (``TypingRowLayout``). Above the
 /// row, on glass, the sends that may not have reached the Mac, said once over them, each whole with the ↩ it went with,
-/// which a tap brings back to edit, and Discard; under them the line that comes back after one; what was typed over a
-/// paused picture, with Discard alone; and the note. That glass fades in and out over the row, which stays where it is.
+/// which a tap brings back to edit, and Discard; under them the line that comes back after one; keys alone, and what
+/// was typed over a paused picture, with Discard alone; and the note. That glass fades in and out over the row, which
+/// stays where it is.
 /// It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column
 /// (``KeyRow``); with no keys row under it, its room's width up to a column.
 struct TypingStrip: View {
@@ -107,14 +108,18 @@ struct TypingStrip: View {
               .padding(.trailing, Spacing.s)
           }
           line(attempt, discard: .discardAttempt(attempt.id)) {
-            Button {
-              send(.editAttempt(attempt.id))
-            } label: {
+            if attempt.keys == nil {
+              Button {
+                send(.editAttempt(attempt.id))
+              } label: {
+                words(attempt)
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(attempt.spoken)
+              .accessibilityHint(state.bringsBack)
+            } else {
               words(attempt)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(attempt.spoken)
-            .accessibilityHint(state.bringsBack)
           }
         }
         if let ahead = state.ahead {

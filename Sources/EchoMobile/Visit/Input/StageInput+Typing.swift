@@ -87,7 +87,8 @@ extension StageInput {
       return !written.isTab
     }
     return controlReturns
-      || controlling && (secret ? hold.passwordCut && written.writing != .delete : typesRest)
+      || controlling
+        && (secret ? hold.passwordCut && written.writing != .delete : hold.keepsRest(written.sent, at: elapsed()))
   }
 
   /// A key writes `written` here, as the on-screen keyboard would.
@@ -401,7 +402,8 @@ extension StageInput {
     typesOn(isRest: isFix || buffer.owes)
     let waited = !buffer.waiting.isEmpty
     let sent = change(&buffer)
-    let stays = secret ? hold.keepsPassword(sent, at: elapsed()) : hold.paused || typesRest
+    let time = elapsed()
+    let stays = secret ? hold.keepsPassword(sent, at: time) : hold.paused || hold.keepsRest(sent, at: time)
     guard !hold.wordMoved || buffer.marked != nil || typesRest else {
       wordChosen(sent)
       return

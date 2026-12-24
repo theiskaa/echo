@@ -11,6 +11,9 @@ nonisolated struct TypedAhead: Equatable {
     case key(Character)
   }
 
+  /// What stands in its text for Deletes alone, which only reach what was on the Mac already.
+  static let deletes: Character = "\u{8}"
+
   private var steps: [Step] = []
 
   /// What was typed.
@@ -36,15 +39,16 @@ nonisolated struct TypedAhead: Equatable {
     }
   }
 
-  /// It as text to read, a Return as a line break; empty where it only deletes.
+  /// It as text to read, a Return as a line break, and Deletes alone as one character (``deletes``).
   var text: String {
-    steps.map { step in
+    let text = steps.map { step in
       switch step {
       case .text(_, let text): text
       case .key(let key): String(key)
       }
     }
     .joined()
+    return text.isEmpty && !steps.isEmpty ? String(Self.deletes) : text
   }
 
   /// More was typed.

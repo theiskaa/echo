@@ -160,16 +160,25 @@ nonisolated enum KeyRowPresenter {
     ahead.map { line($0, id: .zero, heading: KeyRowWords.notSentYet) }
   }
 
-  // A line above the row, what may be a password in it as dots.
+  // A line above the row, what may be a password in it as dots, and keys alone as their signs.
   private static func line(_ attempt: HeldText.Attempt, id: Int, heading: String?) -> TypingStripAttempt {
-    TypingStripAttempt(
+    let text = shown(attempt.shown)
+    let signs = String(text.map { $0.isWhitespace ? "␣" : $0 })
+    let names = signs.compactMap { keys[$0] }
+    return TypingStripAttempt(
       id: id,
-      text: shown(attempt.shown),
+      text: attempt.isKeys ? signs : text,
       heading: heading,
       returned: attempt.returned ? KeyRowWords.returnAskedFor : nil,
-      hidden: hidden(attempt)
+      hidden: hidden(attempt),
+      keys: attempt.isKeys ? names.joined(separator: ", ") : nil
     )
   }
+
+  // What VoiceOver reads for each key's sign.
+  private static let keys: [Character: String] = [
+    "↵": KeyRowKeyWords.returnKey, "⇥": KeyRowKeyWords.tab, "␣": KeyRowKeyWords.space, "⌫": KeyRowKeyWords.delete,
+  ]
 
   // What VoiceOver reads for a line with dots: what shows before them, and why the rest doesn't; nil for one with none.
   private static func hidden(_ attempt: HeldText.Attempt) -> String? {
@@ -182,14 +191,14 @@ nonisolated enum KeyRowPresenter {
     return before.isEmpty ? KeyRowWords.mayBePassword : KeyRowWords.restMayBePassword(after: before)
   }
 
-  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.
+  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥, Deletes as ⌫.
   private static func shown(_ waiting: String) -> String {
     String(
       waiting.map { character -> Character in
         switch CommittedText.key(character) {
         case KeyCode.returnKey: "↵"
         case KeyCode.tab: "⇥"
-        default: character
+        default: character == TypedAhead.deletes ? "⌫" : character
         }
       }
     )

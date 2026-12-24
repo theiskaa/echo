@@ -158,6 +158,26 @@ struct KeyRowPresenterTests {
     #expect(strip.attempts.first?.spoken == "Hidden, as it may be a password. Return was asked for too.")
   }
 
+  @Test("keys alone show as their signs, which VoiceOver names and no tap brings back to edit")
+  func keysAlone() throws {
+    var typed = shown("")
+    typed.ahead = .init(text: "\u{8}", returned: false)
+    typed.attempts = [
+      .init(text: "\n\t ", returned: false),
+      .init(text: " ", returned: false, shown: "•"),
+      .init(text: "ls", returned: true),
+    ]
+    let strip = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
+    #expect(strip.ahead?.text == "⌫")
+    #expect(strip.ahead?.keys == "Delete")
+    #expect(strip.attempts.map(\.text) == ["↵⇥␣", "•", "ls"])
+    #expect(strip.attempts.map { $0.keys == nil } == [false, false, true])
+    let hidden = "Hidden, as it may be a password"
+    #expect(
+      strip.attempts.map(\.spoken) == ["Return, Tab, Space", hidden, "ls. Return was asked for too."]
+    )
+  }
+
   @Test("an input method's composition alone shows the strip, with nothing to send")
   func composingAlone() {
     let strip = KeyRowPresenter.strip(shown("", composing: "한"), mac: "Studio", sending: true, offersLine: true)

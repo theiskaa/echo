@@ -22,6 +22,15 @@ nonisolated struct TypingBuffer: Equatable {
     /// A fix of what was sent: the Deletes that take what it changes there, then the text in its place, with nothing
     /// held.
     case fix(deletes: Int, text: String)
+
+    /// Whether it is a Return, Tab, Space or Delete by itself.
+    var isKey: Bool {
+      switch self {
+      case .typed(let character): character.isWhitespace
+      case .delete: true
+      case .text, .fix: false
+      }
+    }
   }
 
   /// The most characters of what was sent kept to read back: about a sentence.

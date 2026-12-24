@@ -118,6 +118,39 @@ struct HeldTextTests {
     #expect(hold.attempts.map(\.returned) == [true, true, false])
   }
 
+  @Test("keys alone that went nowhere over a pause are one line, of which a letter is the rest and another key isn't")
+  func keysKeptApart() {
+    let keys: [(sent: [TypingBuffer.Sent], text: [String], again: Bool)] = [
+      ([.typed("\n"), .typed("\n")], ["\n\n"], true),
+      ([.typed("\t")], ["\t"], true),
+      ([.typed(" ")], [" "], true),
+      ([.delete, .delete], ["\u{8}"], true),
+      // A Delete held past the last letter typed goes on so, and never into the Mac's own text.
+      ([.typed("a"), .delete, .delete], ["\u{8}"], false),
+      ([.typed("a"), .delete], [], true),
+    ]
+    for (sent, text, again) in keys {
+      var hold = named
+      hold.pause(at: .seconds(10))
+      hold.typed(sent, at: .seconds(11))
+      hold.aheadMoves()
+      _ = hold.resume(at: .seconds(12))
+      #expect(hold.attempts.map(\.text) == text)
+      #expect(hold.keepsRest([.delete], at: .seconds(12)) == !again)
+      #expect(hold.keepsRest([.typed("h")], at: .seconds(12)) == !text.isEmpty)
+    }
+  }
+
+  @Test("a Return typed as the picture is back is the rest of a line the strip sent just before the pause")
+  func returnAfterSent() {
+    var hold = HeldText()
+    hold.sent("git push", returned: false, at: .milliseconds(9500))
+    hold.pause(at: .seconds(10))
+    hold.aheadMoves()
+    _ = hold.resume(at: .seconds(12))
+    #expect(hold.keepsRest([.typed("\n")], at: .seconds(12)))
+  }
+
   @Test("a password field heard of next takes what was typed since the last, over a pause or kept apart, and no more")
   func passwordFieldHeard() {
     var hold = named

@@ -56,6 +56,11 @@ nonisolated struct HeldText {
     var hides: Bool {
       shown != text
     }
+
+    /// Whether what may not have reached the Mac is keys alone, as a Return, with nothing to read, and so to edit.
+    var isKeys: Bool {
+      reason == .uncertain && text.allSatisfy { $0.isWhitespace || $0 == TypedAhead.deletes }
+    }
   }
 
   // Something typed in Live.
@@ -149,8 +154,8 @@ nonisolated struct HeldText {
     cut != nil
   }
 
-  /// What was typed in Live over the paused picture, which goes as it is back or is kept apart then; nil for nothing to
-  /// read, and for more of what an earlier pause kept apart, which stands with it among the ``attempts``.
+  /// What was typed in Live over the paused picture, which goes as it is back or is kept apart then; nil for nothing,
+  /// and for more of what an earlier pause kept apart, which stands with it among the ``attempts``.
   var ahead: Attempt? {
     joins ? nil : Self.line(typed.filter(\.waits))
   }
@@ -172,9 +177,18 @@ nonisolated struct HeldText {
   }
 
   /// Whether what is typed at `time` is the rest of what a pause kept from the Mac, which is kept from it too: half a
-  /// line never goes without its start, the Return after it least of all.
-  func keepsRest(at time: Duration) -> Bool {
-    restAt.map { time - $0 < Self.restWithin } ?? false
+  /// line never goes without its start, the Return after it least of all. After keys alone, though, another is no rest
+  /// of them but one pressed again, which goes.
+  ///
+  /// - Parameters:
+  ///   - sent: What is typed; text unless said.
+  ///   - time: When.
+  /// - Returns: Whether it is.
+  func keepsRest(_ sent: [TypingBuffer.Sent] = [], at time: Duration) -> Bool {
+    guard let restAt, time - restAt < Self.restWithin else {
+      return false
+    }
+    return typed.isEmpty || sent.isEmpty || !typed.allSatisfy(\.sent.isKey) || !sent.allSatisfy(\.isKey)
   }
 
   // Whether what is typed at `time` is kept from the Mac.
@@ -209,7 +223,7 @@ nonisolated struct HeldText {
   /// it joins that, and otherwise it went.
   mutating func typed(_ sent: [TypingBuffer.Sent], at time: Duration) {
     passes(to: time)
-    let waits = keeps(at: time)
+    let waits = paused || keepsRest(sent, at: time)
     for item in sent {
       typed.append(Typed(sent: item, at: time, waits: waits, hidden: !named || left != nil))
       // A Return or Tab that waits is to leave the field before what is typed after it goes.
@@ -353,10 +367,14 @@ nonisolated struct HeldText {
       if lost, went?.secret == true {
         cut = cut ?? time
       }
-      restAt = joins || wordMoved || !sent.isEmpty || !typed.isEmpty ? time : nil
+      let starts = joins || wordMoved || !sent.isEmpty || Self.line(typed) != nil
+      restAt = time
       apart += sent.map(\.attempt)
       for index in typed.indices {
         typed[index].waits = true
+      }
+      if !starts {
+        closes()
       }
       return []
     }
@@ -575,7 +593,7 @@ nonisolated struct HeldText {
     }
   }
 
-  // What was typed in Live as one line to read, what may be a password shown as dots; nil for nothing to read.
+  // What was typed in Live as one line, what may be a password shown as dots; nil for nothing.
   private static func line(_ typed: [Typed]) -> Attempt? {
     var (text, shown) = (TypedAhead(), TypedAhead())
     for item in typed {
@@ -585,17 +603,20 @@ nonisolated struct HeldText {
     return text.text.isEmpty ? nil : Attempt(text: text.text, returned: false, shown: shown.text)
   }
 
-  // What was typed in Live as lines to keep apart, each as its own, its Return asked for after it as the strip's is.
-  // A blank one says nothing, as the Space that plays a film.
+  // What was typed in Live as lines to keep apart, each as its own, its Return asked for after it as the strip's is,
+  // and a blank one among them left out; keys alone, as the Space that plays a film, as one.
   private static func lines(_ whole: Attempt?) -> [Attempt] {
-    guard let whole else {
+    guard let whole, !whole.text.isEmpty else {
       return []
+    }
+    guard !whole.isKeys else {
+      return [whole]
     }
     let texts = whole.text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
     let shown = whole.shown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
     var lines = zip(texts, shown)
       .map { Attempt(text: String($0), returned: true, shown: String($1)) }
     lines[lines.count - 1].returned = false
-    return lines.filter { !$0.text.allSatisfy(\.isWhitespace) }
+    return lines.filter { !$0.isKeys }
   }
 }
