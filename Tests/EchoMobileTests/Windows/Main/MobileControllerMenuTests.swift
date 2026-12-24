@@ -192,6 +192,25 @@ struct MobileControllerMenuTests {
     #expect(controller.menu.looksAgain)
   }
 
+  @Test("Actions is greyed behind a sheet, where it would open unseen, and nothing opens it there")
+  func actionsRestBehindSheets() async throws {
+    let controller = try await window()
+    let sheets: [(up: MobileEvent, down: MobileEvent)] = [
+      (.openSettings, .closeSettings), (.showGestures, .closeGestures), (.main(.select(.add)), .scan(.cancel)),
+      (.main(.edit(.mac("Studio.local"), .onRow)), .main(.editor(.cancel))),
+    ]
+    for sheet in sheets {
+      controller.send(sheet.up)
+      #expect(!controller.menu.opensPalette, "\(sheet.up)")
+      controller.send(.openPalette)
+      #expect(controller.state.palette == nil, "\(sheet.up)")
+      controller.send(sheet.down)
+    }
+    #expect(controller.menu.opensPalette)
+    controller.send(.openPalette)
+    #expect(controller.state.palette != nil)
+  }
+
   @Test(
     "Look Again stays greyed over a Mac whose picture stopped, as when it locks, until the list of Macs is in front",
     .enabled(if: Frame.pictureDecodes)

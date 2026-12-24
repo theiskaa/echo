@@ -445,15 +445,15 @@ final class MobileController {
     menu.open = open
     menu.looksAgain = looksAgain
     // Behind a sheet ⌘= can't answer (``WindowMenu``), so the picture's size stays as it is with its other keys too.
-    menu.scaleOn = menu.scaleOn && !windowCovered && !scan.isUp
+    menu.scaleOn = menu.scaleOn && isClear
+    menu.opensPalette = menu.settingsOn && isClear
     return menu
   }
 
   // What Open in File does on the page in front: nothing while a visit is under way or something is over the window.
   // The page is the window's own as it draws, so ``menu(covered:)``, which that draw reads, never asks for it.
   private var open: MainEvent? {
-    guard visit?.shown?.ended != false, !oneColumn || front == .page, !windowCovered, !scan.isUp, !palette.isOpen
-    else {
+    guard visit?.shown?.ended != false, !oneColumn || front == .page, isClear, !palette.isOpen else {
       return nil
     }
     return current.stage.open
@@ -467,6 +467,11 @@ final class MobileController {
     }
     let aside = steppedAside(in: search.directory.listed)
     return scan.isUp || front == .list || onStage(steppedAside: aside) == nil || listCoversPicture(steppedAside: aside)
+  }
+
+  /// Whether nothing of Echo's is over the window's page and its list, Actions aside.
+  var isClear: Bool {
+    !windowCovered && !scan.isUp
   }
 
   // Whether something of Echo's is over the window's page and its list, the sheet for adding a Mac and Actions aside:

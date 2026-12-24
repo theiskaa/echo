@@ -17,6 +17,9 @@ nonisolated struct MobileMenuState: Equatable {
   var toggles = false
   /// Whether Settings applies: not while the person records a shortcut.
   var settingsOn = false
+  /// Whether Actions applies: as Settings, but not while a sheet or a card is over the window, as Actions would come up
+  /// behind it, unseen.
+  var opensPalette = false
   /// Whether Customize Keys applies: as Settings, but not while the person makes a shortcut of their own, which going
   /// there would drop.
   var customizesKeys = false
@@ -50,6 +53,6 @@ nonisolated struct MobileMenuState: Equatable {
   /// Use Trackpad while fingers point by touch, or Use Touch while they move a pointer, for the visit's Mac, while the
   /// person controls it; nil otherwise.
   var pointing: PointingItemState?
-  /// Whether the introduction is over the window, so Actions and Gestures, which would open under it, don't apply.
+  /// Whether the introduction is over the window, so Gestures, which would open under it, doesn't apply.
   var introducing = false
 }

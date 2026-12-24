@@ -50,7 +50,7 @@ struct MobileCommands: Commands {
         menu?.send(.openPalette)
       }
       .keyboardShortcut(KeyboardShortcut(PaletteShortcut.chord(showsKeys: menu?.state.showsKeys ?? true)))
-      .disabled(menu?.state.settingsOn != true || menu?.state.introducing == true)
+      .disabled(menu?.state.opensPalette != true)
       Divider()
       Button(viewer?.controlTitle ?? MenuBarWords.takeControl) {
         menu?.send(.toggleControl)
