@@ -208,6 +208,8 @@ struct ViewerFilesTests {
     #expect(ended(.saved, links: 3).detail == ViewerWords.linksLeftOut(3))
     #expect(ended(.shown, count: 2).line == ViewerWords.shown(on: "work"))
     #expect(ended(.shown, count: 2).detail == ViewerWords.keepShown("report 2.pdf", count: 2))
+    // One of the two may be saved: Finder shows only what isn't.
+    #expect(ended(.shown, count: 2).detail?.contains("2") == false)
     #expect(ended(.shown).mark == .problem)
     let saved = ended(.saved).line
     #expect(!saved.contains("Downloads"))

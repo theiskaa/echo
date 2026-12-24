@@ -124,8 +124,11 @@ extension ViewerWords {
         comment: "Viewer: an item shown in Finder on the other Mac is removed from Echo's folder after a week"
       )
       : String(
-        localized: "\(count) items couldn't go there. Move them to keep them: they go in a week.",
-        comment: "Viewer: items shown in Finder on the other Mac are removed from Echo's folder after a week"
+        localized: "What Finder shows couldn't go there. Move it to keep it: it goes in a week.",
+        comment: """
+          Viewer: of the items let go, those shown in Finder on the other Mac couldn't go there and are removed from \
+          Echo's folder after a week; any others did
+          """
       )
   }
 
