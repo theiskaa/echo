@@ -74,13 +74,15 @@ enum PaletteLayout {
     width < compactUnder
   }
 
-  /// The largest text the panel shows: on a low room the last before the accessibility sizes, as past it the field
-  /// alone would take what an on-screen keyboard leaves the panel, and no command would show under it.
+  /// The largest text the panel shows: on a low room, and on a wide one ``keyboardMost`` can leave as low, the last
+  /// before the accessibility sizes, as past it the field alone would take what an on-screen keyboard leaves the panel,
+  /// and no command would show under it.
   ///
-  /// - Parameter height: The room's height, whatever a keyboard covers.
+  /// - Parameter room: The room's size, whatever a keyboard covers.
   /// - Returns: The size.
-  static func largestText(in height: CGFloat) -> DynamicTypeSize {
-    height < lowUnder ? .xxxLarge : .accessibility5
+  static func largestText(in room: CGSize) -> DynamicTypeSize {
+    let clear = compact(room.width) ? room.height : room.height - keyboardMost
+    return clear < lowUnder ? .xxxLarge : .accessibility5
   }
 
   /// Where the panel stands in a room and how tall it and its rows may stand: on a narrow room from ``overBar`` over

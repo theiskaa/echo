@@ -46,12 +46,12 @@ struct PalettePresenting: ViewModifier {
                 .opacity(seen ? 1 : 0)
               CommandPalette(
                 state: state,
-                room: CGSize(width: room.size.width, height: room.size.height + keyboard(over: room.size)),
+                room: uncovered(room.size),
                 keyboard: keyboard(over: room.size),
                 leaves: self.state == nil,
                 send: send
               )
-              .dynamicTypeSize(...PaletteLayout.largestText(in: max(whole, room.size.height)))
+              .dynamicTypeSize(...PaletteLayout.largestText(in: uncovered(room.size)))
               // Settling from its top only as it comes: as it goes it only fades.
               .scaleEffect(seen || self.state == nil || reduceMotion ? 1 : PaletteLayout.scale, anchor: .top)
               .opacity(seen ? 1 : 0)
@@ -143,6 +143,11 @@ struct PalettePresenting: ViewModifier {
   // How far up the foot of a room clear of a keyboard the keyboard covers.
   private func keyboard(over room: CGSize) -> CGFloat {
     max(whole - room.height, .zero)
+  }
+
+  // A room clear of a keyboard as it is whatever the keyboard covers.
+  private func uncovered(_ room: CGSize) -> CGSize {
+    CGSize(width: room.width, height: room.height + keyboard(over: room))
   }
 }
 

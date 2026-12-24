@@ -30,12 +30,20 @@
       #expect(typing.height - PaletteLayout.row - PaletteLayout.inset * 2 >= title * 2 + PaletteLayout.row * 4)
     }
 
-    @Test("at the largest text a phone on its side still shows a command, whole and under its title, over the keyboard")
-    func lowAtTheLargestText() {
-      let size = UIContentSizeCategory(PaletteLayout.largestText(in: Self.sideways.height))
+    @Test(
+      "at the largest text a phone or an iPad on its side still shows a command, whole under its title, over the keyboard",
+      arguments: [
+        (Self.sideways, Self.keyboard),
+        (CGSize(width: 1133, height: 692), PaletteLayout.keyboardMost),
+        (CGSize(width: 1180, height: 768), PaletteLayout.keyboardMost),
+        (CGSize(width: 1376, height: 980), PaletteLayout.keyboardMost),
+      ]
+    )
+    func lowAtTheLargestText(room: CGSize, keyboard: CGFloat) {
+      let size = UIContentSizeCategory(PaletteLayout.largestText(in: room))
       let row = UIFontMetrics(forTextStyle: .body)
         .scaledValue(for: PaletteLayout.row, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
-      let place = PaletteLayout.panel(room: Self.sideways, keyboard: Self.keyboard, width: PaletteLayout.width)
+      let place = PaletteLayout.panel(room: room, keyboard: keyboard, width: PaletteLayout.width)
       let title = PaletteLayout.headingAbove + row / 2 + PaletteLayout.headingUnder
       #expect(place.height - row - PaletteLayout.inset * 2 >= title + row)
     }
