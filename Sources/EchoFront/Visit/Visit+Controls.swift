@@ -234,11 +234,13 @@ extension Visit {
     session?.sleepScreen(after: quiet)
   }
 
-  /// Whether something is over the picture: nothing goes to the other Mac meanwhile.
+  /// Whether something is over the picture: nothing goes to the other Mac meanwhile, and the picture keeps no screen
+  /// lit.
   ///
   /// - Parameter covered: Whether something is over the picture.
   package func cover(_ covered: Bool) {
     self.covered = covered
+    lightScreen()
     files?.covered = covered
     front.surface.cover(covered)
     announceCard()

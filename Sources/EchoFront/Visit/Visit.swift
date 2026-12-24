@@ -39,7 +39,7 @@ package final class Visit {
   /// What VoiceOver reads of the files card now (``CardAnnouncing``); a front end reads each as it comes.
   package internal(set) var announcement: CardAnnouncement?
   /// Whether the screen should stay lit for the picture: only under ``AwakeRule/screen(quietAfter:)``, while the
-  /// picture can be seen and frames keep coming.
+  /// picture can be seen, nothing is over it and frames keep coming.
   package internal(set) var screenAwake = false
 
   /// What the front end gives every visit: this device, the person's choices, and where the picture shows.
