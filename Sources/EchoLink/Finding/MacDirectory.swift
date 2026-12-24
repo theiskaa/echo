@@ -20,7 +20,7 @@ public struct MacDirectory: Equatable, Sendable {
   private var otherKeys: Set<String> = []
   // The addresses a visit got in at since the last look began, which no silence from that look can take back.
   private var reachedNow: Set<String> = []
-  // The addresses a visit found nobody at that no look has asked since.
+  // The addresses a visit found nobody at that no look has asked since; never a paired Mac's, which keeps its row.
   private(set) var silent: Set<String> = []
 
   /// Creates a directory.
@@ -79,7 +79,9 @@ public struct MacDirectory: Equatable, Sendable {
     for address in written where Self.has(dialled, address) {
       answers[address] = .some(nil)
       otherKeys.remove(address)
-      silent.insert(address)
+      if mac?.address == nil {
+        silent.insert(address)
+      }
     }
   }
 

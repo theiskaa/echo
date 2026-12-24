@@ -103,6 +103,18 @@ struct MacDirectoryTests {
     #expect(directory.isHeard(at: route))
   }
 
+  @Test("a paired Mac nobody answered at keeps its one row, though a tailnet's list has it at an address too")
+  func silentOnce() throws {
+    let route = "100.101.102.103"
+    var directory = Self.directory(
+      paired: [try Self.routed("Studio", at: "studio.local")],
+      tailnet: [FoundMac(name: "studio", address: route, online: nil)],
+      answers: ["studio.local": Self.key, route: Self.key]
+    )
+    directory.fellSilent("studio.local")
+    #expect(directory.listed.map(\.id) == ["studio.local"])
+  }
+
   @Test(
     "a Mac kept with its name's capitals is out of reach after such a visit too, whichever way a look heard it",
     arguments: ["Studio.local", "studio.local"]
