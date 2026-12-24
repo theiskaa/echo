@@ -30,9 +30,7 @@ extension Visit {
     defer { announceCard() }
     countDown()
     connection = state.connection
-    if state.screenAwake != screenAwake {
-      screenAwake = state.screenAwake
-    }
+    lightScreen()
     let drawn = current
     front.surface.draw(drawn)
     let next = state.shown(drawn, icon: state.macs(front.facts()).icon)
@@ -46,6 +44,16 @@ extension Visit {
       switching { shown = next }
     } else {
       shown = next
+    }
+  }
+
+  // The screen stays lit for a picture in sight: under the list of Macs or Settings it sleeps by its own idle timer,
+  // as a Mac that never stops changing would otherwise keep it lit for good, behind a page that shows a small still of
+  // it at most.
+  func lightScreen() {
+    let lit = state.screenAwake && !covered
+    if lit != screenAwake {
+      screenAwake = lit
     }
   }
 
