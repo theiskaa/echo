@@ -256,10 +256,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       ) {
         picture
       }
-      // On the change's own curve where it comes with one, as Echo's keyboard's beside the rail, else on the slide.
-      .transaction(value: slot.stands) { change in
-        change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
-      }
+      .transaction(value: slot.stands) { slides(&$0) }
       .opacity(showsPicture ? 1 : 0)
       .accessibilityHidden(!showsPicture)
       keyRow
@@ -267,11 +264,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // The picture and the row under it go between the room's top and its middle as one move where the person changes
     // the way they point; watching and controlling move them on that switch's own spring.
     .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
-    // The same as a fold across the room comes or goes, or the row leaves it for the room's foot, on the change's own
-    // curve where it comes with one, as Echo's keyboard's.
-    .transaction(value: room.halves) { change in
-      change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
-    }
+    // The same as a fold across the room comes or goes, or the row leaves it for the room's foot.
+    .transaction(value: room.halves) { slides(&$0) }
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -481,9 +475,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .transition(.opacity)
       }
     }
-    .transaction(value: filesPlace) { change in
-      change.animation = reduceMotion ? nil : change.animation ?? Motion.slide
-    }
+    .transaction(value: filesPlace) { slides(&$0) }
+  }
+
+  // What moves about the picture's room moves on the change's own curve where it comes with one, as Echo's keyboard's,
+  // else on the slide; on a page that slides in it is in its place at once, also where the page was left with Echo's
+  // keyboard up.
+  private func slides(_ change: inout Transaction) {
+    change.animation = reduceMotion || change.disablesAnimations ? nil : change.animation ?? Motion.slide
   }
 
   // Where the files card stands on the page's ground, beside or under the keys row's place (``GroundCardPlace``); nil

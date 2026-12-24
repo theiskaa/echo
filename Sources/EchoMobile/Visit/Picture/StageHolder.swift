@@ -31,5 +31,15 @@
       super.layoutSubviews()
       stage.frame = bounds
     }
+
+    /// Out of its window it puts the text input beside the stage anew. iOS keeps the keyboard of a page left with it up
+    /// for the text input that had it, and would bring it up for a moment as the page comes again, though nobody types.
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      if window == nil {
+        stage.typer.removeFromSuperview()
+        addSubview(stage.typer)
+      }
+    }
   }
 #endif
