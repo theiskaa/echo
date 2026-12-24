@@ -10,10 +10,11 @@ struct LookingRow: View {
   var height = ControlLayout.macRow
   /// Whether its mark swaps: not where nobody sees it.
   var moves = true
+  @Environment(\.isUnderIntroduction) private var isUnderIntroduction
 
   var body: some View {
     HStack(spacing: ControlLayout.macRowGap) {
-      ConnectingMark(side: ControlLayout.tile, moves: moves ? nil : false)
+      ConnectingMark(side: ControlLayout.tile, moves: moves && !isUnderIntroduction ? nil : false)
         // On glass the mark's secondary style resolves from a vibrant one, which its canvas can't draw, and it
         // vanishes; from a plain colour it draws.
         .foregroundStyle(Color.primary)

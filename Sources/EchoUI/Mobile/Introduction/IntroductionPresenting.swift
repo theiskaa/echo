@@ -16,6 +16,7 @@ struct IntroductionPresenting: ViewModifier {
       .environment(\.splashLandings, isShown ? nil : landings)
       .disabled(isShown)
       .accessibilityHidden(isShown)
+      .environment(\.isUnderIntroduction, isShown)
       // Else iPadOS slides the list of Macs in or away for half a second, though nothing here animates it.
       .transaction(value: isShown) { change in
         change.animation = nil

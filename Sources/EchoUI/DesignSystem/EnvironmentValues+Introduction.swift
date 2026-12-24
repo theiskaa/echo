@@ -7,4 +7,6 @@ extension EnvironmentValues {
   /// Where the introduction is and where it was, which says on which side of the page a part stands as it comes or
   /// goes (``IntroductionSlide``); nil outside one.
   @Entry var introductionWay: IntroductionWay?
+  /// Whether the introduction stands over what is drawn, which nobody sees then, so nothing there moves by itself.
+  @Entry var isUnderIntroduction = false
 }
