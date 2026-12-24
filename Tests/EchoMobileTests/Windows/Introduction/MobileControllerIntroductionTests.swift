@@ -29,7 +29,8 @@ struct MobileControllerIntroductionTests {
   )
 
   // A device whose window hasn't been in front yet. A look finds `nearby`, sharing, each with a key of its own, its
-  // browse going as `browse` says, and takes until the test ends the looks where it `stalls`.
+  // browse going as `browse` says, and takes until the test ends the looks where it `stalls`. It has no camera but the
+  // one given.
   private func controller(
     paired: [PairedMac] = [],
     kept: String? = nil,
@@ -37,6 +38,7 @@ struct MobileControllerIntroductionTests {
     nearby: [FoundMac] = [],
     browse: @escaping @Sendable () -> NearbyLook.Browse = { .underWay(after: .zero) },
     stalls: Bool = false,
+    camera: ScanCamera = .none,
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
   ) async throws -> MobileController {
     let identity = Identity.sample("iPhone")
@@ -66,7 +68,7 @@ struct MobileControllerIntroductionTests {
         }
       ),
       preferences: MobilePreferences(choices, kind: .iPhone),
-      seams: .test(clock: clock, dial: dial)
+      seams: .test(clock: clock, dial: dial, camera: camera)
     )
   }
 
@@ -122,10 +124,23 @@ struct MobileControllerIntroductionTests {
 
   @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way in it, over the page")
   func otherWays() async throws {
-    let controller = try await controller(kept: "find")
+    let asked = Recorder<Int>()
+    var camera = ScanCamera.test(.notAsked)
+    camera.ask = { [ask = camera.ask] in
+      asked.record(1)
+      await ask()
+    }
+    let controller = try await controller(kept: "find", camera: camera)
     await onPage(controller)
     controller.send(.main(.introduction(.otherWays)))
     #expect(controller.state.scan?.showsOtherWays == true)
+    #expect(controller.state.scan?.page.scan == AddMacScanState(scan: "Scan its code", note: nil, openSettings: nil))
+    #expect(controller.state.introduction?.frame.step == .find)
+    await MainActor.turn()
+    #expect(asked.all.isEmpty)
+    controller.send(.scan(.open))
+    await untilObserved { controller.state.scan?.camera == true }
+    #expect(asked.all.count == 1)
     #expect(controller.state.introduction?.frame.step == .find)
   }
 

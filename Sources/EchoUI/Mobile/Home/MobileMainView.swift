@@ -127,7 +127,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         on: state.deferredEdges(oneColumn: oneColumn, fillsScreen: fillsScreen, foot: room.foot)
       )
     #endif
-    // Under the sheets, as Settings may open over it, and its Scan a Code opens the sheet that scans.
+    // Under the sheets, as Settings may open over it, and its Other Ways to Add a Mac opens the sheet for adding one.
     .modifier(IntroductionPresenting(page: state.introduction, toPicture: showsPicture) { send(.main($0)) })
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {

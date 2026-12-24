@@ -7,14 +7,15 @@ import SwiftUI
 /// field for a Mac's name in its place, ready to type in, the sheet's height following on the same spring; asked for
 /// from the page of a Mac out of reach, the sheet goes up with the field alone. Where the camera can't scan, or where
 /// the person asked for the other ways, it shows every other way to add a Mac at the whole height, as the page for
-/// adding a Mac has them: the Macs found nearby, a Mac by its name, with why the camera can't scan where it can't, and
-/// where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet from the foot; in a regular width,
-/// as on an iPad or an unfolded iPhone Duo, the system makes it a form in the middle, as tall as what it shows. A swipe
-/// down puts it away as the ✕ does, and the camera stops. After a read that opens a visit the sheet stays, so the
-/// person keeps looking where they scanned: the camera gives way to a tick in a green ring at the sheet's top, over the
-/// Mac's name, and a card rises from the foot that says where the visit stands, with Cancel, the sheet's one way out
-/// then. It is generic over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front
-/// end's. Its bar is the one Help › Gestures' sheet has. Its words keep one colour in either appearance.
+/// adding a Mac has them: the Macs found nearby, a Mac by its name or its code, with why the camera can't scan where it
+/// can't, and where to get Echo for the Mac. Scanning a Mac's code from there turns the sheet to the camera, its height
+/// following the same way. In a compact width, as on a phone, it is a sheet from the foot; in a regular width, as on an
+/// iPad or an unfolded iPhone Duo, the system makes it a form in the middle, as tall as what it shows. A swipe down
+/// puts it away as the ✕ does, and the camera stops. After a read that opens a visit the sheet stays, so the person
+/// keeps looking where they scanned: the camera gives way to a tick in a green ring at the sheet's top, over the Mac's
+/// name, and a card rises from the foot that says where the visit stands, with Cancel, the sheet's one way out then. It
+/// is generic over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front end's. Its bar
+/// is the one Help › Gestures' sheet has. Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
   let send: (MobileEvent) -> Void
@@ -22,10 +23,10 @@ struct ScanSheet<Camera: View>: View {
   // When the height it left goes, and when the field for a Mac's name takes the keyboard.
   private let timing = ScanSheetTiming()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // The height it stands at where it fits what it shows, as last measured, and the one it is leaving: the sheet
-  // moves between two heights it has, where a height it no longer has would leave it at once.
+  // The height it stands at, the whole height or as tall as what it shows, as last measured, and those it is leaving:
+  // the sheet moves between two heights it has, where a height it no longer has would leave it at once.
   @State private var height: PresentationDetent
-  @State private var left: PresentationDetent?
+  @State private var left: Set<PresentationDetent> = []
   // The heights of its bar, of the camera and what stands with it, of the field for a Mac's name, and of the room the
   // system keeps at its foot, as last measured.
   @State private var bar: CGFloat = .zero
@@ -46,16 +47,50 @@ struct ScanSheet<Camera: View>: View {
     self.state = state
     self.send = send
     self.camera = camera()
-    _height = State(initialValue: .height(state.showsName ? ScanLayout.firstNameHeight : ScanLayout.firstHeight))
+    let first = PresentationDetent.height(state.showsName ? ScanLayout.firstNameHeight : ScanLayout.firstHeight)
+    _height = State(initialValue: state.showsOtherWays ? .large : first)
     _nameAsked = State(initialValue: state.showsName ? state.nameAsks : 0)
   }
 
   var body: some View {
-    Group {
-      if state.showsOtherWays {
-        page
-      } else {
-        fitted
+    VStack(spacing: .zero) {
+      sheetBar
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.size.height
+        } action: { measured in
+          bar = measured
+          fit()
+        }
+      fitted
+        // Over what the sheet fits, so its own height is never what the sheet fits as it goes.
+        .overlay {
+          if state.showsOtherWays {
+            otherWays
+              .transition(arriving)
+          }
+        }
+    }
+    .frame(maxHeight: .infinity, alignment: .top)
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.safeAreaInsets.bottom
+    } action: { measured in
+      foot = measured
+      fit()
+    }
+    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: [state.showsOtherWays, state.showsName])
+    .onChange(of: [state.showsOtherWays, state.showsName]) {
+      fit()
+    }
+    // Once the move is over the height it left goes, so there is one height to stand at.
+    .task(id: height) {
+      if await timing.letsGoOfLeftHeight() {
+        left = []
+      }
+    }
+    // The field for a Mac's name takes the keyboard once the sheet has moved to fit it.
+    .task(id: state.nameAsks) {
+      if let asks = await timing.nameAsks(state.nameAsks, typesName: state.showsName) {
+        nameAsked = asks
       }
     }
     .overlay(alignment: .bottom) {
@@ -72,14 +107,9 @@ struct ScanSheet<Camera: View>: View {
     .foregroundStyle(Colors.label, Colors.secondaryLabel, Colors.resting)
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
     .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
-    .presentationDetents(state.showsOtherWays ? [.large] : Set([height] + (left.map { [$0] } ?? [])), selection: detent)
+    .presentationDetents(left.union([height]), selection: $height)
     .presentationDragIndicator(.hidden)
     .presentationSizing(.form.fitted(horizontal: false, vertical: !state.showsOtherWays))
-  }
-
-  // The height it stands at: the whole height where that is its only one.
-  private var detent: Binding<PresentationDetent> {
-    state.showsOtherWays ? .constant(.large) : $height
   }
 
   // Its bar, with its ✕ until a read.
@@ -89,85 +119,51 @@ struct ScanSheet<Camera: View>: View {
     }
   }
 
-  // The bar and the camera and what stands with it, or the field for a Mac's name, as tall as they are: the sheet fits
-  // them. Where the window is too short for them, as a phone turned sideways, what stands under the bar scrolls.
+  // The camera and what stands with it, or the field for a Mac's name, as tall as they are: the sheet fits them and its
+  // bar. Where the window is too short for them, as a phone turned sideways, they scroll. Under the other ways it has
+  // neither.
   private var fitted: some View {
-    VStack(spacing: .zero) {
-      sheetBar
-        .onGeometryChange(for: CGFloat.self) { proxy in
-          proxy.size.height
-        } action: { measured in
-          bar = measured
-          fit()
+    ScrollView(.vertical) {
+      ZStack(alignment: .top) {
+        if state.showsName {
+          AddMacPage(page: state.page, inSheet: true, nameAsks: nameAsked, nameOnly: true, send: send)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+              proxy.size.height
+            } action: { measured in
+              name = measured
+              fit()
+            }
+            .transition(arriving)
+        } else if !state.showsOtherWays {
+          scannerPart
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+              proxy.size.height
+            } action: { measured in
+              scanner = measured
+              fit()
+            }
+            .transition(leaving)
         }
-      ScrollView(.vertical) {
-        ZStack(alignment: .top) {
-          if state.showsName {
-            AddMacPage(page: state.page, inSheet: true, nameAsks: nameAsked, nameOnly: true, send: send)
-              .fixedSize(horizontal: false, vertical: true)
-              .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-              } action: { measured in
-                name = measured
-                fit()
-              }
-              .transition(arriving)
-          } else {
-            scannerPart
-              .fixedSize(horizontal: false, vertical: true)
-              .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-              } action: { measured in
-                scanner = measured
-                fit()
-              }
-              .transition(leaving)
-          }
-        }
-        .padding(.horizontal, SettingsLayout.columnInset)
-        .frame(maxWidth: .infinity)
       }
-      .scrollBounceBehavior(.basedOnSize)
+      .padding(.horizontal, SettingsLayout.columnInset)
+      .frame(maxWidth: .infinity)
     }
-    .frame(maxHeight: .infinity, alignment: .top)
-    .onGeometryChange(for: CGFloat.self) { proxy in
-      proxy.safeAreaInsets.bottom
-    } action: { measured in
-      foot = measured
-      fit()
-    }
-    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.showsName)
-    .onChange(of: state.showsName) {
-      fit()
-    }
-    // Once the move is over the height it left goes, so there is one height to stand at.
-    .task(id: height) {
-      if await timing.letsGoOfLeftHeight() {
-        left = nil
-      }
-    }
-    // The field for a Mac's name takes the keyboard once the sheet has moved to fit it.
-    .task(id: state.nameAsks) {
-      if let asks = await timing.nameAsks(state.nameAsks, typesName: state.showsName) {
-        nameAsked = asks
-      }
-    }
+    .scrollBounceBehavior(.basedOnSize)
   }
 
   // Every other way to add a Mac, at the whole height.
-  private var page: some View {
-    VStack(spacing: .zero) {
-      sheetBar
-      ScrollView {
-        AddMacPage(page: state.page, inSheet: true, send: send)
-          .padding(.horizontal, SettingsLayout.columnInset)
-          .frame(maxWidth: .infinity)
-      }
+  private var otherWays: some View {
+    ScrollView {
+      AddMacPage(page: state.page, inSheet: true, send: send)
+        .padding(.horizontal, SettingsLayout.columnInset)
+        .frame(maxWidth: .infinity)
     }
   }
 
-  // The height follows what the sheet shows as measured, on the spring of its change; a measure from before it is
-  // laid out changes nothing.
+  // The height follows what the sheet shows, on the spring of its change: the whole height for the other ways, else as
+  // measured; a measure from before it is laid out changes nothing.
   private func fit() {
     let fitted = ScanLayout.fittedHeight(
       bar: bar,
@@ -175,22 +171,23 @@ struct ScanSheet<Camera: View>: View {
       least: state.showsName ? .zero : ScanLayout.camera,
       foot: foot
     )
-    guard let fitted, .height(fitted) != height else {
+    guard let next = state.showsOtherWays ? .large : fitted.map(PresentationDetent.height), next != height else {
       return
     }
-    left = height
+    left.insert(height)
     withAnimation(reduceMotion ? Motion.reduced : Motion.slide) {
-      height = .height(fitted)
+      height = next
     }
   }
 
-  // The camera going as the field for a Mac's name comes: it shrinks as it fades, or with Reduce Motion only fades.
+  // The camera going as the field for a Mac's name comes: it shrinks as it fades, or with Reduce Motion only fades. In
+  // the place of the other ways it comes so too.
   private var leaving: AnyTransition {
     let shrinks = ScaleTransition(ScanLayout.cameraLeaves)
     return reduceMotion ? AnyTransition(.opacity) : AnyTransition(shrinks.combined(with: .opacity))
   }
 
-  // The field for a Mac's name coming in the camera's place: it fades in.
+  // The field for a Mac's name coming in the camera's place, and the other ways coming or going: they fade.
   private var arriving: AnyTransition {
     AnyTransition(.opacity)
   }

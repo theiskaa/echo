@@ -12,8 +12,7 @@ import SwiftUI
 /// page only says what to do, and the Macs it finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
-  /// Whether it stands in the sheet for adding a Mac: there the sheet's bar has the title and the camera is the way
-  /// to scan, so it has neither, and says only why the camera can't scan, where it can't.
+  /// Whether it stands in the sheet for adding a Mac, whose bar has the title.
   var inSheet = false
   /// How many times the person chose to type a Mac's name: each time the field for it takes the keyboard.
   var nameAsks = 0
@@ -106,13 +105,14 @@ struct AddMacPage: View {
     nameOnly || page.needsTypeHelp ? page.typeHelp : nil
   }
 
-  // Why Echo can't use the camera, with Open Settings where the person can turn it on; or, on the page, the row that
-  // opens the camera. In the sheet the camera is over the page already.
+  // The row that opens the camera, the keyboard going first; or in its place why Echo can't use it, with Open Settings
+  // where the person can turn it on.
   @ViewBuilder private func scanRow(_ scan: AddMacScanState) -> some View {
     if let note = scan.note {
       NoteRow(text: note, action: scan.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
-    } else if !inSheet {
+    } else {
       Button {
+        nameFocused = false
         send(.scan(.open))
       } label: {
         FormRow {

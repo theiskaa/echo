@@ -21,14 +21,14 @@ public struct ScanSheetState: Equatable, Sendable {
   /// How many times the person chose to type a Mac's name since the sheet went up, or to have it go up: each time the
   /// field for it takes the keyboard.
   public var nameAsks: Int
-  /// The other ways to add a Mac: the Macs found nearby, a Mac by its name, with why the camera can't scan where it
-  /// can't, and where to get Echo for the Mac.
+  /// The other ways to add a Mac: the Macs found nearby, a Mac by its name or its code, with why the camera can't scan
+  /// where it can't, and where to get Echo for the Mac.
   public var page: AddMacPageState
   /// The wait on the Mac just scanned or paired, its camera stopped; nil while the person adds one.
   public var wait: ScanWaitState?
 
   /// Whether it shows every way to add a Mac but the camera, at its full height: without the camera, until the person
-  /// chooses to type a Mac's name or a read begins the wait.
+  /// chooses to scan or to type a Mac's name, or a read begins the wait.
   public var showsOtherWays: Bool {
     wait == nil && !camera && nameAsks == 0
   }

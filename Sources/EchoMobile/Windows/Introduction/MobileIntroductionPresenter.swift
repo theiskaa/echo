@@ -89,8 +89,8 @@ enum MobileIntroductionPresenter {
     )
   }
 
-  // Local Network is off for Echo. A code or a Tailscale name works without it, so the foot stays as it is. Return
-  // doesn't press Open Settings, which leaves Echo.
+  // Local Network is off for Echo. A Mac's code scanned, or its Tailscale name typed, works without it over Tailscale,
+  // so the foot stays as it is. Return doesn't press Open Settings, which leaves Echo.
   private static var cantLook: MobileIntroductionState {
     MobileIntroductionState(
       frame: finding(title: IntroductionWords.cantLook, line: MobileIntroductionWords.offLine),
