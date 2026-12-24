@@ -143,6 +143,8 @@
       switch event {
       case .main(let event):
         answer(event)
+      case .takeOnPad:
+        answer(.viewer(.control))
       case .showVisit:
         state.front = .page
         state.columns = .page

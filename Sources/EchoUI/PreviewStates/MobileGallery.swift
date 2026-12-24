@@ -254,7 +254,7 @@
         sight(inSight)
       case .main(.viewer(.scale(let scale))):
         ask(scale)
-      case .main(.viewer(.control)), .main(.viewer(.watch)):
+      case .main(.viewer(.control)), .main(.viewer(.watch)), .takeOnPad:
         // Published as a visit's switch is, in one transaction, which the live stage's ring follows too.
         withAnimation(Motion.modeSwitch) {
           sample?.answer(event)

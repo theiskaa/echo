@@ -1386,6 +1386,22 @@ struct MobileControllerTests {
     #expect(controller.state.columns == .page)
   }
 
+  @Test(
+    "Take Control on the pad takes control and tells the pad, where a tap may be its second; no other way tells it",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func takeControlOnPad() async throws {
+    let (controller, input, close) = try await controlledInput()
+    defer { close() }
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.main(.viewer(.control)))
+    #expect(input.tookOnPad == nil)
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.takeOnPad)
+    #expect(input.tookOnPad != nil)
+    #expect(controller.stage?.visit.shown?.chrome.chosen == .controlling)
+  }
+
   @Test("forgetting another Mac from its page during a visit gives the window back to the visit")
   func forgetAnotherDuringVisit() async throws {
     let (controller, close) = try await visiting(with: [work])

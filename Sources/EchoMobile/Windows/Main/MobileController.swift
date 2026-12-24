@@ -720,6 +720,9 @@ final class MobileController {
       stage?.pane.input.toggleKeyboard()
     case .switchPointing:
       stage?.switchPointing()
+    case .takeOnPad:
+      stage?.pane.input.takenOnPad()
+      send(.main(.viewer(.control)))
     case .skipLesson:
       stage?.pane.input.skipLesson()
     case .openPalette:
