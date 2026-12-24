@@ -40,10 +40,11 @@ extension KeyRowFit {
     return min(key(scaled), room / CGFloat(max(lines, 1)))
   }
 
-  /// How far over its rail's foot the tools' card stands, so its lines are level with the keys' lines across the picture
-  /// and the two cards end on one line: what a key's height each leaves of the keys' room, less than a line. None where
-  /// the keys share that room or scroll in it, as their card ends at the foot itself then. It goes by the room alone, so
-  /// a key more or less in the keys' card, and a finger on either, moves nothing of the tools.
+  /// How far over its rail's foot the tools' card stands, so the two cards end on one line and their lines are level
+  /// across the picture: what the keys' card leaves of its rail under it. Where the tools' own rail has no room for
+  /// them so high, they stand level with the lines the keys would have further down it. None where the keys share their
+  /// room or scroll in it, as their card ends at the foot itself then. The card's lines hold the longer of its two
+  /// pages, so More's swap moves nothing of the tools, nor does a finger on a key or the arrows.
   ///
   /// - Parameters:
   ///   - height: The keys' rail's room for its card.
@@ -56,8 +57,8 @@ extension KeyRowFit {
     guard rail(height: height, key: scaled, lines: lines) == RailLines(line: key) else {
       return .zero
     }
-    let room = max(height - KeyRowLayout.padding * 2, .zero)
-    return min(room.truncatingRemainder(dividingBy: key), max(spare, .zero))
+    let under = max(height - KeyRowLayout.padding * 2 - key * CGFloat(lines), .zero)
+    return min(under > spare ? under.truncatingRemainder(dividingBy: key) : under, max(spare, .zero))
   }
 
   /// The round highlight under a key's face across, in a line `line` tall, which the rail's lines can be, shorter than
