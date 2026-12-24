@@ -22,9 +22,13 @@ struct TypingField: View {
           .padding([.vertical, .leading], TypingRowLayout.inset)
           .transition(.opacity)
       }
-      words
-        .padding(.leading, state.hasText ? .zero : TypingRowLayout.textInset)
-        .padding(.vertical, TypingRowLayout.textPadding(text: text))
+      TypingLineLayout {
+        words
+        Text(verbatim: " ")
+          .font(Typography.body)
+          .hidden()
+      }
+      .padding(.leading, state.hasText ? .zero : TypingRowLayout.textInset)
       circles
         .padding([.vertical, .trailing], TypingRowLayout.inset)
     }

@@ -1,4 +1,5 @@
 import EchoFront
+import EchoWire
 import Testing
 
 @testable import EchoMac
@@ -6,28 +7,45 @@ import Testing
 
 @MainActor
 struct MainKeysTests {
-  @Test("Esc puts the sidebar away, and only Esc alone while it shows over the card")
+  @Test("Esc is Esc alone or ⌘., wherever a keyboard has the period, and never with ⌃, ⌥ or ⇧ held")
+  func isEscape() {
+    let escape = { (held: Modifiers) in MainKeys.isEscape(KeyCode.escape, typing: "\u{1B}", held) }
+    #expect(escape([]))
+    #expect(escape(.capsLock))
+    let held: [Modifiers] = [.command, .control, .option, .shift, [.option, .command]]
+    #expect(held.allSatisfy { !escape($0) })
+    #expect(MainKeys.isEscape(KeyCode.period, typing: ".", .command))
+    // A French keyboard's period: Shift and the key a US keyboard has its comma on.
+    let french: UInt16 = 43
+    #expect(MainKeys.isEscape(french, typing: ".", [.shift, .command]))
+    #expect(!MainKeys.isEscape(KeyCode.period, typing: ".", []))
+    #expect(!MainKeys.isEscape(KeyCode.period, typing: ".", [.option, .command]))
+    #expect(!MainKeys.isEscape(KeyCode.c, typing: "c", .command))
+  }
+
+  @Test("Esc answers Stay on the question first, then puts the sidebar away, then cancels a Mac still being opened")
   func escape() {
-    let escape = KeyCode.escape
-    #expect(
-      MainKeys.event(keyCode: escape, hasModifiers: false, prompting: false, overlayShown: true)
-        == .dismissSidebarOverlay
-    )
-    #expect(MainKeys.event(keyCode: escape, hasModifiers: true, prompting: false, overlayShown: true) == nil)
-    #expect(MainKeys.event(keyCode: escape, hasModifiers: false, prompting: false, overlayShown: false) == nil)
+    let escape = { (prompting: Bool, overlayShown: Bool, connecting: Bool) in
+      MainKeys.escape(prompting: prompting, overlayShown: overlayShown, connecting: connecting, isRepeat: false)
+    }
+    #expect(escape(true, true, true) == .stay)
+    #expect(escape(false, true, true) == .dismissSidebarOverlay)
+    #expect(escape(false, false, true) == .viewer(.leave))
+    #expect(escape(false, false, false) == nil)
   }
 
-  @Test("Esc answers Stay while the switch prompt asks")
-  func stay() {
-    #expect(MainKeys.event(keyCode: KeyCode.escape, hasModifiers: false, prompting: true, overlayShown: true) == .stay)
+  @Test("Esc held down never cancels, so the press that put the sidebar away doesn't end the visit too")
+  func heldEscape() {
+    #expect(MainKeys.escape(prompting: false, overlayShown: false, connecting: true, isRepeat: true) == nil)
   }
 
-  @Test("↑ and ↓ choose the row above or below, also into the Macs nearby, staying at either end")
+  @Test("↑ and ↓ choose the row above or below, through Pair… into the Macs nearby, staying at either end")
   func arrows() {
     var state = PreviewStates.mainHome
     state.sidebar = PreviewStates.sidebarNearby
-    let macs = state.sidebar.macs + state.sidebar.nearby
-    let rows = macs.map { SidebarItem.mac($0.id) }
+    let own = state.sidebar.macs.map { SidebarItem.mac($0.id) }
+    let nearby = state.sidebar.nearby.map { SidebarItem.mac($0.id) }
+    let rows = own + [.add] + nearby
     let key = { (code: UInt16) in MainKeys.event(keyCode: code, on: state) }
     state.sidebar.selected = rows[0]
     #expect(key(KeyCode.up) == .step(to: rows[0]))
@@ -39,17 +57,12 @@ struct MainKeysTests {
     }
     state.sidebar.selected = rows.last
     #expect(key(KeyCode.down) == .step(to: rows[rows.count - 1]))
-    state.sidebar.selected = .add
-    #expect(key(KeyCode.down) == .step(to: rows[0]))
-    #expect(key(KeyCode.up) == .step(to: rows[0]))
   }
 
-  @Test("↑ and ↓ do nothing while the list is away or empty")
+  @Test("↑ and ↓ do nothing while the list is away")
   func arrowsWithoutRows() {
     var state = PreviewStates.mainHome
     state.sidebar.mode = .hidden
-    #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
-    state.sidebar = PreviewStates.sidebarNoMacs
     #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
   }
 
@@ -73,16 +86,21 @@ struct MainKeysTests {
     #expect(press(KeyCode.down) == nil)
   }
 
+  @Test("↑ and ↓ move through the list where the card says how a visit ended, and Return stays the message's own")
+  func arrowsOnceEnded() {
+    var state = PreviewStates.mainEnded
+    let rows = state.sidebar.macs.map { SidebarItem.mac($0.id) }
+    state.sidebar.selected = rows[1]
+    #expect(MainKeys.event(keyCode: KeyCode.up, on: state) == .step(to: rows[0]))
+    #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == .step(to: rows[2]))
+    #expect(MainKeys.event(keyCode: KeyCode.returnKey, on: state) == nil)
+  }
+
   @Test("Return or Enter held is dropped, so the press that opened a Mac never says its code matches")
   func heldReturn() {
     #expect(MainKeys.drops(keyCode: KeyCode.returnKey, isRepeat: true))
     #expect(MainKeys.drops(keyCode: KeyCode.enter, isRepeat: true))
     #expect(!MainKeys.drops(keyCode: KeyCode.returnKey, isRepeat: false))
     #expect(!MainKeys.drops(keyCode: KeyCode.down, isRepeat: true))
-  }
-
-  @Test("Esc with ⌘, ⌃, ⌥ or ⇧ held never answers the switch prompt")
-  func stayNeedsEscAlone() {
-    #expect(MainKeys.event(keyCode: KeyCode.escape, hasModifiers: true, prompting: true, overlayShown: false) == nil)
   }
 }

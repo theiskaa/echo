@@ -52,7 +52,6 @@ final class StageInput {
         line = events.lineKept()
       }
       showTyped()
-      askForFocus()
       for follower in followers.values {
         follower.keysChanged()
       }
@@ -71,6 +70,8 @@ final class StageInput {
       }
       hold.line = newValue
       typingChanged()
+      // iOS would give the line all of a sentence whose beginning went already.
+      dropsDictation = dropsDictation || newValue && buffer.dictated != nil
     }
   }
   /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
@@ -83,9 +84,11 @@ final class StageInput {
   @ObservationIgnored var clickAim = ClickAim()
   // Whether the stage was last told in front.
   @ObservationIgnored private var wasInFront = false
-  // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
+  // The hardware keys that went down into the line, or into what else they write here (``writesHere(tab:)``), rather
+  // than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
-  // The hardware keys the line took itself, as ⌘Return, which neither the system nor the Mac saw go down.
+  // The hardware keys taken here, as the line's ⌘Return and what is written here with no text input up, which neither
+  // the system nor the Mac saw go down.
   @ObservationIgnored var lineTaken: Set<Int> = []
   /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
@@ -123,7 +126,6 @@ final class StageInput {
         lineTaken = []
         keys.keyboardGone()
       }
-      askForFocus()
     }
   }
   /// What the strip shows of what is typed: text waiting, an input method's composition, and its note.
@@ -147,9 +149,11 @@ final class StageInput {
   @ObservationIgnored var hold = HeldText() {
     didSet {
       buffer.holds = hold.holds
-      buffer.dropsSecret = hold.stops
+      buffer.dictates = hold.dictating
     }
   }
+  /// What key repeats and changes to dictated words are timed on.
+  @ObservationIgnored let clock: any Clock<Duration>
   /// Time since the input was made, which text sent from the strip is timed by.
   @ObservationIgnored let elapsed: () -> Duration
   /// What the person feels of the keys row and the stage's touches.
@@ -190,15 +194,19 @@ final class StageInput {
   @ObservationIgnored var focusWanted = false
   /// The turn of the Mac's focus last heard in this session; nil before the first.
   @ObservationIgnored var focusTurn: UInt8?
-  /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
-  /// until that dictation ends.
+  /// Whether the Mac's replies came late as the visit was last drawn, after a silence just over a second.
+  @ObservationIgnored var repliedLate = false
+  /// Whether a pause now is the stage's own, as the person leaves Echo for a while, whose session first sees all that
+  /// went to the Mac; any other finds the link silent, also while the scene is only inactive, as under Control Center.
+  @ObservationIgnored var leaves = false
+  /// Whether words the keyboard's dictation still gives are dropped, as control stopped or Line began while the person
+  /// dictated: until that dictation ends.
   @ObservationIgnored var dropsDictation = false
-  /// Whether the picture shows zoomed past Fit, where the view follows the caret while the person types.
-  @ObservationIgnored var zoomed = false {
-    didSet {
-      askForFocus()
-    }
-  }
+  /// Waits for iOS to go on with dictated words that are not final (``DictatedText/wait``); nil with none.
+  @ObservationIgnored var dictationSettles: Task<Void, Never>?
+  /// Waits for a dictation's last words once the keyboard is the person's again; nil while iOS listens, and with none
+  /// to come.
+  @ObservationIgnored var dictationEnds: Task<Void, Never>?
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// Which of Switch Apps' Tab and Spotlight's Space are down on the Mac from here, so the menu greys out the command
@@ -221,6 +229,10 @@ final class StageInput {
   /// Whether control comes back by itself once the picture does, as after a pause.
   var controlReturns: Bool {
     chrome?.controlReturns == true
+  }
+  /// Whether every key is the Mac's, over a paused picture too (``InputRoute/keysAreTheirs(_:covered:)``).
+  var keysAreTheirs: Bool {
+    InputRoute.keysAreTheirs(chrome, covered: covered)
   }
   /// The visit's chrome as it last settled the picture's room (``SettledChrome``), kept through a reconnect and
   /// dropped as the visit ends.
@@ -259,6 +271,12 @@ final class StageInput {
   /// Whether the pad's stroke under way landed as the lesson's practice: once the lesson ends, what it would still
   /// press or click goes nowhere.
   @ObservationIgnored var padPractised = false
+  /// When the person last pressed a Take Control in the pad's place (``takenOnPad()``), on the input's own clock; nil
+  /// before.
+  @ObservationIgnored var tookOnPad: Duration?
+  /// Whether the pad's stroke under way landed just after that press (``KeyRowLayout/settle``), so its tap may be the
+  /// second of a quick two on the button, and clicks nothing.
+  @ObservationIgnored var padSettles = false
   /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
   @ObservationIgnored var previewFrom: TouchCursor?
   /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
@@ -285,7 +303,7 @@ final class StageInput {
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
-  ///   - clock: What key repeats are timed on.
+  ///   - clock: What key repeats and changes to dictated words are timed on.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   ///   - hapticPlayer: What plays what the person feels; nothing unless given.
   ///   - playsHaptics: Whether what the person feels plays now; never unless given.
@@ -300,6 +318,7 @@ final class StageInput {
     self.clipboard = clipboard
     self.choice = choice
     self.hardwareKeyboard = hardwareKeyboard
+    self.clock = clock
     elapsed = clock.elapsed()
     haptics = Haptics(now: elapsed, player: hapticPlayer, allowed: playsHaptics)
     keys = StageKeys(choice: choice, clock: clock)
@@ -324,6 +343,11 @@ final class StageInput {
     keys.commandKeysShown = { [weak self] in
       self?.commandKeysDown = $0
     }
+  }
+
+  isolated deinit {
+    dictationSettles?.cancel()
+    dictationEnds?.cancel()
   }
 
   /// Follows the input for `owner`, in place of what was following it for that object before.
@@ -367,23 +391,41 @@ final class StageInput {
       insertAndReturn()
       return false
     }
-    forgetTail()
+    let written = WrittenPress(press, shortcut: choice().shortcut)
+    if let written, writesHere(written) {
+      return writeHere(written, by: press.usage)
+    }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
-    if let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code) {
+    let code = HIDKeyCodes.code(press.usage)
+    let isKey = code.map { !KeyCode.isModifier($0) } ?? false
+    forgetTail(code.map(DictatedText.Gap.init(after:)) ?? .pause)
+    if isKey {
       typedMayMove()
     }
+    if controlling, !secret, !commands, let written {
+      hold.typed(written.sent, at: elapsed())
+    }
     let outcome = keys.began(press)
+    // Over a paused picture no key goes to the Mac, so what it would have done isn't known.
+    if !controlling, isKey, outcome != .toggle {
+      hold.acts(at: elapsed())
+    }
     if outcome == .toggle {
       events.toggle()
     }
     if outcome == .palette {
       events.palette()
     }
-    if outcome == .watchingPaste {
+    if outcome == .watchingPaste, !keysAreTheirs {
       events.watchingPaste()
       return true
     }
-    return outcome == .passOn
+    guard outcome == .passOn else {
+      return false
+    }
+    // Over a paused picture a key with ⌘ goes nowhere: passed on, ⌘[ would leave the Mac's page.
+    let modifiers = ModifierKeys.modifiers(press.flags)
+    return controlling || !keysAreTheirs || !modifiers.contains(.command)
   }
 
   /// A key came up on a view taking the keys, or its press was cancelled.
@@ -447,6 +489,7 @@ final class StageInput {
       settled = chrome
     }
     route()
+    judgeSilence()
     pauseTyping(chrome.dimmed)
     showTyped()
   }
@@ -549,7 +592,7 @@ final class StageInput {
   func letGo() {
     // With ⌘ or ⌃ down the next key was to be a command's: typed over the pause that let them go, it is no text.
     if commands {
-      hold.mayMove(at: elapsed())
+      hold.mayMove(at: elapsed(), begun: true)
     }
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
@@ -564,7 +607,7 @@ final class StageInput {
     if !controlReturns {
       typingEnds()
     }
-    forgetTail()
+    forgetTail(controlReturns ? .pause : .move)
     pointer.letGo()
     forgetPad()
     practice.letGo()
@@ -650,7 +693,8 @@ final class StageInput {
   /// When nothing of it may go, as nothing was copied, its app marked it private or the person didn't allow the read,
   /// nothing at all goes, and the latches stay: the Mac's own clipboard is pasted only when the person picks it
   /// (``pasteMacCopy()``). While a V is held on the keyboard nothing is read and nothing goes, so each V that went
-  /// down comes up.
+  /// down comes up; nor the first time it is asked for after what a pause kept apart, unless in a password field: it
+  /// was to follow that, as a password a name and a Tab, and would land where that never went.
   ///
   /// - Returns: Whether it pasted, or why not.
   @discardableResult
@@ -663,6 +707,11 @@ final class StageInput {
     }
     guard !keys.holdsV else {
       return .keyHeld
+    }
+    guard secret || !hold.joins else {
+      forgetTail()
+      hold.closes()
+      return .afterKept
     }
     let read: PasteRead
     switch clipboard.pastingFromRow() {
@@ -724,8 +773,10 @@ final class StageInput {
     }
   }
 
-  // A paste's V went down on the Mac, its up after it when it goes now, and both are noted.
+  // A paste's V went down on the Mac, its up after it when it goes now, and both are noted. As any key, it may move the
+  // Mac's focus from where waiting text was typed for.
   private func sent(down: Key, up: Key?, to visit: VisitInput) {
+    typedMayMove()
     noted(.key(down))
     if let up {
       visit.input(.key(up))
@@ -827,22 +878,22 @@ final class StageInput {
     keys.run(command)
   }
 
-  /// The trackpad's lesson begins at its first step, unless it runs already.
+  /// The trackpad's lesson begins by itself at its first step, unless one runs already.
   func startLesson() {
-    guard lesson == nil else {
-      return
+    if lesson == nil {
+      beginLesson(asked: false)
     }
-    lesson = TrackpadLesson(at: elapsed())
-    lessonEnded = false
   }
 
-  /// The trackpad's lesson again, from Play the Trackpad Lesson: one under way starts over at its first step; one that
-  /// ended starts as the room is next a trackpad.
+  /// The trackpad's lesson from its first step, from Play the Trackpad Lesson: one under way starts over, and with none
+  /// one begins, whatever the person last used, which shows as the trackpad next takes fingers.
   func lessonAgain() {
-    guard lesson != nil else {
-      return
-    }
-    lesson = TrackpadLesson(at: elapsed())
+    beginLesson(asked: true)
+  }
+
+  private func beginLesson(asked: Bool) {
+    lesson = TrackpadLesson(at: elapsed(), asked: asked)
+    lessonEnded = false
   }
 
   /// The rest of the trackpad's lesson is skipped.
@@ -854,13 +905,32 @@ final class StageInput {
     lessonOver()
   }
 
+  /// A trackpad or a mouse clicked: a lesson that began by itself goes, as it is for fingers, and isn't done, so it
+  /// begins again as a finger next uses the trackpad. One the person asked for stays.
+  func leaveLesson() {
+    guard lesson?.asked == false else {
+      return
+    }
+    lesson = nil
+    practiceEnded()
+  }
+
   /// Whether the lesson is practised now: while it runs and the trackpad takes fingers, where it shows.
   var practising: Bool {
     lessonStep != nil && padIsLive
   }
 
-  // A scroll gesture began, or a wheel stepped: whether it is practice, which leaves the keys row as it is to its end,
-  // as the rest of it and its coast are.
+  /// Whether what `input` does now is the lesson's practice, which stays here: a finger's or the Pencil's, never a
+  /// trackpad's or a mouse's, whose pointer always reaches the Mac.
+  ///
+  /// - Parameter input: What does it.
+  /// - Returns: Whether it is practice.
+  func practises(_ input: LastInput) -> Bool {
+    practising && input == .touch
+  }
+
+  // Fingers' scroll began: whether it is practice, which leaves the keys row as it is to its end, as the rest of it
+  // and its coast are.
   func practisesScroll() -> Bool {
     practice.scrollBegan(practising: practising)
     return practising
@@ -891,11 +961,16 @@ final class StageInput {
   // A picture one point each way, in which a place on it is its own share of the display.
   private static let unit = CGSize(width: 1, height: 1)
 
-  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms the next drag,
-  // and where practice moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised
-  // press still held sends it there as it comes up.
+  // The lesson ended, done or skipped.
   private func lessonOver() {
     lessonEnded = true
+    practiceEnded()
+  }
+
+  // No lesson runs any more: no press or tap it practised counts with the next click or arms the next drag, and where
+  // practice moved the pointer, which never moved the Mac's, the Mac's goes where it is drawn; a practised press still
+  // held sends it there as it comes up.
+  private func practiceEnded() {
     pointer.startOver()
     padDrag.disarm()
     if practice.pointerToTell() {
@@ -924,14 +999,16 @@ final class StageInput {
   /// gesture acts there. A scroll's beginning counts as gone nowhere until it passes all of that, so one held back on
   /// the way never coasts.
   ///
-  /// - Parameter message: The message; nil sends nothing.
+  /// - Parameters:
+  ///   - message: The message; nil sends nothing.
+  ///   - input: What moved, clicked or scrolled; a finger unless said.
   /// - Returns: Whether it landed on the Mac.
   @discardableResult
-  func send(_ message: InputMessage?) -> Bool {
+  func send(_ message: InputMessage?, by input: LastInput = .touch) -> Bool {
     if let message, Self.beginsScroll(message) {
       scrollRefused = true
     }
-    guard controlling, let message, practice.passes(message, practising: practising),
+    guard controlling, let message, practice.passes(message, practising: practises(input)),
       let message = fence.admit(message)
     else {
       return false
@@ -988,10 +1065,19 @@ final class StageInput {
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
-  /// and what may move the Mac's focus is kept in mind for a pause.
+  /// and what may move the Mac's focus or leave its field is kept in mind for a pause.
   func noted(_ message: InputMessage) {
+    let cut = hold.passwordCut
     if message.mayMoveFocus(holding: macModifiers) {
-      hold.mayMove(at: elapsed())
+      let isModifier = if case .key(let key) = message { KeyCode.isModifier(key.code) } else { false }
+      hold.mayMove(at: elapsed(), begun: isModifier)
+    } else if case .key(let key) = message, key.down {
+      hold.pressed(key.code, with: key.modifiers, secret: secret, at: elapsed())
+    } else if case .text = message {
+      hold.went(secret: secret, at: elapsed())
+    }
+    if cut, !hold.passwordCut {
+      showTyped()
     }
     // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
     padDrag.disarm()

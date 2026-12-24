@@ -124,6 +124,13 @@ public enum KeyRowLayout {
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.
   public static let hold = Duration.milliseconds(400)
+  /// How long after the person takes control a tap may be the second of a quick two on Take Control: the keys that come
+  /// in the button's place take no touch then, and where the trackpad may have that place, a tap on it clicks nothing.
+  /// As long as the strip of typed text gives a line that came back. A starting value, not measured.
+  public static let settle = Duration.milliseconds(500)
+  /// How far past its edges a key that takes its press back keeps a finger: as far as the system's own buttons do,
+  /// which the keys in a middle that scrolls are, measured on iOS 26.5 and 27.0.
+  static let slack: CGFloat = 70
   /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
   /// finger can be found.
   public static var rowSpace: NamedCoordinateSpace {
@@ -153,6 +160,10 @@ public enum KeyRowLayout {
   /// How far a key's place in a part reaches past its tile in Customize Keys, all round: half the gap, so the places
   /// of two keys side by side meet and a key let go between them lands on one.
   static let editorReach = editorGap / 2
+  /// How far off the screen's pixels a key stands in Customize Keys, far too little to see. iOS 27 begins to fade the
+  /// shadow of a key let go half way to its place, which it rounds to whole pixels: let go right where it was lifted
+  /// from, with no way to go, a key kept its shadow to the end and lost it in one frame.
+  static let editorNudge: CGFloat = 0.001
   /// The ring round a tile or an empty place in Customize Keys while a dragged key is over it.
   static let editorRing: CGFloat = 2
   /// How tall a key stands in a shortcut's form, at the standard text size: a finger's room, as the modifiers are

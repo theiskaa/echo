@@ -32,11 +32,11 @@ enum MobileSettingsWords {
   )
   static let haptics = String(
     localized: "Haptics",
-    comment: "Settings › Keyboard: the switch for the keys row's haptics"
+    comment: "Settings › Keyboard: the switch for every haptic Echo plays"
   )
   static let hapticsDetail = String(
-    localized: "A light tap as you press a key",
-    comment: "Settings › Keyboard: under the switch for the keys row's haptics"
+    localized: "A light tap for keys, clicks and gestures",
+    comment: "Settings › Keyboard: under the switch for every haptic Echo plays, what they are for"
   )
   static let zoomToTypeDetail = String(
     localized: "The picture follows where you type",
@@ -55,8 +55,11 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: under the keys row's choices, how a modifier on the keys row is held"
   )
   static let keyboardFromView = String(
-    localized: "Bring the keyboard up or put it away from View in the bar.",
-    comment: "Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar"
+    localized: "While you control a Mac, show or hide the keyboard from Keys in the ⋯ menu.",
+    comment: """
+      Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar; ⋯ is the menu \
+      by the Mac's picture, and Keys a menu in it
+      """
   )
   static let typing = String(
     localized: "Typing",
@@ -228,7 +231,7 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
   )
   static let saveEnergyNote = String(
-    localized: "Fewer pictures a second in Low Power Mode and Low Data Mode.",
+    localized: "Fewer frames a second in Low Power Mode and Low Data Mode.",
     comment: "Settings: under Save Energy's switch, what it does"
   )
   static let aboutNote = String(

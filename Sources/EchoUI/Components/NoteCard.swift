@@ -4,6 +4,8 @@ import SwiftUI
 /// with a ✕ where the person can put it away. Where it holds nothing to press it takes no touch: what is under it does.
 struct NoteCard: View {
   let note: NoteCardState
+  /// The most it spreads.
+  var width = NoteCardLayout.width
   /// Whether its button can do what it says now; dimmed and still otherwise.
   var canAct = true
   var act: () -> Void = {}
@@ -32,7 +34,7 @@ struct NoteCard: View {
       }
     }
     .padding(NoteCardLayout.padding)
-    .frame(maxWidth: NoteCardLayout.width)
+    .frame(maxWidth: width)
     .modifier(CornerCardGround(face: .solid))
     // As tall as its words, wherever it stands: over the keys row it stands on nothing as tall.
     .fixedSize(horizontal: false, vertical: true)

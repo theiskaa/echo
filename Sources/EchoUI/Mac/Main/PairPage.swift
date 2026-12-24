@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// The card's page for the sidebar's plus, and for no Mac listed yet: two Macs drawn large, what to do on the other one
-/// and Look Again; under them the Macs found nearby, each with Pair; and last, smaller, sharing this Mac and pairing an
-/// iPhone or iPad. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
+/// The card's page for "Pair…", and for no Mac listed yet: two Macs drawn large, what to do on the other one and Look
+/// Again; under them the Macs found nearby, each with Pair; and last, smaller, sharing this Mac and pairing an iPhone
+/// or iPad. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
 struct PairPage: View {
   let page: PairPageState
   let send: (MainWindowEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // VoiceOver goes to the title of a page asked for, as it goes to a sheet's by itself.
+  @AccessibilityFocusState private var titleIsRead: Bool
 
   var body: some View {
     ViewThatFits(in: .vertical) {
@@ -17,6 +19,12 @@ struct PairPage: View {
     }
     // Macs come in under Look Again as they are found, and it gives way to Pair, in one soft step.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.nearby)
+    // Once the window it came with is in front, which it isn't yet as the page appears.
+    .task(id: page.isAsked) {
+      if page.isAsked {
+        titleIsRead = true
+      }
+    }
   }
 
   private var content: some View {
@@ -37,7 +45,7 @@ struct PairPage: View {
 
   private var add: some View {
     VStack(spacing: Spacing.xl) {
-      HStack(alignment: .lastTextBaseline, spacing: Spacing.xxl) {
+      HStack(alignment: .bottom, spacing: Spacing.xxl) {
         Image(systemName: "laptopcomputer")
         Image(systemName: "desktopcomputer")
       }
@@ -48,6 +56,7 @@ struct PairPage: View {
         Text(page.title)
           .font(Typography.introTitle)
           .accessibilityAddTraits(.isHeader)
+          .accessibilityFocused($titleIsRead)
         Text(page.line)
           .font(Typography.body)
           .lineSpacing(Typography.bodyLeading)

@@ -22,10 +22,12 @@ struct PermissionStatus: View {
           .transition(.opacity)
       case .reopen(let reopen, let allow):
         HStack(spacing: Spacing.s) {
-          Button(allow) { send(.allow(row.id)) }
-            .buttonStyle(.capsule(.quietDefault, .small))
+          if let allow {
+            Button(allow) { send(.allow(row.id)) }
+              .buttonStyle(.capsule(.quietDefault, .small))
+          }
           Button(reopen) { send(.reopen) }
-            .buttonStyle(.capsule(.quiet, .small))
+            .buttonStyle(.capsule(allow == nil ? .quietDefault : .quiet, .small))
         }
         .transition(.opacity)
       }
@@ -42,6 +44,7 @@ struct PermissionStatus: View {
       PermissionStatus(row: PreviewStates.accessibility) { _ in }
       PermissionStatus(row: PreviewStates.permission(.reopen("Reopen", allow: "Allow…"))) { _ in }
       PermissionStatus(row: PreviewStates.permission(.reopening("Reopening…"))) { _ in }
+      PermissionStatus(row: PreviewStates.screenRecordingRefused) { _ in }
     }
     .padding()
   }

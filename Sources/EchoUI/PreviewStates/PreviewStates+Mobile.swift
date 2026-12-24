@@ -30,6 +30,7 @@
         PreviewSample(name: "mac-looking", state: mobileLooking),
         PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
         PreviewSample(name: "mac-away", state: mobileNoRouteAway),
+        PreviewSample(name: "mac-local-network-off", state: mobileLocalNetworkOff),
         PreviewSample(name: "mac-not-sharing", state: mobileMac(mobileNotSharingPage, in: withWork(homeNotSharing))),
         PreviewSample(name: "mac-other-key", state: mobileMac(mobileOtherKeyPage, in: withWork(homeOtherKey))),
         PreviewSample(
@@ -44,6 +45,7 @@
         PreviewSample(name: "add-none", state: mobileAdd(addMacNone)),
         PreviewSample(name: "add-local-network-off", state: mobileAdd(addMacLocalNetworkOff)),
         PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
+        PreviewSample(name: "add-typed-wrong", state: mobileAdd(addMacTypedWrong)),
         PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
         PreviewSample(name: "add-scan", state: mobileAdd(addMacScan)),
         PreviewSample(name: "add-scan-denied", state: mobileAdd(addMacScanDenied)),
@@ -53,6 +55,8 @@
         PreviewSample(name: "scan-not-echo", state: mobileScanning(scanSheets[1].state)),
         PreviewSample(name: "scan-newer", state: mobileScanning(scanSheets[2].state)),
         PreviewSample(name: "scan-denied", state: mobileScanning(scanSheetDenied)),
+        PreviewSample(name: "scan-other-ways", state: mobileScanning(scanSheetOtherWays)),
+        PreviewSample(name: "scan-name", state: mobileScanning(scanSheetName)),
         PreviewSample(name: "scanned-connecting", state: mobileScanning(scanWaits[0].state)),
         PreviewSample(name: "scanned-allow", state: mobileScanning(scanWaits[1].state)),
         PreviewSample(name: "scan-connecting", state: mobileScannedConnecting),
@@ -98,6 +102,7 @@
         PreviewSample(name: "keys-strip-moved", state: mobileKeysStrip(stripMoved)),
         PreviewSample(name: "keys-strip-hidden", state: mobileKeysStrip(stripHidden)),
         PreviewSample(name: "keys-strip-attempts", state: mobileKeysStrip(stripAttempts)),
+        PreviewSample(name: "keys-strip-refused", state: mobileKeysStrip(stripRefused)),
         PreviewSample(name: "keys-strip-attempt-edited", state: mobileKeysStrip(stripAttemptEdited)),
         PreviewSample(name: "keys-strip-attempts-swapped", state: mobileKeysStrip(stripAttempts, row: keyRowSwapped)),
         PreviewSample(name: "keys-strip-live", state: mobileKeysStrip(stripLive)),
@@ -182,6 +187,9 @@
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
         + mobileDropWindows
         + mobilePalettes
+        + mobileIntroductions.map { page in
+          PreviewSample(name: page.name, state: mobileIntroducing(page.state))
+        }
     }
   }
 #endif

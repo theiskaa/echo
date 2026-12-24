@@ -28,7 +28,7 @@ struct MobileControllerMacsTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(choices, kind: .iPad)
+    let preferences = MobilePreferences.introduced(choices, kind: .iPad)
     before(preferences)
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),

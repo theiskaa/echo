@@ -6,6 +6,8 @@ import Testing
 extension KeyRowFitTests {
   // The keys' rail's room for its card on a sideways iPhone 18 Pro, under the way back.
   private static let sidewaysPhone: CGFloat = 330
+  // The same on an iPhone 18 Pro Max, which an eighth key would fit.
+  private static let largePhone: CGFloat = 368
 
   // The room a card's lines take inside the rail's `height`.
   private func linesRoom(_ height: CGFloat) -> CGFloat {
@@ -49,6 +51,28 @@ extension KeyRowFitTests {
         #expect(fit.line >= KeyRowFit.cell(key) || KeyRowFit.cell(key) * showing > room)
       }
     }
+  }
+
+  @Test("where a key more would fit under the last one the tools still end with it, if their own rail has the room")
+  func toolsEndWithTheLastKey() {
+    let key = KeyRowLayout.key
+    let under = linesRoom(Self.largePhone) - key * 7
+    let rise = { KeyRowFit.toolsRise(height: Self.largePhone, key: key, lines: 7, spare: $0) }
+    #expect(under > key)
+    #expect(rise(under) == under)
+    #expect(rise(under - 1) == under - key)
+  }
+
+  @Test("the tools stand level with the keys, never over their own room, and at the foot where the keys end there too")
+  func toolsLevelWithTheKeys() {
+    let key = KeyRowLayout.key
+    let left = linesRoom(Self.sidewaysPhone) - key * 7
+    let rise = { KeyRowFit.toolsRise(height: Self.sidewaysPhone, key: key, lines: $0, spare: $1) }
+    #expect(left > 0)
+    #expect(rise(7, 100) == left)
+    #expect(rise(3, 100) == left)
+    #expect(rise(7, 5) == 5)
+    #expect(rise(8, 100) == 0)
   }
 
   @Test("the tools' lines stand a key's height each where the rail has the room, and share it where it has less")

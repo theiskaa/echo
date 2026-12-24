@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoUI
 
 extension StageInput {
@@ -36,6 +37,10 @@ extension StageInput {
       // A command went whole as it was pressed, and the favorites are the window's own.
       break
     case .press(.keyboard), .activate(.keyboard):
+      keys.row { row, _ in
+        row.keyboardPressed()
+        return []
+      }
       toggleKeyboard()
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)
@@ -54,16 +59,15 @@ extension StageInput {
         }
         break
       }
-      forgetTail()
-      // Switch Apps and Spotlight take the Mac's focus elsewhere, so a line waiting never goes there by itself.
-      if key == .switchApps || key == .spotlight {
+      forgetTail(gap(after: key))
+      // A key straight to the Mac may move its focus from where waiting text was typed for, as a keyboard's does.
+      if !key.isModifier {
         typedMayMove()
       }
       if let action = KeyRowPresses.action(key) {
         systemAction(action)
       } else if let typed = keys.typedShortcut(key) {
         // A shortcut of a character goes whole as it is pressed, as a command does.
-        typedMayMove()
         keys.run(typed.character, with: typed.modifiers)
       } else if case .press = event {
         toggles(keys.row { $0.press(key, at: time, held: $1) })
@@ -106,6 +110,8 @@ extension StageInput {
         row.landed(key, at: time)
         return []
       }
+    case .touchedDimmed:
+      hold.acts(at: elapsed())
     case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged:
       // The window's own: nothing goes to the Mac.
       break
@@ -117,6 +123,12 @@ extension StageInput {
     }
     keys.armPanel(now: time)
     return chosen == .paste
+  }
+
+  // What a key of the row leaves between what was dictated and what is said next: the joystick's are arrows.
+  private func gap(after key: KeyRowKey) -> DictatedText.Gap {
+    let code = key == .arrows ? KeyCode.left : KeyRowCodes.code(key)
+    return code.map(DictatedText.Gap.init(after:)) ?? .key
   }
 
   /// A finger on the pad slid while the keys row's Switch Apps is held: the Mac's switcher steps, an app for each
@@ -162,22 +174,21 @@ extension StageInput {
     }
   }
 
-  // While Line owns the edits, an empty line too, the row's keys that type or edit write it, or do nothing, never
-  // reaching the Mac: Delete deletes in the line, Space types one, Return inserts it; Esc, Tab, the arrows and the
-  // other editing keys stay with it. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
+  // While Line owns the edits, an empty line too, and in Live where what the keys write stays here
+  // (``writesHere(_:)``), the row's keys that write do as the keyboard's, never reaching the Mac, one of the person's
+  // shortcuts in Live too. In Line the others stay with it as well, and do nothing. Modifiers, More, the keyboard,
+  // Paste and the system's actions are as ever.
   private func lines(_ key: KeyRowKey) -> Bool {
-    guard lineEdits else {
-      return false
+    if let written = WrittenPress(key, shortcuts: lineEdits ? [] : choice().shortcuts),
+      lineEdits ? !written.isTab : writesHere(written)
+    {
+      write(written)
+      return true
     }
     switch key {
-    case .delete: typeDelete()
-    case .space: type(" ")
-    case .returnKey: type("\n")
-    case .escape, .tab, .left, .right, .up, .down, .arrows, .forwardDelete, .home, .end, .pageUp, .pageDown,
-      .function, .shortcut:
-      break
+    case .escape, .tab, .left, .right, .up, .down, .arrows, .home, .end, .pageUp, .pageDown, .function, .shortcut:
+      return lineEdits
     default: return false
     }
-    return true
   }
 }

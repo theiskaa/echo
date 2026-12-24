@@ -22,6 +22,15 @@ enum Permission: String, CaseIterable, Codable {
     }
   }
 
+  /// Whether macOS refuses it though it may read as on: Screen Recording, while the Mac connected gets no picture,
+  /// which comes only once Echo reopens.
+  ///
+  /// - Parameter pictureBlocked: Whether the Mac connected gets no picture.
+  /// - Returns: Whether it does.
+  func isRefused(pictureBlocked: Bool) -> Bool {
+    self == .screenRecording && pictureBlocked
+  }
+
   /// The permissions a place shows, in its rows' order: Screen Recording only while this Mac is shared, as a Mac
   /// used only to look from needs Accessibility alone.
   ///
@@ -48,8 +57,8 @@ enum Permission: String, CaseIterable, Codable {
   /// - Returns: The line.
   func reason(sharing: Bool) -> String {
     switch self {
-    case .screenRecording: SetupWords.othersSee
-    case .accessibility: sharing ? SetupWords.othersControl : SetupWords.shortcutsGo
+    case .screenRecording: PermissionWords.othersSee
+    case .accessibility: sharing ? PermissionWords.othersControl : PermissionWords.shortcutsGo
     }
   }
 
@@ -60,6 +69,17 @@ enum Permission: String, CaseIterable, Codable {
       SettingsWords.screenRecording
     case .accessibility:
       macOS.majorVersion >= Self.deviceControlSince ? SettingsWords.deviceControl : SettingsWords.accessibility
+    }
+  }
+
+  /// The introduction's button that asks for it, by a name short enough for a button.
+  func ask(on macOS: OperatingSystemVersion) -> String {
+    switch self {
+    case .screenRecording:
+      MacIntroductionWords.allowScreenRecording
+    case .accessibility:
+      macOS.majorVersion >= Self.deviceControlSince
+        ? MacIntroductionWords.allowDeviceControl : MacIntroductionWords.allowAccessibility
     }
   }
 }

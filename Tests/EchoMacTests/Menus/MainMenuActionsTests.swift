@@ -15,6 +15,7 @@ struct MainMenuActionsTests {
       main: .bare(preferences),
       settings: settings,
       mainIsKey: { true },
+      sheetIsKey: { false },
       checkUpdates: {},
       showWindow: {}
     )

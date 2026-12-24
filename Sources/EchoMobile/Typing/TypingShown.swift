@@ -11,11 +11,13 @@ nonisolated struct TypingShown: Equatable {
   var note: HeldText.Note?
   /// Whether the picture is paused, so nothing sends.
   var paused = false
-  /// What was typed in Live over a picture paused for long, which goes by itself as the picture is back.
-  var ahead = ""
+  /// What was typed in Live over a picture paused for long, which goes by itself as the picture is back; nil for none.
+  var ahead: HeldText.Attempt?
   /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
   var secret = false
-  /// The sends that may not have reached the Mac and the lines that wait their turn, each as it came.
+  /// Whether a pause kept some of what was typed into that field from it.
+  var passwordCut = false
+  /// The lines kept apart.
   var attempts: [HeldText.Attempt] = []
   /// Whether the person writes a line here, in Line.
   var line = false
@@ -39,8 +41,9 @@ nonisolated struct TypingShown: Equatable {
     afterComposing = buffer.marked.map { buffer.text(in: $0.upperBound..<buffer.length) } ?? ""
     note = saysPaused && (hold.line || !buffer.unsent.isEmpty) ? .paused : hold.moved ? .moved : nil
     paused = hold.paused
-    ahead = saysPaused ? hold.ahead.text : ""
+    ahead = saysPaused ? hold.ahead : nil
     secret = buffer.secret
+    passwordCut = buffer.secret && hold.passwordCut
     attempts = hold.attempts
     line = hold.line
     self.keyboardUp = keyboardUp
@@ -73,10 +76,10 @@ nonisolated struct TypingShown: Equatable {
     holds || keyboardUp
   }
 
-  /// Whether the strip holds something typed: what waits, a send that may not have reached the Mac, or what was typed
-  /// over a paused picture.
+  /// Whether the strip holds something typed: what waits, a line kept apart, or what was typed over a paused picture;
+  /// or says that only part of a password went.
   var holds: Bool {
-    drafts || !attempts.isEmpty || !ahead.isEmpty
+    drafts || !attempts.isEmpty || ahead != nil || passwordCut
   }
 
   /// Whether something typed waits here: text, or a word being chosen.

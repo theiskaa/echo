@@ -55,6 +55,21 @@ struct EchoControllerTests {
     #expect(echo.problem == .link(.overfull))
   }
 
+  @Test("a pairing that couldn't be saved is said until the service is over it, and what went wrong since stays said")
+  func unsavedPairing() async throws {
+    let echo = try keyed(.unsaved(), seal: TestSeal.make())
+    var unsaved = HostState()
+    unsaved.problem = .pairedMacsUnsaved
+    await echo.heard(unsaved)
+    #expect(echo.problem == .link(.pairedMacsUnsaved))
+    await echo.heard(HostState())
+    #expect(echo.problem == nil)
+    await echo.heard(unsaved)
+    echo.reopenFailed()
+    await echo.heard(HostState())
+    #expect(echo.problem == .reopenFailed)
+  }
+
   @Test("sharing left on that can't start, as with no key for this Mac, shows the dim glyph until it is turned off")
   func wantedButOff() throws {
     let preferences = Preferences(choices)

@@ -44,7 +44,19 @@ struct ControlShortcutMacTests {
   func zoomInTyped() {
     let typed = shortcut(24, "=", [.shift, .command])
     #expect(typed.refusal(kept: ControlShortcut.macOSFallback, ownKeys: MenuKeys.macChords) == .echoUses)
-    let defaults = PreferenceDefaults.mac(macOSKeeps: [])
+    let defaults = PreferenceDefaults.mac(macOSKeeps: [], setupDone: false)
     #expect(defaults.ownKeys.contains(MenuKeys.zoomInTyped))
+  }
+
+  @Test("⌘ on the keys of N, O and R can't be the control shortcut whatever a layout types there, and one kept is ⌘Esc")
+  @MainActor
+  func menuKeysByPlace() {
+    for (code, letter) in [(KeyCode.n, "т"), (KeyCode.o, "щ"), (KeyCode.r, "к")] {
+      let typed = shortcut(code, letter, .command)
+      #expect(typed.refusal(kept: [], ownKeys: MenuKeys.macChords, ownChords: MenuKeys.byPlace) == .echoUses)
+      let store = PreferenceStore.inMemory()
+      Preferences(store).controlShortcut = typed
+      #expect(Preferences(store).controlShortcut == .standard)
+    }
   }
 }

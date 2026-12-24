@@ -26,21 +26,19 @@ struct HomeMacRow: View {
   @ScaledMetric(relativeTo: .title2) private var infoSide = HomeLayout.info
 
   var body: some View {
-    Button(action: tap) {
+    HomeRowButton(isChosen: isChosen, outline: RoundedRectangle(cornerRadius: corner), tap: tap) {
       row
         .padding(.leading, HomeLayout.cardInset)
         .padding(.trailing, mac.action.endsInSlot ? HomeLayout.infoInset : HomeLayout.cardInset)
         .padding(.vertical, Spacing.s)
         .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
-    .buttonStyle(PillRowStyle(isSelected: isChosen, outline: RoundedRectangle(cornerRadius: corner)))
     .overlay(alignment: wordsUnder ? .topTrailing : .trailing) {
       if mac.action.hasInfo {
         Button(action: info) {
           Image(systemName: "info.circle")
             .font(Typography.rowInfo)
-            // The colour itself, as a button's label draws the secondary style in its tint.
-            .foregroundStyle(Color.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .frame(width: infoSide, height: infoSide)
             .contentShape(.rect)
         }
@@ -53,6 +51,9 @@ struct HomeMacRow: View {
       }
     }
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: mac)
+    // The list moves the row as one: a change in it, on a move of its own, would carry its words out of step with its
+    // card.
+    .geometryGroup()
     .accessibilityLabel(mac.summary.spoken)
     .accessibilityHint(mac.hint)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -102,7 +103,7 @@ struct HomeMacRow: View {
         .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
       HomeLine(line: mac.summary.line, status: mac.summary.status, dot: mac.summary.dot?.color)
         .font(Typography.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .contentTransition(.opacity)
     }
     .multilineTextAlignment(.leading)

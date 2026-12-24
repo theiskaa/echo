@@ -9,12 +9,11 @@ struct MessageCode: View {
   var large = false
 
   var body: some View {
-    Text(code)
+    Text(code: code, spacing: size * Typography.codeSpacing)
       .font(Typography.viewerCode(size))
-      .tracking(size * Typography.codeSpacing)
       .lineLimit(ViewerLayout.codeShrinks ? 1 : nil)
       .minimumScaleFactor(ViewerLayout.codeShrinks ? Typography.oneLineLeastScale : 1)
-      .padding(.leading, size * Typography.codeSpacing)
+      .padding(.horizontal, size * Typography.codeSpacing)
       .textSelection(.enabled)
       .multilineTextAlignment(.center)
       .padding(large ? ViewerLayout.pageCodePadding : ViewerLayout.codeBoxPadding)

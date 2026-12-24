@@ -67,6 +67,7 @@ extension Posting {
     )
     return Posting(
       post: { poster?.post($0) ?? (false, 0) },
+      hold: { poster?.hold($0) },
       show: { poster?.show($0, place: $1) },
       mayControl: { poster?.mayControl ?? false },
       point: { x, y in await poster?.point(x: x, y: y) },

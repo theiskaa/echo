@@ -22,6 +22,8 @@ struct MainFacts {
   var canLook: Bool
   /// Whether a look is under way.
   var looking: Bool
+  /// Whether Local Network is off for Echo, as a look last found it.
+  var localNetworkOff = false
   /// Whether each permission is on.
   var permissions: [Permission: Bool]
   /// The permissions the person was asked for.
@@ -36,4 +38,8 @@ struct MainFacts {
   var visiting: String?
   /// The visit as it shows, until it is closed or left.
   var visit: VisitShown?
+  /// What the introduction draws from; nil while none of its pages shows.
+  var introduction: MacIntroductionFacts?
+  /// Whether the introduction was skipped, so the sidebar offers to finish it.
+  var offersFinishing = false
 }

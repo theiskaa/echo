@@ -3,7 +3,7 @@ import EchoLink
 extension VisitShown {
   /// Whether `mac` is the Mac visited: by its key, wherever a look finds it, when both keys are known, so another Mac
   /// found later at the same address is never taken for it; by its address only while either key is unknown, as for a
-  /// Mac paired during the visit, whose key the visit began without.
+  /// Mac paired during the visit, whose key the visit began without. A name typed is the Mac's whatever its case.
   ///
   /// - Parameter mac: A Mac listed.
   /// - Returns: Whether it is the one visited.
@@ -11,7 +11,7 @@ extension VisitShown {
     if mac.pairedKey != nil, knowsKey {
       return mac.choiceID == choiceID
     }
-    return mac.choiceID == choiceID || mac.id == address
+    return mac.choiceID == choiceID || mac.id.lowercased() == address.lowercased()
   }
 
   // Whether the visit knows the Mac's key: its id is the key's, not the address it was opened at.

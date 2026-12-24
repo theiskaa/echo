@@ -30,10 +30,11 @@ enum MobileSettingsPresenter {
       typed: keys.typed,
       here: here
     )
+    let keyboard = keyboard(keys, shortcut: shortcut, menuBar: facts.menuBar)
     return MobileSettingsState(
       title: MobileSettingsWords.title,
       close: MobileSettingsWords.close,
-      closesOnEscape: !keys.recording && editing == nil,
+      closesOnEscape: !keys.recording && editing == nil && keyboard.shortcutForm?.isChanged != true,
       path: session.path,
       sections: sections.map { row($0, pointing: facts.pointing) },
       device: device(facts.look, ownName: facts.ownName, editing: editing, here: here),
@@ -47,7 +48,7 @@ enum MobileSettingsPresenter {
         tint: .green
       ),
       saveEnergyNote: MobileSettingsWords.saveEnergyNote,
-      keyboard: keyboard(keys, shortcut: shortcut, menuBar: facts.menuBar),
+      keyboard: keyboard,
       touch: touch(
         facts.pointing,
         tracking: facts.tracking,
@@ -55,7 +56,12 @@ enum MobileSettingsPresenter {
         dragLock: facts.dragLock,
         here: here
       ),
-      gestures: GestureListPresenter.state(keys.keyboard, inUse: facts.pointing ?? .trackpad, here: here),
+      gestures: GestureListPresenter.state(
+        keys.keyboard,
+        inUse: facts.pointing ?? .trackpad,
+        dragLock: facts.dragLock,
+        here: here
+      ),
       aboutTitle: MobileSettingsWords.aboutTitle(facts.version, facts.build),
       aboutNote: MobileSettingsWords.aboutNote
     )

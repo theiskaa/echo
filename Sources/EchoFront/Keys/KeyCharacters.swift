@@ -9,11 +9,12 @@ package enum KeyCharacters {
   package static let firstFunctionKey: UInt32 = 0xF704
   static let lastFunctionKey: UInt32 = 0xF726
 
-  /// The name or symbol macOS writes for each key that has one.
+  /// The name or symbol macOS writes for each key that has one, those iOS would draw as pictures asked for as text.
   static let names: [String: String] = [
-    escape: "Esc", " ": "Space", "\t": "⇥", "\r": "↩", "\u{3}": "⌤", "\u{7f}": "⌫", "\u{F728}": "⌦",
-    "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "\u{F729}": "↖", "\u{F72B}": "↘",
-    "\u{F72C}": "⇞", "\u{F72D}": "⇟", "\u{F746}": "Help", "\u{F727}": "Insert", "\u{F739}": "⌧",
+    escape: "Esc", " ": "Space", "\t": "⇥", "\r": "↩\u{FE0E}", "\u{3}": "⌤", "\u{7f}": "⌫", "\u{F728}": "⌦",
+    "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "\u{F729}": "↖\u{FE0E}",
+    "\u{F72B}": "↘\u{FE0E}", "\u{F72C}": "⇞", "\u{F72D}": "⇟", "\u{F746}": "Help", "\u{F727}": "Insert",
+    "\u{F739}": "⌧",
   ]
   /// What a number pad key is written after, so it never reads as the number row's.
   static let keypad = "Keypad "

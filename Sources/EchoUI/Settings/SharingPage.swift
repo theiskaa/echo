@@ -6,6 +6,7 @@ import SwiftUI
 struct SharingPage: View {
   let state: SharingPageState
   let send: (SettingsEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
@@ -21,7 +22,7 @@ struct SharingPage: View {
         SwitchRow(row: state.share) { send(.share($0)) }
         if let problem = state.shareProblem {
           WarningRow(row: problem, send: send)
-            .transition(.opacity)
+            .transition(problemFade)
         }
         MenuRow(row: state.newMacs.menu) { send(.newMacsControl(state.newMacs.control(at: $0))) }
         if let pair = state.pairCode {
@@ -34,17 +35,33 @@ struct SharingPage: View {
         SwitchRow(row: state.openAtLogin) { send(.openAtLogin($0)) }
         if let problem = state.openAtLoginProblem {
           WarningRow(row: problem, send: send)
-            .transition(.opacity)
+            .transition(problemFade)
         }
       }
-      .animation(Motion.strong(Motion.crossFade), value: state.shareProblem)
-      .animation(Motion.strong(Motion.crossFade), value: state.openAtLoginProblem)
       FormGroup(title: state.permissionsTitle, look: .card) {
         ForEach(state.permissions) { permission in
           PermissionRow(row: permission, send: send)
         }
       }
     }
+    // On the whole page, so what a problem pushes, the group under its own too, moves with it.
+    .animation(problemMove, value: state.shareProblem)
+    .animation(problemMove, value: state.openAtLoginProblem)
+    .animation(problemMove, value: state.permissions)
+  }
+
+  // None with Reduce Motion: what a problem pushes takes its place at once.
+  private var problemMove: Animation? {
+    reduceMotion ? nil : Motion.strong(Motion.crossFade)
+  }
+
+  // It goes with what moves back into its place, and with Reduce Motion at once, never drawn over what stands there.
+  private var problemFade: some Transition {
+    AsymmetricTransition(
+      insertion: OpacityTransition()
+        .animation(problemMove ?? Motion.reduced),
+      removal: OpacityTransition()
+    )
   }
 }
 

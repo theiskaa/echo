@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The question asked before leaving the Mac shown for another, on a glass card over the dimmed stage: Stay, which
-/// Esc answers, or Switch, which Return answers.
+/// The question asked before leaving the Mac shown for another, or for the pair page, on a glass card over the dimmed
+/// stage: Stay, which Esc answers, or Switch or Leave, which Return answers.
 struct SwitchPrompt: View {
   let prompt: SwitchPromptState
   let send: (MainEvent) -> Void

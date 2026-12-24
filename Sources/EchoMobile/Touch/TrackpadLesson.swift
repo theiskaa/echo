@@ -48,14 +48,19 @@ nonisolated struct TrackpadLesson: Equatable {
 
   /// The step under way; nil once the last is passed.
   private(set) var step: PadGesture?
+  /// Whether the person asked for it, with Play the Trackpad Lesson; else it began by itself.
+  let asked: Bool
   // When the step under way came, and how far its gesture has gone since it could be seen.
   private var since: Duration
   private var travel: CGFloat = 0
 
   /// Starts the lesson at its first step.
   ///
-  /// - Parameter time: When it starts.
-  init(at time: Duration) {
+  /// - Parameters:
+  ///   - time: When it starts.
+  ///   - asked: Whether the person asked for it.
+  init(at time: Duration, asked: Bool = false) {
+    self.asked = asked
     step = PadGesture.allCases.first
     since = time
   }

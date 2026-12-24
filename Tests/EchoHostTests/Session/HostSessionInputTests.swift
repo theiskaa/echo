@@ -25,14 +25,14 @@ struct HostSessionInputTests {
       after: { for await _ in letGo {} }
     )
     // The lane is read in order: once the acknowledgement behind it is in, the key before it was judged.
-    try await viewer.input.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
+    try await viewer.input.send(SessionFixture.fresh(try #require(Key(code: 1, down: true, modifiers: []))))
     try await viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
     await eventually { screen.acknowledged.withLock { $0 } == 1 }
     #expect(hands.posted.withLock { $0 }.isEmpty)
     lettingGo.finish()
     var acknowledged = 1
     while hands.posted.withLock({ $0 }).isEmpty, acknowledged < 1_000 {
-      try await viewer.input.send(.key(try #require(Key(code: 2, down: true, modifiers: []))))
+      try await viewer.input.send(SessionFixture.fresh(try #require(Key(code: 2, down: true, modifiers: []))))
       try await viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
       acknowledged += 1
       await eventually { screen.acknowledged.withLock { $0 } == acknowledged }
@@ -102,6 +102,26 @@ struct HostSessionInputTests {
       }
       await eventually { hands.posted.withLock { $0.count } == 3 }
       #expect(hands.posted.withLock { $0 } == [command, .letGo(LetGo()), late])
+    }
+  }
+
+  @Test("a ⌘ that waited out a stall isn't posted but held there, for the click after it that came in time")
+  func stalledModifier() async throws {
+    let hands = FakeHands()
+    try await SessionFixture.visit(hands: hands) { viewer in
+      let now = HostTime.now()
+      let fresh = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+        .stamped(now)
+      let late = InputMessage.key(try #require(Key(code: 55, down: true, modifiers: .command)))
+        .stamped(now &- 5_000_000_000)
+      let click = InputMessage.click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2)))
+        .stamped(now)
+      for message in [fresh, late, click] {
+        try await viewer.input.send(message)
+      }
+      await eventually { hands.posted.withLock { $0.count } == 2 }
+      #expect(hands.posted.withLock { $0 } == [fresh, click])
+      #expect(hands.holding.withLock { $0 } == [.command])
     }
   }
 

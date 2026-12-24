@@ -28,6 +28,15 @@ struct PanelSelectionTests {
     #expect(PanelSelection.next(after: nil, step: 1, in: []) == nil)
   }
 
+  @Test("a Mac lit stays lit as it answers at another address, and Return opens it there")
+  func anotherAddress() {
+    var studio = mac("studio.local", .open)
+    let lit = PanelSelection.rows([studio], menu: [])
+    studio.id = "studio.example.ts.net"
+    #expect(PanelSelection.rows([studio], menu: []) == lit)
+    #expect(PanelSelection.event(for: lit.first, in: [studio], menu: []) == .open(id: "studio.example.ts.net"))
+  }
+
   @Test("the row that pairs an iPhone or iPad is landed on above Settings, only where it shows, and Return opens it")
   func pairs() {
     let rows = PanelSelection.rows([mac("a", .open)], menu: menu(pairs: true))

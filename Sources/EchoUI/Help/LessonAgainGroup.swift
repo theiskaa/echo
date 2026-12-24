@@ -4,11 +4,10 @@ import SwiftUI
 /// and when it plays under it.
 struct LessonAgainGroup: View {
   let state: LessonAgainState
-  let look: FormLook
   let again: () -> Void
 
   var body: some View {
-    FormGroup(footnote: state.footnote, look: look, rowsLead: .nothing) {
+    FormGroup(footnote: state.footnote, look: .sheet, rowsLead: .nothing) {
       ActionRow(title: state.again, action: again)
     }
   }
@@ -17,7 +16,7 @@ struct LessonAgainGroup: View {
 #if DEBUG
   #Preview("Light and dark") {
     LightAndDark {
-      LessonAgainGroup(state: PreviewStates.lessonAgain, look: .sheet) {}
+      LessonAgainGroup(state: PreviewStates.lessonAgain) {}
         .sampleColumn(on: Colors.page)
     }
   }

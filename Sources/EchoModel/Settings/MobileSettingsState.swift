@@ -7,7 +7,8 @@ public struct MobileSettingsState: Equatable, Sendable {
   /// "Close", which VoiceOver reads for the button that closes Settings.
   public var close: String
   /// Whether Esc on a keyboard closes Settings: not while the control shortcut is recorded or a Mac's name and icon
-  /// are changed, or this device's name is, where Esc stops the recording or cancels the change, and Settings stays.
+  /// are changed, or this device's name is, where Esc stops the recording or cancels the change, and Settings stays;
+  /// nor over a shortcut the person changed, which would go with it.
   public var closesOnEscape: Bool
   /// The pages open over the first, in the order they opened; the last shows.
   public var path: [MobileSettingsPage]
@@ -22,7 +23,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var filesFootnote: String
   /// Save Energy's switch, on the first page.
   public var saveEnergy: SwitchRowState
-  /// Under it, what it does: "Fewer pictures a second in Low Power Mode and Low Data Mode."
+  /// Under it, what it does: "Fewer frames a second in Low Power Mode and Low Data Mode."
   public var saveEnergyNote: String
   /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState

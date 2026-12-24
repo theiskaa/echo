@@ -6,37 +6,29 @@ import Testing
 
 @MainActor
 struct SwitchChoiceTests {
-  @Test("picking another Mac asks only once this one let us in")
+  @Test("picking another row asks only once this Mac let us in")
   func asks() {
-    #expect(SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: VisitShown.office(letIn: true)) == .ask)
+    #expect(SwitchChoice.of(isVisited: false, visit: VisitShown.office(letIn: true)) == .ask)
   }
 
-  @Test("picking another Mac asks once this one let us in, though its first picture hasn't come yet")
+  @Test("picking another row asks once this Mac let us in, though its first picture hasn't come yet")
   func asksBeforeThePicture() {
-    let waiting = VisitShown.office(letIn: true, onStage: false)
-    #expect(SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: waiting) == .ask)
+    #expect(SwitchChoice.of(isVisited: false, visit: VisitShown.office(letIn: true, onStage: false)) == .ask)
   }
 
-  @Test("picking another Mac cancels an attempt still connecting")
+  @Test("picking another row cancels an attempt still connecting")
   func cancels() {
-    #expect(
-      SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: VisitShown.office(letIn: false))
-        == .leaveAndChoose
-    )
+    #expect(SwitchChoice.of(isVisited: false, visit: VisitShown.office(letIn: false)) == .leaveAndChoose)
   }
 
-  @Test("picking another Mac just selects it after a visit ended, or with none open")
+  @Test("picking another row just selects it after a visit ended, or with none open")
   func selects() {
-    #expect(
-      SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: VisitShown.office(letIn: true, ended: true))
-        == .choose
-    )
-    #expect(SwitchChoice.of(.mac(choiceID: "Studio"), isVisited: false, visit: nil) == .choose)
+    #expect(SwitchChoice.of(isVisited: false, visit: VisitShown.office(letIn: true, ended: true)) == .choose)
+    #expect(SwitchChoice.of(isVisited: false, visit: nil) == .choose)
   }
 
-  @Test("picking the Mac open does nothing, nor the plus while a Mac let us in")
+  @Test("picking the Mac open does nothing")
   func stays() {
-    #expect(SwitchChoice.of(.mac(choiceID: "Office"), isVisited: true, visit: VisitShown.office(letIn: true)) == .stay)
-    #expect(SwitchChoice.of(.add, isVisited: false, visit: VisitShown.office(letIn: true)) == .stay)
+    #expect(SwitchChoice.of(isVisited: true, visit: VisitShown.office(letIn: true)) == .stay)
   }
 }

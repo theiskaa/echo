@@ -160,15 +160,17 @@ extension ViewerSession {
 
   // A clock reply: the link answers, the clocks are aligned by it, and it sets the transfers' pace.
   private func replied(_ reply: ClockReply) {
-    if let line = liveness.replied(at: elapsed(), arrived: framesArrived.load(ordering: .relaxed)) {
-      Log.viewing.notice("\(line, privacy: .public)")
-      healthAsks.say(true)
-    }
     let sample = ClockSample(reply, back: HostTime.now())
     // The replies a silence held up are read first, ahead of what the Mac said meanwhile, as that its focus moved: the
     // silence ends with one that came as quickly as ever, or on a slow link at the next check.
     if sample.roundTrip < Self.silenceCheck {
-      watching?.silent = false
+      watching?.answers()
+    } else if watching?.silent == false, liveness.pauses(at: elapsed()) {
+      watching?.repliesLate = true
+    }
+    if let line = liveness.replied(at: elapsed(), arrived: framesArrived.load(ordering: .relaxed)) {
+      Log.viewing.notice("\(line, privacy: .public)")
+      healthAsks.say(true)
     }
     clocks.add(sample)
     measure.replied(roundTrip: sample.roundTrip, offset: clocks.offset)

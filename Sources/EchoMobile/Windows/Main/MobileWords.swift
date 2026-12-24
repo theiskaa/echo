@@ -34,7 +34,10 @@ enum MobileWords {
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
   static let localNetworkOff = String(
     localized: "Local Network is off for Echo, so it can't find Macs on this network.",
-    comment: "Add a Mac: over its groups, above Open Settings, once a look found Local Network off for Echo"
+    comment: """
+      Over Open Settings while Local Network is off for Echo: on the home, on the page of a Mac out of reach, under \
+      Can't reach Studio and when adding a Mac
+      """
   )
   static let openSettings = String(
     localized: "Open Settings",
@@ -47,6 +50,10 @@ enum MobileWords {
   static let tailscaleName = String(
     localized: "Its Tailscale name",
     comment: "Add a Mac: in the field for a Mac's Tailscale name while nothing is typed"
+  )
+  static let typeHelp = String(
+    localized: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
+    comment: "Add a Mac: under the field for a Mac's Tailscale name, while what is typed can't be a name or an address"
   )
   static let typeName = String(
     localized: "Type Its Name Instead",
@@ -100,8 +107,14 @@ enum MobileWords {
     comment: "The scan sheet: its title while scanning is all it is for"
   )
   static let scanAim = AttributedString(
-    localized: "On your Mac, open **Echo's menu** and choose **\(SettingLabelWords.pairIPhoneOrIPad)**.",
-    comment: "The scan sheet: over the camera, where the Mac shows its code; the words in ** are bold"
+    localized: """
+      On your Mac, open **Echo's menu**, turn on **\(SettingLabelWords.shareThisMac)** and choose \
+      **\(SettingLabelWords.pairIPhoneOrIPad)**.
+      """,
+    comment: """
+      The scan sheet: over the camera, where the Mac shows its code, which it does only while it is shared; the words \
+      in ** are bold
+      """
   )
 
   static let notEchoCode = String(
@@ -179,7 +192,7 @@ enum MobileWords {
 
   static let cantReachHere = String(
     localized: "Can't reach it from here",
-    comment: "A paired Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
+    comment: "A Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
   )
   static let awayFromHome = String(
     localized: "Away from home?",
@@ -211,7 +224,7 @@ enum MobileWords {
   static let addByName = String(
     localized: "Add by Name",
     comment:
-      "iPad: beside Away from home?, for a paired Mac with no Tailscale route kept; shows the page for adding a Mac"
+      "iPad: beside Away from home?, for a paired Mac with no Tailscale route kept; opens the field for its name"
   )
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
 
@@ -281,12 +294,13 @@ enum MobileWords {
     comment: "The trackpad's lesson: the button that skips the rest of it"
   )
 
-  /// That the lesson is only practice, so a move, a click, a scroll, a drag or a swipe doesn't reach the Mac: "Just
-  /// practice: only typing reaches Studio."
+  /// That the lesson is only practice, so a finger's move, click, scroll, drag or swipe doesn't reach the Mac, and what
+  /// is typed does: "Just practice: typing still reaches Studio."
   static func lessonNote(_ mac: String) -> String {
     String(
-      localized: "Just practice: only typing reaches \(mac.inSentence).",
-      comment: "The trackpad's lesson, under each step: moves, clicks, scrolls, drags and swipes don't reach the Mac"
+      localized: "Just practice: typing still reaches \(mac.inSentence).",
+      comment:
+        "The trackpad's lesson, under each step: what fingers do there doesn't reach the Mac, and what is typed does"
     )
   }
 

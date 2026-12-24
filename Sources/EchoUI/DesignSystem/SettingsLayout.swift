@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// Settings' and Setup's sizes.
+/// Settings' sizes.
 public enum SettingsLayout {
   /// Settings' window, as it first opens; as System Settings', it keeps its width and grows taller.
   public static let size = CGSize(width: 912, height: 612)
   /// The least Settings' window shrinks to: its sidebar's sections and a page's first groups.
   public static let leastHeight: CGFloat = 480
-  /// Setup's width.
-  public static let setupWidth: CGFloat = 560
-  /// Setup's icon, and the room above it.
-  static let heroIcon: CGFloat = 64
-  static let heroTop: CGFloat = 40
-  /// A row of what Setup still needs: a row's inset with more room over and under it, as it comes first.
-  static let stepInset = EdgeInsets(top: 14, leading: wordsInset, bottom: 14, trailing: wordsInset)
+  /// How wide rows on a group are drawn in the previews of each.
+  static let formWidth: CGFloat = 560
   /// The search at the sidebar's top: its height, as a section's row stands, the room before its words, its glyph,
   /// and the gap under it.
   static let searchHeight: CGFloat = 32
@@ -24,9 +19,10 @@ public enum SettingsLayout {
   static let sectionRow: CGFloat = 36
   static let sectionTile: CGFloat = 24
   static let sectionGap: CGFloat = 10
-  /// A name the search found on a section's page, under the section: its row's height, and its words indented to the
-  /// section's name.
+  /// A name the search found on a section's page, under the section: its row's height, the room over and under its
+  /// words where they take two lines, and its words indented to the section's name.
   static let foundRow: CGFloat = 28
+  static let foundInset: CGFloat = 6
   static let foundIndent = sectionTile + sectionGap
   /// Between the sidebar's groups of sections.
   static let groupGap: CGFloat = 16

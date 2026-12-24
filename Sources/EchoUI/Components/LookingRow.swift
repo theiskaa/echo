@@ -43,7 +43,7 @@ struct LookingRow: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(Spacing.xl)
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
     .background(Colors.page)
   }
 #endif

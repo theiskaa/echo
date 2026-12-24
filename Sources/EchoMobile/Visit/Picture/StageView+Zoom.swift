@@ -509,8 +509,9 @@
       let target = landing.value(fit: fit)
       let (stands, laid) = laidOut(at: landing, target: target)
       endZoomMark()
-      // Where the picture shows now was read before the scroll view takes the room it will rest in.
-      if landing != .fit {
+      // Where the picture shows now was read before the scroll view takes the room it will rest in: at once, or with a
+      // cut under way, which goes on there.
+      if landing != .fit, cutting == nil {
         takeRoom(for: target)
       }
       // A settle to Fit from past it shows the picture over the room under it at Fit till it rests.
@@ -532,12 +533,15 @@
       let motion = landed.settle(
         from: shown.scale,
         showing: shown.origin,
-        in: scroller.frame,
+        in: landing == .fit ? scroller.frame : stands.frame,
         speed: speed,
         drift: drift,
         response: typing ? Motion.typingSettle(keyboard: pane.keyboardTime) : Motion.zoomSettle,
         snap: typing ? nil : Motion.zoomSnap
       )
+      if landing != .fit, cutting != nil {
+        cut(shown, to: stands.frame, response: motion.response)
+      }
       let spring =
         typing ? Motion.typingSpring(keyboard: pane.keyboardTime) : Motion.zoomSettleSpring(motion.response)
       let now = pane.refreshTime()
@@ -559,7 +563,7 @@
         pane.movedByHand(to: target)
       }
       // Where nothing is left to move it rests at once.
-      guard pinch.shown > 0, target > 0, !motion.step(at: .zero).rests else {
+      guard pinch.shown > 0, target > 0, !motion.step(at: .zero).rests || cutting?.rests == false else {
         rest(at: landed, by: mover)
         return
       }
@@ -603,9 +607,11 @@
     /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
     /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:)``). It goes on from where the picture shows
     /// now at the speed it has, so nothing jumps, a zoom to type on the spring Echo's keyboard rises on as it last told
-    /// it, and the Mac is asked for where it rests now, once the keyboard's room is known. A zoom to type back to Fit
-    /// settles again for Fit in the room as it is now, from where it shows at the speed it has. A zoom let go by
-    /// fingers, which rests about them, and any other settle to Fit go on as they were.
+    /// it, and the Mac is asked for where it rests now, once the keyboard's room is known. What shows is cut to that
+    /// room step by step with the zoom (``ZoomCut``), so the picture covers no more than the top edge of the trackpad
+    /// under it, for a moment, as the two move. A zoom to type back to Fit settles again for Fit in the room as it is
+    /// now, from where it shows at the speed it has. A zoom let go by fingers, which rests about them, and any other
+    /// settle to Fit go on as they were.
     func reaim() {
       guard case .settling(let landed, let motion, _, let mover) = zooming, let pane, let shown = shownNow else {
         return
@@ -635,16 +641,36 @@
       let onward = landing.settle(
         from: shown.scale,
         showing: shown.origin,
-        in: scroller.frame,
+        in: landing.frame,
         speed: now.speed,
         drift: now.drift,
         response: mover == .typing ? Motion.typingSettle(keyboard: pane.keyboardTime) : motion.response
       )
+      cut(shown, to: landing.frame, response: onward.response)
       zooming = .settling(landing, onward, began: nil, by: mover)
       pane.scrolled(to: landing.part.middle)
       if waits.reaimed(roomComing: pane.keyboardRoomComing) {
         ask(for: landing)
       }
+    }
+
+    // The room a zoom under way comes to rest in changed: what shows of the picture, which stands as `shown` now, goes
+    // on to end at the new room's foot, from where it ends now and at the speed a cut under way has, as the window
+    // moves the pad with Echo's keyboard on the same spring. Stepped with the settle (``ZoomCut``), never left to an
+    // animation of UIKit's, which runs apart from it: in the simulator, an iPhone's picture zoomed 1.9 times by hand
+    // had up to 45 points of bare card under its foot as the keyboard came, and where the animation still ran as the
+    // zoom came to rest, 4 times in 10, it held the scroll view where it had been scrolled for one refresh more, with
+    // none of the picture in it.
+    private func cut(
+      _ shown: (scale: CGFloat, zoom: CGFloat, origin: CGPoint),
+      to room: CGRect,
+      response: CGFloat
+    ) {
+      guard cutting != nil || scroller.frame != room else {
+        return
+      }
+      let foot = min(shown.origin.y + canvas.bounds.height * shown.scale, scroller.frame.maxY)
+      cutting = ZoomCut(from: foot, speed: cutting?.speed ?? .zero, to: room, response: response)
     }
 
     // Where the scroll view stands on the stage at `zoom`, how much of it shows uncovered, and the picture as laid out
@@ -718,9 +744,16 @@
       if waits.step(at: time, roomComing: pane?.keyboardRoomComing == true) {
         ask(for: settle.landed)
       }
-      guard !settle.now.rests else {
+      cutting?.step(at: time, after: last)
+      guard !settle.now.rests || cutting?.rests == false else {
         rest(at: settle.landed, by: settle.mover)
         return
+      }
+      // A taller room scrolls less far, and UIKit brings the picture back as the scroll view is laid out: before the
+      // picture is shown, which reads where it is scrolled to.
+      if let cutting {
+        scroller.frame = cutting.frame
+        scroller.layoutIfNeeded()
       }
       show(scale: settle.now.scale, offset: settle.now.offset, by: settle.mover)
       if let pane, pane.livePinch.zoom != nil, let fit = pane.fit, fit > 0, let shown = shownNow {
@@ -733,6 +766,7 @@
     private func endZoom() {
       pane?.pinchEnds()
       waits = .none
+      cutting = nil
       zooming = .idle
       asked = nil
       givingBack = false

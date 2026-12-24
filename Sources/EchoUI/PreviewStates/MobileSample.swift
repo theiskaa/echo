@@ -143,6 +143,8 @@
       switch event {
       case .main(let event):
         answer(event)
+      case .takeOnPad:
+        answer(.viewer(.control))
       case .showVisit:
         state.front = .page
         state.columns = .page
@@ -180,7 +182,10 @@
         state.scan = device.samples { PreviewStates.scanSheet }
       case .scan(.cancel):
         state.scan = nil
+      case .scan(.otherWays):
+        state.scan = device.samples { PreviewStates.scanSheetOtherWays }
       case .scan(.typeName):
+        state.scan = state.scan ?? device.samples { PreviewStates.scanSheetOtherWays }
         state.scan?.nameAsks += 1
         state.scan?.title = PreviewStates.scanSheetDenied.title
       case .skipLesson:

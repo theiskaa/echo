@@ -31,7 +31,7 @@
         "Work MacBook",
         symbol: "laptopcomputer",
         detail: "Not sharing",
-        hint: "Turn on sharing on \("Work MacBook".inSentence) to open it"
+        hint: "Turn on sharing there to open it."
       ),
       panelMac(
         "air",
@@ -45,7 +45,7 @@
 
     static let panelInUse = PanelState(
       shareTitle: "Share this Mac",
-      shareDetail: "On. Macs you approved can open it.",
+      shareDetail: "On. Approved devices can open it.",
       isSharing: true,
       callout: nil,
       problemLine: nil,
@@ -62,7 +62,7 @@
       lookingTitle: "Looking for your Macs…",
       emptyTitle: "No other Macs yet",
       emptyDetail: "On your other Mac, open Echo and turn on Share this Mac.",
-      openSetup: "Open Setup",
+      addMac: "Pair…",
       openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",
@@ -75,13 +75,18 @@
 
     /// A Mac allowed to control, with Accessibility off here.
     static let panelWatchingOnly = variant(panelInUse) { state in
+      state.shareDetail = thisMacShared.line
+      state.need = PanelCallout(
+        title: "Accessibility is off",
+        detail: "Others can't click or type.",
+        actions: [.init(title: "Allow…", event: .allow("accessibility"))]
+      )
       state.person = PanelPerson(
         name: "MacBook Pro",
         symbol: "laptopcomputer",
         detail: "Watching only · since 10:31",
         doing: "Watching",
-        stop: "Stop",
-        fix: "To let it control this Mac, turn on Accessibility for Echo."
+        stop: "Stop"
       )
     }
 
@@ -113,7 +118,7 @@
 
     /// Sharing off, and no other Mac found.
     static let panelEmpty = variant(panelInUse) { state in
-      state.shareDetail = "Off. No other Mac can see it."
+      state.shareDetail = "Off. No other device can see it."
       state.isSharing = false
       state.person = nil
       state.macs = []
@@ -132,7 +137,7 @@
     }
 
     static let panelPairAgain = variant(panelCantListen) { state in
-      state.shareDetail = "On. Macs you approved can open it."
+      state.shareDetail = "On. Approved devices can open it."
       state.isSharing = true
       state.callout = PanelCallout(
         title: "Pair your Macs again",

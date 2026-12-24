@@ -45,6 +45,11 @@ struct Liveness {
     lastReply = now
   }
 
+  /// Whether the silence until `now` pauses the picture.
+  func pauses(at now: Duration) -> Bool {
+    StallRule.pauses(silentFor: now - lastReply)
+  }
+
   /// A clock reply came.
   ///
   /// - Parameters:
@@ -73,7 +78,7 @@ struct Liveness {
       // In this same step, so a standby connecting meanwhile can't take over a link already given up.
       givenUp = true
     }
-    return Check(step: step, silent: StallRule.pauses(silentFor: quiet), line: line)
+    return Check(step: step, silent: pauses(at: now), line: line)
   }
 
   /// A standby connected: it takes over while the link is still silent, and is let go once the link answered again,

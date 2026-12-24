@@ -6,6 +6,8 @@ struct SidebarRow<Content: View>: View {
   let isSelected: Bool
   /// The row's height, or the least it takes where rows grow with their words.
   var height = MainLayout.rowHeight
+  /// Whether it grows with its words, as every row does where text follows the person's size.
+  var grows = ControlLayout.growsWithText
   let choose: () -> Void
   @ViewBuilder let content: Content
 
@@ -14,7 +16,7 @@ struct SidebarRow<Content: View>: View {
       content
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, MainLayout.rowInset)
-        .controlHeight(height)
+        .controlHeight(height, grows: grows)
     }
     .buttonStyle(PillRowStyle(isSelected: isSelected, outline: outline))
     .accessibilityAddTraits(isSelected ? .isSelected : [])

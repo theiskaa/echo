@@ -2,6 +2,6 @@
 public enum SidebarItem: Hashable, Sendable {
   /// One of the other Macs.
   case mac(String)
-  /// The plus on the Mac, and the page for adding a Mac on iOS.
+  /// "Pair…" on the Mac, and the page for adding a Mac on iOS.
   case add
 }

@@ -34,6 +34,7 @@ struct MobilePresenterTests {
     chosen: Chosen? = nil,
     looking: Bool = false,
     localNetworkOff: Bool = false,
+    hasTunnel: Bool = true,
     name: String? = nil,
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
@@ -49,6 +50,7 @@ struct MobilePresenterTests {
     last: LastInput? = nil,
     savingOpen: Bool = false,
     between: Bool = false,
+    typed: String = "",
     scan: ScanFacts = ScanFacts(),
     here: Here = .iPad,
     facts: PageFacts? = nil,
@@ -60,7 +62,8 @@ struct MobilePresenterTests {
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:],
-    forgetFailed: (id: String, why: String)? = nil
+    forgetFailed: (id: String, why: String)? = nil,
+    introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       directory: DirectoryFacts(
@@ -70,6 +73,7 @@ struct MobilePresenterTests {
         looks: looks,
         looking: looking,
         localNetworkOff: localNetworkOff,
+        hasTunnel: hasTunnel,
         pairedRead: pairedRead
       ),
       selection: SelectionFacts(
@@ -77,6 +81,7 @@ struct MobilePresenterTests {
         aside: aside,
         editing: editing,
         forgetFailed: forgetFailed,
+        typed: typed,
         scan: scan,
         columns: columns
       ),
@@ -100,7 +105,8 @@ struct MobilePresenterTests {
         ownName: DeviceKind.iPad.defaultName,
         rowCards: rowCards,
         picks: picks
-      )
+      ),
+      introduction: introduction
     )
   }
 
@@ -399,7 +405,7 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([off], paired: [known], chosen: chosen)))
     #expect(
       shown.steps.map { String($0.characters) } == [
-        "On Studio, open Echo's menu in the menu bar.", "Turn on Share this Mac.",
+        "On Studio, open Echo's menu in the menu bar.", "Turn on \("Share this Mac".inSentence).",
       ]
     )
     var offline = off
@@ -569,6 +575,33 @@ struct MobilePresenterTests {
     #expect(shown.stage == .ground)
   }
 
+  @Test("under the introduction the page and its bar are bare, also as a visit pairs there, until that has its picture")
+  func underIntroduction() {
+    let shown = { [self] (visit: VisitShown) in
+      let facts = MobileIntroductionFacts(step: .find, here: .iPad, macs: [studio], visit: visit)
+      return state([studio], chosen: chosen, visit: visit, introduction: facts)
+    }
+    let pairing = shown(visit(.waiting(SampleCode.code, matched: false)))
+    #expect(pairing.introduction?.frame.step == .find)
+    #expect(pairing.stage == .ground)
+    #expect(pairing.bar == nil)
+    let open = shown(visit(.connected(watching)))
+    #expect(open.introduction == nil)
+    #expect(open.stage == .picture)
+    #expect(open.bar != nil)
+  }
+
+  @Test("the sheet over the introduction's page leaves out a Mac a visit found nobody at, as that page does")
+  func sheetUnderIntroduction() throws {
+    var gone = studio
+    gone.id = "Den.local"
+    gone.sharing = false
+    let facts = MobileIntroductionFacts(step: .find, here: .iPad, macs: [studio, gone])
+    let sheet = try #require(state([studio, gone], scan: ScanFacts(isUp: true), introduction: facts).scan)
+    let listed = sheet.page.groups.flatMap(\.macs)
+    #expect(listed.map(\.id) == ["Studio.local"])
+  }
+
   @Test("a Mac found on this network is listed with Pair")
   func foundMacPairs() throws {
     var shown = state([studio])
@@ -581,13 +614,77 @@ struct MobilePresenterTests {
     #expect(page.pair == MobileWords.pair)
   }
 
+  @Test("the page for adding a Mac says what to type only once what is typed can't be a name or an address")
+  func typeHelp() throws {
+    let needs = try ["", "studio-", "studio_1"].map { typed in
+      try #require(addPage(state([], chosen: .add, typed: typed).stage)).needsTypeHelp
+    }
+    #expect(needs == [false, false, true])
+  }
+
   @Test("a refused Local Network says so with Open Settings")
   func localNetworkRefused() throws {
     let refused = try #require(addPage(state([], chosen: .add, localNetworkOff: true).stage))
     let open = try #require(addPage(state([], chosen: .add).stage))
-    #expect(refused.localNetwork == MobileWords.localNetworkOff)
-    #expect(refused.openSettings == MobileWords.openSettings)
+    #expect(refused.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(refused.localNetwork?.openSettings == MobileWords.openSettings)
     #expect(open.localNetwork == nil)
+  }
+
+  @Test("the page of a Mac only this network reaches says Local Network is off for Echo, over how to reach it away")
+  func localNetworkOffOnPage() throws {
+    let (near, known) = pairedStudio
+    var away = near
+    (away.online, away.sharing) = (nil, false)
+    let chosen = Chosen.mac(choiceID: near.choiceID)
+    let hidden = try #require(page(state([away], paired: [known], chosen: chosen, localNetworkOff: true)))
+    #expect(hidden.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(hidden.away?.addByName == "Add by Name")
+    let reached = try #require(page(state([near], paired: [known], chosen: chosen, localNetworkOff: true)))
+    #expect(reached.localNetwork == nil)
+    var routed = known
+    routed.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let offline = try #require(page(state([away], paired: [routed], chosen: chosen, localNetworkOff: true)))
+    #expect(offline.localNetwork == nil)
+    #expect(offline.away == nil)
+    let noTunnel = state([away], paired: [routed], chosen: chosen, localNetworkOff: true, hasTunnel: false)
+    #expect(page(noTunnel)?.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(page(noTunnel)?.away == nil)
+  }
+
+  @Test("a visit nothing answered blames Local Network while it is off, over Open Settings, but not at a tailnet name")
+  func localNetworkOffEndsVisit() throws {
+    let (mac, known) = pairedStudio
+    let unanswered = VisitPhase.ended(.cantReach(afterDrop: false))
+    let ending = { (address: String, off: Bool) in
+      let visit = VisitShown.studio(unanswered, choiceID: mac.choiceID, address: address)
+      let chosen = Chosen.mac(choiceID: mac.choiceID)
+      return state([mac], paired: [known], chosen: chosen, localNetworkOff: off, visit: visit).stage.note
+    }
+    let hidden = try #require(ending("studio.local", true))
+    #expect(hidden.title == "Can't reach Studio")
+    #expect(hidden.body == MobileWords.localNetworkOff)
+    #expect(hidden.action == ViewerAction(title: "Open Settings", event: .openSystemSettings, isDefault: true))
+    #expect(hidden.secondary == ViewerAction(title: "Try Again", event: .again))
+    let unhidden = try #require(ending("studio.local", false))
+    #expect(unhidden.action?.event == .again)
+    #expect(ending("studio.example.ts.net", true) == unhidden)
+  }
+
+  @Test("on the introduction's page that visit blames Local Network too, over Close, and Return never opens Settings")
+  func localNetworkOffUnderIntroduction() throws {
+    let visit = VisitShown.studio(.ended(.cantReach(afterDrop: false)), choiceID: studio.choiceID)
+    let ending = { [self] (off: Bool) in
+      let facts = MobileIntroductionFacts(step: .find, here: .iPhone, visit: visit)
+      return state([], localNetworkOff: off, visit: visit, introduction: facts).introduction?.frame
+    }
+    let hidden = try #require(ending(true))
+    #expect(hidden.title == "Can't reach Studio")
+    #expect(hidden.line == MobileWords.localNetworkOff)
+    let openSettings = MainEvent.viewer(.openSystemSettings)
+    #expect(hidden.main == IntroductionButton(title: "Open Settings", event: openSettings, isProminent: true))
+    #expect(hidden.quiet == IntroductionButton(title: "Close", event: .viewer(.close)))
+    #expect(ending(false)?.main?.event == .viewer(.again))
   }
 
   @Test("nothing found on this network shows no section: no heading, no looking, no note")
@@ -687,8 +784,8 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
-  @Test("a visit to the chosen Mac that no look lists shows on the page for adding a Mac, not on the first Mac's page")
-  func unlistedVisitOnAddPage() {
+  @Test("a visit to the chosen Mac that no look lists shows the code to compare, not the first Mac's page")
+  func unlistedVisitShowsItsCode() {
     let work = ListedMac(
       id: "Work.local",
       name: "Work",
@@ -699,8 +796,23 @@ struct MobilePresenterTests {
     )
     let pairing = visit(.waiting(SampleCode.code, matched: false))
     let shown = state([work], paired: [pairedStudio.known], chosen: chosen, visit: pairing)
-    #expect(shown.selected == .add)
+    #expect(shown.selected == nil)
     #expect(shown.stage.note?.code != nil)
+  }
+
+  @Test("a visit from a row no look lists any more chooses no row, as no Mac is being added beside the list")
+  func visitWithoutARow() {
+    let work = ListedMac(
+      id: "Work.local",
+      name: "Work",
+      address: "Work.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let shown = state([work], chosen: chosen, visit: visit(.ended(.cantReach(afterDrop: false))))
+    #expect(shown.bar?.name == "Studio")
+    #expect(shown.selected == nil)
   }
 
   @Test("the page offers to scan a Mac's code before the camera was asked for and once allowed")
@@ -803,10 +915,8 @@ struct MobilePresenterTests {
     ]
     #expect(scanning.map { state([], scan: $0).scan?.title } == scanning.map { _ in "Scan the Code" })
     let others = [
-      ScanFacts(camera: .denied, isUp: true),
-      ScanFacts(camera: .allowed, isUp: true, showsCamera: true, opensLarge: true),
+      ScanFacts(camera: .allowed, isUp: true),
       ScanFacts(camera: .allowed, isUp: true, showsCamera: true, nameAsks: 1),
-      ScanFacts(camera: .allowed, isUp: true, opensLarge: true, waitsFor: "Studio"),
     ]
     #expect(others.map { state([], scan: $0).scan?.title } == others.map { _ in "Add a Mac" })
   }
@@ -835,6 +945,16 @@ struct MobilePresenterTests {
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let routed = try #require(page(state([away], paired: [paired], chosen: chosen)))
     #expect(routed.away == nil)
+  }
+
+  @Test("a Mac never paired that didn't answer says so on its page, and nothing of being away from home")
+  func unpairedOutOfReach() throws {
+    var silent = studio
+    (silent.online, silent.sharing) = (nil, false)
+    let chosen = Chosen.mac(choiceID: silent.choiceID)
+    let shown = try #require(page(state([silent], paired: [pairedStudio.known], chosen: chosen)))
+    #expect(shown.page.line == MobileWords.cantReachHere)
+    #expect(shown.away == nil)
   }
 
   @Test("a Mac that can be reached has no away note")

@@ -42,7 +42,7 @@ struct TypingShownTests {
   func aheadShowsOnceThePauseDoes() {
     #expect(!typedOverPause(saysPaused: false).holds)
     let shown = typedOverPause(saysPaused: true)
-    #expect(shown.ahead == "ls")
+    #expect(shown.ahead?.text == "ls")
     #expect(shown.holds)
     #expect(!shown.drafts)
     #expect(shown.note == nil)

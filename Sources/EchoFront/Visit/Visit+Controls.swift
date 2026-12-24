@@ -83,8 +83,8 @@ extension Visit {
       pairAgain()
     case .download:
       front.download()
-    case .scanAgain:
-      // The front end that scans leaves the visit and opens its scanner.
+    case .scanAgain, .openSystemSettings:
+      // The front end's own: one that scans leaves the visit and opens its scanner, one on iOS opens Settings.
       break
     case .cancelTransfer:
       files?.cancel()
@@ -280,8 +280,15 @@ extension Visit {
 
   /// Shows or hides the stats.
   package func toggleStats() {
-    state.toggleStats()
-    session?.showStats(state.showsStats)
+    showStats(!state.showsStats)
+  }
+
+  /// Shows the stats or hides them, as a front end with a setting for them says while the visit is open.
+  ///
+  /// - Parameter shown: Whether they show.
+  package func showStats(_ shown: Bool) {
+    state.showStats(shown)
+    session?.showStats(shown)
     redraw()
   }
 

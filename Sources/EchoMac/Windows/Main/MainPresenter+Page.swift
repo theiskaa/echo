@@ -3,7 +3,7 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The card for the row chosen: the Mac's page; or the pair page, for the plus and with no Mac listed. The page and
+  /// The card for the row chosen: the Mac's page; or the pair page, for "Pair…" and with no Mac listed. The page and
   /// its row say which Mac it is, so nothing stands in the title band over either (``noHeader``). A Mac opened from
   /// here offers Forget… last on its page.
   ///
@@ -12,13 +12,19 @@ extension MainPresenter {
   ///   - facts: What the window draws from, with the rows as the visit marks its own, and the Macs being opened and
   ///     open here by their rows.
   ///   - editor: The editor, if a Mac is being changed, which the Mac's page carries while it is changed from there.
+  ///   - asksToPair: Whether the person asked for the pair page.
   /// - Returns: The stage.
-  static func page(_ selected: SidebarItem?, _ facts: MainFacts, editor: MacEditorState?) -> StageState {
+  static func page(
+    _ selected: SidebarItem?,
+    _ facts: MainFacts,
+    editor: MacEditorState?,
+    asksToPair: Bool
+  ) -> StageState {
     guard case .mac(let id) = selected,
       let mac = facts.macs.first(where: { $0.id == id }),
       let row = facts.panel.macs.first(where: { $0.id == id })
     else {
-      return facts.canLook && facts.macsKnown == nil ? .reading : .pair(pair(facts))
+      return facts.canLook && facts.macsKnown == nil ? .reading : .pair(pair(facts, isAsked: asksToPair))
     }
     var page = MacPagePresenter.page(
       mac,
@@ -47,7 +53,8 @@ extension MainPresenter {
   }
 
   /// Forget… for a Mac opened from here, on its page and in its row's menu, saying what follows in the words of its
-  /// card in Settings; for the Mac open here, also that it is left first. None for any other Mac.
+  /// card in Settings; for a Mac let in here too, also that it still is, and where to end that; for the Mac open here,
+  /// also that it is left first. None for any other Mac.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as listed.
@@ -59,7 +66,15 @@ extension MainPresenter {
     }
     let name = facts.looks.look(of: paired)
       .shownName(own: paired.name)
-    let detail = SettingsWords.stopOpeningDetail(name)
+    var detail = SettingsWords.stopOpeningDetail(name)
+    if paired.mayConnectHere {
+      detail = MainWords.stillOpens(
+        name,
+        controls: paired.mayControl,
+        shared: facts.panel.isSharing,
+        then: detail
+      )
+    }
     let leaves = ForgetRule.endsVisit(mac, visit: facts.visit)
     return MacForgetState(
       title: MacWords.forgetAsking,

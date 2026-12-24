@@ -7,8 +7,10 @@ import EchoTestSupport
 import EchoUI
 import EchoViewer
 import Foundation
+import Synchronization
 import Testing
 
+@testable import EchoFront
 @testable import EchoMac
 
 @MainActor
@@ -73,20 +75,20 @@ struct MainControllerTests {
     main.send(.editor(.name("Desk")))
     main.send(.stay)
     #expect(preferences.looks.thisDevice == MacLook(name: "Desk"))
-    main.session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
+    main.session.switching = SwitchAsk(picked: .mac(choiceID: "Studio"), visit: 1)
     main.send(.edit(.thisMac, .inPlace))
     #expect(main.session.editing == nil)
   }
 
-  @Test("Setup from the sidebar opens Setup and keeps the name being changed, as anything else done in the window does")
+  @Test("Pair… from the panel keeps the name being changed, as anything else done in the window does")
   func panelFromSidebar() throws {
     let preferences = Preferences(PreferenceStore.inMemory())
-    var setups = 0
-    let main = MainController.bare(preferences, openSetup: { setups += 1 })
+    var asked = 0
+    let main = MainController.bare(preferences, addMac: { asked += 1 })
     main.send(.main(.edit(.thisMac, .onRow)))
     main.send(.main(.editor(.name("Desk"))))
-    main.send(.panel(.openSetup))
-    #expect(setups == 1)
+    main.send(.panel(.addMac))
+    #expect(asked == 1)
     #expect(preferences.looks.thisDevice == MacLook(name: "Desk"))
     #expect(main.session.editing == nil)
   }
@@ -109,6 +111,33 @@ struct MainControllerTests {
     let main = MainController.bare(preferences, openPairCode: { shared.append(preferences.shareThisMac) })
     main.send(.showCode)
     #expect(shared == [true])
+  }
+
+  @Test("with Local Network off the pair page and the panel say where to turn it on, until the person is back from it")
+  func localNetworkOff() async {
+    let isOff = Mutex(true)
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let main = MainController.bare(
+      Preferences(PreferenceStore.inMemory()),
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      nearby: Nearby { NearbyLook(macs: [], browse: isOff.withLock(\.self) ? .refused : .underWay(after: .zero)) }
+    )
+    // The pair page shows once the Macs are read.
+    await main.echo.refreshMacs()
+    let lines = { () -> [String]? in
+      guard case .pair(let page) = main.state.stage, page.look?.isLooking == false else {
+        return nil
+      }
+      return [page.line, main.echo.panel(permissions: [:], macOS: .tahoe).emptyDetail]
+    }
+    main.send(.lookAgain)
+    await main.echo.search.lookEnds()
+    #expect(lines() == [MainWords.localNetworkOff, MainWords.localNetworkOff])
+    isOff.withLock { $0 = false }
+    main.keyChanged(isKey: true)
+    await main.echo.search.lookEnds()
+    #expect(lines() == [MainWords.addMacLine, MenuWords.noMacsDetail])
   }
 
   @Test("Rename… on a paired Mac starts from its own name and the name and icon chosen for it")
@@ -167,6 +196,81 @@ struct MainControllerTests {
     await eventually { main.visit?.ended == true }
     main.echo.send(.forgetOpened(id: work.rowID))
     #expect(main.visit == nil)
+  }
+
+  @Test(
+    "a Mac reads as out of reach on its row and page once its visit is lost, or left as the picture says Reconnecting",
+    arguments: [true, false]
+  )
+  func outOfReach(lost: Bool) async throws {
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let (viewer, host, close) = Link.memoryPair(viewer: .sample("home"), host: work.key)
+    defer { close() }
+    let main = try await opening(work) { _, _, _, _, _ in viewer }
+    try await host.welcome()
+    await untilObserved { main.echo.directory.isHeard(at: "work.local") }
+    let visit = try #require(main.echo.viewer?.visit)
+    if lost {
+      visit.end(.cantReach(afterDrop: true))
+      #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])
+    } else {
+      let watching = try #require(visit.state.watched)
+      visit.state.retry(from: watching)
+      visit.state.reconnectingLasted()
+    }
+    visit.disconnect()
+    #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])
+    guard case .mac(let page) = main.state.stage else {
+      Issue.record("work's own page didn't show")
+      return
+    }
+    #expect(page.line == MacWords.cantReach)
+  }
+
+  @Test("a Mac being opened is cancelled by Esc until it lets this one in, never after, nor once the visit ended")
+  func connecting() {
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let connecting = { (visit: VisitShown?) in
+      let main = MainController.bare(
+        Preferences(PreferenceStore.inMemory()),
+        thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+        visit: visit
+      )
+      return main.connecting
+    }
+    #expect(!connecting(nil))
+    #expect(connecting(.office(letIn: false)))
+    #expect(!connecting(.office(letIn: true, onStage: false)))
+    #expect(!connecting(.office(letIn: false, ended: true)))
+  }
+
+  @Test("Esc is for the introduction's page to answer while a Mac pairs on it, and the window's once it is skipped")
+  func connectingOnAPage() {
+    let identity = Identity.sample("home")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shared.introduction.resolve(paired: false)
+    let main = MainController.bare(
+      preferences,
+      thisMac: .success(ThisMac(name: "home", identity: identity, store: store)),
+      visit: .office(letIn: false)
+    )
+    #expect(!main.connecting)
+    preferences.shared.introduction.skip()
+    #expect(main.connecting)
+  }
+
+  @Test("Stats, shown from the window or hidden from the menu, leaves Settings' Show stats saying the same")
+  func statsAreTheSetting() async throws {
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let main = try await opening(work) { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) }
+    main.send(.viewer(.toggleStats))
+    #expect(main.visit?.chrome.showsStats == true)
+    #expect(main.preferences.showStats)
+    main.handle(.toggleStats, from: .menu)
+    #expect(main.visit?.chrome.showsStats == false)
+    #expect(!main.preferences.showStats)
   }
 
   // The window with `mac` paired and just opened, dialled as `dial` does.

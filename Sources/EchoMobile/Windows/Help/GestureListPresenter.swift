@@ -3,18 +3,25 @@ import EchoUI
 
 /// Help › Gestures: the gestures of each way of pointing, Trackpad's and Touch's, in the order a person learns them,
 /// what they want beside what their fingers do; under Trackpad's, the way to the trackpad's lesson again; and at each
-/// way's end its longer ways, then what the glass doesn't do, where a keyboard's keys go, with the person's control
-/// shortcut, and, as the person's keyboard choices have them, the trackpad's swipes with a key held and the keys for
-/// switching apps and Spotlight. It opens on the way in use. Pure.
+/// way's end its longer ways, a drag's as Dragging has it, then what the glass doesn't do, where a keyboard's keys go,
+/// with the person's control shortcut, and, as the person's keyboard choices have them, the trackpad's swipes with a
+/// key held and the keys for switching apps and Spotlight. It opens on the way in use. Pure.
 nonisolated enum GestureListPresenter {
   /// The list.
   ///
   /// - Parameters:
   ///   - keyboard: The person's choices for the keys.
   ///   - inUse: The way of pointing in use, whose gestures it opens on.
+  ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
   ///   - here: The device it is read on, which decides where Trackpad's pad reaches.
   /// - Returns: The list.
-  static func state(_ keyboard: KeyboardChoice, inUse: TouchMode = .trackpad, here: Here) -> GestureListState {
+  static func state(
+    _ keyboard: KeyboardChoice,
+    inUse: TouchMode = .trackpad,
+    dragLock: Bool = false,
+    here: Here
+  ) -> GestureListState {
+    let drag = dragLock ? GestureWords.lockedDrag : GestureWords.tapDrag
     let swipes = keyboard.swipeKey.symbol.map(GestureWords.trackpadSwipes)
     let switches = keyboard.remaps ? GestureWords.switchApps : nil
     let keys = GestureWords.keys(keyboard.shortcut.shown)
@@ -30,7 +37,7 @@ nonisolated enum GestureListPresenter {
           GestureGroupState(title: GestureWords.onScreen, rows: withMoreFingers),
         ],
         lesson: LessonAgainState(again: GestureWords.playLesson, footnote: GestureWords.lessonFootnote),
-        notes: [GestureWords.padPicture(here), GestureWords.cornerRightClick, GestureWords.tapDrag] + always
+        notes: [GestureWords.padPicture(here), GestureWords.cornerRightClick, drag] + always
       ),
       touch: GestureWayState(
         name: GestureWords.touchWay,

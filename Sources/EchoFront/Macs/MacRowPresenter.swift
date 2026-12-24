@@ -15,6 +15,7 @@ package enum MacRowPresenter {
     let name = look.shownName(own: mac.name)
     var row = PanelMac(
       id: mac.id,
+      choiceID: mac.choiceID,
       name: name,
       detail: MacWords.looking,
       symbol: look.shownIcon(own: mac.name, device: mac.device).symbol,
@@ -37,7 +38,7 @@ package enum MacRowPresenter {
     case .outOfReach:
       row.detail = MacWords.cantReach
     case .notSharing:
-      (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing(name.inSentence), .closed)
+      (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing, .closed)
     case .sharing:
       (row.detail, row.dot) = (MacWords.sharing, .live)
     case .unknown:

@@ -13,11 +13,14 @@ nonisolated enum MobileMenuPresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
+  ///   - addsMac: Whether the sheet for adding a Mac can go up: neither it nor a picker is up.
   ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
+  ///   - introducing: Whether the introduction is over the window.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
   ///   Echo's own items without their keys while the keys go to the Mac, as they don't while something covers its
-  ///   picture, and off while a shortcut is recorded.
+  ///   picture, and off while a shortcut is recorded; Add a Mac and Show Keys also while the introduction is over the
+  ///   window.
   static func state(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
@@ -26,28 +29,33 @@ nonisolated enum MobileMenuPresenter {
     between: Bool,
     pointing: TouchMode?,
     covered: Bool = false,
-    keysDown: Set<UInt16> = []
+    addsMac: Bool = false,
+    keysDown: Set<UInt16> = [],
+    introducing: Bool = false
   ) -> MobileMenuState {
-    // The keys go to the Mac only while it is controlled with nothing over its picture.
-    let quiet = (viewer?.controlling == true && !covered) || keys.recording
+    let quiet = InputRoute.keysAreTheirs(visit?.chrome, covered: covered) || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
     let pictureOn = viewer?.connected == true && !keys.recording
+    let makesShortcut = keys.recording || keys.shortcut != nil
     var state = MobileMenuState(
       viewer: viewer,
       mac: nil,
       shortcut: keys.keyboard.shortcut,
       toggles: toggles,
       settingsOn: !keys.recording,
+      customizesKeys: !makesShortcut,
+      addsMac: addsMac && !introducing && !makesShortcut,
       statsOn: pictureOn,
       scaleOn: pictureOn,
       showsKeys: !quiet
     )
     state.between = between
+    state.introducing = introducing
     state.keysTitle = keysTitle(keys)
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
       return state
     }
-    state.keysOn = true
+    state.keysOn = !introducing
     state.keyboardTitle = keyboard
     if viewer?.controlling == true, let pointing {
       state.pointing = Self.pointing(pointing)
@@ -91,7 +99,7 @@ nonisolated enum MobileMenuPresenter {
   }
 
   /// Show Keys, or Hide Keys while the person's choice shows the keys row: in the menu bar and in the bar's folded
-  /// menu. Either changes Show Keys in Settings (``ShowKeys/toggled(helping:)``).
+  /// menu. Either changes Show Keys in Settings (``ShowKeys/toggled(helping:hardwareKeyboard:)``).
   ///
   /// - Parameter keys: When the row shows, as the person chose, and whether it helps now.
   /// - Returns: The item's title.

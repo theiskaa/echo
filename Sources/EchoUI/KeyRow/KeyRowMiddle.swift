@@ -65,8 +65,8 @@ struct KeyRowMiddle<Fixed: View>: View {
   private func still(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: cell, height: layout.key, send: send)
-          .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
+        KeyRowKeyFace(cap: cap, width: cell, height: layout.key, panel: state.panel != nil, send: send)
+          .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
       }
     }
   }
@@ -80,7 +80,7 @@ struct KeyRowMiddle<Fixed: View>: View {
         KeyRowMiddle(layout: layout, state: row, corner: KeyRowFit.height(key: KeyRowLayout.key) / 2) { _ in
         } fixed: {
           ForEach(row.caps(layout.fixed), id: \.key) { cap in
-            KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key) { _ in }
+            KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key, panel: false) { _ in }
           }
         }
       }

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct ScanSheetStateTests {
-  private func sheet(note: String?) -> ScanSheetState {
+  private func sheet(camera: Bool = true, note: String? = nil, nameAsks: Int = 0) -> ScanSheetState {
     let page = AddMacPageState(
       title: "",
       scan: nil,
@@ -11,11 +11,11 @@ struct ScanSheetStateTests {
       groups: [],
       pair: "",
       localNetwork: nil,
-      openSettings: "",
       elsewhere: "",
       tailscale: "",
       typed: "",
       canPairTyped: false,
+      typeHelp: "",
       before: "",
       getEcho: "",
       site: "",
@@ -23,12 +23,19 @@ struct ScanSheetStateTests {
       link: nil
     )
     let aim = AttributedString(localized: "Open **Echo's menu**.")
-    return ScanSheetState(title: "", close: "", camera: true, aim: aim, note: note, page: page)
+    return ScanSheetState(title: "", close: "", camera: camera, aim: aim, note: note, nameAsks: nameAsks, page: page)
+  }
+
+  @Test("without the camera the sheet shows the other ways to add a Mac, but the field alone once a name is asked for")
+  func shows() {
+    let shown = [sheet(), sheet(nameAsks: 1), sheet(camera: false), sheet(camera: false, nameAsks: 1)]
+    #expect(shown.map(\.showsOtherWays) == [false, false, true, false])
+    #expect(shown.map(\.showsName) == [false, true, false, true])
   }
 
   @Test("what was wrong with the last read stands in the place of how to scan, as it is written")
   func noteTakesTheStep() {
-    #expect(sheet(note: nil).step == sheet(note: nil).aim)
+    #expect(sheet().step == sheet().aim)
     let noted = sheet(note: "That isn't an *Echo* code.").step
     #expect(String(noted.characters) == "That isn't an *Echo* code.")
     #expect(noted.runs.allSatisfy { $0.inlinePresentationIntent == nil })

@@ -24,7 +24,9 @@ struct PanelPresenterTests {
     sharing: Bool = true,
     since: Date? = nil,
     looks: MacLooks = MacLooks(),
-    handingOver: Bool = false
+    handingOver: Bool = false,
+    permissions: [Permission: Bool] = [:],
+    macOS: OperatingSystemVersion = .tahoe
   ) -> PanelState {
     var facts = PanelFacts(
       sharing: sharing,
@@ -38,9 +40,11 @@ struct PanelPresenterTests {
       visiting: visiting,
       visit: visit,
       looks: looks,
-      now: .now
+      now: .now,
+      macOS: macOS
     )
     facts.handingOver = handingOver
+    facts.permissions = permissions
     return PanelPresenter.state(facts)
   }
 
@@ -130,7 +134,7 @@ struct PanelPresenterTests {
     #expect(!ended.isLooking)
     #expect(ended.isEmpty)
     #expect(ended.emptyTitle == MenuWords.noMacsTitle)
-    #expect(ended.openSetup == MenuWords.openSetup)
+    #expect(ended.addMac == MacWords.pair)
     let found = panel(macs: [listed("work", at: "work.ts.net", sharing: nil)], looking: true)
     #expect(!found.isLooking)
     #expect(!found.isEmpty)
@@ -178,28 +182,23 @@ struct PanelPresenterTests {
     #expect(symbol("Maya’s MacBook", .iPhone) == MacIcon.iPhone.symbol)
   }
 
-  @Test("the person row carries the banner's fix line")
-  func personFix() {
-    let since = Date(timeIntervalSinceReferenceDate: 0)
-    let time = since.formatted(date: .omitted, time: .shortened)
-    var host = HostState()
-    host.viewer = "work"
-    host.viewerMayControl = true
-    func person() -> PanelPerson? {
-      panel(host: host, since: since).person
-    }
-    #expect(person()?.fix == nil)
-    host.controlBlocked = true
-    #expect(person()?.detail == SharingWords.watchingOnly(since: time))
-    #expect(person()?.fix == SharingWords.needsAccessibility)
-    host.pictureBlocked = true
-    #expect(person()?.detail == SharingWords.connected(since: time))
-    #expect(person()?.fix == SharingWords.needsScreenRecording)
-    // A Mac only allowed to watch misses nothing without Accessibility.
-    host.pictureBlocked = false
-    host.viewerMayControl = false
-    #expect(person()?.detail == MenuWords.watching(since: time))
-    #expect(person()?.fix == nil)
+  @Test("a permission that is off stands over a problem, with Allow…, and the line over both says only sharing is on")
+  func need() {
+    let off: [Permission: Bool] = [.screenRecording: false]
+    let shared = panel(problem: .pairAgain, permissions: off)
+    #expect(shared.callouts.map(\.title) == [MainWords.screenRecordingOff, MenuWords.pairAgainTitle])
+    #expect(shared.need?.actions.map(\.event) == [.allow(Permission.screenRecording.rawValue)])
+    #expect(shared.shareDetail == MainWords.thisMacShared)
+    #expect(panel().shareDetail == MenuWords.sharingOn)
+    let notShared = panel(sharing: false, permissions: off)
+    #expect(notShared.need == nil)
+  }
+
+  @Test("Accessibility off is said by the name this Mac's own System Settings has for it")
+  func needsByName() {
+    let titles = [OperatingSystemVersion.tahoe, .macOS27]
+      .map { panel(permissions: [.accessibility: false], macOS: $0).need?.title }
+    #expect(titles == ["Accessibility is off", "Device Control and Data Access is off"])
   }
 
   @Test("the person row says the Mac sees nothing, else that it only watches, else whether it controls, never a drop")
@@ -207,33 +206,23 @@ struct PanelPresenterTests {
     let since = Date(timeIntervalSinceReferenceDate: 0)
     let time = since.formatted(date: .omitted, time: .shortened)
     let dropped = Transferred(name: "report.pdf", count: 1, way: .arrived, number: 1)
-    let screenRecording = "Echo needs Screen Recording to share it."
-    let accessibility = "To let it control this Mac, turn on Accessibility for Echo."
-    let cases: [(HostState, MacLooks, String, String, String?, String?)] = [
-      (.using(controls: false), MacLooks(), "work", "Watching · since \(time)", nil, nil),
-      (.using(controls: true), MacLooks(), "work", "Controlling · since \(time)", nil, nil),
-      (
-        .using(controls: true, noControl: true), MacLooks(), "work", "Watching only · since \(time)", accessibility, nil
-      ),
-      (.using(controls: false, noControl: true), MacLooks(), "work", "Watching · since \(time)", nil, nil),
-      (.using(controls: false, noPicture: true), MacLooks(), "work", "Connected · since \(time)", screenRecording, nil),
+    let cases: [(HostState, MacLooks, String, String, String?)] = [
+      (.using(controls: false), MacLooks(), "work", "Watching · since \(time)", nil),
+      (.using(controls: true), MacLooks(), "work", "Controlling · since \(time)", nil),
+      (.using(controls: true, noControl: true), MacLooks(), "work", "Watching only · since \(time)", nil),
+      (.using(controls: false, noControl: true), MacLooks(), "work", "Watching · since \(time)", nil),
+      (.using(controls: false, noPicture: true), MacLooks(), "work", "Connected · since \(time)", nil),
       (
         .using(controls: true, noPicture: true, noControl: true, hears: true, transferred: dropped), HostState.renamed,
-        "Desk", "Connected · since \(time)", screenRecording, "Hears this Mac's sound"
+        "Desk", "Connected · since \(time)", "Hears this Mac's sound"
       ),
-      (
-        .using(controls: true, transferred: dropped), HostState.renamed, "Desk", "Controlling · since \(time)", nil, nil
-      ),
-      (
-        .using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", nil,
-        "Hears this Mac's sound"
-      ),
+      (.using(controls: true, transferred: dropped), HostState.renamed, "Desk", "Controlling · since \(time)", nil),
+      (.using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", "Hears this Mac's sound"),
     ]
-    for (host, looks, name, detail, fix, hearing) in cases {
+    for (host, looks, name, detail, hearing) in cases {
       let person = panel(host: host, since: since, looks: looks).person
       #expect(person?.name == name)
       #expect(person?.detail == detail)
-      #expect(person?.fix == fix)
       #expect(person?.hearing == hearing)
     }
   }

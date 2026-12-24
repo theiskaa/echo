@@ -2,21 +2,22 @@ import SwiftUI
 
 /// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title at its leading end, in
 /// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
-/// is open to under "Open now", or else of the Mac opened last, with Watch; the other paired Macs under "Other Macs";
-/// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
-/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it, or, where
-/// text is at an accessibility size, at the list's end; with no Mac what there is to do stands across that foot, or on
-/// the page beside the list, which then only says what it will hold. In a low room one column wide, as on a phone held
-/// sideways, and in one the list outgrows, the scan button stands in the bar beside Settings instead, where it is over
-/// no Mac, and the two end where the cards do. In a wide list the card takes the leading half and the other Macs the
-/// trailing half. A tap on a row does what its end shows, at any width, and a paired Mac's info button shows its page.
-/// One column wide the rows share a card and the home stands on the ground of a page of lists; with room for the list
-/// and the page each row stands alone, drawn chosen while its page shows beside, on the system's glass, or over a visit
-/// on a plain ground of its own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or
-/// card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details
-/// shows its page, and Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the
-/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it
-/// goes: while the list is, and the card is scrolled into it.
+/// is open to under "Open now", or else of the Mac opened last, with Watch; under it that Local Network is off for
+/// Echo, where that may keep a Mac away; the other paired Macs under "Other Macs"; the Macs found nearby under
+/// "Nearby"; and the scan button floating at the foot of the list at its trailing side, clear of any fold or camera the
+/// display reserves there, the list scrolling under it and ending above it, or, where text is at an accessibility size,
+/// at the list's end; with no Mac what there is to do stands across that foot, or on the page beside the list, which
+/// then only says what it will hold. In a low room one column wide, as on a phone held sideways, and in one the list
+/// outgrows, the scan button stands in the bar beside Settings instead, where it is over no Mac, and the two end where
+/// the cards do. In a wide list the card takes the leading half and the other Macs the trailing half. A tap on a row
+/// does what its end shows, at any width, and a paired Mac's info button shows its page. One column wide the rows share
+/// a card and the home stands on the ground of a page of lists; with room for the list and the page each row stands
+/// alone, drawn chosen while its page shows beside, on the system's glass, or over a visit on a plain ground of its
+/// own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or card lifting into it in
+/// its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details shows its page, and Forget
+/// asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs
+/// again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and
+/// the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -30,9 +31,12 @@ struct HomeList<Live: View>: View {
   /// The still of the open visit's picture, for its card.
   let live: Live
   let send: (MobileEvent) -> Void
+  /// Looks for the Macs again as the list is pulled down, whose spinner stays until it returns.
+  var look: @MainActor () async -> Void = {}
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.verticalSizeClass) private var verticalSizeClass
+  @Environment(\.splashLandings) private var landings
   // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
   @ScaledMetric(relativeTo: .body) private var waitsWidth = HomeLayout.waitsWidth
@@ -58,8 +62,11 @@ struct HomeList<Live: View>: View {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           if beside(in: room.size) {
             HStack(alignment: .top, spacing: HomeLayout.besideGap(clear: room.reserved(divisionsOnly: true))) {
-              card
-                .frame(maxWidth: .infinity)
+              VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
+                card
+                localNetwork
+              }
+              .frame(maxWidth: .infinity)
               VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
                 others
                 nearby
@@ -68,12 +75,13 @@ struct HomeList<Live: View>: View {
             }
           } else {
             card
+            localNetwork
             others
           }
           if let waits = home.waits {
             Text(waits)
               .font(Typography.body)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
               .multilineTextAlignment(.center)
               .frame(maxWidth: waitsWidth)
               .frame(maxWidth: .infinity)
@@ -112,7 +120,11 @@ struct HomeList<Live: View>: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
-          listHeight = height
+          // The floating scan button and the bar's give way to each other as the list comes to outgrow its room or to
+          // fit it again; as it is first measured the one that belongs there stands at once.
+          withAnimation(listHeight == .zero ? nil : (reduceMotion ? Motion.reduced : Motion.stateChange)) {
+            listHeight = height
+          }
         }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
@@ -122,14 +134,23 @@ struct HomeList<Live: View>: View {
           alignment: home.waits != nil || home.empty != nil && home.nearby.isEmpty ? .center : .top
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
-        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.choiceID))
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
-        // The card's buttons coming or going, with which it does so (``LastMacCard``), so the rows under it move with
+        // The card growing or shrinking at its foot, on its own move (``LastMacCard``), so the rows under it move with
         // it.
-        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last?.isQuiet)
-        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
+        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.last)
+        .animation(
+          reduceMotion ? Motion.reduced : Motion.stateChange,
+          value: [home.localNetwork, home.empty?.localNetwork]
+        )
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.choiceID))
       }
-      .refreshable { send(.main(.lookAgain)) }
+      // A home a page slides off stands as it is now, with none of it still changing from what the page hid.
+      .transaction(value: inSight) { change in
+        change.animation = nil
+        change.disablesAnimations = true
+      }
+      .refreshable { await look() }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {
         foot(in: room)
           .onGeometryChange(for: CGFloat.self) { proxy in
@@ -139,6 +160,9 @@ struct HomeList<Live: View>: View {
           }
       }
     }
+    // One column wide a Mac's name is typed in a sheet, so no keyboard makes room here: one that goes with a page as it
+    // slides off would bring the scan button down into its place.
+    .ignoresSafeArea(oneColumn ? .keyboard : [], edges: .bottom)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.frame(in: .global).maxX + proxy.safeAreaInsets.trailing
     } action: { trailing in
@@ -221,13 +245,19 @@ struct HomeList<Live: View>: View {
     return overVisit ? Colors.sidebar : .clear
   }
 
+  // What its card and the note under it are drawn on: the lists' card one column wide. Beside a page that colour is the
+  // list's own ground's in dark, so there the card is a lift above it, as a card on a visit's page is.
+  private var cardGround: Color {
+    oneColumn ? Colors.listCard : Colors.visitCard
+  }
+
   // The card first: the Mac open here, or else the Mac opened last.
   @ViewBuilder private var card: some View {
     if home.openNow != nil {
       openNow
     } else if let last = home.last {
       HomeSection(heading: last.heading) {
-        LastMacCard(card: last) {
+        LastMacCard(card: last, ground: cardGround) {
           menu(for: last.id, details: true)
         } send: { event in
           send(.main(event))
@@ -240,11 +270,19 @@ struct HomeList<Live: View>: View {
             menu(for: last.id, details: true)
           }
         }
-        .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .trailing) {
+        .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
           send(.settings(.editor($0)))
         }
       }
       .transition(entrance)
+    }
+  }
+
+  // That Local Network is off for Echo, under the card, whose Mac or others it may keep away.
+  @ViewBuilder private var localNetwork: some View {
+    if let note = home.localNetwork {
+      LocalNetworkNote(note: note, ground: cardGround, send: send)
+        .transition(.opacity)
     }
   }
 
@@ -270,12 +308,12 @@ struct HomeList<Live: View>: View {
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
       HomeSection(heading: open.heading) {
-        OpenNowCard(card: open, live: live) { send(.showVisit) }
+        OpenNowCard(card: open, ground: cardGround, live: live) { send(.showVisit) }
           .onScrollVisibilityChange { cardScrolledIn = $0 }
           .menuLift(corner: Radius.group)
           .contextMenu { menu(for: open.id, details: false) }
           .accessibilityActions { menu(for: open.id, details: false) }
-          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
+          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
             send(.settings(.editor($0)))
           }
       }
@@ -285,7 +323,7 @@ struct HomeList<Live: View>: View {
 
   // Echo's mark and name in the bar, standing in as far as the list's column does, so the two line up in any room.
   private var lockup: some View {
-    HomeLockup(name: home.title)
+    HomeLockup(name: home.title, isInSight: inSight, landings: landings)
       .dynamicTypeSize(...HomeLayout.lockupLargest)
       .padding(.leading, HomeLayout.lockupInset(column: columnLeading, place: lockupLeading))
       // As wide as the bar's free room, so the inset moves the lockup and never the place the bar gives it.

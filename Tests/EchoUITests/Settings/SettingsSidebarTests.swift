@@ -18,5 +18,19 @@
         .sizeThatFits(in: room)
       #expect(drawn.height <= room.height)
     }
+
+    @Test("a found name longer than its line goes on to a second, so its end can be read")
+    func longFound() {
+      let sidebars = ["here", "there"].map { end in
+        var state = PreviewStates.settingsSearched.sidebar
+        let found = ["Device Control and Data Access \(end)"]
+        state.sections = [[SettingsSectionRow(section: .sharing, title: "Sharing", found: found)]]
+        return SettingsSidebar(state: state) { _ in }
+      }
+      let size = CGSize(width: MainLayout.sidebarWidth, height: SettingsLayout.leastHeight)
+      let drawn = UnseenWindow.drawings(sidebars, size: size)
+      #expect(drawn.count == 2)
+      #expect(drawn.first != drawn.last)
+    }
   }
 #endif

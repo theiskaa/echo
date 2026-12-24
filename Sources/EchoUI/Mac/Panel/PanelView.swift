@@ -91,16 +91,13 @@ public struct PanelView: View {
     ) {
       send(.share($0))
     }
-    if let callout = state.callout {
+    ForEach(state.callouts, id: \.title) { callout in
       PanelCalloutView(callout: callout, send: send)
         .padding(PanelLayout.calloutMargin)
         .transition(entrance)
     }
     if let problem = state.problemLine {
-      Label(problem, systemImage: "exclamationmark.triangle.fill")
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .symbolRenderingMode(.multicolor)
+      WarningLabel(text: problem)
         .padding(.horizontal, PanelLayout.rowPadding)
         .padding(.bottom, Spacing.s)
         .transition(entrance)
@@ -124,16 +121,16 @@ public struct PanelView: View {
         .transition(.opacity)
     }
     if state.isEmpty {
-      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, openSetup: state.openSetup) {
-        send(.openSetup)
+      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, addMac: state.addMac) {
+        send(.addMac)
       }
       .transition(.opacity)
     }
-    ForEach(state.macs) { mac in
+    ForEach(state.macs, id: \.choiceID) { mac in
       PanelMacRow(
         mac: mac,
-        isHighlighted: highlighted == .mac(mac.id),
-        isPointed: pointed == mac.id,
+        isHighlighted: highlighted == .mac(mac.choiceID),
+        isPointed: pointed == mac.choiceID,
         hover: point(mac)
       ) {
         send(.open(id: mac.id))
@@ -192,12 +189,12 @@ public struct PanelView: View {
 
   // The pointer on a Mac's row: the row says its hint while the pointer stays, and is lit when it can be opened.
   private func point(_ mac: PanelMac) -> (Bool) -> Void {
-    let lights = light(.mac(mac.id), if: mac.canOpen)
+    let lights = light(.mac(mac.choiceID), if: mac.canOpen)
     return { hovering in
       withAnimation(Motion.strong(hovering ? Motion.lightIn : Motion.lightOut)) {
         if hovering {
-          pointed = mac.id
-        } else if pointed == mac.id {
+          pointed = mac.choiceID
+        } else if pointed == mac.choiceID {
           pointed = nil
         }
       }
@@ -266,6 +263,10 @@ public struct PanelView: View {
   #Preview("Looking for your Macs, dark") {
     samplePanel(PreviewStates.panelLooking)
       .preferredColorScheme(.dark)
+  }
+
+  #Preview("Accessibility is off, with a Mac here that would control") {
+    samplePanel(PreviewStates.panelWatchingOnly)
   }
 
   #Preview("Sharing couldn't start") {

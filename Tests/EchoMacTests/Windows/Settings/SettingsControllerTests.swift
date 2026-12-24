@@ -7,7 +7,7 @@ import Testing
 @testable import EchoUI
 
 /// Where each thing the person does in Settings goes: the window's own state, the sheet that pairs an iPhone or iPad,
-/// or the app's choices, as Setup and the banner hand them on.
+/// or the app's choices, as the introduction and the banner hand them on.
 @MainActor
 struct SettingsControllerTests {
   private let preferences = Preferences(PreferenceStore.inMemory())
@@ -75,7 +75,7 @@ struct SettingsControllerTests {
     #expect(settings.session == session)
   }
 
-  @Test("the app's choices go to the handler, as from Setup and the banner, and leave Settings' own state as it was")
+  @Test("the app's choices go to the handler, as from the introduction, and leave Settings' own state as it was")
   func appEvents() {
     let session = settings.session
     let newMacsControl = preferences.newMacsControl

@@ -8,6 +8,8 @@ final class MenuBarController: NSObject {
   private static let breathing = "breathe"
 
   private let echo: EchoController
+  private let permissions: PermissionWatch
+  private let macOS: OperatingSystemVersion
   private let router: PanelRouter
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let hosting: CardHostingView<PanelView>
@@ -33,13 +35,24 @@ final class MenuBarController: NSObject {
   ///
   /// - Parameters:
   ///   - echo: The app's state.
+  ///   - permissions: Whether each permission is on, watched while the panel is open.
+  ///   - macOS: This Mac's macOS, which names the permissions.
   ///   - router: What the panel's buttons do.
   ///   - refused: Told where a viewer clicked the glyph, which opens nothing.
-  init(echo: EchoController, router: PanelRouter, refused: @escaping (CGPoint) -> Void) {
+  init(
+    echo: EchoController,
+    permissions: PermissionWatch,
+    macOS: OperatingSystemVersion,
+    router: PanelRouter,
+    refused: @escaping (CGPoint) -> Void
+  ) {
     self.echo = echo
+    self.permissions = permissions
+    self.macOS = macOS
     self.router = router
     self.refused = refused
-    hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0, isOpen: false) { _ in })
+    let first = echo.panel(permissions: permissions.states, macOS: macOS)
+    hosting = CardHostingView(rootView: PanelView(state: first, opening: 0, isOpen: false) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
     super.init()
@@ -114,8 +127,9 @@ final class MenuBarController: NSObject {
     }
     openings += 1
     isOpen = true
-    contents = follow { [echo] in
-      echo.panel
+    permissions.begin()
+    contents = follow { [echo, permissions, macOS] in
+      echo.panel(permissions: permissions.states, macOS: macOS)
     } apply: { [weak self] in
       self?.draw($0)
     }
@@ -208,7 +222,7 @@ final class MenuBarController: NSObject {
   // every opening's first quarter second. Here it plays unseen, as Echo starts and after each closing. The mark of a
   // look still under way then holds still: swapping on unseen, it took 8.7% of a core until the next opening.
   private func putAway() {
-    draw(echo.panel)
+    draw(echo.panel(permissions: permissions.states, macOS: macOS))
     if panel.frame.isEmpty {
       // A size, so the glass draws now: one coming in at its first opening would still play its spring then.
       panel.setCard(NSRect(origin: .zero, size: hosting.fittingSize), display: false)
@@ -218,14 +232,15 @@ final class MenuBarController: NSObject {
     panel.orderFrontRegardless()
   }
 
-  // Fades out; an opening during the fade keeps the panel.
-  private func close() {
+  /// Closes the panel if it is open, fading it out; an opening during the fade keeps it.
+  func close() {
     guard isOpen else {
       return
     }
     isOpen = false
     contents?.stop()
     contents = nil
+    permissions.end()
     clicks.forEach(NSEvent.removeMonitor)
     clicks = []
     if let resigning {
@@ -257,6 +272,10 @@ final class MenuBarController: NSObject {
 
   private func handle(_ event: PanelEvent) {
     if PanelRouter.closesPanel(event) {
+      if case .allow = event {
+        // System Settings comes for it, so Echo hands the keyboard back to no other app over it.
+        previous = nil
+      }
       close()
     }
     router.handle(event)

@@ -25,7 +25,7 @@
 
     static let savingCapLine = "Studio's picture shows up to 30 frames a second."
     static var savingScreenLine: String {
-      "This \(SampleDevice.current.name)'s screen may sleep sooner while Studio's screen is still."
+      "This \(SampleDevice.current.name)'s screen may sleep sooner while Studio's screen is\u{00A0}still."
     }
     static var savingHotNote: String {
       "This \(SampleDevice.current.name) is hot. Studio's picture is slower until it cools."

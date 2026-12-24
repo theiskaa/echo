@@ -149,6 +149,10 @@ nonisolated enum GestureWords {
       after a lift lets the finger come back, and a tap or the grace running out drops
       """
   )
+  static let lockedDrag = String(
+    localized: "To drag farther, lift and touch again. What you drag is held until you tap.",
+    comment: "Help › Gestures, Trackpad, with Dragging set to drop on a tap: a drag stays held as the finger lifts"
+  )
   static let twoFingerRightClick = String(
     localized: "A tap with two fingers is a right click too.",
     comment: "Help › Gestures, Touch: the other way to a right click"
@@ -168,9 +172,10 @@ nonisolated enum GestureWords {
     String(
       localized: """
         On a keyboard, \(shortcut) takes control and gives it back. While you control the Mac, every other key goes \
-        to it. The menu named for the Mac sends the keys this device keeps, like ⌘Q and ⌘H.
+        to it. The menu named for the Mac, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q \
+        and ⌘H.
         """,
-      comment: "Help › Gestures: where keys go, the control shortcut first, and the menu that sends the keys iOS keeps"
+      comment: "Help › Gestures: where keys go, the control shortcut first, and what sends the keys iOS keeps"
     )
   }
   static let switchApps = String(

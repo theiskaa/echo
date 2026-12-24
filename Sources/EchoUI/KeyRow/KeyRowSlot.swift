@@ -7,7 +7,7 @@ import SwiftUI
 /// the keys; giving control back turns the cards into the bar again. A spring takes over from wherever the last switch
 /// stood, so a switch back halfway turns round without a jump. Both are the row's height, so the picture's room above
 /// them never changes with the switch. With Reduce Motion the two only fade. Actions on the bar opens the command
-/// palette as Actions on the row does.
+/// palette as Actions on the row does. The keys take no touch for a moment as they come (``KeysSettle``).
 struct KeyRowSlot<Strip: View>: View {
   /// The keys row, while it shows.
   let keys: KeyRowState?
@@ -34,6 +34,7 @@ struct KeyRowSlot<Strip: View>: View {
       }
     }
     .environment(\.keyRowGlass, reduceMotion ? nil : glass)
+    .modifier(KeysSettle(watching: watching != nil))
     .transaction(value: watching == nil) { change in
       change.animation = reduceMotion ? Motion.reduced : Motion.rowMorph
     }

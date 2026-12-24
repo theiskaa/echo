@@ -28,7 +28,7 @@ struct MobileControllerForgetTests {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(work)
-    let preferences = MobilePreferences(choices, kind: .iPhone)
+    let preferences = MobilePreferences.introduced(choices, kind: .iPhone)
     preferences.pointing[work.choiceID] = .touch
     let controller = MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
@@ -79,7 +79,7 @@ struct MobileControllerForgetTests {
         tailnet: Tailnet(macs: { [] }),
         ask: { _, _, _ in .noAnswer }
       ),
-      preferences: MobilePreferences(choices, kind: .iPad),
+      preferences: .introduced(choices, kind: .iPad),
       seams: .test(clock: ManualClock(), dial: { _, _, _, _, _ in viewer })
     )
     controller.enter(.active)

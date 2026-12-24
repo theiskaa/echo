@@ -5,8 +5,8 @@ import Testing
 struct NewMacsRowStateMenuTests {
   private static func row(control: Bool) -> NewMacsRowState {
     NewMacsRowState(
-      title: "New Macs can",
-      detail: "Each new Mac still asks you first.",
+      title: "New devices can",
+      detail: "Each new one still asks you first.",
       symbol: "checkmark.shield",
       watchAndControl: "Watch and control",
       onlyWatch: "Only watch",
@@ -19,8 +19,8 @@ struct NewMacsRowStateMenuTests {
     let controls = Self.row(control: true).menu
     #expect(controls.choices == ["Watch and control", "Only watch"])
     #expect(controls.chosenTitle == "Watch and control")
-    #expect(controls.title == "New Macs can")
-    #expect(controls.detail == "Each new Mac still asks you first.")
+    #expect(controls.title == "New devices can")
+    #expect(controls.detail == "Each new one still asks you first.")
     #expect(controls.symbol == "checkmark.shield")
     #expect(Self.row(control: false).menu.chosenTitle == "Only watch")
   }

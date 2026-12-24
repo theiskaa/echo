@@ -21,10 +21,11 @@ extension MobileController {
     return PalettePresenter.state(paletteFacts(listed: listed, query: palette.query))
   }
 
-  /// Opens the palette afresh, or closes it if it is open, as ⌘K does both; not while a picker it opened is up. The
-  /// picture's input is held at once.
+  /// Opens the palette afresh; not behind a sheet, a card, a picker or the introduction, where it would come up unseen.
+  /// While it is open ⌘K is its field's, which closes it (``PaletteKeyRule``). The picture's input is held at once.
   func openPalette() {
-    guard picking == nil else {
+    // The press that opened it comes here once more when its field takes the keys, as K repeats or is let go.
+    guard isClear, !palette.isOpen else {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
@@ -130,8 +131,8 @@ extension MobileController {
     visit.files?.refuse(.failed(.couldntRead), name: MobileWords.pickedFiles, count: 1)
   }
 
-  // The palette as it shows now.
-  private var shownPalette: PaletteState? {
+  /// The palette as it shows now.
+  var shownPalette: PaletteState? {
     paletteState(listed: search.directory.listed)
   }
 
@@ -145,6 +146,7 @@ extension MobileController {
       here: kind.here,
       visit: visit,
       items: visit == nil ? nil : windowItems(covered: covered),
+      looking: stage == nil ? nil : search.isLooking,
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
       recents: preferences.paletteRecents,
@@ -230,6 +232,10 @@ extension MobileController {
       send(.showGestures)
     case .settings:
       send(.openSettings)
+    case .addMac:
+      send(.main(.select(.add)))
+    case .lookAgain:
+      send(.main(.lookAgain))
     case .openAnotherMac:
       send(.goBack)
       keepColumns(.both)

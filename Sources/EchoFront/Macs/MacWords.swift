@@ -7,7 +7,7 @@ package enum MacWords {
   package static let offline = String(localized: "Offline", comment: "A Mac's row: a Mac the tailnet sees offline")
   package static let cantReach = String(
     localized: "Can't reach",
-    comment: "A Mac's row: a paired Mac that didn't answer, shown neither online nor offline; it can still be opened"
+    comment: "A Mac's row: it didn't answer, and is shown neither online nor offline; it can still be opened"
   )
   package static let looking = String(localized: "Looking…", comment: "A Mac's row: a Mac not yet checked")
   package static let connecting = String(localized: "Connecting…", comment: "A Mac's row: the Mac being opened")
@@ -23,7 +23,10 @@ package enum MacWords {
     localized: "Open here",
     comment: "A Mac's row: the Mac open in Echo on this device"
   )
-  package static let open = String(localized: "Open", comment: "A Mac's row, and its page on the Mac: opens a Mac here")
+  package static let open = String(
+    localized: "Open",
+    comment: "A Mac's row, its page on the Mac, and File's item, ⌘O: opens a Mac here"
+  )
   package static let switchTo = String(
     localized: "Switch",
     comment: "A Mac's row, and its page on the Mac: leaves the Mac open here and opens this one instead"
@@ -65,10 +68,21 @@ package enum MacWords {
     localized: "Looking for your Macs…",
     comment: "The list of Macs, and the page for adding a Mac: while a look finds none yet"
   )
-  package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
+  package static let addMacTitle = String(localized: "Add a Mac", comment: "On iOS: the page for adding a Mac")
+  package static let addMac = String(
+    localized: "Add a Mac…",
+    comment: "Menu bar on iOS: File, ⌘N, and Actions there: opens the sheet for adding a Mac"
+  )
+  package static let pair = String(
+    localized: "Pair…",
+    comment: """
+      On the Mac: the sidebar's row after Your Macs, the panel's button under an empty list, File's item, ⌘N, and \
+      Actions: opens the pair page
+      """
+  )
   package static let addFirstMac = String(
     localized: "Add your first Mac",
-    comment: "The home on iOS and the pair page on the Mac: the title while this device knows no Mac"
+    comment: "The home on iOS: the title while this device knows no Mac"
   )
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
   package static let lookingAgain = String(
@@ -101,12 +115,10 @@ package enum MacWords {
       """
   )
 
-  package static func turnOnSharing(_ name: String) -> String {
-    String(
-      localized: "Turn on sharing on \(name) to open it",
-      comment: "A Mac's row: a Mac not sharing, under the pointer; the name is that Mac's"
-    )
-  }
+  package static let turnOnSharing = String(
+    localized: "Turn on sharing there to open it.",
+    comment: "A Mac's row: a Mac not sharing, under the pointer, in the one line under its name"
+  )
 
   package static func asksToAllow(here: Here) -> String {
     String(

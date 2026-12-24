@@ -26,6 +26,6 @@ nonisolated struct MobileSettingsFacts {
   var build: String
   /// The device, which Settings' words name, and whose system a refused shortcut names.
   var here: Here
-  /// Whether the device has a menu bar; with none, Never says the keyboard comes from View in the bar.
+  /// Whether the device has a menu bar; with none, Never says the keyboard comes from the visit's ⋯ menu.
   var menuBar: Bool
 }

@@ -19,6 +19,7 @@ import Synchronization
 actor InputPoster {
   private enum Order {
     case post(InputMessage, ticket: WaitingRepeats.Ticket?)
+    case hold(Modifiers)
     case unlock(UnlockText, ticket: WaitingRepeats.Ticket?, opening: Int)
     case pace(KeyRepeatPace)
     case show(UInt32, place: UInt32)
@@ -190,6 +191,14 @@ actor InputPoster {
     }
   }
 
+  /// Holds modifiers after the messages before, with none of their keys pressed: what is posted next goes with them,
+  /// until a key or a let go says otherwise.
+  ///
+  /// - Parameter modifiers: The modifiers.
+  nonisolated func hold(_ modifiers: Modifiers) {
+    orders.yield(.hold(modifiers))
+  }
+
   /// The picture now shows `display`, which positions are fractions of, at `place`: a move, a click or a scroll aimed
   /// at another place, taken off the queue after this, goes nowhere.
   ///
@@ -356,6 +365,10 @@ actor InputPoster {
           return
         }
         deliver(message, counted: count, ticket: ticket)
+      }
+    case .hold(let modifiers):
+      if !locked {
+        state.hold(modifiers)
       }
     case .pace(let pace):
       spacing.pace = pace

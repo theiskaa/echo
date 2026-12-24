@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// What the sidebar draws and how it stands: this Mac, the person's other Macs under a title with a plus, the Macs
-/// nearby that aren't paired, and the gear.
+/// What the sidebar draws and how it stands: this Mac, the person's other Macs, "Pair…", the Macs nearby that aren't
+/// paired, Finish setting up where the introduction was skipped, and the gear.
 public struct SidebarState: Equatable, Sendable {
   /// Beside the card or hidden.
   public var mode: SidebarMode
@@ -27,14 +27,12 @@ public struct SidebarState: Equatable, Sendable {
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
-  /// "None yet", while no Mac is listed and no look is under way; nil otherwise.
-  public var noneYet: String?
-  /// "Pair a Device", what the plus beside the title is for.
+  /// "Pair…".
   public var pair: String
-  /// Whether the plus can be pressed: not while a Mac that let this one in has the card.
-  public var canPair: Bool
   /// "Pair", on each nearby Mac's row.
   public var pairMac: String
+  /// "Finish setting up", over the sidebar's foot after Not Now on the welcome; nil otherwise.
+  public var finishing: IntroductionLine?
   /// "Settings".
   public var settings: String
   /// A Mac's name and icon while they are being changed, if one is.
@@ -63,10 +61,9 @@ public struct SidebarState: Equatable, Sendable {
     selected: SidebarItem?,
     isLooking: Bool,
     lookingTitle: String,
-    noneYet: String? = nil,
     pair: String,
-    canPair: Bool = true,
     pairMac: String,
+    finishing: IntroductionLine? = nil,
     settings: String,
     editor: MacEditorState?,
     rename: String,
@@ -86,10 +83,9 @@ public struct SidebarState: Equatable, Sendable {
     self.selected = selected
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
-    self.noneYet = noneYet
     self.pair = pair
-    self.canPair = canPair
     self.pairMac = pairMac
+    self.finishing = finishing
     self.settings = settings
     self.editor = editor
     self.rename = rename
@@ -99,10 +95,35 @@ public struct SidebarState: Equatable, Sendable {
     self.toggle = toggle
   }
 
-  /// Its Macs' rows, which the arrows go through, from the top.
+  /// Its rows, which the arrows go through, from the top.
   package var rows: [SidebarItem] {
+    macs.map { .mac($0.id) } + [.add] + nearby.map { .mac($0.id) }
+  }
+
+  /// The row chosen, a Mac's by its `choiceID`, as the list tells its rows apart: it changes as another is chosen, not
+  /// as the Mac chosen answers at another address.
+  package var chosenRow: SidebarItem? {
+    guard case .mac(let id) = selected else {
+      return selected
+    }
     let listed = macs + nearby
-    return listed.map { .mac($0.id) }
+    return listed.first { $0.id == id }
+      .map { .mac($0.choiceID) }
+  }
+
+  /// Whether the person chose another row since: the one chosen now was listed then, and the one chosen then, if any,
+  /// still is. A look that loses the Mac chosen, or finds it again, changes the row by itself.
+  ///
+  /// - Parameter before: The sidebar as it was.
+  /// - Returns: Whether they did.
+  package func choseAnother(since before: SidebarState) -> Bool {
+    chosenRow != before.chosenRow && (before.chosenRow == nil || lists(before.chosenRow)) && before.lists(chosenRow)
+  }
+
+  // Whether it lists a row, a Mac's by its `choiceID`.
+  private func lists(_ row: SidebarItem?) -> Bool {
+    let listed = macs + nearby
+    return row == .add || listed.contains { row == .mac($0.choiceID) }
   }
 
   /// Whether it shows, beside the card or over it.

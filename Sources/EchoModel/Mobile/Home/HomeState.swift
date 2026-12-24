@@ -1,7 +1,7 @@
 /// The home on iOS, the list the window opens on: its title and Settings in its bar, the button that adds a Mac at its
-/// foot, a card first, of the Mac a visit is open to or else of the Mac opened last, the other paired Macs under a
-/// heading only after a card, the Macs found nearby under theirs, what it says while it has no Mac, and each paired
-/// Mac's menu with the editor it opens.
+/// foot, a card first, of the Mac a visit is open to or else of the Mac opened last, under it that Local Network is off
+/// for Echo where that may keep a Mac away, the other paired Macs under a heading only after a card, the Macs found
+/// nearby under theirs, what it says while it has no Mac, and each paired Mac's menu with the editor it opens.
 public struct HomeState: Equatable, Sendable {
   /// "Echo".
   public var title: String
@@ -18,6 +18,9 @@ public struct HomeState: Equatable, Sendable {
   public var openNow: OpenNowState?
   /// The paired Mac opened last, while no visit is open.
   public var last: LastMacState?
+  /// That Local Network is off for Echo, while a paired Mac is away that only this network reaches; nil otherwise, and
+  /// with no Mac, where ``empty`` says it.
+  public var localNetwork: LocalNetworkNoteState?
   /// "Other Macs", over the paired Macs after a card; nil with no card, where they have no heading.
   public var heading: String?
   /// The other paired Macs, the one opened last first.
@@ -47,6 +50,7 @@ public struct HomeState: Equatable, Sendable {
     settings: String,
     openNow: OpenNowState?,
     last: LastMacState? = nil,
+    localNetwork: LocalNetworkNoteState? = nil,
     heading: String?,
     macs: [HomeMacState],
     nearbyHeading: String? = nil,
@@ -62,6 +66,7 @@ public struct HomeState: Equatable, Sendable {
     self.settings = settings
     self.openNow = openNow
     self.last = last
+    self.localNetwork = localNetwork
     self.heading = heading
     self.macs = macs
     self.nearbyHeading = nearbyHeading

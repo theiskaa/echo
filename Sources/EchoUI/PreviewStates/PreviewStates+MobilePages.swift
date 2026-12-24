@@ -134,6 +134,15 @@
       return choosing("Office", saying: "Can't reach", in: state)
     }
 
+    /// The page of a paired Mac out of reach with Local Network off for Echo.
+    static var mobileLocalNetworkOffPage: MobileMacPageState {
+      variant(mobileCantReachPage) { ($0.localNetwork, $0.away) = (localNetworkOff, awayNote) }
+    }
+
+    static var mobileLocalNetworkOff: MobileMainState {
+      choosing("Office", saying: "Can't reach", in: mobileMac(mobileLocalNetworkOffPage))
+    }
+
     /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does:
     /// a tap on it shows that page, or the visit being opened.
     static func choosing(
@@ -193,7 +202,7 @@
       (shown.page.open, shown.page.canOpen) = ("Try Again", true)
       shown.steps = [
         AttributedString(localized: "On \("Work MacBook".inSentence), open **Echo's menu** in the menu bar."),
-        AttributedString(localized: "Turn on **Share this Mac**."),
+        AttributedString(localized: "Turn on **\("Share this Mac".inSentence)**."),
       ]
       return shown
     }
@@ -299,6 +308,7 @@
       var state = mobileRenaming
       if case .mac(var shown) = state.stage {
         shown.page.editor = officeEditor(at: .onPage)
+        shown.page.editor?.target = .mac(shown.page.id)
         state.stage = .mac(shown)
       }
       return state

@@ -53,6 +53,8 @@
     var zooming = ZoomPhase.idle
     /// What the zoom settling waits for while the room Echo's keyboard takes is still to come.
     var waits = ZoomWaits.none
+    /// Where the zoom settling cuts the picture, while the room it comes to rest in changed under it.
+    var cutting: ZoomCut?
     /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
     /// once the stage has laid out in it.
     var roomMoved = false
@@ -133,6 +135,8 @@
     private var padFoot: CGFloat?
     // Where the pad starts under a fold as the pane was last read; nil with none.
     private var padDesk: CGFloat?
+    // Whether the stats showed then, whose numbers the map's buttons on the pad keep clear of.
+    private var padStats = false
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
@@ -316,11 +320,13 @@
         }
       }
       // The pad's foot moves with a keyboard or the strip though the picture lays out the same, as its top does under a
-      // fold as the keys row comes or goes, and the map's buttons on the pad with it.
+      // fold as the keys row comes or goes, and the map's buttons on the pad with it; so too as the stats come or go.
       let desk = pane.room?.halves?.desk
-      if pane.room?.cover != padFoot || desk != padDesk {
+      let stats = pane.chrome?.padStats != nil
+      if pane.room?.cover != padFoot || desk != padDesk || stats != padStats {
         padFoot = pane.room?.cover
         padDesk = desk
+        padStats = stats
         refreshMap()
       }
       apply(pane.input.touchMode)
@@ -559,15 +565,17 @@
     /// - Parameter frame: What shows of the picture, on the stage.
     func standShown(_ frame: CGRect) {
       ring.place(frame)
-      card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(apartFrom: frame))
+      card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(under: frame))
     }
 
-    // Whether the trackpad stands in the room apart from the picture, as under it, rather than being the picture.
-    private func padStands(apartFrom picture: CGRect) -> Bool {
+    // Whether the trackpad stands in the room under the picture, rather than being the picture: as it begins below the
+    // top of what shows of the picture, also while its place is told after the picture grew over the one it had. A
+    // picture that is the pad may rise past the stage's top for Echo's keyboard, and its pad then begins at that top.
+    private func padStands(under picture: CGRect) -> Bool {
       guard pane?.input.roomIsTrackpad == true, let pad else {
         return false
       }
-      return !pad.intersects(picture)
+      return pad.minY > max(picture.minY, .zero)
     }
 
     /// The screen's pixels per point as the panel draws them.

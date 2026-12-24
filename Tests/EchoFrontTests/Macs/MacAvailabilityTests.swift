@@ -36,7 +36,7 @@ struct MacAvailabilityTests {
       (mac(online: false, sharing: nil, otherKey: true), .otherKey),
       (mac(online: false, sharing: false), .offline),
       (mac(online: nil, sharing: false), .outOfReach),
-      (mac(online: nil, sharing: false, paired: false), .notSharing),
+      (mac(online: nil, sharing: false, paired: false), .outOfReach),
       (mac(online: true, sharing: false), .notSharing),
       (mac(online: nil, sharing: true), .sharing),
       (mac(online: nil, sharing: nil), .unknown),

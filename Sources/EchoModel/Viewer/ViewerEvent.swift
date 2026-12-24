@@ -24,6 +24,8 @@ public enum ViewerEvent: Equatable, Sendable {
   case download
   /// Scans the Mac's code again after the visit a scan began ended: Scan Again.
   case scanAgain
+  /// Opens Echo's page in the system's Settings, where Local Network is turned on: Open Settings.
+  case openSystemSettings
   /// The code here isn't the one the other Mac shows.
   case codesDiffer
   /// The code here matches the one the other Mac shows.

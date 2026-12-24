@@ -9,7 +9,6 @@ struct PairCodeSheet: View {
   let state: PairCodeState
   let send: (SettingsEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var showsWays = false
 
   var body: some View {
     VStack(spacing: Spacing.m) {
@@ -34,11 +33,7 @@ struct PairCodeSheet: View {
   @ViewBuilder private var showing: some View {
     PairCodeCard(title: state.title, line: state.line)
     if let note = state.note {
-      Label(note, systemImage: "exclamationmark.triangle.fill")
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .symbolRenderingMode(.multicolor)
-        .fixedSize(horizontal: false, vertical: true)
+      WarningLabel(text: note)
     }
     tile
       .overlay {
@@ -52,30 +47,12 @@ struct PairCodeSheet: View {
           .buttonStyle(.capsule(.primary, .large, fills: true))
           .keyboardShortcut(.defaultAction)
       } else {
-        ways
+        PairCodeWays(title: state.cantScanTitle, ways: state.cantScan)
       }
       Button(state.close) { send(.closePairCode) }
         .buttonStyle(.capsule(.quiet, .large, fills: true))
         .keyboardShortcut(.cancelAction)
     }
-  }
-
-  // As tall as the button that takes its place, as the words beside each such button take one line, so Close stays
-  // where it is: a second click on that button never closes the sheet.
-  private var ways: some View {
-    Button(state.cantScanTitle) { showsWays = true }
-      .buttonStyle(.plain)
-      .font(Typography.small)
-      .foregroundStyle(Colors.acting)
-      .frame(height: ControlLayout.largeButton)
-      .popover(isPresented: $showsWays) {
-        Text(state.cantScan)
-          .font(Typography.small)
-          .lineSpacing(Typography.captionLeading)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(width: PairCodeLayout.helpWidth)
-          .padding(Spacing.l)
-      }
   }
 
   @ViewBuilder private var tile: some View {

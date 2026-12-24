@@ -114,7 +114,7 @@ struct ViewerPresenterSavingTests {
     #expect(lowPower?.symbol == "leaf.fill")
     let lines = [
       "Studio's picture shows up to 30 frames a second.",
-      "This iPad's screen may sleep sooner while Studio's screen is still.",
+      "This iPad's screen may sleep sooner while Studio's screen is\u{00A0}still.",
     ]
     #expect(lowPower?.lines == lines)
     #expect(lowPower?.saveEnergy == SwitchRowState(title: "Save Energy", detail: nil, isOn: true))
@@ -240,7 +240,7 @@ struct ViewerPresenterSavingTests {
       #expect(ViewerWords.savingReason(.lowDataMode, here: here) == "Low Data Mode is on")
       #expect(
         ViewerWords.savingScreen("Studio", here: here)
-          == "\(first)'s screen may sleep sooner while Studio's screen is still."
+          == "\(first)'s screen may sleep sooner while Studio's screen is\u{00A0}still."
       )
       #expect(
         ViewerWords.savingNote(.hot, name: "Studio", here: here)

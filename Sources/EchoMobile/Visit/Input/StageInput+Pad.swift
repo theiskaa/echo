@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoUI
 import EchoWire
 
 extension StageInput {
@@ -12,6 +13,12 @@ extension StageInput {
   /// Whether the pad holds the primary button down: a single hold's press or a drag's.
   var padHolds: Bool {
     padDrag.holds
+  }
+
+  /// The person pressed a Take Control whose place may be the pad's once it goes: the second tap of a quick two on it
+  /// clicks nothing where it lands on the pad.
+  func takenOnPad() {
+    tookOnPad = elapsed()
   }
 
   /// A first finger landed on Trackpad mode's pad, beginning a stroke that does what `stroke` says: on the pad it may
@@ -34,6 +41,7 @@ extension StageInput {
     padStroke = stroke
     padLocks = locks
     padPractised = practising
+    padSettles = tookOnPad.map { elapsed() - $0 < KeyRowLayout.settle } ?? false
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
@@ -211,7 +219,7 @@ extension StageInput {
     // A stroke that landed as practice presses and clicks nothing once the lesson ended under it.
     let practiceOver = padPractised && !practising
     switch step {
-    case .tap where practiceOver, .press where practiceOver, .committed where practiceOver:
+    case .tap where practiceOver || padSettles, .press where practiceOver, .committed where practiceOver:
       return []
     case .preview(let motion):
       return [.pointer(pointerPreviewed(room.step(motion), in: picture))]

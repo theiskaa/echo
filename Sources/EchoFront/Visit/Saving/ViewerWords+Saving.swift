@@ -56,7 +56,7 @@ extension ViewerWords {
 
   static func savingScreen(_ name: String, here: Here) -> String {
     String(
-      localized: "\(here.namedFirst)'s screen may sleep sooner while \(name)'s screen is still.",
+      localized: "\(here.namedFirst)'s screen may sleep sooner while \(name)'s screen is\u{00A0}still.",
       comment: """
         Viewer: on the saving card, when this device's screen sleeps sooner; it is named as "This iPad", and the \
         second name is the Mac's

@@ -39,12 +39,12 @@ struct MobileNavigationTests {
 
   // The serial of the visit whose picture has the window, if one does.
   private func onStage(_ window: MobileNavigation, _ visit: VisitShown? = nil) -> Int? {
-    window.onStage(visit ?? self.visit(), in: macs, hasPaired: true)
+    window.onStage(visit ?? self.visit(), in: macs, hasPaired: true, introducing: false)
   }
 
   // Whether nothing is over the visit's picture.
   private func isInSight(_ window: MobileNavigation) -> Bool {
-    !window.covers(visit(), in: macs, hasPaired: true)
+    !window.covers(visit(), in: macs, hasPaired: true, introducing: false)
   }
 
   // The window as Studio is opened from its row, from its page, or in the sheet for adding a Mac over that page.
@@ -56,11 +56,18 @@ struct MobileNavigationTests {
     return window
   }
 
-  // The window once the list was brought over Studio's picture, Work's page chosen there, and the list put in front.
-  private var steppedAside: MobileNavigation {
+  // The window, with room for both, once the list was brought over Studio's picture.
+  private var listOverPicture: MobileNavigation {
     var window = opened()
+    window.laidOut(oneColumn: false)
     window.keep(.both, onStage: 1)
-    _ = window.select(work, over: visit(), in: macs)
+    return window
+  }
+
+  // That window once Work's page was chosen there, and the list put in front.
+  private var steppedAside: MobileNavigation {
+    var window = listOverPicture
+    _ = window.select(work, over: visit(), in: macs, introducing: false)
     _ = window.backToList()
     return window
   }
@@ -68,7 +75,7 @@ struct MobileNavigationTests {
   @Test("choosing a Mac puts its page in front")
   func choosingShowsItsPage() {
     var window = MobileNavigation(MobileChoice())
-    _ = window.select(studio, over: nil, in: macs)
+    _ = window.select(studio, over: nil, in: macs, introducing: false)
     #expect(window.choice == choice(of: studio, .page))
   }
 
@@ -76,7 +83,7 @@ struct MobileNavigationTests {
   func anotherMacTakesTheWindow() {
     var window = opened()
     #expect(onStage(window) == 1)
-    let sound = window.select(work, over: visit(), in: macs)
+    let sound = window.select(work, over: visit(), in: macs, introducing: false)
     #expect(sound == .muted)
     #expect(window.choice == choice(of: work, .page))
     #expect(onStage(window) == nil)
@@ -86,7 +93,7 @@ struct MobileNavigationTests {
   @Test("a visit no look lists doesn't step aside, as it has no row to come back by")
   func unlistedStaysInPlace() {
     var window = opened()
-    let sound = window.select(work, over: visit(), in: [work])
+    let sound = window.select(work, over: visit(), in: [work], introducing: false)
     #expect(sound == .unchanged)
     #expect(onStage(window) == 1)
   }
@@ -94,14 +101,14 @@ struct MobileNavigationTests {
   @Test("another Mac's page chosen during a visit stays as the visit pauses and goes on")
   func asideOverPause() {
     var window = opened()
-    _ = window.select(work, over: visit(serial: 2), in: macs)
+    _ = window.select(work, over: visit(serial: 2), in: macs, introducing: false)
     #expect(onStage(window, visit(serial: 3)) == nil)
   }
 
   @Test("choosing the visited Mac brings its picture back from another Mac's page, with the list put away")
   func visitedMacComesBack() {
     var window = steppedAside
-    let sound = window.select(studio, over: visit(), in: macs)
+    let sound = window.select(studio, over: visit(), in: macs, introducing: false)
     #expect(sound == .unchanged)
     #expect(window.choice == choice(of: studio, .page))
     #expect(window.aside == nil)
@@ -111,7 +118,7 @@ struct MobileNavigationTests {
   @Test("Show brings the visit back from another Mac's page, with the list put away")
   func showBringsVisitBack() {
     var window = steppedAside
-    window.showVisit(visit(), in: macs)
+    window.showVisit(visit(), in: macs, introducing: false)
     #expect(window.choice == choice(of: studio, .page))
     #expect(window.aside == nil)
     #expect(isInSight(window))
@@ -120,14 +127,14 @@ struct MobileNavigationTests {
   @Test("Show finds a visit no look lists")
   func showFindsUnlistedVisit() {
     var window = MobileNavigation(choice(of: work, .list))
-    window.showVisit(visit(), in: [work])
+    window.showVisit(visit(), in: [work], introducing: false)
     #expect(window.choice == choice(of: studio, .page))
   }
 
   @Test("Show leaves the window as it is once the visit ended")
   func showLeavesEndedVisit() {
     var window = steppedAside
-    window.showVisit(visit(.ended(.stopped)), in: macs)
+    window.showVisit(visit(.ended(.stopped)), in: macs, introducing: false)
     #expect(window == steppedAside)
   }
 
@@ -140,14 +147,13 @@ struct MobileNavigationTests {
     #expect(!isInSight(window))
   }
 
-  @Test("Back leaves a visit that ended once its page said how, but not one the home still has something to say of")
-  func backLeavesEnded() {
+  @Test("Back leaves a visit that ended, but only from a page: with the list in front there is nothing to go back from")
+  func backLeavesFromAPage() {
     var window = opened()
-    #expect(window.backLeaves(visit(.ended(.stopped))))
-    #expect(!window.backLeaves(visit(.ended(.cantReach(afterDrop: false)))))
-    #expect(!window.backLeaves(visit()))
+    let ended = visit(.ended(.stopped))
+    #expect(window.backLeaves(ended, inSight: true, in: macs))
     _ = window.backToList()
-    #expect(!window.backLeaves(visit(.ended(.stopped))))
+    #expect(!window.backLeaves(ended, inSight: true, in: macs))
   }
 
   @Test("the choice goes on with its visit behind the list, as its Mac's key is learned, forgotten and learned again")
@@ -256,26 +262,43 @@ struct MobileNavigationTests {
   @Test("a forgotten Mac's page gives way to the visit under way, or with none to the home, and any other page stays")
   func forgottenGivesWay() {
     var (visiting, alone) = (opened(), MobileNavigation(choice(of: work, .page)))
-    _ = visiting.select(work, over: visit(), in: macs)
-    _ = visiting.forgot(work.choiceID, over: visit(), in: [studio])
+    _ = visiting.select(work, over: visit(), in: macs, introducing: false)
+    _ = visiting.forgot(work.choiceID, over: visit(), in: [studio], introducing: false)
     #expect(visiting.choice == choice(of: studio, .page))
     #expect(isInSight(visiting))
-    _ = alone.forgot(studio.choiceID, over: nil, in: [work])
+    _ = alone.forgot(studio.choiceID, over: nil, in: [work], introducing: false)
     #expect(alone.choice.front == .page)
-    _ = alone.forgot(work.choiceID, over: visit(.ended(.stopped)), in: [studio])
+    _ = alone.forgot(work.choiceID, over: visit(.ended(.stopped)), in: [studio], introducing: false)
     #expect(alone.choice.front == .list)
   }
 
   @Test("a press puts away the list over a picture, and leaves the one beside a page")
   func pressUncovers() {
-    var window = opened()
-    window.keep(.both, onStage: 1)
+    var window = listOverPicture
     #expect(!isInSight(window))
     window.uncover(onStage: 1)
     #expect(isInSight(window))
     window.keep(.both, onStage: nil)
     window.uncover(onStage: nil)
     #expect(window.columns.columns(onStage: nil) == .both)
+  }
+
+  @Test("the list brought over a picture is over it no more once the window is one column wide")
+  func oneColumnShowsThePictureAlone() {
+    var window = listOverPicture
+    window.laidOut(oneColumn: true)
+    #expect(isInSight(window))
+  }
+
+  @Test("a picture gone back from is to come forward once the window has room for both, but not with the list over it")
+  func widerWindowShowsThePicture() {
+    var window = opened()
+    _ = window.backToList()
+    #expect(!window.pictureIsBehind(onStage: 1))
+    window.laidOut(oneColumn: false)
+    #expect(window.pictureIsBehind(onStage: 1))
+    window.keep(.both, onStage: 1)
+    #expect(!window.pictureIsBehind(onStage: 1))
   }
 
   @Test("Try Again gives its next picture the window, also from another Mac's page and under a list brought over it")

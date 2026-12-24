@@ -37,7 +37,7 @@ enum KeySlotRule {
     return KeySlot(
       take: take,
       stands: stands,
-      row: row && take != .slot,
+      keys: keys && !watching ? (row ? .row : .rail) : nil,
       stripOver: !empty,
       watchedPad: watching ? underBar && deck : nil
     )

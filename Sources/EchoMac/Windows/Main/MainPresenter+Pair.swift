@@ -4,24 +4,29 @@ import EchoUI
 
 extension MainPresenter {
   /// The pair page: how another Mac shows up here, the Macs found nearby that this one isn't paired with, and what else
-  /// this Mac offers. With no key there is nothing to look with, share or show a code for, so it only says why.
+  /// this Mac offers. While Local Network is off for Echo, it says where to turn that on, in place of what to do on the
+  /// other Mac. With no key there is nothing to look with, share or show a code for, so it only says why.
   ///
-  /// - Parameter facts: What the window draws from, with the rows as the visit marks its own.
+  /// - Parameters:
+  ///   - facts: What the window draws from, with the rows as the visit marks its own.
+  ///   - isAsked: Whether the person asked for the page.
   /// - Returns: What the page draws.
-  static func pair(_ facts: MainFacts) -> PairPageState {
+  static func pair(_ facts: MainFacts, isAsked: Bool) -> PairPageState {
     guard facts.canLook else {
-      return PairPageState(title: MainWords.cantLook, line: LinkError.identityUnavailable.description)
+      let line = LinkError.identityUnavailable.description
+      return PairPageState(title: MainWords.cantLook, line: line, isAsked: isAsked)
     }
     let rows = apart(facts.panel.macs, facts)
     let macs = rows.nearby.map(nearby)
     return PairPageState(
-      title: rows.own.isEmpty && facts.macsKnown == true ? MacWords.addFirstMac : MacWords.addMacTitle,
-      line: MainWords.addMacLine,
+      title: rows.own.isEmpty && facts.macsKnown == true ? MainWords.pairFirstTitle : MainWords.pairTitle,
+      line: facts.localNetworkOff ? MainWords.localNetworkOff : MainWords.addMacLine,
       // With Macs found, Pair is the thing to do.
       look: lookAgain(facts, isMain: macs.isEmpty),
       nearby: macs.isEmpty
         ? nil : NearbyMacsState(heading: MainWords.nearbyMacs, pair: MainWords.pairMac, macs: macs),
-      also: also(facts)
+      also: also(facts),
+      isAsked: isAsked
     )
   }
 
@@ -62,7 +67,11 @@ extension MainPresenter {
     )
   }
 
-  private static func nearby(_ row: PanelMac) -> NearbyMacState {
+  /// A Mac found nearby, as the pair page and the introduction list it, from its row in the sidebar.
+  ///
+  /// - Parameter row: Its row.
+  /// - Returns: The Mac, with Pair while it can be opened.
+  static func nearby(_ row: PanelMac) -> NearbyMacState {
     NearbyMacState(
       id: row.id,
       name: row.name,

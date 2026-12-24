@@ -30,10 +30,11 @@ struct KeyRowMiddlePage: View {
             cap: cap,
             width: pitch,
             height: layout.key,
+            panel: state.panel != nil,
             waiting: waiting,
             send: send
           )
-          .modifier(AllKeysAnchor(key: cap.key, list: state.allKeys, send: send))
+          .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
         }
       }
       .scrollTargetLayout()
@@ -73,6 +74,7 @@ struct KeyRowMiddlePage: View {
       lift: { key in
         touch.lift(key, moving: phase != .idle)
           .forEach(send)
+        return !touch.phases.isEmpty
       },
       end: { key in
         touch.end(key, panel: state.panel != nil)
@@ -97,7 +99,7 @@ struct KeyRowMiddlePage: View {
   private func pinned(_ keys: [KeyRowKey], dotted: Bool) -> some View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, send: send)
+        KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, panel: state.panel != nil, send: send)
           .modifier(KeyRowDot(shows: dotted && cap.key == keys.last))
           // The key reads once, where it stands in the middle.
           .accessibilityHidden(true)

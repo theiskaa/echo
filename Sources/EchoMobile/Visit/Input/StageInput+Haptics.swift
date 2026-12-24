@@ -21,7 +21,7 @@ extension StageInput {
       }
     case .activate, .middleStart, .laidOut, .nudged, .closeTip, .openSystemSettings, .pasteMacCopy, .moved,
       .commandsLaidOut,
-      .command, .showCommands, .closeCommands, .closeAllKeys, .favorite:
+      .command, .showCommands, .closeCommands, .closeAllKeys, .favorite, .touchedDimmed:
       break
     }
   }

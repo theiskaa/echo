@@ -1,8 +1,10 @@
 /// A Mac's page in the card: the Mac drawn large with its state on its corner, its name, how it is reached, the button
 /// that opens it or looks for it again, a note under it, its facts and Forget….
 public struct MacPageState: Equatable, Sendable {
-  /// Its id, which Open sends.
+  /// Its id, which Open sends: the address it answers at now.
   public var id: String
+  /// What stays the same as a look finds it at another address, so its page stays the same page.
+  public var choiceID: String
   /// The SF Symbol for its kind.
   public var symbol: String
   /// Its state on its corner, if any: a tick while it can be opened.
@@ -32,9 +34,10 @@ public struct MacPageState: Equatable, Sendable {
   /// Forget…, last on the page, for a Mac opened from this device; nil for none.
   public var forget: MacForgetState?
 
-  /// Creates the page.
+  /// Creates the page, its `choiceID` its id unless given.
   public init(
     id: String,
+    choiceID: String? = nil,
     symbol: String,
     badge: ViewerBadge?,
     name: String,
@@ -51,6 +54,7 @@ public struct MacPageState: Equatable, Sendable {
     forget: MacForgetState? = nil
   ) {
     self.id = id
+    self.choiceID = choiceID ?? id
     self.symbol = symbol
     self.badge = badge
     self.name = name

@@ -6,13 +6,12 @@ import SwiftUI
 /// what the glass doesn't do, a sentence a row. VoiceOver reads a gesture as one: "Right Click, Tap with two fingers".
 struct GestureWay: View {
   let way: GestureWayState
-  let look: FormLook
   /// Asks for the trackpad's lesson again.
   let again: () -> Void
 
   var body: some View {
     ForEach(way.groups, id: \.title) { group in
-      FormGroup(title: group.title, look: look, rowsLead: .nothing) {
+      FormGroup(title: group.title, look: .sheet, rowsLead: .nothing) {
         ForEach(group.rows, id: \.want) { row in
           FormRow(title: row.want) {
             Text(row.fingers)
@@ -25,9 +24,9 @@ struct GestureWay: View {
       }
     }
     if let lesson = way.lesson {
-      LessonAgainGroup(state: lesson, look: look, again: again)
+      LessonAgainGroup(state: lesson, again: again)
     }
-    FormGroup(look: look) {
+    FormGroup(look: .sheet) {
       ForEach(way.notes, id: \.self) { note in
         NoteRow(text: note)
       }
@@ -41,7 +40,7 @@ struct GestureWay: View {
       HStack(alignment: .top, spacing: 0) {
         ForEach([PreviewStates.gestures.trackpad, PreviewStates.gestures.touch], id: \.name) { way in
           VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-            GestureWay(way: way, look: .sheet) {}
+            GestureWay(way: way) {}
           }
           .sampleColumn(on: Colors.page)
         }

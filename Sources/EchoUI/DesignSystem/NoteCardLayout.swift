@@ -13,6 +13,20 @@ enum NoteCardLayout {
   static let largestText = ControlLayout.noteLargestText
   /// The least height of a pad it stands on: a title, two lines and a button, and under them room for a finger.
   static let leastPad: CGFloat = 220
+  /// The least height of the ground under the keys row it stands on: a title, two lines, or three in larger text, and
+  /// a button, as tall as the tallest tip about the keys measured 359 pt across, an iPhone's narrowest row.
+  ///
+  /// - Parameter size: The text's size.
+  /// - Returns: The height.
+  static func leastUnder(at size: DynamicTypeSize) -> CGFloat {
+    switch size {
+    case ...DynamicTypeSize.large: 136
+    case .xLarge: 165
+    case .xxLarge: 179
+    case .xxxLarge: 194
+    default: 233
+    }
+  }
 
   /// Whether the visit's notes stand on the pad, rather than over the picture and the keys row: where one shows, tall
   /// enough under what stands there already, and the trackpad's lesson isn't on it.

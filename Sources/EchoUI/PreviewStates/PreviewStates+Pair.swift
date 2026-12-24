@@ -2,7 +2,7 @@
   import SwiftUI
 
   extension PreviewStates {
-    private static func nearby(_ mac: PanelMac) -> NearbyMacState {
+    static func nearby(_ mac: PanelMac) -> NearbyMacState {
       NearbyMacState(
         id: mac.id,
         name: mac.name,
@@ -46,7 +46,7 @@
 
     /// The page of a new Mac: none listed, and this one not shared.
     static let pairPageFirst = PairPageState(
-      title: "Add your first Mac",
+      title: "Pair your first Mac",
       line: "On your other Mac, open Echo and turn on Share this Mac. Then click Look Again.",
       look: lookAgainMain,
       also: pairAlso
@@ -55,9 +55,17 @@
     /// The same while a look is under way.
     static let pairPageLooking = variant(pairPageFirst) { $0.look = lookingAgain }
 
-    /// The page for the plus, with two Macs nearby.
+    /// The same while Local Network is off for Echo.
+    static let pairPageLocalNetworkOff = variant(pairPageFirst) { page in
+      page.line = """
+        Local Network is off for Echo, so it can't find Macs on this network. Turn it on in System Settings, under \
+        Privacy & Security.
+        """
+    }
+
+    /// The page for "Pair…", with two Macs nearby.
     static let pairPage = variant(pairPageFirst) { page in
-      page.title = "Add a Mac"
+      page.title = "Pair a Mac"
       page.look = lookAgain
       page.nearby = nearbyMacs
       page.also = pairAlsoShared
@@ -73,6 +81,7 @@
     static let pairPages = [
       PreviewSample(name: "No Mac yet", state: pairPageFirst),
       PreviewSample(name: "Looking", state: pairPageLooking),
+      PreviewSample(name: "Local Network off", state: pairPageLocalNetworkOff),
       PreviewSample(name: "Macs nearby", state: pairPage),
       PreviewSample(name: "No key", state: pairPageNoKey),
     ]

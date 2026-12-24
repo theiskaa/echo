@@ -11,8 +11,8 @@ import SwiftUI
 final class SettingsController: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private let hosting: NSHostingView<SettingsView>
-  // What the window draws now, which the countdown on the sheet writes its time into.
-  private var drawn: SettingsState
+  // What the window draws now, once it has been drawn, which the countdown on the sheet writes its time into.
+  private var drawn: SettingsState?
   private let handler: SettingsHandler
   // Only for its title band, which places the window buttons as the main window's.
   private let bar = NSToolbar()
@@ -33,7 +33,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   /// Creates Settings' window, not yet shown.
   ///
   /// - Parameters:
-  ///   - handler: What Settings does with the person's choices, as Setup and the banner do.
+  ///   - handler: What Settings does with the person's choices, as the introduction and the banner do.
   ///   - hidden: Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
   ///   - presence: Whether the person is at this Mac.
   init(handler: SettingsHandler, hidden: HiddenWindows, presence: Presence) {
@@ -41,7 +41,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
     hear = HearPress(echo: handler.echo)
     unlock = UnlockPress(echo: handler.echo)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
-    drawn = state
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
@@ -107,8 +106,11 @@ final class SettingsController: NSObject, NSWindowDelegate {
           pairCode: self?.pairCode?.session,
           left: self?.pairCode?.left ?? .zero
         )
-      } apply: { [weak self] in
-        self?.draw($0)
+      } apply: { [weak self] state in
+        // What it follows changes more often than what it shows, as an open Mac's stats do.
+        if let self, state != drawn {
+          draw(state)
+        }
       }
       handler.permissions.begin()
       handler.loginItem.refresh()
@@ -174,7 +176,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   private func drawCountdown() {
-    draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
+    if let drawn {
+      draw(SettingsPresenter.counted(drawn, left: pairCode?.left ?? .zero))
+    }
   }
 
   // Keeps this Mac's name and icon as the session ended changing them, then lets a shortcut being recorded go.
@@ -190,7 +194,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
   /// section, the previous and next one, the search, the sidebar and this Mac's name and icon are the session's; the
   /// sheet that pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest
-  /// are the app's, as from Setup and the banner.
+  /// are the app's, as from the introduction and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {
@@ -326,11 +330,13 @@ final class SettingsController: NSObject, NSWindowDelegate {
       sharing: echo.sharing,
       name: echo.ownName,
       macs: echo.macs,
+      openHere: echo.macs.first { echo.leaves(row: $0.rowID) }?.rowID,
       looks: session.editing?.shown(over: echo.looks) ?? echo.looks,
       preferences: handler.preferences.values,
       recording: handler.shortcut.isRecording,
       typed: handler.shortcut.last,
       permissions: handler.permissions.states,
+      pictureBlocked: echo.host.pictureBlocked,
       openAtLogin: handler.loginItem.isOn,
       openAtLoginFailed: handler.loginItem.failed,
       openAtLoginWaits: handler.loginItem.waits,

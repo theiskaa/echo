@@ -59,8 +59,8 @@ struct GuideControllerTests {
       guide.close()
       pauses.cancelAll()
     }
-    guide.open(.accessibility, from: .setup)
-    let mark = GuideMark(permission: .accessibility, origin: .setup, dropped: false, at: Self.morning)
+    guide.open(.accessibility, from: .introduction)
+    let mark = GuideMark(permission: .accessibility, origin: .introduction, dropped: false, at: Self.morning)
     #expect(preferences.guideMark == mark)
     #expect(lists.all == [try #require(Permission.accessibility.settingsURL)])
     guide.close()

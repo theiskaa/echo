@@ -112,7 +112,7 @@
         nameFootnote: "Left empty, it is called ⇧⌘F4.",
         save: "Save",
         canSave: true,
-        cancel: "Cancel",
+        isChanged: true,
         delete: nil,
         deleteQuestion: nil
       )
@@ -129,6 +129,7 @@
       form.name = ""
       form.nameFootnote = "Leave empty to name it after its keys."
       form.canSave = false
+      form.isChanged = false
       return form
     }
   }

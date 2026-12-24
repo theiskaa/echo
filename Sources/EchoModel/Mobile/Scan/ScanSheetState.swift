@@ -8,7 +8,7 @@ public struct ScanSheetState: Equatable, Sendable {
   public var title: String
   /// "Close", what VoiceOver calls the round button that closes it.
   public var close: String
-  /// Whether the camera shows: where it can scan.
+  /// Whether the camera shows: where it can scan, unless the person asked for another way to add a Mac.
   public var camera: Bool
   /// How to scan, over the camera: where the Mac shows its code, the names of what to choose there in bold.
   public var aim: AttributedString
@@ -18,16 +18,25 @@ public struct ScanSheetState: Equatable, Sendable {
   /// "Type Its Name Instead", under the camera: the other way in, in sight at the camera's height. It keeps its room
   /// through the wait a read began, so the sheet stands as tall after the read; nil where the sheet has no camera.
   public var typeName: String?
-  /// How many times the person chose to type a Mac's name since the sheet went up: each time the sheet stands at its
-  /// full height and the field for it takes the keyboard.
+  /// How many times the person chose to type a Mac's name since the sheet went up, or to have it go up: each time the
+  /// field for it takes the keyboard.
   public var nameAsks: Int
-  /// The other ways to add a Mac: the Macs found nearby, a Mac by its name, with why the camera can't scan where it
-  /// can't, and where to get Echo for the Mac.
+  /// The other ways to add a Mac: the Macs found nearby, a Mac by its name or its code, with why the camera can't scan
+  /// where it can't, and where to get Echo for the Mac.
   public var page: AddMacPageState
-  /// Whether it opens at its full height, the other ways in sight, rather than at the height of the camera.
-  public var opensLarge: Bool
   /// The wait on the Mac just scanned or paired, its camera stopped; nil while the person adds one.
   public var wait: ScanWaitState?
+
+  /// Whether it shows every way to add a Mac but the camera, at its full height: without the camera, until the person
+  /// chooses to scan or to type a Mac's name, or a read begins the wait.
+  public var showsOtherWays: Bool {
+    wait == nil && !camera && nameAsks == 0
+  }
+
+  /// Whether it shows the field for a Mac's name alone, also in the camera's place.
+  public var showsName: Bool {
+    wait == nil && nameAsks > 0
+  }
 
   /// What stands over the camera: what was wrong with the last read, as it is written, or how to scan.
   public var step: AttributedString {
@@ -44,7 +53,6 @@ public struct ScanSheetState: Equatable, Sendable {
     typeName: String? = nil,
     nameAsks: Int = 0,
     page: AddMacPageState,
-    opensLarge: Bool = false,
     wait: ScanWaitState? = nil
   ) {
     self.title = title
@@ -55,7 +63,6 @@ public struct ScanSheetState: Equatable, Sendable {
     self.typeName = typeName
     self.nameAsks = nameAsks
     self.page = page
-    self.opensLarge = opensLarge
     self.wait = wait
   }
 }

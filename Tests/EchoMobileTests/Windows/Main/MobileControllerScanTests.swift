@@ -63,7 +63,7 @@ struct MobileControllerScanTests {
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,
       search: MacSearch(nearby: Nearby(macs: { [] }), tailnet: Tailnet(macs: { [] })),
-      preferences: MobilePreferences(choices, kind: .iPhone),
+      preferences: .introduced(choices, kind: .iPhone),
       seams: seams
     )
     controller.enter(.active)
@@ -313,19 +313,27 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan?.wait != nil)
   }
 
-  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet at its full height over the home")
+  // The sheet is up in the same turn in both, as no answer about the camera is waited for.
+  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet with them over the home, asking no camera")
   func otherWays() async throws {
-    let (controller, _) = try await window()
+    let (controller, _) = try await window(camera: .test(.notAsked))
     controller.send(.scan(.otherWays))
-    await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.opensLarge == true)
-    #expect(controller.state.scan?.camera == true)
+    #expect(controller.state.scan?.showsOtherWays == true)
     #expect(controller.state.scan?.title == "Add a Mac")
     #expect(controller.state.front == .list)
     #expect(controller.state.stage == .welcome)
     controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
-    #expect(!controller.scan.cameraRuns)
+  }
+
+  @Test("Add by Name on a Mac's page opens the sheet at the field for its name alone, asking no camera")
+  func addByName() async throws {
+    let (controller, _) = try await window(paired: [studio], camera: .test(.notAsked))
+    controller.send(.main(.select(.mac("studio.local"))))
+    controller.send(.scan(.typeName))
+    #expect(controller.state.scan?.showsName == true)
+    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.selected == .mac("studio.local"))
   }
 
   @Test("Type Its Name Instead under the camera asks for the name's field each time it is chosen, until the sheet goes")
@@ -353,7 +361,6 @@ struct MobileControllerScanTests {
     controller.send(.scan(.open))
     await eventually { controller.state.scan != nil }
     let sheet = try #require(controller.state.scan)
-    #expect(!sheet.opensLarge)
     #expect(sheet.camera)
     #expect(sheet.page.typed == "studio.example")
     #expect(sheet.page.canPairTyped)
@@ -431,6 +438,15 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan == nil)
     #expect(!controller.scan.cameraRuns)
     #expect(controller.state.settings != nil || controller.state.gestures != nil)
+  }
+
+  @Test("with Haptics off a Mac's code is read unfelt")
+  func readUnfelt() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.haptics(false))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.stage?.visit.shown != nil)
+    #expect(heard.played.isEmpty)
   }
 
   @Test("a new Mac's code is dialled with its key pinned, pairs by the code, and waits for Allow where it was scanned")

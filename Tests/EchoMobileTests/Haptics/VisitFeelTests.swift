@@ -65,6 +65,25 @@ struct VisitFeelTests {
     #expect(feel.saw(shown(serial: 2, letIn: true)) == .answered)
   }
 
+  @Test("each password that leaves the Mac locked is felt once as missed")
+  func unlockMissed() {
+    var feel = VisitFeel()
+    #expect(feel.saw(locked()) == nil)
+    for _ in 0..<2 {
+      #expect(feel.saw(locked(note: "Still locked")) == .unlockMissed)
+      #expect(feel.saw(locked(note: "Still locked")) == nil)
+      #expect(feel.saw(locked()) == nil)
+    }
+  }
+
+  // Studio's visit while it is locked and lets this device unlock it, the last password's note under the field.
+  private func locked(note: String? = nil) -> VisitShown {
+    var visit = shown()
+    let entry = UnlockEntry(placeholder: "Password", button: "Unlock", footnote: "Sent once", note: note)
+    visit.chrome.message = ViewerMessage(title: "Studio is locked", body: "", unlock: entry)
+    return visit
+  }
+
   @Test("a visit that ends with the Mac never letting this device in is felt once as failed, one that was let in isn't")
   func ended() {
     var feel = VisitFeel()

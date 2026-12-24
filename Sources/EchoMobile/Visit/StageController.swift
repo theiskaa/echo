@@ -42,6 +42,8 @@ final class StageController {
   @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
+  // Whether the trackpad's lesson was wanted as last looked at, so its note shows as it comes and not at each step.
+  @ObservationIgnored private var lessonWasWanted = false
   // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
   // and not again as a reconnect hides and brings back why.
   @ObservationIgnored private var taken: (serial: Int, switches: Int)?
@@ -87,14 +89,14 @@ final class StageController {
     let clock = seams.clock
     let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
     let clipboard = MobileClipboard(seams.pasteboard, copies: seams.copies, pause: pause)
-    let playsHaptics = seams.playsHaptics
+    let playsHaptics = { [plays = seams.playsHaptics] in plays && preferences.haptics }
     let pane = StagePane(
       clipboard: clipboard,
       choice: { preferences.keyboard },
       clock: clock,
       hardwareKeyboard: seams.hardwareKeyboard(),
       hapticPlayer: seams.haptics,
-      playsHaptics: { playsHaptics && preferences.haptics }
+      playsHaptics: playsHaptics
     )
     self.pane = pane
     self.preferences = preferences
@@ -103,7 +105,7 @@ final class StageController {
     uptime = seams.uptime
     now = seams.now
     elapsed = clock.elapsed()
-    haptics = Haptics(now: elapsed, player: seams.haptics) { playsHaptics }
+    haptics = Haptics(now: elapsed, player: seams.haptics, allowed: playsHaptics)
     self.kind = kind
     // Made before the visit, whose facts read it.
     let saving = VisitSaving(
@@ -243,8 +245,9 @@ final class StageController {
         preferences?.gestureTipShown = true
       }
     }
-    // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
-    // asks for it; it is kept as done only once it ran to its end or was skipped.
+    // The trackpad's lesson begins the first time the trackpad takes fingers on this device, or, after a key or a
+    // click, as a finger next uses it, and again once the person asks for it; it is kept as done only once it ran to
+    // its end or was skipped.
     let lesson = follow { [weak self] in
       self?.lessonWanted ?? false
     } apply: { [weak self] _ in
@@ -255,6 +258,15 @@ final class StageController {
     } apply: { [weak preferences] ended in
       if ended {
         preferences?.trackpadLessonDone = true
+      }
+    }
+    // Pointing, chosen in Settings or for the Mac on its page while it is open, is the way fingers point at once, so it
+    // holds by the time the picture is uncovered.
+    let pointing = follow { [weak preferences] in
+      (preferences?.pointing, preferences?.pointingDefault)
+    } apply: { [weak visit, weak pane] _ in
+      if visit?.shown != nil {
+        pane?.settlePointing()
       }
     }
     // Zoom to Type, turned off in Settings, ends a zoom to type that holds at once.
@@ -272,7 +284,7 @@ final class StageController {
         pane?.input.line = false
       }
     }
-    followings = [shown, lit, gestureTip, lesson, lessonDone, zoomsToType, lineTyping]
+    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
@@ -399,7 +411,7 @@ final class StageController {
       // favorites.
       break
     case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
-      .closeCommands, .closeAllKeys:
+      .closeCommands, .closeAllKeys, .touchedDimmed:
       // The panel's Paste pastes what was copied here, as the row's Paste does.
       if pane.input.row(event, at: elapsed()) {
         pasteFromRow()
@@ -437,12 +449,13 @@ final class StageController {
     }
   }
 
-  /// Touch, or Trackpad, the other of the two from now, from a menu: kept for the visit's Mac.
+  /// Touch, or Trackpad, the other of the two from now, from a menu: kept for the visit's Mac, unless Settings gives it
+  /// that way already, so a Mac switched there and back goes on following Settings.
   func switchPointing() {
     let mode: TouchMode = pane.input.touchMode == .touch ? .trackpad : .touch
     pane.pick(mode)
     if let shown = visit.shown {
-      preferences.pointing[shown.choiceID] = mode
+      preferences.pointing[shown.choiceID] = mode == pane.unpicked ? nil : mode
     }
   }
 
@@ -453,12 +466,14 @@ final class StageController {
     case .missed(let miss):
       showPasteMissed(miss, rowSeen: true)
       return
+    case .afterKept:
+      pane.input.haptics.feel(.pasteRefused)
+      pane.showRowTip(KeyRowPresenter.pasteAfterKeptTip(mac: visit.shown?.chrome.name ?? ""))
+      return
     case .watching, .keyHeld:
       return
     case .pasted:
-      if pane.rowTip?.action == .pasteMacCopy {
-        pane.hideRowTip()
-      }
+      hidePasteMissed()
     }
     guard preferences.pasteTips == .zero else {
       return
@@ -473,10 +488,8 @@ final class StageController {
   private func showPasteMissed(_ miss: PasteMiss, rowSeen: Bool) {
     pane.input.haptics.feel(.pasteRefused)
     guard rowSeen else {
-      // An earlier tip of a paste that missed goes, so the row never shows it again beside this.
-      if pane.rowTip?.action == .pasteMacCopy {
-        pane.hideRowTip()
-      }
+      // So the row never shows it again beside this.
+      hidePasteMissed()
       let why = ViewerWords.pasteMissedLine(miss, here: kind.here, mac: visit.shown?.chrome.name ?? "")
       visit.say(why)
       // Read as it shows, once, as nothing else would draw VoiceOver to the note.
@@ -485,6 +498,13 @@ final class StageController {
       return
     }
     pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
+  }
+
+  // An earlier tip of a paste that sent nothing goes.
+  private func hidePasteMissed() {
+    if pane.rowTip?.note.title == ViewerWords.notPasted {
+      pane.hideRowTip()
+    }
   }
 
   // The middle showed that it scrolls, once ever: where it didn't slide, its tip says so, unless another tip shows,
@@ -591,6 +611,8 @@ final class StageController {
   // The visit pauses at once and is kept as left; its link closes within the time the system gives, or at once if
   // that time runs out first.
   private func pause() {
+    pane.input.leaves = true
+    defer { pane.input.leaves = false }
     guard let shown = visit.shown, let drained = visit.pause() else {
       return
     }
@@ -652,14 +674,19 @@ final class StageController {
       .post()
   }
 
-  // Whether the trackpad's lesson is still to be done, on a trackpad that takes fingers now.
+  // Whether the trackpad's lesson belongs on a trackpad that takes fingers now: one under way, or one still to be done.
+  // It is for fingers, so after a key or a click none begins until a finger uses the trackpad.
   private var lessonWanted: Bool {
-    pane.input.padIsLive && !preferences.trackpadLessonDone
+    let input = pane.input
+    return input.padIsLive && !preferences.trackpadLessonDone
+      && (input.lessonStep != nil || input.lastInput != .keyOrClick)
   }
 
-  // The trackpad's lesson begins, or goes on, where it is wanted, under the note that says it is only practice.
+  // The trackpad's lesson begins, or goes on, as it comes to be wanted, under the note that says it is only practice.
   private func startLesson() {
-    guard lessonWanted else {
+    let wanted = lessonWanted
+    defer { lessonWasWanted = wanted }
+    guard wanted, !lessonWasWanted else {
       return
     }
     pane.input.startLesson()

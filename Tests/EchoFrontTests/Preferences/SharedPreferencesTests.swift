@@ -15,7 +15,8 @@ struct SharedPreferencesTests {
     zoomsToType: true,
     controlShortcut: ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command]),
     systemKeeps: [KeyChord(keyCode: KeyCode.c, modifiers: [.control, .option])],
-    ownKeys: [MenuChord("d", [.control, .option])]
+    ownKeys: [MenuChord("d", [.control, .option])],
+    introductionSteps: IntroductionProgress.mac
   )
 
   @Test("each choice reads as the first values given until the person makes it, and reading writes nothing")
@@ -29,6 +30,21 @@ struct SharedPreferencesTests {
     #expect(preferences.lastOpened.isEmpty)
     #expect(preferences.sentFiles == .save)
     #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
+  }
+
+  @Test("where the person is in the introduction is kept as it changes, and a launch that can't know keeps the word")
+  func keptIntroduction() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    let first = SharedPreferences(store, defaults: Self.firsts)
+    #expect(first.introduction.standing == .reading)
+    first.introduction.resolve(paired: false)
+    first.introduction.next()
+    #expect(suite.defaults.string(forKey: "introduction") == "use")
+    let again = SharedPreferences(store, defaults: Self.firsts)
+    #expect(again.introduction.step == .use)
+    again.introduction.setAside()
+    #expect(suite.defaults.string(forKey: "introduction") == "use")
   }
 
   @Test("choices made are read back over the first values")

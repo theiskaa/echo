@@ -12,14 +12,29 @@ final class MainController {
   var session: MainSession {
     didSet { coverPicture() }
   }
+  /// Whether the window is key.
+  var isKey = false
+  /// Whether the introduction's last page started a look since it came, or since Echo came back in front.
+  var lookedHere = false
+  /// What the window's own code sheet keeps while it is up, and the time left to answer on it, as ``pairCode``, which
+  /// nothing can follow, last said.
+  var code: PairCodeSession?
+  var codeLeft = Duration.zero
 
   /// The app's state, which the window's own extensions read too.
   @ObservationIgnored let echo: EchoController
   @ObservationIgnored let preferences: Preferences
   @ObservationIgnored let permissions: PermissionWatch
+  @ObservationIgnored let configuration: Configuration
+  @ObservationIgnored let presence: Presence
+  @ObservationIgnored let clock: AppClock
   /// The picture a visit shows on the card, which the window's own changes reach directly.
   @ObservationIgnored let pane: PicturePane
   @ObservationIgnored private let router: PanelRouter
+  /// Does what a row of Settings does where the introduction shows it.
+  @ObservationIgnored let settings: (SettingsEvent) -> Void
+  /// Checks for a newer Echo, as the window opening does.
+  @ObservationIgnored let checkUpdates: () -> Void
   /// Enters or leaves full screen, which is the window's own.
   @ObservationIgnored let toggleFullScreen: () -> Void
   // The visit as last seen, as the sidebar and the control hint saw it, and the following that sees it change.
@@ -28,8 +43,16 @@ final class MainController {
   /// What macOS proposed for the screen's edges as the window went into full screen (``ScreenEdges``), kept out of
   /// the window's state, as nothing draws from it.
   @ObservationIgnored var proposedScreenOptions: NSApplication.PresentationOptions = []
+  /// The Mac a click chose in the sidebar over the card, by its row, until the next click (``clicked(count:)``).
+  @ObservationIgnored var clickedOverCard: String?
   @ObservationIgnored private var visitFollowing: Following?
   @ObservationIgnored private var destinationFollowing: Following?
+  /// The sheet that pairs an iPhone or iPad from the introduction, made with the window it shows over.
+  @ObservationIgnored var pairCode: PairCodeController?
+  /// What following the introduction keeps.
+  @ObservationIgnored var introduction = IntroductionWatch()
+  /// Whether the window is open, from its coming on screen until it closes.
+  @ObservationIgnored var isOpen = false
 
   /// Creates the controller, with the sidebar as the person last left it.
   ///
@@ -37,22 +60,38 @@ final class MainController {
   ///   - echo: The app's state.
   ///   - preferences: What the person chose.
   ///   - permissions: Whether each permission is on, watched while the window is open.
+  ///   - configuration: This copy of Echo and the Mac it runs on, whose macOS names the permissions, and which the
+  ///     introduction's words depend on.
+  ///   - presence: Whether the person is at this Mac.
+  ///   - clock: The clock the introduction's looks wait on.
   ///   - pane: The picture a visit shows on the card.
   ///   - router: What the panel's buttons do, in the sidebar under this Mac, and what opens Settings.
+  ///   - settings: Does what a row of Settings does where the introduction shows it, as Allow….
+  ///   - checkUpdates: Checks for a newer Echo as the introduction ends, as the window opening did not.
   ///   - toggleFullScreen: Enters or leaves full screen, which is the window's own.
   init(
     echo: EchoController,
     preferences: Preferences,
     permissions: PermissionWatch,
+    configuration: Configuration,
+    presence: Presence,
+    clock: AppClock,
     pane: PicturePane,
     router: PanelRouter,
+    settings: @escaping (SettingsEvent) -> Void,
+    checkUpdates: @escaping () -> Void,
     toggleFullScreen: @escaping () -> Void
   ) {
     self.echo = echo
     self.preferences = preferences
     self.permissions = permissions
+    self.configuration = configuration
+    self.presence = presence
+    self.clock = clock
     self.pane = pane
     self.router = router
+    self.settings = settings
+    self.checkUpdates = checkUpdates
     self.toggleFullScreen = toggleFullScreen
     session = MainSession(sidebar: SidebarFit(hidden: preferences.sidebarHidden))
     visitFollowing = follow { [echo] in
@@ -69,6 +108,10 @@ final class MainController {
         self?.session.switching = nil
       }
     }
+    pane.input.echoIsOver = { [weak self] in
+      self.map { $0.session.isOverPicture(onStage: $0.onStage) } ?? false
+    }
+    followIntroduction()
   }
 
   /// What the window draws.
@@ -78,7 +121,7 @@ final class MainController {
     // One listing for the whole draw: the panel's rows, the Macs and their pages all come from it.
     let listed = echo.directory.listed
     let facts = MainFacts(
-      panel: echo.panel(looks: looks, macs: listed),
+      panel: echo.panel(looks: looks, macs: listed, permissions: permissions.states, macOS: configuration.macOS),
       macs: listed,
       macsKnown: echo.macsKnown,
       pages: PageFacts(here: .mac, directory: echo.directory, listed: listed, lastOpened: preferences.lastOpened),
@@ -87,23 +130,26 @@ final class MainController {
       looks: looks,
       canLook: echo.canLook,
       looking: echo.isLooking,
+      localNetworkOff: echo.search.localNetworkOff,
       permissions: permissions.states,
       asked: preferences.asked,
       reopening: echo.isClosed,
       pictureBlocked: echo.host.pictureBlocked,
       opening: echo.viewer?.visit.connection.opening,
       visiting: echo.viewer?.visit.visiting,
-      visit: visit
+      visit: visit,
+      introduction: introductionFacts,
+      offersFinishing: preferences.shared.introduction.offersFinishing
     )
     return MainPresenter.state(facts, session: session)
   }
 
-  // Whether the Mac picked to switch to, if one is, is still listed.
+  // Whether a Mac picked to switch to, if one is, is still listed.
   private var destinationListed: Bool {
     session.switching.map { $0.destination(in: echo.directory.listed) != nil } ?? true
   }
 
-  /// Whether the window asks before leaving the Mac open for another.
+  /// Whether the window asks before leaving the Mac open for the row picked.
   var prompting: Bool {
     session.switching?.prompting(over: visit, in: echo.directory.listed) != nil
   }
@@ -116,6 +162,12 @@ final class MainController {
   /// Whether a visit's picture has the card.
   var onStage: Bool {
     visit?.onStage == true
+  }
+
+  /// Whether a Mac is being opened that hasn't let this one in, which Cancel in the header, and Esc, call off; not
+  /// while a page of the introduction shows, which has both, and says which presses count.
+  var connecting: Bool {
+    !preferences.isIntroducing && visit.map { !$0.letIn && !$0.ended } ?? false
   }
 
   /// Whether the sidebar shows over the card now, which Esc puts away.
@@ -160,6 +212,9 @@ final class MainController {
     }
     switch event {
     case .select(let item):
+      if overlayShown, case .mac(let row) = item {
+        clickedOverCard = row
+      }
       choose(item)
     case .toggleSidebar:
       toggleSidebar()
@@ -168,7 +223,7 @@ final class MainController {
     case .open(let id):
       open(id)
     case .lookAgain:
-      echo.lookForMacs()
+      echo.lookForMacs(asked: true)
     case .viewer(let event):
       handle(event, from: .window)
     case .toggleFullScreen:
@@ -183,6 +238,8 @@ final class MainController {
       changeLook(event)
     case .forget(.forgetOpened(let id)):
       forgetOpened(id)
+    case .introduction(let event):
+      introduce(event)
     case .forget:
       break
     }
@@ -210,15 +267,16 @@ final class MainController {
       return
     }
     var next = session
+    next.stepped = keepingSidebar
     if !keepingSidebar {
       next.sidebar = next.sidebar.dismissed()
     }
-    switch SwitchChoice.of(picked, isVisited: mac.map { visit?.visits($0) == true } ?? false, visit: visit) {
+    switch SwitchChoice.of(isVisited: mac.map { visit?.visits($0) == true } ?? false, visit: visit) {
     case .stay:
       break
     case .ask:
-      if case .mac(let id) = picked, let visit {
-        next.switching = SwitchAsk(choiceID: id, visit: visit.serial)
+      if let visit {
+        next.switching = SwitchAsk(picked: picked, visit: visit.serial)
       }
     case .leaveAndChoose:
       echo.viewer?.visit.disconnect()
@@ -262,13 +320,14 @@ final class MainController {
     }
   }
 
-  // Switch opens the Mac picked, while the question is still over the visit it was asked during.
+  // Switch opens the Mac picked, and Leave shows the pair page, while the question is still over the visit it was asked
+  // during.
   private func confirmSwitch() {
-    guard let mac = session.switching?.confirming(over: visit, in: echo.directory.listed) else {
-      session.switching = nil
-      return
+    switch session.switching?.confirming(over: visit, in: echo.directory.listed) {
+    case .mac(let mac): open(mac.id)
+    case .pair: leaveToPair()
+    case nil: session.switching = nil
     }
-    open(mac.id)
   }
 
   // A row's choice, kept by what stays the same wherever a look finds the Mac.

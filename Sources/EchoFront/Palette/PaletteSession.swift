@@ -19,7 +19,7 @@ package struct PaletteSession: Equatable {
   private var onScreen = 0
   /// What is typed in it.
   package private(set) var query = ""
-  /// The row selected with the arrows; nil for the first that runs.
+  /// The row selected with the arrows, or lit as it last drew (``drew(lit:)``); nil for the first that runs.
   package var chosen: PaletteAction?
   /// Whether its field has the keys.
   package private(set) var typing = false
@@ -56,6 +56,14 @@ package struct PaletteSession: Equatable {
   package mutating func type(_ query: String) {
     self.query = query
     chosen = nil
+  }
+
+  /// It drew with a row lit, which stays the one selected while it runs: a row before it that comes to run, as Look
+  /// Again does once a look ends, never takes Return from it.
+  ///
+  /// - Parameter lit: The row lit; nil for none.
+  package mutating func drew(lit: PaletteAction?) {
+    chosen = lit
   }
 
   /// Its field took the keys, or gave them up.

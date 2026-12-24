@@ -182,7 +182,7 @@ package enum ViewerWords {
 
   static func cantReachBody(_ name: String) -> String {
     String(
-      localized: "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac) on.",
+      localized: "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac.unbroken) on.",
       comment: "Viewer: under Can't reach"
     )
   }
@@ -356,7 +356,7 @@ package enum ViewerWords {
 
   static func forgetPath(_ thisMac: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisMac) › \(MacWords.dontLetOpen.unbroken)",
+      localized: "Echo Settings › Macs › \(thisMac.unbroken) › \(MacWords.dontLetOpen.unbroken)",
       comment: """
         Viewer: help line's path to remove this Mac's pairing on the other Mac; its last step is the item Don't Let \
         It Open This Mac
@@ -713,7 +713,7 @@ package enum ViewerWords {
 
   static func unlockPath(_ thisDevice: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisDevice) › Unlock",
+      localized: "Echo Settings › Macs › \(thisDevice.unbroken) › Unlock",
       comment: "Viewer: help line's path to the switch on the other Mac that lets this device unlock it"
     )
   }
@@ -788,7 +788,7 @@ package enum ViewerWords {
   }
 
   static func perSecond(_ count: Int) -> String {
-    String(localized: "\(count) fps", comment: "Stats: frames a second")
+    String(localized: "\(count) a second", comment: "Stats: frames each second, beside Frames")
   }
 
   static func size(_ width: UInt32, _ height: UInt32) -> String {

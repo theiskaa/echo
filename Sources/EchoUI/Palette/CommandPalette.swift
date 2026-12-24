@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// The command palette: one opaque panel hung near the room's top, on a phone just under the status bar. Its search
-/// field stands inside it, concentric and as tall as a row, its glyph in the rows' symbol column, and takes the keys
-/// the moment the palette opens, so the on-screen keyboard rises with it, and lets them go as it leaves; on a narrow
-/// room a round close button stands beside it. Under it the actions run lately, then Echo's actions in their sections,
-/// a section that can't run saying why once; while typing, one list, best first, the matched letters bold. The lit row
-/// stands on a tint and is kept in sight. A hardware keyboard gets its keys as caps at the foot, but for the
-/// accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the arrows, held ones
-/// moving on at the system's key repeat, Return, Esc and ⌘K, and with the list in front a letter starts the search.
+/// The command palette: one opaque panel hung near the room's top, on a phone just under the status bar, or on its side
+/// by the screen's edge. Its search field stands inside it, concentric and as tall as a row, its glyph in the rows'
+/// symbol column, and takes the keys the moment the palette opens, so the on-screen keyboard rises with it, and lets
+/// them go as it leaves; on a narrow room a round close button stands beside it. Under it, in the room it and the foot
+/// leave of the panel, the actions run lately, then Echo's actions in their sections, a section that can't run saying
+/// why once; while typing, one list, best first, the matched letters bold. The lit row stands on a tint and is kept in
+/// sight. A hardware keyboard gets its keys as caps at the foot, but for the accessibility text sizes, where the rows
+/// need the room. Every key works wherever the keys are: the arrows, held ones moving on at the system's key repeat,
+/// Return, Esc and ⌘K, and with the list in front a letter starts the search.
 struct CommandPalette: View {
   // Where the keys go in it.
   private enum Focus: Hashable {
@@ -27,9 +28,8 @@ struct CommandPalette: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @ScaledMetric(relativeTo: .body) private var wideWidth = PaletteLayout.width
   @ScaledMetric(relativeTo: .body) private var field = PaletteLayout.row
-  // How tall the rows stand together, and the panel but its rows, as they last laid out.
+  // How tall the rows stand together, as they last laid out.
   @State private var rowsHeight: CGFloat = .zero
-  @State private var chrome = PaletteLayout.row * 2
   // What the field shows, following what is typed both ways. The field is bound to it rather than to a binding made
   // afresh each time the window draws, which UIKit takes as new text, laying the field out again and restarting its
   // caret, so the caret never blinked while the window under the palette kept drawing.
@@ -55,16 +55,11 @@ struct CommandPalette: View {
       header
         .padding(PaletteLayout.inset)
       rows
-        .frame(height: min(max(rowsHeight, emptyHeight), place.rows))
+        .frame(minHeight: min(rowsWanted, PaletteLayout.least), maxHeight: min(rowsWanted, place.rows))
       if !state.hints.isEmpty, !typeSize.isAccessibilitySize {
         Divider()
         footer
       }
-    }
-    .onGeometryChange(for: CGFloat.self) { proxy in
-      proxy.size.height
-    } action: { height in
-      chrome = max(height - min(max(rowsHeight, emptyHeight), place.rows), .zero)
     }
     .frame(width: place.width)
     .background(Colors.paletteCard, in: shape)
@@ -76,6 +71,7 @@ struct CommandPalette: View {
     .accessibilityLabel(state.title)
     .accessibilityAddTraits(.isModal)
     .accessibilityAction(.escape) { send(.close) }
+    .frame(maxHeight: place.height, alignment: .top)
     .padding(.top, place.top)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background {
@@ -115,9 +111,9 @@ struct CommandPalette: View {
     }
   }
 
-  // Where the panel stands in the room, and how tall its rows may stand.
-  private var place: (top: CGFloat, width: CGFloat, rows: CGFloat) {
-    PaletteLayout.panel(room: room, keyboard: keyboard, width: wideWidth, chrome: chrome)
+  // Where the panel stands in the room, and how tall it and its rows may stand.
+  private var place: (top: CGFloat, width: CGFloat, height: CGFloat, rows: CGFloat) {
+    PaletteLayout.panel(room: room, keyboard: keyboard, width: wideWidth)
   }
 
   private var compact: Bool {
@@ -137,8 +133,9 @@ struct CommandPalette: View {
     radius - PaletteLayout.inset
   }
 
-  private var emptyHeight: CGFloat {
-    state.empty == nil ? .zero : PaletteLayout.noMatch
+  // How tall the rows stand with room for them all, or the line saying nothing matches.
+  private var rowsWanted: CGFloat {
+    max(rowsHeight, state.empty == nil ? .zero : PaletteLayout.noMatch)
   }
 
   private var header: some View {
@@ -234,6 +231,8 @@ struct CommandPalette: View {
     }
     .padding(.horizontal, PaletteLayout.inset)
     .padding(.bottom, PaletteLayout.inset)
+    // With no row in it too: it had no width then, and nor did the line over it that nothing matches.
+    .frame(maxWidth: .infinity)
   }
 
   // A section's title, at the names' edge, and under it why none of its rows can run, once.

@@ -7,10 +7,11 @@ extension SettingsPresenter {
   ///
   /// - Parameters:
   ///   - macs: The paired Macs.
+  ///   - openHere: The one open from here, by its row, if any.
   ///   - looks: The names and icons shown.
   /// - Returns: The page.
-  static func macsPage(macs: [PairedMac], looks: MacLooks) -> MacsPageState {
-    let cards = macs.map { card($0, looks: looks) }
+  static func macsPage(macs: [PairedMac], openHere: String?, looks: MacLooks) -> MacsPageState {
+    let cards = macs.map { card($0, isOpen: $0.rowID == openHere, looks: looks) }
     let hasSound = cards.contains { $0.sound != nil }
     let hasUnlock = cards.contains { $0.unlock != nil }
     return MacsPageState(
@@ -20,7 +21,7 @@ extension SettingsPresenter {
     )
   }
 
-  private static func card(_ mac: PairedMac, looks: MacLooks) -> MacCardState {
+  private static func card(_ mac: PairedMac, isOpen: Bool, looks: MacLooks) -> MacCardState {
     let look = looks.look(of: mac)
     let name = look.shownName(own: mac.name)
     let sound = MacCardState.Switch(
@@ -45,7 +46,7 @@ extension SettingsPresenter {
       detail: mayDo(mac),
       opened: opened(mac),
       menuLabel: SettingsWords.more(name),
-      forgets: forgets(mac, named: name),
+      forgets: forgets(mac, isOpen: isOpen, named: name),
       sound: mac.mayConnectHere ? sound : nil,
       unlock: mac.mayConnectHere && mac.mayControl ? unlock : nil
     )
@@ -66,7 +67,8 @@ extension SettingsPresenter {
     return MacIcon.macs.contains(.shown(mac.device, named: mac.name)) ? SettingsWords.notOpened : nil
   }
 
-  private static func forgets(_ mac: PairedMac, named name: String) -> [MacForgetState] {
+  // The ways its pairing ends, each asked first; the Mac open here is left first where it is no longer to be opened.
+  private static func forgets(_ mac: PairedMac, isOpen: Bool, named name: String) -> [MacForgetState] {
     let lettingIn = MacForgetState(
       title: SettingsWords.dontLetOpen,
       question: SettingsWords.dontLetOpenQuestion(name),
@@ -74,10 +76,11 @@ extension SettingsPresenter {
       confirm: SettingsWords.dontLetIt,
       event: .forget(mac.rowID)
     )
+    let stops = SettingsWords.stopOpeningDetail(name)
     let opening = MacForgetState(
       title: SettingsWords.stopOpening,
       question: SettingsWords.stopOpeningQuestion(name),
-      detail: SettingsWords.stopOpeningDetail(name),
+      detail: isOpen ? MainWords.leavesFirst(name, then: stops) : stops,
       confirm: SettingsWords.stopOpeningIt,
       event: .forgetOpened(mac.rowID)
     )

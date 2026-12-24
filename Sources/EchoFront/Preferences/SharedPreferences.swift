@@ -5,7 +5,8 @@ import Observation
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
 /// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, the zoom each Mac's displays were left
-/// at, and where files sent to a Mac go there. Each front end gives its own first values.
+/// at, where files sent to a Mac go there, and where the person is in the introduction. Each front end gives its own
+/// first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -18,6 +19,7 @@ package final class SharedPreferences {
     static let controlShortcut = "controlShortcut"
     static let zooms = "zooms"
     static let sentFiles = "sentFiles"
+    static let introduction = "introduction"
   }
 
   @ObservationIgnored private let store: PreferenceStore
@@ -70,6 +72,16 @@ package final class SharedPreferences {
     didSet { store.set(sentFiles.rawValue, forKey: Key.sentFiles) }
   }
 
+  /// Where the person is in the introduction. Its word is kept as it changes; while it has none, as before the paired
+  /// list is read or when a launch can't know, the word kept before stays.
+  package var introduction: IntroductionProgress {
+    didSet {
+      if let word = introduction.kept, word != oldValue.kept {
+        store.set(word, forKey: Key.introduction)
+      }
+    }
+  }
+
   /// Reads the choices, each as `defaults` says until the person makes it. Reading writes nothing.
   ///
   /// - Parameters:
@@ -101,6 +113,11 @@ package final class SharedPreferences {
         return refusal == nil ? shortcut : nil
       }
       ?? defaults.controlShortcut
+    introduction = IntroductionProgress(
+      kept: store.string(forKey: Key.introduction),
+      steps: defaults.introductionSteps,
+      used: defaults.usedBefore
+    )
   }
 
   /// A Mac was opened now: when, and that it speaks the version of the wire this build does, as it let this one in.

@@ -12,7 +12,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var settings: Later<SettingsController>?
   private var approval: ApprovalController?
   private var banner: BannerController?
-  private var setup: Later<SetupController>?
   private var note: GuardNoteController?
   private var posted: PostedInputGuard?
   private var handler: SettingsHandler?
@@ -20,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var mainController: MainController?
   private var main: MainWindow?
   private var palette: PaletteController?
+  private let undoneText = UndoneText()
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let container, !container.updates.handedOff else {
@@ -100,10 +100,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     } apply: { [weak self] mustShow in
       if mustShow { self?.presentMain() }
     }
-    let (handler, settings, setup) = makeSettings(container)
-    let controller = makeMain(container, handler: handler, settings: settings, setup: setup)
+    let (handler, settings) = makeSettings(container)
+    let controller = makeMain(container, handler: handler, settings: settings)
     guardInput(container, handler: handler)
-    open(container.preferences, atLogin: atLogin)
+    open(container, atLogin: atLogin)
     // Unstructured: first the menu bar item, once the window's first picture has gone to the screen: made before the
     // window, it held that back for 78 to 85 ms. A copy an update opened then says it is ready and takes over once the
     // copy before it has gone, or quits; tidying what earlier updates left then runs to its end on its own, off the
@@ -111,7 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     Task {
       menuBar = MenuBarController(
         echo: container.echo,
-        router: router(container, handler: handler, settings: settings, setup: setup) { controller.open($0) }
+        permissions: container.permissions,
+        macOS: configuration.macOS,
+        router: router(container, handler: handler, settings: settings) { controller.open($0) }
       ) { [note] in
         note?.show(at: $0)
       }
@@ -140,11 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     { [weak self] in self?.checkForUpdates() }
   }
 
-  // The permission guide, Settings and Setup, over what they share, each made the first time something needs it: made
-  // at every launch, Settings' window alone held the main thread for 155 ms.
-  private func makeSettings(
-    _ container: AppContainer
-  ) -> (SettingsHandler, Later<SettingsController>, Later<SetupController>) {
+  // The permission guide and Settings, over what they share, each made the first time something needs it: made at every
+  // launch, Settings' window alone held the main thread for 155 ms.
+  private func makeSettings(_ container: AppContainer) -> (SettingsHandler, Later<SettingsController>) {
     let guide = Later { [weak self] in
       GuideController(
         echo: container.echo,
@@ -170,43 +170,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() }
     )
     self.handler = handler
-    let settings = Later {
-      SettingsController(handler: handler, hidden: container.hidden, presence: container.presence)
+    let settings = Later { [weak self] in
+      let made = SettingsController(handler: handler, hidden: container.hidden, presence: container.presence)
+      self?.showOneCode(made.pairCode)
+      return made
     }
     self.settings = settings
-    let setup = Later { [weak self] in
-      SetupController(handler: handler) {
-        settings.now.showPairCode()
-      } finished: {
-        self?.presentMain()
-      }
-    }
-    self.setup = setup
-    return (handler, settings, setup)
+    return (handler, settings)
   }
 
   // The main window's controller and the main menu, which reads and drives it.
   private func makeMain(
     _ container: AppContainer,
     handler: SettingsHandler,
-    settings: Later<SettingsController>,
-    setup: Later<SetupController>
+    settings: Later<SettingsController>
   ) -> MainController {
     let echo = container.echo
     let controller = MainController(
       echo: echo,
       preferences: container.preferences,
       permissions: container.permissions,
+      configuration: container.configuration,
+      presence: container.presence,
+      clock: .live,
       pane: container.pane,
-      router: router(container, handler: handler, settings: settings, setup: setup) { echo.open($0) }
-    ) { [weak self] in
-      self?.main?.toggleFullScreen(nil)
-    }
+      router: router(container, handler: handler, settings: settings) { echo.open($0) },
+      settings: { handler.handle($0, from: .introduction) },
+      checkUpdates: { [updates = container.updates] in updates.checkWhenOpened() },
+      toggleFullScreen: { [weak self] in self?.main?.toggleFullScreen(nil) }
+    )
     mainController = controller
     var actions = MainMenuActions(
       main: controller,
       settings: settings,
       mainIsKey: { [weak self] in self?.main?.isKeyWindow == true },
+      sheetIsKey: { [weak self] in self?.main?.attachedSheet?.isKeyWindow == true },
       checkUpdates: checkUpdates,
       showWindow: { [weak self] in self?.presentMain() }
     )
@@ -215,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       preferences: container.preferences,
       actions: actions,
       showDisplay: { controller.send(.viewer(.showDisplay($0))) },
+      covered: { [pane = container.pane] in pane.input.echoIsOver() },
       host: { [weak self] in self?.main },
       holdInput: { [pane = container.pane] in pane.input.held = $0 }
     )
@@ -235,7 +234,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     _ container: AppContainer,
     handler: SettingsHandler,
     settings: Later<SettingsController>,
-    setup: Later<SetupController>,
     open: @escaping (String) -> Void
   ) -> PanelRouter {
     PanelRouter(
@@ -243,8 +241,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       checkUpdates: checkUpdates,
       open: open,
       openSettings: { settings.now.show(section: $0) },
-      openSetup: { setup.now.show() },
-      openEcho: { [weak self] in self?.openEcho() },
+      addMac: { [weak self] in
+        self?.presentMain()
+        self?.mainController?.addMac()
+      },
+      openEcho: { [weak self] in self?.presentMain() },
       openPairCode: { settings.now.showPairCode() },
       settings: { handler.handle($0, from: .main) }
     )
@@ -269,23 +270,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Opening Echo again while it runs, from Spotlight, Finder or the Dock, brings the main window forward, or Setup
-  // while it isn't done. Echo answers it itself: the panel put away is always on screen, unseen.
+  // Opening Echo again while it runs, from Spotlight, Finder or the Dock, brings the main window forward, as Open Echo
+  // in the panel does. Echo answers it itself: the panel put away is always on screen, unseen.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    openEcho()
+    presentMain()
     return false
-  }
-
-  // Open Echo in the panel does what opening Echo again does.
-  private func openEcho() {
-    guard let container else {
-      return
-    }
-    if container.preferences.setupDone {
-      presentMain()
-    } else {
-      setup?.now.show()
-    }
   }
 
   // Right-clicking the Dock icon while controlling gives control back from there.
@@ -312,38 +301,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     container.updates.check()
   }
 
-  // The main window is made the first time it is wanted, not at every launch.
-  private func presentMain() {
+  // The main window is made the first time it is wanted, not at every launch, and only the one a launch opens with has
+  // the splash.
+  private func presentMain(splash: Bool = false) {
     guard let mainController, let container else {
       return
     }
-    let window =
-      main
-      ?? MainWindow(
-        controller: mainController,
-        pane: container.pane,
-        updates: container.updates,
-        refreshes: .live,
-        reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-      )
+    let window = main ?? makeWindow(mainController, container, splash: splash)
     main = window
+    // ⌘N brings the window forward from the panel too, where no click closes it.
+    menuBar?.close()
     window.present()
-    // Not as a visit brings the window forward: a card nobody asked for would sit over the other Mac's picture.
-    if container.echo.viewer?.visit.visiting == nil {
+    // Not as a visit brings the window forward, when a card nobody asked for would sit over the other Mac's picture,
+    // nor over the introduction, as whose end the controller checks.
+    if container.echo.viewer?.visit.visiting == nil, container.preferences.shared.introduction.isOver {
       container.updates.checkWhenOpened()
     }
   }
 
+  // The main window, with its own sheet for a code, which never shows while Settings' does.
+  private func makeWindow(_ controller: MainController, _ container: AppContainer, splash: Bool) -> MainWindow {
+    let window = MainWindow(
+      controller: controller,
+      pane: container.pane,
+      updates: container.updates,
+      splash: splash,
+      refreshes: .live,
+      reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    )
+    controller.makePairCode(
+      on: .over(window),
+      sharing: .live(container.echo, presence: container.presence),
+      hidden: container.hidden
+    )
+    showOneCode(settings?.made?.pairCode)
+    return window
+  }
+
+  // Keeps the main window's sheet for a code and Settings' from being up at once: asked as each window is made, as
+  // either may be made first, and does nothing until both are.
+  private func showOneCode(_ settings: PairCodeController?) {
+    if let settings {
+      mainController?.pairCode?.takesTurns(with: settings)
+    }
+  }
+
   // What opens as Echo starts: a guide cut short by Quit & Reopen picks up where the person was, with the window it
-  // came from, an older mark being dropped; else Setup until it is done; else the main window, unless macOS opened
-  // Echo at login, when only the menu bar item shows.
-  private func open(_ preferences: Preferences, atLogin: Bool) {
+  // came from, an older mark being dropped; else the main window, unless macOS opened Echo at login, when only the menu
+  // bar item shows. macOS's Quit & Reopen says nothing of itself to the copy it opens, so the guide's mark tells the
+  // introduction it is back as Echo's own Reopen does.
+  private func open(_ container: AppContainer, atLogin: Bool) {
+    let preferences = container.preferences
     let mark = preferences.guideMark
     let resumes = mark?.resumes(now: .now) == true
     if mark != nil, !resumes {
       preferences.guideMark = nil
     }
-    let launch = Launch.opening(atLogin: atLogin, setupDone: preferences.setupDone, resumesGuide: resumes)
+    let launch = Launch.opening(
+      atLogin: atLogin,
+      resumesGuide: resumes,
+      reopened: container.configuration.isReopened
+    )
+    if resumes || container.configuration.isReopened {
+      mainController?.cameBack()
+    }
     switch launch {
     case .guide:
       if let mark {
@@ -355,22 +376,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
           guide?.now.resume(mark)
         }
       }
-    case .setup:
-      setup?.now.show()
-    case .window:
-      presentMain()
+    case .window(let splash):
+      presentMain(splash: splash)
     case .menuBarOnly:
       break
     }
   }
 
-  // Brings back the window the permission guide was opened from: Setup, even when finished, Settings on Sharing, or the
-  // main window.
+  // Brings back the window the permission guide was opened from: Settings on Sharing, or the main window, with the
+  // introduction's page if that shows.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
-    case .setup: setup?.now.show()
     case .settings: settings?.now.show(section: .sharing)
-    case .main: presentMain()
+    case .introduction, .main: presentMain()
     }
   }
 }

@@ -14,14 +14,16 @@ nonisolated struct MobileColumnsChoice: Equatable {
   /// The serial of the visit whose picture had the window when it was made; nil when none had it.
   var onStage: Int?
 
-  /// The serial of a visit while its picture has the window.
+  /// The serial of a visit while its picture has the window. Under a page of the introduction, which covers both the
+  /// list and the page, a visit has it before its picture comes, so no list slides off the picture as that page goes.
   ///
   /// - Parameters:
   ///   - visit: The visit as it shows, if one does.
   ///   - steppedAside: Whether the person stepped aside from it, so a page they chose has the window in its place.
+  ///   - introducing: Whether a page of the introduction is over the window.
   /// - Returns: Its serial while its picture has the window; nil otherwise.
-  static func onStage(_ visit: VisitShown?, steppedAside: Bool) -> Int? {
-    guard let visit, visit.onStage, !steppedAside else {
+  static func onStage(_ visit: VisitShown?, steppedAside: Bool, introducing: Bool) -> Int? {
+    guard let visit, visit.onStage || introducing, !steppedAside else {
       return nil
     }
     return visit.serial

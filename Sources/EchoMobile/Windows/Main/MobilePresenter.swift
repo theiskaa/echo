@@ -8,8 +8,9 @@ import Foundation
 /// it. This device renames and forgets a paired Mac from the foot of its page or from its row's menu, and its page says
 /// when it was last opened, its address and how fingers point on it; a Mac not paired has none of these. A paired Mac
 /// out of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from its
-/// network, over the button that adds it by its Tailscale name. A look that found Local Network off for Echo says so,
-/// with Open Settings; one that found no Mac on this network, or only Macs already paired, shows no section for them. A
+/// network, over the button that adds it by its Tailscale name, and first, while it is, that Local Network is off for
+/// Echo. The page for adding a Mac says so too then, with Open Settings, and so does the end of a visit to a Mac it
+/// hid. A look that found no Mac on this network, or only Macs already paired, shows no section for them. A
 /// visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows on the page for adding a
 /// Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says, holds that page's ways under the camera where the
 /// device can scan, or why Echo can't use the camera in its place, says over the camera how to scan or what was wrong
@@ -22,7 +23,9 @@ import Foundation
 /// first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the
 /// person last worked: to a finger they say to tap Control or Watch, with no key; and once ever, just after the note,
 /// the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only
-/// while the picture does, and the picture rises clear of a keyboard as the stage says.
+/// while the picture does, and the picture rises clear of a keyboard as the stage says. With no tunnel up a route kept
+/// leads nowhere, so the page of a Mac with one says that Local Network is off too. While the introduction shows
+/// (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs there.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -36,6 +39,7 @@ enum MobilePresenter {
   ///   - overlays: What stands over the window and the picture: Settings, Help, the saving card, the keys row, the
   ///     strip and the View menu's items.
   ///   - preferences: This device's name, the pad's corner, the keys row's cards and how fingers point on each Mac.
+  ///   - introduction: What the introduction's page goes by, while one shows; nil otherwise.
   /// - Returns: What the window draws.
   static func state(
     directory: DirectoryFacts,
@@ -43,8 +47,16 @@ enum MobilePresenter {
     visit: VisitShown?,
     picture: PictureFacts,
     overlays: OverlayFacts,
-    preferences: PreferenceFacts
+    preferences: PreferenceFacts,
+    introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
+    // A visit to a Mac that Local Network hid says so on the introduction's page as on the window's own.
+    let isHidden = visit.map(directory.localNetworkHid) ?? false
+    var introducing = introduction
+    if isHidden, let ending = visit?.chrome.message {
+      introducing?.visit?.chrome.message = blamingLocalNetwork(ending)
+    }
+    let introduction = introducing.flatMap(MobileIntroductionPresenter.state)
     let macs = directory.macs
     let paired = directory.paired
     let facts = directory.pages
@@ -86,32 +98,39 @@ enum MobilePresenter {
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows where it was asked
     // for, also once a look lists its Mac while it pairs, unless the person stepped aside from it to that page.
-    let asked = !steppedAside && (visit?.typed == true || visit?.scanned == true || unlisted)
-    if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visitPage {
+    let adds = visit?.typed == true || visit?.scanned == true
+    let asked = !steppedAside && (adds || unlisted)
+    let showsVisit = selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked)
+    if introduction == nil, showsVisit, let page = visitPage {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = picture.between
     }
+    if isHidden, case .message(let ending) = visitStage {
+      visitStage = .message(blamingLocalNetwork(ending))
+    }
     // The first moments of a first pairing, by a name typed or a code scanned, say nothing yet: the welcome stays.
     let firstBegins = !hasPaired && visit != nil && visitPage == nil
-    let unpaired = rows.filter { $0.mac.pairedKey == nil }
+    // One a visit found nobody at isn't on the introduction's page, nor in the sheet over it.
+    let unpaired = rows.filter { $0.mac.pairedKey == nil && (introduction == nil || $0.mac.sharing == true) }
       .map(\.row)
     let seenAs = naming.map { typed in
       let name = MacName.chosen(typed, own: ownName) ?? ownName
       return SeenAsState(title: MobileWords.ownName(facts.here), name: name)
     }
+    let localNetwork = localNetworkNote(directory)
     let adding = addPage(
       unpaired,
       routes: facts.routes,
       seenAs: seenAs,
       camera: selection.scan.camera,
-      localNetwork: directory.localNetworkOff ? MobileWords.localNetworkOff : nil,
+      localNetwork: localNetwork,
       typed: selection.typed,
       here: facts.here
     )
     let stage: MobileStageState
     if !hasKey {
       stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable(facts.here)))
-    } else if reading {
+    } else if reading || introduction != nil {
       stage = .ground
     } else if let visitStage {
       stage = visitStage
@@ -135,7 +154,10 @@ enum MobilePresenter {
         otherKey: mac.otherKey && visiting != mac.id ? otherKeyNote : nil,
         naming: field
       )
-      if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
+      if mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
+        shown.localNetwork = localNetwork
+      }
+      if mac.isOutOfReach, mac.pairedKey != nil, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
           title: MobileWords.awayFromHome,
           detail: MobileWords.needsTailscale,
@@ -179,22 +201,22 @@ enum MobilePresenter {
         macs: rows,
         visit: visit,
         visitRow: visitRow,
-        facts: facts,
-        hasPaired: hasPaired,
-        looking: directory.looking,
-        read: hasKey && directory.pairedRead,
+        directory: directory,
         menu: MacRowMenuState(rename: MobileWords.rename, details: HomeWords.details, forgets: forgets),
         editor: editor,
         camera: selection.scan.camera
       ),
-      selected: selected,
+      // A visit begun from a row since gone adds no Mac, so the list beside it stays whole.
+      selected: selected == .add && visitStage != nil && !adds ? nil : selected,
       stage: stage,
       bar: bar,
       picture: shownPicture,
       isOnStage: isOnStage,
       // With no key the home has nothing to list, so the page that says why is the one in front.
       front: hasKey ? selection.front : .page,
-      columns: selection.columns.columns(onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside)),
+      columns: selection.columns.columns(
+        onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside, introducing: introduction != nil)
+      ),
       settings: overlays.settings,
       keys: stage == .picture ? overlays.keys : nil,
       strip: stage == .picture ? overlays.strip : nil,
@@ -204,8 +226,20 @@ enum MobilePresenter {
       gestures: overlays.gestures,
       savingCard: savingCard,
       scan: selection.scan.isUp ? scanSheet(selection.scan, page: adding, visit: visit, here: facts.here) : nil,
-      palette: overlays.palette
+      palette: overlays.palette,
+      introduction: introduction
     )
+  }
+
+  /// That Local Network is off for Echo, with the way to turn it on.
+  ///
+  /// - Parameter directory: What is known of the Macs.
+  /// - Returns: The note; nil while it isn't off.
+  static func localNetworkNote(_ directory: DirectoryFacts) -> LocalNetworkNoteState? {
+    guard directory.localNetworkOff else {
+      return nil
+    }
+    return LocalNetworkNoteState(text: MobileWords.localNetworkOff, openSettings: MobileWords.openSettings)
   }
 
   /// What the scan sheet says of a read that wasn't a code to act on.
@@ -251,7 +285,6 @@ enum MobilePresenter {
       typeName: scan.keepsCamera ? MobileWords.typeName : nil,
       nameAsks: scan.nameAsks,
       page: page,
-      opensLarge: scan.opensLarge,
       wait: wait
     )
   }
@@ -381,16 +414,27 @@ enum MobilePresenter {
     }
   }
 
+  // How a visit to a Mac that Local Network hid ended: that it is off for Echo, in the place of what to check on the
+  // Mac, over Open Settings, and under it Try Again, or Close on the introduction's page, which has no bar for it.
+  private static func blamingLocalNetwork(_ ending: ViewerMessage) -> ViewerMessage {
+    var message = ending
+    message.body = MobileWords.localNetworkOff
+    message.secondary = ending.secondary ?? ending.action.map { ViewerAction(title: $0.title, event: $0.event) }
+    message.action = ViewerAction(title: MobileWords.openSettings, event: .openSystemSettings, isDefault: true)
+    return message
+  }
+
   // The page for adding a Mac: that Local Network is off for Echo, when a look found it so; the Macs found that this
   // device isn't paired with, under where they were found, a title only while one is; the field for a Mac's Tailscale
-  // name, with Pair once what is typed is a name or an address, and the way to scan where the device can; what Macs
-  // will see this device as, until it first pairs; and where to get Echo for the Mac.
+  // name, with Pair once what is typed is a name or an address, or what to type once it can't be one, and the way to
+  // scan where the device can; what Macs will see this device as, until it first pairs; and where to get Echo for the
+  // Mac.
   private static func addPage(
     _ found: [PanelMac],
     routes: [String: MacRoute],
     seenAs: SeenAsState?,
     camera: CameraAccess?,
-    localNetwork: String?,
+    localNetwork: LocalNetworkNoteState?,
     typed: String,
     here: Here
   ) -> AddMacPageState {
@@ -401,11 +445,12 @@ enum MobilePresenter {
       groups: foundGroups(found, routes: routes),
       pair: MobileWords.pair,
       localNetwork: localNetwork,
-      openSettings: MobileWords.openSettings,
       elsewhere: MobileWords.somewhereElse,
       tailscale: MobileWords.tailscaleName,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
+      typeHelp: MobileWords.typeHelp,
+      needsTypeHelp: !TypedAddress.isBegun(by: typed),
       before: MobileWords.beforeYouPair,
       getEcho: MobileWords.getEcho,
       site: download?.host() ?? "",

@@ -21,7 +21,7 @@ enum ScanLayout {
   static let dot: CGFloat = 5
   /// The camera in the sheet for adding a Mac.
   static let camera: CGFloat = 300
-  /// The widest how to scan spreads, so its two lines come out near even.
+  /// The widest how to scan spreads, so its lines come out near even.
   static let stepWidth: CGFloat = 290
   /// The largest text how to scan is drawn at.
   static let stepText = DynamicTypeSize.accessibility2
@@ -33,8 +33,10 @@ enum ScanLayout {
   static let frameLine: CGFloat = 3.5
   /// How small the camera shrinks to as it fades, giving way to the field for a Mac's name.
   static let cameraLeaves: CGFloat = 0.9
-  /// The sheet's height before what it shows has been measured.
+  /// The sheet's height before what it shows has been measured: with the camera, and with the field for a Mac's name
+  /// alone, over what to type on two lines.
   static let firstHeight: CGFloat = 480
+  static let firstNameHeight: CGFloat = 176
 
   /// The sheet's height where it fits what it shows, as on a phone: its bar, what stands under it, and a margin at its
   /// foot, of which the room the system keeps there, as over a phone's home indicator or a keyboard, is part. Sizes

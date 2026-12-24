@@ -50,6 +50,8 @@ struct MacPage: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.line)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.note)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.isDimmed)
+    // Another Mac's page is a new one, so a choice shows at once.
+    .id(page.choiceID)
   }
 
   private var name: some View {

@@ -10,18 +10,17 @@ import Testing
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
 extension OffersTests {
   // Presses the primary button and, unless `moving` is false, drags it a step, then waits for the last of them to be
-  // posted: counted by itself, as a drag carried out just before may still be on its way.
+  // posted: told by the time it bears, as a drag carried out just before may still be on its way.
   static func press(_ viewer: Link, hands: FakeHands, moving: Bool = true) async throws {
-    let down = InputMessage.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1)))
-    let move = InputMessage.pointer(try #require(Pointer(x: 2, y: 2, buttons: [.left])))
-    let last = moving ? move : down
-    let posted = { hands.posted.withLock { $0.count { $0 == last } } }
-    let before = posted()
-    try await viewer.input.send(down)
+    let click = try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))
+    var last = SessionFixture.fresh(.click(click))
+    try await viewer.input.send(last)
     if moving {
-      try await viewer.input.send(move)
+      let move = try #require(Pointer(x: 2, y: 2, buttons: [.left]))
+      last = SessionFixture.fresh(.pointer(move))
+      try await viewer.input.send(last)
     }
-    await eventually { posted() > before }
+    await eventually { hands.posted.withLock { $0.contains(last) } }
   }
 
   // Whether the shared Mac offered no drag before the next one, of `next`, which it offers: exits are taken in turn,

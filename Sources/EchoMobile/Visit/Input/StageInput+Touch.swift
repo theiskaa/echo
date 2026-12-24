@@ -40,9 +40,9 @@ extension StageInput {
     } else if first {
       braked = false
     }
-    // Over a paused picture the trackpad takes no finger, so whether it would have clicked isn't known.
-    if roomIsTrackpad, !controlling {
-      hold.aheadMoves()
+    // Over a paused picture no finger clicks or scrolls, so what it would have done isn't known.
+    if !controlling {
+      hold.acts(at: elapsed())
     }
     measure { $0.landed(stroke, at: time) }
     touch.landed(at: time)
@@ -151,8 +151,7 @@ extension StageInput {
   func holdMoved(to point: CGPoint, as finger: FingerMove, in picture: CGSize) -> TouchInput.Place {
     switch touch.place(point, in: picture) {
     case .finger(let point):
-      note(.touch)
-      move(to: point, in: picture)
+      move(to: point, in: picture, by: .touch)
       return .finger(point)
     case .pointer:
       return .pointer(pointerMoved(finger, in: picture))
@@ -342,11 +341,13 @@ extension StageInput {
   }
 
   /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once, felt as it goes; while
-  /// the trackpad's lesson is practised it is practice, and none goes.
+  /// the trackpad's lesson is practised one on the glass is practice, and none goes.
   ///
-  /// - Parameter travel: Their middle's travel since they landed, in the window's points.
-  func swipeMoved(by travel: CGPoint) {
-    if let action = touch.swipe.moved(by: travel), !practising {
+  /// - Parameters:
+  ///   - travel: Their middle's travel since they landed, in the window's points.
+  ///   - input: What they swipe on: the glass unless said, or a trackpad.
+  func swipeMoved(by travel: CGPoint, of input: LastInput = .touch) {
+    if let action = touch.swipe.moved(by: travel), !practises(input) {
       systemAction(action)
       haptics.feel(.systemSwipe)
     }

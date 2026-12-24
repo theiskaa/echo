@@ -4,8 +4,6 @@ import SwiftUI
 /// line starts under the names, one line, and the step that fixes it.
 struct WarningRow: View {
   let row: WarningRowState
-  /// Whether the rows beside it lead with devices' tiles, so its line starts under their names.
-  var underDevices = false
   let send: (SettingsEvent) -> Void
   @Environment(\.formLook) private var look
 
@@ -13,8 +11,8 @@ struct WarningRow: View {
     HStack(spacing: look.tileGap) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: ControlLayout.warningSymbol))
-        .symbolRenderingMode(.multicolor)
-        .frame(width: underDevices ? look.deviceTile : look.tile)
+        .foregroundStyle(Colors.waiting)
+        .frame(width: look.tile)
         .accessibilityHidden(true)
       Text(row.text)
         .font(Typography.small)
@@ -32,19 +30,12 @@ struct WarningRow: View {
 }
 
 #if DEBUG
-  #Preview("Under the share switch, in the Mac's Settings and in Setup") {
-    let problem = PreviewStates.cantListen
-    VStack(spacing: Spacing.l) {
-      FormGroup(look: .card) {
-        SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
-        WarningRow(row: problem) { _ in }
-      }
-      FormGroup(look: .card, rowsLead: .device) {
-        SwitchRow(row: PreviewStates.setupCantListen.share, isDevice: true) { _ in }
-        WarningRow(row: problem, underDevices: true) { _ in }
-      }
+  #Preview("Under the share switch") {
+    FormGroup(look: .card) {
+      SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
+      WarningRow(row: PreviewStates.cantListen) { _ in }
     }
     .padding()
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 #endif

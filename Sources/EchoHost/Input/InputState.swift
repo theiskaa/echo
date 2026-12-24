@@ -34,6 +34,13 @@ struct InputState: Equatable {
     }
   }
 
+  /// Notes modifiers held with none of their keys pressed here, so letting go releases nothing for them.
+  ///
+  /// - Parameter modifiers: The modifiers.
+  mutating func hold(_ modifiers: Modifiers) {
+    self.modifiers = modifiers
+  }
+
   /// What of `buttons` a pointer move carries: only those whose press was posted here.
   ///
   /// - Parameter buttons: The buttons the viewer says it holds.

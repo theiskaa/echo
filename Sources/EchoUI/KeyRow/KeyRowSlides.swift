@@ -7,20 +7,23 @@ struct KeyRowSlides: ViewModifier {
   let feed: KeyRowSlideFeed?
   /// Where the key's changes go, their points in the row's room.
   let tell: (KeyRowSlideChange) -> Void
+  @Environment(\.keysHome) private var home
+  @State private var id = UUID()
+
   func body(content: Content) -> some View {
     if let feed {
       content
         .onGeometryChange(for: KeyRowKeyPlace.self, of: KeyRowKeyPlace.init) { place in
           show(place, on: feed)
         }
-        .onDisappear { feed.hide() }
+        .onDisappear { feed.hide(id) }
     } else {
       content
     }
   }
 
   private func show(_ place: KeyRowKeyPlace, on feed: KeyRowSlideFeed) {
-    feed.show(at: place.inWindow) { change in
+    feed.show(id, in: home, at: place.inWindow) { change in
       switch change {
       case .held(let landing, let now): tell(.held(landing: place.row(landing), now: place.row(now)))
       case .moved(let point): tell(.moved(place.row(point)))

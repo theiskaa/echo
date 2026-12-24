@@ -16,6 +16,9 @@ struct Posting: Sendable {
   /// how many times it had locked, as posting knew them as the message was queued: a lock or an unlock right after it
   /// never shows as the one it was posted under.
   let post: @Sendable (InputMessage) -> (locked: Bool, locks: Int)
+  /// Holds modifiers from now on, in turn with ``post``, with none of their keys pressed, so a click, a scroll or text
+  /// posted after goes with them; nothing unless said.
+  var hold: @Sendable (Modifiers) -> Void = { _ in }
   /// The picture now shows this display, which positions are fractions of, at this place: input aimed at another
   /// place lands nowhere.
   let show: @Sendable (_ display: UInt32, _ place: UInt32) -> Void

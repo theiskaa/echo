@@ -192,9 +192,26 @@ struct MainMenuTests {
       item.keyEquivalent.first.map { MenuChord($0, Modifiers(item.keyEquivalentModifierMask)) }
     }
     #expect(chords.count == keyed.count)
-    let own = MenuKeys.chords.union(MenuKeys.settingsChords)
-    #expect(Set(chords) == own.union([PaletteShortcut.menu, PaletteShortcut.menuControlling]))
-    #expect(MenuKeys.macChords.isSuperset(of: chords))
+    // ⇧⌘= is Zoom In by its key, which the item answers by its character.
+    #expect(Set(chords) == MenuKeys.macChords.subtracting([MenuKeys.zoomInTyped]))
+  }
+
+  @Test("Undo and Redo in Edit take back what was typed in the window's text, and bring it back")
+  func undoesTyping() throws {
+    let menu = MainMenu.make(actions())
+    let edit = try #require(menu.items.first { $0.title == MainMenuWords.edit }?.submenu)
+    let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let text = NSTextView()
+    text.allowsUndo = true
+    window.contentView = text
+    window.makeFirstResponder(text)
+    text.insertText("Desk", replacementRange: text.selectedRange())
+    for (title, left) in [(MainMenuWords.undo, ""), (MainMenuWords.redo, "Desk")] {
+      let action = try #require(edit.items.first { $0.title == title }?.action)
+      #expect(text.tryToPerform(action, with: nil))
+      #expect(text.string == left)
+    }
   }
 
   @Test("while Settings is key, View shows its sections with ⌘1 to ⌘N, previous and next, not a visit's items")
@@ -351,7 +368,7 @@ struct MainMenuTests {
   }
 
   // Whether an item applies, as its target says when the menu opens.
-  private func applies(_ item: NSMenuItem) -> Bool {
+  func applies(_ item: NSMenuItem) -> Bool {
     guard let validation = item.target as? NSMenuItemValidation else {
       return false
     }

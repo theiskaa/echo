@@ -67,6 +67,105 @@ struct MacDirectoryTests {
     #expect(elsewhere.key(at: "studio.local") == Self.other)
   }
 
+  @Test("a Mac a visit found nobody at is heard again only once one answers there, with its key or with another")
+  func heardAgain() {
+    var directory = Self.directory(paired: [Self.opened("Studio", at: "studio.local")])
+    #expect(!directory.isHeard(at: "studio.local"))
+    directory.answered("studio.local", with: Self.key)
+    #expect(directory.isHeard(at: "studio.local"))
+    directory.fellSilent("studio.local")
+    #expect(!directory.isHeard(at: "studio.local"))
+    directory.answered("studio.local", with: nil)
+    #expect(!directory.isHeard(at: "studio.local"))
+    directory.answered("studio.local", with: Self.key)
+    #expect(directory.isHeard(at: "studio.local"))
+    directory.fellSilent("studio.local")
+    directory.answeredWithOtherKey("studio.local")
+    #expect(directory.isHeard(at: "studio.local"))
+  }
+
+  @Test("a visit nobody answered leaves its Mac out of reach, not at an old answer from anywhere its dial tried")
+  func silentEverywhere() throws {
+    let route = "100.101.102.103"
+    var directory = Self.directory(
+      paired: [try Self.routed("Studio", at: "studio")],
+      network: [FoundMac(name: "Studio", address: "Studio.local", online: true)],
+      answers: ["Studio.local": Self.key, "studio": Self.key, route: Self.key]
+    )
+    #expect(directory.listed.first?.address == "Studio.local")
+    directory.fellSilent("Studio.local")
+    #expect(directory.listed.map(\.address) == ["studio"])
+    #expect(directory.listed.first?.sharing == false)
+    #expect(directory.listed.first?.online == nil)
+    #expect(!directory.isHeard(at: "studio"))
+    directory.answered(route, with: Self.key)
+    #expect(directory.listed.first?.address == route)
+    #expect(directory.isHeard(at: route))
+  }
+
+  @Test("a paired Mac nobody answered at keeps its one row, though a tailnet's list has it at an address too")
+  func silentOnce() throws {
+    let route = "100.101.102.103"
+    var directory = Self.directory(
+      paired: [try Self.routed("Studio", at: "studio.local")],
+      tailnet: [FoundMac(name: "studio", address: route, online: nil)],
+      answers: ["studio.local": Self.key, route: Self.key]
+    )
+    directory.fellSilent("studio.local")
+    #expect(directory.listed.map(\.id) == ["studio.local"])
+  }
+
+  @Test(
+    "a Mac kept with its name's capitals is out of reach after such a visit too, whichever way a look heard it",
+    arguments: ["Studio.local", "studio.local"]
+  )
+  func silentHoweverWritten(heard: String) {
+    var directory = Self.directory(
+      paired: [Self.opened("Studio", at: "Studio.local")],
+      network: [FoundMac(name: "studio", address: "studio.local", online: true)],
+      answers: [heard: Self.key]
+    )
+    directory.fellSilent(heard)
+    #expect(directory.listed.map(\.sharing) == [false])
+    #expect(directory.listed.map(\.online) == [nil])
+  }
+
+  @Test("a Mac a tailnet's list shows online isn't known to be once a visit finds nobody there")
+  func silentOnTailnet() {
+    var directory = Self.directory(
+      paired: [Self.opened("Studio", at: "studio.ts.net")],
+      tailnet: [FoundMac(name: "studio", address: "studio.ts.net", online: true)],
+      answers: ["studio.ts.net": Self.key]
+    )
+    directory.fellSilent("studio.ts.net")
+    #expect(directory.listed.map(\.sharing) == [false])
+    #expect(directory.listed.map(\.online) == [nil])
+  }
+
+  @Test("a Mac never paired isn't listed as sharing or online once a visit finds nobody there, its advert heard or not")
+  func silentUnpaired() {
+    let advert = FoundMac(name: "Office", address: "office.local", online: true)
+    var directory = Self.directory(network: [advert], answers: ["office.local": Self.key])
+    #expect(directory.listed.map(\.sharing) == [true])
+    directory.fellSilent("office.local")
+    directory.onNetwork = [advert]
+    #expect(directory.listed.map(\.sharing) == [false])
+    #expect(directory.listed.map(\.online) == [nil])
+  }
+
+  @Test("a Mac found and never paired keeps its row as a visit finds nobody there, until a look hears nothing either")
+  func silentNearby() {
+    var directory = Self.directory(
+      network: [FoundMac(name: "Office", address: "office.local", online: true)],
+      answers: ["office.local": Self.key]
+    )
+    directory.fellSilent("office.local")
+    #expect(directory.listed.map(\.id) == ["office.local"])
+    #expect(!directory.isHeard(at: "office.local"))
+    directory.answered("office.local", with: nil)
+    #expect(directory.listed.isEmpty)
+  }
+
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
   func pairedFirst() {
     let found = [
@@ -203,6 +302,21 @@ struct MacDirectoryTests {
     #expect(listed.map(\.name) == ["air", "studio", "mini"])
     #expect(listed.map(\.online) == [false, true, true])
     #expect(listed.map(\.sharing) == [nil, false, true])
+  }
+
+  @Test("a paired Mac only an advert speaks for isn't known to be online once it gives no answer; one on a tailnet is")
+  func advertAlone() {
+    let paired = [Self.opened("Studio", at: "studio.local")]
+    let advert = FoundMac(name: "Studio", address: "studio.local", online: true)
+    let advertised = Self.directory(paired: paired, network: [advert], answers: ["studio.local": nil])
+    #expect(advertised.listed.map(\.online) == [nil])
+    let onTailnet = Self.directory(
+      paired: paired,
+      tailnet: [FoundMac(name: "studio", address: "studio.tail1234.ts.net", online: true)],
+      network: [advert],
+      answers: ["studio.local": nil, "studio.tail1234.ts.net": nil]
+    )
+    #expect(onTailnet.listed.map(\.online) == [true])
   }
 
   @Test("another Mac with a paired Mac's name, which answered with its own key, is listed as itself")

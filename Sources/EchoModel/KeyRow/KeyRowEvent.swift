@@ -10,10 +10,12 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
   /// there goes down at once if another input comes, as a hold.
   case landed(KeyRowKey)
+  /// A finger landed on the row while its keys are dimmed, and pressed none of them.
+  case touchedDimmed
   /// The finger lifted: the key comes up, and a modifier's tap moves its latch on.
   case lift(KeyRowKey)
-  /// The touch on a key ended with no lift, as when the system took it or the key went away: the key comes up, and a
-  /// modifier's touch counts as no tap.
+  /// The touch on a key ended with no lift, as when the finger slid off it, the system took it or the key went away:
+  /// the key comes up, and a modifier's touch counts as no tap.
   case cancel(KeyRowKey)
   /// The finger on the arrows' joystick is this far from where it landed.
   case slide(CGSize)

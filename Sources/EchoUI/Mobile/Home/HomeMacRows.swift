@@ -14,11 +14,12 @@ struct HomeMacRows<Menu: View>: View {
   let send: (MobileEvent) -> Void
   /// A Mac's menu, by its row's identity; empty for a Mac that has none.
   @ViewBuilder let menu: (String) -> Menu
+  @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
     VStack(spacing: oneCard ? 0 : MainLayout.rowGap) {
-      ForEach(macs) { mac in
+      ForEach(macs, id: \.choiceID) { mac in
         HomeMacRow(
           mac: mac,
           isChosen: chosen == .mac(mac.id),
@@ -29,16 +30,21 @@ struct HomeMacRows<Menu: View>: View {
         } info: {
           send(.main(.select(.mac(mac.id))))
         }
+        // The card's ground again under the row, which lifts without the card.
+        .background(oneCard ? Colors.listCard : .clear)
         .menuLift(corner: HomeLayout.pressCorner(oneColumn: oneCard))
         .contextMenu { menu(mac.id) }
         .accessibilityActions { menu(mac.id) }
-        .macEditor(editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
+        .macEditor(editor, for: .mac(mac.id), at: .onRow, arrowEdge: .leading, oneColumn: oneCard) {
           send(.settings(.editor($0)))
         }
         .overlay(alignment: .top) {
           if oneCard, mac.id != macs.first?.id {
             Divider()
-              .padding(.leading, HomeLayout.lineInset(tileScale: tileScale))
+              .padding(
+                .leading,
+                HomeLayout.lineInset(tileScale: tileScale, wordsUnder: textSize.isAccessibilitySize)
+              )
           }
         }
         .transition(.opacity)

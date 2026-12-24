@@ -60,8 +60,11 @@ enum HomeWords {
     localized: "Tailscale is on, here too, if you're away",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it and here"
   )
+  // Whole on one line: at the end of a step it would leave "Mac." alone on the next.
+  private static let shareThisMac = SettingLabelWords.shareThisMac.inSentence
+
   static let turnOnSharing = AttributedString(
-    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(SettingLabelWords.shareThisMac)**.",
+    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(shareThisMac)**.",
     comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
   )
 
@@ -77,7 +80,7 @@ enum HomeWords {
       )
       .naming(name.inSentence),
       AttributedString(
-        localized: "Turn on **\(SettingLabelWords.shareThisMac)**.",
+        localized: "Turn on **\(shareThisMac)**.",
         comment: "The page of a Mac that isn't sharing: the second step there; the words in ** are bold"
       ),
     ]

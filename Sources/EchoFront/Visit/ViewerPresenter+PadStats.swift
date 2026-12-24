@@ -48,7 +48,7 @@ extension ViewerPresenter {
   private static func pictureLines(_ watching: Watching) -> [StatsLine] {
     let summary = watching.stats
     return [
-      StatsLine(label: ViewerWords.slowest, value: spaced(summary?.glassSlowest)),
+      StatsLine(label: ViewerWords.slowest, value: milliseconds(summary?.glassSlowest)),
       StatsLine(label: ViewerWords.late, value: summary.map { ViewerWords.lateFrames($0.late) } ?? ViewerWords.none),
       StatsLine(
         label: ViewerWords.picture,
@@ -61,11 +61,11 @@ extension ViewerPresenter {
   private static func timeLines(_ watching: Watching) -> [StatsLine] {
     let summary = watching.stats
     return [
-      StatsLine(label: ViewerWords.roundTrip, value: spaced(watching.roundTrip)),
-      StatsLine(label: ViewerWords.encode, value: spaced(summary?.encode)),
-      StatsLine(label: ViewerWords.network, value: spaced(summary?.network)),
-      StatsLine(label: ViewerWords.decode, value: spaced(summary?.decode)),
-      StatsLine(label: ViewerWords.draw, value: spaced(summary?.present)),
+      StatsLine(label: ViewerWords.roundTrip, value: milliseconds(watching.roundTrip)),
+      StatsLine(label: ViewerWords.encode, value: milliseconds(summary?.encode)),
+      StatsLine(label: ViewerWords.network, value: milliseconds(summary?.network)),
+      StatsLine(label: ViewerWords.decode, value: milliseconds(summary?.decode)),
+      StatsLine(label: ViewerWords.draw, value: milliseconds(summary?.present)),
     ]
   }
 
@@ -73,11 +73,5 @@ extension ViewerPresenter {
     let milliseconds = duration / .milliseconds(1)
     return Int(milliseconds.rounded())
       .formatted()
-  }
-
-  // Milliseconds with their unit after a space, as the numbers over them stand: "31 ms".
-  private static func spaced(_ duration: Duration?) -> String {
-    duration?.formatted(.units(allowed: [.milliseconds], width: .abbreviated, fractionalPart: .hide))
-      ?? ViewerWords.none
   }
 }

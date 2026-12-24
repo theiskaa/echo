@@ -33,12 +33,15 @@ struct CapsuleButtonStyle: ButtonStyle {
     case large
     /// A page's one main action, such as opening the Mac it shows, always in its own weight.
     case page
+    /// The main button at the foot of an introduction page.
+    case introduction
 
     var height: CGFloat {
       switch self {
       case .small: ControlLayout.smallButton
       case .large: ControlLayout.largeButton
       case .page: ControlLayout.pageButton
+      case .introduction: ControlLayout.introductionButton
       }
     }
 
@@ -46,7 +49,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       switch self {
       case .small: ControlLayout.smallButtonPadding
       case .large: ControlLayout.largeButtonPadding
-      case .page: ControlLayout.pageButtonPadding
+      case .page, .introduction: ControlLayout.pageButtonPadding
       }
     }
 
@@ -54,7 +57,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       switch self {
       case .small: nil
       case .large: ControlLayout.largeButtonMinWidth
-      case .page: ControlLayout.pageButtonMinWidth
+      case .page, .introduction: ControlLayout.pageButtonMinWidth
       }
     }
 
@@ -68,6 +71,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       case .small: strong ? Typography.calloutTitle : Typography.callout
       case .large: strong ? Typography.headline : Typography.name
       case .page: Typography.pageButton
+      case .introduction: Typography.introductionMain
       }
     }
   }
@@ -94,6 +98,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .font(size.font(strong: kind == .quietDefault))
       // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
       .lineLimit(ControlLayout.growsWithText ? nil : 1)
+      .multilineTextAlignment(.center)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
       .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: size.height, maxHeight: maxHeight)
@@ -121,6 +126,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .opacity(isEnabled || drawn == .off ? 1 : ControlLayout.disabled)
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
+      .modifier(HeldScale(isHeld: configuration.isPressed))
       .contentShape(touchShape)
       // The keyboard's focus ring follows the capsule, not the frame around it.
       #if os(macOS)

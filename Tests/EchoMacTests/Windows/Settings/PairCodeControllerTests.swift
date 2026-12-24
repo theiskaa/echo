@@ -339,6 +339,22 @@ struct PairCodeControllerTests {
     #expect(bench.hidden.numbers.isEmpty)
   }
 
+  @Test("of two windows' sheets only one is up: each closes the other as it comes up")
+  func takesTurns() async throws {
+    let settings = try PairCodeBench()
+    let introduction = try PairCodeBench()
+    introduction.controller.takesTurns(with: settings.controller)
+    await settings.show()
+    await settings.code()
+    introduction.controller.ask()
+    #expect(settings.controller.session?.isShown == false)
+    #expect(introduction.controller.session?.isShown == true)
+    settings.sheetEnded()
+    settings.controller.ask()
+    #expect(introduction.controller.session?.isShown != true)
+    #expect(settings.controller.session?.isShown == true)
+  }
+
   @Test("closed while it looks for the sheet's window, the sheet stops looking, and nothing is left out or drawn")
   func closedWhileLooking() async throws {
     let bench = try PairCodeBench()

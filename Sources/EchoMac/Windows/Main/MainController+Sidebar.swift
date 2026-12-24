@@ -16,4 +16,18 @@ extension MainController {
     }
     session.sidebar = fit
   }
+
+  /// Hears a click before the window's content does. A double-click on a Mac in the sidebar over the card finds its row
+  /// gone at the second click, as the first chose the Mac and put the sidebar away: it is pressed from here.
+  ///
+  /// - Parameter count: Which click in a row it is.
+  /// - Returns: Whether it was that second click, which what the sidebar uncovered never gets.
+  func clicked(count: Int) -> Bool {
+    defer { clickedOverCard = nil }
+    guard count == 2, let row = clickedOverCard else {
+      return false
+    }
+    send(.press(row: row))
+    return true
+  }
 }

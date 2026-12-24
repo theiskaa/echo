@@ -21,6 +21,8 @@ struct PanelFacts {
   var problem: Problem?
   /// Whether a look is under way, so an empty list says so rather than that nothing was found.
   var looking = false
+  /// Whether Local Network is off for Echo, as a look last found it, which an empty list then says.
+  var localNetworkOff = false
   /// The address of the Mac open here, until its visit ends.
   var visiting: String?
   /// The visit as it shows, which finds its Mac's row wherever a look lists it now.
@@ -31,4 +33,12 @@ struct PanelFacts {
   var now: Date
   /// Whether an install holds the sharing switch as it hands sharing over.
   var handingOver = false
+  /// Whether each permission is on.
+  var permissions: [Permission: Bool] = [:]
+  /// The permissions the person was asked for.
+  var asked: Set<Permission> = []
+  /// Whether Echo is about to open again: reopening, or closed for an update.
+  var reopening = false
+  /// This Mac's macOS, which names the permissions; as before macOS 27 unless given.
+  var macOS = OperatingSystemVersion()
 }

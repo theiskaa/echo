@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Rows on a rounded group with thin lines between them, as in Setup and Settings, drawn in its look (``FormLook``).
+/// Rows on a rounded group with thin lines between them, as in Settings, drawn in its look (``FormLook``).
 /// Its title can end in words that do something for the whole group, such as looking again. It reads from its leading
 /// edge wherever it stands, also on a page that centres its lines. Its rows are cut to its corners, so one lit as it is
 /// pressed follows them.
@@ -129,7 +129,7 @@ struct FormGroup<Content: View>: View {
       }
     }
     .padding()
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
     .background(Colors.card)
   }
 
@@ -164,8 +164,8 @@ struct FormGroup<Content: View>: View {
             .buttonStyle(.capsule(.primary, .small))
             .disabled(typed.isEmpty)
         }
-        if let sentence = add.localNetwork {
-          NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
+        if let note = add.localNetwork {
+          NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
         }
         LookingRow(title: PreviewStates.panelLooking.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
           .frame(maxWidth: .infinity, alignment: .leading)

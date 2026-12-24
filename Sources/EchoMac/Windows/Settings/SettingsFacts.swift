@@ -11,6 +11,8 @@ struct SettingsFacts {
   var name: String
   /// The paired Macs.
   var macs: [PairedMac]
+  /// The paired Mac open from here, by its row; nil while none is.
+  var openHere: String?
   /// The names and icons shown, with this Mac's as the editor shows them while it is open.
   var looks = MacLooks()
   /// The person's choices.
@@ -21,6 +23,8 @@ struct SettingsFacts {
   var typed: ShortcutTyped?
   /// Whether each permission is on.
   var permissions: [Permission: Bool]
+  /// Whether macOS refuses the Mac connected this Mac's picture.
+  var pictureBlocked = false
   /// Whether Echo opens at login.
   var openAtLogin: Bool
   /// Whether the last change to it didn't take.

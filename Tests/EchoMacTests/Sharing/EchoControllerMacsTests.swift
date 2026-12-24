@@ -5,6 +5,7 @@ import EchoTestSupport
 import Foundation
 import Testing
 
+@testable import EchoFront
 @testable import EchoMac
 
 /// What a read of the paired list and a Forget change in the names and icons the person chose, on a Mac.
@@ -61,6 +62,18 @@ struct EchoControllerMacsTests {
     #expect(preferences.looks == MacLooks())
   }
 
+  @Test("a name still being typed as its Mac is forgotten isn't kept for it, and one for a Mac only found nearby is")
+  func keepsNoneForgotten() async throws {
+    let preferences = Preferences(choices)
+    let echo = try await keyed([], preferences)
+    await echo.refreshMacs()
+    for id in [work.choiceID, "den.local"] {
+      echo.send(.keepLook(MacLook(name: "Desk"), id: id))
+    }
+    #expect(preferences.looks.look(of: work) == MacLook())
+    #expect(preferences.looks.look("den.local") == MacLook(name: "Desk"))
+  }
+
   @Test("a Mac forgotten every way takes the zooms kept for its displays with it, and its address's, and no other's")
   func forgetZooms() async throws {
     let preferences = Preferences(choices)
@@ -73,6 +86,18 @@ struct EchoControllerMacsTests {
     #expect(preferences.zooms == ["studio.local": ["1": kept]])
   }
 
+  @Test("no longer opening a Mac ends the visit to it while that is under way, not one that ended nor another Mac's")
+  func leaves() async throws {
+    let studio = PairedMac(name: "studio", address: "studio.local", key: .sample("studio"), mayConnectHere: false)
+    let echo = try await keyed([work, studio], Preferences(choices))
+    #expect(!echo.leaves(row: work.rowID))
+    echo.viewer?.visit.shown = .office(address: "work.local", choiceID: work.choiceID)
+    #expect(echo.leaves(row: work.rowID))
+    #expect(!echo.leaves(row: studio.rowID))
+    echo.viewer?.visit.shown = .office(ended: true, address: "work.local", choiceID: work.choiceID)
+    #expect(!echo.leaves(row: work.rowID))
+  }
+
   @Test("the menu bar panel lists five Macs at most and counts the rest, and the main window lists them all")
   func panelMost() async throws {
     let numbers = 1...7
@@ -80,9 +105,10 @@ struct EchoControllerMacsTests {
       PairedMac(name: "Mac \($0)", address: "mac\($0).local", key: .sample("Mac \($0)"), mayConnectHere: false)
     }
     let echo = try await keyed(paired, Preferences(choices))
-    #expect(echo.panel.macs.count == 5)
-    #expect(echo.panel.more == MenuWords.more(2))
-    let window = echo.panel(looks: echo.looks, macs: echo.directory.listed)
+    let panel = echo.panel(permissions: [:], macOS: .tahoe)
+    #expect(panel.macs.count == 5)
+    #expect(panel.more == MenuWords.more(2))
+    let window = echo.panel(looks: echo.looks, macs: echo.directory.listed, permissions: [:], macOS: .tahoe)
     #expect(window.macs.count == 7)
     #expect(window.more == nil)
   }

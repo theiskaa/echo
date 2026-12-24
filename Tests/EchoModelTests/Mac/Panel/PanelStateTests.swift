@@ -7,7 +7,7 @@ struct PanelStateTests {
   private func panel(pairs: Bool) -> PanelState {
     PanelState(
       shareTitle: "Share this Mac",
-      shareDetail: "On. Macs you approved can open it.",
+      shareDetail: "On. Approved devices can open it.",
       isSharing: true,
       callout: nil,
       problemLine: nil,
@@ -18,7 +18,7 @@ struct PanelStateTests {
       lookingTitle: "Looking for your Macs…",
       emptyTitle: "No other Macs yet",
       emptyDetail: "",
-      openSetup: "Open Setup",
+      addMac: "Pair…",
       openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",

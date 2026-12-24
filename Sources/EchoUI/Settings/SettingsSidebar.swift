@@ -72,14 +72,15 @@ struct SettingsSidebar: View {
   private func found(_ name: String, in section: SettingsSection) -> some View {
     SidebarRow(
       isSelected: false,
-      height: SettingsLayout.foundRow
+      height: SettingsLayout.foundRow,
+      grows: true
     ) {
       send(.choose(section))
     } content: {
       Text(name)
         .font(Typography.sidebarFound)
         .foregroundStyle(.secondary)
-        .lineLimit(1)
+        .padding(.vertical, SettingsLayout.foundInset)
         .padding(.leading, SettingsLayout.foundIndent)
     }
   }

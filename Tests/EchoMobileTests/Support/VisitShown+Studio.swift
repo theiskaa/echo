@@ -40,7 +40,7 @@ extension VisitShown {
       chrome: chrome,
       letIn: letIn,
       ended: ended,
-      unanswered: phase == .ended(.cantReach(afterDrop: false)),
+      unanswered: phase.isUnanswered,
       pairing: phase.isPairing,
       onStage: chrome.hasPicture,
       pulse: 0,

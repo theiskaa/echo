@@ -155,6 +155,34 @@ struct PaletteSessionTests {
     #expect(session.dismissed() == Self.ran(.fit))
   }
 
+  @Test("the row lit stays lit as one before it comes to run, as Look Again once a look ends, until more is typed")
+  func litStays() {
+    var session = PaletteSession()
+    session.toggle(heard: 0)
+    // The first row lit as it draws on a Mac: Look Again, greyed while a look runs, comes before Pair… for this letter.
+    func draw(looking: Bool) -> PaletteAction? {
+      let facts = PaletteFacts(
+        here: .mac,
+        visit: nil,
+        items: nil,
+        looking: looking,
+        shortcut: ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command),
+        showsKeys: true,
+        query: session.query,
+        chosen: session.chosen
+      )
+      let chosen = PalettePresenter.state(facts).chosen
+      session.drew(lit: chosen)
+      return chosen
+    }
+    session.type("a")
+    #expect(draw(looking: true) == .addMac)
+    #expect(draw(looking: false) == .addMac)
+    session.escape()
+    session.type("a")
+    #expect(draw(looking: false) == .lookAgain)
+  }
+
   // The run of a row with `action`.
   private static func ran(_ action: PaletteAction) -> PaletteRun {
     PaletteRun(PaletteRow(action: action, title: "", symbol: ""))

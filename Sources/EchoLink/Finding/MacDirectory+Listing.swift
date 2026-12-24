@@ -1,8 +1,9 @@
 extension MacDirectory {
   /// The list of Macs: the paired Macs this one opens, always, then any other Mac found once it answers as sharing,
-  /// so a tailnet's phones, servers and other devices never crowd it. A Mac only remembered as one that opens this one
-  /// has no row of its own, so it is listed as found. A paired Mac answering at its own address with another key keeps
-  /// its row and says so: opening it then explains, where a "Not sharing" would be a dead end.
+  /// so a tailnet's phones, servers and other devices never crowd it. One that a visit then found nobody at keeps its
+  /// row, where the visit says so, until a look asks it again. A Mac only remembered as one that opens this one has no
+  /// row of its own, so it is listed as found. A paired Mac answering at its own address with another key keeps its
+  /// row and says so: opening it then explains, where a "Not sharing" would be a dead end.
   public var listed: [ListedMac] {
     var hosts: [String: String] = [:]
     let found = found(hosts: &hosts)
@@ -10,8 +11,8 @@ extension MacDirectory {
     return opened + others(besides: opened, in: found)
   }
 
-  /// The Macs found and sharing that are neither opened as paired nor allowed to open this one. Every Mac here answered
-  /// as sharing, so its key says whether it is allowed.
+  /// The Macs found that are neither opened as paired nor allowed to open this one, as the key each answered with says;
+  /// one a visit found nobody at has none to say it, so it counts as not paired.
   ///
   /// - Parameter listed: The Macs this directory lists (``listed``), as the draw already read them, so they are listed
   ///   once.
@@ -51,6 +52,9 @@ extension MacDirectory {
         let near = verified ?? (seen?.online == true ? seen?.address : nil) ?? address
         let shown = reached(mac, near: near)
         let answered = key(at: shown)
+        // An advert can outlast its Mac, asleep or gone: once nobody answers, it says no more that the Mac is there.
+        let isAdvertAlone = isSharing(shown) == false && onNetwork.contains { $0.address == seen?.address }
+        let saidOnline = isAdvertAlone ? nil : seen?.online
         let elsewhere = answered.map { $0 != mac.key && pairedKeys.contains($0) } ?? false
         guard !elsewhere, listed.insert(shown).inserted else {
           let away = "away " + mac.key.bytes.base64EncodedString()
@@ -70,7 +74,7 @@ extension MacDirectory {
           name: mac.name,
           address: shown,
           // The address shown answering with its key is online, whatever a list of the same name says.
-          online: answered == mac.key ? true : seen?.online ?? nil,
+          online: answered == mac.key ? true : saidOnline,
           sharing: isSharing(shown),
           otherKey: answered.map { $0 != mac.key } ?? answeredWithOtherKey(at: shown),
           pairedKey: mac.key,
@@ -92,9 +96,11 @@ extension MacDirectory {
   private func others(besides opened: [ListedMac], in found: [FoundMac]) -> [ListedMac] {
     let listed = Set(opened.map(\.id))
     let pinned = paired.filter { $0.address != nil }
-    // Sharing first: a Mac that shares has told its key, which alone says whether it is paired: no address is parsed.
+    // Heard first: a Mac that shares has told its key, which alone says whether it is paired, so an address is parsed
+    // only for one a visit found nobody at.
     return found.filter { mac in
-      !listed.contains(mac.address) && isSharing(mac.address) == true && !pinned.contains { same($0, mac) }
+      let heard = isSharing(mac.address) == true || silent.contains(mac.address)
+      return heard && !listed.contains(mac.address) && !pinned.contains { same($0, mac) }
     }
     .map { mac in
       // A device remembered here by the key it answered with keeps the kind it said it is, though it isn't opened.
@@ -104,8 +110,9 @@ extension MacDirectory {
         id: mac.address,
         name: mac.name,
         address: mac.address,
-        online: mac.online,
-        sharing: true,
+        // A look can hear the advert again before it asks the Mac a visit found nobody at.
+        online: silent.contains(mac.address) ? nil : mac.online,
+        sharing: isSharing(mac.address),
         otherKey: false,
         device: remembered?.device
       )

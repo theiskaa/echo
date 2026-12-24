@@ -38,7 +38,12 @@ struct KeyTilesLayout: Layout {
     let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
     let origins = Self.places(isEmpty: isEmpty(subviews), own: own)
       .compactMap { $0.map { Self.origin(of: $0, in: width) } }
-    let last = (x: origins.map(\.x).max(), y: origins.map(\.y).max())
+    let last = (
+      x: origins.map(\.x)
+        .max(),
+      y: origins.map(\.y)
+        .max()
+    )
     return CGSize(
       width: width ?? last.x.map { $0 + KeyRowLayout.editorTile } ?? .zero,
       height: last.y.map { $0 + KeyRowLayout.editorTile } ?? .zero

@@ -38,6 +38,20 @@ nonisolated enum KeyRowPresenter {
     return KeyRowTip(note, action: .pasteMacCopy)
   }
 
+  /// The tip when the row's Paste sent nothing, as what was typed just before it may not have reached the Mac.
+  ///
+  /// - Parameter mac: The Mac's name.
+  /// - Returns: The tip.
+  static func pasteAfterKeptTip(mac: String) -> KeyRowTip {
+    KeyRowTip(
+      NoteCardState(
+        title: ViewerWords.notPasted,
+        words: KeyRowWords.pasteAfterKept(mac),
+        close: KeyRowWords.closeTip
+      )
+    )
+  }
+
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(NoteCardState(words: KeyRowWords.scrollTip), isAdvice: true)
 
@@ -58,10 +72,12 @@ nonisolated enum KeyRowPresenter {
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
   /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
-  /// reach, apart, to edit again or discard, as does what was typed over a paused picture, to discard. Its two circles
+  /// reach, apart, to edit again or discard, as do text typed in Live that can't go as it is, with what to remove, and
+  /// what was typed over a paused picture, to discard. Its two circles
   /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
-  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed.
+  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed, but
+  /// for one a pause cut short, which the note says to type again.
   /// Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is written; a line
   /// written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no
   /// field, and the row shows only for what waits.
@@ -84,7 +100,7 @@ nonisolated enum KeyRowPresenter {
       return TypingStripState(
         waiting: "",
         composing: "",
-        note: KeyRowWords.typedHidden(mac),
+        note: typed.passwordCut ? KeyRowWords.passwordCut(mac) : KeyRowWords.typedHidden(mac),
         send: send,
         sendAndReturn: sendAndReturn,
         canSend: false,
@@ -124,37 +140,79 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
-  // The lines kept apart: the sends that may not have reached the Mac, then those that wait their turn, what each part
-  // is said once over it, the one that comes back next first.
+  // The lines kept apart: the sends that may not have reached the Mac, then the text that can't go as it is, then those
+  // that wait their turn, the one that comes back next first, with what they are said once over each part.
   private static func kept(_ attempts: [HeldText.Attempt], mac: String) -> [TypingStripAttempt] {
-    [false, true].flatMap { waits in
-      let kept = attempts.indices.filter { attempts[$0].waits == waits }
-      let part = waits ? kept.reversed() : kept
-      let heading = waits ? KeyRowWords.comesBackNext : KeyRowWords.mayNotHaveReached(mac)
-      return part.map { index in
-        TypingStripAttempt(
-          id: index,
-          text: shown(attempts[index].text),
-          heading: index == part.first ? heading : nil,
-          returned: attempts[index].returned ? KeyRowWords.returnAskedFor : nil
-        )
+    var above: String?
+    return HeldText.Attempt.Reason.allCases
+      .flatMap { reason in
+        let part = attempts.indices.filter { attempts[$0].reason == reason }
+        return reason == .waits ? part.reversed() : part
       }
+      .map { index in
+        let heading = heading(attempts[index], mac: mac)
+        defer {
+          above = heading
+        }
+        return line(attempts[index], id: index, heading: heading == above ? nil : heading)
+      }
+  }
+
+  // What a line kept apart is.
+  private static func heading(_ attempt: HeldText.Attempt, mac: String) -> String? {
+    switch attempt.reason {
+    case .uncertain: KeyRowWords.mayNotHaveReached(mac)
+    case .refused:
+      TextSending.problem(attempt.text)
+        .map(KeyRowWords.draftProblem)
+    case .waits: KeyRowWords.comesBackNext
     }
   }
 
   // What was typed over a picture paused for long, said to be unsent; nil for nothing.
-  private static func ahead(_ text: String) -> TypingStripAttempt? {
-    text.isEmpty ? nil : TypingStripAttempt(id: .zero, text: shown(text), heading: KeyRowWords.notSentYet)
+  private static func ahead(_ ahead: HeldText.Attempt?) -> TypingStripAttempt? {
+    ahead.map { line($0, id: .zero, heading: KeyRowWords.notSentYet) }
   }
 
-  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.
+  // A line above the row, what may be a password in it as dots, and keys alone as their signs.
+  private static func line(_ attempt: HeldText.Attempt, id: Int, heading: String?) -> TypingStripAttempt {
+    let text = shown(attempt.shown)
+    let signs = String(text.map { $0.isWhitespace ? "␣" : $0 })
+    let names = signs.compactMap { keys[$0] }
+    return TypingStripAttempt(
+      id: id,
+      text: attempt.isKeys ? signs : text,
+      heading: heading,
+      returned: attempt.returned ? KeyRowWords.returnAskedFor : nil,
+      hidden: hidden(attempt),
+      keys: attempt.isKeys ? names.joined(separator: ", ") : nil
+    )
+  }
+
+  // What VoiceOver reads for each key's sign.
+  private static let keys: [Character: String] = [
+    "↵": KeyRowKeyWords.returnKey, "⇥": KeyRowKeyWords.tab, "␣": KeyRowKeyWords.space, "⌫": KeyRowKeyWords.delete,
+  ]
+
+  // What VoiceOver reads for a line with dots: what shows before them, and why the rest doesn't; nil for one with none.
+  private static func hidden(_ attempt: HeldText.Attempt) -> String? {
+    guard attempt.hides else {
+      return nil
+    }
+    let same = zip(attempt.text, attempt.shown)
+      .prefix { $0 == $1 }
+    let before = shown(String(same.map(\.0)))
+    return before.isEmpty ? KeyRowWords.mayBePassword : KeyRowWords.restMayBePassword(after: before)
+  }
+
+  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥, Deletes as ⌫.
   private static func shown(_ waiting: String) -> String {
     String(
       waiting.map { character -> Character in
         switch CommittedText.key(character) {
         case KeyCode.returnKey: "↵"
         case KeyCode.tab: "⇥"
-        default: character
+        default: character == TypedAhead.deletes ? "⌫" : character
         }
       }
     )

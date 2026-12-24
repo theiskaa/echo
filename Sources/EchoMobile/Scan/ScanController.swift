@@ -6,10 +6,10 @@ import Observation
 import SwiftUI
 
 /// The sheet for adding a Mac and its camera: whether Echo may use the camera, asked the first time the sheet goes up
-/// and read again as the scene becomes active; whether the sheet is up and its camera runs, only as ``ScanSheetRule``
-/// says; what the camera reads, as ``ScanRule`` says, a read that isn't a code to act on said over the camera; and the
-/// Mac just scanned, which the sheet waits on. A code that is taken is felt and said, then handed to the window
-/// (``accepted``), which opens its Mac. Nothing of a code is logged.
+/// to scan and read again as the scene becomes active; whether the sheet is up and its camera runs, only as
+/// ``ScanSheetRule`` says; what the camera reads, as ``ScanRule`` says, a read that isn't a code to act on said over
+/// the camera; and the Mac just scanned, which the sheet waits on. A code that is taken is felt and said, then handed
+/// to the window (``accepted``), which opens its Mac. Nothing of a code is logged.
 @Observable
 final class ScanController {
   // Whether the sheet is up and its camera runs.
@@ -20,8 +20,6 @@ final class ScanController {
   private var refused: ScanRead?
   // What the Mac just scanned is called, which the sheet says while it waits on it.
   private var scanned: String?
-  // Whether the sheet opened at its full height, the other ways in sight.
-  private var opensLarge = false
   // How many times the person chose, in the sheet up now, to type a Mac's name rather than scan.
   private var nameAsks = 0
   @ObservationIgnored private let camera: ScanCamera
@@ -67,7 +65,6 @@ final class ScanController {
       camera: cameraAccess,
       isUp: sheet.isUp,
       showsCamera: sheet.showsCamera,
-      opensLarge: opensLarge,
       nameAsks: nameAsks,
       refused: refused,
       waitsFor: sheet.waits ? scanned : nil
@@ -112,15 +109,18 @@ final class ScanController {
     }
   }
 
+  /// The sheet goes up without the camera, for the other ways to add a Mac: the person asked for one of them, so they
+  /// aren't asked for the camera.
+  func openOtherWays() {
+    nameAsks = 0
+    askingCamera?.cancel()
+    sheet.openOtherWays()
+  }
+
   /// The sheet goes up: the person is asked for the camera the first time, and the sheet scans if the scanner can
   /// start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and still can't
   /// scan. A device with no camera has the sheet without one at once.
-  ///
-  /// - Parameter large: Whether it opens at its full height, the other ways in sight; nil keeps how it opened.
-  func open(large: Bool? = nil) {
-    if let large {
-      opensLarge = large
-    }
+  func open() {
     nameAsks = 0
     askingCamera?.cancel()
     guard cameraAccess != nil else {
@@ -150,7 +150,6 @@ final class ScanController {
     noting.stop()
     refused = nil
     scanned = nil
-    opensLarge = false
     nameAsks = 0
     sheet.close()
   }
@@ -161,11 +160,13 @@ final class ScanController {
     sheet.camera(false)
   }
 
-  /// The person chose to type a Mac's name rather than scan, which counts only while the sheet is up.
+  /// The person chose to type a Mac's name: rather than scan, in the sheet, or on the page of a Mac out of reach, for
+  /// which the sheet goes up with the field for it alone.
   func typeName() {
-    if sheet.isUp {
-      nameAsks += 1
+    if !sheet.isUp {
+      openOtherWays()
     }
+    nameAsks += 1
   }
 
   /// The camera read a code while it ran: one read as the sheet is down, the scene isn't active or the person chose to

@@ -40,6 +40,27 @@ extension KeyRowFit {
     return min(key(scaled), room / CGFloat(max(lines, 1)))
   }
 
+  /// How far over its rail's foot the tools' card stands, so the two cards end on one line and their lines are level
+  /// across the picture: what the keys' card leaves of its rail under it. Where the tools' own rail has no room for
+  /// them so high, they stand level with the lines the keys would have further down it. None where the keys share their
+  /// room or scroll in it, as their card ends at the foot itself then. The card's lines hold the longer of its two
+  /// pages, so More's swap moves nothing of the tools, nor does a finger on a key or the arrows.
+  ///
+  /// - Parameters:
+  ///   - height: The keys' rail's room for its card.
+  ///   - scaled: A key's height, as scaled.
+  ///   - lines: How many lines the keys' card has.
+  ///   - spare: What the tools' card leaves of its own rail's room, the most it rises.
+  /// - Returns: The distance.
+  static func toolsRise(height: CGFloat, key scaled: CGFloat, lines: Int, spare: CGFloat) -> CGFloat {
+    let key = key(scaled)
+    guard rail(height: height, key: scaled, lines: lines) == RailLines(line: key) else {
+      return .zero
+    }
+    let under = max(height - KeyRowLayout.padding * 2 - key * CGFloat(lines), .zero)
+    return min(under > spare ? under.truncatingRemainder(dividingBy: key) : under, max(spare, .zero))
+  }
+
   /// The round highlight under a key's face across, in a line `line` tall, which the rail's lines can be, shorter than
   /// a key: a key's own where it still stands in the line, so the key's word has the room it has in the row, else
   /// the line's.

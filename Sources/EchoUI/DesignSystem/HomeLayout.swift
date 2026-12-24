@@ -9,9 +9,8 @@ enum HomeLayout {
   static let sectionGap = Spacing.xl
   /// Between a section's heading and what stands under it.
   static let headingGap = Spacing.s
-  /// How far a heading and the hint stand in from their section's sides.
-  static let headingInset = Spacing.l
-  /// From the open card's and a row's sides to what they hold.
+  /// From the open card's and a row's sides to what they hold, and from a section's sides to its heading, so the
+  /// headings, the tiles under them and Echo's mark over them start on one edge.
   static let cardInset = Spacing.m
   /// Above and below what the open card holds.
   static let cardRise: CGFloat = 10
@@ -19,6 +18,9 @@ enum HomeLayout {
   static let gap = Spacing.m
   /// The least a row takes down.
   static let row: CGFloat = 68
+  /// How far a touch may move on a row and still tap it: past the 10 points from which iOS scrolls, so a scroll takes
+  /// its touch first, and past what a finger wanders in a tap.
+  static let tapReach: CGFloat = 24
   /// A row's tile, its corner and its symbol.
   static let tile: CGFloat = 44
   static let tileCorner: CGFloat = 12
@@ -263,12 +265,15 @@ enum HomeLayout {
     return min(trailing, max(inset, room.width - side - inset))
   }
 
-  /// Where the line between two rows that share a card starts: past the tile, under the words.
+  /// Where the line between two rows that share a card starts: under the words, past the tile, or at the tile's own
+  /// side where the words stand under it.
   ///
-  /// - Parameter tileScale: How much the tile has grown with text.
+  /// - Parameters:
+  ///   - tileScale: How much the tile has grown with text.
+  ///   - wordsUnder: Whether the words stand under the tile, as where text is at an accessibility size.
   /// - Returns: The line's inset from the card's leading side.
-  static func lineInset(tileScale: CGFloat) -> CGFloat {
-    cardInset + tile * tileScale + gap
+  static func lineInset(tileScale: CGFloat, wordsUnder: Bool) -> CGFloat {
+    wordsUnder ? cardInset : cardInset + tile * tileScale + gap
   }
 
   /// The corner a Mac's row lights in as a finger presses it and lifts in as the finger holds it into its menu: one

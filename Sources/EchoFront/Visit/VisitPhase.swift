@@ -22,4 +22,19 @@ package enum VisitPhase: Equatable {
     }
     return true
   }
+
+  /// Whether the visit ended with nobody there: nothing ever answered, or nothing did in all the tries after its link
+  /// dropped; also with Tailscale off here, as only a Mac on this network could have answered.
+  package var foundNobody: Bool {
+    switch self {
+    case .ended(.cantReach), .ended(.tailscaleOff): true
+    default: false
+    }
+  }
+
+  /// Whether the visit ended with nobody answering as it was opened, or opened again after it ended; never one whose
+  /// link dropped, which is tried again for a while first.
+  package var isUnanswered: Bool {
+    foundNobody && self != .ended(.cantReach(afterDrop: true))
+  }
 }

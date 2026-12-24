@@ -3,11 +3,11 @@ import EchoLink
 import EchoUI
 
 /// Where the window on iOS stands: the row the person chose and which of the list of Macs and the page is in front, as
-/// the preferences keep them; what shows of the two side by side; the visit they stepped aside from to another page;
-/// and where leaving the visit under way lands. Each step is one thing the person did or that happened to the visit. It
-/// is given what it needs of the visit as it shows and of the Macs listed, and one that may take the visit's picture
-/// out of the window says what becomes of its sound. ``MobileController`` takes the steps, keeps the choice, and opens,
-/// mutes and leaves the visits. Pure.
+/// the preferences keep them; whether the window is one column wide, and what shows of the two side by side where it
+/// isn't; the visit they stepped aside from to another page; and where leaving the visit under way lands. Each step is
+/// one thing the person did or that happened to the visit. It is given what it needs of the visit as it shows and of
+/// the Macs listed, and one that may take the visit's picture out of the window says what becomes of its sound.
+/// ``MobileController`` takes the steps, keeps the choice, and opens, mutes and leaves the visits. Pure.
 nonisolated struct MobileNavigation: Equatable, Sendable {
   /// What becomes of the visit's sound.
   enum Sound: Equatable {
@@ -19,6 +19,8 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
 
   /// The person's choice: the row, and which is in front while the window is one column wide.
   private(set) var choice: MobileChoice
+  /// Whether the window is one column wide, as the view last said.
+  private(set) var oneColumn = true
   /// What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
   /// the window has room for both.
   private(set) var columns = MobileColumnsChoice()
@@ -30,8 +32,8 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   private var visited: String?
   // Which was in front as the visit was opened, where leaving it lands until its Mac lets this device in.
   private var began = MobileFront.list
-  // Whether the visit's Mac has let this device in since it was opened.
-  private var letIn = false
+  /// Whether the visit's Mac has let this device in since it was opened, also once that visit was left.
+  private(set) var letIn = false
 
   /// Creates it as the window opens, before any visit.
   ///
@@ -40,24 +42,35 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     self.choice = choice
   }
 
+  /// Whether the page shows: in front, or beside the list in a window with room for both.
+  var showsPage: Bool {
+    choice.front == .page || !oneColumn
+  }
+
   /// A Mac was chosen in the list: the visit to it shows again with the list put away, or its page shows, taking the
   /// window from a visit to another Mac, which goes on behind it until that page's Open lets it go. Only a visit whose
   /// Mac has a row to come back by steps aside so, as one shown where it was asked for has no other place. A sheet, or
   /// the list beside the picture, covers a visit for a moment only, and mutes nothing.
   ///
   /// - Parameters:
-  ///   - mac: The Mac; nil for one the list no longer holds, which leaves nothing chosen.
+  ///   - mac: The Mac.
   ///   - visit: The visit as it shows, if one does.
   ///   - macs: The Macs listed.
+  ///   - introducing: Whether a page of the introduction is over the window.
   /// - Returns: What becomes of the visit's sound.
-  mutating func select(_ mac: ListedMac?, over visit: VisitShown?, in macs: [ListedMac]) -> Sound {
-    choice = MobileChoice(chosen: mac.map { .mac(choiceID: $0.choiceID) }, front: .page)
+  mutating func select(
+    _ mac: ListedMac,
+    over visit: VisitShown?,
+    in macs: [ListedMac],
+    introducing: Bool
+  ) -> Sound {
+    choice = MobileChoice(chosen: .mac(choiceID: mac.choiceID), front: .page)
     aside = nil
     guard let visit, !visit.ended else {
       return .unchanged
     }
-    if visit.choiceID == mac?.choiceID {
-      keep(.page, onStage: MobileColumnsChoice.onStage(visit, steppedAside: false))
+    if visit.choiceID == mac.choiceID {
+      keep(.page, onStage: MobileColumnsChoice.onStage(visit, steppedAside: false, introducing: introducing))
       return .unchanged
     }
     guard visit.listed(in: macs) != nil else {
@@ -73,13 +86,14 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   /// - Parameters:
   ///   - visit: The visit as it shows, if one does; one that ended isn't shown again.
   ///   - macs: The Macs listed.
-  mutating func showVisit(_ visit: VisitShown?, in macs: [ListedMac]) {
+  ///   - introducing: Whether a page of the introduction is over the window.
+  mutating func showVisit(_ visit: VisitShown?, in macs: [ListedMac], introducing: Bool) {
     guard let visit, !visit.ended else {
       return
     }
     choice = MobileChoice(chosen: .mac(choiceID: visit.listed(in: macs)?.choiceID ?? visit.choiceID), front: .page)
     aside = nil
-    keep(.page, onStage: MobileColumnsChoice.onStage(visit, steppedAside: false))
+    keep(.page, onStage: MobileColumnsChoice.onStage(visit, steppedAside: false, introducing: introducing))
   }
 
   /// The list comes in front, which leaves the visit's picture. The row chosen stays.
@@ -90,13 +104,24 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     return .muted
   }
 
-  /// Whether Back leaves the visit before the list comes in front. Back is a page's way out, so it leaves a visit that
-  /// ended, once its page said how. One nothing answered stays, as the home says what to check on its Mac.
+  /// The home comes in front, with no Mac chosen.
   ///
-  /// - Parameter visit: The visit as it shows, if one does.
+  /// - Returns: What becomes of the visit's sound.
+  mutating func goHome() -> Sound {
+    choice.chosen = nil
+    return backToList()
+  }
+
+  /// Whether Back leaves the visit before the list comes in front (``VisitShown/leavesWithBack(inSight:in:)``), as it
+  /// is a page's way out.
+  ///
+  /// - Parameters:
+  ///   - visit: The visit as it shows, if one does.
+  ///   - inSight: Whether its page is the one gone back from.
+  ///   - macs: The Macs listed.
   /// - Returns: Whether it is left.
-  func backLeaves(_ visit: VisitShown?) -> Bool {
-    choice.front == .page && visit?.ended == true && visit?.unanswered == false
+  func backLeaves(_ visit: VisitShown?, inSight: Bool, in macs: [ListedMac]) -> Bool {
+    choice.front == .page && visit?.leavesWithBack(inSight: inSight, in: macs) == true
   }
 
   /// The visit was left. One its Mac let in at any time ends on the home, where that Mac is a row again. One left
@@ -117,6 +142,14 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   /// - Returns: The list or the page.
   func opensFrom(sheetIsUp: Bool) -> MobileFront {
     sheetIsUp ? .list : choice.front
+  }
+
+  /// Whether a Mac's own page is the one that shows, in front or beside the list.
+  ///
+  /// - Parameter mac: The Mac as listed.
+  /// - Returns: Whether it is.
+  func showsPage(of mac: ListedMac) -> Bool {
+    choice.chosen == .mac(choiceID: mac.choiceID) && showsPage
   }
 
   /// A Mac is about to be opened: its row is chosen, or the page for adding a Mac while no look lists it, where its
@@ -180,6 +213,16 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     }
   }
 
+  /// A look heard the Mac of a visit nothing answered, which then closes. Where that visit showed on the page for
+  /// adding a Mac, as one begun by a name typed or a scan does, the Mac's own page takes its place.
+  ///
+  /// - Parameter mac: The Mac as listed.
+  mutating func heardAgain(_ mac: ListedMac) {
+    if choice.chosen == .add {
+      choice.chosen = .mac(choiceID: mac.choiceID)
+    }
+  }
+
   /// A Mac was forgotten. Its page, if it is the one chosen, gives way to the visit under way, or with none to the
   /// home, where the Mac no longer is.
   ///
@@ -187,15 +230,21 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   ///   - choiceID: The Mac's ``ListedMac/choiceID``.
   ///   - visit: The visit as it shows, if one does.
   ///   - macs: The Macs listed.
+  ///   - introducing: Whether a page of the introduction is over the window.
   /// - Returns: What becomes of the visit's sound.
-  mutating func forgot(_ choiceID: String, over visit: VisitShown?, in macs: [ListedMac]) -> Sound {
+  mutating func forgot(
+    _ choiceID: String,
+    over visit: VisitShown?,
+    in macs: [ListedMac],
+    introducing: Bool
+  ) -> Sound {
     guard choice.chosen == .mac(choiceID: choiceID) else {
       return .unchanged
     }
     guard let visit, !visit.ended else {
       return backToList()
     }
-    showVisit(visit, in: macs)
+    showVisit(visit, in: macs, introducing: introducing)
     return .unchanged
   }
 
@@ -222,11 +271,18 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     return .unchanged
   }
 
+  /// The window is one column wide, or has room for the list and the page side by side.
+  ///
+  /// - Parameter oneColumn: Whether it is one column wide.
+  mutating func laidOut(oneColumn: Bool) {
+    self.oneColumn = oneColumn
+  }
+
   /// The system's sidebar button, or the system itself, made this of the list and the page.
   ///
   /// - Parameters:
   ///   - made: What shows of the two.
-  ///   - onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:)``).
+  ///   - onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:introducing:)``).
   mutating func keep(_ made: MobileColumns, onStage: Int?) {
     columns = MobileColumnsChoice(made: made, onStage: onStage)
   }
@@ -234,11 +290,26 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   /// The list of Macs is put away where it shows over the picture of a visit that has the window. Beside a page it
   /// stays.
   ///
-  /// - Parameter onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:)``).
+  /// - Parameter onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:introducing:)``).
   mutating func uncover(onStage: Int?) {
     if listCovers(onStage: onStage) {
       keep(.page, onStage: onStage)
     }
+  }
+
+  /// Whether a picture that has the window alone, where there is room for the list too, still counts as behind the
+  /// list, as the person went back from it while the window was one column wide.
+  ///
+  /// - Parameter onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:introducing:)``).
+  /// - Returns: Whether it does.
+  func pictureIsBehind(onStage: Int?) -> Bool {
+    choice.front == .list && !oneColumn && onStage != nil && !listCovers(onStage: onStage)
+  }
+
+  /// The picture that has the window alone is the page in front: it takes input, and stays in sight as the window
+  /// narrows again.
+  mutating func bringForward() {
+    choice.front = .page
   }
 
   /// The visit whose picture has the window.
@@ -247,9 +318,11 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   ///   - visit: The visit as it shows, if one does.
   ///   - macs: The Macs listed.
   ///   - hasPaired: Whether this device has paired with a Mac.
+  ///   - introducing: Whether a page of the introduction is over the window.
   /// - Returns: Its serial; nil while no picture has the window, or the person stepped aside from it to another page.
-  func onStage(_ visit: VisitShown?, in macs: [ListedMac], hasPaired: Bool) -> Int? {
-    MobileColumnsChoice.onStage(visit, steppedAside: isAside(visit, in: macs, hasPaired: hasPaired))
+  func onStage(_ visit: VisitShown?, in macs: [ListedMac], hasPaired: Bool, introducing: Bool) -> Int? {
+    let aside = isAside(visit, in: macs, hasPaired: hasPaired)
+    return MobileColumnsChoice.onStage(visit, steppedAside: aside, introducing: introducing)
   }
 
   /// Whether the list of Macs, or a page chosen in its place, is over a visit's picture. The list counts too while it
@@ -260,15 +333,20 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   ///   - visit: The visit as it shows, if one does.
   ///   - macs: The Macs listed.
   ///   - hasPaired: Whether this device has paired with a Mac.
+  ///   - introducing: Whether a page of the introduction is over the window.
   /// - Returns: Whether one is.
-  func covers(_ visit: VisitShown?, in macs: [ListedMac], hasPaired: Bool) -> Bool {
+  func covers(_ visit: VisitShown?, in macs: [ListedMac], hasPaired: Bool, introducing: Bool) -> Bool {
     isAside(visit, in: macs, hasPaired: hasPaired) || choice.front == .list
-      || listCovers(onStage: MobileColumnsChoice.onStage(visit, steppedAside: false))
+      || listCovers(onStage: MobileColumnsChoice.onStage(visit, steppedAside: false, introducing: introducing))
   }
 
-  // Whether the list of Macs shows over the picture that has the window, if one does.
-  private func listCovers(onStage: Int?) -> Bool {
-    onStage != nil && columns.columns(onStage: onStage) == .both
+  /// Whether the list of Macs shows over the picture that has the window, if one does: never in a window one column
+  /// wide, which shows the picture alone, whatever was made of the two while it was wider.
+  ///
+  /// - Parameter onStage: The visit whose picture has the window now (``onStage(_:in:hasPaired:introducing:)``).
+  /// - Returns: Whether it does.
+  func listCovers(onStage: Int?) -> Bool {
+    !oneColumn && onStage != nil && columns.columns(onStage: onStage) == .both
   }
 
   // Whether the person stepped aside from the visit to another page, which shows in its place.

@@ -31,6 +31,21 @@ struct MobileMainStateTests {
     #expect(!home.listInSight(oneColumn: false))
   }
 
+  @Test("the list is never in sight under the introduction, nor before the paired Macs are read")
+  func listCovered() throws {
+    let home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
+    var introduced = home
+    introduced.introduction = MobileIntroductionState(
+      frame: IntroductionFrameState(step: .welcome, title: "Welcome", line: "")
+    )
+    var reading = home
+    reading.stage = .ground
+    for oneColumn in [true, false] {
+      #expect(!introduced.listInSight(oneColumn: oneColumn))
+      #expect(!reading.listInSight(oneColumn: oneColumn))
+    }
+  }
+
   @Test("a sample's card holds a still while its visit shows a picture, and the icon alone under a message")
   func sampleCardPicture() throws {
     let open = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
@@ -47,6 +62,14 @@ struct MobileMainStateTests {
     let locked = try #require(PreviewStates.mobileMains.first { $0.name == "locked" }?.state)
     #expect(locked.stage != .picture)
     #expect(locked.visitInSight(oneColumn: false))
+  }
+
+  @Test("a page has the home to go back to, but the one that says why Echo can't start, and any under the introduction")
+  func homeBehind() throws {
+    let behind = try ["mac", "code", "cant-reach", "cant-start", "intro-connecting"].map { name in
+      try #require(PreviewStates.mobileMains.first { $0.name == name }?.state).hasHomeBehind
+    }
+    #expect(behind == [true, true, true, false, false])
   }
 
   @Test("the page has the welcome beside the list, and the list alone has it one column wide or in a low room")

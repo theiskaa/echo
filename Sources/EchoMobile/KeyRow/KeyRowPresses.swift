@@ -390,16 +390,23 @@ nonisolated struct KeyRowPresses {
   }
 
   /// More: the shortcut keys swap into the middle in place of the person's keys, or back, and the panel of the Mac's
-  /// commands closes. The latches stay, so ⌘ latched goes with a key of the other page; a key of a page still down
-  /// comes up as its view goes.
+  /// commands closes, and ⌘ held now no longer opens it. The latches stay, so ⌘ latched goes with a key of the other
+  /// page; a key of a page still down comes up as its view goes.
   mutating func toggleShortcuts() {
     swapped.toggle()
     panel = nil
+    commandShared = true
   }
 
-  /// All Keys: the list of every key opens.
+  /// All Keys: the list of every key opens, and ⌘ held now no longer opens the panel of the Mac's commands.
   mutating func openAllKeys() {
     allKeys = true
+    commandShared = true
+  }
+
+  /// The Keyboard key, which sends nothing: ⌘ held now no longer opens the panel of the Mac's commands.
+  mutating func keyboardPressed() {
+    commandShared = true
   }
 
   /// The list of every key closes, by Close, a touch outside it, or Customize Keys opening.

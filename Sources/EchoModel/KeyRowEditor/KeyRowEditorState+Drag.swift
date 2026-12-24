@@ -7,8 +7,18 @@ extension KeyRowEditorState {
     public let group: String?
     /// Whether the finger is off the row's keys, where letting go takes the key off the row.
     public let isOut: Bool
-    /// Whether the finger still holds it: let go, it is settling into its place.
-    public var isHeld = true
+    /// Whether it was let go there.
+    public var isLetGo = false
+
+    /// The key while it is one from Add, whose place there it left.
+    public var fromAdd: KeyRowKey? {
+      group == nil ? nil : key
+    }
+
+    /// Whether it is a key of the row off the row's keys, which leaves the row if it is let go.
+    public var isLeaving: Bool {
+      group == nil && isOut
+    }
 
     /// Creates a drag.
     public init(key: KeyRowKey, group: String?, isOut: Bool) {
@@ -22,6 +32,9 @@ extension KeyRowEditorState {
   public enum Slot: Equatable, Sendable, Identifiable {
     /// A key.
     case key(Row)
+    /// A key let go off the row that never leaves it. iOS keeps the key it dragged out of sight until it has settled,
+    /// 0.8 s later, so until then its place shows it by this other name.
+    case kept(Row)
     /// The empty place of a part.
     case empty(KeyRowPart)
 
@@ -29,6 +42,8 @@ extension KeyRowEditorState {
     public enum ID: Hashable, Sendable {
       /// A key.
       case key(KeyRowKey)
+      /// A key let go off the row that never leaves it.
+      case kept(KeyRowKey)
       /// The empty place of a part.
       case empty(KeyRowPart)
     }
@@ -37,6 +52,7 @@ extension KeyRowEditorState {
     public var id: ID {
       switch self {
       case .key(let row): row.id
+      case .kept(let row): .kept(row.key)
       case .empty(let part): .empty(part)
       }
     }
@@ -93,14 +109,14 @@ extension KeyRowEditorState {
       || dragged?.places.contains { $0.part == part.part && $0.isEnabled } == true
   }
 
-  /// Whether a part's keys shake: the ones that make room for a key, for as long as the finger holds it.
+  /// Whether a part's keys shake while the finger holds the key dragged: the ones that make room for it.
   ///
   /// - Parameters:
   ///   - part: The part.
   ///   - drag: The key being dragged; nil while none is.
   /// - Returns: Whether they do.
   public func shakes(_ part: Part, during drag: Drag?) -> Bool {
-    drag?.isHeld == true && makesRoom(part, for: drag)
+    drag != nil && makesRoom(part, for: drag)
   }
 
   /// Whether a group's keys under Add make room for the key dragged: only the ones it was lifted from. A key let go off
@@ -117,8 +133,12 @@ extension KeyRowEditorState {
 
 extension KeyRowEditorState.Part {
   /// Its keys, and the empty place after them while it takes another.
-  public var slots: [KeyRowEditorState.Slot] {
-    rows.map(KeyRowEditorState.Slot.key) + (takesMore ? [.empty(part)] : [])
+  ///
+  /// - Parameter drag: The key being dragged; nil while none is.
+  /// - Returns: The slots.
+  public func slots(during drag: KeyRowEditorState.Drag?) -> [KeyRowEditorState.Slot] {
+    let kept = drag?.isLetGo == true ? drag?.key : nil
+    return rows.map { $0.key == kept && !$0.removable ? .kept($0) : .key($0) } + (takesMore ? [.empty(part)] : [])
   }
 }
 

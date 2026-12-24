@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A key in Customize Keys: its face as the keys row draws it, on a tile of its own, still. Ringed in the accent while
-/// a dragged key is over it, which takes its place where the part has room for it.
+/// A key in Customize Keys: its face as the keys row draws it, on a tile of its own, still. Ringed while a dragged key
+/// is over it that would take its place.
 struct KeyTile: View {
   let cap: KeyRowCap
   /// Whether a dragged key is over it.
@@ -15,7 +15,7 @@ struct KeyTile: View {
       .background(Colors.listCard, in: shape)
       .overlay {
         shape
-          .strokeBorder(isTarget ? Color.accentColor : .clear, lineWidth: KeyRowLayout.editorRing)
+          .strokeBorder(isTarget ? Color.secondary : .clear, lineWidth: KeyRowLayout.editorRing)
       }
       .dynamicTypeSize(...KeyRowLayout.largestText)
       .accessibilityHidden(true)

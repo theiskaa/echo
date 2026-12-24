@@ -55,9 +55,9 @@ struct KeySlotRuleTests {
   @Test("under the bar the keys row's place stands with the watching bar, the row or nothing in it, so nothing moves")
   func placeAlwaysStands() {
     let watching = slot(watching: true)
-    #expect(watching == KeySlot(take: .slot, stands: true, row: false, stripOver: true, watchedPad: false))
+    #expect(watching == KeySlot(take: .slot, stands: true, keys: nil, stripOver: true, watchedPad: false))
     #expect(slot(keys: true).stands)
-    #expect(slot() == KeySlot(take: nil, stands: true, row: false, stripOver: false, watchedPad: nil))
+    #expect(slot() == KeySlot(take: nil, stands: true, keys: nil, stripOver: false, watchedPad: nil))
   }
 
   @Test("beside the rail nothing stands at the foot while watching, though the command palette's keyboard is up")
@@ -92,6 +92,26 @@ struct KeySlotRuleTests {
       #expect(!slot(underBar: false, up: up).stands)
       #expect(slot(watching: true, underBar: false, up: up).take == .rail)
     }
+  }
+
+  @Test("the keys are in the row under the bar, on the rail until Echo's keyboard comes, and nowhere while watching")
+  func whereTheKeysStand() {
+    #expect(slot(keys: true).keys == .row)
+    #expect(slot(keys: true, underBar: false).keys == .rail)
+    #expect(slot(keys: true, underBar: false, up: true).keys == .row)
+    for item in Self.cases where item.watching || !item.keys {
+      #expect(slot(item).keys == nil)
+    }
+  }
+
+  @Test("a quick second tap on Take Control is the trackpad's on it, and under a picture that may be the pad itself")
+  func takesOnPad() {
+    #expect(slot(watching: true, deck: true).takesOnPad)
+    for keys in [false, true] {
+      #expect(slot(keys: keys, watching: true).takesOnPad)
+      #expect(!slot(keys: keys, watching: true, underBar: false).takesOnPad)
+    }
+    #expect(!slot(keys: true, watching: true, deck: true).takesOnPad)
   }
 
   @Test("Take Control stands in exactly one place whenever it is offered, and nowhere otherwise")

@@ -42,6 +42,13 @@ nonisolated enum KeyRowWords {
     )
   }
 
+  static func pasteAfterKept(_ mac: String) -> String {
+    String(
+      localized: "What you typed just before may not have reached \(mac). Check, then paste again.",
+      comment: "Keys row: under \"Not pasted\", when Paste would go where the typing before it never arrived"
+    )
+  }
+
   /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
   ///
   /// - Parameters:
@@ -152,6 +159,13 @@ nonisolated enum KeyRowWords {
     )
   }
 
+  static func passwordCut(_ name: String) -> String {
+    String(
+      localized: "Some of what you typed may not have reached \(name). Clear the password there and type it again.",
+      comment: "Typing strip: the note when a pause may have kept some of a password from going; the name is the Mac's"
+    )
+  }
+
   static func mayNotHaveReached(_ name: String) -> String {
     String(
       localized: "May not have reached \(name)",
@@ -163,6 +177,18 @@ nonisolated enum KeyRowWords {
     localized: "Not sent yet",
     comment: "Typing strip: over what is typed while the picture is paused, which goes by itself once it is back"
   )
+
+  static let mayBePassword = String(
+    localized: "Hidden, as it may be a password",
+    comment: "Typing strip, VoiceOver: read in place of typed text that shows as dots, as it may be a password"
+  )
+
+  static func restMayBePassword(after text: String) -> String {
+    String(
+      localized: "\(text), the rest hidden, as it may be a password",
+      comment: "Typing strip, VoiceOver: read for typed text whose end shows as dots, as it may be a password"
+    )
+  }
 
   static let returnAskedFor = String(
     localized: "Return was asked for too.",

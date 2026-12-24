@@ -36,6 +36,26 @@ struct PracticeGateTests {
     #expect(after == [false, false, true, true, true])
   }
 
+  @Test("a button a mouse presses on the Mac comes up there, practised before it or while it is down")
+  func realPressComesUp() throws {
+    for practisedFirst in [true, false] {
+      var gate = PracticeGate()
+      let gone = try [practisedFirst, !practisedFirst].map { gate.passes(try click(down: true), practising: $0) }
+      let up = gate.passes(try click(down: false), practising: true)
+      #expect(gone == [!practisedFirst, practisedFirst])
+      #expect(up)
+    }
+  }
+
+  @Test("a drag begun for real goes on to its drop as practice starts, and the next move is practice")
+  func realDragGoesOn() throws {
+    var gate = PracticeGate()
+    let pressed = gate.passes(try click(down: true), practising: false)
+    let rest = [try move(held: .left), try click(down: false), try move()].map { gate.passes($0, practising: true) }
+    #expect(pressed)
+    #expect(rest == [true, true, false])
+  }
+
   @Test("a scroll practised holds back its end and its coast after the lesson, and a new one goes")
   func scrollOutlivesTheLesson() {
     var gate = PracticeGate()

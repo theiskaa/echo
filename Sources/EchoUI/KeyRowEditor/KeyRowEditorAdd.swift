@@ -8,6 +8,8 @@ struct KeyRowEditorAdd<Places: View>: View {
   let groups: [KeyRowEditorState.Group]
   /// "New Shortcut…".
   let newShortcut: String
+  /// The key being dragged; nil while none is.
+  var held: KeyRowKey?
   /// Whether a group's keys can be lifted now, and make room for one dragged over them.
   var canMove: (KeyRowEditorState.Group) -> Bool = { _ in true }
   /// Adds a key to the middle's end.
@@ -48,10 +50,14 @@ struct KeyRowEditorAdd<Places: View>: View {
     } label: {
       VStack(spacing: Spacing.xs) {
         KeyTile(cap: row.cap)
+          .modifier(KeyHeld(isHeld: held == row.key))
+        // Its tile alone is dragged: the name fades in under it once it is back.
         Text(row.cap.name)
           .font(Typography.caption)
           .lineLimit(2)
           .multilineTextAlignment(.center)
+          .opacity(held == row.key ? 0 : 1)
+          .animation(Motion.strong(Motion.crossFade), value: held == row.key)
       }
       .frame(maxWidth: .infinity)
       .contentShape(Rectangle())

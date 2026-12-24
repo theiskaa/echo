@@ -2,9 +2,10 @@ import CoreGraphics
 import Foundation
 
 /// What the home on iOS says while this device knows no Mac and no look is under way: what to do on the Mac, in two
-/// short steps, the other ways to add a Mac, and why the camera can't scan where it can't. The one thing to do here
-/// is the button at the list's foot (``HomeState/add``), unless a Mac found nearby is (``HomeMacState/isPrimary``).
-/// Where the window has room for the list and the page, the page says all this and the list what it will hold.
+/// short steps, the other ways to add a Mac, that Local Network is off for Echo while it is, and why the camera can't
+/// scan where it can't. The one thing to do here is the button at the list's foot (``HomeState/add``), unless a Mac
+/// found nearby is (``HomeMacState/isPrimary``). Where the window has room for the list and the page, the page says all
+/// this and the list what it will hold.
 public struct HomeEmptyState: Equatable, Sendable {
   /// "Add your first Mac".
   public var title: String
@@ -17,6 +18,8 @@ public struct HomeEmptyState: Equatable, Sendable {
   /// The page for adding a Mac, under that button where the device can scan; nil where it already
   /// opens it.
   public var other: HomeAction?
+  /// That Local Network is off for Echo, under the steps; nil while it isn't.
+  public var localNetwork: LocalNetworkNoteState?
   /// Why Echo can't use the camera, under the steps; nil while it can, hasn't asked yet, or the device has none.
   public var note: String?
   /// "Open Settings", under ``note``; nil where the person can't turn the camera on for Echo.
@@ -31,6 +34,7 @@ public struct HomeEmptyState: Equatable, Sendable {
     stepsHeading: String? = nil,
     steps: [AttributedString],
     other: HomeAction?,
+    localNetwork: LocalNetworkNoteState? = nil,
     note: String? = nil,
     openSettings: String? = nil,
     waits: String
@@ -40,6 +44,7 @@ public struct HomeEmptyState: Equatable, Sendable {
     self.stepsHeading = stepsHeading
     self.steps = steps
     self.other = other
+    self.localNetwork = localNetwork
     self.note = note
     self.openSettings = openSettings
     self.waits = waits

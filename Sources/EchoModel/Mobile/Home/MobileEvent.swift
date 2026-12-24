@@ -10,6 +10,10 @@ public enum MobileEvent: Equatable, Sendable {
   case showVisit
   /// Whether the home's card of the Mac open here is in sight, told as it comes on screen and as it goes.
   case cardInSight(Bool)
+  /// Whether the page is in sight, told as it comes on screen and once it went, as after it slid away from the list.
+  case pageInSight(Bool)
+  /// Whether the window is one column wide, told as it first shows and as that changes.
+  case oneColumn(Bool)
   /// Goes back from the page to the list of Macs, while the window is one column wide.
   case goBack
   /// Shows the list of Macs or puts it away with the system's sidebar button, while the window has room for the list
@@ -41,7 +45,7 @@ public enum MobileEvent: Equatable, Sendable {
   case remaps(Bool)
   /// When the keys row shows: the choice of Show Keys' menu, by its place.
   case showKeys(Int)
-  /// Whether the keys row's keys play haptics.
+  /// Whether Echo plays haptics.
   case haptics(Bool)
   /// Whether the picture zooms in on where the person types as Echo's keyboard comes up: Zoom to Type's switch.
   case zoomToType(Bool)
@@ -73,6 +77,8 @@ public enum MobileEvent: Equatable, Sendable {
   case sentFiles(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
+  /// Takes control with a button whose place is the trackpad's once it goes.
+  case takeOnPad
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.
   case switchApps
   /// Opens the Mac's Spotlight, as ⌘Space there, from the menu bar.

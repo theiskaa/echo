@@ -1,11 +1,11 @@
 import Foundation
 
-/// The words of the note that Echo's windows can't be used from another Mac, and of the one in place of a picture that
-/// is hidden from it.
+/// The words of the note that Echo's windows can't be used from another device, and of the one in place of a picture
+/// that is hidden from it.
 enum GuardNoteWords {
   static let title = String(
-    localized: "Echo can't be used from another Mac",
-    comment: "Note on the shared Mac: the other Mac clicked one of Echo's windows, which it can't use"
+    localized: "Echo can't be used from another device",
+    comment: "Note on the shared Mac: the device using it clicked one of Echo's windows, which it can't use"
   )
 
   static func detail(_ name: String) -> String {

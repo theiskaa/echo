@@ -78,18 +78,31 @@ struct MessageTail: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func helpLine(_ lead: String, path: String?) -> Text {
+  // A path stands beside its lead where both fit on one line, else on a line of its own, and only one too long for
+  // that is broken.
+  @ViewBuilder private func helpLine(_ lead: String, path: String?) -> some View {
     // Secondary, not tertiary: tertiary is under 2.3:1 on the stage in either appearance.
     let lead = Text(lead)
       .font(Typography.help)
       .foregroundStyle(.secondary)
-    guard let path else {
-      return lead
+    if let path {
+      let strong = Text(path)
+        .font(Typography.helpStrong)
+        .foregroundStyle(.secondary)
+      ViewThatFits(in: .horizontal) {
+        Text("\(lead) \(strong)")
+        VStack(spacing: 0) {
+          lead
+          strong
+        }
+        Text("\(lead) \(strong)")
+      }
+      .accessibilityElement(children: .combine)
+    } else {
+      BalancedLines {
+        lead
+      }
     }
-    let strong = Text(path)
-      .font(Typography.helpStrong)
-      .foregroundStyle(.secondary)
-    return Text("\(lead) \(strong)")
   }
 }
 

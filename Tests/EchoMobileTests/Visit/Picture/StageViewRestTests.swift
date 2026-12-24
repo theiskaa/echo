@@ -291,6 +291,34 @@
       }
     }
 
+    @Test("a zoomed picture casts no shadow on the trackpad as it grows with Echo's keyboard going")
+    func noShadowOnThePad() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        pane.room(PictureRoom(whole: room, row: 48, keyboard: 250, deck: true))
+        stage.update()
+        let stands = try #require(pane.stands(at: pane.zoom)).frame
+        stage.stand(at: stands)
+        #expect(stage.card.ground.layer.shadowOpacity == 0)
+        // The window moves the card first, and tells the pane its room after.
+        stage.stand(at: CGRect(x: stands.minX, y: stands.minY, width: stands.width, height: stands.height + 100))
+        #expect(stage.card.ground.layer.shadowOpacity == 0)
+      }
+    }
+
+    @Test("a picture that is itself the trackpad keeps its shadow as Echo's keyboard raises it past the stage's top")
+    func raisedPadKeepsItsShadow() throws {
+      let sideways = PictureRoom(whole: CGSize(width: 760, height: 390), keyboard: 250, rail: .leading)
+      try ControlledStage(room: sideways, clock: ManualClock(), pointing: .trackpad)
+        .run { stage, pane in
+          // The person works low on the picture, which rises to show the place above the keyboard.
+          pane.place(CGPoint(x: 0.5, y: 0.9), in: CGSize(width: 1, height: 1))
+          let raised = try #require(pane.standsNow)
+          #expect(raised.minY < 0)
+          stage.stand(at: raised)
+          #expect(stage.card.ground.layer.shadowOpacity == 1)
+        }
+    }
+
     @Test("Show Map stays on the pad as the strip of typed text shortens the pad and the picture lays out the same")
     func showMapFollowsThePad() throws {
       try zoomed(pointing: .trackpad) { stage, pane in
@@ -306,6 +334,28 @@
         #expect(after.maxY < before.maxY)
         #expect(after.contains(stage.mapButtons.frame))
         #expect(!stage.mapButtons.frame.intersects(stage.padPlaces(after).corner))
+      }
+    }
+
+    @Test(
+      "as the map comes back for Show Map, Back to Last Click stays in its place, never where the finger was",
+      arguments: [TouchMode.trackpad, .touch]
+    )
+    func backStaysPut(pointing: TouchMode) throws {
+      try zoomed(pointing: pointing) { stage, pane in
+        pane.input.lastClick = CGPoint(x: 0.5, y: 0.5)
+        pane.keyboardUp = true
+        stage.refreshMap()
+        let buttons = stage.mapButtons
+        let inset = ZoomHintLook.button / 2
+        let first = CGPoint(x: inset, y: inset)
+        let last = CGPoint(x: buttons.bounds.maxX - inset, y: inset)
+        let back = try #require(buttons.hitTest(first, with: nil))
+        #expect(buttons.hitTest(last, with: nil) !== back)
+        let stood = back.convert(back.bounds, to: stage)
+        buttons.showMap()
+        #expect(back.convert(back.bounds, to: stage) == stood)
+        #expect(buttons.hitTest(last, with: nil) !== back)
       }
     }
 

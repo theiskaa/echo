@@ -115,7 +115,7 @@ extension VisitState {
         chrome: chrome,
         letIn: isLetIn,
         ended: isEnded,
-        unanswered: phase == .ended(.cantReach(afterDrop: false)),
+        unanswered: phase.isUnanswered,
         pairing: phase.isPairing,
         onStage: onStage,
         pulse: pulse,

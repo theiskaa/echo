@@ -38,6 +38,8 @@ struct Configuration {
   var updateLaunchID: UUID?
   /// The process of the copy that opened this one in its place and then quits, if any did, from ``reopenArgument``.
   var openedBy: pid_t?
+  /// Whether Echo opened this copy in its own place (``isReopened(_:)``), rather than the person or macOS.
+  var isReopened = false
   /// Where a newer Echo is downloaded by hand, for a build that can't update itself.
   let releases: URL?
   /// Where this copy's updates come from and who signs them; nil for a build that names none.
@@ -88,6 +90,7 @@ struct Configuration {
       .flatMap { UUID(uuidString: $0) }
     configuration.openedBy = value(after: reopenArgument, in: arguments)
       .flatMap { pid_t($0) }
+    configuration.isReopened = isReopened(arguments)
     #if DEBUG
       configuration.relay = ProcessInfo.processInfo.environment["ECHO_RELAY"].flatMap(Relay.init)
     #endif
@@ -106,6 +109,14 @@ struct Configuration {
   private static func localHost() -> String? {
     let name = SCDynamicStoreCopyLocalHostName(nil) as String?
     return name.map { $0 + ".local" }
+  }
+
+  /// Whether a copy opened with `arguments` is one Echo opened in its own place: reopened, or to finish an update.
+  ///
+  /// - Parameter arguments: What the copy was opened with.
+  /// - Returns: Whether Echo opened it.
+  nonisolated static func isReopened(_ arguments: [String]) -> Bool {
+    arguments.contains(reopenArgument) || arguments.contains(updateArgument)
   }
 
   /// Whether this copy runs from where macOS moves a downloaded app it hasn't seen moved, which it throws away later:

@@ -55,9 +55,9 @@ struct GuidePresenterTests {
     let line = { (permission: Permission, sharing: Bool) in
       self.state(GuideProgress(permission: permission), sharing: sharing).line
     }
-    #expect(line(.accessibility, true) == SetupWords.othersControl)
-    #expect(line(.accessibility, false) == SetupWords.shortcutsGo)
-    #expect(line(.screenRecording, false) == SetupWords.othersSee)
+    #expect(line(.accessibility, true) == PermissionWords.othersControl)
+    #expect(line(.accessibility, false) == PermissionWords.shortcutsGo)
+    #expect(line(.screenRecording, false) == PermissionWords.othersSee)
   }
 
   @Test("after the drop, the switch step is lit and the drag step ticked, still with the icon, and the ghost rests")

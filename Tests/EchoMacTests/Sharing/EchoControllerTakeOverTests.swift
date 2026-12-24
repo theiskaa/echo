@@ -22,6 +22,32 @@ struct EchoControllerTakeOverTests {
     #expect(echo.takesOver(.said(HandoffSharing(chosen: true, serving: true))))
   }
 
+  @Test("a new copy that waits for the introduction takes over from one that shared and never kept that it had")
+  func takesOverWaiting() {
+    let held = HeldServing()
+    defer { held.endAll() }
+    let choices = PreferenceStore.inMemory()
+    choices.set("allow", forKey: "introduction")
+    let echo = EchoController.sharing(held, choices: choices)
+    #expect(echo.service == nil)
+    #expect(echo.takesOver(.said(HandoffSharing(chosen: true, serving: true))))
+  }
+
+  @Test("a new copy after one that never kept that it shared listens on any page, to take over, with something paired")
+  func listensWithPaired() async throws {
+    let held = HeldServing()
+    defer { held.endAll() }
+    let choices = PreferenceStore.inMemory()
+    choices.set("allow", forKey: "introduction")
+    let on = Preferences(choices)
+    on.shareThisMac = true
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make())
+    try await store.remember(PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true))
+    let echo = EchoController.keyed(store, preferences: on, serving: held.serving, handingOver: true)
+    await held.ran(1)
+    #expect(echo.sharing)
+  }
+
   @Test("a copy opened to take over keeps its switch and its Macs shut until it takes over")
   func shutUntilTakingOver() {
     let preferences = Preferences(PreferenceStore.inMemory())

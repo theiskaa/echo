@@ -22,7 +22,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   var dot: Color?
   /// Whether the line under the name says something is off, drawn in the label's colour rather than quietly.
   var detailIsWarning = false
-  /// A rarer fix, quieter still, under the line.
+  /// A rarer fix, under the line.
   var hint: String?
   @ViewBuilder let name: Name
   @ViewBuilder let trailing: Trailing
@@ -111,7 +111,7 @@ struct FormRow<Name: View, Trailing: View>: View {
       if let hint {
         Text(hint)
           .font(look.detail)
-          .foregroundStyle(.tertiary)
+          .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
@@ -133,8 +133,8 @@ struct FormRow<Name: View, Trailing: View>: View {
 
 extension FormRow where Trailing == EmptyView {
   /// A row with nothing at its end, such as one whose name is a field that takes the row's room.
-  init(symbol: String? = nil, @ViewBuilder name: () -> Name) {
-    self.init(symbol: symbol, name: name) {
+  init(symbol: String? = nil, isDevice: Bool = false, @ViewBuilder name: () -> Name) {
+    self.init(symbol: symbol, isDevice: isDevice, name: name) {
       EmptyView()
     }
   }
@@ -181,7 +181,7 @@ extension FormRow where Name == Text {
         .toggleStyle(.switch)
         .controlSize(.small)
     }
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 
   #Preview("Off, with a hint") {
@@ -190,6 +190,6 @@ extension FormRow where Name == Text {
       Button("Allow…") {}
         .buttonStyle(.capsule)
     }
-    .frame(width: SettingsLayout.setupWidth)
+    .frame(width: SettingsLayout.formWidth)
   }
 #endif

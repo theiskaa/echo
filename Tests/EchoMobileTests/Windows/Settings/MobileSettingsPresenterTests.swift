@@ -178,6 +178,14 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(MobileKeysChoice(recording: true)).closesOnEscape)
   }
 
+  @Test("Esc never closes Settings over a shortcut the person changed, only over one as it opened")
+  func escapeOverShortcut() {
+    var draft = ShortcutDraft(new: "a")
+    #expect(settings(MobileKeysChoice(shortcut: draft)).closesOnEscape)
+    draft.name = "Screenshot"
+    #expect(!settings(MobileKeysChoice(shortcut: draft)).closesOnEscape)
+  }
+
   @Test("the control shortcut's card is the Mac's, with ⌘/ and no way back while it is the one iOS starts with")
   func shortcutCard() {
     let card = settings().keyboard.shortcut
@@ -268,7 +276,7 @@ struct MobileSettingsPresenterTests {
     #expect(settings().keyboard.keysFootnote == held)
     #expect(settings(MobileKeysChoice(showKeys: .always), menuBar: false).keyboard.keysFootnote == held)
     let phone = settings(never, menuBar: false).keyboard
-    #expect(phone.keysFootnote == "Bring the keyboard up or put it away from View in the bar.")
+    #expect(phone.keysFootnote == "While you control a Mac, show or hide the keyboard from Keys in the ⋯ menu.")
     #expect(settings(never, menuBar: true).keyboard.keysFootnote == nil)
   }
 
@@ -315,7 +323,7 @@ struct MobileSettingsPresenterTests {
     #expect(on.saveEnergy.detail == nil)
     #expect(on.saveEnergy.symbol == SettingsRowSymbols.saveEnergy)
     #expect(on.saveEnergy.isOn)
-    #expect(on.saveEnergyNote == "Fewer pictures a second in Low Power Mode and Low Data Mode.")
+    #expect(on.saveEnergyNote == "Fewer frames a second in Low Power Mode and Low Data Mode.")
     #expect(!settings(saveEnergy: false).saveEnergy.isOn)
   }
 

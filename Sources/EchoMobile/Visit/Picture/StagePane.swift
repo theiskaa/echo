@@ -16,13 +16,13 @@ import QuartzCore
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
-  /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
+  /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends, or, where
+  /// its page slides away then, once that is gone.
   private(set) var shape: CGSize?
-  /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
-  /// A new zoom starts the clicks' row over and disarms a tap's drag, as what is under a place on the glass changed.
+  /// How large the picture shows: Fit, or zoomed between Fit and the most. A new zoom starts the clicks' row over and
+  /// disarms a tap's drag, as what is under a place on the glass changed.
   private(set) var zoom = PictureZoom.fit {
     didSet {
-      input.zoomed = zoom != .fit
       if zoom != oldValue {
         input.pointer.startOver()
         input.padDrag.disarm()
@@ -36,6 +36,17 @@ final class StagePane {
   /// The middle of what shows while zoomed, as shares of the display, kept as the picture scrolls; nil for the
   /// picture's top left.
   @ObservationIgnored private(set) var middle: CGPoint?
+  /// Whether the page with the picture on it slides away as the visit is left: its last picture then stands as it did,
+  /// at its zoom, until the page is gone or the next visit begins, never pulled over its room on the way.
+  @ObservationIgnored var slidesAway = false {
+    didSet {
+      if !slidesAway, standsLeft {
+        forgetPlace()
+      }
+    }
+  }
+  // Whether the picture of a visit that ended still stands as it did.
+  @ObservationIgnored private var standsLeft = false
   /// The part of the display the pictures drawn now show, as the Mac said as their generation started; nil for all of
   /// it.
   @ObservationIgnored var region: Region?
@@ -69,6 +80,8 @@ final class StagePane {
   /// How long Echo's keyboard last took to come or go, in seconds, as it told; nil before it has. The zoom to type
   /// moves on the spring it rises on (``Motion/typingSettle(keyboard:)``).
   @ObservationIgnored var keyboardTime: Double?
+  /// When Echo's keyboard comes to rest from its last move, on the pane's clock.
+  @ObservationIgnored var keyboardRests = Duration.zero
   /// Whether the person asked for the map back while Echo's keyboard is up; it goes again with the keyboard, the
   /// display or the visit.
   @ObservationIgnored var mapAsked = false
@@ -294,20 +307,22 @@ final class StagePane {
   ///
   /// - Parameter input: The visit's input.
   func begin(_ input: VisitInput) {
+    slidesAway = false
     self.input.begin(input)
     newVisit()
     stills.carryOn()
   }
 
   /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
-  /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next.
+  /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next. While its page slides
+  /// away the picture stands as it did until the page is gone (``slidesAway``).
   func end() {
+    let stood = (zoom, middle)
     mapAsked = false
     endTypingZoom()
     caretFollow = CaretFollow()
     keep()
     zoomDisplay = nil
-    shape = nil
     chrome = nil
     input.end()
     hideNote()
@@ -321,19 +336,33 @@ final class StagePane {
     placings &+= 1
     swapTimer?.cancel()
     input.fence = DisplayFence()
+    forgetPictures()
+    ask.forget()
+    moving = MoveAsk()
+    tipWaits = false
+    hideGestureTip()
+    if slidesAway {
+      // As it stood, a zoom to type too, though the zoom from before that is the one kept.
+      (zoom, middle) = stood
+      restand()
+      standsLeft = true
+    } else {
+      forgetPlace()
+    }
+  }
+
+  // Where the picture of a visit that ended stood goes: the next one starts at Fit in its whole room.
+  private func forgetPlace() {
+    standsLeft = false
+    shape = nil
     zoom = .fit
     middle = nil
     region = nil
     pictures = nil
-    forgetPictures()
     stills.forget(over: metalLayer)
-    ask.forget()
-    moving = MoveAsk()
     place = nil
     points = nil
     pointing = TouchModeDefault()
-    tipWaits = false
-    hideGestureTip()
     restand()
   }
 
@@ -584,7 +613,7 @@ final class StagePane {
     guard input.followsFields else {
       return
     }
-    let busy = input.typed.drafts || input.hold.dictating
+    let busy = input.typed.drafts || input.listens
     switch input.fieldKeyboard.due(at: input.elapsed(), up: input.typing, busy: busy) {
     case .show:
       // The picture shows the whole display, so the caret's share of the display is its share of the picture.
@@ -621,16 +650,26 @@ final class StagePane {
     }
   }
 
-  // How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
-  // the same either way: their pick for the Mac, else the way they chose in Settings, else what the room said as it
-  // was first known in the visit that way up.
-  private func settlePointing() {
-    guard let room, room.whole.width > 0, room.whole.height > 0 else {
-      return
-    }
-    if let mode = pointing.mode(room: room, display: shape, picked: events.picked(), preferred: events.preferred()) {
+  /// How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
+  /// the same either way: their pick for the Mac, else the way they chose in Settings, else what the room said as it
+  /// was first known in the visit that way up.
+  func settlePointing() {
+    if let mode = way(picked: events.picked()) {
       pick(mode)
     }
+  }
+
+  /// How fingers point on the visit's Mac with no pick for it, as Settings gives; nil until the room is known.
+  var unpicked: TouchMode? {
+    way(picked: nil)
+  }
+
+  // How fingers point with this pick for the Mac, once the room is known.
+  private func way(picked: TouchMode?) -> TouchMode? {
+    guard let room, room.whole.width > 0, room.whole.height > 0 else {
+      return nil
+    }
+    return pointing.mode(room: room, display: shape, picked: picked, preferred: events.preferred())
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear

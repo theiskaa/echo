@@ -17,6 +17,10 @@ public enum MainLayout {
   static let headingInset = EdgeInsets(top: Spacing.xs, leading: rowInset, bottom: 6, trailing: rowInset)
   /// Above a section's heading after another section.
   static let sectionGap: CGFloat = 14
+  /// The glyph in "Pair…"'s dashed ring, and the ring's line.
+  static let pairGlyph: CGFloat = 12
+  static let pairRing: CGFloat = 1.2
+  static let pairDash: [CGFloat] = [3, 2]
   /// Round the gear at the sidebar's foot, under ``listFoot``.
   static let footInset = EdgeInsets(top: 0, leading: 14, bottom: Spacing.m, trailing: 14)
   /// Over the list's first row and under its last, where the rows scrolled past fade out.

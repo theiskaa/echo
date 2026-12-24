@@ -2,8 +2,8 @@ import Foundation
 
 /// A Mac's page as iOS shows it: the page every front end draws, and what iOS adds to it. Above Open, what to do on a
 /// Mac that isn't sharing, or the field for this device's name until it first pairs. Below it, for a Mac out of reach
-/// that can't be reached away, what it takes to reach it there; and for a paired Mac, its facts and the rows that
-/// rename and forget it.
+/// that can't be reached away, that Local Network is off for Echo, while it is, and what it takes to reach it away; and
+/// for a paired Mac, its facts and the rows that rename and forget it.
 public struct MobileMacPageState: Equatable, Sendable {
   /// The page.
   public var page: MacPageState
@@ -16,6 +16,8 @@ public struct MobileMacPageState: Equatable, Sendable {
   public var naming: NameFieldState?
   /// How to reach a Mac out of reach away from its network, when no route there is kept.
   public var away: AwayNoteState?
+  /// That Local Network is off for Echo, over ``away``; nil while it isn't, and where a route away is kept.
+  public var localNetwork: LocalNetworkNoteState?
   /// When a paired Mac was last opened, its address and how fingers point on it.
   public var facts: MacFactsState?
   /// Rename and Forget This Mac, for a paired Mac.
@@ -28,6 +30,7 @@ public struct MobileMacPageState: Equatable, Sendable {
     otherKey: OtherKeyNoteState? = nil,
     naming: NameFieldState? = nil,
     away: AwayNoteState? = nil,
+    localNetwork: LocalNetworkNoteState? = nil,
     facts: MacFactsState? = nil,
     links: MacLinksState? = nil
   ) {
@@ -36,6 +39,7 @@ public struct MobileMacPageState: Equatable, Sendable {
     self.otherKey = otherKey
     self.naming = naming
     self.away = away
+    self.localNetwork = localNetwork
     self.facts = facts
     self.links = links
   }

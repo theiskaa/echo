@@ -3,8 +3,8 @@ import CoreGraphics
 /// One finger's touch and hold in Touch mode, as a Mac with a touch screen reads it: once the finger has rested still
 /// for the hold's wait nothing is pressed yet, and lifting it there right-clicks where it rests; moving it past a
 /// hold's slack instead grabs, its primary button going down where it rested, and the drag follows the finger until the
-/// lift drops it. Another finger joining, or the hold being cut short, right-clicks nothing and drops a drag where it
-/// is. Pure.
+/// lift drops it. Another finger joining, or the hold being cut short, right-clicks nothing, its mark going, and drops
+/// a drag where it is. Pure.
 nonisolated struct TouchHold {
   /// What goes, for the stage to carry out.
   enum Step: Equatable {
@@ -16,6 +16,8 @@ nonisolated struct TouchHold {
     case drag(CGPoint)
     /// The drag's button comes up where the finger last was.
     case drop
+    /// The finger rested till its hold was cut short: nothing goes, and the hold's mark leaves the picture.
+    case letGo
   }
 
   /// Where the hold stands.
@@ -73,9 +75,13 @@ nonisolated struct TouchHold {
 
   /// Another finger joined it, or it was cut short.
   ///
-  /// - Returns: The steps: a drag drops, and a still finger right-clicks nothing.
+  /// - Returns: The steps: a drag drops, and a still finger is let go of and right-clicks nothing.
   mutating func ended() -> [Step] {
     defer { state = .idle }
-    return state == .dragging ? [.drop] : []
+    switch state {
+    case .idle: return []
+    case .still: return [.letGo]
+    case .dragging: return [.drop]
+    }
   }
 }

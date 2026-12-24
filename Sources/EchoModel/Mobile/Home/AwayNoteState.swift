@@ -1,11 +1,11 @@
 /// What a Mac's page says under its button while the Mac is out of reach and no way to it away from its network is
-/// kept: what it takes, beside the button that shows the page for adding a Mac.
+/// kept: what it takes, beside the button that adds it by a name typed.
 public struct AwayNoteState: Equatable, Sendable {
   /// "Away from home?".
   public var title: String
   /// "Needs Tailscale on both".
   public var detail: String
-  /// "Add by Name", which shows the page for adding a Mac.
+  /// "Add by Name", which opens the field for its name.
   public var addByName: String
 
   /// Creates the note.

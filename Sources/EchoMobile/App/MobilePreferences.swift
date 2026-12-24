@@ -7,7 +7,7 @@ import Observation
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the scene
 /// went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab and
 /// ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys row
-/// shows, whether its keys play haptics, whether ⌘. goes as Esc, the key that makes a trackpad's swipe the Mac's, how
+/// shows, whether Echo plays haptics, whether ⌘. goes as Esc, the key that makes a trackpad's swipe the Mac's, how
 /// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
 /// with no pick, whether Live and Line show over the keyboard, whether the tip about the Mac trackpad's gestures has
 /// shown, whether Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the
@@ -101,7 +101,7 @@ final class MobilePreferences {
     didSet { defaults.set(showKeys.rawValue, forKey: Key.showsKeys) }
   }
 
-  /// Whether the keys row's keys play haptics, where the device plays them: on unless the person turned them off.
+  /// Whether Echo plays haptics, where the device plays them: on unless the person turned them off.
   var haptics: Bool {
     didSet { defaults.set(haptics, forKey: Key.haptics) }
   }
@@ -226,6 +226,12 @@ final class MobilePreferences {
   var sentFiles: SentFiles {
     get { shared.sentFiles }
     set { shared.sentFiles = newValue }
+  }
+
+  /// Where the person is in the introduction (``SharedPreferences/introduction``).
+  var introduction: IntroductionProgress {
+    get { shared.introduction }
+    set { shared.introduction = newValue }
   }
 
   /// The actions run lately from the command palette on this device, latest first, which it lists first.

@@ -40,6 +40,37 @@ struct StageInputTests {
     #expect(sent.all.last == .letGo(LetGo()))
   }
 
+  @Test("over a paused picture a key with ⌘ goes nowhere while Control is chosen, and on to the system while watching")
+  func commandOverPause() {
+    let (input, _) = made()
+    let back = KeyPress.test(0x2F, 1 << 20, "[")
+    input.show(.controlling)
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    #expect(!input.began(back))
+    _ = input.ended(back)
+    input.draw(.studio(.watching) { .reconnecting($0) })
+    #expect(input.began(back))
+  }
+
+  @Test("⌘V and a click ask for control only while watching: over a pause with Control chosen they go nowhere")
+  func asksOnlyWhileWatching() {
+    let (input, _) = made()
+    let asked = Recorder<String>()
+    var events = StageEvents.none
+    events.watchingPaste = { asked.record("paste") }
+    events.watchingInput = { asked.record("click") }
+    input.events = events
+    input.show(.controlling)
+    let paste = KeyPress.test(0x19, 1 << 20, "v")
+    for (chosen, expected) in [(ViewerMode.controlling, []), (.watching, ["paste", "click"])] {
+      input.draw(.studio(chosen) { .reconnecting($0) })
+      #expect(input.began(paste) == (chosen == .watching))
+      _ = input.ended(paste)
+      input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+      #expect(asked.all == expected)
+    }
+  }
+
   @Test("a click while watching bounces Control rather than reaching the Mac")
   func clickWhileWatching() {
     let (input, sent) = made()
