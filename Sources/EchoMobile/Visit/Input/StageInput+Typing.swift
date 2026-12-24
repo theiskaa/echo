@@ -76,17 +76,27 @@ extension StageInput {
 
   /// Whether what a key writes stays here, as what the on-screen keyboard types does, rather than going to the Mac as a
   /// key: over a picture paused with control to come back, as the rest of what a pause kept from the Mac, in a password
-  /// field to clear first as a pause cut the password short, and in a line brought back to edit in Live, but for a Tab,
-  /// which still takes the Mac's focus on to where that line is to go.
+  /// field to clear first as a pause cut the password short, but for a Delete, which clears it, and in a line brought
+  /// back to edit in Live, but for a Tab, which still takes the Mac's focus on to where that line is to go.
   ///
-  /// - Parameter tab: Whether the key is Tab.
+  /// - Parameter written: What the key writes.
   /// - Returns: Whether it stays here.
-  func writesHere(tab: Bool) -> Bool {
-    let edits = !line && !secret && !commands && !buffer.waiting.isEmpty
-    return edits ? !tab : controlReturns || (secret ? hold.passwordCut : typesRest)
+  func writesHere(_ written: WrittenPress) -> Bool {
+    guard line || secret || commands || buffer.waiting.isEmpty else {
+      return written != .text("\t")
+    }
+    return controlReturns || (secret ? hold.passwordCut && written != .delete : typesRest)
   }
 
-  /// A hardware key went down where what it writes stays here (``writesHere(tab:)``). While the on-screen keyboard's
+  /// A key writes `written` here, as the on-screen keyboard would.
+  func write(_ written: WrittenPress) {
+    switch written {
+    case .text(let text): type(text)
+    case .delete: typeDelete()
+    }
+  }
+
+  /// A hardware key went down where what it writes stays here (``writesHere(_:)``). While the on-screen keyboard's
   /// text input is up it writes the key itself.
   ///
   /// - Parameters:
@@ -99,10 +109,7 @@ extension StageInput {
       return true
     }
     lineTaken.insert(usage)
-    switch written {
-    case .text(let text): type(text)
-    case .delete: typeDelete()
-    }
+    write(written)
     return false
   }
 
@@ -383,7 +390,7 @@ extension StageInput {
     typesOn()
     let waited = !buffer.waiting.isEmpty
     let sent = change(&buffer)
-    let stays = secret ? hold.keepsPassword(sent) : hold.paused || typesRest
+    let stays = secret ? hold.keepsPassword(sent, at: elapsed()) : hold.paused || typesRest
     guard !hold.wordMoved || buffer.marked != nil || typesRest else {
       wordChosen(sent)
       return

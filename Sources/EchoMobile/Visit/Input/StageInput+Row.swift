@@ -176,22 +176,21 @@ extension StageInput {
 
   // While Line owns the edits, an empty line too, the row's keys that type or edit write it, or do nothing, never
   // reaching the Mac: Delete deletes in the line, Space types one, Return inserts it; Esc, Tab, the arrows and the
-  // other editing keys stay with it. In Live, where what the keys write stays here (``writesHere(tab:)``), those that
+  // other editing keys stay with it. In Live, where what the keys write stays here (``writesHere(_:)``), those that
   // write do as the keyboard's. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
   private func lines(_ key: KeyRowKey) -> Bool {
-    guard lineEdits || writesHere(tab: key == .tab) else {
+    guard let written = WrittenPress(key), !lineEdits || key != .tab else {
+      switch key {
+      case .escape, .tab, .left, .right, .up, .down, .arrows, .forwardDelete, .home, .end, .pageUp, .pageDown,
+        .function, .shortcut:
+        return lineEdits
+      default: return false
+      }
+    }
+    guard lineEdits || writesHere(written) else {
       return false
     }
-    switch key {
-    case .delete: typeDelete()
-    case .space: type(" ")
-    case .returnKey: type("\n")
-    case .tab where !lineEdits: type("\t")
-    case .escape, .tab, .left, .right, .up, .down, .arrows, .forwardDelete, .home, .end, .pageUp, .pageDown,
-      .function, .shortcut:
-      return lineEdits
-    default: return false
-    }
+    write(written)
     return true
   }
 }

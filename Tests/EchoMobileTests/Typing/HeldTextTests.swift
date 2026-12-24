@@ -519,13 +519,16 @@ struct HeldTextTests {
     }
   }
 
-  @Test("a password a pause cut short is one until the person clears it, clicks or the Mac's focus moves")
+  @Test("a password a pause cut short is one until a Delete too late to mend a slip, a click or the focus moves")
   func passwordCut() {
+    let read = Duration.seconds(11) + HeldText.slip
     let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
-      ({ $0.pressed(KeyCode.escape, at: .seconds(13)) }, true),
+      ({ $0.pressed(KeyCode.escape, at: .seconds(60)) }, true),
       ({ $0.fieldHeard(.secret, turned: false, at: .seconds(60)) }, true),
-      ({ _ = $0.keepsPassword([.delete]) }, true),
-      ({ _ = ($0.keepsPassword([.delete]), $0.keepsPassword([.delete])) }, false),
+      ({ $0.pressed(KeyCode.delete, at: read - .milliseconds(1)) }, true),
+      ({ $0.pressed(KeyCode.delete, at: read) }, false),
+      ({ _ = ($0.keepsPassword([.typed("u")], at: read), $0.pressed(KeyCode.delete, at: read)) }, true),
+      ({ _ = ($0.keepsPassword([.typed("\n")], at: read), $0.pressed(KeyCode.delete, at: read)) }, false),
       ({ $0.mayMove(at: .seconds(13)) }, false),
       ({ $0.fieldHeard(.secret, turned: true, at: .seconds(13)) }, false),
     ]
@@ -544,20 +547,16 @@ struct HeldTextTests {
     }
   }
 
-  @Test("of a password a pause cut short nothing goes till Deletes took back what went nowhere, and one more goes")
+  @Test("of a password a pause cut short nothing but a Delete goes, however late, and over the pause not even that")
   func clearsPassword() {
     var hold = HeldText()
+    let typed: [[TypingBuffer.Sent]] = [[.typed("h")], [.text("un")], [.typed(" ")], [.typed("\n")], [.delete]]
     hold.pause(at: .seconds(10))
-    var kept = [
-      hold.keepsPassword([.typed("h")]), hold.keepsPassword([.text("un")]), hold.keepsPassword([.typed("\n")]),
-    ]
+    let over = typed.map { hold.keepsPassword($0, at: .seconds(11)) }
     _ = hold.resume(at: .seconds(12))
-    kept += [hold.keepsPassword([.typed("t")]), hold.keepsPassword([.typed("\n")])]
-    kept += (0..<4)
-      .map { _ in hold.keepsPassword([.delete]) }
-    #expect(!kept.contains(false))
-    let cleared = [hold.keepsPassword([.delete]), hold.keepsPassword([.typed("h")])]
-    #expect(cleared == [false, false])
+    let after = typed.map { hold.keepsPassword($0, at: .seconds(60)) }
+    #expect(over == [true, true, true, true, true])
+    #expect(after == [true, true, true, true, false])
   }
 
   @Test("a Return alone lost over a pause cuts no password short, and a Delete alone does")
@@ -566,7 +565,7 @@ struct HeldTextTests {
       var hold = HeldText()
       hold.went(secret: true, at: .milliseconds(9500))
       hold.pause(at: .seconds(10))
-      let kept = hold.keepsPassword([key])
+      let kept = hold.keepsPassword([key], at: .seconds(11))
       _ = hold.resume(at: .seconds(12))
       #expect(kept)
       #expect(hold.passwordCut == cuts)

@@ -393,7 +393,7 @@ final class StageInput {
       return false
     }
     let written = WrittenPress(press, shortcut: choice().shortcut, passwordCut: secret && hold.passwordCut)
-    if let written, writesHere(tab: written == .text("\t")) {
+    if let written, writesHere(written) {
       return writeHere(written, by: press.usage)
     }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.

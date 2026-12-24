@@ -738,7 +738,7 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("in a password field a pause kept letters from, nothing typed goes till it is cleared there, however late")
+  @Test("in a password field a pause kept letters from nothing goes, however late, but the Deletes that clear it there")
   func passwordRest() throws {
     let clock = ManualClock()
     let (input, sent) = settled(clock: clock)
@@ -755,17 +755,33 @@ struct StageInputTypingTests {
     _ = input.began(.test(0x28))
     input.type("\n")
     #expect(sent.all.count == before)
+    // Too soon after the last letter to be more than a slip mended.
+    input.typeDelete()
+    input.type("2")
     #expect(input.typed.passwordCut)
-    input.typeDelete()
-    input.tapRow(.delete)
-    _ = input.began(.test(0x2A))
-    input.typeDelete()
-    #expect(sent.all.count == before)
+    clock.advance(by: HeldText.slip)
     input.typeDelete()
     #expect(!input.typed.passwordCut)
     input.type("h")
     let deleted: [InputMessage] = try [.key(KeyCode.delete, true), .key(KeyCode.delete, false)]
-    #expect(try Array(sent.all.dropFirst(before)) == deleted + [text("h")])
+    #expect(try Array(sent.all.dropFirst(before)) == deleted + deleted + [text("h")])
+  }
+
+  @Test("Delete held on a keyboard or the keys row goes on deleting in a password field a pause cut short")
+  func passwordDeleteHeld() {
+    let holds: [(StageInput) -> Void] = [
+      { _ = $0.began(.test(0x2A)) },
+      { $0.row(.press(.delete), at: .zero) },
+    ]
+    for press in holds {
+      let (input, _) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.draw(paused)
+      input.type("h")
+      input.draw(.studio(.controlling))
+      press(input)
+      #expect(input.keys.repeats)
+    }
   }
 
   @Test("neither the keypad's Enter nor Return with ⇧ or ⌥ submits what a pause left of a password till it is cleared")
@@ -776,7 +792,8 @@ struct StageInputTypingTests {
       (.test(0x28, 1 << 19), KeyCode.returnKey, .option),
     ]
     for (press, code, modifiers) in enters {
-      let (input, sent) = settled()
+      let clock = ManualClock()
+      let (input, sent) = settled(clock: clock)
       input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
       input.type("hun")
       input.draw(paused)
@@ -786,7 +803,7 @@ struct StageInputTypingTests {
       #expect(!input.began(press))
       #expect(!input.ended(press))
       #expect(sent.all.count == before)
-      input.typeDelete()
+      clock.advance(by: HeldText.slip)
       input.typeDelete()
       _ = input.began(press)
       #expect(try sent.all.last == .key(code, true, modifiers))

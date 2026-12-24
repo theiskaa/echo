@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 
 /// What a hardware key writes, for what is typed over a paused picture, or just before it, to be kept as the on-screen
 /// keyboard's is. Any other key writes nothing and is only the Mac's: one with ⌘ or ⌃, ⌥Space, which opens Spotlight or
@@ -16,6 +17,17 @@ nonisolated enum WrittenPress: Equatable {
     switch self {
     case .text(let text): text.map { .typed($0) }
     case .delete: [.delete]
+    }
+  }
+
+  /// What a key of the keys row writes; nil for nothing.
+  init?(_ key: KeyRowKey) {
+    switch key {
+    case .returnKey: self = .text("\n")
+    case .tab: self = .text("\t")
+    case .space: self = .text(" ")
+    case .delete: self = .delete
+    default: return nil
     }
   }
 

@@ -12,7 +12,7 @@ import EchoWire
 /// field. The line being written as one comes back to edit waits among them for its turn, and is back once that one is
 /// sent or discarded. What is typed in Live may be a password until the Mac names the field it goes into as an ordinary
 /// text one, and again once anything may have left that field: it shows as dots then. A password never waits, and once
-/// some of it went nowhere no more of it goes until the person clears its field (``keepsPassword(_:)``). A pause never
+/// some of it went nowhere only Deletes go until the person clears its field (``keepsPassword(_:at:)``). A pause never
 /// empties the strip; only Clear, a discard and the end of the visit do, and nothing of it is kept on disk. Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
@@ -83,6 +83,10 @@ nonisolated struct HeldText {
   // The keys that may leave the Mac's field for another by themselves.
   private static let leavesField: Set<UInt16> = [KeyCode.tab, KeyCode.returnKey, KeyCode.enter, KeyCode.escape]
 
+  /// How long after the last of a password went nowhere a Delete still mends a slip in it; one later clears the field
+  /// there, as the line that asks for that has been read by then. A starting value, not measured.
+  static let slip = Duration.seconds(2)
+
   /// How long after a line comes back to the field by itself Insert and Discard do nothing, and after a Discard Live
   /// and Line, as a tap then is the second of a quick two meant for what stood there before. A starting value, not
   /// measured.
@@ -134,9 +138,9 @@ nonisolated struct HeldText {
   private(set) var aheadMoved = false
   // Whether what went just before the pause may be lost.
   private var lost = false
-  // How many Deletes take what of a password went nowhere, once a pause kept some of it from the Mac's field or may
-  // have lost what went of it just before; nil while that field has all of it.
-  private var cut: Int?
+  // When the last of a password went nowhere, once a pause kept some of it from the Mac's field or may have lost what
+  // went of it just before; nil while that field has all of it.
+  private var cut: Duration?
 
   /// Whether the Mac's password field may hold only part of what was typed: until the person clears it there, clicks
   /// or the focus there moves.
@@ -205,20 +209,18 @@ nonisolated struct HeldText {
   }
 
   /// Something was typed into the Mac's password field. Over a pause it goes nowhere, and once some of the password
-  /// did, no more of it goes, a Return least of all, however long it takes: it is only counted. A Delete takes that
-  /// back first, and one with nothing left to take back goes, as the person clears the field there.
+  /// did, no more of it goes, a Return least of all, however long it takes; only a Delete does, so the person sees the
+  /// field clear there.
   ///
-  /// - Parameter sent: What was typed.
+  /// - Parameters:
+  ///   - sent: What was typed.
+  ///   - time: When.
   /// - Returns: Whether it goes nowhere.
-  mutating func keepsPassword(_ sent: [TypingBuffer.Sent]) -> Bool {
-    guard paused || cut != nil else {
+  mutating func keepsPassword(_ sent: [TypingBuffer.Sent], at time: Duration) -> Bool {
+    guard paused || cut != nil && sent != [.delete] else {
       return false
     }
-    if !paused, cut == 0, sent == [.delete] {
-      cut = nil
-      return false
-    }
-    drops(sent)
+    drops(sent, at: time)
     return true
   }
 
@@ -232,7 +234,8 @@ nonisolated struct HeldText {
     restAt = nil
   }
 
-  /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held.
+  /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held. A Delete there clears a password cut short, unless it
+  /// comes so soon that it mends a slip (``slip``).
   ///
   /// - Parameters:
   ///   - code: The key.
@@ -241,6 +244,9 @@ nonisolated struct HeldText {
   mutating func pressed(_ code: UInt16, secret: Bool = false, at time: Duration) {
     if !KeyCode.isModifier(code) {
       went(secret: secret, at: time)
+    }
+    if code == KeyCode.delete, let cut, time - cut >= Self.slip {
+      self.cut = nil
     }
     if Self.leavesField.contains(code) {
       unanswered.append(time)
@@ -329,7 +335,7 @@ nonisolated struct HeldText {
     }
     guard !aheadMoved else {
       if lost, went?.secret == true {
-        cut = cut ?? 0
+        cut = cut ?? time
       }
       restAt = wordMoved || !sent.isEmpty || !typed.isEmpty ? time : nil
       apart += sent.map(\.attempt)
@@ -515,20 +521,21 @@ nonisolated struct HeldText {
     }
     if keeps(at: time), taken.contains(where: \.waits) {
       let dropped = password.filter(\.waits)
-      drops(dropped.map(\.sent))
+      drops(dropped.map(\.sent), at: time)
     }
   }
 
-  // Some of a password goes nowhere, so nothing typed after it over a pause goes by itself. It is only counted, as the
-  // Deletes that take it back; a Return or Tab is none of it.
-  private mutating func drops(_ password: [TypingBuffer.Sent]) {
-    for item in password {
-      switch item {
-      case .typed(let character) where CommittedText.key(character) != nil: break
-      case .typed(let character): cut = (cut ?? 0) + MacDelete.count([character])
-      case .text(let text), .fix(_, let text): cut = (cut ?? 0) + MacDelete.count(text)
-      case .delete: cut = max(0, (cut ?? 0) - 1)
+  // Some of a password goes nowhere, so nothing typed after it over a pause goes by itself. A Return or Tab is none of
+  // it.
+  private mutating func drops(_ password: [TypingBuffer.Sent], at time: Duration) {
+    let letters = password.filter { sent in
+      guard case .typed(let character) = sent else {
+        return true
       }
+      return CommittedText.key(character) == nil
+    }
+    if !letters.isEmpty {
+      cut = time
     }
     aheadMoved = aheadMoved || paused
   }
