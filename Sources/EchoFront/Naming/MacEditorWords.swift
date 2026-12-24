@@ -15,6 +15,11 @@ package enum MacEditorWords {
     localized: "Edit…",
     comment: "Settings, beside a Mac's name: opens the name and icon editor"
   )
+  /// Over the editor where it is a page of a sheet, as on an iPhone.
+  package static let title = String(
+    localized: "Rename",
+    comment: "Name and icon editor, on an iPhone: the page's title"
+  )
   /// What VoiceOver calls the name's field.
   package static let name = String(
     localized: "Name",

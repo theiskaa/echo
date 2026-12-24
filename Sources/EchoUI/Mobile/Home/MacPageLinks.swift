@@ -10,6 +10,7 @@ struct MacPageLinks: View {
   /// The editor of a Mac's name and icon, while this Mac is changed from its page.
   let editor: MacEditorState?
   let send: (MobileEvent) -> Void
+  @Environment(\.horizontalSizeClass) private var widthClass
   // Forget This Mac once tapped, while its question is up.
   @State private var forgetting: MacForgetState?
 
@@ -24,7 +25,9 @@ struct MacPageLinks: View {
         .contentShape(.rect)
       }
       .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
-      .macEditor(editor, for: .mac(id), at: .onPage, arrowEdge: .bottom) { send(.main(.editor($0))) }
+      .macEditor(editor, for: .mac(id), at: .onPage, arrowEdge: .bottom, oneColumn: widthClass == .compact) {
+        send(.main(.editor($0)))
+      }
       ActionRow(title: links.forget.title, isDestructive: true) { forgetting = links.forget }
     }
     .forgetQuestion($forgetting) { send(.settings($0)) }

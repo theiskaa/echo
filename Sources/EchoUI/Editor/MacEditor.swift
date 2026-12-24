@@ -4,7 +4,7 @@ import SwiftUI
 /// the icons to choose from where there are any (an iPhone's or iPad's own name has none), and Reset, Cancel and Save,
 /// one under another where text grows past their room. The name's field takes the keys as it opens; Return saves, Esc
 /// cancels. Where text grows, as on iOS, it is as wide as its icons at most and scrolls where it is taller than its
-/// room, as in a sheet with the keyboard up; one that fits stands in the room's middle.
+/// room, as with the keyboard up; one that fits stands in the room's middle.
 struct MacEditor: View {
   let editor: MacEditorState
   let send: (MacEditorEvent) -> Void

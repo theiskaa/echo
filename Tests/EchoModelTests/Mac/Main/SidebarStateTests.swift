@@ -33,6 +33,7 @@ struct SidebarStateTests {
       editor: MacEditorState(
         target: .thisMac,
         place: .onRow,
+        title: "",
         name: "",
         placeholder: "MacBook Pro",
         nameLabel: "Name",

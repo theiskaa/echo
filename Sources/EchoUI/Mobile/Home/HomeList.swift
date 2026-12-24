@@ -270,7 +270,7 @@ struct HomeList<Live: View>: View {
             menu(for: last.id, details: true)
           }
         }
-        .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .trailing) {
+        .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .trailing, oneColumn: oneColumn) {
           send(.settings(.editor($0)))
         }
       }
@@ -313,7 +313,7 @@ struct HomeList<Live: View>: View {
           .menuLift(corner: Radius.group)
           .contextMenu { menu(for: open.id, details: false) }
           .accessibilityActions { menu(for: open.id, details: false) }
-          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
+          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing, oneColumn: oneColumn) {
             send(.settings(.editor($0)))
           }
       }

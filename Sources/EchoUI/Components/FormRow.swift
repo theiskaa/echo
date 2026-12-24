@@ -133,8 +133,8 @@ struct FormRow<Name: View, Trailing: View>: View {
 
 extension FormRow where Trailing == EmptyView {
   /// A row with nothing at its end, such as one whose name is a field that takes the row's room.
-  init(symbol: String? = nil, @ViewBuilder name: () -> Name) {
-    self.init(symbol: symbol, name: name) {
+  init(symbol: String? = nil, isDevice: Bool = false, @ViewBuilder name: () -> Name) {
+    self.init(symbol: symbol, isDevice: isDevice, name: name) {
       EmptyView()
     }
   }

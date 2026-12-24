@@ -35,7 +35,7 @@ struct HomeMacRows<Menu: View>: View {
         .menuLift(corner: HomeLayout.pressCorner(oneColumn: oneCard))
         .contextMenu { menu(mac.id) }
         .accessibilityActions { menu(mac.id) }
-        .macEditor(editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
+        .macEditor(editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing, oneColumn: oneCard) {
           send(.settings(.editor($0)))
         }
         .overlay(alignment: .top) {

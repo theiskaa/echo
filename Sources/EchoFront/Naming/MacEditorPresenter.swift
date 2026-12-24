@@ -17,6 +17,7 @@ package enum MacEditorPresenter {
     return MacEditorState(
       target: target,
       place: edit.place,
+      title: MacEditorWords.title,
       name: edit.name,
       placeholder: edit.own,
       nameLabel: MacEditorWords.name,

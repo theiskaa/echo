@@ -31,6 +31,7 @@
       MacEditorState(
         target: target,
         place: place,
+        title: "Rename",
         name: name,
         placeholder: own,
         nameLabel: "Name",
