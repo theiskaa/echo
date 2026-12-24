@@ -39,8 +39,11 @@ struct AddMacPage: View {
           LocalNetworkNote(note: localNetwork, send: send)
         }
         nearby
+        // Each moves as one when what stands over it changes: its words would be at their new place before its card.
         elsewhere
+          .geometryGroup()
         before
+          .geometryGroup()
       }
     }
     .frame(maxWidth: SheetLayout.column)
