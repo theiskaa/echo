@@ -131,8 +131,8 @@ extension MobileController {
     visit.files?.refuse(.failed(.couldntRead), name: MobileWords.pickedFiles, count: 1)
   }
 
-  // The palette as it shows now.
-  private var shownPalette: PaletteState? {
+  /// The palette as it shows now.
+  var shownPalette: PaletteState? {
     paletteState(listed: search.directory.listed)
   }
 

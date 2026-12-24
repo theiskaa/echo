@@ -296,10 +296,18 @@ final class MobileController {
         self?.closeUnanswered(at: mac)
       }
     }
+    // The row lit in Actions stays the one Return runs while it can. Set only as it changes: setting it draws again.
+    let lit = follow { [weak self] in
+      self?.shownPalette?.chosen
+    } apply: { [weak self] lit in
+      if let self, lit != palette.chosen {
+        palette.drew(lit: lit)
+      }
+    }
     followings =
       [
         covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
-        heardAgain,
+        heardAgain, lit,
       ] + followIntroduction()
     keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()

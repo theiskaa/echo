@@ -211,6 +211,22 @@ struct MobileControllerMenuTests {
     #expect(controller.state.palette != nil)
   }
 
+  @Test(
+    "the row lit in Actions stays the one Return runs as the Mac opened lets this device in, and rows before it run",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func litRowStays() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.openPalette)
+    let lit = try #require(controller.state.palette?.chosen)
+    try await host.showPicture()
+    await untilObserved { controller.state.palette?.rows.first { $0.runs }?.action != lit }
+    #expect(controller.state.palette?.chosen == lit)
+  }
+
   @Test("the press of ⌘K that opened Actions, coming again as its field takes the keys, leaves it open")
   func actionsStayOpen() async throws {
     let controller = try await window()
