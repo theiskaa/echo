@@ -38,13 +38,11 @@ struct OtherWays: View {
         IntroductionList {
           IntroductionRow(
             symbol: "network",
-            title: elsewhere.title,
-            detail: elsewhere.detail,
+            title: elsewhere.line.title,
+            detail: elsewhere.line.detail,
             look: .compact
           ) {
-            if let tailscale = devices.tailscale {
-              RowButton(title: tailscale.title) { send(tailscale.event) }
-            }
+            RowButton(title: elsewhere.action.title) { send(elsewhere.action.event) }
           }
         }
       }

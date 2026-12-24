@@ -43,31 +43,46 @@
 
     /// The last page's middle with nothing found yet.
     static let introductionDevices = MacDevicesState(
-      heading: "Macs on this network",
+      heading: "Nearby Macs",
       macs: [],
       pair: "Pair",
       paired: "Paired",
       look: lookingAgain,
-      notice: IntroductionLine(
-        title: "Looking for your Macs",
-        detail: "On the other Mac, open Echo and turn on Share this Mac."
+      notice: MacDevicesState.Notice(
+        symbol: "wifi.exclamationmark",
+        line: IntroductionLine(
+          title: "Looking for your Macs",
+          detail: "On the other Mac, open Echo and turn on Share this Mac."
+        ),
+        isLooking: true
       ),
-      phone: MacPhoneState(heading: "iPhone or iPad", title: "Scan a code with Echo on it", show: "Show Code"),
+      phone: MacPhoneState(
+        heading: "iPhone or iPad",
+        symbol: "ipad.and.iphone",
+        title: "Scan a code with Echo on it",
+        show: "Show Code"
+      ),
       otherWays: "Other ways to add a device",
-      elsewhere: IntroductionLine(
-        title: "On another network?",
-        detail: "Use Tailscale on both, with the same account."
+      elsewhere: MacDevicesState.Elsewhere(
+        line: IntroductionLine(
+          title: "On another network?",
+          detail: "Use Tailscale on both, with the same account."
+        ),
+        action: RowAction(title: "Get Tailscale", event: .getTailscale)
       ),
-      tailscale: RowAction(title: "Get Tailscale", event: .getTailscale),
       getEcho: "No Echo there yet? Get it for a Mac, or ask for the iPhone and iPad beta, at echotail.net."
     )
 
     /// With Local Network off for Echo.
     static let introductionCantLook = variant(introductionDevices) { devices in
       devices.look = nil
-      devices.notice = IntroductionLine(
-        title: "Echo can't look around",
-        detail: "Turn on Echo in System Settings, Privacy & Security, Local Network."
+      devices.notice = MacDevicesState.Notice(
+        symbol: "wifi.exclamationmark",
+        line: IntroductionLine(
+          title: "Echo can't look around",
+          detail: "Turn on Echo in System Settings, Privacy & Security, Local Network."
+        ),
+        isLooking: false
       )
     }
 

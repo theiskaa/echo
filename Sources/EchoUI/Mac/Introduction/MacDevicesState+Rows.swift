@@ -1,12 +1,7 @@
 extension MacDevicesState {
-  /// The rows under the Macs' heading: the Macs, then the notice. The first is one and the same to the list whatever it
-  /// says, so the first Mac found takes the place of the row that looks for it, and nothing moves.
+  /// The rows under the Macs' heading, each by an identity of its own: the Macs, then the notice.
   var rows: [DeviceRow] {
-    var rows = macs.map(row) + (notice.map { [row(for: $0)] } ?? [])
-    if !rows.isEmpty {
-      rows[0].id = "first"
-    }
-    return rows
+    macs.map(row) + [notice.map(row)].compactMap(\.self)
   }
 
   private func row(_ device: MacDeviceState) -> DeviceRow {
@@ -24,13 +19,13 @@ extension MacDevicesState {
     )
   }
 
-  private func row(for notice: IntroductionLine) -> DeviceRow {
+  private func row(_ notice: Notice) -> DeviceRow {
     DeviceRow(
-      id: "notice",
-      symbol: "wifi.exclamationmark",
-      tile: macs.isEmpty && look?.isLooking == true ? .busy : .plain,
-      title: notice.title,
-      detail: notice.detail
+      id: notice.isLooking ? LookingPlace.id : "notice",
+      symbol: notice.symbol,
+      tile: notice.isLooking ? .busy : .plain,
+      title: notice.line.title,
+      detail: notice.line.detail
     )
   }
 }

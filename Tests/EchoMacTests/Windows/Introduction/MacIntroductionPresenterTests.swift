@@ -353,7 +353,8 @@ struct MacIntroductionPresenterTests {
         }
       )
     }
-    #expect(try page(false, false).notice?.title == MacIntroductionWords.looking)
+    #expect(try page(false, false).notice?.line.title == MacIntroductionWords.looking)
+    #expect(try page(false, false).notice?.isLooking == true)
     #expect(try page(true, false).notice == nil)
     #expect(try page(false, false).look?.isLooking == true)
     #expect(try page(true, true).look?.isLooking == true)
@@ -374,10 +375,11 @@ struct MacIntroductionPresenterTests {
     }
     for hasRow in [true, false] {
       let alone = try page(hasRow, false)
-      #expect(alone.notice?.title == IntroductionWords.cantLook)
+      #expect(alone.notice?.line.title == IntroductionWords.cantLook)
       #expect(alone.look == nil)
       let tailscale = try page(hasRow, true)
-      #expect(tailscale.notice?.title == MacIntroductionWords.cantLookHere)
+      #expect(tailscale.notice?.line.title == MacIntroductionWords.cantLookHere)
+      #expect(tailscale.notice?.isLooking == false)
       #expect(tailscale.look != nil)
     }
   }
@@ -387,16 +389,14 @@ struct MacIntroductionPresenterTests {
     let offered = { (change: @escaping (inout MacIntroductionFacts) -> Void) in
       try devices(state(.add) { facts, _ in change(&facts) })
     }
-    #expect(try offered { $0.hasTailscale = false }.tailscale?.event == .getTailscale)
-    #expect(try offered { $0.lastLook = .held }.tailscale?.event == .openTailscale)
-    #expect(try offered { $0.lastLook = .held }.elsewhere != nil)
-    #expect(try offered { _ in }.tailscale == nil)
+    #expect(try offered { $0.hasTailscale = false }.elsewhere?.action.event == .getTailscale)
+    #expect(try offered { $0.lastLook = .held }.elsewhere?.action.event == .openTailscale)
+    #expect(try offered { _ in }.elsewhere == nil)
     let there = FoundMac(name: "Work", address: "work", online: false)
     let listed = try offered { facts in
       facts.lastLook = .held
       facts.directory.onTailnet = [there]
     }
-    #expect(listed.tailscale == nil)
     #expect(listed.elsewhere == nil)
   }
 

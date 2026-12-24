@@ -123,7 +123,7 @@ enum MacIntroductionWords {
     comment: "The introduction on the Mac: under the last page's title, once a device is paired"
   )
   static let heading = String(
-    localized: "Macs on this network",
+    localized: "Nearby Macs",
     comment: "The introduction on the Mac: over the Macs on its last page; Looking… or Look Again is beside it"
   )
   static let phone = String(

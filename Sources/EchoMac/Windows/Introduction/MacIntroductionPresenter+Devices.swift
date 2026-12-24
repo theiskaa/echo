@@ -27,7 +27,6 @@ extension MacIntroductionPresenter {
 
   private static func devices(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacDevicesState {
     let macs = macs(facts, in: window)
-    let tailscale = tailscale(facts)
     return MacDevicesState(
       heading: MacIntroductionWords.heading,
       macs: macs,
@@ -37,10 +36,16 @@ extension MacIntroductionPresenter {
       notice: notice(facts, isEmpty: macs.isEmpty),
       phone: facts.shares ? phone(facts, in: window) : nil,
       otherWays: MacIntroductionWords.otherWays,
-      elsewhere: tailscale.map { _ in
-        IntroductionLine(title: MacIntroductionWords.elsewhere, detail: MacIntroductionWords.elsewhereDetail)
-      },
-      tailscale: tailscale,
+      elsewhere: tailscale(facts)
+        .map { action in
+          MacDevicesState.Elsewhere(
+            line: IntroductionLine(
+              title: MacIntroductionWords.elsewhere,
+              detail: MacIntroductionWords.elsewhereDetail
+            ),
+            action: action
+          )
+        },
       getEcho: facts.shares ? MacIntroductionWords.getEchoOrBeta : IntroductionWords.getEcho
     )
   }
@@ -50,6 +55,7 @@ extension MacIntroductionPresenter {
     let joined = facts.directory.paired.last { $0.address == nil && !IntroductionMacs.isMac($0) }
     return MacPhoneState(
       heading: MacIntroductionWords.phone,
+      symbol: "ipad.and.iphone",
       title: MacIntroductionWords.scan,
       joined: joined.map { phone in
         let look = window.looks.look(of: phone)
@@ -129,14 +135,16 @@ extension MacIntroductionPresenter {
   }
 
   // Why a Mac isn't there: none is found yet, or Local Network is off, which it says under the Macs there too.
-  private static func notice(_ facts: MacIntroductionFacts, isEmpty: Bool) -> IntroductionLine? {
+  private static func notice(_ facts: MacIntroductionFacts, isEmpty: Bool) -> MacDevicesState.Notice? {
     let words = MacIntroductionWords.self
-    guard facts.lastLook == .refused else {
-      return isEmpty ? IntroductionLine(title: words.looking, detail: words.lookingDetail) : nil
-    }
-    return facts.hasTailscale
-      ? IntroductionLine(title: words.cantLookHere, detail: words.cantLookHereDetail)
-      : IntroductionLine(title: IntroductionWords.cantLook, detail: words.cantLookDetail)
+    let isRefused = facts.lastLook == .refused
+    let line: IntroductionLine? =
+      switch (isRefused, facts.hasTailscale) {
+      case (true, true): IntroductionLine(title: words.cantLookHere, detail: words.cantLookHereDetail)
+      case (true, false): IntroductionLine(title: IntroductionWords.cantLook, detail: words.cantLookDetail)
+      case (false, _): isEmpty ? IntroductionLine(title: words.looking, detail: words.lookingDetail) : nil
+      }
+    return line.map { MacDevicesState.Notice(symbol: "wifi.exclamationmark", line: $0, isLooking: !isRefused) }
   }
 
   // Only while there is something to do about it: to get it, or, once a look found no Mac there, to open it, where the
