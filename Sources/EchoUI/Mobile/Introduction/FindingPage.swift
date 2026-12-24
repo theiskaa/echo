@@ -1,64 +1,57 @@
 import SwiftUI
 
-/// Finding the person's Mac, on iOS, under the mark that looks for it: nothing until a look has said something, then
-/// the Macs found, each with Pair, over what to do where the person's own isn't there; or, with none, what to do on the
-/// Mac while Echo keeps looking. What comes rises into its place, and what goes only fades.
+/// Finding the person's Mac, on iOS: a row that says Echo looks, with what to do on the Mac under it once a look found
+/// none; or the Macs found, a card each with Pair, over Look Again; or why Echo can't look. The first Mac found takes
+/// the looking row's place, where the two fade across each other (``FindingPlace``); what else comes rises into its
+/// place, and what goes only fades.
 struct FindingPage: View {
   let shown: MobileIntroductionState.Body
   let send: (MainEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.dynamicTypeSize) private var textSize
   // The Macs found now, which a press asks, as Return may press a button as it was drawn before.
   @State private var found: [NearbyMacState] = []
+  // Whose card stands where Echo looked, up to what the page showed last.
+  @State private var place = FindingPlace()
 
   var body: some View {
-    ZStack(alignment: .top) {
+    VStack(spacing: IntroductionLayout.stackedGap) {
+      ForEach(shown.cards(in: place.once(showing: shown)), content: card)
       switch shown {
-      case .found(let macs, let pair, let takesReturn, let notHere, let look):
-        VStack(spacing: IntroductionLayout.stackedGap) {
-          ForEach(macs) { mac in
-            FindingCard(mac: mac, pair: pair, takesReturn: takesReturn) { press(mac.id) }
-              .transition(rise)
-          }
-          otherwise(notHere, look: look)
-        }
-        .transition(rise)
-      case .noneYet(let steps):
-        MacSteps(steps: steps, ground: Colors.introductionCard)
+      case .looking(_, let help?):
+        FindingHelp(help: help)
+          .modifier(IntroductionPlace())
           .transition(rise)
-      case .nothing, .onMac, .pairing:
+      case .found(_, _, _, let question, let look):
+        FindingAgain(question: question, look: look) { send(.lookAgain) }
+          .geometryGroup()
+          .modifier(IntroductionPlace())
+          .transition(rise)
+      case .off(let off):
+        FindingOff(off: off, press: send)
+          .modifier(IntroductionPlace())
+          .transition(rise)
+      case .nothing, .looking, .pairing:
         EmptyView()
       }
     }
-    .animation(reduceMotion ? Motion.reduced : Motion.introductionMove, value: shown)
-    .onChange(of: shown.found, initial: true) { _, macs in
-      found = macs
+    .animation(Motion.introductionMove(still: reduceMotion), value: shown)
+    .onChange(of: shown, initial: true) { _, now in
+      found = now.found
+      place = place.once(showing: now)
     }
   }
 
-  // What to do where the person's own Mac isn't listed, with Look Again beside the words, or under them where text is
-  // at an accessibility size.
-  private func otherwise(_ words: String, look: LookAgainState) -> some View {
-    otherwiseLayout {
-      Text(words)
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      LookAgainButton(look: look, size: .small) { send(.lookAgain) }
-    }
-    .padding(IntroductionLayout.notHereInset)
+  private func card(_ row: FindingRow) -> some View {
+    FindingCard(row: row, press: press)
+      // Words that change while the card still moves go with it, rather than wait where it ends.
+      .geometryGroup()
+      .modifier(IntroductionPlace())
+      .transition(rise)
   }
 
-  private var otherwiseLayout: AnyLayout {
-    textSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.m))
-      : AnyLayout(HStackLayout(spacing: Spacing.m))
-  }
-
-  private func press(_ mac: String) {
-    if found.contains(where: { $0.id == mac && $0.canPair }) {
-      send(.open(id: mac))
+  private func press(_ mac: NearbyMacState) {
+    if found.contains(where: { $0.id == mac.id && $0.canPair }) {
+      send(.open(id: mac.id))
     }
   }
 
@@ -68,7 +61,7 @@ struct FindingPage: View {
 }
 
 #if DEBUG
-  #Preview("One Mac, some with one that connects, and none, light and dark") {
+  #Preview("Looking, none found, one Mac, some, one that connects, and Local Network off, light and dark") {
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.xl) {
         ForEach(PreviewStates.introductionFindings, id: \.name) { sample in

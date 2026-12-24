@@ -8,7 +8,6 @@ struct IntroductionPresenting: ViewModifier {
   /// Whether a Mac's picture is what shows once it goes.
   let toPicture: Bool
   let send: (MainEvent) -> Void
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.splashLandings) private var landings
 
   func body(content: Content) -> some View {
@@ -38,9 +37,6 @@ struct IntroductionPresenting: ViewModifier {
   }
 
   private var fade: Animation? {
-    guard !toPicture else {
-      return nil
-    }
-    return reduceMotion ? Motion.reduced : Motion.introductionFade
+    toPicture ? nil : Motion.introductionFade
   }
 }

@@ -1,25 +1,22 @@
 import SwiftUI
 
-/// The middle of the introduction's Use page on the Mac: what this Mac is for, as one group of two choices. A click and
-/// all four arrows choose, as the two stand beside each other or one over the other, so it has the keyboard's focus as
-/// the page comes.
+/// The middle of the introduction's Use page on the Mac: what this Mac is for, as one group of two choices, one under
+/// the other. A click and all four arrows choose, so it has the keyboard's focus as the page comes.
 struct UsePage: View {
   let shares: Bool
   let isEnabled: Bool
-  let share: IntroductionLine
-  let see: IntroductionLine
+  let share: MacUseState
+  let see: MacUseState
   /// What the two are asked under, which VoiceOver names the group by.
   let question: String
-  let middle: IntroductionMiddle
   let choose: (Bool) -> Void
   @FocusState private var hasKeys: Bool
 
   var body: some View {
-    middle.halves {
-      UseChoice(line: share, shares: true, isChosen: shares, middle: middle) { choose(true) }
-      UseChoice(line: see, shares: false, isChosen: !shares, middle: middle) { choose(false) }
+    VStack(spacing: IntroductionLayout.choiceGap) {
+      UseChoice(use: share, isChosen: shares) { choose(true) }
+      UseChoice(use: see, isChosen: !shares) { choose(false) }
     }
-    .fixedSize(horizontal: false, vertical: true)
     .disabled(!isEnabled)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(question)
@@ -41,18 +38,18 @@ struct UsePage: View {
 }
 
 #if DEBUG
-  #Preview("In the box, light and dark") {
+  #Preview("Light and dark") {
     LightAndDark {
       UsePage(
         shares: true,
         isEnabled: true,
-        share: PreviewStates.introductionCards[0],
-        see: PreviewStates.introductionCards[1],
-        question: PreviewStates.introductionPage.title,
-        middle: PreviewStates.introductionBox
+        share: PreviewStates.introductionUses[0],
+        see: PreviewStates.introductionUses[1],
+        question: PreviewStates.introductionPage.title
       ) { _ in }
+      .frame(width: PreviewStates.introductionBox.width)
       .padding()
-      .background(Colors.card)
+      .background(Colors.page)
     }
   }
 #endif

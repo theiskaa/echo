@@ -62,9 +62,10 @@ struct IntroductionPressesTests {
     let fewer = PreviewStates.variant(macs) { $0.macs.removeFirst() }
     let before = Self.finding(MacIntroductionState(frame: PreviewStates.macAdd.frame, body: .devices(fewer)).rows)
     #expect(Self.rests(Self.presses(from: before, to: listed)))
-    let cards = PreviewStates.introductionFindings.prefix(2)
+    let cards = PreviewStates.introductionFindings.prefix(4)
       .map { Self.finding($0.state.rows) }
-    #expect(Self.rests(Self.presses(from: cards[0], to: cards[1])))
+    #expect(Self.rests(Self.presses(from: cards[1], to: cards[2])))
+    #expect(Self.rests(Self.presses(from: cards[2], to: cards[3])))
     #expect(Self.rests(Self.presses(from: Self.finding(["air", "studio"]), to: Self.finding(["studio", "air"]))))
   }
 

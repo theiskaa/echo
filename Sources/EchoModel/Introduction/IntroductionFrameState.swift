@@ -1,26 +1,10 @@
-/// What every page of the introduction has, whatever is in its middle: Echo's mark, the title and the line under it,
-/// a small note, the buttons at its foot, and the way back.
+/// What every page of the introduction has under Echo's mark, whatever is in its middle: the title and the line under
+/// it, a small note, the buttons at its foot, the way back, and which step it is.
 public struct IntroductionFrameState: Equatable, Sendable {
-  /// Where Echo's mark stands. It moves there from where it was.
-  public enum Mark: Equatable, Sendable {
-    /// Large, over the welcome.
-    case welcome
-    /// Small, over a page's title.
-    case small
-    /// In the page's middle, where ``looking`` has it, without the rings.
-    case still
-    /// In the page's middle, with rings going out from it, while Echo looks for Macs.
-    case looking
-    /// In the page's middle, with rings, while a Mac is asked.
-    case waiting
-    /// Not on the page.
-    case hidden
-  }
-
   /// Which page it is, so a change of it slides and any other change only fades.
   public var step: IntroductionStep
-  /// Where the mark stands.
-  public var mark: Mark
+  /// How far along its front end's pages it is, 0 for the welcome: one further on comes in from the other side.
+  public var place: Int
   /// The page's title, whatever state the page is in.
   public var title: String
   /// The line under the title.
@@ -35,21 +19,24 @@ public struct IntroductionFrameState: Equatable, Sendable {
   public var back: IntroductionButton?
   /// What Esc sends; nil when Esc does nothing.
   public var escape: MainEvent?
+  /// Which step it is, of how many; nil for a page that is none.
+  public var steps: IntroductionSteps?
 
   /// Creates the frame.
   public init(
     step: IntroductionStep,
-    mark: Mark,
+    place: Int = 0,
     title: String,
     line: String,
     note: String? = nil,
     main: IntroductionButton? = nil,
     quiet: IntroductionButton? = nil,
     back: IntroductionButton? = nil,
-    escape: MainEvent? = nil
+    escape: MainEvent? = nil,
+    steps: IntroductionSteps? = nil
   ) {
     self.step = step
-    self.mark = mark
+    self.place = place
     self.title = title
     self.line = line
     self.note = note
@@ -57,5 +44,6 @@ public struct IntroductionFrameState: Equatable, Sendable {
     self.quiet = quiet
     self.back = back
     self.escape = escape
+    self.steps = steps
   }
 }

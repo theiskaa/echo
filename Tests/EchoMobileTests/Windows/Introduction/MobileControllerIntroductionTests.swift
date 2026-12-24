@@ -87,7 +87,6 @@ struct MobileControllerIntroductionTests {
     await onPage(controller)
     #expect(controller.state.introduction?.frame.step == .welcome)
     controller.send(.main(.introduction(.next)))
-    controller.send(.main(.introduction(.next)))
     #expect(controller.state.introduction?.frame.step == .find)
     await clock.until(asleep: .milliseconds(450))
     #expect(looked.all.isEmpty)
@@ -111,7 +110,7 @@ struct MobileControllerIntroductionTests {
     await clock.until(asleep: .milliseconds(450))
     clock.advance(by: .milliseconds(450))
     await nextLook()
-    await untilObserved { controller.state.introduction?.frame.title == MobileIntroductionWords.foundOne }
+    await untilObserved { controller.state.introduction?.frame.title == MobileIntroductionWords.found(1) }
     await untilObserved { !controller.search.isLooking }
     controller.send(.main(.lookAgain))
     await nextLook()
@@ -119,7 +118,16 @@ struct MobileControllerIntroductionTests {
     #expect(clock.sleeping == 0)
   }
 
-  @Test("Skip for now is followed by one look, and no page comes back at the next launch")
+  @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way in it, over the page")
+  func otherWays() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    controller.send(.main(.introduction(.scan)))
+    #expect(controller.state.scan?.showsOtherWays == true)
+    #expect(controller.state.introduction?.frame.step == .find)
+  }
+
+  @Test("Not Now on the welcome is followed by one look, and no page comes back at the next launch")
   func looksOnceSkipped() async throws {
     let controller = try await controller()
     await onPage(controller)
@@ -162,7 +170,7 @@ struct MobileControllerIntroductionTests {
 
   @Test("with no key to pair with the window says so, with no page over it, and the page left at stays for next time")
   func noKey() {
-    choices.set("onMac", forKey: "introduction")
+    choices.set("find", forKey: "introduction")
     let controller = MobileController(
       device: .failure(.closed),
       kind: .iPhone,
@@ -173,7 +181,7 @@ struct MobileControllerIntroductionTests {
     controller.enter(.active)
     #expect(controller.state.introduction == nil)
     #expect(!controller.menu.introducing)
-    #expect(MobilePreferences(choices, kind: .iPhone).introduction.step == .onMac)
+    #expect(MobilePreferences(choices, kind: .iPhone).introduction.step == .find)
   }
 
   @Test("Echo in front again on the last page stops the look under way, which never hears Local Network's answer")
@@ -212,6 +220,32 @@ struct MobileControllerIntroductionTests {
     }
     #expect(macs.map(\.id) == ["Office.local"])
     await clock.until(asleep: .seconds(3))
+  }
+
+  @Test("Back from the last page stops the look under way, and no other comes on the welcome")
+  func backStopsTheLook() async throws {
+    let controller = try await controller(kept: "find", stalls: true)
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    clock.advance(by: .milliseconds(450))
+    await nextLook()
+    #expect(controller.search.isLooking)
+    controller.send(.main(.introduction(.back)))
+    #expect(!controller.search.isLooking)
+    #expect(controller.state.introduction?.frame.step == .welcome)
+    #expect(clock.sleeping == 0)
+  }
+
+  @Test("a sheet over the last page, as Settings, holds the page's next look until it is put away")
+  func sheetHoldsTheLook() async throws {
+    let controller = try await controller(kept: "find")
+    await onPage(controller)
+    await clock.until(asleep: .milliseconds(450))
+    controller.send(.openSettings)
+    await eventually { clock.sleeping == 0 }
+    controller.send(.closeSettings)
+    await clock.until(asleep: .milliseconds(450))
+    #expect(looked.all.isEmpty)
   }
 
   // Studio was found on the last page and let this device in once the codes matched; its picture hasn't come.

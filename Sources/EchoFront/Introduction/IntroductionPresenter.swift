@@ -6,11 +6,10 @@ package enum IntroductionPresenter {
   /// The first page.
   ///
   /// - Parameter line: What Echo does on this device, under the title.
-  /// - Returns: The frame: Get Started, Skip for now under it, no way back.
+  /// - Returns: The frame: Get Started, Not Now under it, no way back.
   package static func welcome(line: String) -> IntroductionFrameState {
     IntroductionFrameState(
       step: .welcome,
-      mark: .welcome,
       title: IntroductionWords.welcome,
       line: line,
       main: IntroductionButton(
@@ -19,15 +18,14 @@ package enum IntroductionPresenter {
         isProminent: true,
         takesReturn: true
       ),
-      quiet: IntroductionButton(title: IntroductionWords.skip, event: .introduction(.skip))
+      quiet: IntroductionButton(title: IntroductionWords.notNow, event: .introduction(.skip))
     )
   }
 
-  /// A page after the first: Back at its corner, which Esc presses too.
+  /// A page after the first, with Back, which Esc presses too.
   ///
   /// - Parameters:
   ///   - step: Which page.
-  ///   - mark: Where Echo's mark stands; small over the title unless given.
   ///   - title: The page's title.
   ///   - line: The line under it.
   ///   - note: The small line under the page's middle, if any.
@@ -36,7 +34,6 @@ package enum IntroductionPresenter {
   /// - Returns: The frame.
   package static func page(
     _ step: IntroductionStep,
-    mark: IntroductionFrameState.Mark = .small,
     title: String,
     line: String,
     note: String? = nil,
@@ -45,7 +42,7 @@ package enum IntroductionPresenter {
   ) -> IntroductionFrameState {
     IntroductionFrameState(
       step: step,
-      mark: mark,
+      place: IntroductionProgress.place(of: step),
       title: title,
       line: line,
       note: note,
@@ -96,10 +93,9 @@ package enum IntroductionPresenter {
     }
     let leave = visit.chrome.trailing.map { IntroductionButton(title: $0, event: .viewer(.leave)) }
     let quiet = message.secondary.map { IntroductionButton(title: $0.title, event: .viewer($0.event)) }
-    let waits = message.isBusy || (visit.pairing && !comparing)
     let frame = IntroductionFrameState(
       step: step,
-      mark: waits ? .waiting : .hidden,
+      place: IntroductionProgress.place(of: step),
       title: message.title,
       line: message.body,
       main: main,

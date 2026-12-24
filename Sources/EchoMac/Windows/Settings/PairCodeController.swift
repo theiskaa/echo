@@ -214,6 +214,7 @@ final class PairCodeController {
       return
     }
     opening()
+    sharing.start()
     session = PairCodeSession()
     changed()
     following = follow { [sharing] in

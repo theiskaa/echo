@@ -6,11 +6,11 @@ struct MacIntroductionView: View {
   let state: MacIntroductionState
   let send: (MainEvent) -> Void
   @Environment(\.splashLandings) private var landings
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     IntroductionPage(
       frame: state.frame,
-      steps: Self.steps,
       isPairing: state.isPairing,
       rows: state.rows,
       hasOpened: landings.haveOpened,
@@ -18,12 +18,12 @@ struct MacIntroductionView: View {
     ) { middle, press in
       content(in: middle, press: press)
     } problem: { press in
-      if let problem = state.problem {
-        FormGroup(look: .card) {
-          WarningRow(row: problem) { press(.introduction(.settings($0))) }
-        }
+      if !state.problemLeads {
+        problem(press: press)
       }
     }
+    // What is under something that grows or shrinks in the middle goes with it.
+    .animation(Motion.introductionMove(still: reduceMotion), value: state)
     .onChange(of: News(step: state.frame.step, lines: state.news)) { old, new in
       announce(new, after: old)
     }
@@ -42,23 +42,28 @@ struct MacIntroductionView: View {
         isEnabled: isEnabled,
         share: share,
         see: see,
-        question: state.frame.title,
-        middle: middle
+        question: state.frame.title
       ) {
         press(.introduction(.share($0)))
       }
-    case .permissions(let rows, let next):
-      PermissionsPage(
-        rows: rows,
-        next: next,
-        middle: middle
-      ) {
-        press(.introduction(.settings($0)))
-      }
+    case .permissions(let permissions):
+      PermissionsPage(permissions: permissions) { press(.introduction(.settings($0))) }
     case .devices(let devices):
-      DevicesPage(devices: devices, middle: middle, send: press)
+      VStack(spacing: IntroductionLayout.groupGap) {
+        problem(press: press)
+          .transition(Motion.introductionRise(still: reduceMotion))
+        DevicesPage(devices: devices, send: press)
+      }
     case .pairing(let message):
       IntroductionPairing(message: message, middle: middle, send: press)
+    }
+  }
+
+  @ViewBuilder private func problem(press: @escaping (MainEvent) -> Void) -> some View {
+    if let problem = state.problem {
+      FormGroup(look: .card) {
+        WarningRow(row: problem) { press(.introduction(.settings($0))) }
+      }
     }
   }
 
@@ -72,8 +77,6 @@ struct MacIntroductionView: View {
         .post()
     }
   }
-
-  private static let steps = [IntroductionStep.welcome, .use, .allow, .add]
 
   private struct News: Equatable {
     let step: IntroductionStep
@@ -90,7 +93,7 @@ struct MacIntroductionView: View {
     MacIntroductionSample(room: PreviewStates.introductionRooms[1])
   }
 
-  #Preview("Every page, 860 × 608") {
+  #Preview("Every page, 1120 × 728") {
     MacIntroductionSample(room: PreviewStates.introductionRooms[2])
   }
 #endif

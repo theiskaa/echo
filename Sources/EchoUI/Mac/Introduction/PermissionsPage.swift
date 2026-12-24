@@ -1,43 +1,32 @@
 import SwiftUI
 
-/// The middle of the introduction's Allow page on the Mac: the permissions macOS asks for, each a card. Beside each
-/// other, or alone, a card has a whole half and its parts in the middle; in a narrow window they are rows.
+/// The middle of the introduction's Allow page on the Mac: the permissions macOS asks for in one list, done in order.
+/// The one to do now is plain, with a spinner once it was asked for; one that is on has its tick, and any other is
+/// quieter. The page's main button does what the one to do now needs, and a click on a row still off asks for its own.
 struct PermissionsPage: View {
-  let rows: [PermissionRowState]
-  /// The row whose Allow… is the one to press.
-  let next: String?
-  let middle: IntroductionMiddle
+  let permissions: [MacPermissionState]
   let send: (SettingsEvent) -> Void
 
   var body: some View {
-    middle.halves {
-      ForEach(rows) { row in
-        PermissionCard(row: row, isNext: row.id == next, isWhole: middle.isSplit || rows.count == 1, send: send)
-          .frame(width: rows.count == 1 ? middle.width : middle.half)
-          .frame(minHeight: middle.halfHeight)
+    IntroductionList {
+      ForEach(permissions) { permission in
+        PermissionAsk(permission: permission, send: send)
       }
     }
-    .fixedSize(horizontal: false, vertical: true)
   }
 }
 
 #if DEBUG
-  #Preview("Shared, and only seeing, light and dark") {
-    LightAndDark {
+  #Preview("In every standing, light and dark") {
+    LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
-        PermissionsPage(
-          rows: Array(PreviewStates.introductionPermissions.prefix(2)),
-          next: PreviewStates.introductionPermissions[0].id,
-          middle: PreviewStates.introductionBox
-        ) { _ in }
-        PermissionsPage(
-          rows: Array(PreviewStates.introductionPermissions.suffix(1)),
-          next: nil,
-          middle: PreviewStates.introductionBox
-        ) { _ in }
+        ForEach(PreviewStates.introductionPermissions, id: \.name) { sample in
+          PermissionsPage(permissions: sample.state) { _ in }
+        }
       }
+      .frame(width: PreviewStates.introductionBox.width)
       .padding()
-      .background(Colors.card)
+      .background(Colors.page)
     }
   }
 #endif

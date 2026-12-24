@@ -2,7 +2,7 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The introduction's last page on the Mac: a code for an iPhone or iPad, and the person's other Macs.
+/// The introduction's last page on the Mac: the person's other Macs, and a code for an iPhone or iPad.
 extension MacIntroductionPresenter {
   /// The page.
   ///
@@ -13,74 +13,77 @@ extension MacIntroductionPresenter {
   static func add(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
     // Whoever may only open this Mac isn't on the page of one that only sees others, so nothing there is paired yet.
     let isPaired = facts.directory.paired.contains { facts.shares || $0.address != nil }
-    let problem = SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)
-    let note = facts.shares ? MacIntroductionWords.getEchoOrBeta : IntroductionWords.getEcho
     return MacIntroductionState(
       frame: IntroductionPresenter.page(
         .add,
         title: facts.shares ? MacIntroductionWords.addDevices : MacIntroductionWords.addMacs,
-        line: isPaired ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOnce,
-        note: problem == nil ? note : nil,
-        main: IntroductionPresenter.onward(
-          isPaired ? IntroductionWords.done : IntroductionWords.notNow,
-          ready: isPaired
-        )
+        line: isPaired && !isHeld(facts) ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOne,
+        main: IntroductionPresenter.onward(IntroductionWords.done, ready: !isHeld(facts))
       ),
       body: .devices(devices(facts, in: window)),
-      problem: problem
+      problem: SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)
     )
   }
 
   private static func devices(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacDevicesState {
     let macs = macs(facts, in: window)
-    let looks = looks(facts)
-    let tailscale = tailscale(facts)
     return MacDevicesState(
-      phone: facts.shares ? phone(window) : nil,
-      joined: facts.shares ? joined(facts, looks: window.looks) : nil,
-      heading: MainWords.nearbyMacs,
+      heading: MacIntroductionWords.heading,
       macs: macs,
       pair: IntroductionWords.pair,
       paired: MacIntroductionWords.paired,
-      notHere: macs.isEmpty ? nil : looks.under,
-      look: macs.isEmpty || !looks.goOn ? nil : MainPresenter.lookAgain(window),
-      empty: macs.isEmpty ? looks.empty : nil,
-      isLooking: macs.isEmpty && looks.goOn,
-      elsewhere: tailscale == nil ? nil : MacIntroductionWords.elsewhere,
-      tailscale: tailscale
+      look: look(facts, isEmpty: macs.isEmpty, in: window),
+      notice: notice(facts, isEmpty: macs.isEmpty),
+      phone: facts.shares ? phone(facts, in: window) : nil,
+      otherWays: MacIntroductionWords.otherWays,
+      elsewhere: tailscale(facts)
+        .map { action in
+          MacDevicesState.Elsewhere(
+            line: IntroductionLine(
+              title: MacIntroductionWords.elsewhere,
+              detail: MacIntroductionWords.elsewhereDetail
+            ),
+            action: action
+          )
+        },
+      getEcho: facts.shares ? MacIntroductionWords.getEchoOrBeta : IntroductionWords.getEcho
     )
   }
 
   // No code can be shown while sharing isn't running, nor while an update hands it over.
-  private static func phone(_ window: MainFacts) -> PairCodeRowState {
-    PairCodeRowState(
-      symbol: "iphone",
-      title: MacIntroductionWords.phone,
-      detail: MacIntroductionWords.phoneDetail,
+  private static func phone(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacPhoneState {
+    let joined = facts.directory.paired.last { $0.address == nil && !IntroductionMacs.isMac($0) }
+    return MacPhoneState(
+      heading: MacIntroductionWords.phone,
+      symbol: "ipad.and.iphone",
+      title: MacIntroductionWords.scan,
+      joined: joined.map { phone in
+        let look = window.looks.look(of: phone)
+        return MacIntroductionWords.joined(look.shownName(own: phone.name))
+      },
       show: PairCodeWords.showCode,
       isEnabled: window.panel.isSharing && window.panel.canShare
     )
   }
 
-  private static func joined(_ facts: MacIntroductionFacts, looks: MacLooks) -> String? {
-    guard let phone = facts.directory.paired.last(where: { $0.address == nil && !IntroductionMacs.isMac($0) }) else {
-      return nil
-    }
-    let look = looks.look(of: phone)
-    return look.shownName(own: phone.name)
-  }
-
-  // Those to pair with, those that may open this Mac and weren't found, then those paired.
+  // Those paired, which one found later then never moves, those to pair with, then those that may open this Mac and
+  // weren't found.
   private static func macs(_ facts: MacIntroductionFacts, in window: MainFacts) -> [MacDeviceState] {
     let macs = IntroductionMacs(facts.directory, listed: window.macs, shares: facts.shares)
     let opening = window.visit?.row(in: window.macs) ?? window.opening
+    let paired = macs.paired.map { mac in
+      let isMutual = facts.shares && mac.mayConnectHere
+      let opens = isMutual ? MacIntroductionWords.opensBoth : MacIntroductionWords.opensHere
+      return known(mac, as: opens, end: .paired, looks: window.looks)
+    }
     let toPair = macs.found.map { mac in
       let key = mac.address.flatMap { facts.directory.key(at: $0) }
       return toPair(mac, isLetIn: key.map(macs.letIn.contains) == true, opening: opening, in: window)
     }
-    return toPair
-      + macs.away.map { known($0, as: MacIntroductionWords.canOpenThisMac, end: .none, looks: window.looks) }
-      + macs.paired.map { known($0, as: MacIntroductionWords.paired, end: .paired, looks: window.looks) }
+    let away = macs.away.map {
+      known($0, as: MacIntroductionWords.canOpenThisMac, end: .none, looks: window.looks)
+    }
+    return paired + toPair + away
   }
 
   // A Mac to pair with, as the pair page has it. Until the visit Pair started has a message of its own, its row says
@@ -120,19 +123,28 @@ extension MacIntroductionPresenter {
     return MacDeviceState(mac: shown, end: end)
   }
 
-  // What the list says of the looks: the line under its rows, the lines in their place while there are none, and
-  // whether the looks go on. With Local Network off they do only where Tailscale is asked too.
-  private static func looks(_ facts: MacIntroductionFacts) -> (under: String, empty: IntroductionLine, goOn: Bool) {
+  // While no Mac is found the looks go on by themselves, so it says so between two of them too, and the spinner never
+  // blinks. With Local Network off another look helps only where Tailscale is asked as well.
+  private static func look(_ facts: MacIntroductionFacts, isEmpty: Bool, in window: MainFacts) -> LookAgainState? {
+    guard facts.lastLook != .refused || facts.hasTailscale else {
+      return nil
+    }
+    var window = window
+    window.looking = window.looking || isEmpty
+    return MainPresenter.lookAgain(window)
+  }
+
+  // Why a Mac isn't there: none is found yet, or Local Network is off, which it says under the Macs there too.
+  private static func notice(_ facts: MacIntroductionFacts, isEmpty: Bool) -> MacDevicesState.Notice? {
     let words = MacIntroductionWords.self
-    guard facts.lastLook == .refused else {
-      return (words.notHere, IntroductionLine(title: words.looking, detail: words.lookingDetail), true)
-    }
-    guard facts.hasTailscale else {
-      let empty = IntroductionLine(title: IntroductionWords.cantLook, detail: words.cantLookDetail)
-      return (words.cantLookInALine, empty, false)
-    }
-    let empty = IntroductionLine(title: words.cantLookHere, detail: words.cantLookHereDetail)
-    return (words.cantLookHereInALine, empty, true)
+    let isRefused = facts.lastLook == .refused
+    let line: IntroductionLine? =
+      switch (isRefused, facts.hasTailscale) {
+      case (true, true): IntroductionLine(title: words.cantLookHere, detail: words.cantLookHereDetail)
+      case (true, false): IntroductionLine(title: IntroductionWords.cantLook, detail: words.cantLookDetail)
+      case (false, _): isEmpty ? IntroductionLine(title: words.looking, detail: words.lookingDetail) : nil
+      }
+    return line.map { MacDevicesState.Notice(symbol: "wifi.exclamationmark", line: $0, isLooking: !isRefused) }
   }
 
   // Only while there is something to do about it: to get it, or, once a look found no Mac there, to open it, where the

@@ -7,16 +7,11 @@ extension IntroductionLayout {
   static let iPhone = IntroductionMeasures(
     welcome: IntroductionMeasures.Mark(middle: 286, scale: 1.5),
     small: IntroductionMeasures.Mark(middle: 98, scale: 0.46),
-    looking: IntroductionMeasures.Mark(middle: 372, scale: 1.05),
-    waiting: IntroductionMeasures.Mark(middle: 400, scale: 1.5),
-    ring: 60,
     welcomeTitle: 396,
     welcomeLine: 8,
     title: 138,
     line: 8,
-    lifted: 138,
-    middle: 28,
-    finding: 500,
+    middle: 250,
     side: 24,
     foot: 34,
     back: 76
@@ -26,16 +21,11 @@ extension IntroductionLayout {
   static let cover = IntroductionMeasures(
     welcome: IntroductionMeasures.Mark(middle: 206, scale: 1.3),
     small: IntroductionMeasures.Mark(middle: 50, scale: 0.42),
-    looking: IntroductionMeasures.Mark(middle: 262, scale: 0.92),
-    waiting: IntroductionMeasures.Mark(middle: 300, scale: 1.3),
-    ring: 60,
     welcomeTitle: 296,
     welcomeLine: 8,
     title: 82,
     line: 8,
-    lifted: 82,
-    middle: 18,
-    finding: 366,
+    middle: 194,
     side: 28,
     foot: 26,
     back: 28
@@ -44,17 +34,12 @@ extension IntroductionLayout {
   static let iPadHeight: CGFloat = 820
   static let iPad = IntroductionMeasures(
     welcome: IntroductionMeasures.Mark(middle: 268, scale: 1.6),
-    small: IntroductionMeasures.Mark(middle: 92, scale: 0.48),
-    looking: IntroductionMeasures.Mark(middle: 366, scale: 1.1),
-    waiting: IntroductionMeasures.Mark(middle: 396, scale: 1.6),
-    ring: 60,
+    small: IntroductionMeasures.Mark(middle: 156, scale: 0.48),
     welcomeTitle: 384,
     welcomeLine: 8,
-    title: 134,
+    title: 198,
     line: 8,
-    lifted: 134,
-    middle: 48,
-    finding: 494,
+    middle: 288,
     side: 24,
     foot: 44,
     back: 46
@@ -63,17 +48,12 @@ extension IntroductionLayout {
   static let insideHeight: CGFloat = 669
   static let inside = IntroductionMeasures(
     welcome: IntroductionMeasures.Mark(middle: 206, scale: 1.4),
-    small: IntroductionMeasures.Mark(middle: 50, scale: 0.42),
-    looking: IntroductionMeasures.Mark(middle: 272, scale: 0.96),
-    waiting: IntroductionMeasures.Mark(middle: 306, scale: 1.4),
-    ring: 60,
+    small: IntroductionMeasures.Mark(middle: 86, scale: 0.42),
     welcomeTitle: 304,
     welcomeLine: 8,
-    title: 82,
+    title: 118,
     line: 8,
-    lifted: 82,
-    middle: 32,
-    finding: 384,
+    middle: 208,
     side: 24,
     foot: 26,
     back: 28
@@ -83,13 +63,16 @@ extension IntroductionLayout {
   /// Under this height a room is low, as an iPhone's on its side: the words stand in its leading half, the middle and
   /// the foot in the other.
   static let lowUnder: CGFloat = 500
-  /// The one column of a wide room, a card's width; two stand beside each other where a page has two.
-  static let column: CGFloat = 360
+  /// The one column of a wide room, a card's width; and of a page that scrolls as a whole, whose words are larger.
+  static let column: CGFloat = 440
+  static let scrolledColumn: CGFloat = 896
+  /// The buttons at its foot.
+  static let footColumn: CGFloat = 360
   /// The column at its widest in a room that isn't wide.
   static let narrowColumn = ViewerLayout.noteFootWidth
   /// The line under a title at its widest, in a wide room and in any other.
-  static let wideWords: CGFloat = 420
+  static let wideWords: CGFloat = 460
   static let words: CGFloat = 330
-  /// Between the two halves of a page's middle where they stand one under the other.
+  /// Between two cards of a page's middle, one under the other.
   static let stackedGap = Spacing.m
 }

@@ -18,6 +18,7 @@ extension MainController {
       hasChosen: preferences.sharingChosen,
       shares: preferences.shareThisMac,
       isBack: session.isBack,
+      asked: session.asked,
       macOS: configuration.macOS,
       problem: echo.problem,
       directory: echo.directory,
@@ -103,7 +104,7 @@ extension MainController {
     introduction.followings = [place, look]
   }
 
-  // The main button. What this Mac is for takes effect only here: said once even when it changes nothing, so the page
+  // The main button. What this Mac is for is chosen only here: said once even when it changes nothing, so the page
   // shows it from then on. While an update hands sharing over it would be dropped, so the page waits.
   private func goOn() {
     if let facts = introductionFacts, facts.step == .use {
@@ -111,7 +112,7 @@ extension MainController {
         return
       }
       if facts.use != facts.shares || !facts.hasChosen {
-        echo.send(.share(facts.use))
+        echo.send(.share(facts.use, later: true))
       }
     }
     preferences.shared.introduction.next()
@@ -129,6 +130,10 @@ extension MainController {
     case .share(true):
       settings(event)
       pairCode?.startOver()
+    case .allow(let id):
+      if let permission = Permission(rawValue: id), session.asked.ask(for: permission, at: clock.now()) {
+        settings(event)
+      }
     default:
       settings(event)
     }
@@ -162,12 +167,16 @@ extension MainController {
       isOver: progress.isOver,
       isSetUp: isSetUp,
       isVisiting: isVisiting,
-      paired: Set(echo.macs.map(\.key))
+      paired: Set(echo.macs.map(\.key)),
+      allowed: Set(permissions.states.filter(\.value).keys),
+      guide: preferences.guideMark,
+      sharingWaits: echo.sharingWaits
     )
   }
 
-  // The page changed, a visit began or ended, or something was paired: the sheet with a code goes, what the page left
-  // kept goes with it, and as the introduction ends the window does what it does as it opens.
+  // The page changed, a visit began or ended, a permission was turned on or the guide went on to one, or something was
+  // paired: the sheet with a code goes, what the page left kept goes with it, sharing that waited for the page starts,
+  // and as the introduction ends the window does what it does as it opens.
   private func placeChanged(_ place: IntroductionWatch.Place?) {
     let last = introduction.place
     introduction.place = place
@@ -180,9 +189,13 @@ extension MainController {
     if turned || opens || !place.paired.isSubset(of: last.paired) {
       pairCode?.close()
     }
+    session.asked.follow(on: place.step, guided: place.guide?.permission, allowed: place.allowed)
     if turned {
       session.shares = nil
       session.isBack = false
+    }
+    if last.sharingWaits, !place.sharingWaits {
+      echo.startChosenSharing()
     }
     if turned || (place.step != nil && place.isVisiting != last.isVisiting) {
       AccessibilityNotification.ScreenChanged()
@@ -216,7 +229,8 @@ extension MainController {
 
   // As the page comes, and as Echo comes back in front on it, the looks start afresh, so what changed meanwhile is
   // seen. One still under way is stopped: the first listens for up to 20 s and can't tell an unanswered Local Network
-  // question from Don't Allow, which the next one knows at once.
+  // question from Don't Allow, which the next one knows at once. One is stopped on Back too, but goes on as the
+  // introduction ends, as the window looks then.
   private func lookChanged(_ look: IntroductionLook?) {
     let last = introduction.look
     introduction.look = look
@@ -225,6 +239,8 @@ extension MainController {
       echo.search.stop()
       lookedHere = false
       look = self.look
+    } else if look == nil, last != nil, !preferences.shared.introduction.isOver {
+      echo.search.stop()
     }
     waitToLook(look?.wait)
   }

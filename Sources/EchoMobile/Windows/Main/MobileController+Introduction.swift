@@ -4,8 +4,9 @@ import EchoUI
 
 /// The introduction, over the window while a new person is on one of its pages (``MobileIntroductionPresenter``). On
 /// its last page Echo looks for the Macs again and again until one is found, as ``IntroductionLook`` says, and only
-/// there; Skip for now, Not Now, or a Mac that let this device in ends it, and Echo looks as it does every day from
-/// then on. A visit left once its Mac let this device in ends it as it goes, so no page comes back for a moment.
+/// while that page is what is in front: a sheet over it holds the next look, and Back stops one under way. Not Now, or
+/// a Mac that let this device in, ends it, and Echo looks as it does every day from then on. A visit left once its Mac
+/// let this device in ends it as it goes, so no page comes back for a moment.
 extension MobileController {
   /// Whether a page of it shows, or may as soon as the paired Macs are read, so nothing else opens over the window
   /// but its own sheets.
@@ -31,15 +32,12 @@ extension MobileController {
       looks: looks,
       last: search.lastLook?.browse,
       looking: search.isLooking,
-      isActive: isActive,
-      canScan: scan.facts.camera?.canScan == true,
       visit: visit?.shown
     )
   }
 
-  /// Does what the person did on a page. Once Not Now or Skip for now ended it, Echo looks as it does every day, and
-  /// the home is in front with nothing chosen, as a Mac asked for that never let this device in had turned the window
-  /// to its page.
+  /// Does what the person did on a page. Once Not Now ended it, Echo looks as it does every day, and the home is in
+  /// front with nothing chosen, as a Mac asked for that never let this device in had turned the window to its page.
   ///
   /// - Parameter event: What they did.
   func answer(_ event: IntroductionEvent) {
@@ -52,10 +50,11 @@ extension MobileController {
       lookedHere = false
     case .back:
       preferences.introduction.back()
+      search.stop()
     case .skip:
       preferences.introduction.skip()
     case .scan:
-      scan.open()
+      send(.scan(.otherWays))
     case .openSystemSettings:
       openSettings()
     case .resume, .share, .settings:
@@ -121,6 +120,7 @@ extension MobileController {
     return IntroductionLook(
       onLastPage: onLastPage,
       inFront: isActive,
+      isCovered: settings.isOpen || gesturesOpen || scan.isUp,
       visiting: visit?.shown != nil,
       looking: search.isLooking,
       found: !unpaired.isEmpty && unpaired.allSatisfy { $0.sharing == true },

@@ -28,18 +28,39 @@ enum MacIntroductionPresenter {
     return state
   }
 
+  // Which step a page is, for the marks at the window's foot; nil for the welcome, which is none. The first after it is
+  // at place 1 of the whole list. They are the same whatever this Mac is for: one that only sees others has a
+  // permission to turn on too.
+  private static func steps(at step: IntroductionStep) -> IntroductionSteps? {
+    let steps = IntroductionProgress.mac.dropFirst()
+    return steps.firstIndex(of: step)
+      .map { place in
+        let spoken = MacIntroductionWords.step(place, of: steps.count)
+        return IntroductionSteps(present: place, count: steps.count, spoken: spoken)
+      }
+  }
+
+  /// Whether something went wrong that can be put right on the page, as sharing that couldn't start: no page says it is
+  /// ready over that, nor makes going on the thing to do. Echo reopening for it is no end of it yet.
+  ///
+  /// - Parameter facts: What the introduction alone draws from.
+  /// - Returns: Whether something did.
+  static func isHeld(_ facts: MacIntroductionFacts) -> Bool {
+    SettingsPresenter.shareProblem(facts.problem)?.action != nil
+  }
+
   private static func page(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
-    switch facts.step {
-    // The last two are iOS's, never among the Mac's pages.
-    case .welcome, .onMac, .find:
-      MacIntroductionState(frame: IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine))
-    case .use:
-      use(facts, in: window)
-    case .allow:
-      allow(facts, in: window)
-    case .add:
-      add(facts, in: window)
-    }
+    var state =
+      switch facts.step {
+      // The last is iOS's, never among the Mac's pages.
+      case .welcome, .find:
+        MacIntroductionState(frame: IntroductionPresenter.welcome(line: MacIntroductionWords.welcomeLine))
+      case .use: use(facts, in: window)
+      case .allow: allow(facts, in: window)
+      case .add: add(facts, in: window)
+      }
+    state.frame.steps = steps(at: facts.step)
+    return state
   }
 
   // While an update hands sharing over a choice would be dropped, so neither can be made, and Continue waits.
@@ -56,64 +77,15 @@ enum MacIntroductionPresenter {
       body: .uses(
         shares: facts.use,
         isEnabled: canChoose,
-        share: IntroductionLine(
-          title: SettingLabelWords.shareThisMac,
-          detail: MacIntroductionWords.shareDetail
+        share: MacUseState(
+          symbol: "macbook.and.iphone",
+          line: IntroductionLine(title: SettingLabelWords.shareThisMac, detail: MacIntroductionWords.shareDetail)
         ),
-        see: IntroductionLine(title: MacIntroductionWords.see, detail: MacIntroductionWords.seeDetail)
+        see: MacUseState(
+          symbol: "eye",
+          line: IntroductionLine(title: MacIntroductionWords.see, detail: MacIntroductionWords.seeDetail)
+        )
       )
     )
-  }
-
-  private static func allow(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
-    let needed = Permission.needed(sharing: facts.shares)
-    let rows = Permission.guideOrder.filter(needed.contains)
-      .map { permission($0, facts, in: window) }
-    let next = rows.first { !$0.isOn }?
-      .id
-    let isReady = next == nil
-    let problem = SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)
-    return MacIntroductionState(
-      frame: IntroductionPresenter.page(
-        .allow,
-        title: facts.shares ? MacIntroductionWords.allowTitle : MacIntroductionWords.shortcutsTitle,
-        line: facts.shares ? MacIntroductionWords.allowLine : MacIntroductionWords.shortcutsLine,
-        note: problem == nil ? allowNote(facts, isReady: isReady) : nil,
-        main: IntroductionPresenter.onward(isReady ? IntroductionWords.next : IntroductionWords.notNow, ready: isReady)
-      ),
-      body: .permissions(rows, next: next),
-      problem: problem
-    )
-  }
-
-  private static func allowNote(_ facts: MacIntroductionFacts, isReady: Bool) -> String? {
-    guard facts.shares else {
-      return isReady ? nil : MacIntroductionWords.laterInSettings
-    }
-    return facts.isBack ? MacIntroductionWords.isBack : MacIntroductionWords.whileLocked
-  }
-
-  // A permission as Settings has it, but for its line, which says what it is for here; asked for and still off, it says
-  // in Settings' words what to do there, until Echo reopens for it.
-  private static func permission(
-    _ permission: Permission,
-    _ facts: MacIntroductionFacts,
-    in window: MainFacts
-  ) -> PermissionRowState {
-    let isAsked = window.asked.contains(permission)
-    var row = SettingsPresenter.row(
-      permission,
-      on: window.permissions[permission] == true,
-      asked: isAsked,
-      reopening: window.reopening,
-      macOS: facts.macOS
-    )
-    let isReopening = if case .reopening = row.status { true } else { false }
-    guard !row.isWarning || isReopening else {
-      return row
-    }
-    (row.detail, row.isWarning) = (permission.reason(sharing: facts.shares), false)
-    row.hint = permission == .screenRecording && !row.isOn && !isAsked ? MacIntroductionWords.closesAndOpens : nil
-    return row
   }
 }

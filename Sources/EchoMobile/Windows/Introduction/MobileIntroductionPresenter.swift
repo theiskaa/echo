@@ -2,12 +2,11 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The introduction's pages on iOS: what Echo does, what to do on the Mac first, then finding that Mac. The Macs found
-/// are listed with Pair, though one may be someone else's; Local Network off says so, with Open Settings; a look that
-/// ended with none says what to do on the Mac while Echo keeps looking, and no later look changes that back; until
-/// then Echo is about to look, or looks. Each of these has a way on: scanning a code, or where the device can't, the
-/// other ways to add a Mac, and always Not Now. Any visit has the page it began on as soon as it has something to say,
-/// until it ends the introduction with its picture. Pure.
+/// The introduction's pages on iOS: what Echo does, then finding the person's Mac. Until one is found a row says Echo
+/// looks, and once a look ended with none, what to do on the Mac stands under it, which no later look takes away. The
+/// Macs found are listed with Pair, though one may be someone else's; Local Network off says so on a card, with Open
+/// Settings. The foot is always the same: the other ways to add a Mac, and Not Now. Any visit has the page it began on
+/// as soon as it has something to say, until it ends the introduction with its picture. Pure.
 enum MobileIntroductionPresenter {
   /// The page.
   ///
@@ -28,29 +27,11 @@ enum MobileIntroductionPresenter {
       return MobileIntroductionState(
         frame: IntroductionPresenter.welcome(line: MobileIntroductionWords.welcomeLine(facts.here))
       )
-    case .onMac:
-      return onMac(facts.here)
     case .find:
       return find(facts)
     case .use, .allow, .add:
       return nil
     }
-  }
-
-  private static func onMac(_ here: Here) -> MobileIntroductionState {
-    MobileIntroductionState(
-      frame: IntroductionPresenter.page(
-        .onMac,
-        title: MobileIntroductionWords.onMacTitle,
-        line: MobileIntroductionWords.onMacLine(here),
-        main: IntroductionPresenter.onward(IntroductionWords.next, ready: true)
-      ),
-      body: .onMac(
-        steps: MobileIntroductionWords.steps,
-        menu: MobileIntroductionWords.menu,
-        get: IntroductionWords.getEcho
-      )
-    )
   }
 
   private static func find(_ facts: MobileIntroductionFacts) -> MobileIntroductionState {
@@ -60,39 +41,20 @@ enum MobileIntroductionPresenter {
       return found(unpaired, facts)
     }
     return switch facts.last {
-    case .refused:
-      cantLook
-    case .underWay, .failed:
-      MobileIntroductionState(
-        frame: finding(
-          .looking,
-          title: MobileIntroductionWords.noneTitle,
-          line: MobileIntroductionWords.noneLine(scans: facts.canScan),
-          scans: facts.canScan
-        ),
-        body: .noneYet(steps: MobileIntroductionWords.steps)
-      )
-    case .held, nil:
-      MobileIntroductionState(frame: firstLook(facts))
+    case .refused: cantLook
+    case .underWay, .failed: looking(help: MobileIntroductionWords.help)
+    // None has ended yet, or it was held while the system's Local Network question waits for its answer.
+    case .held, nil: looking(help: nil)
     }
   }
 
-  // Until a look has said anything. The mark waits out of sight while the system's Local Network question may be over
-  // the page, rather than look out from behind it.
-  private static func firstLook(_ facts: MobileIntroductionFacts) -> IntroductionFrameState {
-    guard facts.looking, facts.isActive else {
-      return finding(
-        .hidden,
-        title: MobileIntroductionWords.askingTitle,
-        line: MobileIntroductionWords.askingLine(scans: facts.canScan),
-        scans: facts.canScan
+  private static func looking(help: FindingHelpState?) -> MobileIntroductionState {
+    MobileIntroductionState(
+      frame: finding(title: MobileIntroductionWords.findTitle, line: MobileIntroductionWords.findLine),
+      body: .looking(
+        IntroductionLine(title: MobileIntroductionWords.looking, detail: MacWords.onThisNetwork),
+        help: help
       )
-    }
-    return finding(
-      .looking,
-      title: MobileIntroductionWords.lookingTitle,
-      line: MobileIntroductionWords.lookingLine,
-      scans: facts.canScan
     )
   }
 
@@ -112,18 +74,12 @@ enum MobileIntroductionPresenter {
         canPair: row.canOpen && opening == nil
       )
     }
-    let isOne = rows.count == 1
     return MobileIntroductionState(
-      frame: finding(
-        .still,
-        title: isOne ? MobileIntroductionWords.foundOne : MobileIntroductionWords.foundSome,
-        line: MobileIntroductionWords.foundLine,
-        scans: facts.canScan
-      ),
+      frame: finding(title: MobileIntroductionWords.found(rows.count), line: MobileIntroductionWords.foundLine),
       body: .found(
         rows,
         pair: IntroductionWords.pair,
-        takesReturn: isOne && opening == nil,
+        takesReturn: rows.count == 1 && opening == nil,
         notHere: MobileIntroductionWords.notHere,
         look: LookAgainState(
           title: facts.looking ? MacWords.lookingAgain : MacWords.lookAgain,
@@ -133,40 +89,22 @@ enum MobileIntroductionPresenter {
     )
   }
 
-  // Local Network is off for Echo. Return doesn't press Open Settings, which leaves Echo.
+  // Local Network is off for Echo. A code or a Tailscale name works without it, so the foot stays as it is. Return
+  // doesn't press Open Settings, which leaves Echo.
   private static var cantLook: MobileIntroductionState {
     MobileIntroductionState(
-      frame: IntroductionPresenter.page(
-        .find,
-        mark: .still,
-        title: IntroductionWords.cantLook,
-        line: MobileWords.localNetworkOff,
-        main: IntroductionButton(
-          title: MobileWords.openSettings,
-          event: .introduction(.openSystemSettings),
-          isProminent: true
-        ),
-        quiet: notNow
-      )
+      frame: finding(title: IntroductionWords.cantLook, line: MobileIntroductionWords.offLine),
+      body: .off(MobileIntroductionWords.off)
     )
   }
 
-  // The frame of finding a Mac while Echo can look: at its foot, the sheet for adding one, and Not Now.
-  private static func finding(
-    _ mark: IntroductionFrameState.Mark,
-    title: String,
-    line: String,
-    scans: Bool
-  ) -> IntroductionFrameState {
+  // The frame of finding a Mac, whether or not Echo can look: at its foot, the sheet for adding one, and Not Now.
+  private static func finding(title: String, line: String) -> IntroductionFrameState {
     IntroductionPresenter.page(
       .find,
-      mark: mark,
       title: title,
       line: line,
-      main: IntroductionButton(
-        title: scans ? MobileIntroductionWords.scanInstead : HomeWords.otherWays,
-        event: .introduction(.scan)
-      ),
+      main: IntroductionButton(title: HomeWords.otherWays, event: .introduction(.scan)),
       quiet: notNow
     )
   }

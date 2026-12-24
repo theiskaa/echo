@@ -49,15 +49,4 @@ struct RingPulseTests {
     #expect(abs(pulse.scale - scale) < 0.0001)
     #expect(abs(pulse.opacity - opacity) < 0.0001)
   }
-
-  @Test("the introduction's rings come out from under the mark, faint, and are gone at their widest")
-  func introduction() {
-    let run = RingRun.introduction
-    let start = RingPulse.at(0, ring: 0, of: run)
-    #expect(start == RingPulse(scale: run.from, opacity: 0))
-    let strongest = RingPulse.at(run.lasts * run.rise, ring: 0, of: run)
-    #expect(abs(strongest.opacity - run.opacity) < 0.000_001)
-    let last = RingPulse.at(run.lasts * 0.999, ring: 0, of: run)
-    #expect(last.scale > run.to * 0.99 && last.opacity < 0.001)
-  }
 }

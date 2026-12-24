@@ -23,12 +23,12 @@ struct IntroductionPresenterTests {
     return try #require(IntroductionPresenter.pairing(visit, on: .add))
   }
 
-  @Test("the welcome has Get Started on Return, Skip for now, and neither Back nor Esc")
+  @Test("the welcome has Get Started on Return, Not Now, which leaves for Echo itself, and neither Back nor Esc")
   func welcome() {
     let frame = IntroductionPresenter.welcome(line: "See your Mac here.")
     #expect(frame.main?.title == IntroductionWords.getStarted)
     #expect(frame.main?.takesReturn == true)
-    #expect(frame.quiet?.event == .introduction(.skip))
+    #expect(frame.quiet == IntroductionButton(title: "Not Now", event: .introduction(.skip)))
     #expect(frame.back == nil)
     #expect(frame.escape == nil)
   }
@@ -38,6 +38,17 @@ struct IntroductionPresenterTests {
     let frame = IntroductionPresenter.page(.use, title: "How will you use this Mac?", line: "")
     #expect(frame.back?.event == .introduction(.back))
     #expect(frame.escape == .introduction(.back))
+  }
+
+  @Test("every page says how far along it is, so the next one comes in from ahead and the last one from behind")
+  func place() throws {
+    for steps in [IntroductionProgress.mac, IntroductionProgress.mobile] {
+      let places = steps.dropFirst()
+        .map { IntroductionPresenter.page($0, title: "", line: "").place }
+      #expect([IntroductionPresenter.welcome(line: "").place] + places == Array(steps.indices))
+    }
+    let (code, _) = try Self.pairing(.waiting(SampleCode.code, matched: false))
+    #expect(code.place == IntroductionPresenter.page(.add, title: "", line: "").place)
   }
 
   @Test("a page's button answers Return only once what the page asks for is there")
@@ -56,7 +67,6 @@ struct IntroductionPresenterTests {
     #expect(frame.main?.takesReturn == false)
     #expect(frame.quiet?.event == .viewer(.codesDiffer))
     #expect(frame.back?.event == .viewer(.leave))
-    #expect(frame.mark == .hidden)
   }
 
   @Test("Esc leaves from the code, as from any message with no Esc of its own")
@@ -66,14 +76,13 @@ struct IntroductionPresenterTests {
     #expect(frame.escape != nil)
   }
 
-  @Test("connecting and waiting for Allow have the visit's Cancel, the mark waiting with its rings, and no Back")
+  @Test("connecting and waiting for Allow have the visit's Cancel, and no Back")
   func waits() throws {
     for phase in [VisitPhase.connecting, .waiting(SampleCode.code, matched: true), .waiting(nil, matched: true)] {
       let (frame, _) = try Self.pairing(phase)
       #expect(frame.main == nil)
       #expect(frame.quiet?.event == .viewer(.leave))
       #expect(frame.quiet?.title == ViewerWords.cancel)
-      #expect(frame.mark == .waiting)
       #expect(frame.back == nil)
     }
   }

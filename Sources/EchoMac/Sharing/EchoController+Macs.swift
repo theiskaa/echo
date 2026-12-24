@@ -184,7 +184,8 @@ extension EchoController {
   }
 
   /// Reads the paired Macs again, adopts the names and icons they bring, and stops saying they must pair again
-  /// once one has. The first read says whether this Mac is new to Echo, which the introduction waits for.
+  /// once one has. The first read says whether this Mac is new to Echo, which the introduction waits for, and whether
+  /// something was paired from its last page before Echo last quit, which leaves nothing to do there.
   func refreshMacs() async {
     guard let thisMac else {
       return
@@ -192,6 +193,7 @@ extension EchoController {
     // Taken now, as a visit that ends during the read is gone after it; one begun during it is taken after.
     let before = viewer?.visit
     let known = await thisMac.store.knownMacs
+    let isFirst = macsKnown == nil
     macsKnown = known != nil
     let paired = known ?? []
     if let looks = search.read(paired: paired, looks: preferences.looks) {
@@ -203,6 +205,8 @@ extension EchoController {
     // Only the first time: each set writes the user defaults.
     if preferences.shared.introduction.standing == .reading {
       preferences.shared.introduction.resolve(paired: known.map { !$0.isEmpty })
+    } else if isFirst, !paired.isEmpty, preferences.shared.introduction.step == .add {
+      preferences.shared.introduction.finish()
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
     // Set only when it changes: each set writes the user defaults.

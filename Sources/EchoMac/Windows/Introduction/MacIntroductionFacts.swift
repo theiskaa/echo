@@ -15,6 +15,8 @@ struct MacIntroductionFacts {
   var shares: Bool
   /// Whether Echo reopened on this page, until the person leaves it.
   var isBack = false
+  /// The permissions asked for on their page, and which of them it is on.
+  var asked = PermissionsAsked()
   /// This Mac's macOS, which names the permissions.
   var macOS: OperatingSystemVersion
   /// What went wrong, if anything.

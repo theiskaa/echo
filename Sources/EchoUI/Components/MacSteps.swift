@@ -6,13 +6,11 @@ struct MacSteps: View {
   let steps: [AttributedString]
   /// What they stand on; nil for a list's card.
   var ground: Color?
-  /// Whether the rows share all the height they are given, as beside a picture taller than they are.
-  var fills = false
 
   var body: some View {
     FormGroup(look: .page, rowsLead: .icon, ground: ground) {
       ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-        MacStep(number: index + 1, text: step, fills: fills)
+        MacStep(number: index + 1, text: step)
       }
     }
   }

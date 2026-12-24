@@ -71,4 +71,15 @@ enum Permission: String, CaseIterable, Codable {
       macOS.majorVersion >= Self.deviceControlSince ? SettingsWords.deviceControl : SettingsWords.accessibility
     }
   }
+
+  /// The introduction's button that asks for it, by a name short enough for a button.
+  func ask(on macOS: OperatingSystemVersion) -> String {
+    switch self {
+    case .screenRecording:
+      MacIntroductionWords.allowScreenRecording
+    case .accessibility:
+      macOS.majorVersion >= Self.deviceControlSince
+        ? MacIntroductionWords.allowDeviceControl : MacIntroductionWords.allowAccessibility
+    }
+  }
 }

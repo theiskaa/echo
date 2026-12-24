@@ -4,13 +4,13 @@ public enum IntroductionEvent: Equatable, Sendable {
   case next
   /// The round button at the page's leading corner.
   case back
-  /// Skip for now.
+  /// Not Now on the welcome, which leaves the introduction for Echo itself.
   case skip
   /// Finish setting up, from the sidebar's row.
   case resume
   /// Picks what this Mac is for: shared, or only for seeing others. It takes effect on Continue.
   case share(Bool)
-  /// On iOS: opens the sheet that scans a Mac's code.
+  /// On iOS: opens the sheet for adding a Mac with every way in it, as the home's Other Ways to Add a Mac does.
   case scan
   /// On iOS: opens Echo's page in the system's settings, as Local Network is off.
   case openSystemSettings

@@ -6,8 +6,6 @@ import SwiftUI
 struct MacStep: View {
   let number: Int
   let text: AttributedString
-  /// Whether it is as tall as it is given, rather than as its words.
-  var fills = false
   @Environment(\.formLook) private var look
   @Environment(\.dynamicTypeSize) private var textSize
   // How much the circle grows with text, as a row's icon does.
@@ -25,7 +23,7 @@ struct MacStep: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(look.rowInset)
-    .frame(minHeight: look.rowHeight, maxHeight: fills ? .infinity : nil)
+    .frame(minHeight: look.rowHeight)
     .accessibilityElement(children: .combine)
   }
 
