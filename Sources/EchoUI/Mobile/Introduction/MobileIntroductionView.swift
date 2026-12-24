@@ -12,7 +12,6 @@ struct MobileIntroductionView: View {
   var body: some View {
     IntroductionPage(
       frame: state.frame,
-      steps: Self.steps,
       isPairing: state.isPairing,
       rows: state.rows,
       hasOpened: landings.haveOpened,
@@ -30,9 +29,6 @@ struct MobileIntroductionView: View {
     // A sheet's keyboard, as in the one that scans a code, moves nothing under the sheet.
     .ignoresSafeArea(.keyboard)
   }
-
-  // Every page there is, which says only from which side one comes.
-  private static let steps: [IntroductionStep] = [.welcome, .find]
 }
 
 #if DEBUG

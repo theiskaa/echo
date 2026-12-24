@@ -3,6 +3,8 @@
 public struct IntroductionFrameState: Equatable, Sendable {
   /// Which page it is, so a change of it slides and any other change only fades.
   public var step: IntroductionStep
+  /// How far along its front end's pages it is, 0 for the welcome: one further on comes in from the other side.
+  public var place: Int
   /// The page's title, whatever state the page is in.
   public var title: String
   /// The line under the title.
@@ -23,6 +25,7 @@ public struct IntroductionFrameState: Equatable, Sendable {
   /// Creates the frame.
   public init(
     step: IntroductionStep,
+    place: Int = 0,
     title: String,
     line: String,
     note: String? = nil,
@@ -33,6 +36,7 @@ public struct IntroductionFrameState: Equatable, Sendable {
     steps: IntroductionSteps? = nil
   ) {
     self.step = step
+    self.place = place
     self.title = title
     self.line = line
     self.note = note

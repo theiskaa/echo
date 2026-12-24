@@ -37,13 +37,10 @@ struct IntroductionSlide: Transition {
 
 #if DEBUG
   #Preview("Click to go on and back") {
-    @Previewable @State var way = IntroductionWay(
-      at: PreviewStates.introductionStops[0],
-      in: PreviewStates.introductionSteps
-    )
+    @Previewable @State var way = IntroductionWay(at: PreviewStates.introductionStops[0])
     @Previewable @State var stop = PreviewStates.introductionStops[0]
     VStack {
-      Text(stop.step.rawValue)
+      Text(stop.place, format: .number)
         .font(Typography.introductionTitle)
         .id(stop)
         .transition(IntroductionSlide(stop: stop))

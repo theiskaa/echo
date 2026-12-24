@@ -10,7 +10,6 @@ import SwiftUI
 /// itself, so nothing round it may ignore that.
 struct IntroductionPage<Middle: View, Problem: View>: View {
   let frame: IntroductionFrameState
-  let steps: [IntroductionStep]
   let isPairing: Bool
   let rows: [String]
   let hasOpened: Bool
@@ -33,7 +32,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///
   /// - Parameters:
   ///   - frame: What it says, and its buttons.
-  ///   - steps: Every page there is, in order, which says from which side this one comes.
   ///   - isPairing: Whether the middle is a Mac being paired (``IntroductionPairing``), a page of its own over the
   ///     step it began on.
   ///   - rows: The Macs listed in the middle, from the top: as they change, no press counts for a moment.
@@ -44,7 +42,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///     frame's note is nil with it.
   init(
     frame: IntroductionFrameState,
-    steps: [IntroductionStep],
     isPairing: Bool = false,
     rows: [String],
     hasOpened: Bool = true,
@@ -53,7 +50,6 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     @ViewBuilder problem: @escaping (@escaping (MainEvent) -> Void) -> Problem
   ) {
     self.frame = frame
-    self.steps = steps
     self.isPairing = isPairing
     self.rows = rows
     self.hasOpened = hasOpened
@@ -77,7 +73,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     .environment(\.heldScale, reduceMotion ? 1 : Motion.introductionHeld)
     .accessibilityElement(children: .contain)
     .onChange(of: stop, initial: true) {
-      way = way?.gone(to: stop) ?? IntroductionWay(at: stop, in: steps)
+      way = way?.gone(to: stop) ?? IntroductionWay(at: stop)
     }
     .onChange(of: frame, initial: true) { _, new in
       current = new
@@ -264,7 +260,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   }
 
   private var stop: IntroductionWay.Stop {
-    IntroductionWay.Stop(step: frame.step, isPairing: isPairing)
+    IntroductionWay.Stop(place: frame.place, isPairing: isPairing)
   }
 
   private var ground: IntroductionPresses.Ground {
@@ -272,7 +268,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   }
 
   private var isWelcome: Bool {
-    frame.step == .welcome && !isPairing
+    stop.isWelcome
   }
 
   // What VoiceOver goes to: a page's title as the page comes, and each message's as pairing goes on.
@@ -324,7 +320,6 @@ extension IntroductionPage where Problem == EmptyView {
   ///
   /// - Parameters:
   ///   - frame: What it says, and its buttons.
-  ///   - steps: Every page there is, in order.
   ///   - isPairing: Whether the middle is a Mac being paired.
   ///   - rows: The Macs listed in the middle, from the top.
   ///   - hasOpened: Whether nothing plays over the page any more.
@@ -332,7 +327,6 @@ extension IntroductionPage where Problem == EmptyView {
   ///   - middle: Draws the middle in the room it has, and sends its presses through what it is given with that.
   init(
     frame: IntroductionFrameState,
-    steps: [IntroductionStep],
     isPairing: Bool = false,
     rows: [String],
     hasOpened: Bool = true,
@@ -341,7 +335,6 @@ extension IntroductionPage where Problem == EmptyView {
   ) {
     self.init(
       frame: frame,
-      steps: steps,
       isPairing: isPairing,
       rows: rows,
       hasOpened: hasOpened,
