@@ -46,6 +46,22 @@ struct PictureLandingTests {
     #expect(await landed.next() == nil)
   }
 
+  @Test("what a landing holds, as its picture, goes as it lands and not once the wait after the GPU is over")
+  func letsGoAsItLands() {
+    final class Picture: Sendable {}
+    weak var held: Picture?
+    let landing: PictureLanding
+    do {
+      let picture = Picture()
+      held = picture
+      landing = PictureLanding(later: later) { _, _ in withExtendedLifetime(picture) {} }
+    }
+    landing.finished(drew: true) { 7 }
+    #expect(held != nil)
+    landing.land(at: 5)
+    #expect(held == nil)
+  }
+
   @Test("a picture the GPU failed lands as not drawn, whether the screen says or the wait ends")
   func failedLandsUndrawn() async {
     let drawn = Recorder<Bool>()
