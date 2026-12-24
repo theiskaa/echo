@@ -21,7 +21,7 @@ struct ListRowStyle: ButtonStyle {
           .contentShape(.focusEffect, ring)
         #endif
         .onHover { isHovered = $0 }
-        .animation(Motion.introductionPress, value: fill)
+        .animation(Motion.press, value: fill)
     }
 
     private var fill: Color {
