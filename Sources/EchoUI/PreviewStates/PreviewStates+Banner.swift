@@ -28,7 +28,7 @@
       detail: "Connected · since 10:31",
       stop: "Stop",
       fix: BannerState.Fix(
-        line: "Echo needs Screen Recording to share it.",
+        line: "Echo needs Screen Recording to share this Mac.",
         action: RowAction(title: "Allow…", event: .allow("screenRecording")),
         isPrimary: true
       )

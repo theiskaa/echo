@@ -117,7 +117,7 @@ struct BannerPresenterTests {
     let since = Date(timeIntervalSinceReferenceDate: 0)
     let time = since.formatted(date: .omitted, time: .shortened)
     let dropped = Transferred(name: "report.pdf", count: 1, way: .arrived, number: 1)
-    let screenRecording = "Echo needs Screen Recording to share it."
+    let screenRecording = "Echo needs Screen Recording to share this Mac."
     let accessibility = "Echo needs Accessibility to let it control this Mac."
     let cases: [(HostState, MacLooks, String, String, String?, Int)] = [
       (.using(controls: false), MacLooks(), "work is connected", "Watching this Mac · since \(time)", nil, 0),

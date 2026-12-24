@@ -4,7 +4,7 @@ import Foundation
 /// no other place for it, what this Mac can't give it.
 enum SharingWords {
   static let needsScreenRecording = String(
-    localized: "Echo needs Screen Recording to share it.",
+    localized: "Echo needs Screen Recording to share this Mac.",
     comment: "Banner: Screen Recording is off for Echo on this Mac, so the Mac connected sees no picture"
   )
 
