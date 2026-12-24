@@ -85,6 +85,10 @@ enum MacIntroductionWords {
     localized: "So they can see this screen. Echo closes and opens again, back on this page.",
     comment: "The introduction on a shared Mac: under Screen Recording; they are the devices the row over it speaks of"
   )
+  static let othersSeeNow = String(
+    localized: "So they can see this screen.",
+    comment: "The introduction on a shared Mac: the same line once Screen Recording is on"
+  )
   static let whileLocked = String(
     localized: "While this Mac is locked, only devices you let unlock it can use it.",
     comment: "The introduction on a shared Mac: a small line under the permissions"

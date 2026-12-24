@@ -110,8 +110,8 @@ extension MacIntroductionPresenter {
   ) -> MacPermissionState {
     let row = row(permission, facts, in: window)
     let isAsked = facts.asked.waiting.contains(permission)
-    let reason =
-      permission == .screenRecording ? MacIntroductionWords.othersSee : permission.reason(sharing: facts.shares)
+    let othersSee = row.isOn ? MacIntroductionWords.othersSeeNow : MacIntroductionWords.othersSee
+    let reason = permission == .screenRecording ? othersSee : permission.reason(sharing: facts.shares)
     let standing: MacPermissionState.Standing =
       switch (row.status, turn) {
       case (.on, _): .on(MacIntroductionWords.allowed)

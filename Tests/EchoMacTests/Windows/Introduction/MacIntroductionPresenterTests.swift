@@ -228,6 +228,7 @@ struct MacIntroductionPresenterTests {
     #expect(first.map(\.standing) == [.on(words.allowed), .present])
     let last = try permissions(allowing(on: [.screenRecording]))
     #expect(last.map(\.standing) == [.present, .on(words.allowed)])
+    #expect(last.last?.detail == words.othersSeeNow)
   }
 
   @Test("a permission asked for before its turn is the one to do, and the one passed over is off with no word")

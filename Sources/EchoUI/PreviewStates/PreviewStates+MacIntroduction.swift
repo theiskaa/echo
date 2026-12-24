@@ -44,14 +44,20 @@
           id: "screen",
           symbol: "rectangle.dashed.badge.record",
           title: "Screen & System Audio Recording",
-          detail: screenRecording == .asked
-            ? "Turn it on, then reopen Echo."
-            : "So they can see this screen. Echo closes and opens again, back on this page.",
+          detail: recording(screenRecording),
           standing: screenRecording,
           ask: screenRecording == .on("Allowed")
             ? nil : RowAction(title: "Allow Screen Recording…", event: .allow("screen"))
         ),
       ]
+    }
+
+    private static func recording(_ standing: MacPermissionState.Standing) -> String {
+      switch standing {
+      case .asked: "Turn it on, then reopen Echo."
+      case .on: "So they can see this screen."
+      case .present, .next, .passed: "So they can see this screen. Echo closes and opens again, back on this page."
+      }
     }
 
     /// What this Mac may be for.
