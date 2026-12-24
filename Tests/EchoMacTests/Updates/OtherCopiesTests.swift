@@ -21,6 +21,13 @@ struct OtherCopiesTests {
     #expect(!OtherCopies.isOne(pid: 2, bundleID: Configuration.bundleID, executable: file, besides: 1))
   }
 
+  @Test("an answer from macOS that leaves out the copy that asks is not taken for the copies that run")
+  func answerWithoutThisCopy() {
+    #expect(OtherCopies.canBeAll([10, 20], own: 10))
+    #expect(!OtherCopies.canBeAll([], own: 10))
+    #expect(!OtherCopies.canBeAll([20], own: 10))
+  }
+
   @Test("of copies opened together only the first to start stays, as each of the others gives way to it")
   func onlyTheFirstStays() {
     let started: [pid_t: UInt64] = [30: 5, 10: 7, 20: 7]

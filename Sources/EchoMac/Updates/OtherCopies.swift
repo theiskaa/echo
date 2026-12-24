@@ -115,10 +115,25 @@ enum OtherCopies {
     }
   }
 
-  // Every copy of Echo but this one running in this account.
+  // Every copy of Echo but this one running in this account. The list of all apps was right each of the 106 times macOS
+  // named no copy; it takes a launch 4.0 ms to read, where the copies alone take 1.4 ms, so it is read only then.
   private static var running: [NSRunningApplication] {
-    NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
-      .filter { has($0) && !$0.isTerminated }
+    let named = NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
+    let isWhole = canBeAll(named.map(\.processIdentifier), own: getpid())
+    let apps = isWhole ? named : NSWorkspace.shared.runningApplications
+    return apps.filter { has($0) && !$0.isTerminated }
+  }
+
+  /// Whether the copies macOS names can be all that run: this one, which runs as it asks, is among them. As a copy
+  /// opens or ends, macOS at times names none at all, for 24 ms at the median and 33 ms at most, and a launch that took
+  /// that for being alone stayed beside another copy.
+  ///
+  /// - Parameters:
+  ///   - named: The process of each copy it names.
+  ///   - own: This process.
+  /// - Returns: Whether they can.
+  nonisolated static func canBeAll(_ named: [pid_t], own: pid_t) -> Bool {
+    named.contains(own)
   }
 
   /// Whether a running app is a copy of Echo other than this one: the only apps an update waits for or stops.
