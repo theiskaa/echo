@@ -27,8 +27,8 @@ struct MobileControllerIntroductionTests {
     mayConnectHere: false
   )
 
-  // A device whose window hasn't been in front yet. A look finds `nearby`, sharing as Studio, and takes until the
-  // test ends the looks where it `stalls`.
+  // A device whose window hasn't been in front yet. A look finds `nearby`, sharing, each with a key of its own, and
+  // takes until the test ends the looks where it `stalls`.
   private func controller(
     paired: [PairedMac] = [],
     kept: String? = nil,
@@ -59,7 +59,9 @@ struct MobileControllerIntroductionTests {
           return NearbyLook(macs: nearby, browse: .underWay(after: .zero))
         },
         tailnet: Tailnet(macs: { [] }),
-        ask: { [studio] _, _, _ in .sharing(studio.key) }
+        ask: { [studio] address, _, _ in
+          .sharing(address == studio.address ? studio.key : .sample(address))
+        }
       ),
       preferences: MobilePreferences(choices, kind: .iPhone),
       seams: .test(clock: clock, dial: dial)
@@ -191,11 +193,11 @@ struct MobileControllerIntroductionTests {
     #expect(looked.all.count == 2)
   }
 
-  @Test("a Mac found that nobody answers at as it is opened leaves the page, which looks for it again after 3 s")
+  @Test("a Mac nobody answers at as it is opened leaves the page, which looks for it again though it lists another")
   func nobodyThere() async throws {
     let controller = try await controller(
       kept: "find",
-      nearby: [FoundMac(name: "Studio", address: "Studio.local", online: nil)]
+      nearby: ["Studio", "Office"].map { FoundMac(name: $0, address: "\($0).local", online: nil) }
     )
     await onPage(controller)
     await clock.until(asleep: .milliseconds(450))
@@ -204,9 +206,11 @@ struct MobileControllerIntroductionTests {
     controller.send(.main(.open(id: "Studio.local")))
     await untilObserved { controller.stage?.visit.shown?.unanswered == true }
     controller.send(.main(.viewer(.leave)))
-    if case .found = controller.state.introduction?.body {
-      Issue.record("Studio is still on the page")
+    guard case .found(let macs, _, _, _, _) = controller.state.introduction?.body else {
+      Issue.record("Office left the page with Studio")
+      return
     }
+    #expect(macs.map(\.id) == ["Office.local"])
     await clock.until(asleep: .seconds(3))
   }
 

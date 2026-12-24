@@ -207,7 +207,7 @@ extension MainController {
       inFront: isKey && !presence.isAway,
       visiting: isVisiting,
       looking: echo.isLooking,
-      found: !macs.isEmpty,
+      found: !macs.isEmpty && !macs.hasSilent,
       lookedHere: lookedHere,
       hasTailscale: configuration.hasTailscale,
       last: echo.search.lastLook?.browse

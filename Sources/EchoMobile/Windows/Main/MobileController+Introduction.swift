@@ -117,12 +117,13 @@ extension MobileController {
 
   // The wait before the next look on the last page; nil for none.
   private var nextLook: Duration? {
-    IntroductionLook(
+    let unpaired = search.directory.listed.filter { $0.pairedKey == nil }
+    return IntroductionLook(
       onLastPage: onLastPage,
       inFront: isActive,
       visiting: visit?.shown != nil,
       looking: search.isLooking,
-      found: search.directory.listed.contains { $0.pairedKey == nil && $0.sharing == true },
+      found: !unpaired.isEmpty && unpaired.allSatisfy { $0.sharing == true },
       lookedHere: lookedHere,
       hasTailscale: false,
       last: search.lastLook?.browse

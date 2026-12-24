@@ -591,6 +591,17 @@ struct MobilePresenterTests {
     #expect(open.bar != nil)
   }
 
+  @Test("the sheet over the introduction's page leaves out a Mac a visit found nobody at, as that page does")
+  func sheetUnderIntroduction() throws {
+    var gone = studio
+    gone.id = "Den.local"
+    gone.sharing = false
+    let facts = MobileIntroductionFacts(step: .find, here: .iPad, macs: [studio, gone])
+    let sheet = try #require(state([studio, gone], scan: ScanFacts(isUp: true), introduction: facts).scan)
+    let listed = sheet.page.groups.flatMap(\.macs)
+    #expect(listed.map(\.id) == ["Studio.local"])
+  }
+
   @Test("a Mac found on this network is listed with Pair")
   func foundMacPairs() throws {
     var shown = state([studio])

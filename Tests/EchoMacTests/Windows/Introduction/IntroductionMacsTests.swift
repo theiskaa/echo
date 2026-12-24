@@ -16,8 +16,12 @@ struct IntroductionMacsTests {
     device: .iPhone
   )
 
+  private func macs(_ directory: MacDirectory, shares: Bool = true) -> IntroductionMacs {
+    IntroductionMacs(directory, listed: directory.listed, shares: shares)
+  }
+
   private func hasRow(_ directory: MacDirectory, shares: Bool = true) -> Bool {
-    !IntroductionMacs(directory, listed: directory.listed, shares: shares).isEmpty
+    !macs(directory, shares: shares).isEmpty
   }
 
   @Test("a Mac found sharing, one paired, or one that may open this Mac while it is shared makes a row, and no other")
@@ -34,5 +38,22 @@ struct IntroductionMacsTests {
     #expect(!hasRow(MacDirectory(paired: [letIn]), shares: false))
     #expect(!hasRow(MacDirectory(paired: [phone])))
     #expect(!hasRow(MacDirectory()))
+  }
+
+  @Test("one a visit found nobody at is looked for again though another has a row, until a look has asked it")
+  func silent() {
+    let names = ["studio", "office"]
+    var directory = MacDirectory(
+      onNetwork: names.map { FoundMac(name: $0, address: "\($0).local", online: true) }
+    )
+    for name in names {
+      directory.answered("\(name).local", with: .sample(name))
+    }
+    #expect(!macs(directory).hasSilent)
+    directory.fellSilent("studio.local")
+    #expect(macs(directory).found.map(\.name) == ["office"])
+    #expect(macs(directory).hasSilent)
+    directory.answered("studio.local", with: nil)
+    #expect(!macs(directory).hasSilent)
   }
 }

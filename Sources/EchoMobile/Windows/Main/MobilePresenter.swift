@@ -104,7 +104,8 @@ enum MobilePresenter {
     }
     // The first moments of a first pairing, by a name typed or a code scanned, say nothing yet: the welcome stays.
     let firstBegins = !hasPaired && visit != nil && visitPage == nil
-    let unpaired = rows.filter { $0.mac.pairedKey == nil }
+    // One a visit found nobody at isn't on the introduction's page, nor in the sheet over it.
+    let unpaired = rows.filter { $0.mac.pairedKey == nil && (introduction == nil || $0.mac.sharing == true) }
       .map(\.row)
     let seenAs = naming.map { typed in
       let name = MacName.chosen(typed, own: ownName) ?? ownName

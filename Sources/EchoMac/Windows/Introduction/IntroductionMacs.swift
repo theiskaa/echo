@@ -8,6 +8,8 @@ struct IntroductionMacs {
   /// Those to pair with: found sharing and never paired from here. One a visit found nobody at isn't, though it stays
   /// listed until a look asks it again: the page looks for it.
   let found: [ListedMac]
+  /// Whether one listed was left out, as a visit found nobody at it: the page looks for it again, whatever else it has.
+  let hasSilent: Bool
   /// The keys of all that may open this Mac but were never opened from it, said only while the person shares it.
   let letIn: Set<KeyHash>
   /// The Macs among those that weren't found.
@@ -31,6 +33,7 @@ struct IntroductionMacs {
     let foundKeys = Set(found.compactMap { mac in mac.address.flatMap { directory.key(at: $0) } })
     let letIn = shares ? directory.paired.filter { $0.mayConnectHere && $0.address == nil } : []
     self.found = found
+    hasSilent = listed.contains { $0.pairedKey == nil && $0.sharing == false }
     self.letIn = Set(letIn.map(\.key))
     away = letIn.filter { Self.isMac($0) && !foundKeys.contains($0.key) }
     paired = directory.paired.filter { $0.address != nil }

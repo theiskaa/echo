@@ -18,7 +18,7 @@ package struct IntroductionLook: Equatable, Sendable {
   package var visiting: Bool
   /// Whether a look is under way.
   package var looking: Bool
-  /// Whether the page's list has a row, of any kind.
+  /// Whether the page's list has a row, of any kind, and no Mac a visit found nobody at is left to look for again.
   package var found: Bool
   /// Whether this rule has started a look since the page came, or since Echo came back in front.
   package var lookedHere: Bool
