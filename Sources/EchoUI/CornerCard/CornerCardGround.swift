@@ -18,7 +18,6 @@ struct CornerCardGround: ViewModifier {
         }
     case .line(let height):
       content
-        .frame(minHeight: height)
         .background(Colors.padCard, in: capsule(height))
         .glassEffect(.regular, in: capsule(height))
     }

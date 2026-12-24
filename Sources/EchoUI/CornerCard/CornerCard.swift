@@ -45,20 +45,25 @@ public struct CornerCard: View {
   }
 
   // In the keys row's line, whose height is the row's, a line too long for it goes smaller before it grows the card,
-  // and a card grown past the row has a card's padding over and under its words.
+  // and a card grown past the row has a card's padding over and under its words. It has no least height then: a frame
+  // with one alone takes the height it is offered, the row's, and lets what is taller out at its edges.
   @ViewBuilder private var padded: some View {
     switch face {
     case .glass, .card, .solid:
       fitted(Typography.callout)
         .padding(CornerCardLayout.padding)
-    case .line:
-      ViewThatFits(in: .vertical) {
-        fitted(Typography.callout)
-          .padding(CornerCardLayout.linePadding)
-        fitted(Typography.caption)
-          .padding(CornerCardLayout.linePadding)
-        fitted(Typography.caption)
-          .padding(CornerCardLayout.grownPadding)
+    case .line(let height):
+      OfferedHeight(height: height) {
+        ViewThatFits(in: .vertical) {
+          fitted(Typography.callout)
+            .padding(CornerCardLayout.linePadding)
+            .frame(minHeight: height)
+          fitted(Typography.caption)
+            .padding(CornerCardLayout.linePadding)
+            .frame(minHeight: height)
+          fitted(Typography.caption)
+            .padding(CornerCardLayout.grownPadding)
+        }
       }
     }
   }
