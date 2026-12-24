@@ -216,6 +216,7 @@ struct MainControllerTests {
     } else {
       let watching = try #require(visit.state.watched)
       visit.state.retry(from: watching)
+      visit.state.reconnectingLasted()
     }
     visit.disconnect()
     #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])

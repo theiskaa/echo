@@ -860,16 +860,20 @@ struct MobileControllerTests {
 
   /// Where a visit stands as it is left.
   enum Leaving: CaseIterable {
-    /// Its link went silent.
+    /// Its link went silent, and the window says so.
     case silent
-    /// Its link dropped, and is tried again.
+    /// Its link dropped and is tried again, and the window says so.
     case triedAgain
+    /// Its link dropped just now.
+    case dropped
     /// Echo was away.
     case paused
+    /// Echo was away, and is back just now.
+    case back
   }
 
   @Test(
-    "a Mac whose visit is left while nobody answers can't be reached, not ready; left while paused, it stays ready",
+    "a Mac whose visit is left once it says Reconnecting can't be reached; left sooner, or while paused, it's ready",
     arguments: Leaving.allCases
   )
   func leftUnanswered(_ leaving: Leaving) async throws {
@@ -881,13 +885,20 @@ struct MobileControllerTests {
     case .silent:
       watching.silent = true
       _ = visit.state.heard(.connected(watching))
+      visit.state.reconnectingLasted()
     case .triedAgain:
+      visit.state.retry(from: watching)
+      visit.state.reconnectingLasted()
+    case .dropped:
       visit.state.retry(from: watching)
     case .paused:
       visit.pause()
+    case .back:
+      visit.pause()
+      visit.resume()
     }
     controller.send(.main(.viewer(.leave)))
-    let expected = leaving == .paused ? HomeWords.ready : MacWords.cantReach
+    let expected = leaving == .silent || leaving == .triedAgain ? MacWords.cantReach : HomeWords.ready
     #expect(controller.state.home.everyMac.map(\.summary.status) == [expected])
   }
 
