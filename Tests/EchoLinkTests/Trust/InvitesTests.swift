@@ -101,7 +101,8 @@ struct InvitesTests {
     invites.show(Data(repeating: 171, count: 16), at: .zero)
     var text = String(reflecting: invites)
     dump(invites, to: &text)
-    #expect(!text.contains("171"))
+    // Only as a number of its own: a memory address in the text may hold the same digits.
+    #expect(!text.contains(/\b171\b/))
   }
 
   private func proof(_ secret: Data) -> PairingBytes {
