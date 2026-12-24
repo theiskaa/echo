@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 import Foundation
 
 /// The menu bar item's and panel's words.
@@ -18,7 +19,7 @@ enum MenuWords {
   )
   static let noMacsTitle = String(localized: "No other Macs yet", comment: "Panel: the Mac list is empty")
   static let noMacsDetail = String(
-    localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
+    localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac.unbroken).",
     comment: "Panel: what to do when the Mac list is empty"
   )
   static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")

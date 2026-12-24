@@ -1,3 +1,4 @@
+import EchoModel
 import Testing
 
 @testable import EchoFront
@@ -7,6 +8,7 @@ struct ViewerWordsTests {
   func words() {
     #expect(ViewerWords.waitingTitle("Studio") == "Waiting for Studio")
     #expect(ViewerWords.connecting("Studio") == "Connecting to Studio")
-    #expect(ViewerWords.cantReachBody("Studio") == "Make sure Studio is awake, with Echo open and Share this Mac on.")
+    let share = "Share this Mac".unbroken
+    #expect(ViewerWords.cantReachBody("Studio") == "Make sure Studio is awake, with Echo open and \(share) on.")
   }
 }

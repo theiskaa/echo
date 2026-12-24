@@ -9,14 +9,18 @@ struct MessageQuestion: View {
 
   var body: some View {
     VStack(spacing: ViewerLayout.questionGap) {
-      Text(message.title)
-        .font(Typography.stateTitle)
-        .accessibilityAddTraits(.isHeader)
+      BalancedLines {
+        Text(message.title)
+          .font(Typography.stateTitle)
+          .accessibilityAddTraits(.isHeader)
+      }
       MessageCode(code: code)
-      Text(message.body)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
+      BalancedLines {
+        Text(message.body)
+          .font(Typography.body)
+          .lineSpacing(Typography.bodyLeading)
+          .foregroundStyle(.secondary)
+      }
       MessageActions(message: message, shares: true, send: send)
         .fixedSize()
     }

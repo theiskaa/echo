@@ -153,7 +153,7 @@ extension ViewerPresenter {
     case .allowed:
       message.body = ViewerWords.notAllowedToUnlock(name, here: facts.here)
       message.help = ViewerWords.allowOn(name, here: facts.here)
-      message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice.inSentence)
+      message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice)
     case .needsAccessibility:
       message.body = ViewerWords.unlockNeedsAccessibility(name, here: facts.here)
     case .watchOnly:
