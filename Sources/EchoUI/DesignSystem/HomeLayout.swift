@@ -265,12 +265,15 @@ enum HomeLayout {
     return min(trailing, max(inset, room.width - side - inset))
   }
 
-  /// Where the line between two rows that share a card starts: past the tile, under the words.
+  /// Where the line between two rows that share a card starts: under the words, past the tile, or at the tile's own
+  /// side where the words stand under it.
   ///
-  /// - Parameter tileScale: How much the tile has grown with text.
+  /// - Parameters:
+  ///   - tileScale: How much the tile has grown with text.
+  ///   - wordsUnder: Whether the words stand under the tile, as where text is at an accessibility size.
   /// - Returns: The line's inset from the card's leading side.
-  static func lineInset(tileScale: CGFloat) -> CGFloat {
-    cardInset + tile * tileScale + gap
+  static func lineInset(tileScale: CGFloat, wordsUnder: Bool) -> CGFloat {
+    wordsUnder ? cardInset : cardInset + tile * tileScale + gap
   }
 
   /// The corner a Mac's row lights in as a finger presses it and lifts in as the finger holds it into its menu: one

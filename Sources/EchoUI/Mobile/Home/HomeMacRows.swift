@@ -14,6 +14,7 @@ struct HomeMacRows<Menu: View>: View {
   let send: (MobileEvent) -> Void
   /// A Mac's menu, by its row's identity; empty for a Mac that has none.
   @ViewBuilder let menu: (String) -> Menu
+  @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
@@ -40,7 +41,10 @@ struct HomeMacRows<Menu: View>: View {
         .overlay(alignment: .top) {
           if oneCard, mac.id != macs.first?.id {
             Divider()
-              .padding(.leading, HomeLayout.lineInset(tileScale: tileScale))
+              .padding(
+                .leading,
+                HomeLayout.lineInset(tileScale: tileScale, wordsUnder: textSize.isAccessibilitySize)
+              )
           }
         }
         .transition(.opacity)

@@ -118,9 +118,15 @@ struct HomeLayoutTests {
 
   @Test("the line between two rows starts under their words, as much further in as the tile grew with the text")
   func lineInset() {
-    let grown = HomeLayout.lineInset(tileScale: 1.5) - HomeLayout.lineInset(tileScale: 1)
+    let line = HomeLayout.lineInset(tileScale: 1, wordsUnder: false)
+    let grown = HomeLayout.lineInset(tileScale: 1.5, wordsUnder: false) - line
     #expect(grown == HomeLayout.tile / 2)
-    #expect(HomeLayout.lineInset(tileScale: 1) > HomeLayout.tile)
+    #expect(line > HomeLayout.tile)
+  }
+
+  @Test("the line between two rows starts at the tile's side where large text puts their words under it")
+  func lineInsetUnderTheTile() {
+    #expect(HomeLayout.lineInset(tileScale: 1.5, wordsUnder: true) == HomeLayout.cardInset)
   }
 
   @Test("the card and the Macs beside it stand at least a fold's width apart, and the usual gap with no fold")
