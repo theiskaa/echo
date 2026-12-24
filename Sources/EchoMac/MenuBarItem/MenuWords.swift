@@ -10,11 +10,11 @@ enum MenuWords {
     comment: "Panel and main menu: checks for a newer Echo, on the update card"
   )
   static let sharingOn = String(
-    localized: "On. Macs you approved can open it.",
+    localized: "On. Approved devices can open it.",
     comment: "Panel: what sharing means while on"
   )
   static let sharingOff = String(
-    localized: "Off. No other Mac can see it.",
+    localized: "Off. No other device can see it.",
     comment: "Panel: what sharing means while off"
   )
   static let noMacsTitle = String(localized: "No other Macs yet", comment: "Panel: the Mac list is empty")
@@ -72,7 +72,10 @@ enum MenuWords {
     localized: "Quit it, then open it again.",
     comment: "Panel: what to do when Reopen failed"
   )
-  static let inUse = String(localized: "In use by another Mac", comment: "Menu bar item, spoken: someone uses this Mac")
+  static let inUse = String(
+    localized: "In use by another device",
+    comment: "Menu bar item, spoken: someone uses this Mac"
+  )
   static let off = String(localized: "Not sharing", comment: "Menu bar item, spoken: sharing is off")
   static let stop = String(localized: "Stop", comment: "Panel: ends the session of the Mac using this one")
   static let stopSound = String(

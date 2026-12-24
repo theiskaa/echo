@@ -45,7 +45,7 @@
 
     static let panelInUse = PanelState(
       shareTitle: "Share this Mac",
-      shareDetail: "On. Macs you approved can open it.",
+      shareDetail: "On. Approved devices can open it.",
       isSharing: true,
       callout: nil,
       problemLine: nil,
@@ -118,7 +118,7 @@
 
     /// Sharing off, and no other Mac found.
     static let panelEmpty = variant(panelInUse) { state in
-      state.shareDetail = "Off. No other Mac can see it."
+      state.shareDetail = "Off. No other device can see it."
       state.isSharing = false
       state.person = nil
       state.macs = []
@@ -137,7 +137,7 @@
     }
 
     static let panelPairAgain = variant(panelCantListen) { state in
-      state.shareDetail = "On. Macs you approved can open it."
+      state.shareDetail = "On. Approved devices can open it."
       state.isSharing = true
       state.callout = PanelCallout(
         title: "Pair your Macs again",

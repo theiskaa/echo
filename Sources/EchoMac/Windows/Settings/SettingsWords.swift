@@ -25,7 +25,7 @@ enum SettingsWords {
     comment: "Settings: under Sharing's title"
   )
   static let macsLead = String(
-    localized: "The Macs you have paired, and what each may do here.",
+    localized: "The devices you have paired, and what each may do here.",
     comment: "Settings: under Macs' title"
   )
   static let pictureLead = String(
@@ -37,7 +37,7 @@ enum SettingsWords {
     comment: "Settings: under Keyboard's title"
   )
   static let nameDetail = String(
-    localized: "Your other Macs see this name and icon.",
+    localized: "Your other devices see this name and icon.",
     comment: "Settings › Sharing: under this Mac's name"
   )
   static let permissions = String(localized: "Permissions", comment: "Settings › Sharing: the group of permissions")
@@ -47,22 +47,22 @@ enum SettingsWords {
     String(localized: "Echo \(version)", comment: "Settings: the app and its version, at the sidebar's foot")
   }
   static let shareDetail = String(
-    localized: "Your approved Macs can see and use it.",
+    localized: "Devices you approved can see and use it.",
     comment: "Settings: what sharing does"
   )
-  static let newMacs = String(localized: "New Macs can", comment: "Settings: what a new Mac may do")
+  static let newMacs = String(localized: "New devices can", comment: "Settings: what a new device may do")
   static let newMacsDetail = String(
-    localized: "Each new Mac still asks you first.",
-    comment: "Settings: under New Macs can"
+    localized: "Each new one still asks you first.",
+    comment: "Settings: under New devices can"
   )
-  static let watchAndControl = String(localized: "Watch and control", comment: "Settings: New Macs can")
-  static let onlyWatch = String(localized: "Only watch", comment: "Settings: New Macs can")
+  static let watchAndControl = String(localized: "Watch and control", comment: "Settings: New devices can")
+  static let onlyWatch = String(localized: "Only watch", comment: "Settings: New devices can")
   static let screenRecording = String(
     localized: "Screen & System Audio Recording",
     comment: "A permission, as System Settings names it"
   )
   static let screenRecordingDetail = String(
-    localized: "So your other Macs can see this screen.",
+    localized: "So your other devices can see this screen.",
     comment: "What Screen Recording is for"
   )
   static let accessibility = String(
@@ -103,8 +103,8 @@ enum SettingsWords {
     comment: "Settings: under Open at login"
   )
   static let noMacs = String(
-    localized: "No Macs yet. Pair one in Echo's window, or allow one when it asks to open this Mac.",
-    comment: "Settings › Macs: no Mac is paired"
+    localized: "No devices yet. Pair a Mac in Echo's window, or allow a device when it asks to open this Mac.",
+    comment: "Settings › Macs: nothing is paired"
   )
   static let canControl = String(
     localized: "Can control this Mac",
@@ -143,13 +143,13 @@ enum SettingsWords {
     unlock
       ? String(
         localized: """
-          With Sound on, a Mac hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, a \
-          device can type this Mac's password at its lock screen; Echo never keeps the password.
+          With Sound on, a device hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, \
+          it can type this Mac's password at its lock screen; Echo never keeps the password.
           """,
         comment: "Settings › Macs: under the cards, what their two switches, Sound and Unlock, give a device"
       )
       : String(
-        localized: "With Sound on, a Mac hears everything this Mac plays: other apps, alerts and calls too.",
+        localized: "With Sound on, a device hears everything this Mac plays: other apps, alerts and calls too.",
         comment: "Settings › Macs: under the cards, what their one switch, Sound, gives a device"
       )
   }

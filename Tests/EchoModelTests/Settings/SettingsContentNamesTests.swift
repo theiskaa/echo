@@ -7,14 +7,14 @@ struct SettingsContentNamesTests {
   private let sharingPage = SharingPageState(
     name: "Workshop",
     symbol: "laptopcomputer",
-    nameDetail: "Your other Macs see this name and icon.",
+    nameDetail: "Your other devices see this name and icon.",
     edit: "Edit…",
     editor: nil,
     sharingTitle: "Sharing",
     share: SwitchRowState(title: "Share this Mac", detail: nil, isOn: true),
     shareProblem: nil,
     newMacs: NewMacsRowState(
-      title: "New Macs can",
+      title: "New devices can",
       detail: "",
       symbol: "checkmark.shield",
       watchAndControl: "Watch and control",
@@ -76,7 +76,7 @@ struct SettingsContentNamesTests {
     let names = SettingsContent.sharing(sharingPage).names
     #expect(
       names == [
-        "Workshop", "Share this Mac", "New Macs can", "Open at login", "Permissions",
+        "Workshop", "Share this Mac", "New devices can", "Open at login", "Permissions",
         "Screen & System Audio Recording", "Accessibility",
       ]
     )

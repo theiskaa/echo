@@ -1,8 +1,8 @@
-/// The row choosing what a new Mac may do, as the prompt first offers it: watch and control, or only watch.
+/// The row choosing what a new device may do, as the prompt first offers it: watch and control, or only watch.
 public struct NewMacsRowState: Equatable, Sendable {
-  /// "New Macs can".
+  /// "New devices can".
   public var title: String
-  /// That each new Mac still asks.
+  /// That each new device still asks.
   public var detail: String
   /// Its symbol.
   public var symbol: String
@@ -10,7 +10,7 @@ public struct NewMacsRowState: Equatable, Sendable {
   public var watchAndControl: String
   /// "Only watch".
   public var onlyWatch: String
-  /// Whether a new Mac may control, as the prompt starts.
+  /// Whether a new device may control, as the prompt starts.
   public var control: Bool
   /// Its tile's colour where it has one of its own; nil for the quiet grey.
   public var tint: RowTint?

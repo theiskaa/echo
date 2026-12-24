@@ -32,7 +32,7 @@
       id: "screen",
       symbol: "rectangle.dashed.badge.record",
       title: "Screen & System Audio Recording",
-      detail: "So your other Macs can see this screen.",
+      detail: "So your other devices can see this screen.",
       status: .on("On"),
       tint: .red
     )
@@ -92,21 +92,21 @@
     static let settingsSharing = SharingPageState(
       name: "Workshop",
       symbol: "laptopcomputer",
-      nameDetail: "Your other Macs see this name and icon.",
+      nameDetail: "Your other devices see this name and icon.",
       edit: "Edit…",
       editor: nil,
       sharingTitle: "Sharing",
       share: SwitchRowState(
         title: "Share this Mac",
-        detail: "Your approved Macs can see and use it.",
+        detail: "Devices you approved can see and use it.",
         isOn: true,
         symbol: "rectangle.on.rectangle",
         tint: .green
       ),
       shareProblem: nil,
       newMacs: NewMacsRowState(
-        title: "New Macs can",
-        detail: "Each new Mac still asks you first.",
+        title: "New devices can",
+        detail: "Each new one still asks you first.",
         symbol: "checkmark.shield",
         watchAndControl: "Watch and control",
         onlyWatch: "Only watch",
@@ -184,10 +184,10 @@
           forgets: [endingOpening("MacBook Air", id: "air")]
         ),
       ],
-      empty: "No Macs yet. Pair one in Echo's window, or allow one when it asks to open this Mac.",
+      empty: "No devices yet. Pair a Mac in Echo's window, or allow a device when it asks to open this Mac.",
       footnote: """
-        With Sound on, a Mac hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, a \
-        device can type this Mac's password at its lock screen; Echo never keeps the password.
+        With Sound on, a device hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, \
+        it can type this Mac's password at its lock screen; Echo never keeps the password.
         """
     )
 
@@ -333,7 +333,7 @@
         ),
         SettingsPage(
           section: .macs,
-          lead: "The Macs you have paired, and what each may do here.",
+          lead: "The devices you have paired, and what each may do here.",
           content: .macs(macs)
         ),
         SettingsPage(
