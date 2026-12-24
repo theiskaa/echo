@@ -48,12 +48,16 @@ struct IntroductionLayoutTests {
       title: title * CGFloat(rows),
       line: line * CGFloat(lines),
       middle: middle,
-      foot: foot(in: room)
+      foot: footHeight(in: room)
     )
   }
 
-  private static func foot(in room: IntroductionRoom) -> CGFloat {
+  private static func footHeight(in room: IntroductionRoom) -> CGFloat {
     room.rules.pick(mac: 82, mobile: 104)
+  }
+
+  private static func foot(in room: IntroductionRoom) -> CGRect {
+    room.foot(parts(in: room))
   }
 
   // Everything a page may have in a room: words on one row and two, and middles from nothing to more than fits.
@@ -102,7 +106,7 @@ struct IntroductionLayoutTests {
         guard places.least <= room.size.height else {
           continue
         }
-        let shown = [places.mark.map(Self.drawn), places.title, places.line, places.middle, places.foot]
+        let shown = [places.mark.map(Self.drawn), places.title, places.line, places.middle, Self.foot(in: room)]
           .compactMap(\.self)
           .filter { $0.height > 0 }
         for (index, part) in shown.enumerated() {
@@ -124,7 +128,8 @@ struct IntroductionLayoutTests {
           continue
         }
         let back = Self.back(in: room)
-        let main = places.foot.insetBy(dx: max(0, (places.foot.width - 240) / 2), dy: 0)
+        let foot = Self.foot(in: room)
+        let main = foot.insetBy(dx: max(0, (foot.width - 240) / 2), dy: 0)
         // The mark and the title are only as wide as they draw, in the middle of their lane.
         let title = places.title.insetBy(dx: places.title.width / 5, dy: 0)
         let shown = [places.mark.map(Self.drawn), title, places.middle, main]
@@ -192,7 +197,7 @@ struct IntroductionLayoutTests {
         #expect(Self.isClose(places.line.minY, y + 187))
         #expect(Self.isClose(places.middle.minY, y + 250))
         #expect(places.middle.minX == x + 280 && places.middle.width == 560)
-        #expect(Self.isClose(places.foot.minY, y + 572))
+        #expect(Self.isClose(Self.foot(in: room).minY, y + 572))
         #expect(Self.isClose(Self.back(in: room), x + 280, y + 575, 40, 40))
         #expect(room.steps == size.height - 34)
       }
@@ -205,14 +210,14 @@ struct IntroductionLayoutTests {
       #expect(page.mark == nil && room.steps == nil)
       #expect(Self.isClose(page.title.minY, 40))
       #expect(Self.isClose(page.middle.minY, 132))
-      #expect(Self.isClose(page.foot.maxY, 596))
+      #expect(Self.isClose(Self.foot(in: room).maxY, 596))
       let welcome = room.places(for: Self.parts(in: room, isWelcome: true))
       let mark = try #require(welcome.mark)
       #expect(mark.height == 80)
       #expect(Self.isClose(welcome.title.minY, mark.maxY + 16))
       #expect(Self.isClose(welcome.line.minY, welcome.title.maxY + 12))
       let over = mark.minY - WindowChrome.titleBand
-      let under = welcome.foot.minY - IntroductionLayout.clear - welcome.line.maxY
+      let under = Self.foot(in: room).minY - IntroductionLayout.clear - welcome.line.maxY
       #expect(Self.isClose(over, under))
     }
   #endif
@@ -238,8 +243,8 @@ struct IntroductionLayoutTests {
     #expect(Self.isClose(page.title.minY, row[5]))
     #expect(Self.isClose(page.middle.minY, row[6]))
     #expect(Self.isClose(page.middle.width, row[7]))
-    #expect(Self.isClose(page.foot.width, row[8]))
-    #expect(Self.isClose(page.foot.maxY, row[1] - row[9]))
+    #expect(Self.isClose(Self.foot(in: room).width, row[8]))
+    #expect(Self.isClose(Self.foot(in: room).maxY, row[1] - row[9]))
     #expect(room.steps == nil)
   }
 
@@ -252,7 +257,7 @@ struct IntroductionLayoutTests {
     #expect(Self.isClose(after.title.minY, before.title.minY + 144))
     #expect(try #require(after.mark).midY == #require(before.mark).midY + 144)
     #expect(Self.isClose(after.middle.minY, before.middle.minY + 144))
-    #expect(Self.isClose(after.foot.maxY, 1180 - 44))
+    #expect(Self.isClose(Self.foot(in: upright).maxY, 1180 - 44))
     #expect(upright.back == drawn.back)
   }
 
@@ -265,23 +270,15 @@ struct IntroductionLayoutTests {
     )
     let places = room.places(for: Self.parts(in: room, middle: 60, hasBack: false))
     let mark = try #require(places.mark)
-    #expect(places.title.minX == 62 && places.foot.maxX == 874 - 62)
-    #expect(places.foot.minX - places.title.maxX == 16)
+    let foot = Self.foot(in: room)
+    #expect(places.title.minX == 62 && foot.maxX == 874 - 62)
+    #expect(foot.minX - places.title.maxX == 16)
     #expect(mark.maxY < places.title.minY)
-    #expect(places.middle.minY == 24 && places.middle.maxY < places.foot.minY)
-    #expect(Self.isClose(places.foot.maxY, 402 - 26))
+    #expect(places.middle.minY == 24 && places.middle.maxY < foot.minY)
+    #expect(Self.isClose(foot.maxY, 402 - 26))
     let welcome = room.places(for: Self.parts(in: room, isWelcome: true))
     let words = try (#require(welcome.mark).minY + welcome.line.maxY) / 2
-    #expect(Self.isClose(words, (24 + welcome.foot.maxY) / 2))
-  }
-
-  @Test("the main button stands at one height on every page of a room, with quiet words or without")
-  func mainStays() {
-    for room in Self.rooms {
-      let feet = Self.pages(in: room)
-        .map { room.places(for: $0).foot }
-      #expect(Set(feet).count == 1, "\(room.size)")
-    }
+    #expect(Self.isClose(words, (24 + foot.maxY) / 2))
   }
 
   // With a title on one row: a longer one may need more than its place.
@@ -302,7 +299,7 @@ struct IntroductionLayoutTests {
     let room = IntroductionRoom(size: CGSize(width: 402, height: 874), rules: .mobile)
     let short = room.places(for: Self.parts(in: room, middle: 72))
     let long = room.places(for: Self.parts(in: room, rows: 3, lines: 3, middle: 72))
-    #expect(long.title.minY == short.title.minY && long.mark == short.mark && long.foot == short.foot)
+    #expect(long.title.minY == short.title.minY && long.mark == short.mark)
     #expect(long.middle.minY == long.line.maxY + IntroductionLayout.clear)
     #expect(long.middle.minY > short.middle.minY)
   }
@@ -313,7 +310,7 @@ struct IntroductionLayoutTests {
     let room = IntroductionRoom(size: CGSize(width: 951, height: 669), folds: [fold], rules: .mobile)
     for parts in Self.pages(in: room) {
       let places = room.places(for: parts)
-      let shown = [places.mark, places.title, places.line, places.middle, places.foot, Self.back(in: room)]
+      let shown = [places.mark, places.title, places.line, places.middle, Self.foot(in: room), Self.back(in: room)]
       for part in shown.compactMap(\.self) {
         #expect(part.maxX <= fold.minX || part.minX >= fold.maxX, "\(parts)")
       }
@@ -328,7 +325,7 @@ struct IntroductionLayoutTests {
       let places = room.places(for: parts)
       let middle = CGRect(origin: places.middle.origin, size: CGSize(width: places.middle.width, height: parts.middle))
         .intersection(places.middle)
-      for part in [middle, places.foot, Self.back(in: room)] where part.height > 0 {
+      for part in [middle, Self.foot(in: room), Self.back(in: room)] where part.height > 0 {
         #expect(part.maxY <= fold.minY || part.minY >= fold.maxY, "\(parts)")
       }
     }

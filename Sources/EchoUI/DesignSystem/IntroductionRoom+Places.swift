@@ -38,7 +38,6 @@ extension IntroductionRoom {
       title: group.title,
       line: group.line,
       middle: across(column, top: end, height: 0),
-      foot: foot,
       least: top + parts.title + IntroductionLayout.groupLine + parts.line + size.height - end
     )
   }
@@ -58,7 +57,6 @@ extension IntroductionRoom {
       ),
       line: across(words, top: line, height: parts.line),
       middle: across(column, down: clearOfFold(start...max(start, end), needs: parts.middle)),
-      foot: foot,
       least: start + min(parts.middle, IntroductionLayout.leastMiddle) + size.height - end
     )
   }
@@ -87,7 +85,6 @@ extension IntroductionRoom {
       title: group.title,
       line: group.line,
       middle: across(column, top: top, height: end - top),
-      foot: foot,
       least: max(words, others) + size.height - last
     )
   }
@@ -113,7 +110,8 @@ extension IntroductionRoom {
     )
   }
 
-  private func foot(_ parts: IntroductionParts) -> CGRect {
+  /// Where the foot stands under a page's parts, at one height on every page of the room.
+  func foot(_ parts: IntroductionParts) -> CGRect {
     across(buttons, top: size.height - footInset - parts.foot, height: parts.foot)
   }
 

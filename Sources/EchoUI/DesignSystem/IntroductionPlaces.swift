@@ -10,7 +10,6 @@ struct IntroductionPlaces: Equatable, Sendable {
   /// The room for the middle, whose top is where it starts: what is shorter leaves the rest of it empty, and what is
   /// taller scrolls in it.
   var middle: CGRect
-  var foot: CGRect
   /// The least height the page needs to show like this, with some of its middle to scroll. In a lower room it scrolls
   /// as a whole.
   var least: CGFloat
