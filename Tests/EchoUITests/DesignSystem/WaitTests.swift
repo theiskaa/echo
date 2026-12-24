@@ -30,6 +30,18 @@ struct WaitTests {
     #expect(clock.sleeping == 0)
   }
 
+  @Test("a finger that lets go just as the hold's length is up doesn't count as a hold")
+  @MainActor func letGoAsItEnds() async {
+    let clock = ManualClock()
+    let hold = Wait.keyHold(on: clock)
+    // Owned by the test, which cancels it as a finger letting go would, before the wait can go on.
+    let held = Task { await hold.lasts() }
+    await clock.untilSleeping()
+    clock.advance(by: KeyRowLayout.hold)
+    held.cancel()
+    #expect(await held.value == false)
+  }
+
   @Test("a wait lasts its own length on the clock it is given")
   func ownLength() async {
     let clock = ManualClock()
