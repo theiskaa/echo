@@ -305,6 +305,20 @@
       }
     }
 
+    @Test("a picture that is itself the trackpad keeps its shadow as Echo's keyboard raises it past the stage's top")
+    func raisedPadKeepsItsShadow() throws {
+      let sideways = PictureRoom(whole: CGSize(width: 760, height: 390), keyboard: 250, rail: .leading)
+      try ControlledStage(room: sideways, clock: ManualClock(), pointing: .trackpad)
+        .run { stage, pane in
+          // The person works low on the picture, which rises to show the place above the keyboard.
+          pane.place(CGPoint(x: 0.5, y: 0.9), in: CGSize(width: 1, height: 1))
+          let raised = try #require(pane.standsNow)
+          #expect(raised.minY < 0)
+          stage.stand(at: raised)
+          #expect(stage.card.ground.layer.shadowOpacity == 1)
+        }
+    }
+
     @Test("Show Map stays on the pad as the strip of typed text shortens the pad and the picture lays out the same")
     func showMapFollowsThePad() throws {
       try zoomed(pointing: .trackpad) { stage, pane in

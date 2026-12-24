@@ -567,12 +567,13 @@
     }
 
     // Whether the trackpad stands in the room under the picture, rather than being the picture: as it begins below the
-    // picture's top, also while its place is told after the picture grew over the one it had.
+    // top of what shows of the picture, also while its place is told after the picture grew over the one it had. A
+    // picture that is the pad may rise past the stage's top for Echo's keyboard, and its pad then begins at that top.
     private func padStands(under picture: CGRect) -> Bool {
       guard pane?.input.roomIsTrackpad == true, let pad else {
         return false
       }
-      return pad.minY > picture.minY
+      return pad.minY > max(picture.minY, .zero)
     }
 
     /// The screen's pixels per point as the panel draws them.
