@@ -21,13 +21,12 @@ extension Visit {
     redraw()
   }
 
-  // The person here said the codes differ. The connection is let go at once, as for a request withdrawn, so the prompt
-  // there goes now rather than waiting out its time; a no alone would leave the link to the other Mac to end.
+  // The person here said the codes differ. The link ends at once, as for a request withdrawn, so the prompt there goes
+  // now rather than waiting out its time.
   func codesDiffer() {
     guard state.codesDiffer() else {
       return
     }
-    // Cancelled before the no is given, so the session sees it ended here.
     sessions?.cancel()
     sessions = nil
     question.answer(false)

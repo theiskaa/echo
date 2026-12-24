@@ -49,7 +49,6 @@ extension Link {
       input: rest.viewer.input,
       video: rest.viewer.video,
       ending: Ending(),
-      kept: EndedConnections.kept,
       ends: close
     )
     return (

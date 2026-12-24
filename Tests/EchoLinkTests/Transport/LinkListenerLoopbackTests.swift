@@ -14,7 +14,7 @@
   @Suite(.enabled(if: Loopback.isAsked))
   struct LinkListenerLoopbackTests {
     @Test(
-      "a stream that ends before its lane byte, as a probe that hangs up at once leaves, can't stop its Mac's lanes",
+      "a stream that ends before its lane byte, as a viewer that hangs up at once leaves, can't stop its Mac's lanes",
       .timeLimit(.minutes(1))
     )
     func emptyStream() async throws {
@@ -42,8 +42,8 @@
       let kept = Self.keeping()
       try await Self.withProbes(keeping: kept) { makeProbe, _ in
         let before = kept.count
-        // Probes that connect and open a stream they never write to, so the shared Mac is given no stream it could
-        // keep, then hang up: their lanes never come, as a probe let go just as it connected leaves it.
+        // Probes that connect, open a stream they never write to and hang up. The shared Mac may be told of that stream
+        // as it goes, and keeps it too then.
         for _ in 0..<3 {
           let probe = makeProbe()
           _ = try await probe.openStream()
@@ -129,12 +129,13 @@
     }
 
     @Test(
-      "a Mac that was let in goes on opening a stream for each transfer, past those a connection starts with, whether this Mac keeps them or lets them go",
+      "a Mac that was let in goes on opening a stream for each transfer, past those a connection starts with, whether either Mac keeps them or lets them go",
       .timeLimit(.minutes(1)),
-      arguments: Self.rules
+      arguments: Self.rules,
+      Self.rules
     )
-    func letIn(forGood: Bool) async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+    func letIn(forGood: Bool, viewerKeeps: Bool) async throws {
+      let port = Loopback.port()
       let listening = Task {
         try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(forGood))
           .run { link in
@@ -144,7 +145,12 @@
           }
       }
       defer { listening.cancel() }
-      let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
+      let viewer = try await Self.dial(
+        "127.0.0.1",
+        port: port,
+        as: Identity.sample("viewer"),
+        keeping: Self.kept(viewerKeeps)
+      )
       var opened = 0
       while opened < LinkParameters.streams * 2, let stream = try? await viewer.openFileStream() {
         opened += 1
@@ -170,7 +176,7 @@
       let host = Identity.sample("host")
       let stranger = Identity.sample("stranger")
       let paired = Identity.sample("paired")
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       // A clock nobody moves: no place comes back, and no connection's time to open its lanes is up.
       let listening = Task {
@@ -206,6 +212,42 @@
       for link in waiting {
         link.discard()
       }
+    }
+
+    @Test(
+      "a connection shows the other Mac's key while it is up and none once it is gone, stopping nothing",
+      .timeLimit(.minutes(1))
+    )
+    func keyWhileUp() async throws {
+      let port = Loopback.port()
+      let viewer = Identity.sample("viewer")
+      let kept = Self.keeping()
+      let listener = try NetworkListener(
+        using: LinkParameters.parameters(Identity.sample("host")) { _ in true }
+          .localPort(NWEndpoint.Port(integerLiteral: port))
+      )
+      let (connections, taken) = AsyncStream.makeStream(of: NetworkConnection<QUIC>.self)
+      // Unstructured: the listener runs beside the viewer until the test stops it.
+      let listening = Task {
+        try await listener.run { connection in
+          kept.keep(connection)
+          try? await connection.inboundStreams { stream in
+            kept.keep(stream)
+            taken.yield(connection)
+          }
+        }
+      }
+      defer { listening.cancel() }
+      let dialled = try await Self.dial("127.0.0.1", port: port, as: viewer)
+      var arriving = connections.makeAsyncIterator()
+      let connection = try #require(await arriving.next())
+      #expect(LinkParameters.peer(of: connection) == viewer.keyHash)
+      // Stopped, the listener cancels the connection, as Echo cancels one it turns away, and Network drops its QUIC;
+      // one the viewer hung up on kept it (macOS 27.0.1, loopback).
+      listening.cancel()
+      await dialled.untilClosed()
+      #expect(LinkParameters.peer(of: connection) == nil)
+      dialled.discard()
     }
 
     @Test(
@@ -261,7 +303,7 @@
       .timeLimit(.minutes(1))
     )
     func overfull() async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       // A connection and its three lanes fit; one stream more is past it.
       let kept = Self.keeping(most: EndedConnections.connection + 3 * EndedConnections.lane)
       let (links, arrived) = AsyncStream.makeStream(of: Link.self)
@@ -322,7 +364,7 @@
       .timeLimit(.minutes(1))
     )
     func noneTakenOnceFull() async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let kept = Self.keeping(most: Self.room)
       let (links, arrived) = AsyncStream.makeStream(of: Link.self)
       let handed = Recorder<Int>()
@@ -360,7 +402,7 @@
       arguments: Self.rules
     )
     func visitLetGo(forGood: Bool) async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let listening = Task {
         try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(forGood))
           .run { _ in }
@@ -369,7 +411,7 @@
       for _ in 0..<3 {
         let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
         await viewer.untilClosed()
-        // Let go as a viewer does: one the shared Mac ended is kept where links are, never dropped here.
+        // Ended as a viewer does, whichever Mac ended the session.
         viewer.discard()
       }
     }
@@ -380,7 +422,7 @@
       .timeLimit(.minutes(3))
     )
     func visitsLeaveNothing() async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let sessions = Atomic(0)
       // Paired, so no visit waits at the door or is paced there.
       let listening = Task {
@@ -393,14 +435,23 @@
       for _ in 0..<20 {
         try await Self.visit(port, as: viewer)
       }
-      let before = Self.inUse()
-      for _ in 0..<100 {
-        try await Self.visit(port, as: viewer)
+      var hundreds = 0
+      var disturbed = true
+      // What a test beside this one keeps for good is in the count too, up to 309 parts seen, so one that met any is
+      // made again.
+      while disturbed {
+        let others = Self.partsHeld()
+        let before = Self.inUse()
+        for _ in 0..<100 {
+          try await Self.visit(port, as: viewer)
+        }
+        hundreds += 1
+        // Network keeps each connection's path and parameters, about 10 KB a visit, for some 30 s after it ends (macOS
+        // 27, loopback), so the count is read until that has lapsed; a visit Echo held on to costs far more, for good.
+        await eventually(turns: 100_000_000) { Self.inUse() - before < 100_000 || Self.partsHeld() != others }
+        disturbed = Self.partsHeld() != others
       }
-      #expect(sessions.load(ordering: .relaxed) == 120)
-      // Network keeps each connection's path and parameters, about 10 KB a visit, for some 30 s after it ends (macOS
-      // 27, loopback), so the count is read until that has lapsed; a visit Echo held on to costs far more, for good.
-      await eventually(turns: 100_000_000) { Self.inUse() - before < 100_000 }
+      #expect(sessions.load(ordering: .relaxed) == 20 + 100 * hundreds)
     }
 
     @Test(
@@ -409,7 +460,7 @@
       arguments: Self.rules
     )
     func storm(forGood: Bool) async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       // Paired, so no connection waits at the door, and each that opens its lanes has a session that ends with it.
       let listening = Task {
@@ -485,7 +536,7 @@
 
     @Test("the listener ends in closed once cancelled", .timeLimit(.minutes(1)))
     func cancelled() async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let listening = Task {
         try await Self.listener(as: Identity.sample("host"), on: port)
           .run { _ in }
@@ -501,7 +552,9 @@
 
     // Keeping, then letting go too where this Mac's own rule does: letting go of what Network hands over traps below
     // macOS 27, so it isn't tried there.
-    private static let rules = EndedConnections.forGood ? [true] : [true, false]
+    static let rules = EndedConnections.forGood ? [true] : [true, false]
+    // A real connection's time is real, so what waits on one is bounded on the system's clock.
+    static let clock = ContinuousClock()
     // What keeps for good is never let go itself, as a test's own would be as it ends, letting go of all it kept.
     private static let held = Mutex<[KeptParts]>([])
     // Room for a few connections' parts.
@@ -516,9 +569,7 @@
         #expect(await dialled.datagrams.open())
         let sent = Mutex(0)
         let heard = Mutex<Set<UInt8>>([])
-        // A real connection's time is real: the wait for what it carries is bounded on the system's clock.
-        let clock = ContinuousClock()
-        let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+        let pause: @Sendable (Duration) async throws -> Void = { try await Self.clock.sleep(for: $0) }
         _ = try? await withDeadline(.seconds(5), failure: LinkError.closed, cancelled: .closed, pause: pause) {
           () async throws(LinkError) -> Void in
           for index in 0..<20 {
@@ -536,6 +587,37 @@
       }
     }
 
+    @Test("a datagram sent once the other Mac hung up fails as closed, stopping nothing", .timeLimit(.minutes(1)))
+    func datagramOnceGone() async throws {
+      let port = Loopback.port()
+      let opened = Ending()
+      let (outcomes, sent) = AsyncStream.makeStream(of: LinkError?.self)
+      // Unstructured: the listener runs beside the viewer and is cancelled as the test ends.
+      let listening = Task {
+        defer { sent.finish() }
+        try await Self.listener(as: Identity.sample("host"), on: port)
+          .run { link in
+            _ = await link.datagrams.open()
+            opened.finish()
+            await link.untilClosed()
+            do throws(LinkError) {
+              try await link.datagrams.send(Data(count: 200))
+              sent.yield(nil)
+            } catch {
+              sent.yield(error)
+            }
+          }
+      }
+      defer { listening.cancel() }
+      do {
+        let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
+        await opened.wait()
+        withExtendedLifetime(viewer) {}
+      }
+      var ended = outcomes.makeAsyncIterator()
+      #expect(await ended.next() == .some(.closed))
+    }
+
     private static func withProbes(
       keeping kept: KeptParts = Self.keeping(),
       clock: (any Clock<Duration>)? = nil,
@@ -543,7 +625,7 @@
     ) async throws {
       let host = Identity.sample("host")
       let viewer = Identity.sample("viewer")
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       // Unstructured: the listener runs beside the probes and is cancelled when the test ends.
       let listening = Task {
@@ -580,7 +662,7 @@
       keeping kept: KeptParts = Self.keeping(),
       _ test: (Link, Link) async throws -> Void
     ) async throws {
-      let port = UInt16.random(in: 40_000...60_000)
+      let port = Loopback.port()
       let (links, arrived) = AsyncStream.makeStream(of: Link.self)
       // Unstructured: the listener holds the link open until the test cancels it.
       let listening = Task {
@@ -604,17 +686,17 @@
       return kept
     }
 
-    private static func kept(_ forGood: Bool) -> KeptParts {
+    static func kept(_ forGood: Bool) -> KeptParts {
       forGood ? keeping() : KeptParts(most: .max, forGood: false)
     }
 
-    // On the system's clock unless said: a real connection's time is real. Keeping as below macOS 27 unless said.
-    private static func listener(
+    // On the system's clock and keeping as below macOS 27, unless said.
+    static func listener(
       as host: Identity,
       on port: UInt16,
       keeping kept: KeptParts = Self.keeping(),
       pairing paired: Bool = false,
-      clock: some Clock<Duration> = ContinuousClock()
+      clock: some Clock<Duration> = Self.clock
     ) -> LinkListener {
       LinkListener(
         identity: host,
@@ -634,6 +716,14 @@
       link.discard()
     }
 
+    // How many parts the tests here keep for good now.
+    private static func partsHeld() -> Int {
+      held.withLock { held in
+        held.map(\.count)
+          .reduce(0, +)
+      }
+    }
+
     // The bytes malloc has handed out and not had back, in every zone.
     private static func inUse() -> Int {
       var statistics = malloc_statistics_t()
@@ -641,13 +731,15 @@
       return statistics.size_in_use
     }
 
-    private static func dial(
+    static func dial(
       _ address: String,
       port: UInt16,
       as viewer: Identity,
-      within limit: Duration = .seconds(10)
+      within limit: Duration = .seconds(10),
+      keeping kept: KeptParts = EndedConnections.kept
     ) async throws -> Link {
-      try await LinkDialer.dial(address, port: port, name: "host", identity: viewer, expecting: nil, within: limit)
+      let call = LinkDialer.Call(name: "host", identity: viewer, expecting: nil)
+      return try await LinkDialer.dial(address, port: port, call, within: limit, clock: clock, keptBy: kept)
     }
   }
 #endif

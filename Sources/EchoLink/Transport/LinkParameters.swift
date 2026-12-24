@@ -68,12 +68,24 @@ enum LinkParameters {
     }
   }
 
-  /// The other Mac's key, once the handshake is done.
+  /// A connection's QUIC, which gives the other Mac's key and what a datagram may carry, and takes pings and grants of
+  /// streams: nil before the connection is made and once it is gone.
   ///
-  /// Read it only after a stream has opened: before that, Network stops the process.
+  /// Always asked for here, never of the connection's own properties for the same, which stop the process where this is
+  /// nil: every one of them on macOS 26.2, and the key's on 27.0.1 too. Network drops it as a connection is cancelled,
+  /// while the handlers of its streams still run: a shared Mac on 26.2 stopped so as a stream arrived (2026-12-19).
+  static func quic(of connection: NetworkConnection<QUIC>) -> NWProtocolQUIC.Metadata? {
+    connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata
+  }
+
+  /// The other Mac's key, once the handshake is done, as it is when a stream has come; nil before it and once the
+  /// connection is gone.
   static func peer(of connection: NetworkConnection<QUIC>) -> KeyHash? {
+    guard let quic = quic(of: connection) else {
+      return nil
+    }
     var key: KeyHash?
-    sec_protocol_metadata_access_peer_certificate_chain(connection.securityProtocolMetadata) { certificate in
+    sec_protocol_metadata_access_peer_certificate_chain(quic.securityProtocolMetadata) { certificate in
       if key == nil {
         // Unsafe: `sec_certificate_copy_ref` hands back one retain, which `takeRetainedValue` takes over.
         let reference = unsafe sec_certificate_copy_ref(certificate)

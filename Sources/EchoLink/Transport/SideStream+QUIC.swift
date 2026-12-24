@@ -10,7 +10,7 @@ extension SideStream {
   ///   - hold: What holds the stream, and lets it go.
   ///   - tally: Counts each message and each direction's end.
   ///   - receiving: How the stream is read. A shielded read given up on hands the stream back to `hold` while it reads
-  ///     on, which only the shared Mac does, where the stream is kept for good from the moment it arrives.
+  ///     on, which it does only where the stream is kept for good.
   init(
     holding hold: SideHold<QUIC.Stream<QUICStream>>,
     counting tally: LinkTally,
@@ -60,14 +60,16 @@ extension SideStream {
   /// - Parameters:
   ///   - hold: What holds the stream, from the moment it opened.
   ///   - tally: Counts what the stream carries, its lane byte first.
+  ///   - receiving: How the stream is read.
   /// - Returns: The side stream, its lane byte sent.
   /// - Throws: ``LinkError/closed`` when the connection has ended or the caller was cancelled.
   static func started(
     on hold: SideHold<QUIC.Stream<QUICStream>>,
-    counting tally: LinkTally
+    counting tally: LinkTally,
+    receiving: ShieldedReceive<QUIC.Stream<QUICStream>>
   ) async throws(LinkError) -> SideStream {
     try await send(Data([Message.lane.rawValue]), on: hold, counting: tally)
-    return SideStream(holding: hold, counting: tally, receiving: .plain)
+    return SideStream(holding: hold, counting: tally, receiving: receiving)
   }
 
   // Sends as `ShieldedSend` does, with the stream only while the send runs, and counts what went.
