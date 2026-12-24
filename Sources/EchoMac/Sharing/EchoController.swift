@@ -33,6 +33,8 @@ final class EchoController {
   }
   /// Whether the last read of the paired Macs could say which they are; nil until the first, moments into a launch.
   var macsKnown: Bool?
+  /// How many Macs the last paired list that could be read held; nil until one could.
+  @ObservationIgnored var pairedCount: Int?
   /// What went wrong last, until the person acts again or, where the service said it, the service is over it.
   private(set) var failure: Problem?
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until

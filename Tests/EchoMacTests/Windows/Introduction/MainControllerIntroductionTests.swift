@@ -217,6 +217,26 @@ struct MainControllerIntroductionTests {
     #expect(preferences.shared.introduction.standing == .done)
   }
 
+  @Test("a paired list that can't be read for a moment neither ends the welcome nor keeps a Mac shared before off")
+  func listUnreadForMoment() async throws {
+    let readable = Mutex(true)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make { readable.withLock { $0 } })
+    try await store.remember(PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true))
+    readable.withLock { $0 = false }
+    let preferences = choices(at: .welcome)
+    preferences.shareThisMac = true
+    let held = HeldServing()
+    defer { held.endAll() }
+    let echo = EchoController.keyed(store, preferences: preferences, serving: held.serving)
+    for isReadable in [false, true, false, true] {
+      readable.withLock { $0 = isReadable }
+      await echo.refreshMacs()
+      #expect(echo.macsKnown == isReadable)
+      #expect(preferences.shared.introduction.step == .welcome)
+    }
+    #expect(echo.sharing)
+  }
+
   @Test("sharing chosen here is kept, but off until it starts with the last page's first look, after a relaunch too")
   func sharesOnLastPage() async throws {
     let kept = PreferenceStore.inMemory()
