@@ -24,11 +24,20 @@
     /// - Returns: What `body` returns.
     /// - Throws: What `body` throws, or an issue when there is no scene to make the window in.
     static func test<Result>(_ body: (UIWindow) throws -> Result) throws -> Result {
+      try body(try alone())
+    }
+
+    /// The window ``test(_:)`` gives its body, for an async test that waits with it and lets go of it on the main
+    /// actor.
+    ///
+    /// - Returns: The window.
+    /// - Throws: An issue when there is no scene to make it in.
+    static func alone() throws -> UIWindow {
       let scene = try #require(anchor?.windowScene)
       scene.title = nil
       let window = UIWindow(windowScene: scene)
       window.frame = scene.screen.bounds
-      return try body(window)
+      return window
     }
 
     func withStage<Result>(
