@@ -67,7 +67,7 @@ extension ViewerSessionTests {
     let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     try await withSession(session) { host in
-      try await host.video.send(try frame(1, bytes: 2_000, key: true))
+      try await host.video.send(try frame(1, bytes: 4_000, key: true))
       try await keyFrameAsked(on: host)
       await second(on: clock)
       await reports.until { Self.screenAwake(reports) == true }
@@ -79,17 +79,17 @@ extension ViewerSessionTests {
     }
   }
 
-  @Test("a frame as small as a caret's blink doesn't keep the screen lit, and the frame of a typed letter does")
+  @Test("a frame as small as a spinner's turn doesn't keep the screen lit, and a larger one does")
   func smallChange() async throws {
     let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     try await withSession(session) { host in
-      try await host.video.send(try frame(1, bytes: 300, key: false))
+      try await host.video.send(try frame(1, bytes: 2_500, key: false))
       try await keyFrameAsked(on: host)
       await second(on: clock)
       #expect(Self.screenAwake(reports) == false)
-      try await host.video.send(try frame(2, bytes: 2_500, key: true))
+      try await host.video.send(try frame(2, bytes: 4_000, key: true))
       try await keyFrameAsked(on: host)
       await second(on: clock)
       await reports.until { Self.screenAwake(reports) == true }

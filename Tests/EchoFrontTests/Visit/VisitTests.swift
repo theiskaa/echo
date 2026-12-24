@@ -863,7 +863,7 @@ struct VisitTests {
     // picture.
     await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
     clock.advance(by: Visit.connectingDelay)
-    // A frame as big as a typed letter's, which needn't decode to count.
+    // A frame large enough to be the Mac's screen changing, which needn't decode to count.
     let change = Frame(
       id: 1,
       generation: 1,
@@ -872,7 +872,7 @@ struct VisitTests {
       capturedAt: 1,
       encodedAt: 2,
       parameterSets: [],
-      units: Data(count: 2_000)
+      units: Data(count: 4_000)
     )
     try await macAgain.video.send(try #require(change))
     // The session judges the screen once a second on the visit's clock: lit at the first judgement after a change
