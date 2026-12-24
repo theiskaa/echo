@@ -45,7 +45,7 @@ struct PairPage: View {
 
   private var add: some View {
     VStack(spacing: Spacing.xl) {
-      HStack(alignment: .lastTextBaseline, spacing: Spacing.xxl) {
+      HStack(alignment: .bottom, spacing: Spacing.xxl) {
         Image(systemName: "laptopcomputer")
         Image(systemName: "desktopcomputer")
       }
