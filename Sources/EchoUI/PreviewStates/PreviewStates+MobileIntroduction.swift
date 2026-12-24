@@ -10,10 +10,10 @@
       steps: [
         AttributedString(localized: "Open **Echo** on your Mac."),
         AttributedString(
-          localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**."
+          localized: "Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".unbroken)**."
         ),
       ],
-      get: "No Echo on your Mac yet? It's at echotail.net."
+      get: "No Echo on your Mac yet? It's\u{00A0}at\u{00A0}echotail.net."
     )
 
     static let introductionOff = FindingOffState(

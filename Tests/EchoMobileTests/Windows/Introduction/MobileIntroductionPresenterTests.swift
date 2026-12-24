@@ -74,10 +74,10 @@ struct MobileIntroductionPresenterTests {
     #expect(
       help.steps.map { String($0.characters) } == [
         "Open Echo on your Mac.",
-        "On your Mac, open Echo's menu in the menu bar and turn on Share this Mac.",
+        "Open Echo's menu in the menu bar and turn on \("Share this Mac".unbroken).",
       ]
     )
-    #expect(help.get == "No Echo on your Mac yet? It's at echotail.net.")
+    #expect(help.get == "No Echo on your Mac yet? It's\u{00A0}at\u{00A0}echotail.net.")
   }
 
   @Test("once a look found none, a later one leaves the page as it is")
