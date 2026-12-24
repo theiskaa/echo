@@ -4,15 +4,6 @@ import Foundation
 /// while to end, as one on its way out still counts as running. It then looks again, and starts when none is left, so
 /// this Mac is never without Echo because two copies went at once.
 nonisolated struct GivingWay: Equatable, Sendable {
-  /// A copy that started before this one and still runs.
-  struct Earlier: Equatable, Sendable {
-    /// Its process.
-    let pid: pid_t
-    /// The app it runs from, when an update of that is unfinished: one it installs now, or one left so that couldn't
-    /// be undone.
-    let unfinished: URL?
-  }
-
   /// What this copy does next.
   enum Step: Equatable, Sendable {
     /// It starts: no copy is left to give way to.
@@ -24,17 +15,17 @@ nonisolated struct GivingWay: Equatable, Sendable {
   }
 
   // The copy it gave way to last.
-  private var last: Earlier?
+  private var last: pid_t?
 
   /// What this copy does, given the copies running now.
   ///
   /// - Parameters:
   ///   - first: The first to have started of those that started before this one; nil when none is left.
-  ///   - isUnfinished: Whether an update of an app is unfinished now. The copy that installs one finishes it as its
-  ///     last step, and the new copy it opened stays in its place, and looks for no other.
+  ///   - besideAnother: Whether one that started after it runs, asked once the copies it gave way to have gone. The new
+  ///     copy an update opened stays in their place, and looks for no other; any other starts as this one goes.
   /// - Returns: The next step.
-  mutating func look(_ first: Earlier?, isUnfinished: (URL) -> Bool) -> Step {
-    if let last, last.pid == first?.pid || last.unfinished.map(isUnfinished) == false {
+  mutating func look(_ first: pid_t?, besideAnother: () -> Bool) -> Step {
+    if let last, last == first || (first == nil && besideAnother()) {
       return .quit
     }
     last = first

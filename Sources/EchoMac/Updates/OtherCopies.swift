@@ -24,22 +24,32 @@ enum OtherCopies {
   /// - Returns: The copy; nil when this one started first.
   static func earlier(openedBy opener: pid_t?) -> EarlierCopy? {
     let copies = running
-    var started: [pid_t: UInt64] = [:]
-    for pid in copies.map(\.processIdentifier) + [getpid()] {
-      started[pid] = RunningCopies.started(pid)
-    }
-    let first = first(of: started, besides: getpid(), openedBy: opener)
+    let first = first(of: started(copies), besides: getpid(), openedBy: opener)
     guard let copy = copies.first(where: { $0.processIdentifier == first }) else {
       return nil
     }
     return EarlierCopy(
-      seen: GivingWay.Earlier(
-        pid: copy.processIdentifier,
-        unfinished: copy.bundleURL.flatMap { UpdateLaunch.isUnfinished(at: $0) ? $0 : nil }
-      ),
+      pid: copy.processIdentifier,
       bringForward: { await bringForward(copy) },
       ended: { await ended([copy]) }
     )
+  }
+
+  /// Whether any other copy runs in this account, whenever it started, but the one that opened this one in its place.
+  ///
+  /// - Parameter opener: The process of that copy, if any did.
+  /// - Returns: Whether one does.
+  static func another(openedBy opener: pid_t?) -> Bool {
+    another(in: started(running), besides: getpid(), openedBy: opener)
+  }
+
+  // When each of `copies` and this one started; one that has just ended has no time, though macOS may still list it.
+  private static func started(_ copies: [NSRunningApplication]) -> [pid_t: UInt64] {
+    var started: [pid_t: UInt64] = [:]
+    for pid in copies.map(\.processIdentifier) + [getpid()] {
+      started[pid] = RunningCopies.started(pid)
+    }
+    return started
   }
 
   /// The copy a launch gives way to, so that of copies opened together exactly one stays.
@@ -53,6 +63,17 @@ enum OtherCopies {
     let first = started.filter { $0.key != opener }
       .min { ($0.value, $0.key) < ($1.value, $1.key) }
     return first?.key == own ? nil : first?.key
+  }
+
+  /// Whether another copy stays beside this one.
+  ///
+  /// - Parameters:
+  ///   - started: When each running copy started, this one's among them.
+  ///   - own: This process.
+  ///   - opener: The copy that opened this one in its place, which quits.
+  /// - Returns: Whether one does.
+  nonisolated static func another(in started: [pid_t: UInt64], besides own: pid_t, openedBy opener: pid_t?) -> Bool {
+    started.keys.contains { $0 != own && $0 != opener }
   }
 
   /// Brings `copy` forward as opening Echo again does: macOS asks it for its window, which every version of Echo then

@@ -17,6 +17,7 @@ struct LaunchTests {
       UpdateLaunch.begin(
         isAtLogin: { isHandling },
         earlier: { nil },
+        another: { false },
         recover: { .start(nil) },
         start: { atLogin, _ in
           opened.resume(returning: Launch.opening(atLogin: atLogin, resumesGuide: false, reopened: false))
@@ -56,7 +57,7 @@ struct LaunchTests {
     var looks = 0
     let (limit, passes) = AsyncStream<Void>.makeStream()
     let (running, end) = AsyncStream<Void>.makeStream()
-    let other = EarlierCopy(seen: GivingWay.Earlier(pid: 1, unfinished: nil)) {
+    let other = EarlierCopy(pid: 1) {
       done.append("forward")
     } ended: {
       guard stays else {
@@ -73,6 +74,7 @@ struct LaunchTests {
           looks += 1
           return runs && looks < 3 ? other : nil
         },
+        another: { runs },
         recover: {
           done.append("recover")
           return .start(nil)

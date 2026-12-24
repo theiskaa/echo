@@ -87,6 +87,7 @@ enum UpdateLaunch {
   /// - Parameters:
   ///   - isAtLogin: Whether the event being handled now says macOS opened Echo at login.
   ///   - earlier: The first to have started of the copies that started before this one; nil when none runs now.
+  ///   - another: Whether any other copy runs now, whenever it started.
   ///   - recover: Undoes the update left unfinished; nil when none was.
   ///   - pause: Waits out ``givingWayLimit``.
   ///   - start: Starts this copy, told that and what recovery couldn't do, if anything.
@@ -94,6 +95,7 @@ enum UpdateLaunch {
   static func begin(
     isAtLogin: () -> Bool,
     earlier: @escaping @MainActor () -> EarlierCopy?,
+    another: @escaping @MainActor () -> Bool,
     recover: (() async -> Outcome)?,
     pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     start: @escaping (_ atLogin: Bool, UpdateFailure?) -> Void,
@@ -103,7 +105,7 @@ enum UpdateLaunch {
     var way = GivingWay()
     func look() {
       let copy = earlier()
-      switch way.look(copy?.seen, isUnfinished: { isUnfinished(at: $0) }) {
+      switch way.look(copy?.pid, besideAnother: another) {
       case .start:
         guard let recover else {
           start(atLogin, nil)
@@ -131,7 +133,7 @@ enum UpdateLaunch {
           then: look
         )
       case .quit:
-        Log.updates.notice("That copy stays, so this one quits")
+        Log.updates.notice("Another copy stays, so this one quits")
         quit()
       }
     }

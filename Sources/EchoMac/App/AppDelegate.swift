@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     UpdateLaunch.begin(
       isAtLogin: { LoginLaunch.now },
       earlier: { handoff == nil ? OtherCopies.earlier(openedBy: configuration.openedBy) : nil },
+      another: { OtherCopies.another(openedBy: configuration.openedBy) },
       recover: UpdateLaunch.isUnfinished(at: configuration.app) ? { await UpdateLaunch.recover(configuration) } : nil,
       start: { [self] atLogin, failure in
         start(configuration, handoff: handoff, atLogin: atLogin, recoveryFailure: failure)

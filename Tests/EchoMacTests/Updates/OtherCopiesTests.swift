@@ -30,5 +30,7 @@ struct OtherCopiesTests {
     #expect(opener == getpid())
     #expect(OtherCopies.first(of: [getpid(): 1, 20: 2], besides: 20, openedBy: opener) == nil)
     #expect(OtherCopies.first(of: [30: 0, getpid(): 1, 20: 2], besides: 20, openedBy: opener) == 30)
+    #expect(!OtherCopies.another(in: [getpid(): 1, 20: 2], besides: 20, openedBy: opener))
+    #expect(OtherCopies.another(in: [getpid(): 1, 20: 2, 30: 3], besides: 20, openedBy: opener))
   }
 }
