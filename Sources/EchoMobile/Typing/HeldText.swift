@@ -86,6 +86,10 @@ nonisolated struct HeldText {
   /// typed later is something new. A starting value, not measured.
   static let restWithin = Duration.seconds(1)
 
+  /// How long after a pause kept dots apart, or after the last typed since, the password field they were typed for may
+  /// still be named: Chrome names its fields two to three seconds into a new session. A starting value, not measured.
+  static let namedWithin = Duration.seconds(5)
+
   // The keys that may leave the Mac's field for another by themselves.
   private static let leavesField: Set<UInt16> = [KeyCode.tab, KeyCode.returnKey, KeyCode.enter, KeyCode.escape]
 
@@ -295,13 +299,16 @@ nonisolated struct HeldText {
   mutating func mayMove(at time: Duration, begun: Bool = false) {
     // What was only begun answers no click just before it.
     lastMove = (time, !begun || movedJust(before: time) && lastMove?.unanswered == true)
-    closes()
-    // From here the password is the person's to judge: a ⌘A or a click there is how a field is cleared too, and only
-    // they see what a ⌘V left in it.
-    if !paused, !begun {
-      cut = nil
+    if !begun {
+      closes()
+      // From here the password is the person's to judge: a ⌘A or a click there is how a field is cleared too, and only
+      // they see what a ⌘V left in it.
+      if !paused {
+        cut = nil
+      }
     }
-    mayLeave(at: time)
+    // What was only begun left no field yet, so what was typed before may still be part of its password.
+    mayLeave(at: time, submits: begun)
   }
 
   /// The person acted on the Mac at `time` where the picture is paused, as by a touch on it or on the dimmed keys, or
@@ -553,7 +560,8 @@ nonisolated struct HeldText {
   }
 
   // The Mac's field is a password field: what was typed since a field was last heard of may be the password, and is
-  // kept no more. What of it was typed just now and never went cuts the password short.
+  // kept no more. What of it was typed just now and never went cuts the password short, dots also where their field is
+  // named late.
   private mutating func takesPassword(at time: Duration) {
     let taken = typed.filter { $0.hidden || !$0.heard }
     typed.removeAll { $0.hidden || !$0.heard }
@@ -562,7 +570,8 @@ nonisolated struct HeldText {
     if password.contains(where: { !$0.waits }) {
       went?.secret = true
     }
-    if keeps(at: time), taken.contains(where: \.waits) {
+    let isLate = restAt.map { time - $0 < Self.namedWithin } ?? false
+    if keeps(at: time) && taken.contains(where: \.waits) || isLate && taken.contains(where: \.hidden) {
       let dropped = password.filter(\.waits)
       drops(dropped.map(\.sent), at: time)
     }

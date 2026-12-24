@@ -340,6 +340,37 @@ struct HeldTextTests {
     #expect(!hold.passwordCut)
   }
 
+  @Test("dots cut their password short as its field is named within a few seconds, and not where one is named later")
+  func dotsNamedLate() {
+    for (late, cut) in [(Duration.milliseconds(2500), true), (HeldText.namedWithin, false)] {
+      var hold = named
+      hold.pause(at: .seconds(10))
+      hold.typed([.text("theis"), .typed("\t"), .text("hunter2")], at: .seconds(11))
+      hold.aheadMoves()
+      _ = hold.resume(at: .seconds(12))
+      hold.fieldHeard(.unknown, turned: false, at: .seconds(12))
+      hold.fieldHeard(.secret, turned: true, at: .seconds(12) + late)
+      #expect(hold.attempts.isEmpty)
+      #expect(hold.passwordCut == cut)
+    }
+  }
+
+  @Test("dots kept apart as the person looked away cut their password short once its field is named as they are back")
+  func dotsNamedOnceBack() {
+    var hold = named
+    hold.pressed(KeyCode.tab, at: .milliseconds(9500))
+    hold.typed([.typed("h")], at: .milliseconds(9600))
+    hold.pause(at: .seconds(10))
+    hold.typed([.typed("u")], at: .milliseconds(10_200))
+    hold.mayMove(at: .milliseconds(10_500), begun: true)
+    hold.aheadMoves(loses: false)
+    _ = hold.resume(at: .milliseconds(10_500))
+    hold.mayMove(at: .milliseconds(11_600), begun: true)
+    hold.fieldHeard(.secret, turned: false, at: .milliseconds(11_620))
+    #expect(hold.attempts.isEmpty)
+    #expect(hold.passwordCut)
+  }
+
   @Test("a password field takes what waits as dots, though a text field that says nothing of it was heard of since")
   func passwordFieldTakesWaitingDots() {
     var hold = HeldText()
