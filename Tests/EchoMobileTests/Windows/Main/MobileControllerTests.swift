@@ -1397,6 +1397,7 @@ struct MobileControllerTests {
   func takeControlUncovers() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
+    controller.send(.oneColumn(false))
     controller.send(.main(.viewer(.watch)))
     await eventually { !input.controlling }
     controller.send(.columns(.both))
@@ -1826,6 +1827,7 @@ struct MobileControllerTests {
   func pressUncoversOnlyTheList() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
+    controller.send(.oneColumn(false))
     let picture = CGSize(width: 1000, height: 500)
     controller.send(.columns(.both))
     await eventually { !input.controlling }
