@@ -80,21 +80,22 @@ struct MobileControllerMenuTests {
     #expect(controller.state.scan == typing)
   }
 
-  @Test("while a page of the introduction shows ⌘N, ⌘O and ⌘R do nothing, and their items are greyed")
+  @Test("while a page of the introduction shows ⌘N, ⌘O, ⌘R and ⌘K do nothing, and their items are greyed")
   func restUnderTheIntroduction() async throws {
     let controller = try await window()
     controller.send(.main(.select(.mac("Studio.local"))))
     let lit = controller.menu
-    try #require(lit.addsMac && lit.open != nil && lit.looksAgain)
+    try #require(lit.addsMac && lit.open != nil && lit.looksAgain && lit.opensPalette)
     controller.preferences.introduction = IntroductionProgress(
       kept: IntroductionStep.find.rawValue,
       steps: IntroductionProgress.mobile,
       used: false
     )
     let resting = controller.menu
-    #expect(!resting.addsMac && resting.open == nil && !resting.looksAgain)
+    #expect(!resting.addsMac && resting.open == nil && !resting.looksAgain && !resting.opensPalette)
     controller.send(.main(.select(.add)))
-    #expect(controller.state.scan == nil)
+    controller.send(.openPalette)
+    #expect(controller.state.scan == nil && controller.state.palette == nil)
   }
 
   @Test("asked to add a Mac again while the sheet waits for Allow, nothing changes")

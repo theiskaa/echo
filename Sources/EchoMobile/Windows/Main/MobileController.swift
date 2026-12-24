@@ -586,6 +586,7 @@ final class MobileController {
         }
       }
       closeSettings()
+      scan.close()
       clearWindow()
       _ = stage?.takeLeft(now: now())
       // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
@@ -607,6 +608,7 @@ final class MobileController {
   /// - Parameter event: What they did.
   func send(_ event: MobileEvent) {
     if ScanSheetRule.givesWay(to: event) {
+      scan.close()
       clearWindow()
     }
     switch event {
@@ -826,9 +828,9 @@ final class MobileController {
     }
   }
 
-  // Adding a Mac, in its sheet: whatever is over the window gives way, one look begins, after any look under way ends,
-  // so a Mac that turned sharing on since the last one is found nearby, and the sheet goes up, to scan or with the
-  // other ways alone.
+  // Adding a Mac, in its sheet: whatever else is over the window gives way, one look begins, after any look under way
+  // ends, so a Mac that turned sharing on since the last one is found nearby, and the sheet goes up, or turns where it
+  // is up, to scan or with the other ways alone.
   private func addMac(otherWays: Bool = false) {
     closeSettings()
     clearWindow()
@@ -868,11 +870,10 @@ final class MobileController {
   }
 
   // What stands over the window goes for what the person asked for there, which would wait unseen behind it: Actions,
-  // the sheet for adding a Mac, Gestures and the card of what the device saves. Settings stays, as one of its own pages
-  // may be what was asked for: anything else closes it too.
+  // Gestures and the card of what the device saves. Settings stays, as one of its own pages may be what was asked for,
+  // and the sheet for adding a Mac, as it may turn to it: anything else closes them too.
   private func clearWindow() {
     answer(.close)
-    scan.close()
     gesturesOpen = false
     savingOpen = false
   }

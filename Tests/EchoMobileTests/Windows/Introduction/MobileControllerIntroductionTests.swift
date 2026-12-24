@@ -122,7 +122,7 @@ struct MobileControllerIntroductionTests {
     #expect(clock.sleeping == 0)
   }
 
-  @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way in it, over the page")
+  @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way, and it turns to the camera")
   func otherWays() async throws {
     let asked = Recorder<Int>()
     var camera = ScanCamera.test(.notAsked)
@@ -139,6 +139,7 @@ struct MobileControllerIntroductionTests {
     await MainActor.turn()
     #expect(asked.all.isEmpty)
     controller.send(.scan(.open))
+    #expect(controller.state.scan != nil)
     await untilObserved { controller.state.scan?.camera == true }
     #expect(asked.all.count == 1)
     #expect(controller.state.introduction?.frame.step == .find)
