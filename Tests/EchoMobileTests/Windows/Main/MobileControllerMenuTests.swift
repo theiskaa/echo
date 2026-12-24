@@ -211,6 +211,16 @@ struct MobileControllerMenuTests {
     #expect(controller.state.palette != nil)
   }
 
+  @Test("the press of ⌘K that opened Actions, coming again as its field takes the keys, leaves it open")
+  func actionsStayOpen() async throws {
+    let controller = try await window()
+    controller.send(.openPalette)
+    controller.send(.palette(.appeared))
+    #expect(!controller.menu.opensPalette)
+    controller.send(.openPalette)
+    #expect(controller.state.palette != nil)
+  }
+
   @Test(
     "Look Again stays greyed over a Mac whose picture stopped, as when it locks, until the list of Macs is in front",
     .enabled(if: Frame.pictureDecodes)

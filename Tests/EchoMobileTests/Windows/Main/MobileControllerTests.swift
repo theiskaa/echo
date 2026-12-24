@@ -1067,7 +1067,7 @@ struct MobileControllerTests {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
     controller.send(.openPalette)
-    controller.send(.openPalette)
+    controller.send(.palette(.close))
     #expect(input.controlling)
     controller.send(.openPalette)
     #expect(controller.state.palette != nil)

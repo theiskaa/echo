@@ -446,7 +446,7 @@ final class MobileController {
     menu.looksAgain = looksAgain
     // Behind a sheet ⌘= can't answer (``WindowMenu``), so the picture's size stays as it is with its other keys too.
     menu.scaleOn = menu.scaleOn && isClear
-    menu.opensPalette = menu.settingsOn && isClear
+    menu.opensPalette = menu.settingsOn && isClear && !palette.isOpen
     return menu
   }
 

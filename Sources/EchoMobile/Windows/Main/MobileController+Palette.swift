@@ -21,10 +21,11 @@ extension MobileController {
     return PalettePresenter.state(paletteFacts(listed: listed, query: palette.query))
   }
 
-  /// Opens the palette afresh, or closes it if it is open, as ⌘K does both; not behind a sheet, a card, a picker or the
-  /// introduction, where it would come up unseen. The picture's input is held at once.
+  /// Opens the palette afresh; not behind a sheet, a card, a picker or the introduction, where it would come up unseen.
+  /// While it is open ⌘K is its field's, which closes it (``PaletteKeyRule``). The picture's input is held at once.
   func openPalette() {
-    guard isClear else {
+    // The press that opened it comes here once more when its field takes the keys, as K repeats or is let go.
+    guard isClear, !palette.isOpen else {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)

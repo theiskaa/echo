@@ -18,7 +18,7 @@ nonisolated struct MobileMenuState: Equatable {
   /// Whether Settings applies: not while the person records a shortcut.
   var settingsOn = false
   /// Whether Actions applies: as Settings, but not while a sheet or a card is over the window, as Actions would come up
-  /// behind it, unseen.
+  /// behind it, unseen, nor while it is open.
   var opensPalette = false
   /// Whether Customize Keys applies: as Settings, but not while the person makes a shortcut of their own, which going
   /// there would drop.
