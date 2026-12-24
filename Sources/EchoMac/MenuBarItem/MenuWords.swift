@@ -21,10 +21,6 @@ enum MenuWords {
     localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
     comment: "Panel: what to do when the Mac list is empty"
   )
-  static let addMac = String(
-    localized: "Add a Mac…",
-    comment: "Panel, under an empty Mac list: opens Echo's window where a Mac is added"
-  )
   static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")
   static let reopenFailed = String(
     localized: "Echo couldn't open again. Quit it, then open it yourself.",

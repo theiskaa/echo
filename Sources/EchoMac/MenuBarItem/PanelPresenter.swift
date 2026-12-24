@@ -31,7 +31,7 @@ enum PanelPresenter {
       lookingTitle: MacWords.lookingForMacs,
       emptyTitle: MenuWords.noMacsTitle,
       emptyDetail: MenuWords.noMacsDetail,
-      addMac: MenuWords.addMac,
+      addMac: MacWords.pair,
       openEcho: MenuWords.openEcho,
       settings: MenuBarWords.settings,
       settingsKeys: MenuKeys.settings.shown,

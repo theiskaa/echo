@@ -62,7 +62,7 @@
       lookingTitle: "Looking for your Macs…",
       emptyTitle: "No other Macs yet",
       emptyDetail: "On your other Mac, open Echo and turn on Share this Mac.",
-      addMac: "Add a Mac…",
+      addMac: "Pair…",
       openEcho: "Open Echo",
       settings: "Settings…",
       settingsKeys: "⌘,",

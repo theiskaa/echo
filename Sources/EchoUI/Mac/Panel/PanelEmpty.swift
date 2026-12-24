@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The empty Mac list once a look found none: two Macs, what to do on the other one, and Add a Mac….
+/// The empty Mac list once a look found none: two Macs, what to do on the other one, and Pair….
 struct PanelEmpty: View {
   let title: String
   let detail: String

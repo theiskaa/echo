@@ -78,7 +78,7 @@ struct MainControllerTests {
     #expect(main.session.editing == nil)
   }
 
-  @Test("Add a Mac… from the panel keeps the name being changed, as anything else done in the window does")
+  @Test("Pair… from the panel keeps the name being changed, as anything else done in the window does")
   func panelFromSidebar() throws {
     let preferences = Preferences(PreferenceStore.inMemory())
     var asked = 0

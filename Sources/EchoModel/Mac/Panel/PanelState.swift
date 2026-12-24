@@ -31,7 +31,7 @@ public struct PanelState: Equatable, Sendable {
   public var emptyTitle: String
   /// What to do on the other Mac.
   public var emptyDetail: String
-  /// "Add a Mac…".
+  /// "Pair…".
   public var addMac: String
   /// "Open Echo".
   public var openEcho: String
