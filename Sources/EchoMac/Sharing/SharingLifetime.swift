@@ -88,8 +88,7 @@ final class SharingLifetime {
     let stopping = service
     let stop = serving.stop
     stopsUnderway += 1
-    // Unstructured: turning sharing off returns at once; the service winds down behind it, and the guard holds until
-    // it has.
+    // Unstructured: turning sharing off returns at once; the service winds down behind it, which an update waits for.
     Task {
       if let stopping {
         await stop(stopping)

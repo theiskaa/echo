@@ -396,7 +396,7 @@ final class EchoController {
     }
   }
 
-  /// Stops sharing this Mac at once; the service winds down behind, and Echo's windows stay guarded until it has.
+  /// Stops sharing this Mac at once; the service winds down behind, which an update waits for.
   func stopSharing() {
     lifetime.stop()
     sharing = false
