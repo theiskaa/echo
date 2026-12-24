@@ -48,7 +48,7 @@ struct MacIntroductionView: View {
         press(.introduction(.share($0)))
       }
     case .permissions(let permissions):
-      PermissionsPage(permissions: permissions)
+      PermissionsPage(permissions: permissions) { press(.introduction(.settings($0))) }
     case .devices(let devices):
       VStack(spacing: IntroductionLayout.groupGap) {
         problem(press: press)

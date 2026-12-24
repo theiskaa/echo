@@ -60,18 +60,20 @@ struct MacIntroductionPresenterTests {
     return permissions
   }
 
-  // The page of permissions with some on, some asked for on it, and some asked for at any time.
+  // The page of permissions with some on, some asked for on it one after another, and some asked for at any time.
   private func allowing(
     on: Set<Permission> = [],
-    asked: Set<Permission> = [],
+    asked: [Permission] = [],
     ever: Set<Permission> = [],
     shares: Bool = true,
     reopening: Bool = false
   ) -> MacIntroductionState {
     state(.allow, shares: shares) { facts, window in
-      facts.asked = asked
+      for permission in asked {
+        facts.asked.follow(on: .allow, guided: permission, allowed: [])
+      }
       window.permissions = Dictionary(uniqueKeysWithValues: on.map { ($0, true) })
-      window.asked = asked.union(ever)
+      window.asked = ever.union(asked)
       window.reopening = reopening
     }
   }
@@ -215,6 +217,35 @@ struct MacIntroductionPresenterTests {
     #expect(first.map(\.standing) == [.on(words.allowed), .present])
     let last = try permissions(allowing(on: [.screenRecording]))
     #expect(last.map(\.standing) == [.present, .on(words.allowed)])
+  }
+
+  @Test("a permission asked for before its turn is the one to do, and the one passed over is off with no word")
+  func outOfTurn() throws {
+    let words = MacIntroductionWords.self
+    let second = allowing(asked: [.screenRecording])
+    let passed = try permissions(second)
+    #expect(passed.map(\.standing) == [.passed, .asked])
+    #expect(passed.last?.detail == MainWords.turnOnThenReopen)
+    #expect(second.frame.main?.event == .introduction(.settings(.reopen)))
+    let back = allowing(asked: [.screenRecording, .accessibility])
+    let both = try permissions(back)
+    #expect(both.map(\.standing) == [.asked, .next(words.nextUp)])
+    #expect(both.map(\.detail) == [words.waiting, MainWords.turnOnThenReopen])
+    #expect(back.frame.main?.event == allow(.accessibility))
+  }
+
+  @Test("each permission still off is asked for by its own row, whatever the main button does, and one on is not")
+  func rowsAsk() throws {
+    let asks = { (state: MacIntroductionState) in
+      let rows = try permissions(state)
+      return rows.map { row in row.ask.map { MainEvent.introduction(.settings($0.event)) } }
+    }
+    let both = [allow(.accessibility), allow(.screenRecording)]
+    #expect(try asks(allowing()) == both)
+    #expect(try permissions(allowing()).last?.ask?.title == MacIntroductionWords.allowScreenRecording)
+    #expect(try asks(allowing(asked: [.screenRecording])) == both)
+    #expect(try asks(allowing(on: [.accessibility], asked: [.screenRecording])) == [nil, allow(.screenRecording)])
+    #expect(try asks(allowing(on: [.accessibility], asked: [.screenRecording], reopening: true)) == [nil, nil])
   }
 
   @Test("Screen Recording asked for on the page is reopened for, and one asked for before is asked for again")

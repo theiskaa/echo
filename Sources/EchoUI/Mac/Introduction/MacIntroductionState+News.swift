@@ -34,7 +34,7 @@ extension MacIntroductionState {
         switch permission.standing {
         case .on(let allowed): "\(permission.title), \(allowed)"
         case .asked: "\(permission.title), \(permission.detail)"
-        case .present, .next: nil
+        case .present, .next, .passed: nil
         }
       }
     case .devices(let devices):

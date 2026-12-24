@@ -14,6 +14,7 @@
       PreviewSample(name: "Asked", state: permissions(.asked, .next("Next"))),
       PreviewSample(name: "One to go", state: permissions(.on("Allowed"), .present)),
       PreviewSample(name: "One to go, asked", state: permissions(.on("Allowed"), .asked)),
+      PreviewSample(name: "The second asked first", state: permissions(.passed, .asked)),
       PreviewSample(name: "Both on", state: permissions(.on("Allowed"), .on("Allowed"))),
     ]
 
@@ -21,22 +22,27 @@
       _ accessibility: MacPermissionState.Standing,
       _ screenRecording: MacPermissionState.Standing
     ) -> [MacPermissionState] {
-      let waiting = "Waiting for you in System Settings…"
-      return [
+      [
         MacPermissionState(
           id: "accessibility",
           symbol: "cursorarrow.click",
           title: "Accessibility",
-          detail: accessibility == .asked ? waiting : "So your other devices can click and type here.",
-          standing: accessibility
+          detail: accessibility == .asked
+            ? "Waiting for you in System Settings…" : "So your other devices can click and type here.",
+          standing: accessibility,
+          ask: accessibility == .on("Allowed")
+            ? nil : RowAction(title: "Allow Accessibility…", event: .allow("accessibility"))
         ),
         MacPermissionState(
           id: "screen",
           symbol: "rectangle.dashed.badge.record",
           title: "Screen & System Audio Recording",
           detail: screenRecording == .asked
-            ? waiting : "So they can see this screen. Echo closes and opens again, back on this page.",
-          standing: screenRecording
+            ? "Turn it on, then reopen Echo."
+            : "So they can see this screen. Echo closes and opens again, back on this page.",
+          standing: screenRecording,
+          ask: screenRecording == .on("Allowed")
+            ? nil : RowAction(title: "Allow Screen Recording…", event: .allow("screen"))
         ),
       ]
     }
@@ -164,6 +170,7 @@
       PreviewSample(name: "Allow", state: macAllow),
       PreviewSample(name: "Allow, asked", state: macAsked),
       PreviewSample(name: "Allow, one to go", state: macOneToGo),
+      PreviewSample(name: "Allow, the second asked first", state: macPassed),
       PreviewSample(name: "Allow, both on", state: macAllowed),
       PreviewSample(name: "Allow, only seeing", state: macShortcuts),
       PreviewSample(name: "Add, looking", state: macAdd),
@@ -197,7 +204,8 @@
     }
     static let macAsked = macAllowing(1, "Allow Accessibility…") { $0.line = macAllow.frame.line }
     static let macOneToGo = macAllowing(2, "Allow Screen Recording…") { $0.line = "One to go." }
-    static let macAllowed = macAllowing(4, "Continue") { frame in
+    static let macPassed = macAllowing(4, "Reopen") { $0.line = macAllow.frame.line }
+    static let macAllowed = macAllowing(5, "Continue") { frame in
       frame.line = "Both are on. Your devices can see and use this Mac."
       frame.quiet = nil
     }

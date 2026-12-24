@@ -18,7 +18,7 @@ extension MainController {
       hasChosen: preferences.sharingChosen,
       shares: preferences.shareThisMac,
       isBack: session.isBack,
-      asked: session.asked.waiting,
+      asked: session.asked,
       macOS: configuration.macOS,
       problem: echo.problem,
       directory: echo.directory,
@@ -131,8 +131,9 @@ extension MainController {
       settings(event)
       pairCode?.startOver()
     case .allow(let id):
-      session.asked.ask(for: Permission(rawValue: id))
-      settings(event)
+      if let permission = Permission(rawValue: id), session.asked.ask(for: permission, at: clock.now()) {
+        settings(event)
+      }
     default:
       settings(event)
     }
@@ -167,13 +168,14 @@ extension MainController {
       isSetUp: isSetUp,
       isVisiting: isVisiting,
       paired: Set(echo.macs.map(\.key)),
-      allowed: Set(permissions.states.filter(\.value).keys)
+      allowed: Set(permissions.states.filter(\.value).keys),
+      guide: preferences.guideMark
     )
   }
 
-  // The page changed, a visit began or ended, a permission was turned on, or something was paired: the sheet with a
-  // code goes, what the page left kept goes with it, and as the introduction ends the window does what it does as it
-  // opens.
+  // The page changed, a visit began or ended, a permission was turned on or the guide went on to one, or something was
+  // paired: the sheet with a code goes, what the page left kept goes with it, and as the introduction ends the window
+  // does what it does as it opens.
   private func placeChanged(_ place: IntroductionWatch.Place?) {
     let last = introduction.place
     introduction.place = place
@@ -186,7 +188,7 @@ extension MainController {
     if turned || opens || !place.paired.isSubset(of: last.paired) {
       pairCode?.close()
     }
-    session.asked.follow(on: place.step, allowed: place.allowed)
+    session.asked.follow(on: place.step, guided: place.guide?.permission, allowed: place.allowed)
     if turned {
       session.shares = nil
       session.isBack = false

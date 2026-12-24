@@ -347,14 +347,49 @@ struct MainControllerIntroductionTests {
       thisMac: .success(try await home()),
       settings: { sent.append($0) }
     )
-    #expect(main.introductionFacts?.asked == [])
-    main.introduce(.settings(.allow(Permission.accessibility.rawValue)))
+    #expect(main.introductionFacts?.asked.waiting == [])
+    for _ in 1...2 {
+      main.introduce(.settings(.allow(Permission.accessibility.rawValue)))
+    }
     #expect(sent == [.allow(Permission.accessibility.rawValue)])
-    #expect(main.introductionFacts?.asked == [.accessibility])
+    #expect(main.introductionFacts?.asked.waiting == [.accessibility])
     main.introduce(.back)
     await turn()
     main.introduce(.next)
-    #expect(main.introductionFacts?.asked == [])
+    #expect(main.introductionFacts?.asked.waiting == [])
+  }
+
+  @Test("a permission the guide goes on to by itself is waited for, once Echo reopened too, until it is on")
+  func waitsForGuide() async throws {
+    final class Granted {
+      var on: Set<Permission> = []
+    }
+    let granted = Granted()
+    let permissions = PermissionWatch(read: { granted.on.contains($0) })
+    let preferences = choices(at: .allow)
+    let mark = { (permission: Permission, at: TimeInterval) in
+      GuideMark(
+        permission: permission,
+        origin: .introduction,
+        dropped: false,
+        at: Date(timeIntervalSinceReferenceDate: at)
+      )
+    }
+    // As the copy before it left it, which the guide picks up a moment after the window's controller is made.
+    preferences.guideMark = mark(.accessibility, 0)
+    let main = MainController.bare(preferences, thisMac: .success(try await home()), permissions: permissions)
+    #expect(main.introductionFacts?.asked.waiting == [])
+    preferences.guideMark = mark(.accessibility, 1)
+    await turn()
+    #expect(main.introductionFacts?.asked.waiting == [.accessibility])
+    granted.on = [.accessibility]
+    permissions.refresh()
+    preferences.guideMark = mark(.screenRecording, 2)
+    await turn()
+    #expect(main.introductionFacts?.asked.waiting == [.screenRecording])
+    preferences.guideMark = nil
+    await turn()
+    #expect(main.introductionFacts?.asked.waiting == [.screenRecording])
   }
 
   @Test("Add a Mac… goes to the pair page once the introduction is over, and leaves its page alone before")
