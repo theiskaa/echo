@@ -48,6 +48,7 @@ struct MobileRoot: View {
       .environment(\.keyInk, KeyInkMeasure(name: "font", measure: KeyInkReader.of))
       .environment(controller?.stage?.pane.input.beat)
       #if os(iOS)
+        .environment(\.layoutNow, .live)
         .background {
           SceneBridge(title: controller?.sceneTitle) {
             fillsScreen = $0

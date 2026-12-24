@@ -51,19 +51,19 @@ package enum RowShortcutRules {
     KeyCharacters.symbols(shortcut.modifiers) + face(shortcut.key)
   }
 
-  /// A key as a shortcut writes it.
+  /// A key as a shortcut writes it, a symbol iOS would draw as a picture asked for as text.
   ///
   /// - Returns: Its symbol or name.
   package static func face(_ key: KeyRowKey) -> String {
     switch key {
     case .escape: "Esc"
     case .tab: "⇥"
-    case .returnKey: "↩"
+    case .returnKey: "↩\u{FE0E}"
     case .delete: "⌫"
     case .space: "Space"
     case .forwardDelete: "⌦"
-    case .home: "↖"
-    case .end: "↘"
+    case .home: "↖\u{FE0E}"
+    case .end: "↘\u{FE0E}"
     case .pageUp: "⇞"
     case .pageDown: "⇟"
     case .left: "←"

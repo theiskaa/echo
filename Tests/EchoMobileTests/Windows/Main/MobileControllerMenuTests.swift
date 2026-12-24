@@ -195,4 +195,50 @@ struct MobileControllerMenuTests {
     controller.send(.goBack)
     #expect(controller.menu.looksAgain)
   }
+
+  @Test(
+    "Look Again applies over a picture once the list of Macs, or the sheet for adding one, is over it",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func looksOverPicture() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.oneColumn(false))
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.state.isOnStage }
+    #expect(!controller.menu.looksAgain)
+    controller.send(.columns(.both))
+    #expect(controller.menu.looksAgain)
+    controller.send(.columns(.page))
+    #expect(!controller.menu.looksAgain)
+    controller.send(.main(.select(.add)))
+    await untilObserved { controller.menu.looksAgain }
+  }
+
+  @Test(
+    "the picture's size rests behind a sheet, where ⌘= can't answer, and not behind the list of Macs",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func sizeRestsBehindSheets() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.send(.oneColumn(false))
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await untilObserved { controller.menu.scaleOn }
+    let sheets: [(up: MobileEvent, down: MobileEvent)] = [
+      (.openSettings, .closeSettings), (.showGestures, .closeGestures), (.main(.select(.add)), .scan(.cancel)),
+    ]
+    for sheet in sheets {
+      controller.send(sheet.up)
+      #expect(!controller.menu.scaleOn, "\(sheet.up)")
+      controller.send(sheet.down)
+      #expect(controller.menu.scaleOn, "\(sheet.down)")
+    }
+    controller.send(.columns(.both))
+    #expect(controller.menu.scaleOn)
+  }
 }

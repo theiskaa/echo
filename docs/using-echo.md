@@ -110,7 +110,7 @@ menus.
 | To do this | Press |
 | --- | --- |
 | Pair another Mac | **⌘ N** |
-| Open the Mac you picked | **⌘ O** or **Return** |
+| Open the Mac you picked | **⌘ O**, or **Return** on a Mac |
 | Look for your Macs again | **⌘ R** |
 | Take control or give it back | **⌘ Esc** on a Mac, **⌘ /** on an iPad |
 | Open **Actions**, a list of what you can do | **⌘ K**, or **⌃ ⌘ K** while you control a Mac |

@@ -20,6 +20,7 @@ struct KeyReorder: ViewModifier {
   /// How often one of the page's ``KeyDrop``s has told of a key over it.
   @Binding var heard: Int
   let send: (KeyRowEditorEvent) -> Void
+  @Environment(\.layoutNow) private var layoutNow
   // How many drags have settled, and how many of a key on the row iOS has cancelled off the page.
   @State private var settled = 0
   @State private var cancelled = 0
@@ -46,6 +47,11 @@ struct KeyReorder: ViewModifier {
           switch session.phase {
           case .entering, .active:
             follow(key, isOut: !row.contains(session.location))
+            // iOS lands a key where the last frame drawn had room for it: one let go 7 ms after it came to a place flew
+            // to the one before, and a second later jumped to its own. Laid out at once, 14 of 14 flung for 0.1 to
+            // 0.3 s landed right, on iOS 27.2 in the simulator. Where the page's first drawing after the lift takes
+            // more than about 150 ms, iOS itself puts a key flung so quickly back.
+            layoutNow()
           case .exiting where drag?.key == key:
             isHeld = false
             // One from Add stays the one dragged, so its name is out of sight until it is back.
@@ -78,7 +84,8 @@ struct KeyReorder: ViewModifier {
             break
           }
         }
-        // Nothing further down takes a key held off the row, so the page never scrolls away from the row under it.
+        // Nothing further down takes a key held off the row, so on iOS 27 the page never scrolls away from the row
+        // under it.
         .scrollDisabled(isHeld && drag?.isLeaving == true)
         // Off the page iOS shows a key of the row dimmed in its place, and once its drag has ended in full, at once.
         // One from Add it has flown home by then.

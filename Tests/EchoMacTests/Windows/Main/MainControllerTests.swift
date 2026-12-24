@@ -113,7 +113,7 @@ struct MainControllerTests {
     #expect(shared == [true])
   }
 
-  @Test("with Local Network off the pair page and the panel say where to turn it on, until a look hears this network")
+  @Test("with Local Network off the pair page and the panel say where to turn it on, until the person is back from it")
   func localNetworkOff() async {
     let isOff = Mutex(true)
     let identity = Identity.sample("home")
@@ -135,7 +135,7 @@ struct MainControllerTests {
     await main.echo.search.lookEnds()
     #expect(lines() == [MainWords.localNetworkOff, MainWords.localNetworkOff])
     isOff.withLock { $0 = false }
-    main.send(.lookAgain)
+    main.keyChanged(isKey: true)
     await main.echo.search.lookEnds()
     #expect(lines() == [MainWords.addMacLine, MenuWords.noMacsDetail])
   }
@@ -199,7 +199,7 @@ struct MainControllerTests {
   }
 
   @Test(
-    "a Mac reads as out of reach as soon as its visit is lost, or left while reconnecting, on its row and its page",
+    "a Mac reads as out of reach on its row and page once its visit is lost, or left as the picture says Reconnecting",
     arguments: [true, false]
   )
   func outOfReach(lost: Bool) async throws {
@@ -216,6 +216,7 @@ struct MainControllerTests {
     } else {
       let watching = try #require(visit.state.watched)
       visit.state.retry(from: watching)
+      visit.state.reconnectingLasted()
     }
     visit.disconnect()
     #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])

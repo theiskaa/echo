@@ -107,7 +107,8 @@ extension MacDirectory {
         id: mac.address,
         name: mac.name,
         address: mac.address,
-        online: mac.online,
+        // A look can hear the advert again before it asks the Mac a visit found nobody at.
+        online: silent.contains(mac.address) ? nil : mac.online,
         sharing: isSharing(mac.address),
         otherKey: false,
         device: remembered?.device

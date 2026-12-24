@@ -56,7 +56,8 @@ extension MainController {
   }
 
   /// The window became key or stopped being key: input is routed again, a visit's card learns whether it can be read,
-  /// and the introduction's looks go on or rest.
+  /// and the introduction's looks go on or rest. With Local Network last found off for Echo, it looks for the other
+  /// Macs as it becomes key, as the person may have turned that on meanwhile.
   ///
   /// - Parameter isKey: Whether the window is key now.
   func keyChanged(isKey: Bool) {
@@ -65,6 +66,9 @@ extension MainController {
     }
     pane.route()
     echo.viewer?.visit.keyChanged(isKey)
+    if isKey, !onStage, echo.search.localNetworkOff {
+      echo.lookForMacs()
+    }
   }
 
   /// Whether the window can be seen: minimised or wholly covered, a visit's picture pauses.
