@@ -345,11 +345,11 @@ struct PictureCard<Picture: View>: View {
     held.files || filesOnGround
   }
 
-  // What is drawn over the picture: the visit's, its files card left out while that stands off the picture, so no note
-  // rises over a card that isn't there, and its stats and its note while they do.
-  private func overPicture(_ chrome: ViewerChromeState, held: PadCards) -> ViewerChromeState {
+  // What is drawn over the picture: the visit's, its files card left out while that stands off the picture or at its
+  // top, so no note rises over a card that isn't under it, and its stats and its note while they stand off it.
+  private func overPicture(_ chrome: ViewerChromeState, held: PadCards, filesAtTop: Bool) -> ViewerChromeState {
     var over = chrome
-    if filesAway(held) {
+    if filesAway(held) || filesAtTop {
       over.transfer = nil
     }
     if held.search {
@@ -434,7 +434,11 @@ struct PictureCard<Picture: View>: View {
       .overlay {
         if let state {
           ViewerOverlay(
-            state: overPicture(state.chrome, held: held),
+            state: overPicture(
+              state.chrome,
+              held: held,
+              filesAtTop: placement(frame, padOnPicture: padOnPicture).atTop
+            ),
             showsControlNote: state.showsControlNote && !held.notes,
             corner: MainLayout.screenRadius,
             footInset: state.footCover,
