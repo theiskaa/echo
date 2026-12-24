@@ -52,7 +52,7 @@ struct IntroductionFoot: View {
   }
 
   private func look(of button: IntroductionButton) -> CapsuleButtonStyle.Kind {
-    button.isProminent ? .primary : .secondary
+    button.isProminent ? .primary : .quiet
   }
 
   // Words alone, on as much room as a finger or a pointer needs.
