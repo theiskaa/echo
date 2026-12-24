@@ -4,6 +4,8 @@ import SwiftUI
 /// part's sides.
 struct HomeSection<Content: View>: View {
   let heading: String?
+  /// How far in from the part's sides its heading stands: as far as what the part's rows hold.
+  var inset = HomeLayout.cardInset
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -12,7 +14,7 @@ struct HomeSection<Content: View>: View {
         Text(heading)
           .font(Typography.section)
           .foregroundStyle(Colors.secondaryLabel)
-          .padding(.horizontal, HomeLayout.cardInset)
+          .padding(.horizontal, inset)
           .accessibilityAddTraits(.isHeader)
           .transition(.opacity)
       }
@@ -25,7 +27,7 @@ struct HomeSection<Content: View>: View {
   #Preview("With a heading and without, light and dark") {
     LightAndDark {
       VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
-        HomeSection(heading: PreviewStates.homeEmptyFound.stepsHeading) {
+        HomeSection(heading: PreviewStates.homeEmptyFound.stepsHeading, inset: FormLook.page.titleInset) {
           MacSteps(steps: PreviewStates.homeEmpty.steps)
         }
         HomeSection(heading: nil) {

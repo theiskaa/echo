@@ -92,9 +92,10 @@ struct HomeEmpty<Found: View>: View {
     .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
   }
 
-  // What to do on the Mac, under their own heading where they follow the Macs found nearby.
+  // What to do on the Mac, under their own heading, in as far as the steps' rows, where they follow the Macs found
+  // nearby.
   private var steps: some View {
-    HomeSection(heading: empty.stepsHeading) {
+    HomeSection(heading: empty.stepsHeading, inset: FormLook.page.titleInset) {
       MacSteps(steps: empty.steps)
     }
   }
