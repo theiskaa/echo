@@ -865,6 +865,27 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("a Return that is one of the person's own shortcuts submits nothing of a password a pause cut short either")
+  func passwordOwnReturns() throws {
+    for modifiers in [Modifiers(), .shift, .option] {
+      let own = RowShortcut(id: "return", name: "", modifiers: modifiers, key: .returnKey)
+      let clock = ManualClock()
+      let (input, sent) = StageInput.kept(choice: KeyboardChoice(shortcuts: [own]), clock: clock)
+      input.show(.controlling)
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.draw(paused)
+      input.type("hun")
+      input.draw(.studio(.controlling))
+      let before = sent.all.count
+      input.tapRow(.shortcut("return"))
+      #expect(sent.all.count == before)
+      clock.advance(by: HeldText.slip)
+      input.typeDelete()
+      input.tapRow(.shortcut("return"))
+      #expect(try sent.all.contains(.key(KeyCode.returnKey, true, modifiers)))
+    }
+  }
+
   @Test("a shortcut or ⌥Delete goes to a password field a pause cut short, and what is typed after it goes as typed")
   func passwordSelectedAll() throws {
     let ways: [(StageInput) -> Void] = [
@@ -1083,6 +1104,66 @@ struct StageInputTypingTests {
       input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
       press(input, 0x2C)
       #expect(try sent.all.contains(.key(KeyCode.space, true)))
+    }
+  }
+
+  @Test("no key that writes, deletes or submits reaches the Mac behind a line a pause kept apart, or one brought back")
+  func writingKeysStay() {
+    let presses: [KeyPress] = [
+      .test(0x17, 0, "t"), .test(0x17, 0, "t"), .test(0x2A, 1 << 19), .test(0x4C, 0, "UIKeyInputDelete"),
+      .test(0x34, 1 << 19), .test(0x58, 0, "\u{3}"), .test(0x28, 1 << 17), .test(0x28, 1 << 19),
+    ]
+    let shortcuts = [
+      RowShortcut(id: "return", name: "", modifiers: .shift, key: .returnKey),
+      RowShortcut(id: "slash", name: "", modifiers: [], key: .character("/")),
+    ]
+    for edits in [false, true] {
+      let clock = ManualClock()
+      let (input, sent) = StageInput.kept(choice: KeyboardChoice(shortcuts: shortcuts), clock: clock)
+      input.show(.controlling)
+      clock.advance(by: .seconds(2))
+      input.draw(paused)
+      input.type("make tes")
+      beginAgain(input)
+      if edits {
+        input.editAttempt(0)
+      }
+      let before = sent.all.count
+      for press in presses {
+        clock.advance(by: HeldText.restWithin - .milliseconds(1))
+        _ = input.began(press)
+        _ = input.ended(press)
+      }
+      input.tapRow(.forwardDelete)
+      input.tapRow(.shortcut("return"))
+      input.tapRow(.shortcut("slash"))
+      #expect(sent.all.count == before)
+      // A Return sends no line that has to be looked at first.
+      #expect(input.typed.waiting == (edits ? "make test/" : ""))
+      #expect(input.typed.attempts.map(\.text) == (edits ? [] : ["make test", "/"]))
+    }
+  }
+
+  @Test("a key over a pause that would go as another keeps all typed there apart, with what it writes")
+  func otherKeysOverPause() {
+    let presses: [(press: KeyPress, kept: HeldText.Attempt)] = [
+      (.test(0x58, 0, "\u{3}"), .init(text: "ls", returned: true)),
+      (.test(0x28, 1 << 17), .init(text: "ls", returned: true)),
+      (.test(0x2A, 1 << 19), .init(text: "l", returned: false)),
+      (.test(0x4C, 0, "UIKeyInputDelete"), .init(text: "ls", returned: false)),
+      (.test(0x34, 1 << 19), .init(text: "ls", returned: false)),
+    ]
+    for (press, kept) in presses {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.draw(paused)
+      input.type("ls")
+      _ = input.began(press)
+      _ = input.ended(press)
+      let before = sent.all.count
+      input.draw(.studio(.controlling))
+      #expect(sent.all.count == before)
+      #expect(input.typed.attempts == [kept])
     }
   }
 

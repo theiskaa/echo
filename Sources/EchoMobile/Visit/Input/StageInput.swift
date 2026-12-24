@@ -392,7 +392,7 @@ final class StageInput {
       insertAndReturn()
       return false
     }
-    let written = WrittenPress(press, shortcut: choice().shortcut, passwordCut: secret && hold.passwordCut)
+    let written = WrittenPress(press, shortcut: choice().shortcut)
     if let written, writesHere(written) {
       return writeHere(written, by: press.usage)
     }

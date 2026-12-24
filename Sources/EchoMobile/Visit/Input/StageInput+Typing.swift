@@ -84,16 +84,18 @@ extension StageInput {
   /// - Returns: Whether it stays here.
   func writesHere(_ written: WrittenPress) -> Bool {
     guard line || secret || commands || buffer.waiting.isEmpty else {
-      return written != .text("\t")
+      return !written.isTab
     }
-    return controlReturns || controlling && (secret ? hold.passwordCut && written != .delete : typesRest)
+    return controlReturns
+      || controlling && (secret ? hold.passwordCut && written.writing != .delete : typesRest)
   }
 
   /// A key writes `written` here, as the on-screen keyboard would.
   func write(_ written: WrittenPress) {
-    switch written {
+    switch written.writing {
     case .text(let text): type(text)
     case .delete: typeDelete()
+    case .nothing: typesOn(isRest: false)
     }
   }
 
@@ -105,6 +107,10 @@ extension StageInput {
   ///   - usage: The key's HID usage.
   /// - Returns: Whether the key goes on to the system.
   func writeHere(_ written: WrittenPress, by usage: Int) -> Bool {
+    // As the picture is back what was typed over it goes as plain keys, which this one isn't: none of it goes then.
+    if !written.isPlain {
+      hold.aheadMoves(loses: false)
+    }
     guard !typing else {
       lineKeys.insert(usage)
       return true

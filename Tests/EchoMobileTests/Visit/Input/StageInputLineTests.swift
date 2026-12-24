@@ -16,14 +16,18 @@ struct StageInputLineTests {
     .text(try #require(TypedText(text)))
   }
 
-  // Input controlling Studio with the keyboard up in Line, `copied` on the clipboard here, and what it sent after.
-  private func writing(copied: String? = nil) -> (StageInput, () -> [InputMessage]) {
+  // Input controlling Studio with the keyboard up in Line, `copied` on the clipboard here and the person's own
+  // `shortcuts`, and what it sent after.
+  private func writing(copied: String? = nil, shortcuts: [RowShortcut] = []) -> (StageInput, () -> [InputMessage]) {
     var pasteboard = Pasteboard.empty
     pasteboard.changeCount = { 1 }
     pasteboard.hasText = { copied != nil }
     pasteboard.items = { copied == nil ? 0 : 1 }
     pasteboard.text = { copied }
-    let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
+    let (input, sent) = StageInput.kept(
+      clipboard: MobileClipboard(pasteboard),
+      choice: KeyboardChoice(shortcuts: shortcuts)
+    )
     input.show(.controlling)
     input.lineKept = { true }
     input.toggleKeyboard()
@@ -176,6 +180,16 @@ struct StageInputLineTests {
     }
     #expect(sent().isEmpty)
     #expect(input.typed.waiting.isEmpty)
+  }
+
+  @Test("one of the person's own shortcuts on the row writes nothing in Line, and never reaches the Mac")
+  func ownShortcutsStay() {
+    let slash = RowShortcut(id: "slash", name: "", modifiers: [], key: .character("/"))
+    let (input, sent) = writing(shortcuts: [slash])
+    input.type("ls")
+    input.tapRow(.shortcut("slash"))
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
   }
 
   @Test("⌘Delete, ⌘ with an arrow, Home and End on a hardware keyboard edit the line and never reach the Mac")

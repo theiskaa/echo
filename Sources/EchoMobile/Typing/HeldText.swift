@@ -5,16 +5,16 @@ import EchoWire
 /// may have changed. What is typed or dictated in Live over a paused picture goes by itself as the picture is back,
 /// unless where it goes may have changed meanwhile: the Mac's focus moved with no Tab, Return or Esc on its way that
 /// took it, the visit began again on a new link, or a click or a shortcut went just before the pause, which may not
-/// have arrived. Then it is kept apart with what went just before the pause, to look at, edit again or discard; none of
-/// it ever goes again by itself, nor does the rest of it, typed as the picture is back (``restWithin``), or a fix of
-/// it, and then typing goes as typed. Kept apart too are a word an input method composes in Live as that happens, once
-/// it is chosen, and text typed in Live that can't go as it is, as with a line break inside: in Live nothing typed
-/// waits in the field. The line being written as one comes back to edit waits among them for its turn, and is back once
-/// that one is sent or discarded. What is typed in Live may be a password until the Mac names the field it goes into as
-/// an ordinary text one, and again once anything may have left that field: it shows as dots then. A password never
-/// waits, and once some of it went nowhere only Deletes go until the person clears its field
-/// (``keepsPassword(_:at:)``). A pause never empties the strip; only Clear, a discard and the end of the visit do, and
-/// nothing of it is kept on disk. Pure.
+/// have arrived; or unless a key in it would go as another. Then it is kept apart with what went just before the pause,
+/// to look at, edit again or discard; none of it ever goes again by itself, nor does the rest of it, typed as the
+/// picture is back (``restWithin``), or a fix of it, and then typing goes as typed. Kept apart too are a word an input
+/// method composes in Live as that happens, once it is chosen, and text typed in Live that can't go as it is, as with a
+/// line break inside: in Live nothing typed waits in the field. The line being written as one comes back to edit waits
+/// among them for its turn, and is back once that one is sent or discarded. What is typed in Live may be a password
+/// until the Mac names the field it goes into as an ordinary text one, and again once anything may have left that
+/// field: it shows as dots then. A password never waits, and once some of it went nowhere only Deletes go until the
+/// person clears its field (``keepsPassword(_:at:)``). A pause never empties the strip; only Clear, a discard and the
+/// end of the visit do, and nothing of it is kept on disk. Pure.
 nonisolated struct HeldText {
   /// What the strip says under its text.
   enum Note: Equatable {
@@ -291,11 +291,14 @@ nonisolated struct HeldText {
     mayLeave(at: time)
   }
 
-  /// What a pause holds may go elsewhere now, and what went just before it may be lost, as the visit began again or
-  /// control didn't come back.
-  mutating func aheadMoves() {
+  /// What a pause holds never goes by itself now, as where it goes may have changed, or it would go as other keys than
+  /// the person pressed.
+  ///
+  /// - Parameter loses: Whether what went just before the pause may be lost too, as the visit began again or control
+  ///   didn't come back; it may unless said.
+  mutating func aheadMoves(loses: Bool = true) {
     aheadMoved = aheadMoved || paused
-    lost = lost || paused
+    lost = lost || loses && paused
   }
 
   /// The Mac posts nothing that came late, as one from before (``VisitInput/typesLate``): what went just before the
