@@ -12,7 +12,7 @@ struct HomeSection<Content: View>: View {
         Text(heading)
           .font(Typography.section)
           .foregroundStyle(Colors.secondaryLabel)
-          .padding(.horizontal, HomeLayout.headingInset)
+          .padding(.horizontal, HomeLayout.cardInset)
           .accessibilityAddTraits(.isHeader)
           .transition(.opacity)
       }

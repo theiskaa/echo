@@ -9,9 +9,8 @@ enum HomeLayout {
   static let sectionGap = Spacing.xl
   /// Between a section's heading and what stands under it.
   static let headingGap = Spacing.s
-  /// How far a heading and the hint stand in from their section's sides.
-  static let headingInset = Spacing.l
-  /// From the open card's and a row's sides to what they hold.
+  /// From the open card's and a row's sides to what they hold, and from a section's sides to its heading, so the
+  /// headings, the tiles under them and Echo's mark over them start on one edge.
   static let cardInset = Spacing.m
   /// Above and below what the open card holds.
   static let cardRise: CGFloat = 10
