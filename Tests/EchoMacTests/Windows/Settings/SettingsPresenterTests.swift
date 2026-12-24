@@ -216,7 +216,7 @@ struct SettingsPresenterTests {
   }
 
   private func row(_ permission: Permission, on: Bool, asked: Bool, reopening: Bool = false) -> PermissionRowState {
-    SettingsPresenter.row(permission, on: on, asked: asked, reopening: reopening, macOS: macOS)
+    SettingsPresenter.row(permission, on: on, asked: asked, pictureBlocked: false, reopening: reopening, macOS: macOS)
   }
 
   @Test("a permission off offers Allow…, asked before or not, with Reopen beside it for Screen Recording once asked")

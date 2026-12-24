@@ -60,12 +60,14 @@ struct MacIntroductionPresenterTests {
     return permissions
   }
 
-  // The page of permissions with some on, some asked for on it one after another, and some asked for at any time.
+  // The page of permissions with some on, some asked for on it one after another, some asked for at any time, and the
+  // picture refused or not.
   private func allowing(
     on: Set<Permission> = [],
     asked: [Permission] = [],
     ever: Set<Permission> = [],
     shares: Bool = true,
+    pictureBlocked: Bool = false,
     reopening: Bool = false,
     problem: Problem? = nil
   ) -> MacIntroductionState {
@@ -76,6 +78,7 @@ struct MacIntroductionPresenterTests {
       }
       window.permissions = Dictionary(uniqueKeysWithValues: on.map { ($0, true) })
       window.asked = ever.union(asked)
+      window.pictureBlocked = pictureBlocked
       window.reopening = reopening
     }
   }
@@ -260,6 +263,23 @@ struct MacIntroductionPresenterTests {
     let reopening = allowing(on: [.accessibility], asked: [.screenRecording], reopening: true)
     #expect(reopening.frame.main == nil)
     #expect(try permissions(reopening).last?.standing == .asked)
+    #expect(try permissions(reopening).last?.detail == SettingsWords.reopening)
+  }
+
+  @Test("Screen Recording on, yet refused until Echo reopens, is still the one to do, with Reopen alone")
+  func refusedPicture() throws {
+    let both = Set(Permission.allCases)
+    let refused = allowing(on: both, pictureBlocked: true)
+    #expect(refused.frame.line == MacIntroductionWords.oneToGo)
+    #expect(refused.frame.main?.title == SettingsWords.reopen)
+    #expect(refused.frame.main?.event == .introduction(.settings(.reopen)))
+    #expect(refused.frame.quiet == IntroductionPresenter.onward(IntroductionWords.notNow, ready: false))
+    let row = try #require(try permissions(refused).last)
+    #expect(row.standing == .present)
+    #expect(row.detail == SettingsWords.cantBeSeen)
+    #expect(row.ask == nil)
+    let reopening = allowing(on: both, pictureBlocked: true, reopening: true)
+    #expect(reopening.frame.main == nil)
     #expect(try permissions(reopening).last?.detail == SettingsWords.reopening)
   }
 

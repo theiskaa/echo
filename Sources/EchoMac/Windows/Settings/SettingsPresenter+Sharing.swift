@@ -68,7 +68,7 @@ extension SettingsPresenter {
     _ permission: Permission,
     on: Bool,
     asked: Bool,
-    pictureBlocked: Bool = false,
+    pictureBlocked: Bool,
     reopening: Bool = false,
     macOS: OperatingSystemVersion
   ) -> PermissionRowState {

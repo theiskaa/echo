@@ -5,7 +5,7 @@ public struct MacPermissionState: Equatable, Sendable, Identifiable {
   public enum Standing: Equatable, Sendable {
     /// On already: "Allowed".
     case on(String)
-    /// The one to do now: the first still off, or the one last asked for.
+    /// The one to do now: the first still off, or refused until Echo reopens, or the one last asked for.
     case present
     /// The one to do now, asked for: a spinner, as Echo waits for macOS.
     case asked

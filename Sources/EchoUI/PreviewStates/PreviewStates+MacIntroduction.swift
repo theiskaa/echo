@@ -16,6 +16,13 @@
       PreviewSample(name: "One to go, asked", state: permissions(.on("Allowed"), .asked)),
       PreviewSample(name: "The second asked first", state: permissions(.passed, .asked)),
       PreviewSample(name: "Both on", state: permissions(.on("Allowed"), .on("Allowed"))),
+      PreviewSample(
+        name: "Both on, one refused until Echo reopens",
+        state: variant(permissions(.on("Allowed"), .present)) { rows in
+          rows[1].detail = "Others can't see this Mac. Reopen Echo to fix it."
+          rows[1].ask = nil
+        }
+      ),
     ]
 
     private static func permissions(

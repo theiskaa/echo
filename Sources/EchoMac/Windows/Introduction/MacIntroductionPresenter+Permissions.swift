@@ -12,7 +12,7 @@ extension MacIntroductionPresenter {
   /// - Returns: What it draws.
   static func allow(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
     let needed = Permission.guideOrder.filter(Permission.needed(sharing: facts.shares).contains)
-    let left = needed.filter { window.permissions[$0] != true }
+    let left = needed.filter { !row($0, facts, in: window).isOn }
     let present = facts.asked.present(of: left)
     let problem = SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)
     return MacIntroductionState(
@@ -50,8 +50,9 @@ extension MacIntroductionPresenter {
   }
 
   // What the permission to do now needs, never by Return, as it opens System Settings or closes Echo; Continue once
-  // none is left; and nothing while Echo reopens. Reopen comes only once the permission was asked for on this page:
-  // Settings remembers one asked for long ago, and with Reopen alone the person couldn't ask again.
+  // none is left; and nothing while Echo reopens. Reopen comes for one that is on and refused, which needs nothing
+  // else, and else only once the permission was asked for on this page: Settings remembers one asked for long ago, and
+  // with Reopen alone the person couldn't ask again.
   private static func main(
     for present: Permission?,
     _ facts: MacIntroductionFacts,
@@ -63,7 +64,7 @@ extension MacIntroductionPresenter {
     let status = row(present, facts, in: window).status
     let action: RowAction? =
       switch status {
-      case .reopen(let reopen, _) where facts.asked.waiting.contains(present):
+      case .reopen(let reopen, let allow) where allow == nil || facts.asked.waiting.contains(present):
         RowAction(title: reopen, event: .reopen)
       case .on, .allow, .reopen, .reopening:
         ask(for: present, status, facts)
@@ -73,14 +74,15 @@ extension MacIntroductionPresenter {
     }
   }
 
-  // What asks for a permission, on the main button and on its own row: nothing once it is on or while Echo reopens.
+  // What asks for a permission, on the main button and on its own row: nothing once it is on, refused or not, or while
+  // Echo reopens.
   private static func ask(
     for permission: Permission,
     _ status: PermissionRowState.Status,
     _ facts: MacIntroductionFacts
   ) -> RowAction? {
     switch status {
-    case .on, .reopening: nil
+    case .on, .reopening, .reopen(_, allow: nil): nil
     case .allow, .reopen: RowAction(title: permission.ask(on: facts.macOS), event: .allow(permission.rawValue))
     }
   }
@@ -129,10 +131,12 @@ extension MacIntroductionPresenter {
   }
 
   // What Echo waits for, in place of what the permission is for; nil while it waits for nothing. macOS tells a running
-  // app about Screen Recording only after it reopens, so once asked for its row says so whatever its turn.
+  // app about Screen Recording only after it reopens, so once asked for, or on and refused, its row says so whatever
+  // its turn.
   private static func waits(for status: PermissionRowState.Status, _ turn: Turn, isAsked: Bool) -> String? {
     switch status {
     case .reopening(let reopening): reopening
+    case .reopen(_, allow: nil): SettingsWords.cantBeSeen
     case .reopen where isAsked: MainWords.turnOnThenReopen
     case .allow where isAsked && turn == .present: MacIntroductionWords.waiting
     case .on, .allow, .reopen: nil
@@ -149,6 +153,7 @@ extension MacIntroductionPresenter {
       permission,
       on: window.permissions[permission] == true,
       asked: window.asked.contains(permission),
+      pictureBlocked: window.pictureBlocked,
       reopening: window.reopening,
       macOS: facts.macOS
     )
