@@ -55,6 +55,7 @@ extension MainControllerIntroductionTests {
   @Test("the sheet with a code goes as a visit starts, and as something is paired, which leaves the page")
   func codeSheetGoes() async throws {
     let main = try await lastPage()
+    await untilObserved { main.echo.macsKnown != nil }
     main.introduce(.settings(.showPairCode))
     let phone = PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true)
     try await main.echo.thisMac?.store.remember(phone)

@@ -118,14 +118,18 @@ struct MainControllerIntroductionTests {
     let looks = Looks()
     let pauses = HeldPauses()
     defer { pauses.cancelAll() }
-    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let home = try await home()
     let main = MainController.bare(
       choices(at: .add),
-      thisMac: .success(try await home(work)),
+      thisMac: .success(home),
       nearby: looks.nearby(),
       pause: { try await pauses.pause($0) }
     )
-    await untilObserved { !main.echo.macs.isEmpty }
+    await untilObserved { main.echo.macsKnown != nil }
+    try await home.store.remember(
+      PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    )
+    await main.echo.refreshMacs()
     main.keyChanged(isKey: true)
     await pauses.asked(for: IntroductionLook.first)
     pauses.end(IntroductionLook.first)
@@ -177,6 +181,25 @@ struct MainControllerIntroductionTests {
       main.introduce(event)
       await turn()
       #expect(main.echo.isLooking == isLooking)
+    }
+  }
+
+  @Test("opened again on the last page with something paired there is nothing left to do, but pairing leaves it up")
+  func pairedThenQuit() async throws {
+    let preferences = choices(at: .add)
+    let home = try await home()
+    let main = MainController.bare(preferences, thisMac: .success(home))
+    await untilObserved { main.echo.macsKnown != nil }
+    try await home.store.remember(PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true))
+    await main.echo.refreshMacs()
+    #expect(!main.echo.macs.isEmpty)
+    #expect(preferences.shared.introduction.step == .add)
+    for (step, standing) in [(IntroductionStep.add, IntroductionProgress.Standing.done), (.allow, .at(.allow))] {
+      let again = choices(at: step)
+      let relaunched = MainController.bare(again, thisMac: .success(home))
+      await untilObserved { relaunched.echo.macsKnown != nil }
+      await turn()
+      #expect(again.shared.introduction.standing == standing)
     }
   }
 
