@@ -16,7 +16,7 @@
       let misses: [PasteMiss] = [
         .nothing, .notText, .marked, .several, .unreadable, .tooLong, .changed, .notReady, .notCopied,
       ]
-      return [KeyRowPresenter.pasteTip]
+      return [KeyRowPresenter.pasteTip, KeyRowPresenter.pasteAfterKeptTip(mac: "Anna’s MacBook Pro")]
         + misses.map { KeyRowPresenter.pasteMissedTip($0, here: .iPhone, mac: "Anna’s MacBook Pro") }
     }
 

@@ -694,7 +694,8 @@ final class StageInput {
   /// When nothing of it may go, as nothing was copied, its app marked it private or the person didn't allow the read,
   /// nothing at all goes, and the latches stay: the Mac's own clipboard is pasted only when the person picks it
   /// (``pasteMacCopy()``). While a V is held on the keyboard nothing is read and nothing goes, so each V that went
-  /// down comes up.
+  /// down comes up; nor the first time it is asked for after what a pause kept apart, unless in a password field: it
+  /// was to follow that, as a password a name and a Tab, and would land where that never went.
   ///
   /// - Returns: Whether it pasted, or why not.
   @discardableResult
@@ -707,6 +708,11 @@ final class StageInput {
     }
     guard !keys.holdsV else {
       return .keyHeld
+    }
+    guard secret || !hold.joins else {
+      forgetTail()
+      hold.closes()
+      return .afterKept
     }
     let read: PasteRead
     switch clipboard.pastingFromRow() {

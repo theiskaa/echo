@@ -448,6 +448,25 @@ struct StageControllerTests {
     #expect(preferences.pasteTips == 0)
   }
 
+  @Test("the row's Paste held back after typing a pause kept apart says why, until it is asked for again and goes")
+  func pasteAfterKeptTip() async throws {
+    let (_, pasteboard) = copied("hunter2")
+    let (stage, preferences) = try await makeStage(pasteboard: pasteboard)
+    preferences.pasteTips = 1
+    _ = controlling(stage, reading: true)
+    let input = stage.pane.input
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.draw(.studio(.controlling) { .reconnecting($0) })
+    input.type("theis")
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+    input.draw(.studio(.controlling))
+    for tip in [KeyRowPresenter.pasteAfterKeptTip(mac: ""), nil] {
+      stage.keys(.press(.paste))
+      stage.keys(.lift(.paste))
+      #expect(stage.pane.rowTip == tip)
+    }
+  }
+
   @Test(
     "a ⌘V that sent nothing says why over the row while it shows, and at the picture's foot in its tip's place while it is away"
   )

@@ -38,6 +38,20 @@ nonisolated enum KeyRowPresenter {
     return KeyRowTip(note, action: .pasteMacCopy)
   }
 
+  /// The tip when the row's Paste sent nothing, as what was typed just before it may not have reached the Mac.
+  ///
+  /// - Parameter mac: The Mac's name.
+  /// - Returns: The tip.
+  static func pasteAfterKeptTip(mac: String) -> KeyRowTip {
+    KeyRowTip(
+      NoteCardState(
+        title: ViewerWords.notPasted,
+        words: KeyRowWords.pasteAfterKept(mac),
+        close: KeyRowWords.closeTip
+      )
+    )
+  }
+
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(NoteCardState(words: KeyRowWords.scrollTip), isAdvice: true)
 

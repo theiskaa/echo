@@ -113,6 +113,27 @@ struct StageInputRowTests {
     #expect(input.row.latches[.shift] == .once)
   }
 
+  @Test("the row's Paste after typing a pause kept apart goes only as it is asked for again, or in a password field")
+  func pasteAfterKept() {
+    for (more, secret) in [("", false), ("h", false), ("", true)] {
+      let (input, sent, board) = controlling(copied: "hunter2")
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+      input.draw(.studio(.controlling) { .reconnecting($0) })
+      input.type("\t")
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 2))
+      input.draw(.studio(.controlling))
+      input.type(more)
+      input.secret = secret
+      if !secret {
+        #expect(input.pasteFromRow() == .afterKept)
+        #expect(board.reads == 0)
+        #expect(sent.all.allSatisfy { $0 == .letGo(LetGo()) })
+        #expect(input.buffer.text.isEmpty)
+      }
+      #expect(input.pasteFromRow() == .pasted)
+    }
+  }
+
   @Test("the row's Paste sends nothing for text over the most that goes")
   func pasteTooLong() async {
     let (input, sent, _) = controlling(copied: String(repeating: "a", count: ClipboardText.longest + 1))

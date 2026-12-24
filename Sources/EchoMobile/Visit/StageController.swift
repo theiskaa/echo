@@ -485,12 +485,14 @@ final class StageController {
     case .missed(let miss):
       showPasteMissed(miss, rowSeen: true)
       return
+    case .afterKept:
+      pane.input.haptics.feel(.pasteRefused)
+      pane.showRowTip(KeyRowPresenter.pasteAfterKeptTip(mac: visit.shown?.chrome.name ?? ""))
+      return
     case .watching, .keyHeld:
       return
     case .pasted:
-      if pane.rowTip?.action == .pasteMacCopy {
-        pane.hideRowTip()
-      }
+      hidePasteMissed()
     }
     guard preferences.pasteTips == .zero else {
       return
@@ -505,10 +507,8 @@ final class StageController {
   private func showPasteMissed(_ miss: PasteMiss, rowSeen: Bool) {
     pane.input.haptics.feel(.pasteRefused)
     guard rowSeen else {
-      // An earlier tip of a paste that missed goes, so the row never shows it again beside this.
-      if pane.rowTip?.action == .pasteMacCopy {
-        pane.hideRowTip()
-      }
+      // So the row never shows it again beside this.
+      hidePasteMissed()
       let why = ViewerWords.pasteMissedLine(miss, here: kind.here, mac: visit.shown?.chrome.name ?? "")
       visit.say(why)
       // Read as it shows, once, as nothing else would draw VoiceOver to the note.
@@ -517,6 +517,13 @@ final class StageController {
       return
     }
     pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
+  }
+
+  // An earlier tip of a paste that sent nothing goes.
+  private func hidePasteMissed() {
+    if pane.rowTip?.note.title == ViewerWords.notPasted {
+      pane.hideRowTip()
+    }
   }
 
   // The middle showed that it scrolls, once ever: where it didn't slide, its tip says so, unless another tip shows,

@@ -42,6 +42,13 @@ nonisolated enum KeyRowWords {
     )
   }
 
+  static func pasteAfterKept(_ mac: String) -> String {
+    String(
+      localized: "What you typed just before may not have reached \(mac). Check, then paste again.",
+      comment: "Keys row: under \"Not pasted\", when Paste would go where the typing before it never arrived"
+    )
+  }
+
   /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
   ///
   /// - Parameters:

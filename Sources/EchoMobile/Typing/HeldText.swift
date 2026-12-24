@@ -563,8 +563,8 @@ nonisolated struct HeldText {
     aheadMoved = aheadMoved || paused
   }
 
-  // The lines typed in Live last and kept apart are whole: nothing joins them any more.
-  private mutating func closes() {
+  /// The lines typed in Live last and kept apart are whole: nothing joins them any more.
+  mutating func closes() {
     guard joins else {
       return
     }
