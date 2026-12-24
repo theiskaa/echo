@@ -294,14 +294,24 @@ struct MobileControllerIntroductionTests {
     #expect(clock.sleeping == 0)
   }
 
-  @Test("a sheet over the last page, as Settings, holds the page's next look until it is put away")
-  func sheetHoldsTheLook() async throws {
+  @Test(
+    "what is over the last page, as Settings or the splash, holds the page's next look until it is gone",
+    arguments: [false, true]
+  )
+  func coverHoldsTheLook(bySplash: Bool) async throws {
     let controller = try await controller(kept: "find")
     await onPage(controller)
+    let cover = { (isUp: Bool) in
+      if bySplash {
+        controller.isUnderSplash = isUp
+      } else {
+        controller.send(isUp ? .openSettings : .closeSettings)
+      }
+    }
     await clock.until(asleep: .milliseconds(450))
-    controller.send(.openSettings)
+    cover(true)
     await eventually { clock.sleeping == 0 }
-    controller.send(.closeSettings)
+    cover(false)
     await clock.until(asleep: .milliseconds(450))
     #expect(looked.all.isEmpty)
   }

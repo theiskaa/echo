@@ -136,6 +136,8 @@ final class MobileController {
   @ObservationIgnored private(set) var letIn = false
   /// Whether the introduction has looked since its last page came, or since Echo came back in front.
   var lookedHere = false
+  /// Whether the splash is over the window, as the window's root says.
+  var isUnderSplash = false
   /// The wait before the introduction's next look, and how long it is; nil with none.
   @ObservationIgnored var lookWait: (length: Duration, task: Task<Void, Never>)?
 

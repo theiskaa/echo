@@ -15,7 +15,7 @@ package struct IntroductionLook: Equatable, Sendable {
   package var onLastPage: Bool
   /// Whether Echo is in front: the Mac's window key and its person there, or the iOS scene active.
   package var inFront: Bool
-  /// Whether a sheet is over the page, as Settings, so nothing found would show.
+  /// Whether something is over the page, as Settings or the splash, so nothing found would show.
   package var isCovered: Bool
   /// Whether a visit is open that a look wouldn't help.
   package var visiting: Bool

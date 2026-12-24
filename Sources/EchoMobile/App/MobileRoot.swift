@@ -126,7 +126,9 @@ struct MobileRoot: View {
         Color.clear
       }
     }
-    .splash(splash ?? (configuration.splash == nil ? SplashRun.none : .held))
+    .splash(splash ?? (configuration.splash == nil ? SplashRun.none : .held)) {
+      controller?.isUnderSplash = false
+    }
     .task {
       guard controller == nil else {
         return
@@ -147,6 +149,7 @@ struct MobileRoot: View {
       controller = made
       let plays = configuration.splash.take() == true && made?.comesBack != true
       splash = plays ? .runs : SplashRun.none
+      made?.isUnderSplash = plays
       #if DEBUG
         // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes,
         // and once: a scene made again later in the launch asks for nothing (``GlancePin``).
