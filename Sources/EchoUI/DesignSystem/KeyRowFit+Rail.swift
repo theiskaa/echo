@@ -56,8 +56,8 @@ extension KeyRowFit {
     guard rail(height: height, key: scaled, lines: lines) == RailLines(line: key) else {
       return .zero
     }
-    let left = (height - KeyRowLayout.padding * 2).truncatingRemainder(dividingBy: key)
-    return min(max(left, .zero), max(spare, .zero))
+    let room = max(height - KeyRowLayout.padding * 2, .zero)
+    return min(room.truncatingRemainder(dividingBy: key), max(spare, .zero))
   }
 
   /// The round highlight under a key's face across, in a line `line` tall, which the rail's lines can be, shorter than
