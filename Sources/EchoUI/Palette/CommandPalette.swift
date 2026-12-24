@@ -231,6 +231,8 @@ struct CommandPalette: View {
     }
     .padding(.horizontal, PaletteLayout.inset)
     .padding(.bottom, PaletteLayout.inset)
+    // With no row in it too: it had no width then, and nor did the line over it that nothing matches.
+    .frame(maxWidth: .infinity)
   }
 
   // A section's title, at the names' edge, and under it why none of its rows can run, once.
