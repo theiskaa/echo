@@ -28,14 +28,17 @@ struct PanelPersonRow: View {
           .buttonStyle(.capsule)
       }
       if let hearing = person.hearing {
-        HStack(spacing: Spacing.s) {
-          Label(hearing, systemImage: "speaker.wave.2.fill")
-            .font(Typography.caption)
-            .foregroundStyle(.secondary)
-          Spacer(minLength: 0)
+        HStack(spacing: PanelLayout.rowGap) {
+          Image(systemName: "speaker.wave.2.fill")
+            .frame(width: ControlLayout.tile)
+            .accessibilityHidden(true)
+          Text(hearing)
+            .frame(maxWidth: .infinity, alignment: .leading)
           Button(person.stopSound) { send(.stopSound) }
             .buttonStyle(.capsule(.plain, .small))
         }
+        .font(Typography.caption)
+        .foregroundStyle(.secondary)
         .transition(.opacity)
       }
     }
