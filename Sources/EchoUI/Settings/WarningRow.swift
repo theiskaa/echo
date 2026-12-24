@@ -11,7 +11,7 @@ struct WarningRow: View {
     HStack(spacing: look.tileGap) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: ControlLayout.warningSymbol))
-        .symbolRenderingMode(.multicolor)
+        .foregroundStyle(Colors.waiting)
         .frame(width: look.tile)
         .accessibilityHidden(true)
       Text(row.text)

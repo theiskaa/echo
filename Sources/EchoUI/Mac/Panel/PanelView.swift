@@ -93,10 +93,7 @@ public struct PanelView: View {
         .transition(entrance)
     }
     if let problem = state.problemLine {
-      Label(problem, systemImage: "exclamationmark.triangle.fill")
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .symbolRenderingMode(.multicolor)
+      WarningLabel(text: problem)
         .padding(.horizontal, PanelLayout.rowPadding)
         .padding(.bottom, Spacing.s)
         .transition(entrance)

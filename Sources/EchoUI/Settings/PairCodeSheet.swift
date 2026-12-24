@@ -33,11 +33,7 @@ struct PairCodeSheet: View {
   @ViewBuilder private var showing: some View {
     PairCodeCard(title: state.title, line: state.line)
     if let note = state.note {
-      Label(note, systemImage: "exclamationmark.triangle.fill")
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .symbolRenderingMode(.multicolor)
-        .fixedSize(horizontal: false, vertical: true)
+      WarningLabel(text: note)
     }
     tile
       .overlay {

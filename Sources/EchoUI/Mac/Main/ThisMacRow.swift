@@ -41,16 +41,8 @@ struct ThisMacRow: View {
         PanelCalloutView(callout: callout) { send(.panel($0)) }
       }
       if let problem = thisMac.problemLine {
-        Label {
-          Text(problem)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-          Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(Colors.waiting)
-        }
-        .font(Typography.caption)
-        .padding(.horizontal, MainLayout.rowInset)
+        WarningLabel(text: problem)
+          .padding(.horizontal, MainLayout.rowInset)
       }
     }
   }
