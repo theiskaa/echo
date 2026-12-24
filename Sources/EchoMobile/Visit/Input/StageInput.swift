@@ -593,7 +593,7 @@ final class StageInput {
   func letGo() {
     // With ⌘ or ⌃ down the next key was to be a command's: typed over the pause that let them go, it is no text.
     if commands {
-      hold.mayMove(at: elapsed())
+      hold.mayMove(at: elapsed(), begun: true)
     }
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
@@ -1070,7 +1070,8 @@ final class StageInput {
   func noted(_ message: InputMessage) {
     let cut = hold.passwordCut
     if message.mayMoveFocus(holding: macModifiers) {
-      hold.mayMove(at: elapsed())
+      let isModifier = if case .key(let key) = message { KeyCode.isModifier(key.code) } else { false }
+      hold.mayMove(at: elapsed(), begun: isModifier)
     } else if case .key(let key) = message, key.down {
       hold.pressed(key.code, with: key.modifiers, secret: secret, at: elapsed())
     } else if case .text = message {

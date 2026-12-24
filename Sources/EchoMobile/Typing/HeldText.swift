@@ -283,13 +283,18 @@ nonisolated struct HeldText {
   }
 
   /// Something went at `time` that may move the Mac's focus (``InputMessage/mayMoveFocus(holding:)``), or was begun
-  /// that may, as ⌘ held for the next key.
-  mutating func mayMove(at time: Duration) {
+  /// that may.
+  ///
+  /// - Parameters:
+  ///   - time: When.
+  ///   - begun: Whether it was only begun, as ⌘ held for the next key or the Mac's focus asked for anew, and changed
+  ///     nothing there yet; it wasn't unless said.
+  mutating func mayMove(at time: Duration, begun: Bool = false) {
     lastMove = time
     closes()
     // From here the password is the person's to judge: a ⌘A or a click there is how a field is cleared too, and only
     // they see what a ⌘V left in it.
-    if !paused {
+    if !paused, !begun {
       cut = nil
     }
     mayLeave(at: time)
@@ -309,8 +314,8 @@ nonisolated struct HeldText {
   /// What a pause holds never goes by itself now, as where it goes may have changed, or it would go as other keys than
   /// the person pressed.
   ///
-  /// - Parameter loses: Whether what went just before the pause may be lost too, as the visit began again or control
-  ///   didn't come back; it may unless said.
+  /// - Parameter loses: Whether what went just before the pause may be lost too, as the visit began again; it may
+  ///   unless said.
   mutating func aheadMoves(loses: Bool = true) {
     aheadMoved = aheadMoved || paused
     lost = lost || loses && paused

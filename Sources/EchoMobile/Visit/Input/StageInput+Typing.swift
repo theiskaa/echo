@@ -322,7 +322,7 @@ extension StageInput {
     }
     settleDictated()
     if !controlling {
-      hold.aheadMoves()
+      hold.aheadMoves(loses: false)
     }
     let moved = hold.aheadMoved
     if visit?.typesLate() != true {
@@ -403,7 +403,8 @@ extension StageInput {
     let waited = !buffer.waiting.isEmpty
     let sent = change(&buffer)
     let time = elapsed()
-    let stays = secret ? hold.keepsPassword(sent, at: time) : hold.paused || hold.keepsRest(sent, at: time)
+    // With ⌘ or ⌃ down it is a command's key, and none of a password.
+    let stays = secret && !commands ? hold.keepsPassword(sent, at: time) : hold.paused || hold.keepsRest(sent, at: time)
     guard !hold.wordMoved || buffer.marked != nil || typesRest else {
       wordChosen(sent)
       return

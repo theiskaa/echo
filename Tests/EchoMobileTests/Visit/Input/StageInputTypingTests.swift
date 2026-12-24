@@ -956,6 +956,54 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("a password a pause cut short stays one as the person comes back to Echo, or presses ⌘ or ⌃ by itself")
+  func passwordStaysCut() {
+    let acts: [(StageInput) -> Void] = [
+      { input in
+        input.activeChanged(false)
+        input.activeChanged(true)
+      },
+      { input in
+        _ = input.began(.test(0xE3, 1 << 20))
+        _ = input.ended(.test(0xE3))
+      },
+      { input in
+        _ = input.began(.test(0xE0, 1 << 18))
+        _ = input.ended(.test(0xE0))
+      },
+      { input in
+        _ = input.began(.test(0xE3, 1 << 20))
+        input.draw(paused)
+        input.draw(.studio(.controlling))
+        _ = input.ended(.test(0xE3))
+      },
+    ]
+    for act in acts {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.draw(paused)
+      input.type("hun")
+      input.draw(.studio(.controlling))
+      act(input)
+      let before = sent.all.count
+      input.type("\n")
+      #expect(input.typed.passwordCut)
+      #expect(sent.all.count == before)
+    }
+  }
+
+  @Test("what went of a password before a pause arrived, though the person looks elsewhere as the picture is back")
+  func passwordWhileAway() {
+    let (input, _) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.type("hun")
+    input.draw(paused)
+    input.activeChanged(false)
+    input.draw(.studio(.controlling))
+    input.activeChanged(true)
+    #expect(!input.typed.passwordCut)
+  }
+
   @Test("letters typed right after a Tab, lost before the Mac named the field a password's, cut the password short")
   func passwordBeforeNamed() {
     let (input, sent) = settled()

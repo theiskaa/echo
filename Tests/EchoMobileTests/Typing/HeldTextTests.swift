@@ -594,6 +594,7 @@ struct HeldTextTests {
       ({ $0.pressed(KeyCode.delete, with: .option, at: .seconds(12)) }, false),
       ({ $0.pressed(KeyCode.tab, with: .shift, at: .seconds(12)) }, false),
       ({ $0.mayMove(at: .seconds(13)) }, false),
+      ({ $0.mayMove(at: .seconds(13), begun: true) }, true),
     ]
     for (act, still) in acts {
       var hold = named

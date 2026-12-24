@@ -57,7 +57,7 @@ extension StageInput {
       return
     }
     focusWanted = wanted
-    hold.mayMove(at: elapsed())
+    hold.mayMove(at: elapsed(), begun: true)
     events.focusWanted(wanted)
   }
 }
