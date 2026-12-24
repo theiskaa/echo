@@ -19,9 +19,10 @@ public enum SettingsLayout {
   static let sectionRow: CGFloat = 36
   static let sectionTile: CGFloat = 24
   static let sectionGap: CGFloat = 10
-  /// A name the search found on a section's page, under the section: its row's height, and its words indented to the
-  /// section's name.
+  /// A name the search found on a section's page, under the section: its row's height, the room over and under its
+  /// words where they take two lines, and its words indented to the section's name.
   static let foundRow: CGFloat = 28
+  static let foundInset: CGFloat = 6
   static let foundIndent = sectionTile + sectionGap
   /// Between the sidebar's groups of sections.
   static let groupGap: CGFloat = 16
