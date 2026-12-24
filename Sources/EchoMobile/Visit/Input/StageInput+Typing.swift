@@ -75,9 +75,10 @@ extension StageInput {
   }
 
   /// Whether what a key writes stays here, as what the on-screen keyboard types does, rather than going to the Mac as a
-  /// key: over a picture paused with control to come back, as the rest of what a pause kept from the Mac, in a password
-  /// field to clear first as a pause cut the password short, but for a Delete, which clears it, and in a line brought
-  /// back to edit in Live, but for a Tab, which still takes the Mac's focus on to where that line is to go.
+  /// key: in a line brought back to edit in Live, but for a Tab, which still takes the Mac's focus on to where that
+  /// line is to go; over a picture paused with control to come back; and while controlling, as the rest of what a pause
+  /// kept from the Mac, and in a password field to clear first as a pause cut the password short, but for a Delete,
+  /// which clears it.
   ///
   /// - Parameter written: What the key writes.
   /// - Returns: Whether it stays here.
@@ -85,7 +86,7 @@ extension StageInput {
     guard line || secret || commands || buffer.waiting.isEmpty else {
       return written != .text("\t")
     }
-    return controlReturns || (secret ? hold.passwordCut && written != .delete : typesRest)
+    return controlReturns || controlling && (secret ? hold.passwordCut && written != .delete : typesRest)
   }
 
   /// A key writes `written` here, as the on-screen keyboard would.

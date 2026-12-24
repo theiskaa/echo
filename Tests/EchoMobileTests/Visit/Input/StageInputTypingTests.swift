@@ -1086,6 +1086,16 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("a key typed as the picture is back while watching goes on to the system, and joins nothing kept apart")
+  func watchingAfterPause() {
+    let (input, _) = settled()
+    input.draw(paused)
+    input.type("ls")
+    input.draw(.studio(.watching))
+    #expect(input.began(.test(0x07, 0, "d")))
+    #expect(input.typed.attempts.map(\.text) == ["ls"])
+  }
+
   @Test("a line brought back that makes way for another keeps its place among the uncertain, with its Return")
   func uncertainStaysUncertain() {
     let (input, _) = StageInput.controlling()
