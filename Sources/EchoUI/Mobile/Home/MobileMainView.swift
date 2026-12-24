@@ -168,6 +168,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       change.animation = nil
       change.disablesAnimations = true
     }
+    // What changes on it behind the home changes at once: a page out of its window plays nothing, so what moved there
+    // would move only as the page comes again.
+    .transaction { change in
+      if oneColumn, state.front == .list {
+        change.animation = nil
+        change.disablesAnimations = true
+      }
+    }
     .onAppear { send(.pageInSight(true)) }
     .onDisappear { send(.pageInSight(false)) }
     .modifier(AllKeysPresenting(list: keys?.allKeys) { send(.keys($0)) })
@@ -480,8 +488,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // What moves about the picture's room moves on the change's own curve where it comes with one, as Echo's keyboard's,
-  // else on the slide; on a page that slides in it is in its place at once, also where the page was left with Echo's
-  // keyboard up.
+  // else on the slide; behind the home, and on a page that slides in over it, it is in its place at once.
   private func slides(_ change: inout Transaction) {
     change.animation = reduceMotion || change.disablesAnimations ? nil : change.animation ?? Motion.slide
   }
