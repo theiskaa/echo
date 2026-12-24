@@ -229,7 +229,8 @@ extension MainController {
 
   // As the page comes, and as Echo comes back in front on it, the looks start afresh, so what changed meanwhile is
   // seen. One still under way is stopped: the first listens for up to 20 s and can't tell an unanswered Local Network
-  // question from Don't Allow, which the next one knows at once.
+  // question from Don't Allow, which the next one knows at once. One is stopped on Back too, but goes on as the
+  // introduction ends, as the window looks then.
   private func lookChanged(_ look: IntroductionLook?) {
     let last = introduction.look
     introduction.look = look
@@ -238,6 +239,8 @@ extension MainController {
       echo.search.stop()
       lookedHere = false
       look = self.look
+    } else if look == nil, last != nil, !preferences.shared.introduction.isOver {
+      echo.search.stop()
     }
     waitToLook(look?.wait)
   }

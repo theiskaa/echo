@@ -158,6 +158,28 @@ struct MainControllerIntroductionTests {
     await pauses.asked(for: IntroductionLook.first)
   }
 
+  @Test("Back stops the last page's look under way, and Done lets it go on for the window")
+  func stopsLookOnBack() async throws {
+    for (event, isLooking) in [(IntroductionEvent.back, false), (.next, true)] {
+      let pauses = HeldPauses()
+      defer { pauses.cancelAll() }
+      let main = MainController.bare(
+        choices(at: .add),
+        thisMac: .success(try await home()),
+        nearby: Looks()
+          .nearby(endless: true),
+        pause: { try await pauses.pause($0) }
+      )
+      main.keyChanged(isKey: true)
+      await pauses.asked(for: IntroductionLook.first)
+      pauses.end(IntroductionLook.first)
+      await untilObserved { main.echo.isLooking }
+      main.introduce(event)
+      await turn()
+      #expect(main.echo.isLooking == isLooking)
+    }
+  }
+
   @Test("sharing chosen here is kept and shown at once, but starts only as the last page comes, after a relaunch too")
   func sharesOnLastPage() async throws {
     let kept = PreferenceStore.inMemory()
