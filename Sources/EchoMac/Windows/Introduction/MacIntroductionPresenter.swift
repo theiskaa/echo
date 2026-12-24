@@ -40,6 +40,15 @@ enum MacIntroductionPresenter {
       }
   }
 
+  /// Whether something went wrong that can be put right on the page, as sharing that couldn't start: no page says it is
+  /// ready over that, nor makes going on the thing to do. Echo reopening for it is no end of it yet.
+  ///
+  /// - Parameter facts: What the introduction alone draws from.
+  /// - Returns: Whether something did.
+  static func isHeld(_ facts: MacIntroductionFacts) -> Bool {
+    SettingsPresenter.shareProblem(facts.problem)?.action != nil
+  }
+
   private static func page(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
     var state =
       switch facts.step {

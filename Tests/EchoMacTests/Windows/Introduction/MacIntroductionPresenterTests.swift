@@ -66,9 +66,11 @@ struct MacIntroductionPresenterTests {
     asked: [Permission] = [],
     ever: Set<Permission> = [],
     shares: Bool = true,
-    reopening: Bool = false
+    reopening: Bool = false,
+    problem: Problem? = nil
   ) -> MacIntroductionState {
     state(.allow, shares: shares) { facts, window in
+      facts.problem = problem
       for permission in asked {
         facts.asked.follow(on: .allow, guided: permission, allowed: [])
       }
@@ -286,6 +288,24 @@ struct MacIntroductionPresenterTests {
     }
     let seeing = state(.add, shares: false) { facts, _ in facts.directory.paired = [phone] }
     #expect(seeing.frame.line == MacIntroductionWords.pairOne)
+  }
+
+  @Test("over a problem that can be put right no page is ready, and going on isn't the thing to do")
+  func neverReadyOverProblem() {
+    let words = MacIntroductionWords.self
+    let on = Set(Permission.allCases)
+    let paired = { (problem: Problem) in
+      state(.add) { facts, _ in (facts.directory.paired, facts.problem) = ([phone], problem) }
+    }
+    let held = [allowing(on: on, problem: .link(.cantListen)), paired(.link(.cantListen))]
+    #expect(held.map(\.frame.line) == [words.bothOnAlone, words.pairOne])
+    #expect(held.map(\.frame.main?.event) == [.introduction(.next), .introduction(.next)])
+    #expect(held.map(\.frame.main?.isProminent) == [false, false])
+    #expect(allowing(on: on, reopening: true, problem: .link(.overfull)).frame.line == words.bothOnAlone)
+    #expect(allowing(problem: .link(.cantListen)).frame.main?.isProminent == true)
+    let told = [allowing(on: on, problem: .pairAgain), paired(.pairAgain)]
+    #expect(told.map(\.frame.line) == [words.bothOn, words.addAnother])
+    #expect(told.map(\.frame.main?.isProminent) == [true, true])
   }
 
   @Test("on the last page a shared Mac asks for devices, and one that only sees others for Macs, with no code to show")

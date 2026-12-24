@@ -17,8 +17,8 @@ extension MacIntroductionPresenter {
       frame: IntroductionPresenter.page(
         .add,
         title: facts.shares ? MacIntroductionWords.addDevices : MacIntroductionWords.addMacs,
-        line: isPaired ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOne,
-        main: IntroductionPresenter.onward(IntroductionWords.done, ready: true)
+        line: isPaired && !isHeld(facts) ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOne,
+        main: IntroductionPresenter.onward(IntroductionWords.done, ready: !isHeld(facts))
       ),
       body: .devices(devices(facts, in: window)),
       problem: SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)

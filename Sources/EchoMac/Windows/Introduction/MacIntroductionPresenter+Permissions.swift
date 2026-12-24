@@ -31,11 +31,12 @@ extension MacIntroductionPresenter {
     )
   }
 
-  // A shared Mac needs two, and one that only sees others one.
+  // A shared Mac needs two, and one that only sees others one. Both on is ready only where nothing holds sharing up.
   private static func line(left: Int, _ facts: MacIntroductionFacts) -> String {
     let words = MacIntroductionWords.self
     return switch left {
-    case 0: facts.shares ? words.bothOn : words.shortcutsOn
+    case 0 where facts.shares: isHeld(facts) ? words.bothOnAlone : words.bothOn
+    case 0: words.shortcutsOn
     case 1: facts.shares ? words.oneToGo : words.shortcutsLine
     default: words.allowLine
     }
@@ -57,7 +58,7 @@ extension MacIntroductionPresenter {
     in window: MainFacts
   ) -> IntroductionButton? {
     guard let present else {
-      return IntroductionPresenter.onward(IntroductionWords.next, ready: true)
+      return IntroductionPresenter.onward(IntroductionWords.next, ready: !isHeld(facts))
     }
     let status = row(present, facts, in: window).status
     let action: RowAction? =

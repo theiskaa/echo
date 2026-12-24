@@ -52,6 +52,10 @@ enum MacIntroductionWords {
     localized: "Both are on. Your devices can see and use this Mac.",
     comment: "The introduction on a shared Mac: under Let your devices in, with both permissions on"
   )
+  static let bothOnAlone = String(
+    localized: "Both are on.",
+    comment: "The introduction on a shared Mac: the same line while sharing couldn't start, which a warning says"
+  )
   static let allowAccessibility = String(
     localized: "Allow Accessibility…",
     comment: "The introduction on the Mac: the main button while Accessibility is the permission to turn on"

@@ -172,6 +172,7 @@
       PreviewSample(name: "Allow, one to go", state: macOneToGo),
       PreviewSample(name: "Allow, the second asked first", state: macPassed),
       PreviewSample(name: "Allow, both on", state: macAllowed),
+      PreviewSample(name: "Allow, sharing couldn't start", state: macAllowedProblem),
       PreviewSample(name: "Allow, only seeing", state: macShortcuts),
       PreviewSample(name: "Add, looking", state: macAdd),
       PreviewSample(name: "Add, found", state: macFound),
@@ -229,6 +230,13 @@
       )
     }
 
+    private static let macAllowedProblem = variant(macAllowed) { state in
+      state.frame.line = "Both are on."
+      state.frame.note = nil
+      state.frame.main?.isProminent = false
+      state.problem = cantListen
+    }
+
     private static let macShortcuts = variant(macAllow) { state in
       state.frame.title = "Send your shortcuts along"
       state.frame.line = "macOS asks you to turn this on yourself. Echo waits here."
@@ -257,6 +265,7 @@
     }
 
     private static let macProblem = variant(macAdd) { state in
+      state.frame.main?.isProminent = false
       state.problem = cantListen
       state.body = .devices(variant(introductionFound) { $0.phone?.isEnabled = false })
     }
