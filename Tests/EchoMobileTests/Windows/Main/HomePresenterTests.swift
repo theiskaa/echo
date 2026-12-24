@@ -366,7 +366,7 @@ struct HomePresenterTests {
     #expect(empty.detail == "Pair once, then see and use it from this iPhone.")
     #expect(
       empty.steps.map { String($0.characters) } == [
-        "On your Mac, open Echo's menu in the menu bar and turn on Share this Mac.",
+        "On your Mac, open Echo's menu in the menu bar and turn on \("Share this Mac".inSentence).",
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )

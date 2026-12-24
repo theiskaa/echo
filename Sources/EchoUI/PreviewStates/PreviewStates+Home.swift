@@ -287,7 +287,9 @@
         detail: "Pair once, then see and use it from this \(SampleDevice.current.name).",
         steps: [
           AttributedString(
-            localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**."
+            localized: """
+              On your Mac, open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
+              """
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
