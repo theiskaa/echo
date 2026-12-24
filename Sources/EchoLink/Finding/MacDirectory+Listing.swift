@@ -51,6 +51,9 @@ extension MacDirectory {
         let near = verified ?? (seen?.online == true ? seen?.address : nil) ?? address
         let shown = reached(mac, near: near)
         let answered = key(at: shown)
+        // An advert can outlast its Mac, asleep or gone: once nobody answers, it says no more that the Mac is there.
+        let isAdvertAlone = isSharing(shown) == false && onNetwork.contains { $0.address == seen?.address }
+        let saidOnline = isAdvertAlone ? nil : seen?.online
         let elsewhere = answered.map { $0 != mac.key && pairedKeys.contains($0) } ?? false
         guard !elsewhere, listed.insert(shown).inserted else {
           let away = "away " + mac.key.bytes.base64EncodedString()
@@ -70,7 +73,7 @@ extension MacDirectory {
           name: mac.name,
           address: shown,
           // The address shown answering with its key is online, whatever a list of the same name says.
-          online: answered == mac.key ? true : seen?.online ?? nil,
+          online: answered == mac.key ? true : saidOnline,
           sharing: isSharing(shown),
           otherKey: answered.map { $0 != mac.key } ?? answeredWithOtherKey(at: shown),
           pairedKey: mac.key,

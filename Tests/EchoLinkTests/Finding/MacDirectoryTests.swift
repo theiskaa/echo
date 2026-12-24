@@ -304,6 +304,21 @@ struct MacDirectoryTests {
     #expect(listed.map(\.sharing) == [nil, false, true])
   }
 
+  @Test("a paired Mac only an advert speaks for isn't known to be online once it gives no answer; one on a tailnet is")
+  func advertAlone() {
+    let paired = [Self.opened("Studio", at: "studio.local")]
+    let advert = FoundMac(name: "Studio", address: "studio.local", online: true)
+    let advertised = Self.directory(paired: paired, network: [advert], answers: ["studio.local": nil])
+    #expect(advertised.listed.map(\.online) == [nil])
+    let onTailnet = Self.directory(
+      paired: paired,
+      tailnet: [FoundMac(name: "studio", address: "studio.tail1234.ts.net", online: true)],
+      network: [advert],
+      answers: ["studio.local": nil, "studio.tail1234.ts.net": nil]
+    )
+    #expect(onTailnet.listed.map(\.online) == [true])
+  }
+
   @Test("another Mac with a paired Mac's name, which answered with its own key, is listed as itself")
   func sameNameOtherKey() {
     let paired = Self.opened("MacBook Pro", at: "macbook-pro.ts.net")
