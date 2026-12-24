@@ -69,6 +69,7 @@ struct DictatedTextTests {
       ("hello ", "hello world", " world"),
       ("今日は", "今日はいい天気", "いい天気"),
       ("Hello world.", "Hello world how are you", " how are you"),
+      ("5%", "5 percent of", " of"),
     ]
   )
   func keyByHand(went: String, now: String, goes: String) {

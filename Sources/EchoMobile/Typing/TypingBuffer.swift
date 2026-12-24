@@ -217,10 +217,11 @@ nonisolated struct TypingBuffer: Equatable {
     }
     let units = Array(tail.utf16)
     guard !dictates, dictated == nil else {
-      let units = takeOutKeyed(after: range.upperBound)
+      let owed = takeOutKeyed(after: range.upperBound)
+      let units = Array(tail.utf16)
       let changed = units[..<range.lowerBound] + string.utf16 + units[min(range.upperBound, units.count)...]
       let text = String(decoding: changed, as: UTF16.self)
-      return dictate(text) { $0.change(to: text, takesBack: string.isEmpty) }
+      return owed + dictate(text) { $0.change(to: text, takesBack: string.isEmpty) }
     }
     let start = characterStart(at: range.lowerBound, in: tail)
     let deletes = MacDelete.count(String(decoding: units[start...], as: UTF16.self))
@@ -403,20 +404,24 @@ nonisolated struct TypingBuffer: Equatable {
     dictates ? dictated?.press(tail) ?? [] : endDictated()
   }
 
-  // Where iOS goes on with its guess before single characters that came after it, those were typed by hand: they went,
-  // and are no part of the dictated text any more, as a key with a modifier never is.
-  private mutating func takeOutKeyed(after end: Int) -> [UInt16] {
+  // Where iOS goes on with its guess before single characters that came after it, those were typed by hand: what is
+  // owed goes, they last, and they are no part of the dictated text any more, as a key with a modifier never is.
+  private mutating func takeOutKeyed(after end: Int) -> [Sent] {
     let typed = text(in: end..<max(end, tailLength))
-    let went = dictated.map { $0.refused.isEmpty && !$0.owes(tail) } ?? false
-    if dictates, went, !typed.isEmpty, typed.utf16.count <= keyed {
+    guard dictates, !typed.isEmpty, typed.utf16.count <= keyed else {
+      keyed = min(keyed, typed.utf16.count)
+      return []
+    }
+    let owed = pressOwed()
+    if dictated?.refused.isEmpty == true {
       let said = text(in: 0..<end)
       shift(by: end - tailLength)
       tail = said
-      dictated?.keep(typed.contains { CommittedText.key($0) != nil } ? .move : .key, all: said)
+      keyed = 0
+      dictated?.keep(typed.last?.isWhitespace == true ? .move : .key, all: said)
       changedItself = true
     }
-    keyed = 0
-    return Array(tail.utf16)
+    return owed
   }
 
   // The dictation is over: what is owed goes, the tail is what is known to be there before the Mac's caret, and what
@@ -528,6 +533,7 @@ nonisolated struct TypingBuffer: Equatable {
   // One Delete went to the Mac.
   private mutating func deleteTail() {
     let left = MacDelete.left(of: tail, after: 1)
+    keyed = max(0, keyed + left.utf16.count - tailLength)
     shift(by: left.utf16.count - tailLength)
     tail = left
     settle()

@@ -269,6 +269,17 @@ extension TypingBufferTests {
     #expect(buffer.text == "Hello worl")
   }
 
+  @Test("words iOS still has are not read back after a second Delete by hand, once the dictation is over")
+  func deletedTwice() {
+    var buffer = dictated("Hello world")
+    _ = buffer.deleteBackward()
+    #expect(buffer.replace(0..<10, with: "Hello world.").isEmpty)
+    _ = buffer.deleteBackward()
+    buffer.dictates = false
+    _ = buffer.settleDictated()
+    #expect(buffer.text.isEmpty)
+  }
+
   @Test("a letter deleted by hand that iOS still has in its guess is not read back once the dictation is over")
   func deletedAndSaidOn() {
     var buffer = dictated("Hello world")
@@ -291,6 +302,22 @@ extension TypingBufferTests {
     #expect(lettered.insert("x") == [.fix(deletes: 0, text: "x")])
     #expect(lettered.replace(0..<11, with: "Hello world again") == [.fix(deletes: 0, text: " again")])
     #expect(lettered.text == "Hello world again")
+    var spaced = dictated("Hello world")
+    #expect(spaced.insert(" ") == [.fix(deletes: 0, text: " ")])
+    #expect(spaced.replace(0..<11, with: "Hello world again") == [.fix(deletes: 0, text: "again")])
+  }
+
+  @Test("a letter typed by hand while a changed word waits goes once, after that word, and the next words after it")
+  func keyBeforeChange() {
+    var buffer = dictated("Hello word")
+    #expect(buffer.replace(0..<10, with: "Hello world").isEmpty)
+    #expect(buffer.insert("x").isEmpty)
+    #expect(
+      buffer.replace(0..<11, with: "Hello world again") == [
+        .fix(deletes: 1, text: "ldx"), .fix(deletes: 0, text: " again"),
+      ]
+    )
+    #expect(buffer.text == "Hello world again")
   }
 
   @Test("a line break left in a guess is pressed once the dictation is over, and only the line after it is read back")

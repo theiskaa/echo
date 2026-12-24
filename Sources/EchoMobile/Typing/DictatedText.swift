@@ -195,14 +195,14 @@ nonisolated struct DictatedText: Equatable {
     }
   }
 
-  /// A Delete by hand took the last character of the keyboard's text: what is left was all said before, and is there as
-  /// surely as it was.
+  /// A Delete by hand took the last character of the keyboard's text: what is left was all said before, and is known to
+  /// be there where it is what the Mac has left too.
   ///
   /// - Parameter text: The keyboard's text after it.
   mutating func erase(to text: String) {
-    let known = !moved
+    let left = moved ? nil : MacDelete.left(of: tail, after: 1)
     keep(.key, all: text)
-    moved = !known || kept != text
+    moved = kept != left
   }
 
   // iOS's own text of what was said before is kept from here on, which the Mac may have in other words.
@@ -263,8 +263,8 @@ nonisolated struct DictatedText: Equatable {
   }
 
   // Where the word of `text` ends up to which it differs least from what is kept. A word put in counts 1, one left out
-  // 2, one changed 2, or 1 where it begins alike, and a mark changed into a word 3, as iOS only drops marks: of 6,000
-  // sentences changed at random 26 had a word typed twice so, and 276 with each letter compared by itself.
+  // 2, one changed 2, or 1 where it begins alike, and a full stop or its like 3, which iOS drops and never makes a word
+  // of: of 6,000 sentences changed at random 26 had a word typed twice so, and 276 with each letter compared by itself.
   private func said(in text: String) -> Int {
     let went = Self.words(in: kept)
       .map { $0.lowercased() }
@@ -293,11 +293,12 @@ nonisolated struct DictatedText: Equatable {
     guard word != other else {
       return 0
     }
-    return word.first == other.first ? 1 : isMark(word) && !isMark(other) ? 3 : 2
+    return word.first == other.first ? 1 : endsPart(word) && !endsPart(other) ? 3 : 2
   }
 
-  private static func isMark(_ word: String) -> Bool {
-    !word.contains { $0.isLetter || $0.isNumber }
+  // Whether it is a mark that ends a sentence or a part of one, in any script.
+  private static func endsPart(_ word: String) -> Bool {
+    word.unicodeScalars.allSatisfy(\.properties.isTerminalPunctuation)
   }
 
   // The words of `text`, in any script, and what else is in it but spaces, each character by itself.
