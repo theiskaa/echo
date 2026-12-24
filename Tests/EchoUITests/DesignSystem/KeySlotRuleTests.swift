@@ -94,6 +94,16 @@ struct KeySlotRuleTests {
     }
   }
 
+  @Test("a quick second tap on Take Control is the trackpad's on it, and under a picture that may be the pad itself")
+  func takesOnPad() {
+    #expect(slot(watching: true, deck: true).takesOnPad)
+    for keys in [false, true] {
+      #expect(slot(keys: keys, watching: true).takesOnPad)
+      #expect(!slot(keys: keys, watching: true, underBar: false).takesOnPad)
+    }
+    #expect(!slot(keys: true, watching: true, deck: true).takesOnPad)
+  }
+
   @Test("Take Control stands in exactly one place whenever it is offered, and nowhere otherwise")
   func exactlyOne() {
     for item in Self.cases {

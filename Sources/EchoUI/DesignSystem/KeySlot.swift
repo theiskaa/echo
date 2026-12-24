@@ -24,4 +24,11 @@ struct KeySlot: Equatable, Sendable {
   /// While the person watches a Mac they may control, whether the trackpad stands under the picture, saying their
   /// touches stay here; nil otherwise, as while they control.
   var watchedPad: Bool?
+
+  /// Whether a finger where Take Control stands may be the trackpad's once the button goes, as the second tap of a
+  /// quick two on it is: on the pad, and in the keys row's place with no pad under the picture, where in Trackpad mode
+  /// the picture itself is the pad (``PicturePad``), with the room around it.
+  var takesOnPad: Bool {
+    take == .deck || take == .slot && watchedPad == false
+  }
 }

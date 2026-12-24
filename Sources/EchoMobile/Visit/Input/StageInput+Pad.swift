@@ -15,8 +15,8 @@ extension StageInput {
     padDrag.holds
   }
 
-  /// The person pressed Take Control on the pad, which holds it where no keys row comes: the second tap of a quick two
-  /// on it lands on the pad, and clicks nothing.
+  /// The person pressed a Take Control whose place is the pad's once it goes: the second tap of a quick two on it lands
+  /// on the pad, and clicks nothing.
   func takenOnPad() {
     tookOnPad = elapsed()
   }

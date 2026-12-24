@@ -77,7 +77,7 @@ public enum MobileEvent: Equatable, Sendable {
   case sentFiles(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
-  /// Takes control with the button on the trackpad, which holds it where no keys row comes.
+  /// Takes control with a button whose place is the trackpad's once it goes.
   case takeOnPad
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.
   case switchApps

@@ -272,7 +272,8 @@ final class StageInput {
   /// Whether the pad's stroke under way landed as the lesson's practice: once the lesson ends, what it would still
   /// press or click goes nowhere.
   @ObservationIgnored var padPractised = false
-  /// When the person last pressed Take Control on the pad (``takenOnPad()``), on the input's own clock; nil before.
+  /// When the person last pressed a Take Control in the pad's place (``takenOnPad()``), on the input's own clock; nil
+  /// before.
   @ObservationIgnored var tookOnPad: Duration?
   /// Whether the pad's stroke under way landed just after that press (``KeyRowLayout/settle``), so its tap may be the
   /// second of a quick two on the button, and clicks nothing.
