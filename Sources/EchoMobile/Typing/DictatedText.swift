@@ -293,8 +293,11 @@ nonisolated struct DictatedText: Equatable {
     guard word != other else {
       return 0
     }
-    return word.first == other.first ? 1 : endsPart(word) && !endsPart(other) ? 3 : 2
+    return word.first == other.first ? 1 : endsPart(word) && !endsPart(other) ? markMadeWord : 2
   }
+
+  // As much as the mark left out and the word put in, so the mark counts as dropped and the word as new.
+  private static let markMadeWord = 3
 
   // Whether it is a mark that ends a sentence or a part of one, in any script.
   private static func endsPart(_ word: String) -> Bool {
