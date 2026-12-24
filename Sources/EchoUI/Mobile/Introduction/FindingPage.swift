@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Finding the person's Mac, on iOS: a row that says Echo looks, with what to do on the Mac under it once a look found
-/// none; or the Macs found, a card each with Pair, over Look Again. The first Mac found takes
+/// none; or the Macs found, a card each with Pair, over Look Again; or why Echo can't look. The first Mac found takes
 /// the looking row's place, where the two fade across each other (``FindingPlace``); what else comes rises into its
 /// place, and what goes only fades.
 struct FindingPage: View {
@@ -24,6 +24,10 @@ struct FindingPage: View {
       case .found(_, _, _, let question, let look):
         FindingAgain(question: question, look: look) { send(.lookAgain) }
           .geometryGroup()
+          .modifier(IntroductionPlace())
+          .transition(rise)
+      case .off(let off):
+        FindingOff(off: off, press: send)
           .modifier(IntroductionPlace())
           .transition(rise)
       case .nothing, .looking, .pairing:
@@ -57,7 +61,7 @@ struct FindingPage: View {
 }
 
 #if DEBUG
-  #Preview("Looking, none found, one Mac, some, and one that connects, light and dark") {
+  #Preview("Looking, none found, one Mac, some, one that connects, and Local Network off, light and dark") {
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.xl) {
         ForEach(PreviewStates.introductionFindings, id: \.name) { sample in

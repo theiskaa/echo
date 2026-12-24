@@ -21,7 +21,7 @@ struct MobileIntroductionView: View {
       switch state.body {
       case .pairing(let message):
         IntroductionPairing(message: message, middle: middle, send: press)
-      case .nothing, .looking, .found:
+      case .nothing, .looking, .found, .off:
         FindingPage(shown: state.body, send: press)
       }
     }

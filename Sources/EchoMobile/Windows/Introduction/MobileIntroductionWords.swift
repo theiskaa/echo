@@ -43,6 +43,24 @@ enum MobileIntroductionWords {
     )
   )
 
+  static let offLine = String(
+    localized: "Turn on Local Network, or add your Mac another way.",
+    comment: "The introduction on iOS: under Echo can't look around, over the card that says Local Network is off"
+  )
+  /// Why Echo can't look, once a look found Local Network off for it.
+  static let off = FindingOffState(
+    symbol: "wifi.exclamationmark",
+    title: String(
+      localized: "Local Network is off",
+      comment: "The introduction on iOS: on a card, why Echo can't look for Macs; Open Settings is under it"
+    ),
+    detail: String(
+      localized: "Echo needs it to find Macs on this network.",
+      comment: "The introduction on iOS: under Local Network is off"
+    ),
+    openSettings: MobileWords.openSettings
+  )
+
   /// The title once a look found Macs to pair with.
   ///
   /// - Parameter count: How many.

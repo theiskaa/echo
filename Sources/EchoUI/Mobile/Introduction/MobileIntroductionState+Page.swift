@@ -39,7 +39,7 @@ extension MobileIntroductionState.Body {
           pair: FindingRow.Pair(title: pair, mac: mac, takesReturn: takesReturn)
         )
       }
-    case .nothing, .pairing: []
+    case .nothing, .off, .pairing: []
     }
   }
 }
