@@ -572,6 +572,7 @@ final class MobileController {
   func send(_ event: MobileEvent) {
     if ScanSheetRule.givesWay(to: event) {
       scan.close()
+      gesturesOpen = false
     }
     switch event {
     case .main(.select(.add)):
@@ -720,6 +721,7 @@ final class MobileController {
     case .keys(.lift(.palette)), .keys(.activate(.palette)):
       openPalette()
     case .showGestures:
+      closeSettings()
       gesturesOpen = true
     case .closeGestures:
       gesturesOpen = false

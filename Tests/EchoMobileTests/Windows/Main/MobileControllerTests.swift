@@ -249,12 +249,28 @@ struct MobileControllerTests {
     let preferences = MobilePreferences(choices, kind: .iPad)
     preferences.trackpadLessonDone = true
     let controller = try await controller()
-    controller.send(.showGestures)
-    controller.send(.openSettings)
-    controller.send(.showLesson)
-    #expect(controller.state.gestures == nil)
-    #expect(controller.state.settings == nil)
+    for sheet in [MobileEvent.showGestures, .openSettings] {
+      controller.send(sheet)
+      controller.send(.showLesson)
+      #expect(controller.state.gestures == nil)
+      #expect(controller.state.settings == nil)
+    }
     #expect(!MobilePreferences(choices, kind: .iPad).trackpadLessonDone)
+  }
+
+  @Test(
+    "Settings and Help › Gestures take each other's place: the window shows one sheet, and a second waits unseen",
+    arguments: [MobileEvent.openSettings, .customizeKeys]
+  )
+  func settingsOrGestures(asked: MobileEvent) async throws {
+    let controller = try await controller()
+    controller.send(.showGestures)
+    controller.send(asked)
+    #expect(controller.state.settings != nil)
+    #expect(controller.state.gestures == nil)
+    controller.send(.showGestures)
+    #expect(controller.state.settings == nil)
+    #expect(controller.state.gestures != nil)
   }
 
   @Test("Play the Trackpad Lesson partway through the lesson starts it over at its first step")
