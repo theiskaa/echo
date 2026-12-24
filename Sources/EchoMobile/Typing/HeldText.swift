@@ -235,17 +235,19 @@ nonisolated struct HeldText {
   }
 
   /// A key went down on the Mac at `time`, with no ⌘ or ⌃ held. A Delete there clears a password cut short, unless it
-  /// comes so soon that it mends a slip (``slip``).
+  /// comes so soon that it mends a slip (``slip``); one with ⌥ takes all of it, however soon, as no password field
+  /// tells its words apart.
   ///
   /// - Parameters:
   ///   - code: The key.
+  ///   - modifiers: What is held with it; nothing unless said.
   ///   - secret: Whether in a password field; not unless said.
   ///   - time: When.
-  mutating func pressed(_ code: UInt16, secret: Bool = false, at time: Duration) {
+  mutating func pressed(_ code: UInt16, with modifiers: Modifiers = [], secret: Bool = false, at time: Duration) {
     if !KeyCode.isModifier(code) {
       went(secret: secret, at: time)
     }
-    if code == KeyCode.delete, let cut, time - cut >= Self.slip {
+    if code == KeyCode.delete, let cut, modifiers.contains(.option) || time - cut >= Self.slip {
       self.cut = nil
     }
     if Self.leavesField.contains(code) {

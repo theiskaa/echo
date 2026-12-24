@@ -1066,7 +1066,7 @@ final class StageInput {
     if message.mayMoveFocus(holding: macModifiers) {
       hold.mayMove(at: elapsed())
     } else if case .key(let key) = message, key.down {
-      hold.pressed(key.code, secret: secret, at: elapsed())
+      hold.pressed(key.code, with: key.modifiers, secret: secret, at: elapsed())
     } else if case .text = message {
       hold.went(secret: secret, at: elapsed())
     }

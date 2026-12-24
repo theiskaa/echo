@@ -519,7 +519,7 @@ struct HeldTextTests {
     }
   }
 
-  @Test("a password a pause cut short is one until a Delete too late to mend a slip, a click or the focus moves")
+  @Test("a password a pause cut short is one until a Delete too late to mend a slip, ⌥Delete, a click or a focus move")
   func passwordCut() {
     let read = Duration.seconds(11) + HeldText.slip
     let acts: [(act: (inout HeldText) -> Void, still: Bool)] = [
@@ -529,6 +529,7 @@ struct HeldTextTests {
       ({ $0.pressed(KeyCode.delete, at: read) }, false),
       ({ _ = ($0.keepsPassword([.typed("u")], at: read), $0.pressed(KeyCode.delete, at: read)) }, true),
       ({ _ = ($0.keepsPassword([.typed("\n")], at: read), $0.pressed(KeyCode.delete, at: read)) }, false),
+      ({ $0.pressed(KeyCode.delete, with: .option, at: .seconds(12)) }, false),
       ({ $0.mayMove(at: .seconds(13)) }, false),
       ({ $0.fieldHeard(.secret, turned: true, at: .seconds(13)) }, false),
     ]

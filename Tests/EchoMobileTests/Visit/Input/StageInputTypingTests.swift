@@ -810,10 +810,14 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("a shortcut goes to a password field a pause cut short, and what is typed after it goes as typed")
+  @Test("a shortcut or ⌥Delete goes to a password field a pause cut short, and what is typed after it goes as typed")
   func passwordSelectedAll() throws {
     let ways: [(StageInput) -> Void] = [
       { _ = $0.began(.test(0x04, 1 << 20, "a")) },
+      { input in
+        _ = input.began(.test(0x2A, 1 << 19))
+        _ = input.ended(.test(0x2A, 1 << 19))
+      },
       { input in
         input.tapRow(.command)
         input.type("a")
