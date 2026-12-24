@@ -14,7 +14,7 @@ struct IntroductionPresses {
     /// - Parameters:
     ///   - frame: The page's frame, with the buttons at its foot, which are never the page's own while a Mac is paired
     ///     over it.
-    ///   - rows: The Macs listed in its middle, from the top.
+    ///   - rows: What is listed in its middle, from the top.
     ///   - hasOpened: Whether nothing plays over the page any more.
     init(frame: IntroductionFrameState, rows: [String], hasOpened: Bool) {
       step = frame.step

@@ -7,10 +7,11 @@ extension MacIntroductionState {
     return false
   }
 
-  /// The Macs listed on the page, from the top.
+  /// What stands on the last page, from the top: the problem over the lists, the Macs, and why one isn't there. Each
+  /// moves what is under it as it comes or goes.
   var rows: [String] {
     if case .devices(let devices) = body {
-      return devices.macs.map(\.id)
+      return warning + devices.rows.map(\.id)
     }
     return []
   }
@@ -41,5 +42,9 @@ extension MacIntroductionState {
       devices.macs.map { "\($0.mac.name), \($0.end == .paired ? devices.paired : $0.mac.detail)" }
         + [devices.phone?.joined].compactMap(\.self)
     }
+  }
+
+  private var warning: [String] {
+    [problem?.text].compactMap(\.self)
   }
 }

@@ -34,7 +34,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   ///   - frame: What it says, and its buttons.
   ///   - isPairing: Whether the middle is a Mac being paired (``IntroductionPairing``), a page of its own over the
   ///     step it began on.
-  ///   - rows: The Macs listed in the middle, from the top: as they change, no press counts for a moment.
+  ///   - rows: What is listed in the middle, from the top: as it changes, no press counts for a moment.
   ///   - hasOpened: Whether nothing plays over the page any more: until then it takes no press.
   ///   - send: Takes what the person does.
   ///   - middle: Draws the middle in the room it has, and sends its presses through what it is given with that.
@@ -331,7 +331,7 @@ extension IntroductionPage where Problem == EmptyView {
   /// - Parameters:
   ///   - frame: What it says, and its buttons.
   ///   - isPairing: Whether the middle is a Mac being paired.
-  ///   - rows: The Macs listed in the middle, from the top.
+  ///   - rows: What is listed in the middle, from the top.
   ///   - hasOpened: Whether nothing plays over the page any more.
   ///   - send: Takes what the person does.
   ///   - middle: Draws the middle in the room it has, and sends its presses through what it is given with that.

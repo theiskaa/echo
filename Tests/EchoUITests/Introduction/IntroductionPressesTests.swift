@@ -16,6 +16,10 @@ struct IntroductionPressesTests {
     page(PreviewStates.introductionLooking, rows: rows)
   }
 
+  private static func devices(_ devices: MacDevicesState, problem: WarningRowState? = nil) -> Ground {
+    finding(MacIntroductionState(frame: PreviewStates.macAdd.frame, body: .devices(devices), problem: problem).rows)
+  }
+
   private static func pairing(_ message: ViewerMessage) -> Ground {
     page(PreviewStates.introductionFrame(for: message))
   }
@@ -58,10 +62,14 @@ struct IntroductionPressesTests {
   @Test("a row that just came takes no press for 0.4 s, on the Mac as on iOS, nor does one that moved")
   func rowCame() {
     let macs = PreviewStates.introductionFound
-    let listed = Self.finding(MacIntroductionState(frame: PreviewStates.macAdd.frame, body: .devices(macs)).rows)
-    let fewer = PreviewStates.variant(macs) { $0.macs.removeFirst() }
-    let before = Self.finding(MacIntroductionState(frame: PreviewStates.macAdd.frame, body: .devices(fewer)).rows)
-    #expect(Self.rests(Self.presses(from: before, to: listed)))
+    let listed = Self.devices(macs)
+    let fewer = Self.devices(PreviewStates.variant(macs) { $0.macs.removeFirst() })
+    #expect(Self.rests(Self.presses(from: fewer, to: listed)))
+    let warned = Self.devices(macs, problem: PreviewStates.cantListen)
+    #expect(Self.rests(Self.presses(from: listed, to: warned)))
+    #expect(Self.rests(Self.presses(from: warned, to: listed)))
+    let noticed = Self.devices(PreviewStates.variant(macs) { $0.notice = PreviewStates.introductionCantLook.notice })
+    #expect(Self.rests(Self.presses(from: listed, to: noticed)))
     let cards = PreviewStates.introductionFindings.prefix(4)
       .map { Self.finding($0.state.rows) }
     #expect(Self.rests(Self.presses(from: cards[1], to: cards[2])))
