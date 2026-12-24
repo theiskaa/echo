@@ -112,8 +112,7 @@ final class ScanController {
 
   /// The sheet goes up: the person is asked for the camera the first time, and the sheet scans if the scanner can
   /// start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and still can't
-  /// scan. A device with no camera has the sheet without one at once; and so has one whose person asks for the other
-  /// ways before they were ever asked about the camera, as none of those needs it: the sheet's row that scans asks.
+  /// scan. A device with no camera has the sheet without one at once.
   ///
   /// - Parameter large: Whether it opens at its full height, the other ways in sight; nil keeps how it opened.
   func open(large: Bool? = nil) {
@@ -122,7 +121,7 @@ final class ScanController {
     }
     nameAsks = 0
     askingCamera?.cancel()
-    guard let access = cameraAccess, large != true || access != .notAsked else {
+    guard cameraAccess != nil else {
       sheet.open(camera: false)
       return
     }
