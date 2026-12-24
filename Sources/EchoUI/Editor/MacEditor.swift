@@ -10,22 +10,16 @@ struct MacEditor: View {
   let send: (MacEditorEvent) -> Void
   @FocusState private var nameFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // The height of the room it scrolls in, where it scrolls.
-  @State private var room: CGFloat = 0
 
   var body: some View {
     if ControlLayout.growsWithText {
       ScrollView {
         form
-          .frame(maxWidth: EditorLayout.width)
-          .frame(maxWidth: .infinity, minHeight: room)
+          .frame(idealWidth: EditorLayout.width, maxWidth: EditorLayout.width)
+          .frame(maxWidth: .infinity)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.size.height
-      } action: { height in
-        room = height
-      }
+      .defaultScrollAnchor(.center, for: .alignment)
     } else {
       form
         .frame(width: EditorLayout.width)
