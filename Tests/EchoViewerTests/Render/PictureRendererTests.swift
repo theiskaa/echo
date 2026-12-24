@@ -42,8 +42,10 @@ struct PictureRendererTests {
     layer.drawableSize = CGSize(width: 64, height: 40)
     let renderer = try #require(PictureRenderer(layer: layer) { _, tag in kept.record(tag.generation == 2) })
     let picture = try #require(Self.picture())
+    // Each picture is drawn while pictures are kept. As the first is sent they no longer are, so it lands only after.
     let sink = renderer.sink(
-      through: { _, _, present in
+      through: { generation, _, present in
+        keeps.record(generation == 2)
         present()
         return true
       },
@@ -53,12 +55,10 @@ struct PictureRendererTests {
         }
       }
     )
-    // Each picture is sent while pictures are kept; the first lands only once they no longer are.
-    for (generation, landsKept) in [(UInt32(1), false), (2, true)] {
+    for generation in [UInt32(1), 2] {
       keeps.record(true)
       let (shown, show) = AsyncStream<Void>.makeStream()
       try #require(sink.draw(picture, PictureTag(generation: generation, frame: 1, qp: 22)) { _, _ in show.yield() })
-      keeps.record(landsKept)
       var landing = shown.makeAsyncIterator()
       await landing.next()
     }

@@ -56,7 +56,8 @@ enum HomePresenter {
       mac(shown, directory: directory, visiting: card != nil)
     }
     let none = read && card == nil && paired.isEmpty
-    let found = none && !nearby.isEmpty
+    // One nobody answered at just now is no longer the thing to do.
+    let found = none && nearby.contains { !$0.mac.isOutOfReach }
     let note = MobilePresenter.localNetworkNote(directory)
     // One a way over Tailscale leads to isn't away for want of this network.
     let isAway = paired.contains { mac in
@@ -75,7 +76,7 @@ enum HomePresenter {
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
       nearbyHeading: nearby.isEmpty ? nil : HomeWords.nearby,
-      nearby: nearby.map { primary(row($0), found) },
+      nearby: nearby.map { primary(row($0), found && !$0.mac.isOutOfReach) },
       looking: none && directory.looking && nearby.isEmpty ? MacWords.lookingForMacs : nil,
       empty: empty,
       menu: menu,

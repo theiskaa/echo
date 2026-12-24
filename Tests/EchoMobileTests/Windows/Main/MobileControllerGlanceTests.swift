@@ -248,11 +248,14 @@ struct MobileControllerGlanceTests {
     await dialled(["Studio.local"])
     controller.send(.main(.viewer(.leave)))
     controller.send(.openSettings)
-    controller.send(.showGestures)
     controller.glance(.mac(choiceID: id(mini)))
     #expect(controller.state.settings == nil)
-    #expect(controller.state.gestures == nil)
     await dialled(["Studio.local", "Mini.local"])
+    controller.send(.main(.viewer(.leave)))
+    controller.send(.showGestures)
+    controller.glance(.mac(choiceID: id(studio)))
+    #expect(controller.state.gestures == nil)
+    await dialled(["Studio.local", "Mini.local", "Studio.local"])
   }
 
   @Test("an ask on a launch starts no look: nothing goes on the network but its dial")
