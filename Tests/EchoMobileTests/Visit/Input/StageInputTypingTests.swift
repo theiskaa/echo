@@ -990,6 +990,19 @@ struct StageInputTypingTests {
     }
   }
 
+  @Test("what a link gone quiet may have lost of a password is said, though Echo was only looked away from meanwhile")
+  func pausedWhileAway() {
+    let (input, _) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.type("hun")
+    input.activeChanged(false)
+    input.draw(paused)
+    input.focusStartsOver()
+    input.activeChanged(true)
+    input.draw(.studio(.controlling))
+    #expect(input.typed.passwordCut)
+  }
+
   @Test("what went of a password before a pause arrived, though the person looks elsewhere as the picture is back")
   func passwordWhileAway() {
     let (input, _) = settled()

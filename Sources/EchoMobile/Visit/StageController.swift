@@ -633,6 +633,8 @@ final class StageController {
   // The visit pauses at once and is kept as left; its link closes within the time the system gives, or at once if
   // that time runs out first.
   private func pause() {
+    pane.input.leaves = true
+    defer { pane.input.leaves = false }
     guard let shown = visit.shown, let drained = visit.pause() else {
       return
     }

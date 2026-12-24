@@ -201,6 +201,24 @@ struct StageControllerTests {
   }
 
   @Test(
+    "what is typed just before the person leaves Echo is seen to the Mac, and none of it kept apart once they are back",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func leavingKeepsNothingApart() async throws {
+    let (stage, _, host, close) = try await pairedStage()
+    defer { close() }
+    _ = try await controlling(stage, at: host)
+    let input = stage.pane.input
+    input.type("hello")
+    stage.enter(.inactive)
+    stage.enter(.background)
+    input.focusStartsOver()
+    input.draw(.studio(.controlling))
+    #expect(input.typed.attempts.isEmpty)
+  }
+
+  @Test(
     "leaving a visit while controlling and then going inactive lets go of the Mac once",
     .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))

@@ -317,7 +317,7 @@ extension StageInput {
       return
     }
     guard !paused else {
-      hold.pause(at: elapsed(), leaving: !isActive)
+      hold.pause(at: elapsed(), leaving: leaves)
       forgetTail(.pause, settling: false)
       return
     }

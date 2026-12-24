@@ -203,6 +203,9 @@ final class StageInput {
   @ObservationIgnored var focusTurn: UInt8?
   /// Whether the Mac's replies came late as the visit was last drawn, after a silence just over a second.
   @ObservationIgnored var repliedLate = false
+  /// Whether a pause now is the stage's own, as the person leaves Echo for a while, whose session first sees all that
+  /// went to the Mac; any other finds the link silent, also while the scene is only inactive, as under Control Center.
+  @ObservationIgnored var leaves = false
   /// Whether words the keyboard's dictation still gives are dropped, as control stopped or Line began while the person
   /// dictated: until that dictation ends.
   @ObservationIgnored var dropsDictation = false
