@@ -156,7 +156,6 @@ final class StageInput {
   @ObservationIgnored var hold = HeldText() {
     didSet {
       buffer.holds = hold.holds
-      buffer.dropsSecret = hold.stops
       buffer.dictates = hold.dictating
     }
   }

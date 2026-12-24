@@ -738,23 +738,59 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("the rest of a password a pause cut short goes nowhere either, nor its Return and Tab, and Delete goes")
+  @Test("in a password field a pause kept letters from, nothing typed goes till it is cleared there, however late")
   func passwordRest() throws {
-    let (input, sent) = settled()
+    let clock = ManualClock()
+    let (input, sent) = settled(clock: clock)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    input.type("hun")
     input.draw(paused)
-    input.type("correct")
+    input.type("te")
     input.draw(.studio(.controlling))
     let before = sent.all.count
-    input.type("horse")
+    clock.advance(by: .seconds(60))
+    input.type("r")
+    _ = input.began(.test(0x07, 0, "d"))
     input.tapRow(.tab)
     _ = input.began(.test(0x28))
+    input.type("\n")
     #expect(sent.all.count == before)
     #expect(input.typed.passwordCut)
     input.typeDelete()
-    input.type("c")
+    input.tapRow(.delete)
+    _ = input.began(.test(0x2A))
+    input.typeDelete()
+    #expect(sent.all.count == before)
+    input.typeDelete()
+    #expect(!input.typed.passwordCut)
+    input.type("h")
     let deleted: [InputMessage] = try [.key(KeyCode.delete, true), .key(KeyCode.delete, false)]
-    #expect(try Array(sent.all.dropFirst(before)) == deleted + [text("c")])
+    #expect(try Array(sent.all.dropFirst(before)) == deleted + [text("h")])
+  }
+
+  @Test("a shortcut goes to a password field a pause cut short, and what is typed after it goes as typed")
+  func passwordSelectedAll() throws {
+    let ways: [(StageInput) -> Void] = [
+      { _ = $0.began(.test(0x04, 1 << 20, "a")) },
+      { input in
+        input.tapRow(.command)
+        input.type("a")
+      },
+    ]
+    for press in ways {
+      let (input, sent) = settled()
+      input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+      input.draw(paused)
+      input.type("hun")
+      input.draw(.studio(.controlling))
+      let before = sent.all.count
+      press(input)
+      #expect(sent.all.count > before)
+      #expect(!input.typed.passwordCut)
+      _ = input.ended(.test(0x04, 1 << 20, "a"))
+      input.type("h")
+      #expect(try sent.all.last == text("h"))
+    }
   }
 
   @Test("a password's letters that a pause may have lost are said and kept nowhere, from either keyboard")
@@ -777,10 +813,9 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("a letter a password field dropped over a pause is said, until Return goes or the field is none")
-  func passwordCutShows() {
-    let clock = ManualClock()
-    let (input, _) = settled(clock: clock)
+  @Test("a letter a password field dropped over a pause is said, until the person clicks or the field is none")
+  func passwordCutShows() throws {
+    let (input, _) = settled()
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
     input.type("h")
     input.draw(paused)
@@ -792,9 +827,26 @@ struct StageInputTypingTests {
     input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
     #expect(!input.typed.passwordCut)
     input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
-    clock.advance(by: HeldText.restWithin)
-    input.type("\n")
+    try click(input)
     #expect(!input.typed.passwordCut)
+  }
+
+  @Test("letters typed right after a Tab, lost before the Mac named the field a password's, cut the password short")
+  func passwordBeforeNamed() {
+    let (input, sent) = settled()
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .text, turn: 1))
+    input.type("theis")
+    input.type("\t")
+    input.type("hun")
+    input.draw(paused)
+    beginAgain(input)
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    let before = sent.all.count
+    input.type("ter2")
+    input.type("\n")
+    #expect(sent.all.count == before)
+    #expect(input.typed.passwordCut)
+    #expect(input.typed.attempts.isEmpty)
   }
 
   @Test("what was typed over a pause and discarded never goes")

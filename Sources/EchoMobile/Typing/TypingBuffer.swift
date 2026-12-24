@@ -8,7 +8,7 @@ import EchoFront
 /// that reaches the tail goes as the Deletes that take what it changes there (``MacDelete``), then the new text. What
 /// is dictated in Live is changed again and again by iOS, which looks for all it wrote: the tail is never cut
 /// meanwhile, and the Mac is made to match it (``DictatedText``). For a password field nothing is kept: no tail, and
-/// nothing waits, so what is typed while it holds goes nowhere. Pure.
+/// nothing waits, so what is dictated into it goes nowhere. Pure.
 nonisolated struct TypingBuffer: Equatable {
   /// What goes to the Mac, in order.
   enum Sent: Equatable {
@@ -36,8 +36,6 @@ nonisolated struct TypingBuffer: Equatable {
   private(set) var selection = 0..<0
   /// Whether committed text waits here instead of going, as while the person writes a line in Line.
   var holds = false
-  /// Whether what is typed into a password field goes nowhere, as while the picture is paused.
-  var dropsSecret = false
   /// Whether the person dictates now. Each dictation changes only what it typed itself.
   var dictates = false {
     didSet {
@@ -376,9 +374,9 @@ nonisolated struct TypingBuffer: Equatable {
     return send(committed)
   }
 
-  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless nothing goes now.
+  // Text typed into a password field, of which nothing is kept here, goes as it is typed, and none dictated does.
   private mutating func typeSecret(_ string: String) -> [Sent] {
-    dropsSecret ? [] : send(string)
+    dictates ? [] : send(string)
   }
 
   // Dictation makes the tail `text`, and `change` says what goes of it.
