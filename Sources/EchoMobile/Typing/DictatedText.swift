@@ -263,8 +263,8 @@ nonisolated struct DictatedText: Equatable {
   }
 
   // Where the word of `text` ends up to which it differs least from what is kept. A word put in counts 1, one left out
-  // 2, and one changed 2, or 1 where it begins alike: of 6,000 sentences changed at random 26 had a word typed twice
-  // so, and 276 with each letter compared by itself.
+  // 2, one changed 2, or 1 where it begins alike, and a mark changed into a word 3, as iOS only drops marks: of 6,000
+  // sentences changed at random 26 had a word typed twice so, and 276 with each letter compared by itself.
   private func said(in text: String) -> Int {
     let went = Self.words(in: kept)
       .map { $0.lowercased() }
@@ -279,7 +279,7 @@ nonisolated struct DictatedText: Equatable {
       var corner = differs[0]
       differs[0] += 2
       for (index, other) in now[same...].enumerated() {
-        let changed = corner + (word == other ? 0 : word.first == other.first ? 1 : 2)
+        let changed = corner + Self.change(of: word, to: other)
         corner = differs[index + 1]
         differs[index + 1] = min(changed, differs[index] + 1, corner + 2)
       }
@@ -287,6 +287,17 @@ nonisolated struct DictatedText: Equatable {
     let least = differs.min()
     let last = words.prefix(same + (differs.lastIndex { $0 == least } ?? 0)).last
     return last.map { text.distance(from: text.startIndex, to: $0.endIndex) } ?? 0
+  }
+
+  private static func change(of word: String, to other: String) -> Int {
+    guard word != other else {
+      return 0
+    }
+    return word.first == other.first ? 1 : isMark(word) && !isMark(other) ? 3 : 2
+  }
+
+  private static func isMark(_ word: String) -> Bool {
+    !word.contains { $0.isLetter || $0.isNumber }
   }
 
   // The words of `text`, in any script, and what else is in it but spaces, each character by itself.

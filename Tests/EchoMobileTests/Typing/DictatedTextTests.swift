@@ -68,12 +68,21 @@ struct DictatedTextTests {
       ("hello", "Hello. “How", " “How"),
       ("hello ", "hello world", " world"),
       ("今日は", "今日はいい天気", "いい天気"),
+      ("Hello world.", "Hello world how are you", " how are you"),
     ]
   )
   func keyByHand(went: String, now: String, goes: String) {
     var dictated = dictated(went)
     dictated.keep(.key)
     #expect(dictated.change(to: now, takesBack: false) == adds(goes))
+  }
+
+  @Test("a mark iOS drops again after a key by hand takes no word that came after it with it")
+  func markDropped() {
+    var dictated = dictated("Hello world")
+    dictated.keep(.key)
+    #expect(dictated.change(to: "Hello world, how", takesBack: false) == adds(" how"))
+    #expect(dictated.settle("Hello world how are") == adds(" are"))
   }
 
   @Test("what was said at another place changes there, up to where it began and no space before it")
