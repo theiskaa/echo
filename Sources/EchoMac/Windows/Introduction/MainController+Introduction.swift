@@ -194,8 +194,8 @@ extension MainController {
       session.shares = nil
       session.isBack = false
     }
-    if last.sharingWaits, !place.sharingWaits, preferences.shareThisMac {
-      echo.send(.share(true))
+    if last.sharingWaits, !place.sharingWaits {
+      echo.startChosenSharing()
     }
     if turned || (place.step != nil && place.isVisiting != last.isVisiting) {
       AccessibilityNotification.ScreenChanged()

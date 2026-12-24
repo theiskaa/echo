@@ -21,6 +21,14 @@ extension EchoController {
     return !hasShared && introduction.step != nil && !introduction.mayLook
   }
 
+  /// Starts the sharing the person chose on the introduction, unless it did: as the page it waits for comes, or as they
+  /// ask for a code before it, which only a Mac that listens can show.
+  func startChosenSharing() {
+    if preferences.shareThisMac, !hasShared {
+      send(.share(true))
+    }
+  }
+
   /// Whether this copy shares as the person chose, so a copy an update opened may take over from the one before: not
   /// when their choices couldn't be read, nor when sharing is on and couldn't start, as without this Mac's key.
   var sharesAsChosen: Bool {
