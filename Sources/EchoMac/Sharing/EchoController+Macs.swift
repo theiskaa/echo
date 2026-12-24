@@ -198,7 +198,8 @@ extension EchoController {
 
   /// Reads the paired Macs again, adopts the names and icons they bring, and stops saying they must pair again
   /// once one has. The first read says whether this Mac is new to Echo, which the introduction waits for, and whether
-  /// something was paired from its last page before Echo last quit, which leaves nothing to do there.
+  /// something was paired from its last page before Echo last quit, which leaves nothing to do there. A later one that
+  /// finds more paired while the welcome shows ends the introduction, as Echo was set up without it.
   func refreshMacs() async {
     guard let thisMac else {
       return
@@ -209,6 +210,7 @@ extension EchoController {
     let isFirst = macsKnown == nil
     macsKnown = known != nil
     let paired = known ?? []
+    let pairedMore = paired.count > macs.count
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }
@@ -218,7 +220,7 @@ extension EchoController {
     // Only the first time: each set writes the user defaults.
     if preferences.shared.introduction.standing == .reading {
       preferences.shared.introduction.resolve(paired: known.map { !$0.isEmpty })
-    } else if isFirst, !paired.isEmpty, preferences.shared.introduction.step == .add {
+    } else if pairedMore, preferences.shared.introduction.step == (isFirst ? .add : .welcome) {
       preferences.shared.introduction.finish()
     }
     if isFirst, !paired.isEmpty, preferences.shareThisMac, !preferences.hasShared {

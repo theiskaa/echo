@@ -203,6 +203,20 @@ struct MainControllerIntroductionTests {
     }
   }
 
+  @Test("a device let in while the welcome shows ends the introduction, but one paired before Echo opened doesn't")
+  func pairedOnWelcome() async throws {
+    let preferences = choices(at: .welcome)
+    let home = try await home(PairedMac(name: "work", address: "work", key: .sample("work"), mayConnectHere: false))
+    let main = MainController.bare(preferences, thisMac: .success(home))
+    await untilObserved { !main.echo.macs.isEmpty }
+    await main.echo.refreshMacs()
+    await turn()
+    #expect(preferences.shared.introduction.step == .welcome)
+    try await home.store.remember(PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true))
+    await main.echo.refreshMacs()
+    #expect(preferences.shared.introduction.standing == .done)
+  }
+
   @Test("sharing chosen here is kept, but off until it starts as the last page comes, after a relaunch too")
   func sharesOnLastPage() async throws {
     let kept = PreferenceStore.inMemory()
