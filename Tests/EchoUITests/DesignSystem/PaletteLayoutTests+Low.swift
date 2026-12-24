@@ -10,13 +10,13 @@
     private static let sideways = CGSize(width: 750, height: 381)
     private static let keyboard: CGFloat = 188
 
-    @Test("on a phone on its side the panel hangs by the screen's edge at its own width, and further down on an iPad")
+    @Test("on a phone on its side the panel hangs by the screen's edge at its own width, on a small iPad under the bar")
     func low() {
       let place = PaletteLayout.panel(room: Self.sideways, width: PaletteLayout.width)
       #expect(place.top == PaletteLayout.edge)
       #expect(place.width == PaletteLayout.width)
       let tablet = PaletteLayout.panel(room: CGSize(width: 1133, height: 700), width: PaletteLayout.width)
-      #expect(tablet.top > PaletteLayout.edge)
+      #expect(tablet.top == PaletteLayout.underBar)
     }
 
     @Test("on an iPad on its side four commands under two titles show over the keyboard, which moves only the foot")
