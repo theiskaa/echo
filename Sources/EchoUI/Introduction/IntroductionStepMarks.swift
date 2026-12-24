@@ -31,6 +31,7 @@ struct IntroductionStepMarks: View {
     .animation(Motion.introductionMove(still: reduceMotion), value: present)
     .accessibilityElement()
     .accessibilityLabel(steps.spoken)
+    .accessibilityAddTraits(.isStaticText)
   }
 
   private var present: Int {
