@@ -24,22 +24,24 @@ extension MacIntroductionState {
     return false
   }
 
-  /// What stands on the page that VoiceOver says once it comes, line by line: a permission that is on or asked for, and
-  /// each device with where it stands.
+  /// What stands on the page that VoiceOver says once it comes, line by line: what went wrong, a permission that is on
+  /// or asked for, and each device with where it stands.
   var news: [String] {
     switch body {
     case .nothing, .uses, .pairing:
       []
     case .permissions(let permissions):
-      permissions.compactMap { permission in
-        switch permission.standing {
-        case .on(let allowed): "\(permission.title), \(allowed)"
-        case .asked: "\(permission.title), \(permission.detail)"
-        case .present, .next, .passed: nil
+      warning
+        + permissions.compactMap { permission in
+          switch permission.standing {
+          case .on(let allowed): "\(permission.title), \(allowed)"
+          case .asked: "\(permission.title), \(permission.detail)"
+          case .present, .next, .passed: nil
+          }
         }
-      }
     case .devices(let devices):
-      devices.macs.map { "\($0.mac.name), \($0.end == .paired ? devices.paired : $0.mac.detail)" }
+      warning
+        + devices.macs.map { "\($0.mac.name), \($0.end == .paired ? devices.paired : $0.mac.detail)" }
         + [devices.phone?.joined].compactMap(\.self)
     }
   }
