@@ -29,7 +29,7 @@ enum SettingsWords {
     comment: "Settings: under Macs' title"
   )
   static let pictureLead = String(
-    localized: "How the other Mac’s screen is shown here.",
+    localized: "How the other Mac's screen is shown here.",
     comment: "Settings: under Picture's title"
   )
   static let keyboardLead = String(

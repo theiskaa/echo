@@ -338,7 +338,7 @@
         ),
         SettingsPage(
           section: .picture,
-          lead: "How the other Mac’s screen is shown here.",
+          lead: "How the other Mac's screen is shown here.",
           content: .picture(settingsPicture)
         ),
         SettingsPage(
