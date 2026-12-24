@@ -24,7 +24,7 @@ package struct PaletteFacts: Equatable {
   package var recents: [PaletteAction] = []
   /// What the person typed.
   package var query = ""
-  /// The row the person chose with the arrows, if it still shows and runs.
+  /// The row the person chose with the arrows, or that was lit, if it still shows and runs.
   package var chosen: PaletteAction?
   /// Whether the search field takes the keys as it opens.
   package var typing = false

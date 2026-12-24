@@ -204,6 +204,7 @@ final class PaletteController {
   }
 
   private func draw(_ state: PaletteState?) {
+    session.drew(lit: state?.chosen)
     hosting.rootView = PaletteOverlay(state: state) { [weak self] in
       self?.answer($0)
     }
