@@ -214,8 +214,11 @@
       }
     }
 
-    @Test("back from a field low on the Mac's screen, the picture goes on from where it shows, cut above the pad")
-    func backFromLowOverThePad() throws {
+    @Test(
+      "back from a field low on the Mac's screen, the picture goes on from where it shows, cut to its room at once",
+      arguments: [0.7, 0.9]
+    )
+    func backFromLowOverThePad(field: CGFloat) throws {
       let tall = CGSize(width: 402, height: 800)
       let pad = ControlledStage(
         room: PictureRoom(whole: tall, row: row, deck: true),
@@ -227,7 +230,7 @@
         pane.take(PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
         stage.update()
         stage.layoutIfNeeded()
-        pane.caret = CGRect(x: 0.3, y: 0.9, width: 0.001, height: 0.02)
+        pane.caret = CGRect(x: 0.3, y: field, width: 0.001, height: 0.02)
         pane.input.typing = true
         pane.room(PictureRoom(whole: tall, row: row, keyboard: keyboard, deck: true))
         stage.update()
@@ -239,11 +242,7 @@
         stage.update()
         stage.scroller.layoutIfNeeded()
         #expect(abs(top(stage) - before) < 1)
-        let under = try #require(pane.padSplit(at: pane.zoomed ?? .zero)?.pad)
-        for step in 0...20 {
-          refresh(stage, in: Double(step) / 20)
-          #expect(stage.card.frame.maxY < under.minY)
-        }
+        #expect(stage.scroller.frame == pane.stands(at: pane.zoom)?.frame)
       }
     }
 
