@@ -17,12 +17,13 @@ struct ThisMacRow: View {
         Tile(symbol: thisMac.symbol)
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           name
+            .truncationMode(.middle)
           Text(thisMac.line)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
         }
         .lineLimit(1)
-        Spacer(minLength: 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
         Toggle(thisMac.shareLabel, isOn: Binding(get: { thisMac.isSharing }, set: { send(.panel(.share($0))) }))
           .toggleStyle(.switch)
           .controlSize(.small)
