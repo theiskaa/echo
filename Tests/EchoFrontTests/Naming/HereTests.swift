@@ -174,9 +174,9 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.savingScreen("Studio", here: $0) },
-      "This iPad's screen may sleep sooner while Studio's screen is still.",
-      iPhone: "This iPhone's screen may sleep sooner while Studio's screen is still.",
-      onMac: "This Mac's screen may sleep sooner while Studio's screen is still."
+      "This iPad's screen may sleep sooner while Studio's screen is\u{00A0}still.",
+      iPhone: "This iPhone's screen may sleep sooner while Studio's screen is\u{00A0}still.",
+      onMac: "This Mac's screen may sleep sooner while Studio's screen is\u{00A0}still."
     ),
     Said(
       { ViewerWords.savingNote(.warm, name: "Studio", here: $0) },
