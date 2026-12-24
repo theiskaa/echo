@@ -9,6 +9,7 @@ import EchoViewer
 import Foundation
 import Testing
 
+@testable import EchoFront
 @testable import EchoMac
 
 @MainActor
@@ -167,6 +168,34 @@ struct MainControllerTests {
     await eventually { main.visit?.ended == true }
     main.echo.send(.forgetOpened(id: work.rowID))
     #expect(main.visit == nil)
+  }
+
+  @Test(
+    "a Mac reads as out of reach as soon as its visit is lost, or left while reconnecting, on its row and its page",
+    arguments: [true, false]
+  )
+  func outOfReach(lost: Bool) async throws {
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: false)
+    let (viewer, host, close) = Link.memoryPair(viewer: .sample("home"), host: work.key)
+    defer { close() }
+    let main = try await opening(work) { _, _, _, _, _ in viewer }
+    try await host.welcome()
+    await untilObserved { main.echo.directory.isHeard(at: "work.local") }
+    let visit = try #require(main.echo.viewer?.visit)
+    if lost {
+      visit.end(.cantReach(afterDrop: true))
+      #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])
+    } else {
+      let watching = try #require(visit.state.watched)
+      visit.state.retry(from: watching)
+    }
+    visit.disconnect()
+    #expect(main.state.sidebar.macs.map(\.detail) == [MacWords.cantReach])
+    guard case .mac(let page) = main.state.stage else {
+      Issue.record("work's own page didn't show")
+      return
+    }
+    #expect(page.line == MacWords.cantReach)
   }
 
   @Test("a Mac being opened is cancelled by Esc until it lets this one in, never after, nor once the visit ended")

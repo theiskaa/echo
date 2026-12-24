@@ -156,6 +156,10 @@ final class EchoController {
     case .success(let thisMac):
       self.thisMac = thisMac
       viewer = makeViewer(thisMac) { [weak self] in
+        // Told at once, as a visit being left is gone by the time the paired Macs are read.
+        if let visit = self?.viewer?.visit {
+          self?.search.ended(visit)
+        }
         // Unstructured: reads the paired Macs again after a connection moved on.
         Task { await self?.refreshMacs() }
       }
