@@ -16,6 +16,7 @@ struct IntroductionFoot: View {
         if let main {
           Button(action: pressMain) {
             FadingWords(main.title)
+              .minimumScaleFactor(IntroductionLayout.mainLeast)
           }
           .buttonStyle(
             .capsule(
@@ -32,6 +33,10 @@ struct IntroductionFoot: View {
       }
       .frame(minHeight: ControlLayout.introductionButton)
       ZStack {
+        // A line of the words' own height, which keeps their place at any text size.
+        Text(verbatim: " ")
+          .font(Typography.introductionQuiet)
+          .accessibilityHidden(true)
         if let quiet {
           Button(quiet.title, action: pressQuiet)
             .buttonStyle(QuietWords())

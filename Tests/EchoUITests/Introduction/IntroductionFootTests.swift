@@ -5,9 +5,14 @@ import Testing
 
 @MainActor
 struct IntroductionFootTests {
-  private static func height(main: IntroductionButton?, quiet: IntroductionButton?) -> Int? {
+  private static func height(
+    main: IntroductionButton?,
+    quiet: IntroductionButton?,
+    text: DynamicTypeSize = .large
+  ) -> Int? {
     let foot = IntroductionFoot(main: main, quiet: quiet, pressMain: {}, pressQuiet: {})
       .frame(width: PreviewStates.phoneWidth)
+      .dynamicTypeSize(text)
     return ImageRenderer(content: foot).cgImage?.height
   }
 
@@ -20,4 +25,14 @@ struct IntroductionFootTests {
     #expect(Self.height(main: nil, quiet: frame.quiet) == both)
     #expect(Self.height(main: nil, quiet: nil) == both)
   }
+
+  #if os(iOS)
+    @Test("in the largest text, where the quiet words take more than their room, they still don't move the main button")
+    func largestText() throws {
+      let frame = PreviewStates.introductionWelcome
+      let both = try #require(Self.height(main: frame.main, quiet: frame.quiet, text: .accessibility5))
+      #expect(both > Int(IntroductionLayout.leastFoot))
+      #expect(Self.height(main: frame.main, quiet: nil, text: .accessibility5) == both)
+    }
+  #endif
 }
