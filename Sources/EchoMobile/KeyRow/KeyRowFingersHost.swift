@@ -34,6 +34,7 @@
       guard !fingers.holdsKey else {
         return
       }
+      fingers.letGo()
       fingers.view?.removeGestureRecognizer(fingers)
       fingers = KeyRowFingers(feed: feed)
       follow()

@@ -30,6 +30,7 @@
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+      forgetLost(in: event)
       // On the window itself, which has no window of its own.
       let window = (view as? UIWindow) ?? view?.window
       let page = window?.rootViewController?.view
@@ -69,10 +70,12 @@
     // Ended from outside with fingers still down, as iOS's swipe back begins.
     override func reset() {
       super.reset()
-      for touch in fingers {
-        feed.take(ObjectIdentifier(touch))
-      }
-      fingers = []
+      letGo()
+    }
+
+    /// Every key still held comes up, as the watch goes.
+    func letGo() {
+      take(fingers)
     }
 
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -85,9 +88,25 @@
 
     // Tells that every finger lifted, if this event's was the last.
     private func rest(after event: UIEvent) {
+      forgetLost(in: event)
       let touches = event.touches(for: self) ?? []
       if touches.allSatisfy({ [.ended, .cancelled].contains($0.phase) }) {
         rested()
+      }
+    }
+
+    // iOS can lose a finger with no word of its lift, its phase still down (``FingerWatch``): one no longer among the
+    // event's touches is gone, and would hold its key and this watch for good.
+    private func forgetLost(in event: UIEvent) {
+      if let touches = event.allTouches {
+        take(fingers.subtracting(touches))
+      }
+    }
+
+    private func take(_ gone: Set<UITouch>) {
+      fingers.subtract(gone)
+      for touch in gone {
+        feed.take(ObjectIdentifier(touch))
       }
     }
   }
