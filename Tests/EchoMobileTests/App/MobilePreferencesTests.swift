@@ -42,7 +42,7 @@ struct MobilePreferencesTests {
   func keepsKeyRow() throws {
     let first = MobilePreferences(.live(defaults), kind: .iPad)
     #expect(first.keyRow.row == KeyRowCatalog.standard)
-    #expect(!first.keyRowNudged)
+    #expect(!first.keyRowNudged && !first.arrowsKnown)
     let shortcut = RowShortcut(id: "a", name: "Word Left", modifiers: .option, key: .left)
     let row = KeyRowArrangement(
       left: [.escape, .palette],
@@ -52,10 +52,11 @@ struct MobilePreferencesTests {
     )
     first.keyRow = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
     first.keyRowNudged = true
+    first.arrowsKnown = true
     let again = MobilePreferences(.live(defaults), kind: .iPad)
     #expect(again.keyRow.row == row)
     #expect(again.keyRow.shortcuts == [shortcut])
-    #expect(again.keyRowNudged)
+    #expect(again.keyRowNudged && again.arrowsKnown)
     #expect(again.keyboard.shortcuts == [shortcut])
   }
 

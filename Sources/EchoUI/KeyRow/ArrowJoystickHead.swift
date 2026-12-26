@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One arrowhead of the arrows' joystick in its well's frame (``ArrowJoystick``): a solid triangle pointing out toward
-/// its arrow, as its look draws it (``JoystickLook``).
+/// One arrowhead of the arrows' joystick, on its key and its dial: a triangle pointing out toward its arrow, solid once
+/// drawn with its look's line (``JoystickLook/line(side:)``).
 struct ArrowJoystickHead: Shape {
   /// The way its arrow points from the middle.
   let toward: Angle

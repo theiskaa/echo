@@ -597,6 +597,27 @@ struct StageControllerTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("a tap on the arrows says once to slide on them, and never to a person who has slid on them")
+  func arrowsTaught() async throws {
+    for slides in [false, true] {
+      let (stage, _) = try await makeStage()
+      _ = controlling(stage)
+      if slides {
+        stage.keys(.press(.arrows))
+        stage.keys(.slide(CGSize(width: 20, height: 0)))
+        stage.keys(.lift(.arrows))
+      }
+      stage.keys(.press(.arrows))
+      stage.keys(.slide(.zero))
+      stage.keys(.lift(.arrows))
+      #expect((stage.pane.rowTip == KeyRowPresenter.arrowsTip) == !slides)
+      stage.keys(.closeTip)
+      stage.keys(.press(.arrows))
+      stage.keys(.lift(.arrows))
+      #expect(stage.pane.rowTip == nil)
+    }
+  }
+
   @Test("the row's Paste while watching shows no tip")
   func pasteWatchingNoTip() async throws {
     let (stage, _) = try await makeStage()

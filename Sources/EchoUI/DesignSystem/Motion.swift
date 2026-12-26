@@ -45,14 +45,23 @@ public enum Motion {
   /// The key coming back up as the finger lifts, with a little give.
   static let keyUp = Animation.spring(duration: 0.32, bounce: 0.45)
   /// The arrows' joystick's knob following a finger: a quick spring that keeps up and never jumps.
-  static let knobFollow = Animation.interactiveSpring(response: 0.15, dampingFraction: 0.86)
+  static let knobFollow = Animation.interactiveSpring(response: 0.12, dampingFraction: 0.86)
+  /// The knob going back to the middle as the finger lifts, within the dial's going.
+  static let knobReturn = Animation.spring(duration: 0.15, bounce: 0.2)
   /// The arrows' dial coming up as a finger lands on the arrows: grown out of the key on a short spring with a little
-  /// give, so it never snaps into place. It goes at once as the finger lifts.
-  static let dialIn = Animation.spring(duration: 0.22, bounce: 0.18)
-  /// How large the dial starts as it grows out of the key, of its size.
+  /// give, so it never snaps into place.
+  static let dialIn = Animation.spring(duration: 0.2, bounce: 0.2)
+  /// How large the dial is as it starts to grow out of the key and as it has gone back, of its size.
   static let dialFrom = 0.6
-  /// The knob going back to the middle as the finger lifts: a spring with a little give, as a real stick's.
-  static let knobReturn = Animation.spring(duration: 0.3, bounce: 0.3)
+  /// How long the dial takes to go back into the key as the finger lifts, and how: quick, so it is out of the way for
+  /// the next flick.
+  static let dialOut = 0.15
+  static let dialLeave = Animation.easeOut(duration: dialOut)
+  /// The dial's side lighting again as a held arrow repeats: from how bright, and how long to full, within the gap
+  /// between a Mac's repeats at its standard pace, 90 ms; and how long a side takes to go out.
+  static let arrowBlink = 0.5
+  static let arrowIn = 0.08
+  static let arrowOut = 0.1
   /// The control ring going out; it comes in at once with the control it shows on a Mac, and on a spring on iOS
   /// (``modeChange``).
   static let ringOut = strong(ringOutDuration)

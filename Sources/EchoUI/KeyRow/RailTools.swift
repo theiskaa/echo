@@ -6,16 +6,13 @@ import SwiftUI
 /// holds it, More, the arrows and the on-screen keyboard's key, a circle where one stands alone. More swaps the keys on
 /// the keys' rail (``KeyRail``) for the shortcut keys, and All Keys takes Actions' place while they show, which opens
 /// the list of every key from itself (``AllKeysPlace``). None of them scrolls: where the rail's room is less than a
-/// key's height each, they share it (``KeyRowFit/tools(height:key:lines:)``). While a finger holds the joystick the
-/// others dim; while input doesn't go to the Mac they are dimmed and take no touch, a finger on the card only told
-/// (``KeyRowDimmedTouch``).
+/// key's height each, they share it (``KeyRowFit/tools(height:key:lines:)``). While input doesn't go to the Mac they
+/// are dimmed and take no touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct RailTools: View {
   let state: KeyRowState
   /// How tall a room the keys' rail across the picture has for its card, which this one ends with; none, and it ends at
   /// its rail's foot.
   var keysRoom = CGFloat.zero
-  /// Whether a finger holds the arrows' joystick.
-  let arrowsHeld: Bool
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
 
@@ -28,7 +25,6 @@ struct RailTools: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
     .disabled(!state.isEnabled)
-    .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
@@ -42,7 +38,6 @@ struct RailTools: View {
           state: state,
           width: KeyRowFit.key(scaled),
           height: line,
-          arrowsHeld: arrowsHeld,
           send: send
         )
       }
@@ -72,7 +67,7 @@ struct RailTools: View {
     LightAndDark {
       HStack(alignment: .bottom, spacing: Spacing.l) {
         ForEach(PreviewStates.railRows.indices, id: \.self) { index in
-          RailTools(state: PreviewStates.railRows[index], arrowsHeld: false) { _ in }
+          RailTools(state: PreviewStates.railRows[index]) { _ in }
             .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 240)
         }
       }

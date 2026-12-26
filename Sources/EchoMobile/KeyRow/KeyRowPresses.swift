@@ -217,7 +217,7 @@ nonisolated struct KeyRowPresses {
   /// turns to another.
   ///
   /// - Parameters:
-  ///   - translation: How far it is from where it landed.
+  ///   - translation: How far it is from the stick's middle.
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func slide(_ translation: CGSize, held: Modifiers) -> [Key] {

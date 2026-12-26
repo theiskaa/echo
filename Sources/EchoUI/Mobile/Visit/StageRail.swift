@@ -34,8 +34,6 @@ struct StageRail: View {
   let filesTop: CGFloat?
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // Whether a finger holds the arrows' joystick, as it says.
-  @State private var arrowsHeld = false
 
   var body: some View {
     HStack(alignment: .top, spacing: .zero) {
@@ -51,11 +49,10 @@ struct StageRail: View {
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
-    .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .modifier(KeysSettle(watching: watching != nil))
     .environment(\.keysHome, .rail)
     // Over both rails and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
-    .modifier(KeyRowPopupLayer())
+    .modifier(KeyRowPopupLayer(onRail: true))
     .dynamicTypeSize(...KeyRowLayout.largestText)
   }
 
@@ -70,7 +67,7 @@ struct StageRail: View {
         watchingFoot(watching)
       } else if let keys {
         // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
-        KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop, arrowsHeld: arrowsHeld) {
+        KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop) {
           send(.keys($0))
         }
         .transition(entrance)
@@ -88,7 +85,7 @@ struct StageRail: View {
       }
       controls
       if watching == nil, let keys {
-        RailTools(state: keys, keysRoom: height - keysTop, arrowsHeld: arrowsHeld) { send(.keys($0)) }
+        RailTools(state: keys, keysRoom: height - keysTop) { send(.keys($0)) }
           .transition(entrance)
       }
     }
