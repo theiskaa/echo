@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The other Mac's sound after its name, in the bar over a visit on iOS: a quiet symbol that says whether it plays here
-/// and, tapped, plays it or mutes it, so nothing stands over the picture. It pulses while sound is asked for and not
+/// and, tapped, plays it or mutes it, so nothing stands over the picture; held sideways a phone has no bar, and the
+/// speaker stands on the picture instead (``SoundButton``). It pulses while sound is asked for and not
 /// yet playing.
 struct SoundMark: View {
   let state: SoundButtonState

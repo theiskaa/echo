@@ -1,5 +1,5 @@
-/// The speaker, at the top right of the picture on a Mac and in the bar on iOS: whether the other Mac's sound plays
-/// here, what a press does and what VoiceOver says of it.
+/// The speaker, at the top right of the picture on a Mac and on a phone held sideways, and in the bar on iOS elsewhere:
+/// whether the other Mac's sound plays here, what a press does and what VoiceOver says of it.
 public struct SoundButtonState: Equatable, Sendable {
   /// How the speaker looks.
   public enum Look: Equatable, Sendable {

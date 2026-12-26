@@ -34,8 +34,10 @@ import SwiftUI
 /// under the keys row (``GroundCardPlace``); and where neither has, at the picture's foot, as on a Mac
 /// (``CornerCardCorner``) but solid, in the corner the pad's leaves free and in the room the stats and the pad's corner
 /// leave it (``CornerCardPlacement``), its words shorter where they don't fit there, with the notes, the line, the
-/// stats on its side and the lesson's card risen over it. iOS's own, as the Mac's window places its picture with an
-/// AppKit pane inside the window's card; the rule that fits it and what is over it are the Mac's.
+/// stats on its side and the lesson's card risen over it. Beside the rail, where no bar holds the Mac's sound, the
+/// speaker stands at the picture's top right (``SoundButton``), taking its own press. iOS's own, as the Mac's window
+/// places its picture with an AppKit pane inside the window's card; the rule that fits it and what is over it are the
+/// Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -54,6 +56,8 @@ struct PictureCard<Picture: View>: View {
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
   var take: () -> Void = {}
+  /// Plays the Mac's sound here (true), or mutes it (false), as the speaker on the picture offers.
+  var wantSound: (Bool) -> Void = { _ in }
   /// Does what the files card's action names: Bring for what the Mac copied, Share… for files saved here,
   /// Send Again for files that failed.
   var act: () -> Void = {}
@@ -451,6 +455,15 @@ struct PictureCard<Picture: View>: View {
           .clipShape(shape)
         }
       }
+      .overlay(alignment: .topTrailing) {
+        if let speaker {
+          SoundButton(state: speaker, press: wantSound)
+            .padding(ViewerLayout.soundInset)
+            // A card risen clear of a keyboard has its top cut off: the speaker stays where it can be seen.
+            .padding(.top, coveredTop(frame))
+            .transition(.opacity)
+        }
+      }
       .overlay(alignment: cardCorner(placement(frame, padOnPicture: padOnPicture))) {
         if !filesAway(held) {
           let placed = placement(frame, padOnPicture: padOnPicture)
@@ -492,6 +505,7 @@ struct PictureCard<Picture: View>: View {
       padOnPicture: padOnPicture,
       leftHanded: state?.padPlaces.leftHanded ?? false,
       padCorner: padPlaces != nil,
+      speaker: speaker != nil,
       stats: state?.chrome.statsLines.isEmpty == false ? statsFrame : nil
     )
   }
@@ -547,6 +561,11 @@ struct PictureCard<Picture: View>: View {
       return nil
     }
     return state.padPlaces
+  }
+
+  // The Mac's sound, where the speaker for it stands on the picture: beside the rail, as no bar is there to mark it.
+  private var speaker: SoundButtonState? {
+    besideRail ? state?.chrome.sound : nil
   }
 
   private var lift: CGFloat {

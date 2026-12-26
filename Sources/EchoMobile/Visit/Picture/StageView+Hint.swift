@@ -41,7 +41,8 @@
     /// keyboard down, or asked for it back with it up; otherwise it goes. While the keyboard is up, Show Map and Back
     /// to Last Click stand on the pad under the picture, clear of the stats there, from when the keyboard and the pad
     /// on it rest; where no pad has the room, Show Map stands in the map's corner and Back to Last Click beside the
-    /// map's place, toward the picture's middle.
+    /// map's place, toward the picture's middle. Between the rails they stand under the speaker where they would reach
+    /// it.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
@@ -68,10 +69,19 @@
       let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
       let mapWidth = ZoomMap.size(display, look: .tokens).width
       let byRail = pane.room?.rail == .leading
-      let corner = CGPoint(
+      var corner = CGPoint(
         x: byRail ? shown.minX + ZoomHintLook.mapInset + mapWidth : shown.maxX - ZoomHintLook.mapInset,
         y: shown.minY + ZoomHintLook.mapInset
       )
+      // Between the rails the speaker stands in the card's top trailing corner.
+      if pane.room?.rail != nil, pane.chrome?.sound != nil {
+        let button = offersMap || offersBack ? ZoomHintLook.mapInset + ZoomHintLook.button : .zero
+        corner = ZoomMap.corner(
+          corner,
+          reach: byRail ? corner.x + button : corner.x,
+          clearOf: ZoomMap.speakerRoom(in: scroller.frame, look: .tokens)
+        )
+      }
       if offersMap || offersBack {
         let onPad = padButtons(at: picture.width / points.width)
         let width = mapWidth + ZoomHintLook.mapInset + ZoomHintLook.button
