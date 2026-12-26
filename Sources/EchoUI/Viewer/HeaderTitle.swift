@@ -3,11 +3,12 @@ import SwiftUI
 /// A Mac's name and where it stands with its dot: the words of the card's header on the Mac, and of the bar over a
 /// visit on iOS. On one line, in less room than they take, the two share it, so a short one stays whole and the longer
 /// is cut at its end; or in the Mac's window (``dropsState``) the state gives way whole to its dot, and only then is
-/// the name cut. Stacked, the name stands over where the Mac stands, each line cut on its own.
-/// On full screen's dark bar they turn pale. Where they swap (``swapsState``), where the Mac stands gives way to the
-/// next in its place, the old words gone before the new come, or with Reduce Motion fading across them
-/// (``Motion/wordsSwap(still:)``), the name standing still. In the bar over a visit on iOS the Mac's sound stands after
-/// the name (``SoundMark``). VoiceOver reads them as one header, with the sound as an action of it.
+/// the name cut. Stacked, the name stands over where the Mac stands, each line cut on its own, the lower only once it
+/// has shrunk a little (``Typography/stateLeastScale``). On full screen's dark bar they turn pale. Where they swap
+/// (``swapsState``), where the Mac stands gives way to the next in its place, the old words gone before the new come,
+/// or with Reduce Motion fading across them (``Motion/wordsSwap(still:)``), the name standing still. In the bar over a
+/// visit on iOS the Mac's sound stands after the name (``SoundMark``). VoiceOver reads them as one header, with the
+/// sound as an action of it.
 struct HeaderTitle: View {
   let header: HeaderState
   /// Whether it stands on the dark ground, as on full screen's bar.
@@ -69,6 +70,7 @@ struct HeaderTitle: View {
         StateLine(detail: state, dot: header.dot?.color(status: status))
           .font(Typography.small)
           .foregroundStyle(onStage ? Colors.inkSecondaryOnStage : Color.secondary)
+          .minimumScaleFactor(stacked ? Typography.stateLeastScale : 1)
           .id(swapsState ? state : "")
           .transition(Motion.wordsSwap(still: reduceMotion))
       }

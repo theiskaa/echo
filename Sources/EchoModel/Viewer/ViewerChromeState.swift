@@ -65,7 +65,7 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var displayMenu = ""
   /// The shown display's name, when there is a choice.
   public var shownDisplayName: String?
-  /// Which of `displays` shows, by place, as two displays may share a name.
+  /// Which of `displays` shows, by place.
   public var shownDisplay = 0
   /// The id of each of `displays`, in the same order, which a choice among them names.
   public var displayIDs: [UInt32] = []

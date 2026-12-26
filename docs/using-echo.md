@@ -104,6 +104,7 @@ keystrokes won't go through until you unlock the Mac. You can do that at the Mac
 
 | To do this | On the Mac you're using |
 | --- | --- |
+| See another of the Mac's displays | Choose it from the display's name above the picture. On an iPhone or iPad, tap the button with two displays (in a narrow window it's in the **⋯** menu) |
 | See the whole display | Choose **View → Fit** |
 | See text at its original size | Choose **View → Actual Size** |
 | Paste text or files into the other Mac | Take control, click where you want them and press **⌘ V** |

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The displays to choose from, a checkmark on the one shown, as in any menu of choices: in a menu of their own, and
-/// under their title in the one menu the controls fold into in the Mac's window.
+/// The displays to choose from, a checkmark on the one shown, as in any menu of choices: in a menu of their own, as the
+/// display's button opens on iOS (``DisplayButton``), and under their title in the one menu the controls fold into in
+/// the Mac's window.
 struct DisplayPicker: View {
   let state: ViewerChromeState
   /// Whether their title stands over them, as among other items.

@@ -36,6 +36,14 @@ struct MobileBarLayoutTests {
     #expect(icons == [true, true, false, false, false])
   }
 
+  @Test("the display's button says its name only on a bar wider than the middle, and its symbol alone on a phone")
+  func namesDisplay() {
+    let widths: [CGFloat] = [500, ViewerLayout.middleBar - 1, ViewerLayout.middleBar, 1180]
+    let names = widths.map { MobileBarLayout(width: $0, oneColumn: false, controls: true).namesDisplay }
+    #expect(names == [false, false, true, true])
+    #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: true).namesDisplay)
+  }
+
   @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")
   func wide() {
     for width: CGFloat in [ViewerLayout.middleBar, 1180, 1366] {

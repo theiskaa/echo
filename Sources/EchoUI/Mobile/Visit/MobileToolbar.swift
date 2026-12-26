@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; Watch and Control as the bar's
-/// width shows them (``MobileBarLayout``), the one control switched in the middle of a visit; one menu the picture's
+/// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; which of its displays shows,
+/// while it has more than one (``DisplayButton``), and Watch and Control, as the bar's width shows them
+/// (``MobileBarLayout``), the two controls switched in the middle of a visit; one menu the picture's
 /// other controls fold into, with what the window adds; and apart from them at the trailing end, in its own glass,
 /// Disconnect, or Cancel before the Mac let this device in. So the bar is the same on a phone, a folding one open, and
 /// an iPad. With no picture to control, a bar more than one column wide has Actions beside Disconnect, as nothing else
@@ -32,10 +33,11 @@ struct MobileToolbar: ToolbarContent {
       title
         .id(width)
     }
-    // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar
-    // has room, Watch and Control stand before it as one button, the two one group of even buttons in one glass
-    // capsule, as the system groups its own. Wider, they are two segments on their own face, as the system's glass
-    // behind them would be a second capsule, and the menu a button of the bar's own after them.
+    // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
+    // room, the display and Watch and Control stand before it as a button each, one group of even buttons in one glass
+    // capsule, as the system groups its own. Wider, the display is a button of the bar's own, Watch and Control two
+    // segments on their own face, as the system's glass behind them would be a second capsule, and the menu a button of
+    // the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
@@ -49,6 +51,14 @@ struct MobileToolbar: ToolbarContent {
           foldedControls(controls)
         }
       case .segments:
+        if let shown = controls.shownDisplayName {
+          ToolbarItem(placement: .primaryAction) {
+            DisplayButton(state: controls, shown: shown, look: layout.namesDisplay ? .named : .symbol) {
+              send(.main($0))
+            }
+          }
+          ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
         ToolbarItem(placement: .primaryAction) {
           ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly) { send(.main($0)) }
         }
@@ -98,8 +108,8 @@ struct MobileToolbar: ToolbarContent {
     .accessibilityShowsLargeContentViewer()
   }
 
-  // The menu the picture's controls fold into, the window's items after them, and Watch and Control before it or in
-  // it as the bar's width shows them.
+  // The menu the picture's controls fold into, the window's items after them, and the display and Watch and Control
+  // before it or in it as the bar's width shows them.
   private func foldedControls(_ controls: ViewerChromeState) -> some View {
     FoldedControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
       send(.main($0))
