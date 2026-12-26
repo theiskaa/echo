@@ -84,6 +84,28 @@ struct MobileControllerPageTests {
   }
 
   @Test(
+    "a Mac opened to control is only watched where the person went back, or chose it to watch, before its picture came",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func awayBeforeControl() async throws {
+    let away: [(MobileEvent?, ViewerMode)] = [
+      (nil, .controlling), (.goBack, .watching), (.main(.select(.mac("Studio.local"))), .watching),
+    ]
+    for (event, mode) in away {
+      let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+      defer { close() }
+      let controller = try await window(over: link)
+      controller.send(.openControlling("Studio.local"))
+      if let event {
+        controller.send(event)
+      }
+      try await host.showPicture()
+      await untilObserved { controller.stage?.visit.shown?.onStage == true }
+      #expect(controller.stage?.visit.shown?.chrome.chosen == mode)
+    }
+  }
+
+  @Test(
     "a picture left slides away as it was, over the home as it is now, until the page is out of sight",
     .enabled(if: Frame.pictureDecodes)
   )

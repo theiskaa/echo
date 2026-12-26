@@ -80,6 +80,8 @@ struct CapsuleButtonStyle: ButtonStyle {
   enum Outline {
     /// A capsule around words, as wide as they need or, filling, as wide as it is offered.
     case pill(fills: Bool)
+    /// A capsule as wide as it is offered, however little: beside another button in a narrow card.
+    case shared
     /// A circle the capsule's height across, for a symbol alone, such as a card's ✕.
     case circle
   }
@@ -167,7 +169,7 @@ struct CapsuleButtonStyle: ButtonStyle {
 
   private var padding: CGFloat {
     switch outline {
-    case .pill: size.padding
+    case .pill, .shared: size.padding
     case .circle: .zero
     }
   }
@@ -175,6 +177,7 @@ struct CapsuleButtonStyle: ButtonStyle {
   private var minWidth: CGFloat? {
     switch outline {
     case .pill: size.minWidth
+    case .shared: nil
     case .circle: size.height
     }
   }
@@ -182,6 +185,7 @@ struct CapsuleButtonStyle: ButtonStyle {
   private var maxWidth: CGFloat? {
     switch outline {
     case .pill(let fills): fills ? .infinity : nil
+    case .shared: .infinity
     case .circle: size.height
     }
   }
@@ -189,7 +193,7 @@ struct CapsuleButtonStyle: ButtonStyle {
   // A capsule's height is the least it takes where buttons grow with their words; a circle keeps its side.
   private var maxHeight: CGFloat? {
     switch outline {
-    case .pill: ControlLayout.growsWithText ? nil : size.height
+    case .pill, .shared: ControlLayout.growsWithText ? nil : size.height
     case .circle: size.height
     }
   }

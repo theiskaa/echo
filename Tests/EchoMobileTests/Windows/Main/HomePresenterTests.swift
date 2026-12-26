@@ -78,7 +78,13 @@ struct HomePresenterTests {
         hasTunnel: hasTunnel,
         pairedRead: read
       ),
-      menu: MacRowMenuState(rename: "Rename…", details: "Details", forgets: [:]),
+      menu: MacRowMenuState(
+        openControlling: "Take Control",
+        controllable: [],
+        rename: "Rename…",
+        details: "Details",
+        forgets: [:]
+      ),
       editor: nil,
       camera: camera
     )

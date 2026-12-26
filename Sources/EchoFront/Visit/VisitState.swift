@@ -57,6 +57,9 @@ struct VisitState {
   var pictureAskedOver: UInt32??
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
+  /// Whether the person opened the Mac to control it, until its first picture comes: control is then taken as that
+  /// picture draws, in the same step, so the window never shows it watched first.
+  private(set) var opensControlling = false
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
   /// Whether the person took control in this visit: only then does a copy made there come back here.
@@ -132,6 +135,27 @@ struct VisitState {
     cutOff()
     opened?.opening = serials
     runs = true
+  }
+
+  /// The person asked to control the Mac being opened: kept through a try that failed, until its first picture comes
+  /// or the person goes elsewhere. Nothing once a picture has the stage.
+  mutating func openControlling() {
+    opensControlling = !onStage
+  }
+
+  /// The person went elsewhere, or chose to watch, before the first picture came: it is watched when it does.
+  mutating func openWatching() {
+    opensControlling = false
+  }
+
+  /// Whether control is to be taken now, as the first picture comes: only once, and only where the Mac allows it then,
+  /// never later.
+  ///
+  /// - Parameter allowed: Whether the Mac allows it.
+  /// - Returns: Whether to take it.
+  mutating func takesControl(allowed: Bool) -> Bool {
+    defer { opensControlling = false }
+    return opensControlling && allowed
   }
 
   /// Leaves the visit: nothing of it stays, for the View menu or a scale chosen after it.
@@ -215,7 +239,8 @@ struct VisitState {
   }
 
   /// The key pinned at the Mac's address was forgotten: the visit opens it with no key to expect, under a new serial
-  /// and counting its data from nothing, as a visit opened anew does.
+  /// and counting its data from nothing, as a visit opened anew does, to watch: control asked for of the Mac before is
+  /// not taken of one paired just now.
   ///
   /// - Parameter serial: The visit that asked, which must still be the one shown.
   /// - Returns: Whether it is, and its sessions run again.
@@ -225,6 +250,7 @@ struct VisitState {
     }
     cutOff()
     opened?.key = nil
+    opensControlling = false
     again()
     earlier = []
     runs = true
@@ -361,12 +387,16 @@ struct VisitState {
   }
 
   /// The visit ended by itself: nothing stays paused, the person watches, and no first picture is counted. A code
-  /// scanned is kept only while asking again with it can still help.
+  /// scanned is kept only while asking again with it can still help. A Mac lost while it was controlled is controlled
+  /// again from its first picture if the person tries it again.
   ///
   /// - Parameter ending: Why.
   mutating func end(_ ending: ViewerEnding) {
     if let opened, !ScannedCode.isKept(after: ending, age: opened.codeAge()) {
       self.opened?.invite = nil
+    }
+    if ending == .cantReach(afterDrop: true), chosen == .controlling {
+      opensControlling = true
     }
     onStage = false
     paused = nil

@@ -43,6 +43,7 @@
       page.open = "Open \(page.name)"
       return MobileMacPageState(
         page: page,
+        control: paired && page.canOpen && dot == .live ? "Take Control" : nil,
         facts: paired ? macFacts(page.name, at: "\(page.id).example.ts.net") : nil,
         links: paired ? links(for: page.name) : nil
       )

@@ -9,6 +9,13 @@
     /// Try Again (``connectingLasts``).
     static let connectFails = "connect-fails"
 
+    /// The home whose Macs, opened, connect for a moment and then show their picture, watched or controlled as they
+    /// were opened (``arrivesAfter``).
+    static let connectArrives = "connect-arrives"
+
+    /// How long a Mac opened in the sample by ``connectArrives`` connects before its picture comes.
+    static let arrivesAfter = Duration.seconds(1)
+
     /// How long the sample by ``connectFails`` connects before it fails.
     static let connectingLasts = Duration.seconds(3)
 
@@ -64,6 +71,7 @@
         PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
         PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
         PreviewSample(name: connectFails, state: mobileConnecting(connecting)),
+        PreviewSample(name: connectArrives, state: mobileHome),
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
         PreviewSample(name: "waiting-for-allow", state: mobilePairing(mobileMatched)),
         PreviewSample(name: "watching", state: mobileWatching),

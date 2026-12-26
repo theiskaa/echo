@@ -313,16 +313,18 @@ final class StageController {
   ///   - name: The name it gives itself.
   ///   - key: The key it was paired with, if it was.
   ///   - scale: Fit, or 100%; nil for the scale a visit opens at, or the one already kept for the visit under way.
+  ///   - controlling: Whether to control it from its first picture, where the Mac allows that.
   ///   - first: What came before the dial on the way to the visit's first picture.
   func open(
     _ address: String,
     called name: String,
     expecting key: KeyHash?,
     at scale: ViewerScale?,
+    controlling: Bool = false,
     counting first: FirstPicture = FirstPicture()
   ) {
     let serial = visit.shown?.serial
-    visit.connect(to: address, called: name, expecting: key, counting: first)
+    visit.connect(to: address, called: name, expecting: key, controlling: controlling, counting: first)
     if let scale {
       restoring = visit.shown.map { ($0.serial, scale) }
     }

@@ -38,8 +38,10 @@ extension Visit {
       return
     }
     // A switch between watching and controlling is published in one transaction, so the card, the bar and Watch ·
-    // Control's selection move together, as the ring drawn for it this same turn does.
-    let switched = shown != nil && next != nil && next?.chrome.chosen != shown?.chrome.chosen
+    // Control's selection move together, as the ring drawn for it this same turn does. A first picture that comes
+    // controlled is no switch, nor is the end of a visit that was: neither has a picture to turn on both sides of it.
+    let staged = shown?.onStage == true && next?.onStage == true
+    let switched = staged && next?.chrome.chosen != shown?.chrome.chosen
     if switched, let switching = front.switching {
       switching { shown = next }
     } else {

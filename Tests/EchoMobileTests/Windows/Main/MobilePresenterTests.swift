@@ -218,6 +218,28 @@ struct MobilePresenterTests {
     #expect(forget.event == .forgetOpened(ListedMac.choiceID(key: studioKey)))
   }
 
+  @Test("control on opening is offered, in a row's menu and on the card, only for a paired Mac a tap would open")
+  func menuOffersControl() {
+    var there = studio
+    there.pairedKey = studioKey
+    var notSharing = there
+    (notSharing.id, notSharing.online, notSharing.sharing) = ("Off.local", true, false)
+    var otherKey = there
+    (otherKey.id, otherKey.otherKey) = ("Other.local", true)
+    var away = there
+    (away.id, away.online, away.sharing) = ("Away.local", false, nil)
+    var nowhere = away
+    (nowhere.id, nowhere.address) = ("Nowhere.local", nil)
+    var found = studio
+    found.id = "Desk.local"
+    let menu = state([there, notSharing, otherKey, away, nowhere, found], paired: [pairedStudio.known]).home.menu
+    #expect(menu.controllable == ["Studio.local", "Away.local"])
+    let cards = [there, notSharing, away].map { state([$0], paired: [pairedStudio.known]).home.last?.control }
+    #expect(cards == ["Take Control", nil, "Take Control"])
+    let connecting = state([there], paired: [pairedStudio.known], visit: visit(.connecting)).home
+    #expect(connecting.menu.controllable == ["Studio.local"])
+  }
+
   @Test("a Mac changed from its row has the editor at that row, and every place shows the draft")
   func rowEditor() throws {
     var paired = studio

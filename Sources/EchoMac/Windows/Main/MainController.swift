@@ -275,6 +275,7 @@ final class MainController {
     case .stay:
       break
     case .ask:
+      echo.viewer?.visit.opensToWatch()
       if let visit {
         next.switching = SwitchAsk(picked: picked, visit: visit.serial)
       }
@@ -282,6 +283,7 @@ final class MainController {
       echo.viewer?.visit.disconnect()
       next.chosen = picked
     case .choose:
+      echo.viewer?.visit.opensToWatch()
       next.chosen = picked
     }
     session = next

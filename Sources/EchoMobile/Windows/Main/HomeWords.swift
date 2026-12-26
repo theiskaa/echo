@@ -25,6 +25,10 @@ enum HomeWords {
     localized: "Not here?",
     comment: "Home with no Mac yet: the heading over what to do on the Mac, under the Macs found nearby"
   )
+  static let openControlling = String(
+    localized: "Take Control",
+    comment: "Home: in a paired Mac's menu; opens the Mac and controls it at once, where a tap opens it to watch"
+  )
   static let details = String(localized: "Details", comment: "Home: in a paired Mac's menu; shows the Mac's page")
   static let more = String(
     localized: "More",

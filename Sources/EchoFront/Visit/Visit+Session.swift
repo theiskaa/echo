@@ -337,6 +337,9 @@ extension Visit {
     if let choiceID = heard.cameOnStage {
       front.opened(choiceID)
     }
+    if heard.tookControl {
+      hasControl()
+    }
     if let ask = heard.ask {
       show(ask)
     }

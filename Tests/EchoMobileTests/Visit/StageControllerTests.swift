@@ -155,6 +155,25 @@ struct StageControllerTests {
   }
 
   @Test(
+    "a Mac opened to control is controlled from its first picture, and one opened to watch is watched",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func opensControlling() async throws {
+    for controls in [true, false] {
+      let (stage, _, host, close) = try await pairedStage()
+      defer { close() }
+      stage.enter(.active)
+      stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, controlling: controls)
+      #expect(stage.visit.shown?.chrome.chosen != .controlling)
+      try await host.showPicture()
+      // Controlled in the same step the picture comes: a step later, the window would show it watched first.
+      await eventually { stage.visit.shown?.onStage == true }
+      #expect(stage.visit.shown?.chrome.chosen == (controls ? .controlling : .watching))
+    }
+  }
+
+  @Test(
     "leaving a visit with a hardware Delete held lets it go by one let go, with no up of it after",
     .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))

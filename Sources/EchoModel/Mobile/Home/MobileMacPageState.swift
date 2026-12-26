@@ -10,6 +10,8 @@ public struct MobileMacPageState: Equatable, Sendable {
   /// What to do on a Mac that isn't sharing, a step each, with the names of what to choose there in bold; none
   /// otherwise.
   public var steps: [AttributedString]
+  /// "Take Control", the small button beside Open that opens the Mac and takes control; nil where it isn't offered.
+  public var control: String?
   /// In Open's place, what to know before pairing again with a Mac that answered with another key; nil otherwise.
   public var otherKey: OtherKeyNoteState?
   /// The field for this device's name, until it first pairs.
@@ -27,6 +29,7 @@ public struct MobileMacPageState: Equatable, Sendable {
   public init(
     page: MacPageState,
     steps: [AttributedString] = [],
+    control: String? = nil,
     otherKey: OtherKeyNoteState? = nil,
     naming: NameFieldState? = nil,
     away: AwayNoteState? = nil,
@@ -36,6 +39,7 @@ public struct MobileMacPageState: Equatable, Sendable {
   ) {
     self.page = page
     self.steps = steps
+    self.control = control
     self.otherKey = otherKey
     self.naming = naming
     self.away = away

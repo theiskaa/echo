@@ -112,6 +112,7 @@
         button: trouble == nil ? "Watch \(mac.summary.name)" : "Try Again",
         buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
         action: mac.action == .busy ? .busy : .open,
+        control: trouble == nil && mac.action == .open ? "Take Control" : nil,
         trouble: trouble,
         more: "More"
       )
@@ -181,6 +182,8 @@
           looking: nil,
           empty: nil,
           menu: MacRowMenuState(
+            openControlling: "Take Control",
+            controllable: ["Office", "studio"],
             rename: "Rename…",
             details: "Details",
             forgets: ["Office": mobileForget("Office"), "studio": mobileForget("Studio")]
