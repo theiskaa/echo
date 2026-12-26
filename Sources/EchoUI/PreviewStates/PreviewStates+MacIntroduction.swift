@@ -32,7 +32,7 @@
       [
         MacPermissionState(
           id: "accessibility",
-          symbol: "cursorarrow.click",
+          symbol: "computermouse",
           title: "Accessibility",
           detail: accessibility == .asked
             ? "Waiting for you in System Settings…" : "So your other devices can click and type here.",
@@ -42,7 +42,7 @@
         ),
         MacPermissionState(
           id: "screen",
-          symbol: "rectangle.dashed.badge.record",
+          symbol: "dot.viewfinder",
           title: "Screen & System Audio Recording",
           detail: recording(screenRecording),
           standing: screenRecording,

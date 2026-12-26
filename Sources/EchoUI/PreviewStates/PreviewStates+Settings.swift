@@ -17,7 +17,7 @@
 
     static let screenRecording = PermissionRowState(
       id: "screen",
-      symbol: "rectangle.dashed.badge.record",
+      symbol: "dot.viewfinder",
       tint: .red,
       title: "Screen & System Audio Recording",
       detail: "So your other devices can see this screen.",
@@ -28,7 +28,7 @@
     static func permission(_ status: PermissionRowState.Status) -> PermissionRowState {
       PermissionRowState(
         id: "screen",
-        symbol: "rectangle.dashed.badge.record",
+        symbol: "dot.viewfinder",
         tint: .red,
         title: "Screen & System Audio Recording",
         detail: "Off. Turn on Echo in Privacy & Security, then reopen.",
@@ -48,7 +48,7 @@
 
     static let accessibilityTurnedDown = PermissionRowState(
       id: "accessibility",
-      symbol: "cursorarrow.click",
+      symbol: "computermouse",
       tint: .blue,
       title: "Accessibility",
       detail: "Off. Turn on Echo in Privacy & Security.",
@@ -61,7 +61,7 @@
 
     static let accessibility = PermissionRowState(
       id: "accessibility",
-      symbol: "cursorarrow.click",
+      symbol: "computermouse",
       tint: .blue,
       title: "Accessibility",
       detail: "So they can click and type here, and ⌘Space reaches them.",

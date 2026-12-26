@@ -55,12 +55,13 @@ extension SettingsPresenter {
     reopening: Bool = false,
     macOS: OperatingSystemVersion
   ) -> PermissionRowState {
+    // Each symbol even on both sides: one with a badge or an open side looks off its tile's centre though it isn't.
     let (symbol, tint, detail, offDetail) =
       switch permission {
       case .screenRecording:
-        ("rectangle.dashed.badge.record", RowTint.red, SettingsWords.screenRecordingDetail, SettingsWords.offReopen)
+        ("dot.viewfinder", RowTint.red, SettingsWords.screenRecordingDetail, SettingsWords.offReopen)
       case .accessibility:
-        ("cursorarrow.click", RowTint.blue, SettingsWords.accessibilityDetail, SettingsWords.off)
+        ("computermouse", RowTint.blue, SettingsWords.accessibilityDetail, SettingsWords.off)
       }
     let turnedDown = !on && asked
     let refused = on && permission.isRefused(pictureBlocked: pictureBlocked)
