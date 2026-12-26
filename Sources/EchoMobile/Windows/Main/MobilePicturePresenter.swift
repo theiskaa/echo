@@ -118,15 +118,18 @@ enum MobilePicturePresenter {
   // place while that line plays, and otherwise, while watching, the Mac's control hint. Take Control stands in
   // the hint's place while it is offered, and once control began no line says how to take it.
   private static func hint(_ visit: VisitShown, lines: StageLines, card: Bool) -> ControlHintState? {
-    guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
+    let chrome = visit.chrome
+    guard visit.onStage, chrome.canControl || chrome.controlReturns else {
       return nil
     }
     if let line = lines.switchLine {
-      hint.keys = line.keys
-      hint.words = line.words(on: visit.chrome.name)
-    } else if card || visit.chrome.chosen != .watching {
-      return nil
+      return ControlHintState(
+        keys: line.keys,
+        words: line.words(on: chrome.name),
+        visit: visit.serial,
+        plays: lines.plays
+      )
     }
-    return hint
+    return card || chrome.chosen != .watching ? nil : visit.controlHint(plays: lines.plays)
   }
 }

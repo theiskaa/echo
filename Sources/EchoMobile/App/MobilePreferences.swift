@@ -164,6 +164,13 @@ final class MobilePreferences {
     set { shared.saveEnergy = newValue }
   }
 
+  /// Whether a Mac opened from this device is controlled from its first picture, where it lets this device control it,
+  /// as Settings' Start in Control says: off unless the person turned it on.
+  var startsInControl: Bool {
+    get { shared.startsInControl }
+    set { shared.startsInControl = newValue }
+  }
+
   /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this device's own is
   /// its name (``looks``).
   var macLooks: MacLooks {

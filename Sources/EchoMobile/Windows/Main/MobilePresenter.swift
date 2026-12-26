@@ -38,7 +38,8 @@ enum MobilePresenter {
   ///   - picture: What the stage knows of the visit's picture now.
   ///   - overlays: What stands over the window and the picture: Settings, Help, the saving card, the keys row, the
   ///     strip and the View menu's items.
-  ///   - preferences: This device's name, the pad's corner, the keys row's cards and how fingers point on each Mac.
+  ///   - preferences: This device's name, the pad's corner, the keys row's cards, how fingers point on each Mac, and
+  ///     whether a Mac opens controlled.
   ///   - introduction: What the introduction's page goes by, while one shows; nil otherwise.
   /// - Returns: What the window draws.
   static func state(
@@ -76,7 +77,9 @@ enum MobilePresenter {
     let (opening, visiting) = visit?.letIn == true && visitPage != nil ? (nil, live) : (live, nil)
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
     let forgets = forgets(macs, paired: paired, looks: looks, here: facts.here)
-    let controllable = controllable(rows, opening: opening, visiting: visiting)
+    // Where every Mac opens controlled, a tap does what Take Control would, so it isn't offered beside it.
+    let controllable =
+      preferences.startsInControl ? [] : controllable(rows, opening: opening, visiting: visiting)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
     // it to another page; with no Mac paired or chosen, nothing is, and the page says how to add the first one.
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
@@ -211,6 +214,7 @@ enum MobilePresenter {
           details: HomeWords.details,
           forgets: forgets
         ),
+        controls: preferences.startsInControl,
         editor: editor,
         camera: selection.scan.camera
       ),

@@ -85,6 +85,24 @@ struct StageControllerTests {
     #expect(preferences.lastOpened[id] != nil)
   }
 
+  @Test(
+    "with Start in Control on in Settings, a Mac's first picture comes controlled, and nothing is felt",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func startsInControl() async throws {
+    let heard = HapticsHeard()
+    let (stage, preferences, host, close) = try await pairedStage(heard: heard)
+    defer { close() }
+    preferences.startsInControl = true
+    connect(stage)
+    try await host.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.hasPicture == true }
+    await MainActor.turn()
+    #expect(stage.visit.shown?.chrome.mode == .controlling)
+    #expect(heard.played.isEmpty)
+  }
+
   @Test("a scene that goes away and back in one turn carries its visit on, dialling the Mac again")
   func awayAndBackAtOnce() async throws {
     let (dial, host, hostAgain, dials, close) = reconnecting()
@@ -155,13 +173,14 @@ struct StageControllerTests {
   }
 
   @Test(
-    "a Mac opened to control is controlled from its first picture, and one opened to watch is watched",
+    "a Mac opened to control is controlled from its first picture, and felt, and one opened to watch is watched",
     .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func opensControlling() async throws {
     for controls in [true, false] {
-      let (stage, _, host, close) = try await pairedStage()
+      let heard = HapticsHeard()
+      let (stage, _, host, close) = try await pairedStage(heard: heard)
       defer { close() }
       stage.enter(.active)
       stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, controlling: controls)
@@ -170,6 +189,8 @@ struct StageControllerTests {
       // Controlled in the same step the picture comes: a step later, the window would show it watched first.
       await eventually { stage.visit.shown?.onStage == true }
       #expect(stage.visit.shown?.chrome.chosen == (controls ? .controlling : .watching))
+      await MainActor.turn()
+      #expect(heard.played.isEmpty == !controls)
     }
   }
 

@@ -4,9 +4,9 @@ import Observation
 
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
-/// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, the zoom each Mac's displays were left
-/// at, where files sent to a Mac go there, and where the person is in the introduction. Each front end gives its own
-/// first values.
+/// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, Start in Control, the zoom each Mac's
+/// displays were left at, where files sent to a Mac go there, and where the person is in the introduction. Each front
+/// end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -17,6 +17,7 @@ package final class SharedPreferences {
     static let saveEnergy = "saveEnergy"
     static let zoomsToType = "zoomsToType"
     static let controlShortcut = "controlShortcut"
+    static let startsInControl = "startsInControl"
     static let zooms = "zooms"
     static let sentFiles = "sentFiles"
     static let introduction = "introduction"
@@ -59,6 +60,12 @@ package final class SharedPreferences {
     didSet { store.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
   }
 
+  /// Whether a Mac opened from this device is controlled from its first picture, where it lets this device control it,
+  /// as Settings' Start in Control says: off, so every Mac opens watched, until the person turns it on.
+  package var startsInControl: Bool {
+    didSet { store.set(startsInControl, forKey: Key.startsInControl) }
+  }
+
   /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
   /// number there; a display with none opens at Fit. Forget clears a Mac's.
   package var zooms: [String: [String: KeptZoom]] {
@@ -95,6 +102,7 @@ package final class SharedPreferences {
     macLooks = macs.looks
     saveEnergy = Self.isOn(Key.saveEnergy, in: store, first: defaults.saveEnergy)
     zoomsToType = Self.isOn(Key.zoomsToType, in: store, first: defaults.zoomsToType)
+    startsInControl = store.bool(forKey: Key.startsInControl)
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = store.kept(forKey: Key.zooms) ?? [:]
     // With no choice made, or one this build doesn't know, files are saved: a choice made already is kept.

@@ -2,7 +2,7 @@
 public enum RowTint: Equatable, Sendable {
   /// Save Energy.
   case green
-  /// Files, and Accessibility.
+  /// Files, Start in Control, and Accessibility.
   case blue
   /// Screen Recording.
   case red

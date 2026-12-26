@@ -2,8 +2,8 @@ import EchoModel
 
 /// A visit as the main window shows it: which Mac it is and which visit, what it shows, whether the Mac let this one in
 /// and whether the visit ended, whether its picture has the card, how many times a click on the picture while watching
-/// asked Control to bounce and the person switched between watching and controlling, and whether it was opened by a
-/// name or address typed, or began with a scan.
+/// asked Control to bounce and the person switched between watching and controlling, whether control began with its
+/// picture, and whether it was opened by a name or address typed, or began with a scan.
 package struct VisitShown: Equatable {
   /// The address of the Mac visited, kept after the visit ended until it is closed.
   package let address: String
@@ -33,6 +33,9 @@ package struct VisitShown: Equatable {
   /// What Echo took control for while the person controls, as they asked for it by name while watching; nil once they
   /// chose Watch or Control themselves, and while they watch.
   package let takenFor: TakeReason?
+  /// Whether control began with the visit's picture, as Settings' Start in Control says, and still stands or comes
+  /// back as it began, the person not having chosen Watch or Control themselves since: nothing says how to take it.
+  package let startedControlled: Bool
   /// Whether it was opened by a name or address the person typed, so it shows where they typed it.
   package let typed: Bool
   /// Whether it began with a scan of the code on the Mac's screen, so it shows where the person scanned.
@@ -55,6 +58,7 @@ package struct VisitShown: Equatable {
     pulse: Int,
     switches: Int = 0,
     takenFor: TakeReason? = nil,
+    startedControlled: Bool = false,
     typed: Bool = false,
     scanned: Bool = false,
     icon: MacIcon = .laptop
@@ -72,6 +76,7 @@ package struct VisitShown: Equatable {
     self.pulse = pulse
     self.switches = switches
     self.takenFor = takenFor
+    self.startedControlled = startedControlled
     self.typed = typed
     self.scanned = scanned
     self.icon = icon

@@ -230,9 +230,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
         pairCode?.startOver()
       }
     case .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checkForUpdates,
-      .checksForUpdates, .statusColor, .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale,
-      .openTailscale,
-      .showInFinder, .openLoginItems:
+      .checksForUpdates, .statusColor, .startInControl, .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut,
+      .getTailscale, .openTailscale, .showInFinder, .openLoginItems:
       handler.handle(event, from: .settings)
     }
   }

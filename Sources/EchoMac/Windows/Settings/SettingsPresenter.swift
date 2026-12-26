@@ -192,9 +192,9 @@ enum SettingsPresenter {
     )
   }
 
-  /// Keyboard: the control shortcut as keys, or while it records, what to type and why the last key typed did
-  /// nothing; the switch for system shortcuts, with the keys that go and what they wait for while they are on and
-  /// Accessibility here is off; and Zoom to Type, with a word to draw large.
+  /// Keyboard: Start in Control; the control shortcut as keys, or while it records, what to type and why the last key
+  /// typed did nothing; the switch for system shortcuts, with the keys that go and what they wait for while they are on
+  /// and Accessibility here is off; and Zoom to Type, with a word to draw large.
   static func keyboardPage(
     _ preferences: PreferenceValues,
     recording: Bool,
@@ -213,6 +213,11 @@ enum SettingsPresenter {
       shortcut.change = SettingsWords.change
     }
     return KeyboardPageState(
+      startInControl: SwitchRowState(
+        title: SettingLabelWords.startInControl,
+        detail: SettingLabelWords.startInControlDetail,
+        isOn: preferences.startsInControl
+      ),
       shortcutTitle: SettingsWords.shortcut,
       shortcut: shortcut,
       title: SettingsWords.whileYouControl,

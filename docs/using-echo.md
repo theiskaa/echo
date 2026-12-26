@@ -32,7 +32,8 @@ If Echo offers to **Reopen**, click it to apply the change.
 
 Next time, double-click the Mac in the sidebar, or select it and choose **Open**. You start out
 watching. Press **⌘ Esc** to take control, then press it again to go back to watching. You can
-change the shortcut in Settings.
+change the shortcut in Settings. To take control as soon as a Mac opens, turn on
+**Settings → Keyboard → Start in Control**.
 
 You can have one Mac open at a time. If you pick another in the sidebar, or choose **Pair…**, Echo
 asks before leaving the one that's open.
@@ -51,6 +52,9 @@ Prefer to pair without the camera? Pick a Mac from the list or enter its Tailsca
 Echo will ask you to compare the codes on both screens.
 
 ### Point and type
+
+You start out watching: tap **Take Control** to use the Mac. To take control as soon as a Mac
+opens, turn on **Start in Control** in **Settings**.
 
 Tap the picture directly or move the pointer with the trackpad below it. You can type with the
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with

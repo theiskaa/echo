@@ -48,6 +48,7 @@ extension MobilePresenterTests {
         leftHanded: false,
         dragLock: false,
         saveEnergy: true,
+        startsInControl: false,
         sentFiles: .place,
         version: "1.0",
         here: .iPad,

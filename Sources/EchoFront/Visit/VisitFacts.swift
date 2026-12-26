@@ -15,6 +15,8 @@ package struct VisitFacts {
   package var saving: SavingShown?
   /// Where files sent from a picker or pasted go on the Mac, as the person chose.
   package var sentFiles: SentFiles
+  /// Whether a visit's first picture comes controlled where the Mac allows it, as Settings' Start in Control says.
+  package var startsInControl: Bool
 
   /// Creates the facts.
   ///
@@ -26,6 +28,7 @@ package struct VisitFacts {
   ///   - shortcut: The control shortcut.
   ///   - saving: What the device saves, where it saves; none unless given.
   ///   - sentFiles: Where files sent or pasted go; placed where the person works unless given.
+  ///   - startsInControl: Whether a visit's first picture comes controlled; watched unless given.
   package init(
     name: String,
     here: Here,
@@ -33,7 +36,8 @@ package struct VisitFacts {
     showsStats: Bool,
     shortcut: ControlShortcut,
     saving: SavingShown? = nil,
-    sentFiles: SentFiles = .place
+    sentFiles: SentFiles = .place,
+    startsInControl: Bool = false
   ) {
     self.name = name
     self.here = here
@@ -42,5 +46,6 @@ package struct VisitFacts {
     self.shortcut = shortcut
     self.saving = saving
     self.sentFiles = sentFiles
+    self.startsInControl = startsInControl
   }
 }

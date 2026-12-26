@@ -1,6 +1,6 @@
 /// Settings on iOS, which are about Echo on this device, as each Mac has its page on the home: a first page with this
-/// device's name, a row for each section, Files' menu, the switches for haptics and Save Energy, and the app's name,
-/// version and a line on it at the foot; each section's page; and the pages open over the first.
+/// device's name, a row for each section, Files' menu, the switches for haptics, Save Energy and Start in Control, and
+/// the app's name, version and a line on it at the foot; each section's page; and the pages open over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
   public var title: String
@@ -27,6 +27,10 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var saveEnergy: SwitchRowState
   /// Under it, what it does: "Fewer frames a second in Low Power Mode and Low Data Mode."
   public var saveEnergyNote: String
+  /// Start in Control's switch, on the first page.
+  public var startInControl: SwitchRowState
+  /// Under it, what it does: "Take control as soon as a Mac opens, when it lets you."
+  public var startInControlNote: String
   /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
   /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
@@ -51,6 +55,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     haptics: SwitchRowState?,
     saveEnergy: SwitchRowState,
     saveEnergyNote: String,
+    startInControl: SwitchRowState,
+    startInControlNote: String,
     keyboard: MobileKeyboardSettingsState,
     touch: MobileTouchSettingsState,
     gestures: GestureListState,
@@ -68,6 +74,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.haptics = haptics
     self.saveEnergy = saveEnergy
     self.saveEnergyNote = saveEnergyNote
+    self.startInControl = startInControl
+    self.startInControlNote = startInControlNote
     self.keyboard = keyboard
     self.touch = touch
     self.gestures = gestures

@@ -6,6 +6,7 @@ struct PreferenceValues: Equatable {
   var newMacsControl: Bool
   var showStats: Bool
   var saveEnergy: Bool
+  var startsInControl: Bool
   var systemShortcuts: Bool
   var zoomsToType: Bool
   var checksForUpdates: Bool

@@ -8,6 +8,7 @@ extension PreferenceValues {
     newMacsControl: true,
     showStats: false,
     saveEnergy: true,
+    startsInControl: false,
     systemShortcuts: true,
     zoomsToType: false,
     checksForUpdates: true,

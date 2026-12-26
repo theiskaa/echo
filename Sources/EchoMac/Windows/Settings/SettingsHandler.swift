@@ -52,6 +52,8 @@ struct SettingsHandler {
       preferences.checksForUpdates = on
     case .statusColor(let color):
       preferences.statusColor = color
+    case .startInControl(let on):
+      preferences.startsInControl = on
     case .systemShortcuts(let on):
       preferences.systemShortcuts = on
     case .zoomToType(let on):

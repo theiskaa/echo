@@ -64,6 +64,7 @@ extension Visit {
     guard !isClosing, state.pairAgain(from: serial) else {
       return
     }
+    opensAsChosen()
     visiting = state.visiting
     renewFilesAndInput()
     beginPicture()

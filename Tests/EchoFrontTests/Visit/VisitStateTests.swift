@@ -64,7 +64,7 @@ struct VisitStateTests {
     #expect(paused.soundHears == nil)
   }
 
-  @Test("a Mac opened to control is not controlled later, where it didn't allow that as its first picture came")
+  @Test("control asked for as a Mac opens is the person's switch as its first picture comes, and never comes later")
   func controlNeverComesLate() {
     let mac = VisitOpened(
       address: "Studio.local",
@@ -81,13 +81,14 @@ struct VisitStateTests {
       state.openControlling()
       let came = state.heard(.connected(watching(first, control: allowed ? .allowed : .watchOnly)))
       #expect(came?.tookControl == allowed)
+      #expect(state.switches == (allowed ? 1 : 0))
       let later = state.heard(.connected(watching(first)))
       #expect(later?.tookControl == false)
       #expect(state.mode == (allowed ? .controlling : .watching))
     }
   }
 
-  @Test("a Mac paired again is watched, though it was opened to control")
+  @Test("a Mac paired again is watched, though control was asked for as it was opened")
   func pairedAgainWatches() {
     var state = VisitState()
     state.open(
