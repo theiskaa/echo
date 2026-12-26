@@ -143,6 +143,23 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: under Pointing's group, where the way to point is set for one Mac"
   )
 
+  /// Under Pointing's group, over whose choice these Macs' own ways stand.
+  ///
+  /// - Parameter macs: The Macs' names, one at the least.
+  /// - Returns: The line, naming the Mac where there is one alone.
+  static func pointingOwn(_ macs: [String]) -> String {
+    guard macs.count == 1, let name = macs.first?.inSentence else {
+      return String(
+        localized: "These Macs have their own way of pointing, so the choice above doesn't change them.",
+        comment: "Settings › Touch: under the rows of two Macs or more whose way to point the person set"
+      )
+    }
+    return String(
+      localized: "\(name) has its own way of pointing, so the choice above doesn't change it.",
+      comment: "Settings › Touch: under the row of the one Mac whose way to point the person set"
+    )
+  }
+
   /// What Automatically picks on this device, from the shape of its window: Trackpad on a phone, and on an iPad
   /// Trackpad either way up, but Touch upright where the Mac's screen leaves no room for the trackpad under it.
   static func pointingAutomaticallyLine(_ here: Here) -> String {

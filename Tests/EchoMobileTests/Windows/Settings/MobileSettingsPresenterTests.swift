@@ -106,6 +106,21 @@ struct MobileSettingsPresenterTests {
     #expect(iPad.pointingFootnote == "A Mac can have its own way of pointing, on its page.")
   }
 
+  @Test("a Mac with its own way of pointing has a row that opens its page, and the Mac open now its page's menu")
+  func macsWithTheirOwnWay() throws {
+    let studio = MacPointing(choiceID: "key", id: "Studio.local", name: "Studio", way: .touch, isOpen: false)
+    let work = MacPointing(choiceID: "other", id: "Work.local", name: "Work", way: .trackpad, isOpen: true)
+    let one = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio], here: .iPhone)
+    #expect(one.macs == [MacPointingState(id: "key", page: "Studio.local", name: "Studio", way: "Touch")])
+    #expect(one.pointingFootnote == "Studio has its own way of pointing, so the choice above doesn't change it.")
+    let both = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio, work], here: .iPhone)
+    #expect(
+      both.pointingFootnote == "These Macs have their own way of pointing, so the choice above doesn't change them."
+    )
+    let menu = try #require(both.macs.last?.menu)
+    #expect(menu == MenuRowState(title: "Work", choices: ["Default", "Trackpad", "Touch"], chosen: 1))
+  }
+
   @Test("Pointing's choices set Trackpad, Touch and Automatically, by their places")
   func pointingPlaces() {
     #expect(MobileSettingsPresenter.pointing(0) == .trackpad)

@@ -401,6 +401,7 @@ final class MobileController {
               look: looks.thisDevice,
               keys: keysChoice,
               pointing: preferences.pointingDefault,
+              macs: MacPointing.of(listed, picks: preferences.pointing, looks: looks, visit: visit?.shown),
               tracking: preferences.trackingSpeed,
               leftHanded: preferences.padPlaces.leftHanded,
               dragLock: preferences.dragLock,
@@ -710,6 +711,9 @@ final class MobileController {
       preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
     case .macPointing(let id, let place):
       preferences.pointing[id] = MobileSettingsPresenter.macPointing(place)
+    case .macPage(let id):
+      closeSettings()
+      select(id)
     case .trackingSpeed(let step):
       preferences.trackingSpeed = TrackingSpeed(step: step)
     case .leftHanded(let on):

@@ -18,6 +18,8 @@ extension MobileEvent {
     case .periodEscapes(let on): self = .periodEscapes(on)
     case .swipeKey(let place): self = .swipeKey(place)
     case .pointing(let place): self = .pointing(place)
+    case .mac(let id): self = .macPage(id)
+    case .macPointing(let id, let place): self = .macPointing(id, place)
     case .trackingSpeed(let step): self = .trackingSpeed(step)
     case .leftHanded(let on): self = .leftHanded(on)
     case .dragging(let place): self = .dragging(place)

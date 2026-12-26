@@ -16,17 +16,7 @@ struct PageLink<Page: Hashable>: View {
   var body: some View {
     NavigationLink(value: page) {
       FormRow(symbol: symbol, icon: icon, title: title) {
-        HStack(spacing: Spacing.s) {
-          if let value {
-            Text(value)
-              .font(Typography.rowValue)
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
-              .minimumScaleFactor(Typography.oneLineLeastScale)
-          }
-          RowChevron()
-        }
-        .layoutPriority(-1)
+        RowWay(value: value)
       }
       .contentShape(Rectangle())
     }

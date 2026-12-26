@@ -67,6 +67,8 @@ public enum MobileEvent: Equatable, Sendable {
   /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page, by the Mac's id there and
   /// the choice's place.
   case macPointing(String, Int)
+  /// Opens a Mac's page from Settings, which closes, by the id of its row.
+  case macPage(String)
   /// How fast Trackpad mode's pointer goes: the step of Settings' slider.
   case trackingSpeed(Int)
   /// Whether the pad's corner stands on its left: Left Hand's switch in Settings › Touch.

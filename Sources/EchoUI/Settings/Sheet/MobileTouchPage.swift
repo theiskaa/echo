@@ -2,9 +2,10 @@ import SwiftUI
 
 /// Touch in Settings on iOS, in three groups of plain rows. Pointing: how fingers point on a Mac the person picked no
 /// way for, Trackpad, Touch or Automatically, as tiles, and under them one line, what the chosen one does, which
-/// changes as another is chosen. Trackpad: how fast Trackpad mode's pointer goes, as a slider, Left Hand, which stands
-/// the pad's corner on its left, and Dragging, when a drag drops. Help: the row that opens the gestures on the Mac's
-/// picture, and the one that plays the trackpad's lesson again. The page's accent is what is chosen and what is on.
+/// changes as another is chosen, then the Macs with their own way, each a row that opens its page. Trackpad: how fast
+/// Trackpad mode's pointer goes, as a slider, Left Hand, which stands the pad's corner on its left, and Dragging, when
+/// a drag drops. Help: the row that opens the gestures on the Mac's picture, and the one that plays the trackpad's
+/// lesson again. The page's accent is what is chosen and what is on.
 struct MobileTouchPage: View {
   let state: MobileTouchSettingsState
   let title: String
@@ -25,6 +26,13 @@ struct MobileTouchPage: View {
         }
         // The chosen tile says it.
         .accessibilityHidden(true)
+        ForEach(state.macs) { mac in
+          if let menu = mac.menu {
+            MenuRow(row: menu) { send(.macPointing(mac.id, $0)) }
+          } else {
+            ValueWayRow(title: mac.name, value: mac.way) { send(.mac(mac.page)) }
+          }
+        }
       }
       FormGroup(title: state.trackpadTitle, look: .sheet, rowsLead: .nothing) {
         SliderRow(row: state.trackingSpeed) { send(.trackingSpeed($0)) }
