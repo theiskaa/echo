@@ -18,7 +18,7 @@ Echo will ask for a few permissions as you set it up.
 | Click and type on this Mac | Accessibility, called Device Control and Data Access on newer versions of macOS |
 | Find nearby devices | Local Network |
 
-You can check the screen and control permissions in **Echo → Settings → Sharing**.
+You can check the screen and control permissions in **Echo → Settings → Permissions**.
 If Echo offers to **Reopen**, click it to apply the change.
 
 ## From another Mac
@@ -89,7 +89,8 @@ You make these choices on the Mac you're sharing.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 
-Sound and Unlock are off by default. You can change them later in **Settings → Macs**.
+Sound and Unlock are off by default. You can change them later in **Settings → Devices**,
+in the **⋯** menu on the device's card.
 
 When your Mac locks, file transfers, clipboard sharing and sound stop. Regular clicks and
 keystrokes won't go through until you unlock the Mac. You can do that at the Mac itself or use
@@ -134,8 +135,8 @@ picture pauses, they do nothing until it's back. Only the key for taking control
 Choose **Disconnect** on the device you're using or click **Stop** in the banner on the shared
 Mac. A remembered device can still reconnect.
 
-To make it ask again, open **Settings → Macs** on the shared Mac and choose **Don't Let It Open
-This Mac…** from the **⋯** menu on the device's card. To stop sharing with everyone, turn off
+To make it ask again, open **Settings → Devices** on the shared Mac and choose **Don't Let It
+Open This Mac…** from the **⋯** menu beside the device. To stop sharing with everyone, turn off
 **Share this Mac**.
 
 [Get help](../SUPPORT.md) · [Read the privacy policy](https://echotail.net/privacy) · [Back to Echo](../README.md)

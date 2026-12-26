@@ -8,6 +8,18 @@
         .background(ground)
     }
 
+    func sampleSettings() -> some View {
+      padding(SettingsLayout.pageInset)
+        .frame(width: SettingsLayout.window.width - SettingsLayout.sidebarWidth)
+        .background(Colors.settingsPage)
+    }
+
+    func sampleSettingsSidebar() -> some View {
+      padding(SettingsLayout.sidebarInset)
+        .frame(width: SettingsLayout.sidebarWidth)
+        .background(Colors.settingsSidebar)
+    }
+
     func sampleSidebar() -> some View {
       padding(MainLayout.sidebarInset)
         .frame(width: MainLayout.sidebarWidth)

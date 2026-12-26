@@ -28,9 +28,9 @@ struct Configuration {
   let sent: URL
   /// This Mac's local host name, such as "home.local", which other Macs on the network dial.
   let localHost: String?
-  /// The app's version, as About shows it.
+  /// The app's version, as Settings › General shows it.
   let version: String
-  /// The app's build, as About shows it and an update is checked against: a whole number, as text.
+  /// The app's build, as the About panel shows it and an update is checked against: a whole number, as text.
   let build: String
   /// Where this copy of Echo is, so Reopen can open it again, and an update replaces it.
   let app: URL

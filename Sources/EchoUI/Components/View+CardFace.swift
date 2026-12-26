@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-  /// Sets the view on a window's card (``CardFace``).
+  /// Sets the view on the main window's card (``CardFace``).
   ///
   /// - Parameters:
   ///   - isOnStage: Whether a visit's picture has the card, which darkens it.
@@ -10,7 +10,7 @@ extension View {
   /// - Returns: The view on the card.
   func cardFace(
     isOnStage: Bool = false,
-    radius: CGFloat = WindowChrome.cardRadius,
+    radius: CGFloat,
     edge: CGFloat = 1
   ) -> some View {
     modifier(CardFace(isOnStage: isOnStage, radius: radius, edge: edge))

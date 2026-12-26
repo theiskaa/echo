@@ -63,6 +63,7 @@
             title: "Take or give back control",
             detail: nil,
             change: "Change Shortcut…",
+            changeLabel: "Change Shortcut…",
             reset: nil
           ),
           shortcutShown: "⌘ /",

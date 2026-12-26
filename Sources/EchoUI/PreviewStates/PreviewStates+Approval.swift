@@ -10,7 +10,7 @@
       remember: SwitchRowState(title: "Remember it", detail: nil, isOn: true, symbol: "bookmark"),
       hear: SwitchRowState(title: "Let it hear this Mac", detail: nil, isOn: false, symbol: "speaker.wave.2"),
       unlock: SwitchRowState(title: "Let it unlock this Mac", detail: nil, isOn: false, symbol: "lock.open"),
-      note: "You can change sound and unlock in Settings › Macs.",
+      note: "Change sound and unlock in Settings › Devices.",
       deny: "Don't Allow",
       allow: "Allow",
       countdown: "Closes in 0:52"
@@ -60,13 +60,13 @@
       state.code = nil
       state.control = nil
       state.remember = nil
-      state.note = "You can change these in Settings › Macs."
+      state.note = "You can change these in Settings › Devices."
     }
 
     /// The same for one that will only watch: no Unlock.
     static let approvalScannedOnlyWatch = variant(approvalScanned) { state in
       state.unlock = nil
-      state.note = "You can change this in Settings › Macs."
+      state.note = "You can change this in Settings › Devices."
     }
   }
 #endif

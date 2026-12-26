@@ -2,23 +2,22 @@ import SwiftUI
 
 extension Colors {
   /// Settings' section icons, each from its top colour to its foot colour, the hue moving a little as it darkens, the
-  /// same in light and dark. Grey for Sharing, the device's own settings.
-  static let tileSharingTop = Color(hex: 0xA9B0B9)
-  static let tileSharingFoot = Color(hex: 0x7A818B)
+  /// same in light and dark. Grey for General; Keyboard's is a key's dark grey in the Mac's sidebar, and violet on iOS.
+  static let tileGeneralTop = Color(hex: 0xA9B0B9)
+  static let tileGeneralFoot = Color(hex: 0x7A818B)
   static let tileMacsTop = Color(hex: 0x4AA8FF)
   static let tileMacsFoot = Color(hex: 0x0E6CF2)
   static let tilePictureTop = Color(hex: 0x62DC7D)
   static let tilePictureFoot = Color(hex: 0x22AD49)
-  static let tileKeyboardTop = Color(hex: 0x8E89FF)
-  static let tileKeyboardFoot = Color(hex: 0x5A4DEA)
+  static let tileKeyboardTop = Color(hex: Platform.pick(mac: 0x6A6E76, mobile: 0x8E89FF))
+  static let tileKeyboardFoot = Color(hex: Platform.pick(mac: 0x3A3D44, mobile: 0x5A4DEA))
   static let tileTouchTop = Color(hex: 0xFFB54C)
   static let tileTouchFoot = Color(hex: 0xFF7A16)
-  /// A recording permission's row, red as Privacy and Security colours it.
-  static let tileRecordingTop = Color(hex: 0xFF7A6E)
-  static let tileRecordingFoot = Color(hex: 0xE5352B)
-  /// A setting's row inside a page: a quiet grey.
-  static let tileRowTop = Color(hex: 0xA3AAB3)
-  static let tileRowFoot = Color(hex: 0x767D87)
+  static let tilePermissionsTop = Color(hex: 0xFF9A5C)
+  static let tilePermissionsFoot = Color(hex: 0xF0562B)
+  /// Screen Recording's tile on its card in the Mac's Settings, in the red of a recording's light.
+  static let tileRecordingTop = Color(hex: 0xFF7468)
+  static let tileRecordingFoot = Color(hex: 0xEE3B30)
   /// The sheen from an icon's top.
   static let tileSheen = Color.white.opacity(0.16)
   /// The rim's light along the top and its shade along the foot, stronger in dark so the edge holds on the ground.

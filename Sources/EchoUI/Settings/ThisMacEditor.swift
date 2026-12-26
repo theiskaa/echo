@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The editor of this Mac's name and icon, hanging from the Edit… on Sharing that opens it.
+/// The editor of this Mac's name and icon, hanging from Edit… on this Mac's page.
 struct ThisMacEditor: ViewModifier {
   let editor: MacEditorState?
   let send: (SettingsEvent) -> Void

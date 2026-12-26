@@ -169,7 +169,7 @@ struct PairCodePresenterTests {
         preferences: PreferenceValues.standard,
         permissions: [:],
         openAtLogin: false,
-        version: ("1.0", "1"),
+        version: "1.0",
         updates: false,
         macOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0),
         pairCode: session,

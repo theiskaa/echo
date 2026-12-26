@@ -12,35 +12,26 @@ struct NoteRow: View {
     VStack(alignment: .leading, spacing: Spacing.m) {
       Text(text)
         .font(Typography.small)
-        .foregroundStyle(ink)
+        // Quiet words in a colour of their own: over the list's glass on iOS SwiftUI's secondary is fainter.
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
       if let action {
         Button(action.title, action: action.perform)
           .buttonStyle(.capsule(.quiet, .small))
       }
     }
-    .padding(.vertical, look.noteInset)
+    .padding(.vertical, Spacing.l)
     .frame(maxWidth: .infinity, minHeight: look.rowHeight, alignment: .leading)
     .padding(.horizontal, look.rowInset.leading)
-  }
-
-  // Quiet words, on iOS in a colour of their own: over the list's glass SwiftUI's secondary is fainter.
-  private var ink: AnyShapeStyle {
-    Platform.pick(mac: AnyShapeStyle(.secondary), mobile: AnyShapeStyle(Colors.secondaryLabel))
   }
 }
 
 #if DEBUG
-  #Preview("Alone in the Mac's Settings, and over a button on a page, light and dark") {
+  #Preview("Over a button on a page, light and dark") {
     let note = PreviewStates.localNetworkOff
-    LightAndDark(alignment: .top) {
-      VStack(spacing: Spacing.l) {
-        FormGroup(look: .card) {
-          NoteRow(text: PreviewStates.settingsNoMacs.empty)
-        }
-        FormGroup(look: .page) {
-          NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
-        }
+    LightAndDark {
+      FormGroup(look: .page) {
+        NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
       }
       .padding(Spacing.xl)
       .frame(width: SettingsLayout.formWidth)

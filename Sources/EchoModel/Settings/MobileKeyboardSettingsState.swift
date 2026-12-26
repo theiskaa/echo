@@ -25,7 +25,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var lineTyping: SwitchRowState
   /// "With a keyboard attached", over what an attached keyboard does.
   public var hardwareKeyboard: String
-  /// The control shortcut's card, on its own page, as the Mac's Settings draws it.
+  /// The control shortcut's card, on its own page.
   public var shortcut: ShortcutCardState
   /// The control shortcut as its row shows it, the key apart from its modifiers: "⌘ /".
   public var shortcutShown: String

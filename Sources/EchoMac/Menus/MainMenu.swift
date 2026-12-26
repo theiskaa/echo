@@ -249,7 +249,7 @@ enum MainMenu {
         action: actions.lookAgain
       )
     )
-    // For the main window or Settings while it is key: Hide while the sidebar shows, beside the card or over it.
+    // For the main window while it is key: Hide while the sidebar shows, beside the card or over it.
     view.addItem(
       MenuAction.item(
         MainWords.hideSidebar,

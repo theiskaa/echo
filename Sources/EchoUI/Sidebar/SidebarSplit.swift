@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A sidebar beside a card, and the toggle over them in the window's space, as the main window and Settings both stand.
+/// A sidebar beside a card, and the toggle over them in the window's space, as the main window stands.
 /// It keeps its own drawn copy of the sidebar's mode (``SidebarShift``), so each change moves as one: the sidebar's
 /// edge, the card's leading edge and the header's words travel together on ``Motion/slide``, the sidebar's content laid
 /// out at its whole width and cut off by its edge, and pressed again mid-way every part turns back from where it is.
@@ -49,13 +49,13 @@ struct SidebarSplit<Side: View, Content: View>: View {
   ///   - card: The card, given how the sidebar stands as it moves.
   init(
     mode: SidebarMode,
-    overlay: Bool = false,
-    layout: WindowLayout = .window,
-    chromeShare: CGFloat = 1,
+    overlay: Bool,
+    layout: WindowLayout,
+    chromeShare: CGFloat,
     windowButtons: CGPoint,
     toggleWords: SidebarToggleState,
     toggle: @escaping () -> Void,
-    dismissOverlay: @escaping () -> Void = {},
+    dismissOverlay: @escaping () -> Void,
     @ViewBuilder sidebar: @escaping (_ overCard: Bool) -> Side,
     @ViewBuilder card: @escaping (SidebarSlide) -> Content
   ) {

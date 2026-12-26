@@ -1,13 +1,14 @@
 import AppKit
 import EchoFront
 import EchoHost
+import EchoLink
 import EchoUI
 import EchoWire
 import SwiftUI
 
-/// The Settings window, in the main window's style: the sidebar and the page in one hosting view under a title band an
-/// empty unified toolbar makes, so the window buttons sit level with the sidebar's toggle and the title band's words.
-/// Made once and shown again on request. While it is open, its permissions follow macOS.
+/// The Settings window: the sidebar and the chosen section's page in one hosting view, under a title band an empty
+/// unified toolbar makes, so the window buttons sit level with the page's name. One size on every page. Made once and
+/// shown again on request. While it is open, its permissions follow macOS.
 final class SettingsController: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private let hosting: NSHostingView<SettingsView>
@@ -19,6 +20,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private var following: Following?
   private var activation: (any NSObjectProtocol)?
   private var keys: Any?
+  private var menus: (any NSObjectProtocol)?
+  // When the last of Echo's menus opened, by the clock events are stamped with, which what chose its item came after.
+  private var menuOpened: TimeInterval?
   /// What Settings keeps of its own.
   private(set) var session = SettingsSession()
   /// The sheet that pairs an iPhone or iPad, made with the window it shows over.
@@ -36,43 +40,45 @@ final class SettingsController: NSObject, NSWindowDelegate {
   ///   - handler: What Settings does with the person's choices, as the introduction and the banner do.
   ///   - hidden: Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
   ///   - presence: Whether the person is at this Mac.
-  init(handler: SettingsHandler, hidden: HiddenWindows, presence: Presence) {
+  ///   - confirm: Asks macOS to confirm the owner, as ``UnlockPress`` does; macOS's own dialog unless given.
+  init(
+    handler: SettingsHandler,
+    hidden: HiddenWindows,
+    presence: Presence,
+    confirm: @escaping (String) async -> Bool = { await OwnerCheck.confirm($0) }
+  ) {
     self.handler = handler
     hear = HearPress(echo: handler.echo)
-    unlock = UnlockPress(echo: handler.echo)
+    unlock = UnlockPress(echo: handler.echo, confirm: confirm)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
-      contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      contentRect: NSRect(origin: .zero, size: SettingsLayout.window),
+      styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
       backing: .buffered,
       defer: true
     )
     super.init()
-    // The title is for the Window menu and the app switcher; the title band says the section's name.
+    // The title is for the Window menu and the app switcher; the title band says the page's name.
     window.title = SettingsWords.title
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
     window.titlebarSeparatorStyle = .none
     window.toolbar = bar
     window.toolbarStyle = .unified
-    // The window keeps its width and grows taller, as System Settings'; the content fills it.
+    // The window decides its size, and the content fills it.
     hosting.sizingOptions = []
     // As the main window's: a page that scrolls would reach up over the title band and take its buttons' clicks.
     hosting.safeAreaRegions = []
-    window.contentMinSize = CGSize(width: SettingsLayout.size.width, height: SettingsLayout.leastHeight)
-    window.contentMaxSize = CGSize(width: SettingsLayout.size.width, height: .greatestFiniteMagnitude)
     window.contentView = hosting
     window.isReleasedWhenClosed = false
     // Over a visit in full screen on the Space the person is on, rather than taking them back to the desktop's.
     window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
     window.delegate = self
-    // Centred the first time; after that it opens where the person left it, this launch and the next.
+    // Centred the first time; after that it opens where the person left it, this launch and the next. A window that
+    // can't be resized takes only the place back, so an earlier Settings' size never comes with it.
     window.center()
     window.setFrameAutosaveName(Self.placeName)
-    // A place kept by an earlier Settings keeps its origin and its height; its width is always Settings' own.
-    let height = window.contentRect(forFrameRect: window.frame).height
-    window.setContentSize(CGSize(width: SettingsLayout.size.width, height: max(height, SettingsLayout.leastHeight)))
     pairCode = PairCodeController(
       sharing: .live(handler.echo, presence: presence),
       hidden: hidden,
@@ -85,9 +91,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
     }
   }
 
-  /// Brings Settings to the front at Sharing, with the code an iPhone or iPad scans to pair on its sheet.
+  /// Brings Settings to the front at Devices, with the code an iPhone or iPad scans to pair on its sheet.
   func showPairCode() {
-    show(section: .sharing)
+    show(section: .macs)
     pairCode?.show()
   }
 
@@ -122,6 +128,13 @@ final class SettingsController: NSObject, NSWindowDelegate {
       ) { [loginItem = handler.loginItem] _ in
         MainActor.assumeIsolated { loginItem.refresh() }
       }
+      menus = NotificationCenter.default.addObserver(
+        forName: NSMenu.didBeginTrackingNotification,
+        object: nil,
+        queue: nil
+      ) { [weak self] _ in
+        MainActor.assumeIsolated { self?.menuOpened = ProcessInfo.processInfo.systemUptime }
+      }
       keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
         self?.answer(event) == true ? nil : event
       }
@@ -129,38 +142,23 @@ final class SettingsController: NSObject, NSWindowDelegate {
       redraw()
     }
     if !window.isVisible {
-      // Laid out and drawn before it shows, with the buttons where they stand, so it never comes on screen half drawn.
-      measureButtons()
+      // Laid out and drawn before it shows, so it never comes on screen half drawn.
       window.contentView?.layoutSubtreeIfNeeded()
       window.displayIfNeeded()
     }
     NSApplication.shared.activate()
     window.makeKeyAndOrderFront(nil)
-    // On screen, AppKit has placed the buttons for good.
-    measureButtons()
   }
 
-  /// Whether the sidebar shows, which the View menu's item says while Settings is key; nil while it isn't.
-  var sidebarShown: Bool? {
-    window.isKeyWindow ? session.sidebar == .shown : nil
-  }
-
-  /// Hides the sidebar, or shows it, from the toggle, the View menu or ⌃⌘S.
-  func toggleSidebar() {
-    session.toggleSidebar()
-    redraw()
-  }
-
-  /// The section shown and whether there is one above and below it, which the View menu's Settings items say while
-  /// Settings is key; nil while it isn't.
-  var menu: SettingsMenuState? {
+  /// What the View menu shows of Settings while it is key; nil while it isn't.
+  var menuWhileKey: SettingsMenuState? {
     guard window.isKeyWindow else {
       return nil
     }
     return SettingsMenuState(
       section: session.section,
-      hasPrevious: session.previous != nil,
-      hasNext: session.next != nil
+      canGoBack: session.canGoBack,
+      canGoForward: session.canGoForward
     )
   }
 
@@ -192,9 +190,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
-  /// section, the previous and next one, the search, the sidebar and this Mac's name and icon are the session's; the
-  /// sheet that pairs an iPhone or iPad is its controller's; Sound is this window's, which reads the press; the rest
-  /// are the app's, as from the introduction and the banner.
+  /// section and this Mac's name and icon are the session's; the sheet that pairs an iPhone or iPad is its
+  /// controller's; Sound and Unlock are this window's, which reads the press; the rest are the app's, as from the
+  /// introduction and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {
@@ -202,13 +200,11 @@ final class SettingsController: NSObject, NSWindowDelegate {
     case .choose(let section):
       apply(session.turn(to: section))
       redraw()
-    case .toggleSidebar:
-      toggleSidebar()
-    case .search(let query):
-      session.query = query
+    case .back:
+      apply(session.goBack())
       redraw()
-    case .previous, .next:
-      apply(session.step(next: event == .next))
+    case .forward:
+      apply(session.goForward())
       redraw()
     case .editThisMac:
       let echo = handler.echo
@@ -225,75 +221,64 @@ final class SettingsController: NSObject, NSWindowDelegate {
     case .answerScan(let answer):
       pairCode?.answer(answer)
     case .letHear(let row, let allows):
-      letHear(row, allows: allows)
+      answer(row) { [hear] in hear.answer($0, name: $1, allows: allows, from: $2) }
     case .letUnlock(let row, let allows):
-      letUnlock(row, allows: allows)
+      answer(row) { [unlock] in unlock.answer($0, name: $1, allows: allows, from: $2) }
     case .share(let on):
       handler.handle(event, from: .settings)
       if on {
         pairCode?.startOver()
       }
-    case .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checksForUpdates,
-      .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale, .openTailscale, .showInFinder,
-      .openLoginItems:
+    case .newMacsControl, .allow, .reopen, .openAtLogin, .forget, .forgetOpened, .picture, .checkForUpdates,
+      .checksForUpdates, .systemShortcuts, .zoomToType, .recordShortcut, .resetShortcut, .getTailscale,
+      .openTailscale,
+      .showInFinder, .openLoginItems:
       handler.handle(event, from: .settings)
     }
   }
 
-  // Sound on a remembered Mac, by the rule the banner's answer follows too.
-  private func letHear(_ row: String, allows: Bool) {
-    // Read first, while AppKit is still handling the click or key that ran the switch, if one did.
-    let origin = PressOrigin.now(in: window)
+  // Sound or Unlock in a remembered device's menu: the press is read first, while AppKit still has the click or key
+  // that chose it, if one did.
+  private func answer(_ row: String, with press: (KeyHash, String, PressOrigin) -> Void) {
+    let origin = PressOrigin.now(inMenuOf: window, openedAt: menuOpened)
     let echo = handler.echo
     guard let mac = echo.macs.mac(row: row) else {
       return
     }
     let name = echo.looks.look(of: mac)
       .shownName(own: mac.name)
-    hear.answer(mac.key, name: name, allows: allows, from: origin)
+    press(mac.key, name, origin)
   }
 
-  // Unlock on a remembered device: the press is read first, while AppKit is still handling the click or key that ran
-  // the switch, if one did.
-  private func letUnlock(_ row: String, allows: Bool) {
-    let origin = PressOrigin.now(in: window)
-    let echo = handler.echo
-    guard let mac = echo.macs.mac(row: row) else {
-      return
-    }
-    let name = echo.looks.look(of: mac)
-      .shownName(own: mac.name)
-    unlock.answer(mac.key, name: name, allows: allows, from: origin)
-  }
-
-  // Where the window buttons end (``NSWindow/buttonsEnd``), which the toggle and the title band's words keep clear of.
-  private func measureButtons() {
-    guard let buttons = window.buttonsEnd, buttons != session.windowButtons else {
-      return
-    }
-    session.windowButtons = buttons
-    redraw()
-  }
-
-  // The keys Settings answers itself while it is key (``SettingsKeys``): ⌘1 to ⌘N, ⌘[ and ⌘] even while a field takes
-  // the keys, ↑ and ↓ while none does. A sheet over it is key in its place, so they wait while it is up. Whether it is
-  // key decides, not the window a key names: one typed while the search field has the keys doesn't name this window,
-  // and went on to the field.
+  // The keys Settings answers itself while it is key (``SettingsKeys``). A sheet over it, or the name's editor, is key
+  // in its place, so they wait while one is up.
   private func answer(_ event: NSEvent) -> Bool {
     guard
       window.isKeyWindow,
-      let answer = SettingsKeys.event(
+      let does = SettingsKeys.event(
         keyCode: event.keyCode,
         characters: event.charactersIgnoringModifiers,
         modifiers: Modifiers(event.modifierFlags),
-        typing: window.firstResponder is NSText,
-        recording: handler.shortcut.isRecording
+        shown: session.section,
+        recording: handler.shortcut.isRecording,
+        pageHasKeys: pageHasKeys
       )
     else {
       return false
     }
-    send(answer)
+    send(does)
     return true
+  }
+
+  // Whether a control of the page has the keys. At rest the window's first responder is the window or the hosting
+  // view. With Keyboard Navigation on, a control reached with Tab makes it the control's own view, as a switch's, or
+  // the view SwiftUI keeps in the key loop at the control's place (a `KeyViewProxy`, measured on macOS 27.0). One in
+  // the sidebar isn't the page's, so the arrows still turn the page from there.
+  private var pageHasKeys: Bool {
+    guard let view = window.firstResponder as? NSView, view !== hosting else {
+      return false
+    }
+    return view.convert(view.bounds, to: hosting).midX > SettingsLayout.sidebarWidth
   }
 
   // Another window taking the keys stops a recording, so a shortcut typed there is that window's.
@@ -301,17 +286,32 @@ final class SettingsController: NSObject, NSWindowDelegate {
     handler.shortcut.stop()
   }
 
+  // A question or a sheet keeps its app from quitting unless told otherwise, and Reopen and an update quit Echo.
+  func window(_ window: NSWindow, willPositionSheet sheet: NSWindow, using rect: NSRect) -> NSRect {
+    sheet.preventsApplicationTerminationWhenModal = false
+    return rect
+  }
+
+  /// Keeps this Mac's name and icon as they show in their editor, if it is open, as Settings closes or Echo quits.
+  func keepEdit() {
+    apply(session.keepEdit())
+  }
+
   func windowWillClose(_ notification: Notification) {
     pairCode?.windowClosed()
     hear.stop()
     unlock.stop()
-    apply(session.keepEdit())
+    keepEdit()
     following?.stop()
     following = nil
     if let activation {
       NotificationCenter.default.removeObserver(activation)
     }
     activation = nil
+    if let menus {
+      NotificationCenter.default.removeObserver(menus)
+    }
+    menus = nil
     if let keys {
       NSEvent.removeMonitor(keys)
     }
@@ -344,7 +344,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       problem: echo.problem,
       reopening: echo.reopening,
       handingOver: echo.handingOver,
-      version: (handler.configuration.version, handler.configuration.build),
+      version: handler.configuration.version,
       updates: handler.configuration.updateSource != nil,
       macOS: handler.configuration.macOS,
       pairCode: pairCode,

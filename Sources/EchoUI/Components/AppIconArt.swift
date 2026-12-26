@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app icon: Echo in ink on a white tile, drawn at any size so the icon files and Settings' About share it.
+/// The app icon: Echo in ink on a white tile, drawn at any size so the icon files and Settings' General page share it.
 public struct AppIconArt: View {
   let side: CGFloat
   let square: Bool

@@ -63,7 +63,7 @@ default. Echo never saves your password or logs what you type or copy. Anything 
 manager marks as private stays on the device where you copied it.
 
 Echo for Mac checks for updates when you open its window, at most once a day. You can turn this
-off in **Settings → About** or choose **Check for Updates…** at any time. Click **Update** to
+off in **Settings → General** or choose **Check for Updates…** at any time. Click **Update** to
 download a new version. On iPhone and iPad, updates come through Apple.
 
 Read [how Echo checks devices and updates](docs/architecture.md#pairing-and-updates) or see

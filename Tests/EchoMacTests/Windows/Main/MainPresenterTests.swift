@@ -755,7 +755,7 @@ struct MainPresenterTests {
         mayConnectHere: true,
         mayControl: controls
       )
-      let ends = "until you choose Don't Let It Open This Mac in Settings › Macs here."
+      let ends = "until you choose Don't Let It Open This Mac in Settings › Devices here."
       for (sharing, lets) in [
         (true, "Office can still \(may) this Mac"),
         (false, "Whenever this Mac is shared, Office can \(may) it"),

@@ -35,10 +35,6 @@ public struct MainView<Picture: View>: View {
     .sheet(isPresented: showsCode) {
       if let code = state.introduction?.code {
         PairCodeSheet(state: code, send: settings)
-          #if os(macOS)
-            // Reopen under this sheet quits Echo, which AppKit stops while a sheet is up.
-            .presentationPreventsAppTermination(false)
-          #endif
       }
     }
   }

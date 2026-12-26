@@ -23,11 +23,11 @@ struct DeviceNameRow: View {
     HStack(spacing: look.tileGap) {
       Tile(
         symbol: state.symbol,
-        side: look.summaryTile * tileScale,
-        iconSize: look.summaryTile * FormLook.deviceSymbolShare * tileScale
+        side: look.tile * tileScale,
+        iconSize: look.tile * FormLook.deviceSymbolShare * tileScale
       )
       TextField(state.own, text: Binding(get: { state.name }, set: { change($0) }))
-        .font(look.summaryName)
+        .font(Typography.headline)
         .focused($focused)
         .submitLabel(.done)
         .autocorrectionDisabled()

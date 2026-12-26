@@ -35,7 +35,7 @@ enum Typography {
   static let soundMark = Font.caption
   /// A viewer state's help line, when the fix is on the other Mac.
   static let help = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
-  /// The path in a help line, such as Echo Settings › Macs.
+  /// The path in a help line, such as Echo Settings › Devices.
   static let helpStrong = Platform.pick(
     mac: Font.system(size: 11.5, weight: .semibold),
     mobile: Font.footnote.weight(.semibold)
@@ -125,6 +125,4 @@ enum Typography {
   static let cardName = Font.title2.bold()
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
-  /// The app's name in the Mac's About.
-  static let aboutTitle = Font.system(size: 20, weight: .bold)
 }

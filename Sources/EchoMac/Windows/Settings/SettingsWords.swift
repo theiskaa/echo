@@ -1,54 +1,86 @@
 import EchoFront
+import EchoUI
 import Foundation
 
 /// Settings' words, some of which the introduction and the banner say too.
 enum SettingsWords {
   static let title = String(localized: "Settings", comment: "The Settings window's title")
   static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver's name for the sidebar")
-  static let search = String(localized: "Search", comment: "Settings: the search at the top of the sidebar")
-  static let clearSearch = String(localized: "Clear", comment: "Settings: VoiceOver's name for emptying the search")
-  static let noResults = String(
-    localized: "No Results",
-    comment: "Settings: the sidebar when nothing matches the search"
+  static let back = String(localized: "Back", comment: "Settings: goes back to the page seen before")
+  static let forward = String(localized: "Forward", comment: "Settings: goes forward to the page Back left")
+  static let isShared = String(
+    localized: "Shared",
+    comment: "Settings' sidebar: under this Mac's name, while it is shared"
   )
-  static let previousSection = String(
-    localized: "Previous Section",
-    comment: "Settings: turns to the section above the one shown in the sidebar"
+  static let notShared = String(
+    localized: "Not shared",
+    comment: "Settings' sidebar: under this Mac's name, while it isn't shared"
   )
-  static let nextSection = String(
-    localized: "Next Section",
-    comment: "Settings: turns to the section below the one shown in the sidebar"
+  static let problem = String(
+    localized: "Problem",
+    comment: "Settings' sidebar: under this Mac's name, while its page says what is wrong; about ten letters fit"
   )
-  static let sharing = String(localized: "Sharing", comment: "Settings › Sharing: the group of its switches")
-  static let sharingLead = String(
-    localized: "Who can see and use this Mac, and what Echo needs from macOS.",
-    comment: "Settings: under Sharing's title"
+  static let updating = String(
+    localized: "Updating…",
+    comment: "Settings' sidebar: under this Mac's name, while an install hands sharing over; about ten letters fit"
   )
-  static let macsLead = String(
-    localized: "The devices you have paired, and what each may do here.",
-    comment: "Settings: under Macs' title"
+  static let needsPermission = String(
+    localized: "Echo needs a permission",
+    comment: "Settings' sidebar: what the dot beside Permissions means, as a tooltip and for VoiceOver"
   )
-  static let pictureLead = String(
-    localized: "How the other Mac's screen is shown here.",
-    comment: "Settings: under Picture's title"
-  )
-  static let keyboardLead = String(
-    localized: "Your shortcut for control, and which keys go across.",
-    comment: "Settings: under Keyboard's title"
-  )
-  static let nameDetail = String(
+  static let lookDetail = String(
     localized: "Your other devices see this name and icon.",
-    comment: "Settings › Sharing: under this Mac's name"
+    comment: "Settings › This Mac: under this Mac's name"
   )
-  static let permissions = String(localized: "Permissions", comment: "Settings › Sharing: the group of permissions")
-  static let whileWatching = String(localized: "While you watch", comment: "Settings › Picture: the group of rows")
 
-  static func appVersion(_ version: String) -> String {
-    String(localized: "Echo \(version)", comment: "Settings: the app and its version, at the sidebar's foot")
+  /// Where this Mac stands, under its name on its page: whether it is shared, then more on that.
+  static func standing(_ shared: String, _ more: String) -> String {
+    String(
+      localized: "\(shared) · \(more)",
+      comment: "Settings › This Mac: under this Mac's name, Shared or Not shared, then how many devices can open it"
+    )
   }
+
+  /// How many devices can open this Mac while it is shared.
+  ///
+  /// - Parameter count: The paired devices that open it without asking.
+  /// - Returns: The words.
+  static func canOpen(_ count: Int) -> String {
+    switch count {
+    case 0:
+      String(
+        localized: "No device can open it without asking",
+        comment: "Settings › This Mac: shared, with no device paired, or only ones that have to ask"
+      )
+    case 1:
+      String(localized: "1 device can open it", comment: "Settings › This Mac: shared, with one device paired")
+    default:
+      String(
+        localized: "\(count) devices can open it",
+        comment: "Settings › This Mac: shared, with the number of paired devices that can open it, two or more"
+      )
+    }
+  }
+
+  static let noneCanOpen = String(
+    localized: "No device can open it",
+    comment: "Settings › This Mac: after Not shared, under this Mac's name"
+  )
+  static let hasProblem = String(
+    localized: "There is a problem",
+    comment: "Settings › This Mac: after Shared or Not shared, while the row under the switch says what is wrong"
+  )
   static let shareDetail = String(
-    localized: "Devices you approved can see and use it.",
-    comment: "Settings: what sharing does"
+    localized: "Lets devices you approved open it.",
+    comment: "Settings › This Mac: under Share this Mac"
+  )
+  static let newDevices = String(
+    localized: "New Devices",
+    comment: "Settings › This Mac: over the card that pairs an iPhone or iPad and the one of what new devices can do"
+  )
+  static let whatEchoNeeds = String(
+    localized: "What Echo Needs from macOS",
+    comment: "Settings › Permissions: over the permissions"
   )
   static let newMacs = String(localized: "New devices can", comment: "Settings: what a new device may do")
   static let newMacsDetail = String(
@@ -56,7 +88,14 @@ enum SettingsWords {
     comment: "Settings: under New devices can"
   )
   static let watchAndControl = String(localized: "Watch and control", comment: "Settings: New devices can")
-  static let onlyWatch = String(localized: "Only watch", comment: "Settings: New devices can")
+  static let watch = String(
+    localized: "Watch",
+    comment: "Settings: New devices can; and a paired device's chip"
+  )
+  static let control = String(
+    localized: "Control",
+    comment: "Settings: a paired device's chip"
+  )
   static let screenRecording = String(
     localized: "Screen & System Audio Recording",
     comment: "A permission, as System Settings names it"
@@ -91,109 +130,144 @@ enum SettingsWords {
   )
   // An entry left by an Echo signed differently looks on, but no longer counts.
   static let alreadyOn = String(
-    localized: "Already on there? Remove Echo with −, then add it again.",
+    localized: "Already on? Remove Echo with −, then add it again.",
     comment: "Under a permission that is off: the rarer fix"
   )
   static let reopen = String(localized: "Reopen", comment: "Reopens Echo")
   static let on = String(localized: "On", comment: "A permission that is allowed")
   static let allow = String(localized: "Allow…", comment: "Asks for a permission")
+  static let startup = String(localized: "Startup", comment: "Settings › General: over Open at login")
   static let openAtLogin = String(localized: "Open at login", comment: "Settings switch")
   static let openAtLoginDetail = String(
     localized: "Keeps Echo ready in the menu bar.",
     comment: "Settings: under Open at login"
   )
-  static let noMacs = String(
-    localized: "No devices yet. Pair a Mac in Echo's window, or allow a device when it asks to open this Mac.",
-    comment: "Settings › Macs: nothing is paired"
+  static let pairedDevices = String(
+    localized: "Paired with This Mac",
+    comment: "Settings › Devices: over the paired devices"
   )
-  static let canControl = String(
-    localized: "Can control this Mac",
-    comment: "Settings › Macs: under a device's name, what it may do here"
+  static let noMacs = String(localized: "No devices yet", comment: "Settings › Devices: nothing is paired")
+  static let noMacsDetail = String(
+    localized: "Pair an iPhone or iPad here, or a Mac in Echo's main window.",
+    comment: "Settings › Devices: under No devices yet"
   )
-  static let canWatch = String(
-    localized: "Can watch this Mac",
-    comment: "Settings › Macs: under a device's name, what it may do here"
+
+  static let opensWithoutAsking = String(
+    localized: "Opens this Mac without asking",
+    comment: "Settings › Devices: under the name of a device allowed to open this Mac"
   )
+
+  /// What a device allowed to open this Mac may do on it, which VoiceOver reads for its chips.
+  ///
+  /// - Parameters:
+  ///   - controls: Whether it may control it, or only watch.
+  ///   - unlocks: Whether it may unlock it, which only one that may control it can.
+  ///   - hears: Whether it may hear it.
+  /// - Returns: The line.
+  static func mayDo(controls: Bool, unlocks: Bool, hears: Bool) -> String {
+    switch (controls, unlocks, hears) {
+    case (false, _, false):
+      String(localized: "Can watch", comment: "Settings › Devices: what a device may do")
+    case (false, _, true):
+      String(localized: "Can watch, with sound", comment: "Settings › Devices: what a device may do")
+    case (true, false, false):
+      String(localized: "Can control", comment: "Settings › Devices: what a device may do")
+    case (true, false, true):
+      String(localized: "Can control, with sound", comment: "Settings › Devices: what a device may do")
+    case (true, true, false):
+      String(localized: "Can control and unlock", comment: "Settings › Devices: what a device may do")
+    case (true, true, true):
+      String(localized: "Can control and unlock, with sound", comment: "Settings › Devices: what a device may do")
+    }
+  }
+
   static let hasToAsk = String(
-    localized: "Has to ask to open this Mac",
-    comment: "Settings › Macs: under the name of a Mac this one opens, which isn't allowed to open this one"
+    localized: "Has to ask before opening this Mac",
+    comment: "Settings › Devices: under the name of a Mac this one opens, which isn't allowed to open this one"
   )
 
   static func opensToo(_ address: String) -> String {
     String(
       localized: "This Mac opens it too, at \(address)",
-      comment:
-        "Settings › Macs: on the card of a Mac allowed to open this one, which this one opens as well; its address"
+      comment: """
+        Settings › Devices: in the menu of a Mac allowed to open this one, which this one opens as well; its address
+        """
     )
   }
 
   static func opens(_ address: String) -> String {
     String(
       localized: "This Mac opens it, at \(address)",
-      comment: "Settings › Macs: on the card of a Mac this one opens, which isn't allowed to open this one; its address"
+      comment: """
+        Settings › Devices: in the menu of a Mac this one opens, which isn't allowed to open this one; its address
+        """
     )
   }
 
   static let notOpened = String(
     localized: "Not opened from this Mac",
-    comment: "Settings › Macs: on the card of a Mac allowed to open this one, which this one doesn't open"
+    comment: "Settings › Devices: in the menu of a Mac allowed to open this one, which this one doesn't open"
   )
 
-  static func switchesNote(unlock: Bool) -> String {
+  /// What Sound and Unlock in a device's menu give it, under the devices.
+  ///
+  /// - Parameter unlock: Whether some device has Unlock.
+  /// - Returns: The note.
+  static func menuNote(unlock: Bool) -> String {
     unlock
       ? String(
         localized: """
-          With Sound on, a device hears everything this Mac plays: other apps, alerts and calls too. With Unlock on, \
-          it can type this Mac's password at its lock screen; Echo never keeps the password.
+          Turn on Sound or Unlock in a device's More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
+          a device that can control, lets it type this Mac's password at the lock screen. Echo never keeps the password.
           """,
-        comment: "Settings › Macs: under the cards, what their two switches, Sound and Unlock, give a device"
+        comment: "Settings › Devices: under the list, what the ticks Sound and Unlock in a device's menu give it"
       )
       : String(
-        localized: "With Sound on, a device hears everything this Mac plays: other apps, alerts and calls too.",
-        comment: "Settings › Macs: under the cards, what their one switch, Sound, gives a device"
+        localized: "Turn on Sound in a device's More menu (⋯) to let it hear everything this Mac plays.",
+        comment: "Settings › Devices: under the list, what the tick Sound in a device's menu gives it"
       )
   }
 
   static let dontLetOpen = String(
     localized: "Don't Let It Open This Mac…",
-    comment: "Settings › Macs: in the menu on a device's card, which asks first; messages on that device name it too"
+    comment: "Settings › Devices: in a device's menu, which asks first; messages on that device name it too"
   )
 
   static func dontLetOpenQuestion(_ name: String) -> String {
     String(
       localized: "Don't let \(name) open this Mac?",
-      comment: "Settings › Macs: asked after Don't Let It Open This Mac…"
+      comment: "Settings › Devices: asked after Don't Let It Open This Mac…"
     )
   }
 
   static let dontLetOpenDetail = String(
     localized: "It has to ask again, and be allowed here, before it opens this Mac.",
-    comment: "Settings › Macs: under Don't let it open this Mac?, what follows"
+    comment: "Settings › Devices: under Don't let it open this Mac?, what follows"
   )
   static let dontLetIt = String(
     localized: "Don't Let It",
-    comment: "Settings › Macs: the answer to Don't let it open this Mac?"
+    comment: "Settings › Devices: the answer to Don't let it open this Mac?"
   )
   static let stopOpening = String(
     localized: "Stop Opening It from Here…",
-    comment: "Settings › Macs: in the menu on the card of a Mac this one opens, which asks first"
+    comment: "Settings › Devices: in the menu of a Mac this one opens, which asks first"
   )
 
   static func stopOpeningQuestion(_ name: String) -> String {
     String(
       localized: "Stop opening \(name) from here?",
-      comment: "Settings › Macs: asked after Stop Opening It from Here…"
+      comment: "Settings › Devices: asked after Stop Opening It from Here…"
     )
   }
 
   static func stopOpeningDetail(_ name: String) -> String {
     String(
       localized: """
-        \(name) may still let this Mac open it. To end that too, go to Settings › Macs on \(name) and choose \
+        \(name) may still let this Mac open it. To end that too, go to Settings › Devices on \(name) and choose \
         \(MacWords.dontLetOpen).
         """,
       comment: """
-        Settings › Macs, a Mac's page and its row's menu: before this Mac stops opening the Mac named, what doesn't \
+        Settings › Devices, a Mac's page and its row's menu: before this Mac stops opening the Mac named, what doesn't \
         end with it; the last name is that of the item Don't Let It Open This Mac there
         """
     )
@@ -201,40 +275,18 @@ enum SettingsWords {
 
   static let stopOpeningIt = String(
     localized: "Stop Opening It",
-    comment: "Settings › Macs: the answer to Stop opening it from here?"
+    comment: "Settings › Devices: the answer to Stop opening it from here?"
   )
   static let sound = String(
     localized: "Sound",
-    comment: "Settings: the switch on a remembered Mac that lets it hear what this Mac plays"
+    comment: "Settings › Devices: in a device's menu, ticked while it may hear what this Mac plays, and on its chip"
   )
-
-  static let soundOn = String(localized: "Sound on", comment: "Settings: a remembered Mac may hear this Mac")
-  static let soundOff = String(localized: "Sound off", comment: "Settings: a remembered Mac may not hear this Mac")
-
   static let unlock = String(
     localized: "Unlock",
-    comment: "Settings: the switch on a remembered device that lets it unlock this Mac from its lock screen"
+    comment: """
+      Settings › Devices: in a device's menu, ticked while it may unlock this Mac from its lock screen, and on its chip
+      """
   )
-
-  static let unlockOn = String(localized: "Unlock on", comment: "Settings: a remembered device may unlock this Mac")
-  static let unlockOff = String(
-    localized: "Unlock off",
-    comment: "Settings: a remembered device may not unlock this Mac"
-  )
-
-  static func letUnlock(_ name: String) -> String {
-    String(
-      localized: "Let \(name) unlock this Mac",
-      comment: "Settings: what VoiceOver calls the Unlock switch on a remembered device"
-    )
-  }
-
-  static func letHear(_ name: String) -> String {
-    String(
-      localized: "Let \(name) hear this Mac",
-      comment: "Settings: what VoiceOver calls the Sound switch on a remembered Mac"
-    )
-  }
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")
   static let needsApplications = String(
     localized: "Quit Echo and move it to Applications for this.",
@@ -261,7 +313,7 @@ enum SettingsWords {
   static func more(_ name: String) -> String {
     String(
       localized: "More for \(name)",
-      comment: "Settings › Macs: what VoiceOver calls the menu on a device's card, which ends its pairing"
+      comment: "Settings › Devices: what VoiceOver calls a device's menu, with Sound, Unlock and what ends its pairing"
     )
   }
 
@@ -270,30 +322,56 @@ enum SettingsWords {
     localized: "Delay, frames, size and data over the picture.",
     comment: "Settings: under Show stats"
   )
-  static let saveEnergyDetail = String(
-    localized: "Fewer frames in Low Power Mode or Low Data Mode.",
-    comment: "Settings: under Save Energy"
-  )
-  static func saveEnergyNote(frames: Int) -> String {
+
+  static func saveEnergyDetail(frames: Int) -> String {
     String(
-      localized: """
-        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to \(frames) frames a second, and in Low \
-        Data Mode its sound takes less data. If this Mac gets warm, Echo slows the picture even with Save Energy off.
-        """,
-      comment: "Settings: Picture footnote, under Save Energy; the number is the most frames a second"
+      localized: "Up to \(frames) frames a second in Low Power Mode or Low Data Mode.",
+      comment: "Settings: under Save Energy; the number is the most frames a second"
     )
   }
 
+  static let stepsTitle = String(
+    localized: "How to Turn One On",
+    comment: "Settings › Permissions: over the steps that turn a permission on"
+  )
+  static let stepAllow = String(
+    localized: "Click Allow… on its card",
+    comment: "Settings › Permissions: the first step; Allow… is the button on a permission's card above"
+  )
+  static let stepsNote = String(
+    localized: "Echo shows each step beside System Settings as you go.",
+    comment: "Settings › Permissions: under the steps"
+  )
+  static let energy = String(localized: "Energy", comment: "Settings › Picture: over Save Energy")
+  static let saveEnergyNote = String(
+    localized: "If this Mac gets warm, Echo slows the picture even with Save Energy off.",
+    comment: "Settings › Picture: under Save Energy"
+  )
+
+  static func version(_ number: String) -> String {
+    String(localized: "Echo \(number)", comment: "Settings › General: the app's name and version")
+  }
+
+  static let noServers = String(
+    localized: "No account and no servers.",
+    comment: "Settings › General: under Echo's version"
+  )
+  static let checkNow = String(localized: "Check Now", comment: "Settings › General: checks for an update of Echo")
   static let checksForUpdates = String(
     localized: "Check for updates automatically",
-    comment: "Settings switch, in About"
+    comment: "Settings › General: a switch"
   )
-  static let checksForUpdatesDetail = String(
+  static let updatesNote = String(
     localized: """
-      Once a day, when the window opens. One you downloaded installs by itself while this Mac is shared and not in \
-      use.
+      When this is on, Echo checks once a day, as its main window opens. An update you downloaded installs by itself \
+      while this Mac is shared and not in use.
       """,
-    comment: "Settings: under Check for updates automatically; one is an update"
+    comment: "Settings › General: under Check for updates automatically"
+  )
+  static let shortcut = String(localized: "Shortcut", comment: "Settings › Keyboard: over the control shortcut")
+  static let whileYouControl = String(
+    localized: "While You Control",
+    comment: "Settings › Keyboard: over what the keys do while controlling another Mac"
   )
   static let systemShortcuts = String(localized: "Send system shortcuts", comment: "Settings switch")
   static let systemShortcutsDetail = String(
@@ -301,20 +379,24 @@ enum SettingsWords {
     comment: "Settings: under Send system shortcuts"
   )
   static let zoomToTypeDetail = String(
-    localized: "Where the other Mac's text is too small to read, typing zooms in on where you type.",
+    localized: "Typing zooms in where the other Mac's text is too small to read.",
     comment: "Settings: under Zoom to Type"
   )
-  static func shortcutsOn(_ permission: String) -> String {
-    String(
-      localized: "Sending system shortcuts needs \(permission) on this Mac. It is on.",
-      comment: "Settings: Keyboard footnote, with Accessibility's name in System Settings"
-    )
-  }
+  /// The shortcuts that go to the other Mac, as keys: ⌘ Space, ⌘ Tab, and ⌃ ↑, which opens Mission Control.
+  static let systemShortcutKeys = [["⌘", KeyRowKeyWords.space], ["⌘", KeyRowKeyWords.tab], ["⌃", "↑"]]
+  static let zoomSample = String(
+    localized: "Hello",
+    comment: "Settings › Keyboard: a word as if typed, drawn large over Zoom to Type"
+  )
+  static let change = String(
+    localized: "Change…",
+    comment: "Settings › Keyboard: beside the control shortcut, records another"
+  )
 
   static func shortcutsOff(_ permission: String) -> String {
     String(
-      localized: "Sending system shortcuts needs \(permission) on this Mac. Turn it on in Sharing.",
-      comment: "Settings: Keyboard footnote, with Accessibility's name in System Settings"
+      localized: "This needs \(permission) on this Mac.",
+      comment: "Settings › Keyboard: under Send system shortcuts, with Accessibility's name in System Settings"
     )
   }
 }

@@ -11,8 +11,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   var symbol: String?
   /// The icon's look, for a section's icon of its own; nil for the look's tile.
   var icon: TileLook?
-  /// The colour of a setting's icon where it has one of its own, as a permission's; nil for the quiet grey. Drawn
-  /// only where the look's tile is a setting's icon.
+  /// The colour of a setting's icon; nil for the look's tile. Drawn only where the look has icons.
   var tint: RowTint?
   /// Whether the symbol is a device's, as a Mac's, which keeps a tile of its own: round where a setting's is an icon,
   /// and the home's square one on a page.
@@ -60,8 +59,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   }
 
   // A symbol alone, where its group's rows lead with one; a section's icon in its own look; a device's square tile,
-  // where the look has one; its round tile, where a setting's is an icon; a setting's icon in its colour; or the
-  // look's tile.
+  // where the look has one; its round tile, where a setting's is an icon; a setting's icon in its colour; or a
+  // symbol on a circle.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if lead == .symbol {
       Image(systemName: symbol)
@@ -79,21 +78,20 @@ struct FormRow<Name: View, Trailing: View>: View {
         shape: .square,
         corner: square.corner
       )
-    } else if isDevice && look.tileShape == .icon {
+    } else if isDevice && look.hasIcons {
       Tile(
         symbol: symbol,
         side: look.deviceTile * tileScale,
         iconSize: look.deviceTile * FormLook.deviceSymbolShare * tileScale,
         shape: .circle
       )
-    } else if let tint, look.tileShape == .icon {
+    } else if let tint, look.hasIcons {
       IconTile(symbol: symbol, look: tint.tile, side: look.tile * tileScale)
     } else {
       Tile(
         symbol: symbol,
         side: look.tile * tileScale,
-        iconSize: ControlLayout.formTileIcon * tileScale,
-        shape: look.tileShape
+        iconSize: ControlLayout.formTileIcon * tileScale
       )
     }
   }
@@ -172,10 +170,10 @@ extension FormRow where Name == Text {
 }
 
 #if DEBUG
-  #Preview("With a tile and a switch, in the Mac's Settings") {
+  #Preview("With a tile and a switch, on the main window's card") {
     @Previewable @State var on = true
-    let share = PreviewStates.settingsSharing.share
-    FormRow(symbol: share.symbol, tint: share.tint, title: share.title, detail: share.detail) {
+    let share = PreviewStates.pairAlso.share
+    FormRow(symbol: share.symbol, isDevice: true, title: share.title, detail: share.detail) {
       Toggle(share.title, isOn: $on)
         .labelsHidden()
         .toggleStyle(.switch)
@@ -184,12 +182,13 @@ extension FormRow where Name == Text {
     .frame(width: SettingsLayout.formWidth)
   }
 
-  #Preview("Off, with a hint") {
+  #Preview("Off, with a hint, in the Mac's Settings") {
     let row = PreviewStates.accessibilityTurnedDown
-    FormRow(symbol: row.symbol, title: row.title, detail: row.detail, detailIsWarning: true, hint: row.hint) {
+    FormRow(title: row.title, detail: row.detail, detailIsWarning: true, hint: row.hint) {
       Button("Allow…") {}
         .buttonStyle(.capsule)
     }
-    .frame(width: SettingsLayout.formWidth)
+    .environment(\.formLook, .settings)
+    .sampleSettings()
   }
 #endif

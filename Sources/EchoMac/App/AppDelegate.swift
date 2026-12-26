@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let undoneText = UndoneText()
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    // A name still being typed is kept, as when its window closes.
+    settings?.made?.keepEdit()
+    mainController?.keepLook()
     guard let container, !container.updates.handedOff else {
       return .terminateNow
     }
@@ -168,7 +171,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       loginItem: LoginItemState(.live),
       configuration: container.configuration,
       guide: guide,
-      shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() }
+      shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() },
+      checkForUpdates: checkUpdates
     )
     self.handler = handler
     let settings = Later { [weak self] in
@@ -385,11 +389,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Brings back the window the permission guide was opened from: Settings on Sharing, or the main window, with the
-  // introduction's page if that shows.
+  // Brings back the window the permission guide was opened from: Settings on the page it was left on, or on Permissions
+  // once Echo reopened, or the main window, with the introduction's page if that shows.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
-    case .settings: settings?.now.show(section: .sharing)
+    case .settings:
+      // Read before Settings is asked for, as asking makes it.
+      let reopened = settings?.made == nil
+      settings?.now.show(section: reopened ? .permissions : nil)
     case .introduction, .main: presentMain()
     }
   }

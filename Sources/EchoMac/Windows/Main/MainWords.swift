@@ -137,8 +137,8 @@ enum MainWords {
     String(
       localized: "You leave \(open) first. \(detail)",
       comment: """
-        Main window, and Settings › Macs: under the question of Forget…, or of Stop Opening It from Here…, for the Mac \
-        open here; its name, then what that does
+        Main window, and Settings › Devices: under the question of Forget…, or of Stop Opening It from Here…, for the \
+        Mac open here; its name, then what that does
         """
     )
   }
@@ -148,7 +148,7 @@ enum MainWords {
     case (true, true):
       String(
         localized: """
-          \(name) can still open and control this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
+          \(name) can still open and control this Mac until you choose \(MacWords.dontLetOpen) in Settings › Devices \
           here. \(detail)
           """,
         comment: """
@@ -159,7 +159,7 @@ enum MainWords {
     case (true, false):
       String(
         localized: """
-          \(name) can still open and watch this Mac until you choose \(MacWords.dontLetOpen) in Settings › Macs \
+          \(name) can still open and watch this Mac until you choose \(MacWords.dontLetOpen) in Settings › Devices \
           here. \(detail)
           """,
         comment: """
@@ -171,7 +171,7 @@ enum MainWords {
       String(
         localized: """
           Whenever this Mac is shared, \(name) can open and control it until you choose \(MacWords.dontLetOpen) in \
-          Settings › Macs here. \(detail)
+          Settings › Devices here. \(detail)
           """,
         comment: """
           Main window: as the question for a Mac this one also lets in to control it, while this Mac isn't shared, so \
@@ -182,7 +182,7 @@ enum MainWords {
       String(
         localized: """
           Whenever this Mac is shared, \(name) can open and watch it until you choose \(MacWords.dontLetOpen) in \
-          Settings › Macs here. \(detail)
+          Settings › Devices here. \(detail)
           """,
         comment: """
           Main window: as the question for a Mac this one also lets in, only to watch, while this Mac isn't shared, so \

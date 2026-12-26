@@ -28,7 +28,7 @@ struct MainMenuActionsTests {
       }
     }
     actions.toggleSidebar()
-    actions.settingsSend(.next)
+    actions.settingsSend(.forward)
     #expect(settings.made == nil)
   }
 }

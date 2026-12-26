@@ -1,26 +1,29 @@
 import SwiftUI
 
 extension Colors {
-  /// The search field at the sidebar's top.
-  static let searchField = adaptive(light: .black.withAlphaComponent(0.05), dark: .white.withAlphaComponent(0.07))
-  /// The keyboard's focus ring around a control drawn by hand, in the colour macOS draws its own in, which follows the
-  /// accent; the accent on iOS.
-  static let focusRing: Color = {
-    #if os(macOS)
-      Color(nsColor: .keyboardFocusIndicatorColor)
-    #else
-      Color.accentColor
-    #endif
-  }()
-  /// The capsule the previous and next section's buttons stand in: white in light, as a toolbar's control; a faint
-  /// wash in dark.
-  static let stepFace = adaptive(light: .white, dark: .white.withAlphaComponent(0.08))
-  /// A panel of its own in Settings, as the control shortcut's: a group's face on the Mac; on iOS a step off the
-  /// sheet's white in light, and the window's group in dark.
-  static let panel = Platform.pick(
-    mac: group,
-    mobile: adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: .white.withAlphaComponent(0.05))
+  /// The Mac's Settings: the sidebar's ground, the page's, a group's on it, and the row chosen in the sidebar.
+  static let settingsSidebar = adaptive(light: PlatformColor(hex: 0xF3F4F6), dark: PlatformColor(hex: 0x111317))
+  static let settingsPage = adaptive(light: .white, dark: PlatformColor(hex: 0x0C0E11))
+  static let settingsGroup = adaptive(light: PlatformColor(hex: 0xF6F7F8), dark: PlatformColor(hex: 0x15171B))
+  static let settingsChosen = adaptive(light: PlatformColor(hex: 0xE3E5E9), dark: PlatformColor(hex: 0x24282E))
+  /// This Mac at the sidebar's top while its page isn't shown: a step off the sidebar.
+  static let settingsThisMac = adaptive(light: .white, dark: PlatformColor(hex: 0x1A1D22))
+  /// On, where a permission is allowed: a wash of ``live`` behind the word.
+  static let onSoft = adaptive(
+    light: PlatformColor.systemGreen.withAlphaComponent(0.16),
+    dark: PlatformColor.systemGreen.withAlphaComponent(0.18)
   )
+  /// What stands for another Mac's picture under the sample stats: dark in light too, as the stats are drawn to be
+  /// read over a picture and not on a white page.
+  static let settingsPicture = adaptive(light: PlatformColor(hex: 0x2A2D33), dark: PlatformColor(hex: 0x0C0E11))
+  /// A key's face where the control shortcut is drawn as large as real keys: a step off the group, as a card's is
+  /// lost on it in dark.
+  static let settingsKey = adaptive(light: .white, dark: PlatformColor(hex: 0x24282E))
+  /// The capsule Back and Forward stand in.
+  static let settingsSteps = adaptive(light: PlatformColor(hex: 0xF3F4F6), dark: PlatformColor(hex: 0x24272C))
+  /// A panel of its own in Settings on iOS, as the control shortcut's: a step off the sheet's white in light, and the
+  /// window's group in dark.
+  static let panel = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: .white.withAlphaComponent(0.05))
   /// A code's modules and the mark in its middle: the app icon's ink, in light and in dark, as a scanner reads them.
   static let codeDark = AppIconLayout.ink
   /// The tile under a code's modules: white in light and in dark.

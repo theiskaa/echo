@@ -232,6 +232,12 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     updateCard.place(in: CornerCardPlace.area(in: root.bounds, above: pane.cardFrame(in: root)))
   }
 
+  // A question or a sheet keeps its app from quitting unless told otherwise, and Reopen and an update quit Echo.
+  func window(_ window: NSWindow, willPositionSheet sheet: NSWindow, using rect: NSRect) -> NSRect {
+    sheet.preventsApplicationTerminationWhenModal = false
+    return rect
+  }
+
   func windowDidResize(_ notification: Notification) {
     placeUpdateCard()
     controller.resized(to: contentLayoutSize)

@@ -2,14 +2,9 @@
 public enum SettingsEvent: Equatable, Sendable {
   /// Turns Settings to a section.
   case choose(SettingsSection)
-  /// Hides or shows Settings' sidebar.
-  case toggleSidebar
-  /// What is typed in the search at the top of Settings' sidebar.
-  case search(String)
-  /// Turns Settings to the section above the one shown in the sidebar, where there is one.
-  case previous
-  /// Turns Settings to the section below the one shown in the sidebar, where there is one.
-  case next
+  /// Goes back to the page seen before this one, or forward to the one Back left.
+  case back
+  case forward
   /// Turns Share this Mac on or off.
   case share(Bool)
   /// Whether a new Mac may control this one, as the prompt starts.
@@ -30,6 +25,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case letUnlock(String, Bool)
   /// A switch of how a Mac's picture shows turned on or off.
   case picture(PictureEvent)
+  /// Checks for an update now.
+  case checkForUpdates
   /// Turns checking for updates by itself on or off.
   case checksForUpdates(Bool)
   /// Whether system shortcuts, such as ⌘Space, go to the other Mac while controlling.

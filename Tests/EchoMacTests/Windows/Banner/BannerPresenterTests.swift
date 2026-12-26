@@ -33,7 +33,7 @@ struct BannerPresenterTests {
     let ask = BannerPresenter.banner(host, on: .tahoe, since: .now)?.ask
     #expect(ask?.id == 3)
     #expect(ask?.line.hasPrefix("work asks to hear this Mac. It would hear everything this Mac plays") == true)
-    #expect(ask?.line.hasSuffix("calls too. Your answer is kept for next time; Sound in Settings changes it.") == true)
+    #expect(ask?.line.hasSuffix("Your answer is kept for next time; you can change it in Settings › Devices.") == true)
     #expect(ask?.allow == ApprovalWords.allow)
     #expect(ask?.deny == ApprovalWords.deny)
   }

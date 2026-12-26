@@ -417,9 +417,12 @@ final class EchoController {
     viewer?.visit.isClosing = shut
   }
 
-  /// Reopen was clicked: until it opens or fails, it isn't asked again.
+  /// Reopen was clicked: until it opens or fails, it isn't asked again, nor is an earlier failure still said.
   func beginReopen() {
     reopening = true
+    if failure == .reopenFailed {
+      failure = nil
+    }
   }
 
   /// Reopen couldn't open the new copy: sharing comes back as the person left it, and the panel says what happened.

@@ -115,7 +115,7 @@ struct MacEditorPage: View {
       HStack(spacing: 0) {
         ForEach([PreviewStates.editorNamed, PreviewStates.editorOwnName], id: \.target) { editor in
           MacEditorPage(editor: editor) { _ in }
-            .frame(width: PreviewStates.phoneWidth, height: SettingsLayout.size.height)
+            .frame(width: PreviewStates.phoneWidth, height: SettingsLayout.sheetHeight)
         }
       }
     }

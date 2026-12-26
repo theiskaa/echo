@@ -1,13 +1,15 @@
-/// The rows of a section's page.
+/// The page of one of the Mac's sections.
 public enum SettingsContent: Equatable, Sendable {
-  /// This Mac, sharing it, and the permissions it needs.
-  case sharing(SharingPageState)
-  /// The Macs that open this one and those it opens.
+  /// This Mac, sharing it, and how a new device gets in.
+  case thisMac(ThisMacPageState)
+  /// The app's version, updates and opening at login.
+  case general(GeneralPageState)
+  /// The devices that open this Mac and the Macs it opens.
   case macs(MacsPageState)
   /// How the other Mac's picture shows.
   case picture(PicturePageState)
   /// The control shortcut and the keys that go across.
   case keyboard(KeyboardPageState)
-  /// The app's name and version.
-  case about(AboutPageState)
+  /// What Echo needs from macOS.
+  case permissions(PermissionsPageState)
 }

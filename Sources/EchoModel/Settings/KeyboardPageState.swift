@@ -1,28 +1,40 @@
-/// Keyboard: the control shortcut on a panel of its own, and the keys that go across while controlling.
+/// Keyboard: the control shortcut, and what the keys do while controlling.
 public struct KeyboardPageState: Equatable, Sendable {
+  /// "Shortcut", over the control shortcut.
+  public var shortcutTitle: String
   /// The control shortcut.
   public var shortcut: ShortcutCardState
-  /// "While you control", over the rows.
+  /// "While You Control", over the two cards.
   public var title: String
   /// The switch that sends system shortcuts to the other Mac.
   public var systemShortcuts: SwitchRowState
-  /// Whether system shortcuts can go, as Accessibility here allows.
-  public var footnote: String
-  /// Zoom to Type, in a group of its own, where the front end has it.
-  public var zoomToType: SwitchRowState?
+  /// The shortcuts that go, as keys over that switch: ⌘ Space, ⌘ Tab, and ⌃ ↑ for Mission Control.
+  public var systemShortcutKeys: [[String]]
+  /// What they wait for while on, with Accessibility here off; nil while they go.
+  public var systemShortcutsProblem: WarningRowState?
+  /// Zoom to Type.
+  public var zoomToType: SwitchRowState
+  /// A word as if typed, drawn large over that switch: "Hello".
+  public var zoomSample: String
 
   /// Creates the page.
   public init(
+    shortcutTitle: String,
     shortcut: ShortcutCardState,
     title: String,
     systemShortcuts: SwitchRowState,
-    footnote: String,
-    zoomToType: SwitchRowState? = nil
+    systemShortcutKeys: [[String]],
+    systemShortcutsProblem: WarningRowState?,
+    zoomToType: SwitchRowState,
+    zoomSample: String
   ) {
+    self.shortcutTitle = shortcutTitle
     self.shortcut = shortcut
     self.title = title
     self.systemShortcuts = systemShortcuts
-    self.footnote = footnote
+    self.systemShortcutKeys = systemShortcutKeys
+    self.systemShortcutsProblem = systemShortcutsProblem
     self.zoomToType = zoomToType
+    self.zoomSample = zoomSample
   }
 }

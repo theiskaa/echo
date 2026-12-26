@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// A ``FormRow``, with its tile where it has a symbol and the line under its title where it has one, that ends in the
-/// system's menu of choices, the chosen one showing, at its own width: a pop-up button on the Mac. Where the menu may
-/// go under the row's name (``ControlLayout/controlMayGoUnder(at:wide:)``), as wherever text grows, the chosen one
-/// stands on one line, quietly, as a row's value, smaller where the row is narrower than it: the system's own menu
-/// keeps its room beside the name and breaks the name, or a long choice, inside a word there.
+/// system's menu of choices, the chosen one showing, at its own width: before chevrons on a circle on the Mac. Where
+/// the menu may go under the row's name (``ControlLayout/controlMayGoUnder(at:wide:)``), as wherever text grows, the
+/// chosen one stands on one line, quietly, as a row's value, smaller where the row is narrower than it: the system's
+/// own menu keeps its room beside the name and breaks the name, or a long choice, inside a word there.
 struct MenuRow: View {
   let row: MenuRowState
   let choose: (Int) -> Void
@@ -35,10 +35,27 @@ struct MenuRow: View {
         .accessibilityLabel(row.title)
         .accessibilityValue(row.chosenTitle)
       } else {
-        choices
-          .pickerStyle(.menu)
-          .labelsHidden()
-          .fixedSize()
+        Menu {
+          choices
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+          HStack(spacing: Spacing.s) {
+            Text(row.chosenTitle)
+              .font(look.name)
+            Image(systemName: "chevron.up.chevron.down")
+              .font(Typography.choiceChevron)
+              .frame(width: SettingsLayout.choiceCircle, height: SettingsLayout.choiceCircle)
+              .background(Colors.fill, in: Circle())
+          }
+          .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(row.title)
+        .accessibilityValue(row.chosenTitle)
       }
     }
     .endingWide()

@@ -110,8 +110,8 @@ package enum MacWords {
   package static let dontLetOpen = String(
     localized: "Don't Let It Open This Mac",
     comment: """
-      The item that removes a device's pairing, in the menu on its card in the Mac's Settings › Macs, as messages on \
-      that device name it: without its …
+      The item that removes a device's pairing, in its row's menu in the Mac's Settings › Devices, as messages on that \
+      device name it: without its …
       """
   )
 

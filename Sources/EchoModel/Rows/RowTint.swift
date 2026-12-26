@@ -1,10 +1,9 @@
-/// The colour of a setting's icon where the row is a place or a permission, as System Settings colours its own; a row
-/// without one keeps the quiet grey.
+/// The colour of an icon's tile: a setting's on iOS, where a row has one, and a permission's in the Mac's Settings.
 public enum RowTint: Equatable, Sendable {
-  /// Sharing this Mac, and Save Energy on iOS.
+  /// Save Energy.
   case green
-  /// Who may control it, Accessibility, and Files on iOS.
+  /// Files, and Accessibility.
   case blue
-  /// Recording the screen.
+  /// Screen Recording.
   case red
 }

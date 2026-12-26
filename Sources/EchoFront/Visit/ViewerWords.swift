@@ -330,7 +330,7 @@ package enum ViewerWords {
   static func forgetSteps(_ name: String, _ thisDevice: String) -> [AttributedString] {
     [
       AttributedString(
-        localized: "On \(AttributedString.namePlace), open **Echo Settings**, then **Macs**.",
+        localized: "On \(AttributedString.namePlace), open **Echo Settings**, then **Devices**.",
         comment: "Viewer on an iPad or iPhone, pairing again: the first step on the Mac; the words in ** are bold"
       )
       .naming(name),
@@ -338,7 +338,7 @@ package enum ViewerWords {
         localized: "Click **···** beside **\(AttributedString.namePlace)**, then **\(MacWords.dontLetOpen)**.",
         comment: """
           Viewer on an iPad or iPhone, pairing again: the second step on the Mac; ··· is the menu on this device's \
-          card there, the names this device's own and that of the item Don't Let It Open This Mac, and the words in \
+          row there, the names this device's own and that of the item Don't Let It Open This Mac, and the words in \
           ** are bold
           """
       )
@@ -356,7 +356,7 @@ package enum ViewerWords {
 
   static func forgetPath(_ thisMac: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisMac.unbroken) › \(MacWords.dontLetOpen.unbroken)",
+      localized: "Echo Settings › Devices › \(thisMac.unbroken) › \(MacWords.dontLetOpen.unbroken)",
       comment: """
         Viewer: help line's path to remove this Mac's pairing on the other Mac; its last step is the item Don't Let \
         It Open This Mac
@@ -713,8 +713,8 @@ package enum ViewerWords {
 
   static func unlockPath(_ thisDevice: String) -> String {
     String(
-      localized: "Echo Settings › Macs › \(thisDevice.unbroken) › Unlock",
-      comment: "Viewer: help line's path to the switch on the other Mac that lets this device unlock it"
+      localized: "Echo Settings › Devices › \(thisDevice.unbroken) › Unlock",
+      comment: "Viewer: help line's path to the tick on the other Mac, in this device's menu, that lets it unlock"
     )
   }
   static let stillLocked = String(
@@ -787,7 +787,7 @@ package enum ViewerWords {
     String(localized: "\(count) in 5 s", comment: "Stats: how many pictures were late in the last 5 seconds")
   }
 
-  static func perSecond(_ count: Int) -> String {
+  package static func perSecond(_ count: Int) -> String {
     String(localized: "\(count) a second", comment: "Stats: frames each second, beside Frames")
   }
 
