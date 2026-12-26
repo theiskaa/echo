@@ -151,10 +151,10 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(pointing: nil).gestures.opensOnTouch)
   }
 
-  @Test("the first page's foot names the app with its version and build, over a line on what Echo is")
+  @Test("the first page's foot names the app with its version alone, over a line on what Echo is")
   func about() {
     let state = settings()
-    #expect(state.aboutTitle == "Echo 1.0 (7)")
+    #expect(state.aboutTitle == "Echo 1.0")
     #expect(state.aboutNote == "Your Mac's screen comes straight to you. No account, no servers.")
   }
 
@@ -327,7 +327,7 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(saveEnergy: false).saveEnergy.isOn)
   }
 
-  // Settings with this iPad's name, the keys, the way to point and the pages open as given, at version 1.0, build 7.
+  // Settings with this iPad's name, the keys, the way to point and the pages open as given, at version 1.0.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
     name: String? = nil,
@@ -353,7 +353,6 @@ struct MobileSettingsPresenterTests {
         saveEnergy: saveEnergy,
         sentFiles: sentFiles,
         version: "1.0",
-        build: "7",
         here: here,
         menuBar: menuBar
       )

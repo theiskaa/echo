@@ -50,7 +50,6 @@ extension MobilePresenterTests {
         saveEnergy: true,
         sentFiles: .place,
         version: "1.0",
-        build: "1",
         here: .iPad,
         menuBar: false
       )

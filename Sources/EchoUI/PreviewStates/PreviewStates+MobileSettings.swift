@@ -106,7 +106,7 @@
           lessonFootnote: lessonAgain.footnote
         ),
         gestures: gestures,
-        aboutTitle: "Echo 0.1.0 (1)",
+        aboutTitle: "Echo 0.1.0",
         aboutNote: "Your Mac's screen comes straight to you. No account, no servers."
       )
     }

@@ -15,7 +15,7 @@ struct MobileConfigurationTests {
     }
     suite.defaults.set("5", forKey: "speakerProbe")
     let configuration = MobileConfiguration(
-      version: ("1.0", "7"),
+      version: "1.0",
       arguments: suite.defaults.volatileDomain(forName: UserDefaults.argumentDomain)
     )
     #expect(configuration.sample == nil)
@@ -28,7 +28,7 @@ struct MobileConfigurationTests {
   @Test("the first window takes the launch's splash, Mac and speaker check, and a window made again later has none")
   func takenOnce() {
     var configuration = MobileConfiguration(
-      version: ("1.0", "7"),
+      version: "1.0",
       arguments: ["glance": "recent", "speakerProbe": "5"]
     )
     #expect(configuration.splash.take() == true)

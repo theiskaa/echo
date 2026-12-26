@@ -9,7 +9,7 @@
     /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock,
     /// the device's own date and time, Echo's port at each Mac's address, the device's own signals, its own haptics,
     /// as its hardware tells, played by UIKit, Echo's page in the system's Settings, TestFlight, the hardware keyboards
-    /// GameController sees come and go, the device's camera, the version and build the app read, the path's
+    /// GameController sees come and go, the device's camera, the version the app read, the path's
     /// interfaces as Network first gives them, where a tunnel shows as one of type `other`, and the device's speaker.
     ///
     /// - Parameters:
@@ -17,13 +17,13 @@
     ///   - time: The time iOS gives the app in the background, which the system holds and the clipboard reads, made
     ///     once for the app's life.
     ///   - battery: The device's battery monitoring, which the signals hold, made once for the app's life.
-    ///   - version: The app's version and build, as its configuration read them.
+    ///   - version: The app's version, as its configuration read it.
     /// - Returns: The seams.
     static func live(
       speakers: SpeakerSession,
       time: BackgroundTime,
       battery: BatteryWatch,
-      version: (number: String, build: String)
+      version: String
     ) -> MobileSeams {
       MobileSeams(
         system: .live(time: time),

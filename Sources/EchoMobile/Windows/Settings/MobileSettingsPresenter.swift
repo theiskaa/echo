@@ -62,7 +62,7 @@ enum MobileSettingsPresenter {
         dragLock: facts.dragLock,
         here: here
       ),
-      aboutTitle: MobileSettingsWords.aboutTitle(facts.version, facts.build),
+      aboutTitle: MobileSettingsWords.aboutTitle(facts.version),
       aboutNote: MobileSettingsWords.aboutNote
     )
   }

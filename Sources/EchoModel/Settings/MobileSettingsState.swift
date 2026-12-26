@@ -31,7 +31,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var touch: MobileTouchSettingsState
   /// The gestures on the Mac's picture, from Touch.
   public var gestures: GestureListState
-  /// At the first page's foot, the app's name and version: "Echo 0.1.0 (1)".
+  /// At the first page's foot, the app's name and version: "Echo 0.1.0".
   public var aboutTitle: String
   /// Under them: "Your Mac's screen comes straight to you. No account, no servers."
   public var aboutNote: String

@@ -239,16 +239,14 @@ enum MobileSettingsWords {
     comment: "Settings: at the foot of its first page, under the app's name and version"
   )
 
-  /// The app's name with its version and build, at the foot of Settings: "Echo 0.1.0 (1)".
+  /// The app's name with its version, at the foot of Settings: "Echo 0.1.0".
   ///
-  /// - Parameters:
-  ///   - number: The version.
-  ///   - build: The build.
+  /// - Parameter number: The version.
   /// - Returns: The line.
-  static func aboutTitle(_ number: String, _ build: String) -> String {
+  static func aboutTitle(_ number: String) -> String {
     String(
-      localized: "Echo \(number) (\(build))",
-      comment: "Settings: at the foot of its first page, the app's name, its version and, in brackets, its build"
+      localized: "Echo \(number)",
+      comment: "Settings: at the foot of its first page, the app's name and its version"
     )
   }
 

@@ -45,8 +45,8 @@ struct MobileSeams {
   var hardwareKeyboardChanges: @MainActor @Sendable () -> AsyncStream<Bool>
   /// The camera that scans a Mac's code.
   var camera: ScanCamera
-  /// The app's version and build, as Settings shows them at its foot.
-  var version: (number: String, build: String)
+  /// The app's version, as Settings shows it at its foot.
+  var version: String
   /// Whether this device's network path goes through a tunnel now, as Tailscale's does: read once each look.
   var tunnel: @Sendable () async -> Bool
   /// The speaker the other Mac's sound plays on, once the person asks for it.
