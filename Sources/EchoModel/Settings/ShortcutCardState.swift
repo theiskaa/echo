@@ -12,6 +12,8 @@ public struct ShortcutCardState: Equatable, Sendable {
   public var detail: String?
   /// "Change Shortcut…", or "Cancel" while it waits.
   public var change: String
+  /// What VoiceOver calls that button, which names the shortcut also where its words don't: "Change Shortcut…".
+  public var changeLabel: String
   /// "Use ⌘Esc", while another shortcut is chosen; nil while ⌘Esc is.
   public var reset: String?
 
@@ -23,6 +25,7 @@ public struct ShortcutCardState: Equatable, Sendable {
     title: String,
     detail: String?,
     change: String,
+    changeLabel: String,
     reset: String?
   ) {
     self.keys = keys
@@ -31,6 +34,7 @@ public struct ShortcutCardState: Equatable, Sendable {
     self.title = title
     self.detail = detail
     self.change = change
+    self.changeLabel = changeLabel
     self.reset = reset
   }
 }

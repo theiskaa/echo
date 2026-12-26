@@ -74,7 +74,7 @@ enum MobileSettingsPresenter {
     switch section {
     case .touch:
       SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
-    case .keyboard, .macs, .picture, .about, .sharing:
+    case .keyboard, .macs, .picture, .thisMac, .general, .permissions:
       SettingsSectionRow(section: section, title: section.title)
     }
   }

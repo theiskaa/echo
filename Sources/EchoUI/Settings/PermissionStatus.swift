@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Where a permission stands, at the end of its row: On, as System Settings says it, or the buttons that move it on,
-/// Allow… in the accent as the one that needs the person.
+/// Where a permission stands, at the top of its card: On after a green dot, on a wash of the same green, or the
+/// buttons that move it on, Allow… in the accent, as it is what waits for the person.
 struct PermissionStatus: View {
   let row: PermissionRowState
   let send: (SettingsEvent) -> Void
@@ -11,11 +11,19 @@ struct PermissionStatus: View {
     Group {
       switch row.status {
       case .on(let on):
-        OnStatus(text: on, tick: nil)
-          .transition(MarkEntrance.landing(still: reduceMotion))
+        HStack(spacing: ControlLayout.dotGap) {
+          StateDot(color: Colors.live)
+          Text(on)
+            .font(Typography.small)
+        }
+        .padding(.horizontal, SettingsLayout.onInset)
+        .frame(height: SettingsLayout.onHeight)
+        .background(Colors.onSoft, in: Capsule())
+        .accessibilityElement(children: .combine)
+        .transition(MarkEntrance.landing(still: reduceMotion))
       case .allow(let allow):
         Button(allow) { send(.allow(row.id)) }
-          .buttonStyle(.capsule(.quietDefault, .small))
+          .buttonStyle(.capsule(.primary, .small))
           .transition(.opacity)
       case .reopening(let reopening):
         WorkingStatus(text: reopening)
@@ -24,10 +32,10 @@ struct PermissionStatus: View {
         HStack(spacing: Spacing.s) {
           if let allow {
             Button(allow) { send(.allow(row.id)) }
-              .buttonStyle(.capsule(.quietDefault, .small))
+              .buttonStyle(.capsule(.primary, .small))
           }
           Button(reopen) { send(.reopen) }
-            .buttonStyle(.capsule(allow == nil ? .quietDefault : .quiet, .small))
+            .buttonStyle(.capsule(allow == nil ? .primary : .quiet, .small))
         }
         .transition(.opacity)
       }

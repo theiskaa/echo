@@ -42,25 +42,18 @@ struct ShortcutCard<Recorder: View>: View {
   }
 }
 
-extension ShortcutCard where Recorder == EmptyView {
-  /// Creates the card where the next key typed is seen before every view, so no view takes it.
-  ///
-  /// - Parameters:
-  ///   - state: What it draws.
-  ///   - send: Receives what the person does.
-  init(state: ShortcutCardState, send: @escaping (SettingsEvent) -> Void) {
-    self.init(state: state, send: send) {
-      EmptyView()
-    }
-  }
-}
-
 #if DEBUG
   #Preview("⌘Esc, recording, and another") {
     VStack(spacing: Spacing.l) {
-      ShortcutCard(state: PreviewStates.settingsKeyboard.shortcut) { _ in }
-      ShortcutCard(state: PreviewStates.settingsRecording.shortcut) { _ in }
-      ShortcutCard(state: PreviewStates.settingsOwnShortcut.shortcut) { _ in }
+      ForEach(
+        [PreviewStates.settingsKeyboard, PreviewStates.settingsRecording, PreviewStates.settingsOwnShortcut],
+        id: \.shortcut.spoken
+      ) { page in
+        ShortcutCard(state: page.shortcut) { _ in
+        } recorder: {
+          EmptyView()
+        }
+      }
     }
     .padding()
     .frame(width: SettingsLayout.column)

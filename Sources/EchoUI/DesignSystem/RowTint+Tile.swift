@@ -1,12 +1,12 @@
 import SwiftUI
 
 extension RowTint {
-  /// The tile in its colour: green as Picture's, blue as Macs', red as recording's.
+  /// The tile in its colour: green as Picture's, blue as Devices', red as a recording's light.
   var tile: TileLook {
     switch self {
-    case .green: .glass(top: Colors.tilePictureTop, foot: Colors.tilePictureFoot)
-    case .blue: .glass(top: Colors.tileMacsTop, foot: Colors.tileMacsFoot)
-    case .red: .glass(top: Colors.tileRecordingTop, foot: Colors.tileRecordingFoot)
+    case .green: TileLook(top: Colors.tilePictureTop, foot: Colors.tilePictureFoot)
+    case .blue: TileLook(top: Colors.tileMacsTop, foot: Colors.tileMacsFoot)
+    case .red: TileLook(top: Colors.tileRecordingTop, foot: Colors.tileRecordingFoot)
     }
   }
 }

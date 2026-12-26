@@ -55,7 +55,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       String(
         localized: """
           Echo now keeps this Mac's key where only Echo can reach it, so it started a new list of paired Macs. On each \
-          Mac paired with this one, remove this Mac with the ⋯ menu on its card in Settings › Macs, then pair again.
+          Mac paired with this one, remove this Mac with the ⋯ menu beside it in Settings › Devices, then pair again.
           """,
         comment: "This Mac's key moved to the data protection keychain"
       )

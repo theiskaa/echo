@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import Foundation
 import Security
 import Testing
@@ -32,6 +33,44 @@ struct PressOriginTests {
     #expect(origin(poster: 812) == .elsewhere)
     #expect(origin(tagged: true) == .elsewhere)
     #expect(origin(.keyDown, poster: nil) == .elsewhere)
+  }
+
+  @Test("a menu's item is chosen by a click on the menu or by Return, Enter or Space, not by what opened the menu")
+  func menuChoice() {
+    #expect(PressOrigin.choosesInMenu(sinceOpened: 1, onMenu: true, inWindow: false, keyCode: nil))
+    #expect(!PressOrigin.choosesInMenu(sinceOpened: 1, onMenu: false, inWindow: true, keyCode: nil))
+    for key in [KeyCode.returnKey, KeyCode.enter, KeyCode.space] {
+      #expect(PressOrigin.choosesInMenu(sinceOpened: 1, onMenu: false, inWindow: true, keyCode: key))
+      #expect(!PressOrigin.choosesInMenu(sinceOpened: 1, onMenu: false, inWindow: false, keyCode: key))
+    }
+    #expect(!PressOrigin.choosesInMenu(sinceOpened: 1, onMenu: false, inWindow: true, keyCode: KeyCode.down))
+  }
+
+  @Test("nothing from before the menu opened chose its item, as a click in another menu a moment before")
+  func beforeTheMenu() {
+    for since in [-0.01, nil] {
+      #expect(!PressOrigin.choosesInMenu(sinceOpened: since, onMenu: true, inWindow: false, keyCode: nil))
+      #expect(!PressOrigin.choosesInMenu(sinceOpened: since, onMenu: false, inWindow: true, keyCode: KeyCode.space))
+    }
+  }
+
+  @Test("a menu's item acts once the menu has faded, so its click may be as old as that takes, and no older")
+  func menuAge() {
+    let faded: TimeInterval = 0.354
+    let origin = { (age: TimeInterval) in
+      PressOrigin.of(
+        type: .leftMouseUp,
+        inWindow: true,
+        age: age,
+        within: PressOrigin.menuFresh,
+        tagged: false,
+        poster: 0,
+        relayed: false
+      )
+    }
+    #expect(origin(faded) == .person)
+    #expect(origin(1) == .elsewhere)
+    #expect(self.origin(age: faded) == .elsewhere)
   }
 
   @Test("a click Apple's Screen Sharing, Remote Desktop or Universal Control passes on counts as the person's")

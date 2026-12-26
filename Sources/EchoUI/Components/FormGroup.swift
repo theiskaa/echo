@@ -3,7 +3,7 @@ import SwiftUI
 /// Rows on a rounded group with thin lines between them, as in Settings, drawn in its look (``FormLook``).
 /// Its title can end in words that do something for the whole group, such as looking again. It reads from its leading
 /// edge wherever it stands, also on a page that centres its lines. Its rows are cut to its corners, so one lit as it is
-/// pressed follows them.
+/// pressed follows them. In the Mac's Settings it also heads cards that stand on their own grounds.
 struct FormGroup<Content: View>: View {
   var title: String?
   var footnote: String?
@@ -16,7 +16,11 @@ struct FormGroup<Content: View>: View {
   var rowsLead = RowLead.tile
   /// What the rows stand on; nil for the look's own.
   var ground: Color?
+  /// Whether what it holds stands on grounds of its own, as cards side by side: then the group draws no ground, edge
+  /// or lines, only its title over them and its footnote under them.
+  var holdsCards = false
   @ViewBuilder let content: Content
+  @Environment(\.colorSchemeContrast) private var contrast
   // How much the rows' tiles have grown with text, which the lines between the rows start past.
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
@@ -26,17 +30,23 @@ struct FormGroup<Content: View>: View {
         titleLine(title)
           .padding(.leading, look.titleInset)
       }
-      stack
-        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
-        .environment(\.formLook, look)
-        .environment(\.rowsLead, rowsLead)
-        .background(ground ?? look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
-        .overlay {
-          RoundedRectangle(cornerRadius: Radius.group)
-            .strokeBorder(Colors.groupStroke, lineWidth: ControlLayout.hairline)
-        }
+      if holdsCards {
+        content
+          .environment(\.formLook, look)
+          .environment(\.rowsLead, rowsLead)
+      } else {
+        stack
+          .clipShape(RoundedRectangle(cornerRadius: look.corner))
+          .environment(\.formLook, look)
+          .environment(\.rowsLead, rowsLead)
+          .background(ground ?? look.ground, in: RoundedRectangle(cornerRadius: look.corner))
+          .overlay {
+            RoundedRectangle(cornerRadius: look.corner)
+              .strokeBorder(look.stroke(contrast), lineWidth: ControlLayout.hairline)
+          }
+      }
       if let footnote {
-        FormFootnote(text: footnote)
+        FormFootnote(text: footnote, look: look)
           .padding(.horizontal, look.titleInset)
       }
     }
@@ -121,16 +131,11 @@ struct FormGroup<Content: View>: View {
 
 #if DEBUG
   #Preview("In the Mac's Settings, with a title and a footnote") {
-    let sharing = PreviewStates.settingsSharing
-    FormGroup(title: sharing.sharingTitle, footnote: PreviewStates.settingsMacs.footnote, look: .card) {
-      FormRow(symbol: sharing.share.symbol, title: sharing.share.title, detail: sharing.share.detail) {}
-      FormRow(symbol: sharing.openAtLogin.symbol, title: sharing.openAtLogin.title, detail: sharing.openAtLogin.detail)
-      {
-      }
+    let picture = PreviewStates.settingsPicture
+    FormGroup(title: picture.energyTitle, footnote: picture.saveEnergyNote, look: .settings, rowsLead: .nothing) {
+      FormRow(title: picture.saveEnergy.title, detail: picture.saveEnergy.detail) {}
     }
-    .padding()
-    .frame(width: SettingsLayout.formWidth)
-    .background(Colors.card)
+    .sampleSettings()
   }
 
   #Preview("On a page's ground, holding each kind of row, light and dark") {

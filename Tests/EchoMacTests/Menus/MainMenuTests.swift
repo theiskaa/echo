@@ -214,7 +214,7 @@ struct MainMenuTests {
     }
   }
 
-  @Test("while Settings is key, View shows its sections with ⌘1 to ⌘N, previous and next, not a visit's items")
+  @Test("while Settings is key, View shows Back, Forward and its sections with ⌘1 to ⌘N, not a visit's items")
   func settingsItemsWhileSettingsIsKey() throws {
     var settings: SettingsMenuState?
     var sent: [SettingsEvent] = []
@@ -222,39 +222,34 @@ struct MainMenuTests {
     let view = try #require(menu.items.first { $0.title == MenuBarWords.view }?.submenu)
     let titles = SettingsPresenter.sections.map(\.title)
     let sections = view.items.filter { titles.contains($0.title) }
-    let previous = try #require(view.items.first { $0.title == SettingsWords.previousSection })
-    let next = try #require(view.items.first { $0.title == SettingsWords.nextSection })
+    let back = try #require(view.items.first { $0.title == SettingsWords.back })
+    let forward = try #require(view.items.first { $0.title == SettingsWords.forward })
     let fit = try #require(view.items.first { $0.title == MenuBarWords.fit })
     #expect(sections.map(\.title) == titles)
-    #expect(sections.map(\.keyEquivalent) == ["1", "2", "3", "4", "5"])
+    #expect(sections.map(\.keyEquivalent) == ["1", "2", "3", "4", "5", "6"])
     #expect(sections.allSatisfy { $0.keyEquivalentModifierMask == .command })
-    #expect(previous.keyEquivalent == "[")
-    #expect(next.keyEquivalent == "]")
+    #expect(back.keyEquivalent == "[")
+    #expect(forward.keyEquivalent == "]")
     // Settings isn't key: a visit's items show, Settings' are hidden and greyed.
     view.delegate?.menuNeedsUpdate?(view)
     #expect(sections.allSatisfy { $0.isHidden })
-    #expect(previous.isHidden)
+    #expect(back.isHidden)
     #expect(!fit.isHidden)
     #expect(!applies(sections[0]))
-    // Settings is key on its last section: its items show, the visit's hide but keep their keys.
-    settings = SettingsMenuState(section: .about, hasPrevious: true, hasNext: false)
+    // Settings is key, with a page to go back to: its items show, the visit's hide but keep their keys.
+    settings = SettingsMenuState(section: .permissions, canGoBack: true, canGoForward: false)
     view.delegate?.menuNeedsUpdate?(view)
     #expect(!sections.contains { $0.isHidden })
-    #expect(!previous.isHidden)
+    #expect(!back.isHidden)
     #expect(fit.isHidden)
     #expect(fit.allowsKeyEquivalentWhenHidden)
     #expect(sections.map(applies) == Array(repeating: true, count: titles.count))
-    #expect(sections.map { $0.state == .on } == [false, false, false, false, true])
-    #expect(applies(previous))
-    #expect(!applies(next))
-    // On its first section, Previous Section is greyed and Next Section isn't.
-    settings = SettingsMenuState(section: .sharing, hasPrevious: false, hasNext: true)
-    view.delegate?.menuNeedsUpdate?(view)
-    #expect(!applies(previous))
-    #expect(applies(next))
-    view.performActionForItem(at: try #require(view.items.firstIndex(of: sections[3])))
-    view.performActionForItem(at: try #require(view.items.firstIndex(of: next)))
-    #expect(sent == [.choose(.keyboard), .next])
+    #expect(sections.map { $0.state == .on } == [false, false, false, false, false, true])
+    #expect(applies(back))
+    #expect(!applies(forward))
+    view.performActionForItem(at: try #require(view.items.firstIndex(of: sections[4])))
+    view.performActionForItem(at: try #require(view.items.firstIndex(of: back)))
+    #expect(sent == [.choose(.keyboard), .back])
   }
 
   @Test("the menu named for the Mac shows only during a visit, greyed out under the reason until its keys reach it")

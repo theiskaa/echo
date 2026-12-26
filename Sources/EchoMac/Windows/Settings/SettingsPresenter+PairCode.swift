@@ -3,16 +3,14 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// The sheet that pairs an iPhone or iPad, and Sharing's row that opens it.
+/// The sheet that pairs an iPhone or iPad, and the row on this Mac's page that opens it.
 extension SettingsPresenter {
-  /// Sharing's row.
+  /// This Mac's row.
   ///
-  /// - Parameter isEnabled: Whether a code can be asked for now: not while an update hands sharing over, nor without
-  ///   this Mac's key.
+  /// - Parameter isEnabled: Whether a code can be asked for now (``canPair(_:)``).
   /// - Returns: The row.
   static func pairCodeRow(isEnabled: Bool) -> PairCodeRowState {
     PairCodeRowState(
-      symbol: "qrcode",
       title: SettingLabelWords.pairIPhoneOrIPad,
       detail: PairCodeWords.rowDetail,
       show: PairCodeWords.showCode,

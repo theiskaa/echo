@@ -1,39 +1,48 @@
 import SwiftUI
 
-/// Keyboard: the control shortcut drawn as keys on a panel of its own, with Change Shortcut…, which records another,
-/// the switch that sends system shortcuts across while controlling, and Zoom to Type in a group of its own, as iOS's
-/// Keyboard has it.
+/// Keyboard: the control shortcut as large keys with Change…, which records another, then what the keys do while
+/// controlling, as two cards side by side, each a small drawing over its switch: the one that sends system shortcuts
+/// across, with what it waits for under it, and Zoom to Type. The page moves in one soft step as the shortcut's row
+/// grows and shrinks, and as what system shortcuts wait for comes and goes.
 struct KeyboardPage: View {
   let state: KeyboardPageState
   let send: (SettingsEvent) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-      ShortcutCard(state: state.shortcut, send: send)
-      FormGroup(title: state.title, footnote: state.footnote, look: .card) {
-        SwitchRow(row: state.systemShortcuts) { send(.systemShortcuts($0)) }
+    VStack(alignment: .leading, spacing: SettingsLayout.groupGap) {
+      FormGroup(title: state.shortcutTitle, look: .settings, rowsLead: .nothing) {
+        ShortcutPanel(state: state.shortcut, send: send)
       }
-      if let zoomToType = state.zoomToType {
-        FormGroup(look: .card) {
-          SwitchRow(row: zoomToType) { send(.zoomToType($0)) }
+      FormGroup(title: state.title, look: .settings, holdsCards: true) {
+        HStack(alignment: .top, spacing: SettingsLayout.cardGap) {
+          SwitchCard(row: state.systemShortcuts, problem: state.systemShortcutsProblem, send: send) {
+            send(.systemShortcuts($0))
+          } drawing: {
+            SystemShortcutsDrawing(shortcuts: state.systemShortcutKeys)
+          }
+          SwitchCard(row: state.zoomToType, send: send) {
+            send(.zoomToType($0))
+          } drawing: {
+            ZoomToTypeDrawing(word: state.zoomSample)
+          }
         }
+        .fixedSize(horizontal: false, vertical: true)
       }
     }
+    .pageMotion(state)
   }
 }
 
 #if DEBUG
-  #Preview("⌘Esc") {
-    KeyboardPage(state: PreviewStates.settingsKeyboard) { _ in }
-      .sampleColumn()
+  #Preview("⌘Esc, light and dark") {
+    LightAndDark(alignment: .top) {
+      KeyboardPage(state: PreviewStates.settingsKeyboard) { _ in }
+        .sampleSettings()
+    }
   }
 
-  #Preview("Recording after a refusal, and another shortcut, dark") {
-    VStack(spacing: Spacing.xxl) {
-      KeyboardPage(state: PreviewStates.settingsRecording) { _ in }
-      KeyboardPage(state: PreviewStates.settingsOwnShortcut) { _ in }
-    }
-    .sampleColumn()
-    .preferredColorScheme(.dark)
+  #Preview("Accessibility off") {
+    KeyboardPage(state: PreviewStates.settingsShortcutsOff) { _ in }
+      .sampleSettings()
   }
 #endif

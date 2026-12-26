@@ -20,12 +20,10 @@ struct SwitchRow: View {
 
 #if DEBUG
   #Preview("On and off, in the Mac's Settings") {
-    FormGroup(look: .card) {
-      SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
+    FormGroup(look: .settings, rowsLead: .nothing) {
+      SwitchRow(row: PreviewStates.settingsGeneral.openAtLogin) { _ in }
       SwitchRow(row: PreviewStates.settingsKeyboard.systemShortcuts) { _ in }
     }
-    .padding()
-    .frame(width: SettingsLayout.column)
-    .background(Colors.card)
+    .sampleSettings()
   }
 #endif

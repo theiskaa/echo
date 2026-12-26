@@ -14,57 +14,51 @@ struct SettingsPresenterTests {
 
   private let macOS = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
 
-  private func state(
-    _ section: SettingsSection,
-    query: String = "",
-    sharing: Bool = true,
-    macs: [PairedMac] = [],
-    looks: MacLooks = MacLooks(),
-    updates: Bool = false
-  ) -> SettingsState {
-    SettingsPresenter.state(
-      session: SettingsSession(section: section, query: query),
-      facts: SettingsFacts(
-        sharing: sharing,
-        name: "Home",
-        macs: macs,
-        looks: looks,
-        preferences: preferences,
-        permissions: [:],
-        openAtLogin: false,
-        version: ("1.0", "1"),
-        updates: updates,
-        macOS: macOS
-      )
-    )
+  private func state(_ section: SettingsSection) -> SettingsState {
+    var session = SettingsSession()
+    _ = session.turn(to: section)
+    return SettingsPresenter.state(session: session, facts: facts())
   }
 
-  private func sharing(
+  private func facts(
     problem: Problem? = nil,
     openAtLoginFailed: Bool = false,
     openAtLoginWaits: Bool = false,
     handingOver: Bool = false,
     reopening: Bool = false,
-    canLook: Bool = true
-  ) -> SharingPageState {
+    shared: Bool = true,
+    permissions: [Permission: Bool] = [:],
+    updates: Bool = false
+  ) -> SettingsFacts {
     var facts = SettingsFacts(
-      sharing: true,
+      sharing: shared,
       name: "Home",
       macs: [],
       preferences: preferences,
-      permissions: [:],
+      permissions: permissions,
       openAtLogin: false,
       openAtLoginFailed: openAtLoginFailed,
       openAtLoginWaits: openAtLoginWaits,
       problem: problem,
-      version: ("1.0", "1"),
-      updates: false,
+      version: "1.0",
+      updates: updates,
       macOS: macOS
     )
     facts.handingOver = handingOver
     facts.reopening = reopening
-    facts.canLook = canLook
-    return SettingsPresenter.sharingPage(facts, editing: nil)
+    return facts
+  }
+
+  private static func paired(_ name: String, letIn: Bool) -> PairedMac {
+    PairedMac(name: name, address: nil, key: .sample(name), mayConnectHere: letIn, mayControl: true, device: nil)
+  }
+
+  private func thisMac(_ facts: SettingsFacts) -> ThisMacPageState {
+    SettingsPresenter.thisMacPage(facts, editing: nil)
+  }
+
+  private func sidebar(_ facts: SettingsFacts) -> SettingsSidebarState {
+    SettingsPresenter.state(session: SettingsSession(), facts: facts).sidebar
   }
 
   private func keyboard(
@@ -85,134 +79,169 @@ struct SettingsPresenterTests {
     )
   }
 
-  @Test(
-    "while an install hands sharing over, Settings' switch can't be changed and says Echo is updating, nor a code asked"
-  )
+  @Test("under this Mac's name in the sidebar it says whether it is shared, beside the switch that says so too")
+  func standing() {
+    let on = sidebar(facts()).share
+    #expect(on.detail == "Shared")
+    #expect(on.isOn)
+    let off = sidebar(facts(shared: false)).share
+    #expect(off.detail == "Not shared")
+    #expect(!off.isOn)
+  }
+
+  @Test("while something is wrong the sidebar says so under this Mac's name, whichever page shows")
+  func standingWithAProblem() {
+    let failed = sidebar(facts(problem: .link(.cantListen), shared: false))
+    #expect(failed.share.detail == SettingsWords.problem)
+    #expect(failed.hasProblem)
+    #expect(!sidebar(facts()).hasProblem)
+  }
+
+  @Test("a Reopen that failed says so on Permissions, where Reopen is, and no other problem shows there")
+  func reopenFailed() {
+    #expect(SettingsPresenter.permissionsPage(facts(problem: .reopenFailed)).problem?.text == MenuWords.reopenFailed)
+    #expect(SettingsPresenter.permissionsPage(facts(problem: .link(.cantListen))).problem == nil)
+  }
+
+  @Test("while an install hands sharing over, neither switch that shares can be changed, and both say Echo is updating")
   func handingOver() {
-    #expect(sharing().share.isEnabled)
-    #expect(sharing().pairCode?.isEnabled == true)
-    let page = sharing(handingOver: true)
-    #expect(page.pairCode?.isEnabled == false)
-    #expect(sharing(canLook: false).pairCode?.isEnabled == false)
-    let share = page.share
-    #expect(!share.isEnabled)
-    #expect(share.isOn)
-    #expect(share.detail == UpdateWords.reopening)
+    #expect(thisMac(facts()).share.isEnabled)
+    let updating = facts(handingOver: true)
+    for share in [thisMac(updating).share, sidebar(updating).share] {
+      #expect(!share.isEnabled)
+      #expect(share.isOn)
+    }
+    #expect([thisMac(updating).share.detail, sidebar(updating).share.detail] == [UpdateWords.reopening, "Updating…"])
   }
 
-  @Test(
-    "every section of the Mac's is made, in the sidebar's order, iOS's own not among them, and the chosen one is named"
-  )
+  @Test("Permissions in the sidebar says Echo needs one only while macOS says one is off, or refuses the picture")
+  func needsPermission() {
+    let waits = { (facts: SettingsFacts) in
+      sidebar(facts).groups
+        .flatMap(\.self)
+        .filter { $0.value != nil }
+        .map(\.section)
+    }
+    let allowed: [Permission: Bool] = [.screenRecording: true, .accessibility: true]
+    #expect(waits(facts()) == [])
+    #expect(waits(facts(permissions: allowed)) == [])
+    #expect(waits(facts(permissions: [.screenRecording: true, .accessibility: false])) == [.permissions])
+    var refused = facts(permissions: allowed)
+    refused.pictureBlocked = true
+    #expect(waits(refused) == [.permissions])
+    // A Mac that isn't shared shows nobody its screen.
+    let unseen: [Permission: Bool] = [.screenRecording: false, .accessibility: true]
+    #expect(waits(facts(permissions: unseen)) == [.permissions])
+    #expect(waits(facts(shared: false, permissions: unseen)) == [])
+  }
+
+  @Test("the sidebar lists the Mac's sections, not iOS's own, and the chosen one's page shows under its name")
   func pages() {
-    let macs = state(.macs)
-    let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .about]
-    #expect(macs.pages.map(\.section) == sections)
-    let listed = macs.sidebar.sections.joined()
-    #expect(listed.map(\.section) == sections)
-    #expect(macs.sidebar.selected == .macs)
-    #expect(macs.sectionTitle == SettingsSection.macs.title)
-    #expect(macs.pages.first { $0.section == .about }?.lead == nil)
+    for section in SettingsPresenter.sections {
+      let state = state(section)
+      #expect(state.sidebar.groups == [[.general, .macs], [.picture, .keyboard], [.permissions]].map(rows))
+      #expect(state.sidebar.selected == section)
+      #expect(state.header.title == (section == .thisMac ? "Home" : section.title))
+      let isItsPage =
+        switch (section, state.page) {
+        case (.thisMac, .thisMac), (.general, .general), (.macs, .macs), (.picture, .picture), (.keyboard, .keyboard),
+          (.permissions, .permissions):
+          true
+        default:
+          false
+        }
+      #expect(isItsPage, "\(section) shows another section's page")
+    }
   }
 
-  @Test("the Mac's Picture page has its stats switch, then Save Energy with what it does under it")
+  private func rows(_ sections: [SettingsSection]) -> [SettingsSectionRow] {
+    sections.map { SettingsSectionRow(section: $0, title: $0.title) }
+  }
+
+  @Test("the Mac's Picture page has its stats switch, then Save Energy with what it does and the frames it saves")
   func picturePage() {
-    let pages = state(.picture).pages
-    guard case .picture(let picture) = pages.first(where: { $0.section == .picture })?.content else {
-      Issue.record("the Mac's Settings has no Picture page")
+    guard case .picture(let picture) = state(.picture).page else {
+      Issue.record("Picture shows another section's page")
       return
     }
-    #expect(picture.showStats != nil)
+    #expect(
+      picture.showStats
+        == SwitchRowState(title: SettingsWords.showStats, detail: SettingsWords.showStatsDetail, isOn: false)
+    )
     #expect(
       picture.saveEnergy
         == SwitchRowState(
           title: "Save Energy",
-          detail: "Fewer frames in Low Power Mode or Low Data Mode.",
+          detail: "Up to 30 frames a second in Low Power Mode or Low Data Mode.",
           isOn: true,
-          symbol: SettingsRowSymbols.saveEnergy
+          symbol: SettingsRowSymbols.saveEnergy,
+          tint: .green
         )
     )
-    #expect(
-      picture.saveEnergyNote
-        == """
-        In Low Power Mode or Low Data Mode, the other Mac's picture shows up to 30 frames a second, and in Low Data \
-        Mode its sound takes less data. If this Mac gets warm, Echo slows the picture even with Save Energy off.
-        """
-    )
-    #expect(picture.title == SettingsWords.whileWatching)
-    #expect(
-      picture.showStats
-        == SwitchRowState(
-          title: SettingsWords.showStats,
-          detail: SettingsWords.showStatsDetail,
-          isOn: false,
-          symbol: "waveform.path.ecg"
-        )
-    )
+    #expect([picture.usualFrames, picture.savedFrames] == ["60", "30 a second"])
+    #expect(picture.saveEnergyNote == "If this Mac gets warm, Echo slows the picture even with Save Energy off.")
   }
 
-  @Test("the sidebar lists Sharing with Macs, Picture with Keyboard, and About alone")
-  func sidebarGroups() {
-    let groups = state(.about).sidebar.sections
-    #expect(groups.map { $0.map(\.section) } == [[.sharing, .macs], [.picture, .keyboard], [.about]])
-  }
-
-  @Test("a search lists the sections whose name or page's names hold it, ignoring case and accents, with what it found")
-  func search() {
-    let sidebar = state(.sharing, query: "  SHÓW ").sidebar
-    #expect(sidebar.sections.map { $0.map(\.section) } == [[.picture]])
-    let found = sidebar.sections.joined()
-    #expect(found.map(\.found) == [[SettingsWords.showStats]])
-    #expect(sidebar.search.query == "  SHÓW ")
-    #expect(sidebar.search.firstMatch == .picture)
-  }
-
-  @Test("a section found by its name is listed with the names on its page that hold the search too")
-  func searchBySectionName() {
-    let sidebar = state(.sharing, query: "key").sidebar
-    #expect(sidebar.sections.map { $0.map(\.section) } == [[.keyboard]])
-    let found = sidebar.sections.joined()
-    #expect(found.map(\.found) == [[]])
-  }
-
-  @Test("a search nothing holds lists no section and has nothing for Return to open")
-  func searchFindsNothing() {
-    let sidebar = state(.sharing, query: "zebra").sidebar
-    #expect(sidebar.sections.isEmpty)
-    #expect(sidebar.search.firstMatch == nil)
-    #expect(sidebar.search.empty == SettingsWords.noResults)
-  }
-
-  @Test("with nothing searched every section is listed, with nothing found under it")
-  func searchEmpty() {
-    let sidebar = state(.sharing, query: " ").sidebar
-    let listed = sidebar.sections.joined()
-    #expect(listed.count == 5)
-    #expect(listed.allSatisfy { $0.found.isEmpty })
-  }
-
-  @Test("the previous section's button is offered below the first section and the next one above the last")
-  func steps() {
-    let first = state(.sharing).steps
-    #expect(!first.hasPrevious)
-    #expect(first.hasNext)
-    let between = state(.picture).steps
-    #expect(between.hasPrevious)
-    #expect(between.hasNext)
-    let last = state(.about).steps
-    #expect(last.hasPrevious)
-    #expect(!last.hasNext)
-  }
-
-  @Test("this Mac's panel uses the name chosen for it, and the icon that name suggests")
-  func chosenLook() {
-    var looks = MacLooks()
-    looks.thisDevice = MacLook(name: "Studio")
-    guard case .sharing(let page) = state(.sharing, looks: looks).pages.first?.content else {
-      Issue.record("Sharing shows another section's page")
-      return
+  @Test("under this Mac's name on its page it says how many paired devices can open it, and none while not shared")
+  func standingLine() {
+    let lets = { (names: [String]) in
+      var shared = facts()
+      shared.macs = names.map { Self.paired($0, letIn: true) } + [Self.paired("Attic", letIn: false)]
+      return thisMac(shared)
     }
-    #expect(page.name == "Studio")
-    #expect(page.symbol == MacIcon.macStudio.symbol)
+    #expect(lets([]).standingLine == "Shared · No device can open it without asking")
+    #expect(lets(["Office"]).standingLine == "Shared · 1 device can open it")
+    #expect(lets(["Office", "Studio"]).standingLine == "Shared · 2 devices can open it")
+    #expect(lets(["Office"]).standing == .shared)
+    var off = facts(shared: false)
+    off.macs = [Self.paired("Office", letIn: true)]
+    #expect(thisMac(off).standingLine == "Not shared · No device can open it")
+    #expect(thisMac(off).standing == .notShared)
+  }
+
+  @Test("with a problem the line under this Mac's name says so in place of the count, and an install says Updating…")
+  func standingLineWithAProblem() {
+    let failed = thisMac(facts(problem: .link(.cantListen), shared: false))
+    #expect(failed.standingLine == "Not shared · There is a problem")
+    #expect(failed.standing == .problem)
+    #expect(failed.shareProblem != nil)
+    #expect(thisMac(facts(problem: .link(.overfull))).standingLine == "Shared · There is a problem")
+    #expect(thisMac(facts(handingOver: true)).standingLine == "Updating…")
+  }
+
+  @Test("how a permission is turned on shows only while one offers Allow…, in the steps true of both")
+  func turnOnSteps() {
+    let steps = { (facts: SettingsFacts) in SettingsPresenter.permissionsPage(facts).steps }
+    let allowed: [Permission: Bool] = [.screenRecording: true, .accessibility: true]
+    #expect(steps(facts(permissions: allowed)) == [])
+    var refused = facts(permissions: allowed)
+    refused.pictureBlocked = true
+    #expect(steps(refused) == [])
+    var turnedDown = facts(permissions: [.screenRecording: false, .accessibility: true])
+    turnedDown.preferences.asked = [.screenRecording]
+    #expect(steps(turnedDown).count == 3)
+    #expect(
+      steps(facts(permissions: [.screenRecording: true, .accessibility: false])) == [
+        "Click Allow… on its card", "Drag Echo into the list in System Settings", "Make sure Echo's switch is on",
+      ]
+    )
+  }
+
+  @Test("this Mac shows the name chosen for it and the icon that suggests, on its page and in the sidebar")
+  func chosenLook() {
+    var named = facts()
+    named.looks.thisDevice = MacLook(name: "Studio")
+    let page = thisMac(named)
+    let sidebar = sidebar(named)
+    #expect([page.name, sidebar.name] == ["Studio", "Studio"])
+    #expect([page.symbol, sidebar.symbol] == Array(repeating: MacIcon.macStudio.symbol, count: 2))
+  }
+
+  @Test("while Echo can't read this Mac's key, which its name comes with, it is called This Mac")
+  func nameless() {
+    var keyless = facts()
+    keyless.name = ""
+    #expect([thisMac(keyless).name, sidebar(keyless).name] == ["This Mac", "This Mac"])
   }
 
   private func row(_ permission: Permission, on: Bool, asked: Bool, reopening: Bool = false) -> PermissionRowState {
@@ -234,20 +263,9 @@ struct SettingsPresenterTests {
   @Test("Screen Recording on, yet refused until Echo reopens, says what the sidebar says, with Reopen alone")
   func refusedPicture() {
     let rows = { (reopening: Bool) in
-      var facts = SettingsFacts(
-        sharing: true,
-        name: "Home",
-        macs: [],
-        preferences: preferences,
-        permissions: [.screenRecording: true, .accessibility: true],
-        openAtLogin: false,
-        version: ("1.0", "1"),
-        updates: false,
-        macOS: macOS
-      )
-      facts.pictureBlocked = true
-      facts.reopening = reopening
-      return SettingsPresenter.sharingPage(facts, editing: nil).permissions
+      var refused = facts(reopening: reopening, permissions: [.screenRecording: true, .accessibility: true])
+      refused.pictureBlocked = true
+      return SettingsPresenter.permissionsPage(refused).permissions
     }
     let refused = rows(false)
     #expect(refused.map(\.status) == [.reopen(SettingsWords.reopen, allow: nil), .on(SettingsWords.on)])
@@ -276,28 +294,27 @@ struct SettingsPresenterTests {
     "sharing that couldn't start is its own row under the switch, with Try Again, or Reopen where only that lets it; another problem has no action"
   )
   func shareProblem() {
-    #expect(sharing().shareProblem == nil)
-    let cantListen = sharing(problem: .link(.cantListen))
-    #expect(cantListen.share.detail == SettingsWords.shareDetail)
+    let row = { (problem: Problem?, reopening: Bool) in
+      thisMac(facts(problem: problem, reopening: reopening)).shareProblem
+    }
+    #expect(row(nil, false) == nil)
     #expect(
-      cantListen.shareProblem
+      row(.link(.cantListen), false)
         == WarningRowState(
           text: SettingsWords.sharingCouldntStart,
           action: RowAction(title: SettingsWords.tryAgain, event: .share(true))
         )
     )
-    let reopen = RowAction(title: SettingsWords.reopen, event: .reopen)
-    #expect(sharing(problem: .link(.overfull)).shareProblem?.action == reopen)
-    let reopening = sharing(problem: .link(.overfull), reopening: true).shareProblem
-    #expect(reopening == WarningRowState(text: SettingsWords.reopening, action: nil))
-    let unsaved = sharing(problem: .link(.pairedMacsUnsaved))
-    #expect(unsaved.shareProblem == WarningRowState(text: Problem.link(.pairedMacsUnsaved).description, action: nil))
+    #expect(row(.link(.overfull), false)?.action == RowAction(title: SettingsWords.reopen, event: .reopen))
+    #expect(row(.link(.overfull), true) == WarningRowState(text: SettingsWords.reopening, action: nil))
+    let unsaved = Problem.link(.pairedMacsUnsaved)
+    #expect(row(unsaved, false) == WarningRowState(text: unsaved.description, action: nil))
   }
 
   @Test("Open at login waiting for approval says Echo won't open at login yet, with Open Login Items")
   func openAtLoginWaits() {
     #expect(
-      sharing(openAtLoginWaits: true).openAtLoginProblem
+      SettingsPresenter.generalPage(facts(openAtLoginWaits: true)).openAtLoginProblem
         == WarningRowState(
           text: SettingsWords.loginWaits,
           action: RowAction(title: SettingsWords.openLoginItems, event: .openLoginItems)
@@ -307,14 +324,14 @@ struct SettingsPresenterTests {
 
   @Test("a refused change says what fixes it before a wait for approval does")
   func openAtLoginRefusedFirst() {
-    let both = sharing(openAtLoginFailed: true, openAtLoginWaits: true)
+    let both = SettingsPresenter.generalPage(facts(openAtLoginFailed: true, openAtLoginWaits: true))
     #expect(both.openAtLoginProblem?.text == SettingsWords.needsApplications)
   }
 
   @Test("Open at login that failed says to move Echo to Applications, with Show in Finder")
   func openAtLoginFailed() {
-    #expect(sharing().openAtLoginProblem == nil)
-    let failed = sharing(openAtLoginFailed: true)
+    #expect(SettingsPresenter.generalPage(facts()).openAtLoginProblem == nil)
+    let failed = SettingsPresenter.generalPage(facts(openAtLoginFailed: true))
     #expect(failed.openAtLogin.detail == SettingsWords.openAtLoginDetail)
     #expect(
       failed.openAtLoginProblem
@@ -325,45 +342,48 @@ struct SettingsPresenterTests {
     )
   }
 
-  @Test("Keyboard has Zoom to Type in a group of its own, off unless the person turned it on, found by its name")
+  @Test("Keyboard has Zoom to Type under system shortcuts, off unless the person turned it on")
   func zoomToType() {
     #expect(
       keyboard().zoomToType
         == SwitchRowState(
           title: "Zoom to Type",
-          detail: "Where the other Mac's text is too small to read, typing zooms in on where you type.",
-          isOn: false,
-          symbol: SettingsRowSymbols.zoomToType
+          detail: "Typing zooms in where the other Mac's text is too small to read.",
+          isOn: false
         )
     )
     var on = preferences
     on.zoomsToType = true
     let page = SettingsPresenter.keyboardPage(on, recording: false, typed: nil, accessibility: true, macOS: macOS)
-    #expect(page.zoomToType?.isOn == true)
-    let sidebar = state(.keyboard, query: "zoom").sidebar
-    let found = sidebar.sections.joined()
-    #expect(found.map(\.section) == [.keyboard])
-    #expect(found.first?.found == ["Zoom to Type"])
+    #expect(page.zoomToType.isOn)
   }
 
-  @Test("the keyboard's footnote says whether Accessibility here lets system shortcuts go, in System Settings' name")
-  func keyboardFootnote() {
+  @Test("system shortcuts that are on say they wait for Accessibility, in System Settings' name, and offer to allow it")
+  func shortcutsWait() {
     let next = OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
-    #expect(keyboard(accessibility: true).footnote == SettingsWords.shortcutsOn(SettingsWords.accessibility))
+    #expect(keyboard(accessibility: true).systemShortcutsProblem == nil)
+    let problem = keyboard(accessibility: false).systemShortcutsProblem
+    #expect(problem?.text == SettingsWords.shortcutsOff(SettingsWords.accessibility))
+    #expect(problem?.action?.event == .allow(Permission.accessibility.rawValue))
     #expect(
-      keyboard(accessibility: false, macOS: next).footnote == SettingsWords.shortcutsOff(SettingsWords.deviceControl)
+      keyboard(accessibility: false, macOS: next).systemShortcutsProblem?.text
+        == SettingsWords.shortcutsOff(SettingsWords.deviceControl)
     )
+    var off = preferences
+    off.systemShortcuts = false
+    let page = SettingsPresenter.keyboardPage(off, recording: false, typed: nil, accessibility: false, macOS: macOS)
+    #expect(page.systemShortcutsProblem == nil)
   }
 
   @Test(
     "the control shortcut shows a key for each modifier and its key, offers ⌘Esc back, and says why a key did nothing"
   )
-  func shortcutCard() {
+  func shortcutRow() {
     let chosen = ControlShortcut(keyCode: 8, character: "c", modifiers: [.control, .option])
     #expect(keyboard().shortcut.keys == ["⌘", "Esc"])
     #expect(keyboard().shortcut.spoken == "⌘Esc")
     #expect(keyboard().shortcut.reset == nil)
-    #expect(keyboard().shortcut.change == ShortcutWords.changeShortcut)
+    #expect(keyboard().shortcut.change == "Change…")
     #expect(keyboard(shortcut: chosen).shortcut.keys == ["⌃", "⌥", "C"])
     #expect(keyboard(shortcut: chosen).shortcut.reset == ShortcutWords.useShortcut("⌘Esc"))
     let waiting = keyboard(shortcut: chosen, recording: true).shortcut
@@ -377,16 +397,15 @@ struct SettingsPresenterTests {
     #expect(keyboard(recording: true, typed: .typesNothing).shortcut.detail == ShortcutWords.typesNothing)
   }
 
-  @Test("About offers the switch for checking for updates only in a build that can update itself")
-  func updatesSwitch() {
-    func about(updates: Bool) -> AboutPageState? {
-      let page = state(.about, updates: updates)
-        .pages
-        .first { $0.section == .about }
-      guard case .about(let about) = page?.content else { return nil }
-      return about
-    }
-    #expect(about(updates: true)?.checksForUpdates?.isOn == preferences.checksForUpdates)
-    #expect(about(updates: false)?.checksForUpdates == nil)
+  @Test("General says Echo's version, and offers Check Now and the switch for updates only where it can update itself")
+  func updates() {
+    let page = SettingsPresenter.generalPage(facts(updates: true))
+    #expect(page.version == "Echo 1.0")
+    #expect(page.check == "Check Now")
+    #expect(page.checksForUpdates?.isOn == preferences.checksForUpdates)
+    #expect(page.updatesNote != nil)
+    let bare = SettingsPresenter.generalPage(facts())
+    #expect([bare.check, bare.updatesNote] == [nil, nil])
+    #expect(bare.checksForUpdates == nil)
   }
 }

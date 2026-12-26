@@ -13,6 +13,8 @@ struct SettingsHandler {
   let guide: Later<GuideController>
   /// Records the control shortcut, in Settings.
   let shortcut: ShortcutRecorder
+  /// Checks for a newer Echo.
+  let checkForUpdates: () -> Void
 
   /// Does what the person chose.
   ///
@@ -44,6 +46,8 @@ struct SettingsHandler {
       echo.send(.forgetOpened(id: id))
     case .picture(let event):
       preferences.apply(event)
+    case .checkForUpdates:
+      checkForUpdates()
     case .checksForUpdates(let on):
       preferences.checksForUpdates = on
     case .systemShortcuts(let on):
@@ -62,11 +66,10 @@ struct SettingsHandler {
       NSWorkspace.shared.openApplication(at: configuration.tailscaleApp, configuration: NSWorkspace.OpenConfiguration())
     case .showInFinder:
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
-    case .choose, .toggleSidebar, .search, .previous, .next, .editThisMac, .editor, .showPairCode, .closePairCode,
-      .answerScan, .letHear, .letUnlock:
-      // Settings' own, which its window answers and never hands on: its section, the previous and next one, its search,
-      // its sidebar, the draft of this Mac's name and icon, the sheet that pairs an iPhone or iPad, and Sound, whose
-      // press it reads.
+    case .choose, .back, .forward, .editThisMac, .editor, .showPairCode, .closePairCode, .answerScan, .letHear,
+      .letUnlock:
+      // Settings' own, which its window answers and never hands on: the page it shows, the draft of this Mac's name and
+      // icon, the sheet that pairs an iPhone or iPad, and Sound and Unlock, whose press it reads.
       break
     }
   }

@@ -1,9 +1,8 @@
-import CoreGraphics
 import EchoFront
 import EchoUI
 
-/// What Settings keeps of its own: the section shown, what is searched, the sidebar, where the
-/// window buttons end, and this Mac's name and icon while they are changed here.
+/// What Settings keeps of its own: the section shown, the ones Back and Forward go to, and this Mac's name and icon
+/// while they are changed here.
 struct SettingsSession: Equatable {
   /// What a change to Settings' own state leaves for the window to do.
   struct Effects: Equatable {
@@ -14,29 +13,26 @@ struct SettingsSession: Equatable {
   }
 
   /// The section shown.
-  var section = SettingsSection.sharing
-  /// What is typed in the sidebar's search; empty while nothing is searched.
-  var query = ""
-  /// Beside the page or hidden.
-  var sidebar = SidebarMode.shown
-  /// Where the window buttons end, measured by the window.
-  var windowButtons = MainLayout.windowButtons
+  private(set) var section = SettingsSection.thisMac
+  // The sections shown before it, the last one last, and those Back left, the next one last.
+  private var past: [SettingsSection] = []
+  private var ahead: [SettingsSection] = []
   /// This Mac's name and icon while the person changes them here.
   var editing: MacEdit?
 
-  /// The section above the one shown in the sidebar; nil at the first.
-  var previous: SettingsSection? {
-    neighbour(-1)
+  /// Whether a section was shown before this one.
+  var canGoBack: Bool {
+    !past.isEmpty
   }
 
-  /// The section below the one shown in the sidebar; nil at the last.
-  var next: SettingsSection? {
-    neighbour(1)
+  /// Whether Back left a section to go forward to.
+  var canGoForward: Bool {
+    !ahead.isEmpty
   }
 
-  /// Turns to a section, as the previous and next section do. Leaving the section shown ends what was under way
-  /// in it: a name being changed is kept as it shows, as a click away from the editor does, and a shortcut being
-  /// recorded is let go. The section shown turned to again changes nothing.
+  /// Turns to a section, from which Back returns to the one shown. Leaving the section shown ends what was under way in
+  /// it: a name being changed is kept as it shows, as a click away from the editor does, and a shortcut being recorded
+  /// is let go. The section shown turned to again changes nothing.
   ///
   /// - Parameter section: The section.
   /// - Returns: What leaving the section shown leaves for the window.
@@ -44,26 +40,36 @@ struct SettingsSession: Equatable {
     guard section != self.section else {
       return Effects()
     }
-    let effects = leave()
-    self.section = section
-    return effects
+    past.append(self.section)
+    ahead = []
+    return leave(for: section)
   }
 
-  /// Turns to the section above or below the one shown in the sidebar, where there is one, leaving the one shown as
-  /// turning does. At the first or last section it changes nothing: it never wraps.
+  /// Goes back to the section shown before this one, if one was, leaving this one as turning does.
   ///
-  /// - Parameter next: Whether it goes to the section below.
   /// - Returns: What leaving the section shown leaves for the window.
-  mutating func step(next: Bool) -> Effects {
-    guard let section = next ? self.next : previous else {
+  mutating func goBack() -> Effects {
+    guard let last = past.popLast() else {
       return Effects()
     }
-    return turn(to: section)
+    ahead.append(section)
+    return leave(for: last)
   }
 
-  /// Hides the sidebar, or shows it.
-  mutating func toggleSidebar() {
-    sidebar = sidebar == .hidden ? .shown : .hidden
+  /// Goes forward to the section Back left, if it left one, leaving this one as turning does.
+  ///
+  /// - Returns: What leaving the section shown leaves for the window.
+  mutating func goForward() -> Effects {
+    guard let next = ahead.popLast() else {
+      return Effects()
+    }
+    past.append(section)
+    return leave(for: next)
+  }
+
+  private mutating func leave(for section: SettingsSection) -> Effects {
+    self.section = section
+    return Effects(keep: keepEdit().keep, stopsRecording: true)
   }
 
   /// Ends changing this Mac's name and icon, if they are being changed, keeping them as they show.
@@ -79,17 +85,5 @@ struct SettingsSession: Equatable {
   /// - Returns: What is kept, on Save.
   mutating func edit(_ change: MacEditorEvent) -> Effects {
     Effects(keep: MacEdit.answer(change, to: &editing))
-  }
-
-  private mutating func leave() -> Effects {
-    Effects(keep: keepEdit().keep, stopsRecording: true)
-  }
-
-  private func neighbour(_ offset: Int) -> SettingsSection? {
-    let sections = SettingsPresenter.sections
-    guard let index = sections.firstIndex(of: section), sections.indices.contains(index + offset) else {
-      return nil
-    }
-    return sections[index + offset]
   }
 }

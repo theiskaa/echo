@@ -50,7 +50,7 @@ struct MobileSettingsHome: View {
       NavigationStack {
         MobileSettingsHome(state: PreviewStates.mobileSettings) { _ in }
       }
-      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+      .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
     }
   }
 #endif

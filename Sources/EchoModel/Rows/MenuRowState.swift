@@ -10,7 +10,7 @@ public struct MenuRowState: Equatable, Sendable {
   public var symbol: String?
   /// The line under its title; nil for none.
   public var detail: String?
-  /// Its tile's colour where it has one of its own; nil for the quiet grey.
+  /// Its icon's colour, where its tile is an icon of its own; nil for the look's tile.
   public var tint: RowTint?
 
   /// Creates the row.

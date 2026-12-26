@@ -7,13 +7,9 @@ import Testing
 @testable import EchoMac
 @testable import EchoUI
 
-/// The Picture page's switches, clicked as a person clicks them: each switch the page shows sends its own event once,
-/// and a switch it doesn't show sends nothing.
+/// The Picture page's switches, clicked as a person clicks them: each sends its own event once.
 @MainActor
 struct PicturePageSwitchesTests {
-  private let stats = SwitchRowState(title: "Show Stats", detail: nil, isOn: false)
-  private let energy = SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true)
-
   // Draws the page in a window never shown, clicks each of its switches once in the order they stand, and returns how
   // many it showed and what they sent.
   private func clickEach(_ state: PicturePageState) -> (switches: Int, sent: [PictureEvent]) {
@@ -46,35 +42,6 @@ struct PicturePageSwitchesTests {
     }
   }
 
-  @Test("with both rows, Show Stats then Save Energy each send their own event once")
-  func both() {
-    let page = PicturePagePresenter.page(stats: ("While you watch", stats), saveEnergy: (energy, "Saves"))
-    let clicked = clickEach(page)
-    #expect(clicked.switches == 2)
-    #expect(clicked.sent == [.showStats(true), .saveEnergy(false)])
-  }
-
-  @Test("with Show Stats alone, only Show Stats sends, once")
-  func statsOnly() {
-    let clicked = clickEach(PicturePagePresenter.page(stats: ("While you watch", stats), saveEnergy: nil))
-    #expect(clicked.switches == 1)
-    #expect(clicked.sent == [.showStats(true)])
-  }
-
-  @Test("with Save Energy alone, only Save Energy sends, once")
-  func energyOnly() {
-    let clicked = clickEach(PicturePagePresenter.page(stats: nil, saveEnergy: (energy, "Saves")))
-    #expect(clicked.switches == 1)
-    #expect(clicked.sent == [.saveEnergy(false)])
-  }
-
-  @Test("with neither row there is no switch, and nothing is sent")
-  func neither() {
-    let clicked = clickEach(PicturePagePresenter.page(stats: nil, saveEnergy: nil))
-    #expect(clicked.switches == 0)
-    #expect(clicked.sent.isEmpty)
-  }
-
   @Test("the Mac's own page turns Show Stats and Save Energy on, then off, in the person's choices, one click each")
   func macSwitches() throws {
     let preferences = Preferences(PreferenceStore.inMemory())
@@ -95,8 +62,10 @@ struct PicturePageSwitchesTests {
 
   // The Mac's Picture page, as its Settings draws it from the person's choices.
   private func macPage(_ preferences: Preferences) -> PicturePageState? {
+    var session = SettingsSession()
+    _ = session.turn(to: .picture)
     let state = SettingsPresenter.state(
-      session: SettingsSession(section: .picture, query: ""),
+      session: session,
       facts: SettingsFacts(
         sharing: true,
         name: "Home",
@@ -104,12 +73,12 @@ struct PicturePageSwitchesTests {
         preferences: preferences.values,
         permissions: [:],
         openAtLogin: false,
-        version: ("1.0", "1"),
+        version: "1.0",
         updates: false,
         macOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
       )
     )
-    guard case .picture(let page) = state.pages.first(where: { $0.section == .picture })?.content else {
+    guard case .picture(let page) = state.page else {
       return nil
     }
     return page

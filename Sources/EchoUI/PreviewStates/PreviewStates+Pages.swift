@@ -50,8 +50,8 @@
         title: "Forget…",
         question: "Forget \(name)?",
         detail: """
-          \(name) may still let this Mac open it. To end that too, go to Settings › Macs on \(name) and choose Don't \
-          Let It Open This Mac.
+          \(name) may still let this Mac open it. To end that too, go to Settings › Devices on \(name) and choose \
+          Don't Let It Open This Mac.
           """,
         confirm: "Forget",
         event: .forgetOpened(id)

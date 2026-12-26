@@ -1,5 +1,5 @@
 /// An end to one way a Mac is paired, which asks first: Forget, on the page and in the row's menu of a Mac opened from
-/// this device, or one of the two in the menu of its card in the Mac's Settings. The words that start it, the question
+/// this device, or one of the two in its row's menu in the Mac's Settings. The words that start it, the question
 /// with what follows, the answer that ends it, and what that sends.
 public struct MacForgetState: Equatable, Sendable {
   /// "Forget…", or "Don't Let It Open This Mac…".

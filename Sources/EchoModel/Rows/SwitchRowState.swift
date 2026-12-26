@@ -8,7 +8,7 @@ public struct SwitchRowState: Equatable, Sendable {
   public var isOn: Bool
   /// Its symbol, in its tile; nil where the row has none of its own.
   public var symbol: String?
-  /// Its tile's colour where it has one of its own; nil for the quiet grey.
+  /// Its icon's colour, where its tile is an icon of its own; nil for the look's tile.
   public var tint: RowTint?
   /// Whether its switch may be changed now.
   public var isEnabled: Bool

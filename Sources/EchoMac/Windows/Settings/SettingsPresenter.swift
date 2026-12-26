@@ -3,37 +3,32 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// Settings' state. Every section's page is made each time, from values already read, so turning to a section changes
-/// only which page shows.
+/// Settings' state: the sidebar, the title band, and the chosen section's page.
 enum SettingsPresenter {
-  /// The Mac's sections, in their groups in its sidebar, in order.
-  static let groups: [[SettingsSection]] = [[.sharing, .macs], [.picture, .keyboard], [.about]]
-  /// The Mac's sections, in its sidebar's order.
-  static let sections = Array(groups.joined())
+  /// The sections under this Mac in the sidebar, in the groups they stand in.
+  static let groups: [[SettingsSection]] = [[.general, .macs], [.picture, .keyboard], [.permissions]]
+  /// Every section of the Mac's, in the sidebar's order, this Mac first.
+  static let sections = [.thisMac] + groups.flatMap(\.self)
 
   /// Settings.
   ///
   /// - Parameters:
-  ///   - session: The window's own state: the section, the sidebar, the window buttons and this Mac's name and icon
+  ///   - session: The window's own state: the section, the ones to go back and forward to, and this Mac's name and icon
   ///     while they are changed here.
   ///   - facts: Everything else it draws from.
   /// - Returns: What Settings draws.
   static func state(session: SettingsSession, facts: SettingsFacts) -> SettingsState {
-    let pages = sections.compactMap { section in
-      content(of: section, editing: session.editing, facts)
-        .map { SettingsPage(section: section, lead: lead(section), content: $0) }
-    }
+    let sidebar = sidebar(selected: session.section, facts)
     return SettingsState(
-      sidebar: sidebar(session, pages: pages, facts),
-      steps: SettingsStepState(
-        previous: SettingsWords.previousSection,
-        next: SettingsWords.nextSection,
-        hasPrevious: session.previous != nil,
-        hasNext: session.next != nil
+      sidebar: sidebar,
+      header: SettingsHeaderState(
+        title: session.section == .thisMac ? sidebar.name : session.section.title,
+        back: SettingsWords.back,
+        forward: SettingsWords.forward,
+        canGoBack: session.canGoBack,
+        canGoForward: session.canGoForward
       ),
-      sectionTitle: session.section.title,
-      pages: pages,
-      windowButtons: session.windowButtons,
+      page: page(of: session.section, editing: session.editing, facts),
       pairCode: Self.pairCode(
         facts.pairCode,
         sharing: facts.sharing,
@@ -47,15 +42,51 @@ enum SettingsPresenter {
     )
   }
 
-  // A section's page; nil for iOS's own sections, which the Mac's Settings doesn't list.
-  private static func content(of section: SettingsSection, editing: MacEdit?, _ facts: SettingsFacts)
-    -> SettingsContent?
-  {
+  private static func sidebar(selected: SettingsSection, _ facts: SettingsFacts) -> SettingsSidebarState {
+    var share = share(facts, detail: facts.sharing ? SettingsWords.isShared : SettingsWords.notShared)
+    if facts.handingOver {
+      share.detail = SettingsWords.updating
+    } else if facts.problem != nil {
+      share.detail = SettingsWords.problem
+    }
+    return SettingsSidebarState(
+      name: thisMacName(facts),
+      symbol: facts.looks.thisDevice.shownIcon(own: facts.name)
+        .symbol,
+      share: share,
+      hasProblem: facts.problem != nil,
+      groups: groups.map { group in
+        group.map { section in
+          SettingsSectionRow(
+            section: section,
+            title: section.title,
+            value: section == .permissions && needsPermission(facts) ? SettingsWords.needsPermission : nil
+          )
+        }
+      },
+      selected: selected,
+      label: SettingsWords.sections
+    )
+  }
+
+  // Whether a permission this Mac needs is off, or on and refused until Echo reopens. One macOS hasn't answered for yet
+  // isn't.
+  private static func needsPermission(_ facts: SettingsFacts) -> Bool {
+    let needed = Permission.needed(sharing: facts.sharing)
+    return needed.contains { permission in
+      facts.permissions[permission].map { !$0 || permission.isRefused(pictureBlocked: facts.pictureBlocked) } ?? false
+    }
+  }
+
+  // A section's page. Touch is iOS's own and isn't in the sidebar, so nothing here turns to it.
+  private static func page(of section: SettingsSection, editing: MacEdit?, _ facts: SettingsFacts) -> SettingsContent {
     switch section {
-    case .sharing:
-      .sharing(sharingPage(facts, editing: editing))
+    case .thisMac, .touch:
+      .thisMac(thisMacPage(facts, editing: editing))
+    case .general:
+      .general(generalPage(facts))
     case .macs:
-      .macs(macsPage(macs: facts.macs, openHere: facts.openHere, looks: facts.looks))
+      .macs(macsPage(facts))
     case .picture:
       .picture(picturePage(facts.preferences))
     case .keyboard:
@@ -68,118 +99,84 @@ enum SettingsPresenter {
           macOS: facts.macOS
         )
       )
-    case .about:
-      .about(aboutPage(facts))
-    case .touch:
+    case .permissions:
+      .permissions(permissionsPage(facts))
+    }
+  }
+
+  /// General: Echo's version, with Check Now and the switch for updates in a build that can update itself, and
+  /// Open at login with any problem under it.
+  ///
+  /// - Parameter facts: What Settings draws from.
+  /// - Returns: The page.
+  static func generalPage(_ facts: SettingsFacts) -> GeneralPageState {
+    GeneralPageState(
+      version: SettingsWords.version(facts.version),
+      note: SettingsWords.noServers,
+      check: facts.updates ? SettingsWords.checkNow : nil,
+      checksForUpdates: facts.updates
+        ? SwitchRowState(
+          title: SettingsWords.checksForUpdates,
+          detail: nil,
+          isOn: facts.preferences.checksForUpdates
+        ) : nil,
+      updatesNote: facts.updates ? SettingsWords.updatesNote : nil,
+      startupTitle: SettingsWords.startup,
+      openAtLogin: SwitchRowState(
+        title: SettingsWords.openAtLogin,
+        detail: SettingsWords.openAtLoginDetail,
+        isOn: facts.openAtLogin
+      ),
+      openAtLoginProblem: loginProblem(failed: facts.openAtLoginFailed, waits: facts.openAtLoginWaits)
+    )
+  }
+
+  /// What keeps Open at login from working, as its own row under the switch: a change macOS refused, mostly for a copy
+  /// run from outside Applications, or one that waits for approval in Login Items.
+  static func loginProblem(failed: Bool, waits: Bool) -> WarningRowState? {
+    if failed {
+      WarningRowState(
+        text: SettingsWords.needsApplications,
+        action: RowAction(title: SettingsWords.showInFinder, event: .showInFinder)
+      )
+    } else if waits {
+      WarningRowState(
+        text: SettingsWords.loginWaits,
+        action: RowAction(title: SettingsWords.openLoginItems, event: .openLoginItems)
+      )
+    } else {
       nil
     }
   }
 
-  private static func aboutPage(_ facts: SettingsFacts) -> AboutPageState {
-    AboutPageState(
-      name: MenuWords.title,
-      version: AboutWords.version(facts.version.number, facts.version.build),
-      note: AboutWords.note,
-      checksForUpdates: facts.updates
-        ? SwitchRowState(
-          title: SettingsWords.checksForUpdates,
-          detail: SettingsWords.checksForUpdatesDetail,
-          isOn: facts.preferences.checksForUpdates,
-          symbol: "arrow.triangle.2.circlepath"
-        ) : nil
-    )
-  }
-
-  private static func sidebar(
-    _ session: SettingsSession,
-    pages: [SettingsPage],
-    _ facts: SettingsFacts
-  ) -> SettingsSidebarState {
-    let found = search(session.query, in: pages)
-    return SettingsSidebarState(
-      mode: session.sidebar,
-      toggle: SidebarToggleState(
-        show: MainWords.showSidebar,
-        hide: MainWords.hideSidebar,
-        keys: MenuKeys.sidebar.shown
-      ),
-      search: SettingsSearchState(
-        query: session.query,
-        prompt: SettingsWords.search,
-        clear: SettingsWords.clearSearch,
-        empty: SettingsWords.noResults,
-        firstMatch: found.first?.first?.section
-      ),
-      sections: found,
-      selected: session.section,
-      label: SettingsWords.sections,
-      version: SettingsWords.appVersion(facts.version.number)
-    )
-  }
-
-  /// The sidebar's sections, in their groups: every one while nothing is searched; while something is, those whose
-  /// name or whose page's names hold it, ignoring case and accents, with the names on the page that do, and no group
-  /// left empty.
-  ///
-  /// - Parameters:
-  ///   - query: What is typed.
-  ///   - pages: Every section's page.
-  /// - Returns: The sections, in their groups.
-  static func search(_ query: String, in pages: [SettingsPage]) -> [[SettingsSectionRow]] {
-    let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    let rows = groups.map { group in
-      group.compactMap { section -> SettingsSectionRow? in
-        guard !words.isEmpty else {
-          return SettingsSectionRow(section: section, title: section.title)
-        }
-        let page = pages.first { $0.section == section }
-        let names = page?.content.names ?? []
-        let found = names.filter { $0.localizedStandardContains(words) }
-        guard section.title.localizedStandardContains(words) || !found.isEmpty else {
-          return nil
-        }
-        return SettingsSectionRow(section: section, title: section.title, found: found)
-      }
-    }
-    return rows.filter { !$0.isEmpty }
-  }
-
-  // What a section is for, under its title; About says nothing more than its page does.
-  private static func lead(_ section: SettingsSection) -> String? {
-    switch section {
-    case .sharing: SettingsWords.sharingLead
-    case .macs: SettingsWords.macsLead
-    case .picture: SettingsWords.pictureLead
-    case .keyboard: SettingsWords.keyboardLead
-    case .about, .touch: nil
-    }
-  }
-
+  // Picture: the stats as they look, over their switch, and Save Energy with the most frames a second without it and
+  // with it, as the rule that saves has them.
   private static func picturePage(_ preferences: PreferenceValues) -> PicturePageState {
-    PicturePagePresenter.page(
-      stats: (
-        SettingsWords.whileWatching,
-        SwitchRowState(
-          title: SettingsWords.showStats,
-          detail: SettingsWords.showStatsDetail,
-          isOn: preferences.showStats,
-          symbol: "waveform.path.ecg"
-        )
+    PicturePageState(
+      stats: ViewerPresenter.sampleStats,
+      showStats: SwitchRowState(
+        title: SettingsWords.showStats,
+        detail: SettingsWords.showStatsDetail,
+        isOn: preferences.showStats
       ),
-      saveEnergy: (
-        SwitchRowState(
-          title: SettingLabelWords.saveEnergy,
-          detail: SettingsWords.saveEnergyDetail,
-          isOn: preferences.saveEnergy,
-          symbol: SettingsRowSymbols.saveEnergy
-        ),
-        SettingsWords.saveEnergyNote(frames: Int(SavingRule.modeCap.rawValue))
-      )
+      energyTitle: SettingsWords.energy,
+      saveEnergy: SwitchRowState(
+        title: SettingLabelWords.saveEnergy,
+        detail: SettingsWords.saveEnergyDetail(frames: Int(SavingRule.modeCap.rawValue)),
+        isOn: preferences.saveEnergy,
+        symbol: SettingsRowSymbols.saveEnergy,
+        tint: .green
+      ),
+      usualFrames: Int(SavingRule.usualCap.rawValue)
+        .formatted(),
+      savedFrames: ViewerWords.perSecond(Int(SavingRule.modeCap.rawValue)),
+      saveEnergyNote: SettingsWords.saveEnergyNote
     )
   }
 
   /// Keyboard: the control shortcut as keys, or while it records, what to type and why the last key typed did
-  /// nothing; the switch for system shortcuts, with whether Accessibility here lets them go; and Zoom to Type.
+  /// nothing; the switch for system shortcuts, with the keys that go and what they wait for while they are on and
+  /// Accessibility here is off; and Zoom to Type, with a word to draw large.
   static func keyboardPage(
     _ preferences: PreferenceValues,
     recording: Bool,
@@ -187,29 +184,37 @@ enum SettingsPresenter {
     accessibility: Bool,
     macOS: OperatingSystemVersion
   ) -> KeyboardPageState {
-    let permission = Permission.accessibility.title(on: macOS)
+    var shortcut = ShortcutCardPresenter.card(
+      preferences.controlShortcut,
+      standard: .standard,
+      recording: recording,
+      typed: typed,
+      here: .mac
+    )
+    if !recording {
+      shortcut.change = SettingsWords.change
+    }
     return KeyboardPageState(
-      shortcut: ShortcutCardPresenter.card(
-        preferences.controlShortcut,
-        standard: .standard,
-        recording: recording,
-        typed: typed,
-        here: .mac
-      ),
-      title: ShortcutWords.whileControlling,
+      shortcutTitle: SettingsWords.shortcut,
+      shortcut: shortcut,
+      title: SettingsWords.whileYouControl,
       systemShortcuts: SwitchRowState(
         title: SettingsWords.systemShortcuts,
         detail: SettingsWords.systemShortcutsDetail,
-        isOn: preferences.systemShortcuts,
-        symbol: "keyboard"
+        isOn: preferences.systemShortcuts
       ),
-      footnote: accessibility ? SettingsWords.shortcutsOn(permission) : SettingsWords.shortcutsOff(permission),
+      systemShortcutKeys: SettingsWords.systemShortcutKeys,
+      systemShortcutsProblem: preferences.systemShortcuts && !accessibility
+        ? WarningRowState(
+          text: SettingsWords.shortcutsOff(Permission.accessibility.title(on: macOS)),
+          action: RowAction(title: SettingsWords.allow, event: .allow(Permission.accessibility.rawValue))
+        ) : nil,
       zoomToType: SwitchRowState(
         title: SettingLabelWords.zoomToType,
         detail: SettingsWords.zoomToTypeDetail,
-        isOn: preferences.zoomsToType,
-        symbol: SettingsRowSymbols.zoomToType
-      )
+        isOn: preferences.zoomsToType
+      ),
+      zoomSample: SettingsWords.zoomSample
     )
   }
 }

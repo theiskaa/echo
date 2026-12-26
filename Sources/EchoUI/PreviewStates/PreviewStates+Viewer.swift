@@ -132,7 +132,7 @@
       symbol: "link.badge.plus",
       title: "Studio needs to pair again",
       body: "This Mac lost its pairing, and Studio still has the old one. Remove it there, then try again.",
-      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › \("Don't Let It Open This Mac".unbroken)"
+      helpPath: "Echo Settings › Devices › \("MacBook Pro".inSentence) › \("Don't Let It Open This Mac".unbroken)"
     )
 
     static let otherKey = ViewerMessage(
@@ -239,7 +239,7 @@
       title: "Studio is locked",
       body: "Echo can't unlock Studio from here. Once someone unlocks it at Studio, the picture comes back by itself.",
       help: "On Studio:",
-      helpPath: "Echo Settings › Macs › MacBook Air › Unlock",
+      helpPath: "Echo Settings › Devices › MacBook Air › Unlock",
       waiting: "Waiting for Studio to unlock…"
     )
 

@@ -39,7 +39,7 @@ struct MobileKeyboardPage: View {
       NavigationStack {
         MobileKeyboardPage(state: PreviewStates.mobileSettings.keyboard, title: "Keyboard") { _ in }
       }
-      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+      .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
     }
   }
 #endif
