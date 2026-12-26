@@ -128,9 +128,9 @@ enum HomePresenter {
     return mac
   }
 
-  // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
-  // the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why the
-  // camera can't where it has one, with Open Settings where the person said no and can say yes there.
+  // What the home says with no Mac: what to do on the Mac in three steps, then the other ways to add a Mac, in its
+  // sheet, the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why
+  // the camera can't where it has one, with Open Settings where the person said no and can say yes there.
   private static func empty(
     here: Here,
     localNetwork: LocalNetworkNoteState?,
@@ -142,7 +142,13 @@ enum HomePresenter {
       title: MacWords.addFirstMac,
       detail: HomeWords.firstMacDetail(here),
       stepsHeading: found ? HomeWords.notHere : nil,
-      steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
+      link: MobilePresenter.download,
+      share: MobileWords.share,
+      steps: [
+        HomeWords.getEcho(MobilePresenter.download?.host() ?? ""),
+        HomeWords.turnOnSharing,
+        HomeWords.pair(scans: canScan),
+      ],
       other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .scan(.otherWays)) : nil,
       localNetwork: localNetwork,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },

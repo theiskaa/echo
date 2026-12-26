@@ -67,9 +67,20 @@ enum HomeWords {
   // Whole on one line: at the end of a step it would leave "Mac." alone on the next.
   private static let shareThisMac = SettingLabelWords.shareThisMac.inSentence
 
+  /// The first step on the Mac, while this device knows none: getting Echo there.
+  ///
+  /// - Parameter site: Where Echo is downloaded, "echotail.net".
+  /// - Returns: The step, the address in bold.
+  static func getEcho(_ site: String) -> AttributedString {
+    AttributedString(
+      localized: "Get Echo on your Mac, at **\(site)**.",
+      comment: "Home, while this device knows no Mac: the first step; the web address between ** is bold"
+    )
+  }
+
   static let turnOnSharing = AttributedString(
-    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(shareThisMac)**.",
-    comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
+    localized: "Open **Echo's menu** in the menu bar and turn on **\(shareThisMac)**.",
+    comment: "Home, while this device knows no Mac: the second step, on the Mac; the words in ** are bold"
   )
 
   /// What to do on a Mac that isn't sharing, a step each.

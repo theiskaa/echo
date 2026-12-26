@@ -118,6 +118,7 @@
       let note = "It will ask someone there to allow this \(SampleDevice.current.name)."
       var page = mobileMacPage(sharingPage, line: line, dot: .live, note: note, paired: false)
       page.naming = nameFieldTyped
+      page.page.open = "Pair with \(page.page.name)"
       return page
     }
 

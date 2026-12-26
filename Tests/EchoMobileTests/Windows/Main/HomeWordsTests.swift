@@ -62,12 +62,15 @@ struct HomeWordsTests {
     #expect(
       HomeWords.turnOnSharing
         == AttributedString(
-          localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(share)**."
+          localized: "Open **Echo's menu** in the menu bar and turn on **\(share)**."
         )
     )
     #expect(
       String(HomeWords.turnOnSharing.characters)
-        == "On your Mac, open Echo's menu in the menu bar and turn on \(share)."
+        == "Open Echo's menu in the menu bar and turn on \(share)."
+    )
+    #expect(
+      HomeWords.getEcho("echotail.net") == AttributedString(localized: "Get Echo on your Mac, at **echotail.net**.")
     )
     #expect(
       HomeWords.pair(scans: true)

@@ -298,10 +298,13 @@
       HomeEmptyState(
         title: "Add your first Mac",
         detail: "Pair once, then see and use it from this \(SampleDevice.current.name).",
+        link: URL(string: "https://echotail.net"),
+        share: "Share",
         steps: [
+          AttributedString(localized: "Get Echo on your Mac, at **echotail.net**."),
           AttributedString(
             localized: """
-              On your Mac, open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
+              Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
               """
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
@@ -322,7 +325,7 @@
     /// Settings.
     static var homeEmptyCameraDenied: HomeEmptyState {
       var empty = homeEmpty
-      empty.steps[1] = AttributedString(
+      empty.steps[2] = AttributedString(
         localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
       )
       empty.other = nil

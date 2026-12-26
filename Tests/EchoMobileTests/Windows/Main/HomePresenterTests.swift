@@ -377,19 +377,21 @@ struct HomePresenterTests {
     #expect(empty.detail == "Pair once, then see and use it from this iPhone.")
     #expect(
       empty.steps.map { String($0.characters) } == [
-        "On your Mac, open Echo's menu in the menu bar and turn on \("Share this Mac".inSentence).",
+        "Get Echo on your Mac, at echotail.net.",
+        "Open Echo's menu in the menu bar and turn on \("Share this Mac".inSentence).",
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )
     #expect(shown.add == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
     #expect(shown.addLabelled)
+    #expect(empty.link == URL(string: "https://echotail.net"))
     #expect(empty.other?.title == "Other Ways to Add a Mac")
     #expect(empty.other?.event == .scan(.otherWays))
     #expect(shown.looking == nil)
   }
 
   @Test(
-    "with no Macs, step 2, the words of the button at the foot and the other ways follow whether the camera can scan"
+    "with no Macs, step 3, the words of the button at the foot and the other ways follow whether the camera can scan"
   )
   func noMacsByCamera() throws {
     let scan = "Choose Pair iPhone or iPad, then scan the code it shows."
@@ -405,7 +407,7 @@ struct HomePresenterTests {
     for (camera, step, title, other) in cameras {
       let shown = home([], hasPaired: false, camera: camera)
       let empty = try #require(shown.empty)
-      #expect(String(empty.steps[1].characters) == step)
+      #expect(String(empty.steps[2].characters) == step)
       #expect(shown.add?.title == title)
       #expect(shown.addLabelled)
       #expect(empty.other?.title == other)
