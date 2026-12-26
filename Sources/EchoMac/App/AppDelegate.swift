@@ -172,7 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       configuration: container.configuration,
       guide: guide,
       shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() },
-      checkForUpdates: checkUpdates
+      checkForUpdates: checkUpdates,
+      openList: { NSWorkspace.shared.open($0) }
     )
     self.handler = handler
     let settings = Later { [weak self] in

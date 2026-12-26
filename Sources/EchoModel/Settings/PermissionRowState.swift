@@ -2,8 +2,9 @@
 public struct PermissionRowState: Equatable, Sendable, Identifiable {
   /// Where it stands, with the words of its control.
   public enum Status: Equatable, Sendable {
-    /// Allowed: "On".
-    case on(String)
+    /// Allowed: "On", a button that opens its list in System Settings, where alone it is changed, with the words that
+    /// say so.
+    case on(String, change: String)
     /// Off: "Allow…".
     case allow(String)
     /// Asked, and maybe turned on already, which this run can't see: "Reopen", and "Allow…"; or on, and given only once

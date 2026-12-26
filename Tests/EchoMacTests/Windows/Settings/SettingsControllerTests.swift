@@ -3,6 +3,7 @@ import EchoFront
 import EchoFrontTestSupport
 import EchoLink
 import EchoTestSupport
+import Foundation
 import Testing
 
 @testable import EchoMac
@@ -120,6 +121,17 @@ struct SettingsControllerTests {
     let settings = SettingsController.bare(SettingsHandler.bare(preferences) { checks += 1 })
     settings.send(.checkForUpdates)
     #expect(checks == 1)
+  }
+
+  @Test("On, beside a permission, opens its list in System Settings and no guide")
+  func changesPermission() {
+    var lists: [URL] = []
+    let settings = SettingsController.bare(SettingsHandler.bare(preferences, openList: { lists.append($0) }))
+    for permission in Permission.allCases {
+      settings.send(.changePermission(permission.rawValue))
+    }
+    #expect(lists == Permission.allCases.compactMap(\.settingsURL))
+    #expect(preferences.guideMark == nil)
   }
 
   @Test("a question or sheet over Settings never keeps Echo from quitting")

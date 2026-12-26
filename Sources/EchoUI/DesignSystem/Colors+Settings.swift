@@ -13,6 +13,11 @@ extension Colors {
     light: PlatformColor.systemGreen.withAlphaComponent(0.16),
     dark: PlatformColor.systemGreen.withAlphaComponent(0.18)
   )
+  /// The same, under the pointer or held.
+  static let onHeld = adaptive(
+    light: PlatformColor.systemGreen.withAlphaComponent(0.26),
+    dark: PlatformColor.systemGreen.withAlphaComponent(0.3)
+  )
   /// What stands for another Mac's picture under the sample stats: dark in light too, as the stats are drawn to be
   /// read over a picture and not on a white page.
   static let settingsPicture = adaptive(light: PlatformColor(hex: 0x2A2D33), dark: PlatformColor(hex: 0x0C0E11))

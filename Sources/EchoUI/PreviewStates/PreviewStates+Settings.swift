@@ -21,7 +21,7 @@
       tint: .red,
       title: "Screen & System Audio Recording",
       detail: "So your other devices can see this screen.",
-      status: .on("On")
+      status: .on(permissionOn, change: "Change in System Settings…")
     )
 
     /// Screen Recording asked for and off, in any state, for the previews of each.
@@ -56,6 +56,8 @@
       isWarning: true,
       status: .allow("Allow…")
     )
+
+    static let permissionOn = "On"
 
     static let accessibility = PermissionRowState(
       id: "accessibility",
@@ -180,7 +182,7 @@
 
     /// Both permissions on, so there is nothing to turn on.
     static let settingsAllowed = variant(settingsPermissions) { page in
-      page.permissions[1].status = .on("On")
+      page.permissions[1].status = .on(permissionOn, change: "Change in System Settings…")
       page.steps = []
     }
 

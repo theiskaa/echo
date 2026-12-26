@@ -14,11 +14,13 @@ extension SettingsHandler {
   ///   - preferences: The person's choices.
   ///   - echo: The app's state; one with no key unless given.
   ///   - checkForUpdates: Looks for an update; nothing unless given.
+  ///   - openList: Opens a permission's list in System Settings; nothing unless given.
   /// - Returns: The handler.
   static func bare(
     _ preferences: Preferences,
     echo: EchoController? = nil,
-    checkForUpdates: @escaping () -> Void = {}
+    checkForUpdates: @escaping () -> Void = {},
+    openList: @escaping (URL) -> Void = { _ in }
   ) -> SettingsHandler {
     let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-settings-nowhere")
     let hidden = HiddenWindows()
@@ -62,7 +64,8 @@ extension SettingsHandler {
         )
       },
       shortcut: ShortcutRecorder(preferences: preferences) { [] },
-      checkForUpdates: checkForUpdates
+      checkForUpdates: checkForUpdates,
+      openList: openList
     )
   }
 }

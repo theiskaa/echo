@@ -15,6 +15,8 @@ struct SettingsHandler {
   let shortcut: ShortcutRecorder
   /// Checks for a newer Echo.
   let checkForUpdates: () -> Void
+  /// Opens a permission's list in System Settings.
+  let openList: (URL) -> Void
 
   /// Does what the person chose.
   ///
@@ -34,6 +36,12 @@ struct SettingsHandler {
       // The guide, never macOS's own prompt: the prompt lists Echo switched off, where dragging it in again may not
       // turn it on.
       guide.now.open(permission, from: origin)
+    case .changePermission(let id):
+      // Only macOS changes a permission, so its list opens there, with no guide: nothing is left to turn on.
+      let permission = Permission(rawValue: id)
+      if let list = permission?.settingsURL {
+        openList(list)
+      }
     case .reopen:
       reopen()
     case .openAtLogin(let on):

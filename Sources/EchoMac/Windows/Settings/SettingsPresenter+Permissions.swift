@@ -87,7 +87,7 @@ extension SettingsPresenter {
     reopening: Bool
   ) -> PermissionRowState.Status {
     if on, !permission.isRefused(pictureBlocked: pictureBlocked) {
-      .on(SettingsWords.on)
+      .on(SettingsWords.on, change: SettingsWords.changeInSystemSettings)
     } else if on || (asked && permission == .screenRecording) {
       reopening
         ? .reopening(SettingsWords.reopening)
