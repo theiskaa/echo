@@ -44,6 +44,8 @@ public enum Motion {
   static let keyDown = Animation.easeOut(duration: 0.06)
   /// The key coming back up as the finger lifts, with a little give.
   static let keyUp = Animation.spring(duration: 0.32, bounce: 0.45)
+  /// The rails beside a sideways picture going quiet: slowly and evenly, so it draws no eye.
+  static let railRest = Animation.easeInOut(duration: 1.2)
   /// The arrows' joystick's knob following a finger: a quick spring that keeps up and never jumps.
   static let knobFollow = Animation.interactiveSpring(response: 0.12, dampingFraction: 0.86)
   /// The knob going back to the middle as the finger lifts, within the dial's going.

@@ -25,6 +25,27 @@ enum RailLayout {
   /// each large instead.
   static let largestText = DynamicTypeSize.xxxLarge
 
+  /// How long nothing on the rails is used before they rest (``RailRest``). Unmeasured.
+  static let restsAfter = Duration.seconds(4)
+  /// The rails' ink while they rest: out of the picture's way, and clearly more than a key that is off
+  /// (``ControlLayout/disabled``), as every key on them still works at the first touch.
+  static let restingInk = 0.65
+
+  /// Whether the rails may rest: only with keys on them that send, and not while a finger holds one, a modifier is
+  /// down, or the panel of the Mac's commands, the list of every key or a tip is up.
+  ///
+  /// - Parameters:
+  ///   - keys: The keys on them; nil while there are none, as while the person watches or types.
+  ///   - held: Whether a finger holds one.
+  /// - Returns: Whether they may.
+  static func mayRest(keys: KeyRowState?, held: Bool) -> Bool {
+    guard let keys, keys.isEnabled, !held else {
+      return false
+    }
+    let open = keys.panel != nil || keys.allKeys != nil || keys.tip != nil
+    return !open && keys.caps.allSatisfy { ($0.latch ?? .off) == .off }
+  }
+
   /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands at the text's usual
   /// size, and up to the whole of it in larger text, whose words take room as the square of their size where the
   /// picture grows no taller, so on a small iPhone it stands under a files card at the picture's top, its ✕ in reach
