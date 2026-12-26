@@ -11,6 +11,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case newMacsControl(Bool)
   /// Opens the guide to allow a permission, by its row's id.
   case allow(String)
+  /// Opens a permission's list in System Settings, where it is switched off and on, by its row's id.
+  case changePermission(String)
   /// Reopens Echo, so it sees a permission turned on, or can share again.
   case reopen
   /// Turns Open at Login on or off.

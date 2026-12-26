@@ -135,6 +135,10 @@ enum SettingsWords {
   )
   static let reopen = String(localized: "Reopen", comment: "Reopens Echo")
   static let on = String(localized: "On", comment: "A permission that is allowed")
+  static let changeInSystemSettings = String(
+    localized: "Change in System Settings…",
+    comment: "Settings › Permissions: the help of On, which opens the permission's list in System Settings"
+  )
   static let allow = String(localized: "Allow…", comment: "Asks for a permission")
   static let statusColor = String(
     localized: "Status Color",

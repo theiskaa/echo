@@ -268,7 +268,12 @@ struct SettingsPresenterTests {
       return SettingsPresenter.permissionsPage(refused).permissions
     }
     let refused = rows(false)
-    #expect(refused.map(\.status) == [.reopen(SettingsWords.reopen, allow: nil), .on(SettingsWords.on)])
+    #expect(
+      refused.map(\.status) == [
+        .reopen(SettingsWords.reopen, allow: nil),
+        .on(SettingsWords.on, change: SettingsWords.changeInSystemSettings),
+      ]
+    )
     #expect(refused.first?.detail == "\(MainWords.cantBeSeen). \(MainWords.reopenToFix)")
     #expect(refused.map(\.isWarning) == [true, false])
     #expect(rows(true).first?.status == .reopening(SettingsWords.reopening))

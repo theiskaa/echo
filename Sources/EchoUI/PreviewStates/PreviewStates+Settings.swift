@@ -17,18 +17,18 @@
 
     static let screenRecording = PermissionRowState(
       id: "screen",
-      symbol: "rectangle.dashed.badge.record",
+      symbol: "dot.viewfinder",
       tint: .red,
       title: "Screen & System Audio Recording",
       detail: "So your other devices can see this screen.",
-      status: .on("On")
+      status: .on(permissionOn, change: "Change in System Settings…")
     )
 
     /// Screen Recording asked for and off, in any state, for the previews of each.
     static func permission(_ status: PermissionRowState.Status) -> PermissionRowState {
       PermissionRowState(
         id: "screen",
-        symbol: "rectangle.dashed.badge.record",
+        symbol: "dot.viewfinder",
         tint: .red,
         title: "Screen & System Audio Recording",
         detail: "Off. Turn on Echo in Privacy & Security, then reopen.",
@@ -48,7 +48,7 @@
 
     static let accessibilityTurnedDown = PermissionRowState(
       id: "accessibility",
-      symbol: "cursorarrow.click",
+      symbol: "computermouse",
       tint: .blue,
       title: "Accessibility",
       detail: "Off. Turn on Echo in Privacy & Security.",
@@ -57,9 +57,11 @@
       status: .allow("Allow…")
     )
 
+    static let permissionOn = "On"
+
     static let accessibility = PermissionRowState(
       id: "accessibility",
-      symbol: "cursorarrow.click",
+      symbol: "computermouse",
       tint: .blue,
       title: "Accessibility",
       detail: "So they can click and type here, and ⌘Space reaches them.",
@@ -180,7 +182,7 @@
 
     /// Both permissions on, so there is nothing to turn on.
     static let settingsAllowed = variant(settingsPermissions) { page in
-      page.permissions[1].status = .on("On")
+      page.permissions[1].status = .on(permissionOn, change: "Change in System Settings…")
       page.steps = []
     }
 

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Where a permission stands, at the top of its card: On after a green dot, on a wash of the same green, or the
-/// buttons that move it on, Allow… in the accent, as it is what waits for the person.
+/// Where a permission stands, at the top of its card: On after a green dot, on a wash of the same green, a button that
+/// opens its list in System Settings, or the buttons that move it on, Allow… in the accent, as it is what waits for the
+/// person.
 struct PermissionStatus: View {
   let row: PermissionRowState
   let send: (SettingsEvent) -> Void
@@ -10,16 +11,19 @@ struct PermissionStatus: View {
   var body: some View {
     Group {
       switch row.status {
-      case .on(let on):
-        HStack(spacing: ControlLayout.dotGap) {
-          StateDot(color: Colors.live)
-          Text(on)
-            .font(Typography.small)
+      case .on(let on, let change):
+        Button {
+          send(.changePermission(row.id))
+        } label: {
+          HStack(spacing: ControlLayout.dotGap) {
+            StateDot(color: Colors.live)
+            Text(on)
+            RowChevron()
+          }
         }
-        .padding(.horizontal, SettingsLayout.onInset)
-        .frame(height: SettingsLayout.onHeight)
-        .background(Colors.onSoft, in: Capsule())
-        .accessibilityElement(children: .combine)
+        .buttonStyle(OnCapsuleStyle())
+        .help(change)
+        .accessibilityHint(change)
         .transition(MarkEntrance.landing(still: reduceMotion))
       case .allow(let allow):
         Button(allow) { send(.allow(row.id)) }
