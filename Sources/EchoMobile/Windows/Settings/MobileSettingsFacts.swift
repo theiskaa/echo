@@ -20,6 +20,8 @@ nonisolated struct MobileSettingsFacts {
   var dragLock: Bool
   /// Whether Echo saves in Low Power Mode and Low Data Mode.
   var saveEnergy: Bool
+  /// Whether a Mac opened is controlled from its first picture, where it allows that.
+  var startsInControl: Bool
   /// Where files sent or pasted go on every Mac, as the person chose.
   var sentFiles: SentFiles
   /// The app's version.

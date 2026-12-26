@@ -129,7 +129,8 @@ final class StageController {
             showsStats: false,
             shortcut: preferences.controlShortcut,
             saving: saving.shown,
-            sentFiles: preferences.sentFiles
+            sentFiles: preferences.sentFiles,
+            startsInControl: preferences.startsInControl
           )
         },
         opened: { [preferences, now = seams.now] in preferences.shared.opened($0, at: now()) },

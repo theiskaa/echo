@@ -4,7 +4,7 @@
 public struct MacRowMenuState: Equatable, Sendable {
   /// "Take Control".
   public var openControlling: String
-  /// The Macs it is offered on, by their rows' ids.
+  /// The Macs it is offered on, by their rows' ids; none where every Mac opens controlled.
   public var controllable: Set<String>
   /// "Rename…".
   public var rename: String

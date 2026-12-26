@@ -1658,6 +1658,16 @@ struct MobileControllerTests {
     #expect(MobilePreferences(choices, kind: .iPad).saveEnergy)
   }
 
+  @Test("Start in Control turned on in Settings is kept, and shows there")
+  func startInControlFromSettings() async throws {
+    let controller = try await controller()
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.startInControl.isOn == false)
+    controller.send(.settings(.startInControl(true)))
+    #expect(MobilePreferences(choices, kind: .iPad).startsInControl)
+    #expect(controller.state.settings?.startInControl.isOn == true)
+  }
+
   @Test("Files' choice on Settings' first page is kept, and shows there")
   func sentFilesFromSettings() async throws {
     let controller = try await controller()

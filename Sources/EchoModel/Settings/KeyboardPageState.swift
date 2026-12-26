@@ -1,5 +1,7 @@
-/// Keyboard: the control shortcut, and what the keys do while controlling.
+/// Keyboard: whether a Mac opens controlled, the control shortcut, and what the keys do while controlling.
 public struct KeyboardPageState: Equatable, Sendable {
+  /// Start in Control, over the control shortcut.
+  public var startInControl: SwitchRowState
   /// "Shortcut", over the control shortcut.
   public var shortcutTitle: String
   /// The control shortcut.
@@ -19,6 +21,7 @@ public struct KeyboardPageState: Equatable, Sendable {
 
   /// Creates the page.
   public init(
+    startInControl: SwitchRowState,
     shortcutTitle: String,
     shortcut: ShortcutCardState,
     title: String,
@@ -28,6 +31,7 @@ public struct KeyboardPageState: Equatable, Sendable {
     zoomToType: SwitchRowState,
     zoomSample: String
   ) {
+    self.startInControl = startInControl
     self.shortcutTitle = shortcutTitle
     self.shortcut = shortcut
     self.title = title

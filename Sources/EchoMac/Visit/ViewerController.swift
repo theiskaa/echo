@@ -25,8 +25,8 @@ final class ViewerController {
   ///
   /// - Parameters:
   ///   - thisMac: This Mac's name, certificate and paired Macs.
-  ///   - preferences: The names and icons chosen, the control shortcut, whether the stats show, and when each Mac was
-  ///     last opened.
+  ///   - preferences: The names and icons chosen, the control shortcut, whether the stats show, whether a Mac opens
+  ///     controlled, and when each Mac was last opened.
   ///   - pane: The picture and what sits on it, which every visit uses in turn.
   ///   - arriving: A folder for one visit's brought files, where they arrive and are kept.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, or a debug build's relay, unless a test says
@@ -79,7 +79,8 @@ final class ViewerController {
             looks: preferences.looks,
             showsStats: preferences.showStats,
             shortcut: preferences.controlShortcut,
-            saving: Self.shown(saving.shown)
+            saving: Self.shown(saving.shown),
+            startsInControl: preferences.startsInControl
           )
         },
         opened: { [preferences] in preferences.shared.opened($0, at: now()) },

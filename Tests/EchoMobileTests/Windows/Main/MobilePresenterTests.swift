@@ -62,6 +62,7 @@ struct MobilePresenterTests {
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:],
+    startsInControl: Bool = false,
     forgetFailed: (id: String, why: String)? = nil,
     introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
@@ -104,7 +105,8 @@ struct MobilePresenterTests {
         name: name,
         ownName: DeviceKind.iPad.defaultName,
         rowCards: rowCards,
-        picks: picks
+        picks: picks,
+        startsInControl: startsInControl
       ),
       introduction: introduction
     )
@@ -151,7 +153,8 @@ struct MobilePresenterTests {
     scale: ViewerScale = .fit,
     keys: String = "",
     saving: SavingShown? = nil,
-    mode: ViewerMode = .watching
+    mode: ViewerMode = .watching,
+    startedControlled: Bool = false
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -179,6 +182,7 @@ struct MobilePresenterTests {
       ended: ended,
       onStage: onStage ?? chrome.hasPicture,
       pulse: 0,
+      startedControlled: startedControlled,
       typed: typed,
       scanned: scanned
     )
@@ -238,6 +242,19 @@ struct MobilePresenterTests {
     #expect(cards == ["Take Control", nil, "Take Control"])
     let connecting = state([there], paired: [pairedStudio.known], visit: visit(.connecting)).home
     #expect(connecting.menu.controllable == ["Studio.local"])
+  }
+
+  @Test("with Start in Control on the card's button says Control, and nothing beside it offers the same")
+  func cardSaysControl() {
+    var there = studio
+    there.pairedKey = studioKey
+    var notSharing = there
+    (notSharing.online, notSharing.sharing) = (true, false)
+    let homes = [there, notSharing].map { state([$0], paired: [pairedStudio.known], startsInControl: true).home }
+    #expect(homes.map(\.last?.button) == ["Control Studio", "Try Again"])
+    #expect(homes.map(\.last?.buttonSymbol) == ["cursorarrow", "arrow.clockwise"])
+    #expect(homes.map(\.last?.control) == [nil, nil])
+    #expect(homes.map(\.menu.controllable) == [[], []])
   }
 
   @Test("a Mac changed from its row has the editor at that row, and every place shows the draft")
@@ -1319,6 +1336,14 @@ struct MobilePresenterTests {
     )
     let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
     #expect(try #require(shown.picture).hint == hint)
+  }
+
+  @Test("the line about the keys that switch the Mac's apps shows on a Mac that opened controlled")
+  func switchLineWhereItOpenedControlled() throws {
+    let visit = visit(.connected(watching), mode: .controlling, startedControlled: true)
+    let line = StageLines(switchLine: .appSwitcher, plays: 1)
+    let shown = [StageLines(), line].map { state([studio], chosen: chosen, visit: visit, lines: $0) }
+    #expect(shown.map(\.picture?.hint?.keys) == [nil, "⌥ ⇥"])
   }
 
   @Test("the trackpad's lesson shows its step while the room is a trackpad, naming the Mac, and never off it")

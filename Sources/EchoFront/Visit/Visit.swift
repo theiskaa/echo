@@ -173,6 +173,7 @@ package final class Visit {
       codeAge: clock.elapsed()
     )
     state.open(mac, showsStats: front.facts().showsStats)
+    opensAsChosen()
     if controlling {
       state.openControlling()
     }
@@ -194,7 +195,8 @@ package final class Visit {
   }
 
   /// The person went elsewhere, or chose to watch, while the Mac they opened to control still connects: its first
-  /// picture is watched, as control is never taken of a Mac out of sight.
+  /// picture is watched, unless Settings' Start in Control takes control of every Mac. Nothing goes to a Mac out of
+  /// sight either way.
   package func opensToWatch() {
     state.openWatching()
   }
@@ -289,6 +291,12 @@ package final class Visit {
     try? await clock.sleep(for: Self.letGoGoes)
     running?.cancel()
     await running?.value
+  }
+
+  // A Mac opened, or opened again after its visit ended or it was paired again, starts as Start in Control says now:
+  // where it is on, control the Mac allows comes with its first picture.
+  func opensAsChosen() {
+    state.startControlled(front.facts().startsInControl)
   }
 
   // The visit's hold on the Mac ends, as it is left or paused: input lets go, the Mac's sound stops, a code asked

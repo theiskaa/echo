@@ -406,6 +406,7 @@ final class MobileController {
               leftHanded: preferences.padPlaces.leftHanded,
               dragLock: preferences.dragLock,
               saveEnergy: preferences.saveEnergy,
+              startsInControl: preferences.startsInControl,
               sentFiles: preferences.sentFiles,
               version: version,
               here: kind.here,
@@ -428,7 +429,8 @@ final class MobileController {
           hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
         ),
         rowWanted: preferences.showKeys.shows(helping: rowHelps),
-        picks: preferences.pointing
+        picks: preferences.pointing,
+        startsInControl: preferences.startsInControl
       ),
       introduction: introductionFacts(listed: listed, looks: looks)
     )
@@ -694,6 +696,8 @@ final class MobileController {
       recorder.reset()
     case .settings(.picture(.saveEnergy(let on))):
       preferences.saveEnergy = on
+    case .settings(.startInControl(let on)):
+      preferences.startsInControl = on
     case .settings:
       break
     case .remaps(let on):
@@ -970,7 +974,8 @@ final class MobileController {
 
   // A Mac chosen in the list. Its own page is asked for, not how a visit to it ended, so that visit is closed first;
   // and why a Forget failed stays only with its own Mac's page. Nothing for a row gone from the list meanwhile, as from
-  // one whose menu stood open. One being opened to control is only watched from here, as its card's Watch asks.
+  // one whose menu stood open. One being opened to control is only watched from here, as its card's Watch asks,
+  // unless Start in Control is on.
   private func select(_ id: String) {
     visit?.opensToWatch()
     let listed = search.directory.listed

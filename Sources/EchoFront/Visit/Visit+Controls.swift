@@ -339,6 +339,7 @@ extension Visit {
     guard state.tryAgain() else {
       return
     }
+    opensAsChosen()
     visiting = state.visiting
     renewFilesAndInput()
     beginPicture()

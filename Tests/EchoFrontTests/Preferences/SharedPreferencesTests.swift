@@ -29,6 +29,7 @@ struct SharedPreferencesTests {
     #expect(preferences.macLooks == MacLooks())
     #expect(preferences.lastOpened.isEmpty)
     #expect(preferences.sentFiles == .save)
+    #expect(!preferences.startsInControl)
     #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
   }
 
@@ -55,10 +56,12 @@ struct SharedPreferencesTests {
     first.saveEnergy = true
     first.zoomsToType = false
     first.controlShortcut = chosen
+    first.startsInControl = true
     let again = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
     #expect(again.saveEnergy)
     #expect(!again.zoomsToType)
     #expect(again.controlShortcut == chosen)
+    #expect(again.startsInControl)
   }
 
   @Test("where sent files go reads back as chosen, Place kept over the first Save, and a choice not known saves them")

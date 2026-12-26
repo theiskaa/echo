@@ -333,6 +333,18 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(here: .iPhone).keyboard.lineTyping.isOn)
   }
 
+  @Test("Start in Control's switch stands on the first page with what it does under it, off until it is turned on")
+  func startInControl() {
+    let off = settings()
+    #expect(off.startInControl.title == "Start in Control")
+    #expect(off.startInControl.detail == nil)
+    #expect(off.startInControl.symbol == SettingsRowSymbols.control)
+    #expect(off.startInControl.tint == .blue)
+    #expect(!off.startInControl.isOn)
+    #expect(off.startInControlNote == "Take control as soon as a Mac opens, when it lets you.")
+    #expect(settings(startsInControl: true).startInControl.isOn)
+  }
+
   @Test("Save Energy's switch stands on the first page with what it does under it, on while it saves and off once not")
   func saveEnergy() {
     let on = settings()
@@ -351,6 +363,7 @@ struct MobileSettingsPresenterTests {
     editing: MacEdit? = nil,
     pointing: TouchMode? = .trackpad,
     saveEnergy: Bool = true,
+    startsInControl: Bool = false,
     sentFiles: SentFiles = .place,
     path: [MobileSettingsPage] = [],
     kind: DeviceKind = .iPad,
@@ -368,6 +381,7 @@ struct MobileSettingsPresenterTests {
         leftHanded: false,
         dragLock: false,
         saveEnergy: saveEnergy,
+        startsInControl: startsInControl,
         sentFiles: sentFiles,
         version: "1.0",
         here: here,

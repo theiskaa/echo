@@ -31,6 +31,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case checksForUpdates(Bool)
   /// Chooses the status colour.
   case statusColor(StatusColor)
+  /// Whether a Mac opened is controlled from its first picture, where it allows that, rather than watched.
+  case startInControl(Bool)
   /// Whether system shortcuts, such as ⌘Space, go to the other Mac while controlling.
   case systemShortcuts(Bool)
   /// Whether typing at Fit into text too small to read zooms the other Mac in about where the person types.

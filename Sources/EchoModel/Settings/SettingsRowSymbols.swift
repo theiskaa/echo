@@ -7,7 +7,7 @@ public enum SettingsRowSymbols {
   public static let haptics = "iphone.radiowaves.left.and.right"
   /// Watching: what a new device may do, and a paired one's first chip, in the Mac's Settings.
   public static let watch = "eye"
-  /// Controlling, in the same places.
+  /// Controlling, in the same places, and Start in Control, on the first page of iOS's Settings.
   public static let control = "cursorarrow"
   /// Sound: in a device's menu and on its chip in the Mac's Settings, and its switch where a Mac is let in.
   public static let sound = "speaker.wave.2"

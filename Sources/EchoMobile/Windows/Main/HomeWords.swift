@@ -105,6 +105,13 @@ enum HomeWords {
     String(localized: "Watch \(name)", comment: "Home: the button on the card of the Mac opened last; opens it")
   }
 
+  static func control(_ name: String) -> String {
+    String(
+      localized: "Control \(name)",
+      comment: "Home: the button on the card of the Mac opened last, with Start in Control on; opens it and controls it"
+    )
+  }
+
   static func checkThese(_ name: String) -> String {
     String(
       localized: "Check these on \(name)",

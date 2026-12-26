@@ -57,8 +57,11 @@ struct VisitState {
   var pictureAskedOver: UInt32??
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
-  /// Whether the person opened the Mac to control it, until its first picture comes: control is then taken as that
-  /// picture draws, in the same step, so the window never shows it watched first.
+  /// Whether Start in Control was on as the Mac was opened, until its first picture comes: control is then taken as
+  /// that picture draws, in the same step, so the window never shows it watched first.
+  private(set) var startsControlled = false
+  /// Whether the person asked to control this Mac as they opened it, until its first picture comes, which brings
+  /// control the same way.
   private(set) var opensControlling = false
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
@@ -88,6 +91,9 @@ struct VisitState {
   /// What Echo took control for, as the person asked for it by name while watching, until they choose Watch or
   /// Control themselves or the visit ends.
   var takenFor: TakeReason?
+  /// Whether control came with the visit's first picture, as Settings' Start in Control says, and the person
+  /// hasn't chosen Watch or Control themselves since.
+  var cameControlled = false
   /// The first picture the visit is on its way to, and the time since its dial began, until it draws or the visit
   /// stops trying.
   var first: (picture: FirstPicture, since: @Sendable () -> Duration)?
@@ -137,6 +143,13 @@ struct VisitState {
     runs = true
   }
 
+  /// A Mac is opened, or opened again, as Start in Control says now, whatever it said at a try before.
+  ///
+  /// - Parameter chosen: Whether it is on.
+  mutating func startControlled(_ chosen: Bool) {
+    startsControlled = chosen
+  }
+
   /// The person asked to control the Mac being opened: kept through a try that failed, until its first picture comes
   /// or the person goes elsewhere. Nothing once a picture has the stage.
   mutating func openControlling() {
@@ -154,8 +167,11 @@ struct VisitState {
   /// - Parameter allowed: Whether the Mac allows it.
   /// - Returns: Whether to take it.
   mutating func takesControl(allowed: Bool) -> Bool {
-    defer { opensControlling = false }
-    return opensControlling && allowed
+    defer {
+      startsControlled = false
+      opensControlling = false
+    }
+    return (startsControlled || opensControlling) && allowed
   }
 
   /// Leaves the visit: nothing of it stays, for the View menu or a scale chosen after it.
@@ -195,11 +211,12 @@ struct VisitState {
   ///
   /// - Returns: Whether the person had control, or had asked for it.
   mutating func giveBackPaused() -> Bool {
-    let had = chosen == .controlling || opensControlling
+    let had = chosen == .controlling || opensControlling || startsControlled
     paused?.mode = .watching
     mode = .watching
     takenFor = nil
     opensControlling = false
+    startsControlled = false
     return had
   }
 
@@ -251,8 +268,8 @@ struct VisitState {
   }
 
   /// The key pinned at the Mac's address was forgotten: the visit opens it with no key to expect, under a new serial
-  /// and counting its data from nothing, as a visit opened anew does, to watch: control asked for of the Mac before is
-  /// not taken of one paired just now.
+  /// and counting its data from nothing, as a visit opened anew does. Control the person asked for of the Mac before
+  /// is not taken of one paired just now; whether Start in Control takes it is said anew (``startControlled(_:)``).
   ///
   /// - Parameter serial: The visit that asked, which must still be the one shown.
   /// - Returns: Whether it is, and its sessions run again.
@@ -453,6 +470,7 @@ struct VisitState {
     gotInto = nil
     mode = .watching
     takenFor = nil
+    cameControlled = false
     tookControl = false
   }
 

@@ -333,6 +333,11 @@
     )
 
     static let settingsKeyboard = KeyboardPageState(
+      startInControl: SwitchRowState(
+        title: "Start in Control",
+        detail: "Take control as soon as a Mac opens, when it lets you.",
+        isOn: false
+      ),
       shortcutTitle: "Shortcut",
       shortcut: ShortcutCardState(
         keys: ["⌘", "Esc"],

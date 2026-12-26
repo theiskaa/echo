@@ -342,6 +342,22 @@ struct SettingsPresenterTests {
     )
   }
 
+  @Test("Keyboard starts with Start in Control and what it does, off unless the person turned it on")
+  func startInControl() {
+    #expect(
+      keyboard().startInControl
+        == SwitchRowState(
+          title: "Start in Control",
+          detail: "Take control as soon as a Mac opens, when it lets you.",
+          isOn: false
+        )
+    )
+    var on = preferences
+    on.startsInControl = true
+    let page = SettingsPresenter.keyboardPage(on, recording: false, typed: nil, accessibility: true, macOS: macOS)
+    #expect(page.startInControl.isOn)
+  }
+
   @Test("Keyboard has Zoom to Type under system shortcuts, off unless the person turned it on")
   func zoomToType() {
     #expect(

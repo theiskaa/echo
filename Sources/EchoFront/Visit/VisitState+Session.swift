@@ -68,8 +68,14 @@ extension VisitState {
       heard.filesUnread = notes.files
       if onStage, !wasOnStage {
         heard.cameOnStage = opened?.choiceID
+        let asked = opensControlling
         if takesControl(allowed: watching.control == .allowed) {
-          choose(.controlling)
+          // Control the person asked for as they opened the Mac is a switch of theirs, and felt as one.
+          if asked {
+            choose(.controlling)
+          } else {
+            comeControlled()
+          }
           heard.tookControl = true
         }
       }
@@ -172,13 +178,28 @@ extension VisitState {
     }
     mode = next
     takenFor = nil
+    cameControlled = false
     if next == .controlling {
-      tookControl = true
-      if leaving != opened?.serial {
-        leaving = nil
-      }
+      takeClipboard()
     } else {
       paused?.mode = .watching
+    }
+  }
+
+  /// Control comes with the visit's first picture, as Settings' Start in Control says. Nobody's hand switched to
+  /// it then, so it counts as no switch of the person's, and it stands as it came until they choose Watch or Control
+  /// themselves.
+  mutating func comeControlled() {
+    mode = .controlling
+    cameControlled = true
+    takeClipboard()
+  }
+
+  // Control gives this visit the clipboard: the last copy of a visit left before it is no longer waited on.
+  private mutating func takeClipboard() {
+    tookControl = true
+    if leaving != opened?.serial {
+      leaving = nil
     }
   }
 

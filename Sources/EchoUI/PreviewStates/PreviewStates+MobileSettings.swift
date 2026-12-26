@@ -51,6 +51,14 @@
           tint: .green
         ),
         saveEnergyNote: "Fewer frames a second in Low Power Mode and Low Data Mode.",
+        startInControl: SwitchRowState(
+          title: "Start in Control",
+          detail: nil,
+          isOn: false,
+          symbol: SettingsRowSymbols.control,
+          tint: .blue
+        ),
+        startInControlNote: "Take control as soon as a Mac opens, when it lets you.",
         keyboard: MobileKeyboardSettingsState(
           keys: "Keys",
           customize: "Customize Keys",

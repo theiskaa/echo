@@ -4,7 +4,8 @@ import SwiftUI
 /// faded while it is away, its name and where it stands, a quiet button at its top trailing corner that opens the Mac's
 /// menu, and one large button, Watch, that opens it, the home's one blue button, grey beside a visit that has something
 /// to answer. At Watch's side a small grey one opens it and takes control; where text is at an accessibility size that
-/// is a button of its own under Watch, whose words need the width. Where the Mac didn't answer, or isn't sharing, the
+/// is a button of its own under Watch, whose words need the width. Where every Mac opens controlled the large one says
+/// Control instead, alone. Where the Mac didn't answer, or isn't sharing, the
 /// card says what to check on it, a line each, and the button is Try Again; the one gives way to the other in place,
 /// the card's top staying where it is. Beside the page of the visit being opened it has neither button and only says
 /// where the visit stands. The button is as wide as the card in a narrow card and as wide as its words in a wide one.

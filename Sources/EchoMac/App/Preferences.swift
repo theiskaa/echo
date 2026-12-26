@@ -85,6 +85,13 @@ final class Preferences {
     set { shared.saveEnergy = newValue }
   }
 
+  /// Whether a Mac opened from this one is controlled from its first picture, where it lets this Mac control it, as
+  /// Settings' Start in Control says: off unless the person turned it on.
+  var startsInControl: Bool {
+    get { shared.startsInControl }
+    set { shared.startsInControl = newValue }
+  }
+
   /// Whether ⌘Space, ⌘Tab and the like go to the other Mac while its window is key.
   var systemShortcuts: Bool {
     didSet { defaults.set(systemShortcuts, forKey: Key.systemShortcuts) }
@@ -255,6 +262,7 @@ final class Preferences {
       newMacsControl: newMacsControl,
       showStats: showStats,
       saveEnergy: saveEnergy,
+      startsInControl: startsInControl,
       systemShortcuts: systemShortcuts,
       zoomsToType: zoomsToType,
       checksForUpdates: checksForUpdates,
