@@ -308,14 +308,18 @@ struct HomeList<Live: View>: View {
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
       HomeSection(heading: open.heading) {
-        OpenNowCard(card: open, ground: cardGround, live: live) { send(.showVisit) }
-          .onScrollVisibilityChange { cardScrolledIn = $0 }
-          .menuLift(corner: Radius.group)
-          .contextMenu { menu(for: open.id, details: false) }
-          .accessibilityActions { menu(for: open.id, details: false) }
-          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
-            send(.settings(.editor($0)))
-          }
+        OpenNowCard(card: open, ground: cardGround, live: live) {
+          send(.showVisit)
+        } leave: {
+          send(.main(.viewer(.leave)))
+        }
+        .onScrollVisibilityChange { cardScrolledIn = $0 }
+        .menuLift(corner: Radius.group)
+        .contextMenu { menu(for: open.id, details: false) }
+        .accessibilityActions { menu(for: open.id, details: false) }
+        .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
+          send(.settings(.editor($0)))
+        }
       }
       .transition(entrance)
     }

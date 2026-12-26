@@ -1,5 +1,5 @@
-/// The Mac a visit is open to, first on the home on iOS: its name, where the visit stands in one line, Show, and
-/// whether a small still of its picture stands in the picture's place.
+/// The Mac a visit is open to, first on the home on iOS: its name, where the visit stands in one line, Show, the
+/// button that leaves it, and whether a small still of its picture stands in the picture's place.
 public struct OpenNowState: Equatable, Sendable {
   /// "Open now", over the card.
   public var heading: String
@@ -17,6 +17,9 @@ public struct OpenNowState: Equatable, Sendable {
   public var dot: ViewerDot
   /// "Show"; nil beside the visit itself, which needs no showing (``HomeState/beside(_:adding:)``).
   public var show: String?
+  /// "Disconnect from Studio", what VoiceOver reads for the button that leaves the Mac; nil beside the visit itself,
+  /// whose bar leaves it.
+  public var leave: String?
   /// Whether a still of the visit's picture shows in the picture's place: not before its first picture, nor while a
   /// message stands in the picture's place, when the Mac's symbol stands there alone.
   public var showsPicture: Bool
@@ -43,6 +46,7 @@ public struct OpenNowState: Equatable, Sendable {
     line: String,
     dot: ViewerDot,
     show: String?,
+    leave: String?,
     showsPicture: Bool,
     isDimmed: Bool,
     spoken: String,
@@ -56,6 +60,7 @@ public struct OpenNowState: Equatable, Sendable {
     self.line = line
     self.dot = dot
     self.show = show
+    self.leave = leave
     self.showsPicture = showsPicture
     self.isDimmed = isDimmed
     self.spoken = spoken

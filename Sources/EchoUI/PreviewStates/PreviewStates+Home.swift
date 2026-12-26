@@ -15,6 +15,7 @@
       let hint =
         switch action {
         case .open: "Opens \(name)."
+        case .switchTo: "Switches to \(name)."
         case .pair(_, opens: true): "Pairs with \(name)."
         case .page, .pair: "Shows its details."
         case .busy: "Shows where it stands."
@@ -150,12 +151,24 @@
       if let open = home.openNow {
         home.last = nil
         home.macs = macs.filter { $0.id != open.id }
+          .map(switching)
       } else {
         home.last = macs.first.map { last($0) }
         home.macs = Array(macs.dropFirst())
       }
       home.heading = home.macs.isEmpty ? nil : "Other Macs"
       return home
+    }
+
+    // A Mac's row beside a visit, a tap on which leaves the Mac open for it; "Switch" but on one away.
+    private static func switching(_ mac: HomeMacState) -> HomeMacState {
+      guard mac.action == .open else {
+        return mac
+      }
+      var mac = mac
+      mac.hint = "Switches to \(mac.summary.name)."
+      mac.action = mac.summary.isDimmed ? .open : .switchTo("Switch")
+      return mac
     }
 
     /// All of `home`'s paired Macs as rows, the card's first.
@@ -200,6 +213,7 @@
       _ line: String,
       dot: ViewerDot = .live,
       show: String? = "Show",
+      leave: String? = "Disconnect from Studio",
       showsPicture: Bool = true,
       isDimmed: Bool = false
     ) -> OpenNowState {
@@ -212,6 +226,7 @@
         line: line,
         dot: dot,
         show: show,
+        leave: leave,
         showsPicture: showsPicture,
         isDimmed: isDimmed,
         spoken: "Studio. \(spoken(line)).",
@@ -222,11 +237,6 @@
     /// `home` with Studio open here: its card first, the others under "Other Macs".
     static func home(_ home: HomeState, open card: OpenNowState) -> HomeState {
       let macs = allMacs(home)
-        .map { mac in
-          var mac = mac
-          mac.hint = mac.action == .open ? "Switches to \(mac.summary.name)." : mac.hint
-          return mac
-        }
       var home = home
       home.openNow = card
       return arranged(home, macs: macs)
