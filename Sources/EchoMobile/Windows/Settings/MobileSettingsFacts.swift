@@ -22,8 +22,6 @@ nonisolated struct MobileSettingsFacts {
   var sentFiles: SentFiles
   /// The app's version.
   var version: String
-  /// The app's build.
-  var build: String
   /// The device, which Settings' words name, and whose system a refused shortcut names.
   var here: Here
   /// Whether the device has a menu bar; with none, Never says the keyboard comes from the visit's ⋯ menu.

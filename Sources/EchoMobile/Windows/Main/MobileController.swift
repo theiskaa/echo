@@ -99,8 +99,8 @@ final class MobileController {
   @ObservationIgnored private let haptics: Haptics
   // Opens Echo's page in the system's Settings.
   @ObservationIgnored let openSettings: @MainActor @Sendable () -> Void
-  // The app's version and build, which Settings shows at its foot.
-  @ObservationIgnored private let version: (number: String, build: String)
+  // The app's version, which Settings shows at its foot.
+  @ObservationIgnored private let version: String
   // Follows keyboards being attached and going, for as long as the window lives.
   @ObservationIgnored private var keyboards: Task<Void, Never>?
   // What the window follows of itself, its stage and its visit, which stops as it goes.
@@ -406,8 +406,7 @@ final class MobileController {
               dragLock: preferences.dragLock,
               saveEnergy: preferences.saveEnergy,
               sentFiles: preferences.sentFiles,
-              version: version.number,
-              build: version.build,
+              version: version,
               here: kind.here,
               menuBar: kind.menuBar
             )
