@@ -151,11 +151,15 @@ public enum ViewerLayout {
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18
   static let statsPadding: CGFloat = 10
-  /// The speaker at the top right of the picture on a Mac: as large as the other round buttons over the picture, Show
-  /// Map's.
+  /// The speaker at the top right of the picture, on a Mac and between the rails of a phone held sideways: as large as
+  /// the other round buttons over the picture, Show Map's.
   public static let soundButton = ZoomHintLook.button
   /// Its inset from the picture's top and trailing edges.
   public static let soundInset = Spacing.s
+  /// How far across and down a press on the speaker reaches, about its middle: a finger's least target on iOS.
+  static let soundReach = Platform.pick(mac: soundButton, mobile: ZoomHintLook.reach)
+  /// The largest text size the speaker's symbol takes: past it the symbol outgrows its chip.
+  static let soundLargestText = DynamicTypeSize.xxxLarge
   /// How far down the speaker reaches from the picture's top.
   public static let soundFoot = soundInset + soundButton
   /// The gap between a Mac's name and the mark of its sound, in the bar on iOS.

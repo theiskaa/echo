@@ -255,6 +255,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         filesOnGround: filesPlace != nil,
         skipLesson: { send(.skipLesson) },
         take: take,
+        wantSound: { send(.main(.viewer(.wantSound($0)))) },
         act: actOnFiles,
         tip: state.keys?.tip,
         tipActs: state.keys?.isEnabled ?? false,

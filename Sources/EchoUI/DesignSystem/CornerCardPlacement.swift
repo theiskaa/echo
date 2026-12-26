@@ -5,8 +5,9 @@ import SwiftUI
 /// wider than the picture less its insets and, where the picture is the pad, its corner, or where that leaves it too
 /// narrow, over the pad's corner, across the picture; and no taller than the picture less what covers its foot and its
 /// top, or the stats where they stand over that corner. Where the stats leave too little room under them, it stands at
-/// the picture's top left instead, above the stats. In a narrow room its buttons go under its words, and a card too
-/// tall for its room shows its words shorter (``CornerCardCorner``). Pure.
+/// the picture's top left instead, above the stats. It keeps clear of the speaker where one stands at the picture's top
+/// right. In a narrow room its buttons go under its words, and a card too tall for its room shows its words shorter
+/// (``CornerCardCorner``). Pure.
 struct CornerCardPlacement: Equatable {
   /// The side it stands at.
   var side: HorizontalEdge
@@ -31,6 +32,7 @@ struct CornerCardPlacement: Equatable {
   ///   - padOnPicture: Whether the picture is the pad, as beside the rail (``PicturePad``).
   ///   - leftHanded: Whether the pad's corner stands on its left.
   ///   - padCorner: Whether the pad's corner shows, on the picture where it is the pad.
+  ///   - speaker: Whether the speaker stands at the picture's top right (``SoundButton``).
   ///   - stats: Where the stats stand on the picture, as they were measured; nil while none show.
   /// - Returns: The place.
   static func place(
@@ -40,6 +42,7 @@ struct CornerCardPlacement: Equatable {
     padOnPicture: Bool = false,
     leftHanded: Bool = false,
     padCorner: Bool = false,
+    speaker: Bool = false,
     stats: CGRect? = nil
   ) -> CornerCardPlacement {
     let side = CornerCardLayout.side(padOnPicture: padOnPicture, leftHanded: leftHanded)
@@ -56,7 +59,7 @@ struct CornerCardPlacement: Equatable {
     }
     let foot = picture.height - foot - inset - raise
     guard let under else {
-      let height = max(.zero, foot - head - inset)
+      let height = max(.zero, foot - head - (speaker ? ViewerLayout.soundFoot : inset))
       return CornerCardPlacement(side: side, atTop: false, raise: raise, room: CGSize(width: width, height: height))
     }
     let below = foot - under.maxY - CornerCardLayout.noteGap
@@ -64,7 +67,7 @@ struct CornerCardPlacement: Equatable {
       return CornerCardPlacement(side: side, atTop: false, raise: raise, room: CGSize(width: width, height: below))
     }
     let top = CGSize(
-      width: max(.zero, min(CornerCardLayout.width, room)),
+      width: max(.zero, min(CornerCardLayout.width, room - (speaker ? ViewerLayout.soundReach : .zero))),
       height: max(.zero, under.minY - head - inset - CornerCardLayout.noteGap)
     )
     return CornerCardPlacement(side: .leading, atTop: true, room: top)
