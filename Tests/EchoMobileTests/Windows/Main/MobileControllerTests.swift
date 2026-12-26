@@ -130,7 +130,7 @@ struct MobileControllerTests {
     controller.preferences.left = soon
     #expect(controller.comesBack)
     #expect(controller.preferences.left == soon)
-    controller.preferences.left?.at = MobileSeams.testDate.addingTimeInterval(-200)
+    controller.preferences.left?.at = MobileSeams.testDate.addingTimeInterval(-901)
     #expect(!controller.comesBack)
   }
 

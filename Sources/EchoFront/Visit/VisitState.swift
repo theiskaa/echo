@@ -191,6 +191,18 @@ struct VisitState {
     return leaving
   }
 
+  /// The paused visit comes back watched, by itself and not by the person's hand, so it counts as no switch of theirs.
+  ///
+  /// - Returns: Whether the person had control, or had asked for it.
+  mutating func giveBackPaused() -> Bool {
+    let had = chosen == .controlling || opensControlling
+    paused?.mode = .watching
+    mode = .watching
+    takenFor = nil
+    opensControlling = false
+    return had
+  }
+
   /// Carries on with the paused visit.
   ///
   /// - Returns: Whether it was paused, and its sessions run again.

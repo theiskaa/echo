@@ -12,6 +12,17 @@
       variant(watchingBar) { $0.reconnecting = true }
     }
 
+    /// The person is back after some minutes away, having controlled Studio: it is reached again, to watch.
+    static var mobileWatchingBack: MobileMainState {
+      variant(mobileWatchingReconnecting) {
+        $0.picture?.search = PadSearchState(
+          title: "Reconnecting to Studio",
+          detail: "You were away for 6 minutes. It opens to watch. Take control when you're ready.",
+          showsDetail: true
+        )
+      }
+    }
+
     /// Studio's picture paused while the person watches and the link is tried again: the watching bar keeps its place,
     /// Take Control grey in it and Actions live.
     static var mobileWatchingReconnecting: MobileMainState {

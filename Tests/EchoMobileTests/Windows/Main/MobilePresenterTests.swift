@@ -1133,6 +1133,28 @@ struct MobilePresenterTests {
     #expect(going.search?.detail == MobileWords.keepsTrying)
   }
 
+  @Test("back after some minutes the pad says how long, until the pause goes on; the note, why control was given back")
+  func backAfterAWhile() throws {
+    func picture(_ phase: VisitPhase, _ away: AwayReturn, still: Bool = false) throws -> MobilePictureState {
+      var visit = visit(phase, reconnectingShown: true)
+      visit.chrome.reconnectingDetail = still ? "Still trying" : nil
+      var lines = StageLines()
+      lines.away = away
+      return try #require(state([studio], chosen: chosen, visit: visit, lines: lines).picture)
+    }
+    let serial = visit(.connected(watching)).serial
+    var away = AwayReturn(serial: serial, away: .seconds(6 * 60 + 40), gaveBack: true)
+    let search = try #require(try picture(.reconnecting(watching), away).search)
+    #expect(search.title == "Reconnecting to Studio")
+    #expect(search.detail == "You were away for 6 minutes. It opens to watch. Take control when you're ready.")
+    #expect(search.showsDetail)
+    #expect(try picture(.reconnecting(watching), away, still: true).search?.title == "Looking for Studio")
+    let watched = AwayReturn(serial: serial, away: .seconds(180), gaveBack: false)
+    #expect(try picture(.reconnecting(watching), watched).search?.detail == "You were away for 3 minutes.")
+    away.isBack = true
+    #expect(try picture(.reconnecting(watching), away).search?.title == "Looking for Studio")
+  }
+
   @Test("the list of Macs is away while a picture shows and beside the page while none does")
   func pictureHasTheWindow() {
     #expect(state([studio], chosen: chosen, visit: visit(.connected(watching))).columns == .page)
