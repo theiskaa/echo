@@ -10,6 +10,8 @@ nonisolated struct MobileSettingsFacts {
   var keys: MobileKeysChoice
   /// How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
   var pointing: TouchMode?
+  /// The Macs with their own way of pointing.
+  var macs: [MacPointing] = []
   /// How fast Trackpad mode's pointer goes, as the person set it.
   var tracking: TrackingSpeed
   /// Whether the pad's corner stands on its left.

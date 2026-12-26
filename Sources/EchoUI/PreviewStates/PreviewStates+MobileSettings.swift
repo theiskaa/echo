@@ -91,7 +91,8 @@
             chosen: 0
           ),
           pointingLine: "Slide to move the pointer, tap to click.",
-          pointingFootnote: "A Mac can have its own way of pointing, on its page.",
+          macs: [MacPointingState(id: "studio", page: "studio", name: "Studio", way: "Touch")],
+          pointingFootnote: "Studio has its own way of pointing, so the choice above doesn't change it.",
           trackpadTitle: "Trackpad",
           trackingSpeed: SliderRowState(title: "Speed", steps: 5, step: 2, spoken: "3 of 5"),
           leftHanded: SwitchRowState(title: "Left Hand", detail: "Right click moves to the left corner", isOn: false),

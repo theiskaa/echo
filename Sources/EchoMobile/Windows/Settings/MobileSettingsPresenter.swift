@@ -54,6 +54,7 @@ enum MobileSettingsPresenter {
         tracking: facts.tracking,
         leftHanded: facts.leftHanded,
         dragLock: facts.dragLock,
+        macs: facts.macs,
         here: here
       ),
       gestures: GestureListPresenter.state(
