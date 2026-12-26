@@ -48,7 +48,8 @@ enum PanelPresenter {
       pairCode: sharing ? PairCodeWords.menu : nil,
       // An update hands sharing over as it stands: the switch holds until Echo quits or opens again.
       canShare: !facts.handingOver,
-      need: need
+      need: need,
+      statusColor: facts.statusColor
     )
   }
 
@@ -59,6 +60,7 @@ enum PanelPresenter {
   ///   - wanted: Whether the person chose to share it, while Echo is open to sessions and sharing waits for nothing.
   ///   - host: What the service says.
   ///   - connection: What this Mac opens.
+  ///   - visiting: Whether another Mac is open here.
   ///   - looks: The names the person chose, which name the Mac using this one by its key over its own.
   /// - Returns: What the glyph says.
   static func glyph(
@@ -66,6 +68,7 @@ enum PanelPresenter {
     wanted: Bool = false,
     host: HostState,
     connection: Connection,
+    visiting: Bool = false,
     looks: MacLooks = MacLooks()
   ) -> GlyphState {
     if let own = host.viewer {
@@ -77,6 +80,9 @@ enum PanelPresenter {
     }
     if host.request != nil || connection.opening != nil {
       return .connecting
+    }
+    if visiting {
+      return .visiting
     }
     if wanted, !sharing {
       return .notShared

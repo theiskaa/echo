@@ -53,6 +53,8 @@ public struct PanelState: Equatable, Sendable {
   public var quitKeys: String
   /// Quit's key, with ⌘.
   public var quitKey: Character
+  /// The colour the Mac using this one is shown in, and the one open here.
+  public var statusColor: StatusColor
 
   /// Whether the list is empty and no look is under way, so it says what to do.
   public var isEmpty: Bool {
@@ -103,12 +105,14 @@ public struct PanelState: Equatable, Sendable {
     more: String? = nil,
     pairCode: String? = nil,
     canShare: Bool = true,
-    need: PanelCallout? = nil
+    need: PanelCallout? = nil,
+    statusColor: StatusColor = .system
   ) {
     self.more = more
     self.pairCode = pairCode
     self.canShare = canShare
     self.need = need
+    self.statusColor = statusColor
     self.shareTitle = shareTitle
     self.shareDetail = shareDetail
     self.isSharing = isSharing

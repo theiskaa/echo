@@ -23,6 +23,7 @@ struct HeaderTitle: View {
   /// Asks to hear the sound (true), or mutes it (false), as the mark offers.
   var hear: (Bool) -> Void = { _ in }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     words
@@ -65,7 +66,7 @@ struct HeaderTitle: View {
         }
       }
       ZStack(alignment: .leading) {
-        StateLine(detail: state, dot: header.dot?.color)
+        StateLine(detail: state, dot: header.dot?.color(status: status))
           .font(Typography.small)
           .foregroundStyle(onStage ? Colors.inkSecondaryOnStage : Color.secondary)
           .id(swapsState ? state : "")

@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Two or three choices in one capsule, such as Watch · Control or Fit · 100%, on a header control's face: the chosen
-/// one raised, or filled with the accent where choosing it matters, as Control does. One highlight glides to the chosen
-/// segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once, or fades there where
-/// asked. VoiceOver reads it as a
-/// group named for the choice, holding one button per segment with the chosen one selected, each where it is drawn.
+/// one raised, or filled with the status colour where choosing it matters, as Control does. One highlight glides to the
+/// chosen segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once, or fades there
+/// where asked. VoiceOver reads it as a group named for the choice, holding one button per segment with the chosen one
+/// selected, each where it is drawn.
 ///
 /// The highlight is one shape behind the segments, placed from where each segment sits, and it follows a copy of the
 /// choice changed in its own animation: so it travels however the choice arrives, from a click, a shortcut or the
@@ -43,6 +43,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
   // first change glides as later ones do.
   @State private var shown: Value?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.statusColor) private var status
 
   init(
     label: String,
@@ -138,7 +139,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
     let chosen = items.first { $0.value == current }
     let accent = chosen?.accent ?? false
     return Capsule()
-      .fill(accent ? Color.accentColor : Colors.segment)
+      .fill(accent ? status.fill : Colors.segment)
       .shadow(
         color: Colors.shadow.opacity(accent ? 0 : ControlLayout.segmentShadow),
         radius: ControlLayout.buttonShadowRadius,
@@ -164,7 +165,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
       }
       .font(font)
       .lineLimit(1)
-      .foregroundStyle(chosen ? (item.accent ? Colors.onAccent : .primary) : .secondary)
+      .foregroundStyle(chosen ? (item.accent ? status.ink : .primary) : .secondary)
       .padding(.horizontal, Spacing.m)
       .controlHeight(ControlLayout.segment)
       .contentShape(ControlTouch.capsule)

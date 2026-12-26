@@ -86,7 +86,8 @@ public enum Colors {
   static let keyPressed = HierarchicalShapeStyle.tertiary
   /// A control's small drop shadow, its strength set where it is used.
   static let shadow = Color.black
-  private static let ink = PlatformColor(hex: 0x161618)
+  /// Dark words and symbols on a light colour.
+  static let ink = PlatformColor(hex: 0x161618)
 
   static func adaptive(light: PlatformColor, dark: PlatformColor) -> Color {
     #if os(macOS)

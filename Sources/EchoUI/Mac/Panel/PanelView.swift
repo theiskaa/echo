@@ -78,6 +78,7 @@ public struct PanelView: View {
       focused = true
     }
     .topOfWindow()
+    .environment(\.statusColor, state.statusColor)
   }
 
   // Sharing and its switch, then what stands under them while there is something to say: a callout, a problem's line

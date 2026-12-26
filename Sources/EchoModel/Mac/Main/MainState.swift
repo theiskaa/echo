@@ -33,6 +33,8 @@ public struct MainState: Equatable, Sendable {
   public var hint: ControlHintState?
   /// The page of the introduction over the whole window; nil once the person is in Echo itself.
   public var introduction: MacIntroductionState?
+  /// The status colour.
+  public var statusColor: StatusColor
 
   /// Creates the state.
   public init(
@@ -48,7 +50,8 @@ public struct MainState: Equatable, Sendable {
     pictureRoom: CGSize,
     prompt: SwitchPromptState?,
     hint: ControlHintState?,
-    introduction: MacIntroductionState? = nil
+    introduction: MacIntroductionState? = nil,
+    statusColor: StatusColor = .system
   ) {
     self.sidebar = sidebar
     self.header = header
@@ -63,5 +66,6 @@ public struct MainState: Equatable, Sendable {
     self.prompt = prompt
     self.hint = hint
     self.introduction = introduction
+    self.statusColor = statusColor
   }
 }

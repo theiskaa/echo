@@ -57,6 +57,7 @@ public struct MainView<Picture: View>: View {
     }
     .background(Colors.groundRecessed)
     .environment(\.hoverPaused, state.isResizing)
+    .environment(\.statusColor, state.statusColor)
     .ignoresSafeArea()
   }
 

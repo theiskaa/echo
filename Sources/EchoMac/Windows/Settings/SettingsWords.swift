@@ -90,11 +90,11 @@ enum SettingsWords {
   static let watchAndControl = String(localized: "Watch and control", comment: "Settings: New devices can")
   static let watch = String(
     localized: "Watch",
-    comment: "Settings: New devices can; and a paired device's chip"
+    comment: "Settings: New devices can; a paired device's chip; and beside Control where the status color shows"
   )
   static let control = String(
     localized: "Control",
-    comment: "Settings: a paired device's chip"
+    comment: "Settings: a paired device's chip, and beside Watch where the status color shows"
   )
   static let screenRecording = String(
     localized: "Screen & System Audio Recording",
@@ -136,6 +136,64 @@ enum SettingsWords {
   static let reopen = String(localized: "Reopen", comment: "Reopens Echo")
   static let on = String(localized: "On", comment: "A permission that is allowed")
   static let allow = String(localized: "Allow…", comment: "Asks for a permission")
+  static let statusColor = String(
+    localized: "Status Color",
+    comment: "Settings › General: over where the color shows and the colors to choose, and VoiceOver's name for them"
+  )
+  static let inMenuBar = String(
+    localized: "Menu bar",
+    comment: "Settings › General: under a small drawing of Echo's icon in the menu bar, on the status color"
+  )
+  static let controlledMac = String(
+    localized: "A Mac you control",
+    comment: "Settings › General: under a small drawing of a Mac's picture with the status color round it"
+  )
+  static let watchOrControl = String(
+    localized: "Watch or control",
+    comment: "Settings › General: under a small drawing of the switch between Watch and Control"
+  )
+  static let whoIsUsing = String(
+    localized: "Who is using this Mac",
+    comment: "Settings › General: under a small drawing of the device using this Mac, on the status color"
+  )
+  static let sampleDevice = String(
+    localized: "iPhone",
+    comment: "Settings › General: the device in the small drawing of who is using this Mac"
+  )
+  static let statusColorSpoken = String(
+    localized: "Shows in the menu bar, round a Mac you control, on Control, and behind who is using this Mac.",
+    comment: "Settings › General: what VoiceOver reads for the four small drawings of where the status color shows"
+  )
+
+  /// A colour's name under its tile: as under the pointer, but for the one macOS chooses, which has room for a word.
+  ///
+  /// - Parameter color: The colour.
+  /// - Returns: Its name.
+  static func shortName(of color: StatusColor) -> String {
+    switch color {
+    case .system: String(localized: "macOS", comment: "Status color: under the tile of the color chosen in macOS")
+    case .blue, .purple, .pink, .red, .orange, .yellow, .green, .graphite: name(of: color)
+    }
+  }
+
+  /// A colour's name, under the pointer and for VoiceOver.
+  ///
+  /// - Parameter color: The colour.
+  /// - Returns: Its name.
+  static func name(of color: StatusColor) -> String {
+    switch color {
+    case .system: String(localized: "Same as macOS", comment: "Status color: the accent color chosen in macOS")
+    case .blue: String(localized: "Blue", comment: "Status color")
+    case .purple: String(localized: "Purple", comment: "Status color")
+    case .pink: String(localized: "Pink", comment: "Status color")
+    case .red: String(localized: "Red", comment: "Status color")
+    case .orange: String(localized: "Orange", comment: "Status color")
+    case .yellow: String(localized: "Yellow", comment: "Status color")
+    case .green: String(localized: "Green", comment: "Status color")
+    case .graphite: String(localized: "Graphite", comment: "Status color")
+    }
+  }
+
   static let startup = String(localized: "Startup", comment: "Settings › General: over Open at login")
   static let openAtLogin = String(localized: "Open at login", comment: "Settings switch")
   static let openAtLoginDetail = String(

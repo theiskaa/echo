@@ -29,6 +29,13 @@ extension Typography {
   static let settingsChoiceSymbol = Font.system(size: 16, weight: .medium)
   static let settingsChoice = Font.system(size: 11)
   static let settingsChoiceChosen = Font.system(size: 11, weight: .semibold)
+  /// Under a small drawing, and under a colour's tile, heavier for the one chosen.
+  static let settingsCaption = Font.system(size: 10.5)
+  static let settingsCaptionChosen = Font.system(size: 10.5, weight: .semibold)
+  /// In the small drawings of where the status colour shows: a word, the word chosen, and a device's symbol.
+  static let settingsPlace = Font.system(size: 11, weight: .medium)
+  static let settingsPlaceChosen = Font.system(size: 11, weight: .semibold)
+  static let settingsPlaceSymbol = Font.system(size: 12)
   /// A chip of what a device may do: its symbol and its word.
   static let settingsChipSymbol = Font.system(size: 9.5, weight: .semibold)
   static let settingsChip = Font.system(size: 11, weight: .medium)

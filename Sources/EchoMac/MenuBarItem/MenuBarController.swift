@@ -15,6 +15,7 @@ final class MenuBarController: NSObject {
   private let hosting: CardHostingView<PanelView>
   private let panel: CardWindow
   private var glyph: GlyphState?
+  private var glyphColor = StatusColor.system
   private var clicks: [Any] = []
   private let refused: (CGPoint) -> Void
   // The last click that went to another app, looked for only while a viewer may control this Mac.
@@ -26,6 +27,7 @@ final class MenuBarController: NSObject {
   // Open from the person's view: false from the moment it starts fading out, so a click then opens it again.
   private var isOpen = false
   private var motion: (any NSObjectProtocol)?
+  private var accent: (any NSObjectProtocol)?
   private var contents: Following?
   // The app the person was in, which gets the keyboard back when the panel closes.
   private var previous: NSRunningApplication?
@@ -65,9 +67,9 @@ final class MenuBarController: NSObject {
     item.button?.action = #selector(toggle)
     // The glyph follows Echo always; the panel's contents only while it is open.
     follow { [echo] in
-      echo.glyph
-    } apply: { [weak self] in
-      self?.show($0)
+      (echo.glyph, echo.statusColor)
+    } apply: { [weak self] glyph, color in
+      self?.show(glyph, in: color)
     }
     viewed = follow { [echo] in
       echo.host.viewerMayControl
@@ -84,7 +86,20 @@ final class MenuBarController: NSObject {
         guard let self, let glyph = self.glyph else {
           return
         }
-        self.show(glyph, again: true)
+        self.show(glyph, in: self.glyphColor, again: true)
+      }
+    }
+    // The capsule's image keeps what it drew under the accent it was shown with, so a new accent draws it anew.
+    accent = NotificationCenter.default.addObserver(
+      forName: NSColor.systemColorsDidChangeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, let glyph = self.glyph else {
+          return
+        }
+        self.show(glyph, in: self.glyphColor, again: true)
       }
     }
   }
@@ -293,12 +308,13 @@ final class MenuBarController: NSObject {
     panel.fitCard(size, over: Motion.panelChange)
   }
 
-  private func show(_ state: GlyphState, again: Bool = false) {
-    guard state != glyph || again, let button = item.button else {
+  private func show(_ state: GlyphState, in color: StatusColor, again: Bool = false) {
+    guard state != glyph || color != glyphColor || again, let button = item.button else {
       return
     }
     glyph = state
-    button.image = MenuGlyph.image(state)
+    glyphColor = color
+    button.image = MenuGlyph.image(state, in: color)
     button.setAccessibilityValue(state.spoken)
     // Breathing stops from wherever it was, settling where the new state rests, never with a jump.
     button.settle(Self.breathing, to: state == .notShared ? Motion.glyphNotShared : 1)

@@ -56,6 +56,17 @@ struct PreferencesTests {
     #expect(Preferences(defaults).zoomsToType)
   }
 
+  @Test("the status color is macOS's at first, kept once chosen, and macOS's again when the one kept isn't known")
+  func statusColorKept() {
+    let defaults = PreferenceStore.inMemory()
+    let first = Preferences(defaults)
+    #expect(first.values.statusColor == .system)
+    first.statusColor = .purple
+    #expect(Preferences(defaults).values.statusColor == .purple)
+    defaults.set("teal", forKey: "statusColor")
+    #expect(Preferences(defaults).statusColor == .system)
+  }
+
   @Test("the guide's mark is kept across launches until cleared")
   func guideMarkKept() throws {
     let defaults = PreferenceStore.inMemory()

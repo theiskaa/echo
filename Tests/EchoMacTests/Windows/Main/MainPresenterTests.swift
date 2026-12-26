@@ -161,6 +161,13 @@ struct MainPresenterTests {
     )
   }
 
+  @Test("the window's status color is the panel's")
+  func statusColor() {
+    var facts = facts()
+    facts.panel.statusColor = .purple
+    #expect(MainPresenter.state(facts, session: MainSession(sidebar: SidebarFit(hidden: false))).statusColor == .purple)
+  }
+
   @Test("the picture's room stays the same as the sidebar shows over the card, so the picture never restarts")
   func pictureRoom() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))

@@ -1,4 +1,4 @@
-/// General: Echo's version, whether it checks for updates by itself, and whether it opens at login.
+/// General: Echo's version, whether it checks for updates by itself, the status colour, and whether it opens at login.
 public struct GeneralPageState: Equatable, Sendable {
   /// "Echo 0.4.0".
   public var version: String
@@ -10,6 +10,8 @@ public struct GeneralPageState: Equatable, Sendable {
   public var checksForUpdates: SwitchRowState?
   /// When Echo checks, and when it installs what was downloaded, under that switch; nil without it.
   public var updatesNote: String?
+  /// The status colour: where it shows, and the colours to choose from.
+  public var statusColor: StatusColorState
   /// "Startup", over Open at login.
   public var startupTitle: String
   /// The switch that opens Echo at login.
@@ -24,6 +26,7 @@ public struct GeneralPageState: Equatable, Sendable {
     check: String?,
     checksForUpdates: SwitchRowState?,
     updatesNote: String?,
+    statusColor: StatusColorState,
     startupTitle: String,
     openAtLogin: SwitchRowState,
     openAtLoginProblem: WarningRowState?
@@ -33,6 +36,7 @@ public struct GeneralPageState: Equatable, Sendable {
     self.check = check
     self.checksForUpdates = checksForUpdates
     self.updatesNote = updatesNote
+    self.statusColor = statusColor
     self.startupTitle = startupTitle
     self.openAtLogin = openAtLogin
     self.openAtLoginProblem = openAtLoginProblem

@@ -23,6 +23,7 @@ final class Preferences {
     static let updateCheck = "lastUpdateCheck"
     static let checksForUpdates = "checksForUpdates"
     static let paletteRecents = "paletteRecents"
+    static let statusColor = "statusColor"
   }
 
   @ObservationIgnored private let defaults: PreferenceStore
@@ -43,6 +44,11 @@ final class Preferences {
   /// Whether opening the main window checks for a newer Echo by itself, once a day.
   var checksForUpdates: Bool {
     didSet { defaults.set(checksForUpdates, forKey: Key.checksForUpdates) }
+  }
+
+  /// The status colour: macOS's accent unless the person chose one.
+  var statusColor: StatusColor {
+    didSet { defaults.set(statusColor.rawValue, forKey: Key.statusColor) }
   }
 
   /// Whether this Mac is shared, as the person left it.
@@ -183,6 +189,9 @@ final class Preferences {
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
+    // A colour kept by another version that isn't known here reads as macOS's.
+    let color = defaults.object(forKey: Key.statusColor) as? String
+    statusColor = color.flatMap(StatusColor.init) ?? .system
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)
@@ -249,6 +258,7 @@ final class Preferences {
       systemShortcuts: systemShortcuts,
       zoomsToType: zoomsToType,
       checksForUpdates: checksForUpdates,
+      statusColor: statusColor,
       controlShortcut: controlShortcut,
       asked: asked
     )

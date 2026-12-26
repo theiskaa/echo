@@ -16,7 +16,7 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
     case live
     /// Orange: take care, as for a Mac that answered with another key, or one pairing waits on.
     case caution
-    /// Blue: open in a window here.
+    /// The status colour: open in a window here.
     case open
   }
 

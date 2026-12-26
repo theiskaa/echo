@@ -19,6 +19,8 @@ public struct ViewerOverlay: View {
   let drawsRing: Bool
   /// How far above the picture's foot the corner card's top stands, where the card is measured.
   let cardTop: CGFloat?
+  /// The colour of the control ring.
+  let statusColor: StatusColor
   /// Told where the stats stand on the picture as they show and as they change; nobody unless said.
   let statsPlaced: (CGRect?) -> Void
   // Where the stats and the notes stand on the picture, as they last laid out.
@@ -36,6 +38,7 @@ public struct ViewerOverlay: View {
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
   ///   - cardTop: How far above the picture's foot the corner card's top stands, where the card is measured; nil for
   ///     where it stands on a Mac.
+  ///   - statusColor: The colour of the control ring; the accent unless said.
   ///   - statsPlaced: Told where the stats stand on the picture, and nil once they go; nobody unless said.
   public init(
     state: ViewerChromeState,
@@ -45,6 +48,7 @@ public struct ViewerOverlay: View {
     headInset: CGFloat = 0,
     drawsRing: Bool = true,
     cardTop: CGFloat? = nil,
+    statusColor: StatusColor = .system,
     statsPlaced: @escaping (CGRect?) -> Void = { _ in }
   ) {
     self.state = state
@@ -54,6 +58,7 @@ public struct ViewerOverlay: View {
     self.headInset = headInset
     self.drawsRing = drawsRing
     self.cardTop = cardTop
+    self.statusColor = statusColor
     self.statsPlaced = statsPlaced
   }
 
@@ -139,7 +144,7 @@ public struct ViewerOverlay: View {
   // the same width on every side, its corners following the picture's.
   private var controlRing: some View {
     ring
-      .stroke(Colors.acting, lineWidth: ViewerLayout.ring * 2)
+      .stroke(statusColor.fill, lineWidth: ViewerLayout.ring * 2)
       .clipShape(ring)
       .opacity(state.showsRing(drawn: drawsRing) ? 1 : 0)
       .animation(ringChange, value: state.mode)
