@@ -53,13 +53,21 @@ extension ViewerPresenter {
     }
   }
 
-  // The Mac's displays to choose from, once it has more than one, each by its name or its place.
+  // The Mac's displays to choose from, once it has more than one, each by its name or its place; those that share a
+  // name are numbered in the order the Mac lists them.
   private static func nameDisplays(_ state: inout ViewerChromeState, _ watching: Watching) {
     guard watching.displays.count > 1 else {
       return
     }
-    state.displays = watching.displays.enumerated()
+    let names = watching.displays.enumerated()
       .map { index, display in display.name.isEmpty ? ViewerWords.display(index + 1) : display.name }
+    state.displays = names.enumerated()
+      .map { index, name in
+        guard names.count(where: { $0 == name }) > 1 else {
+          return name
+        }
+        return ViewerWords.display(name, names[...index].count { $0 == name })
+      }
     state.displayIDs = watching.displays.map(\.id)
     let shown = watching.displays.firstIndex { $0.id == watching.display?.id } ?? 0
     state.shownDisplayName = state.displays[shown]

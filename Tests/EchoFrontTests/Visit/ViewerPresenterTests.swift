@@ -164,4 +164,15 @@ struct ViewerPresenterTests {
     unnamed.displays[1].name = ""
     #expect(ChromeFacts.chrome(.connected(unnamed)).displays == ["Built-in Retina Display", ViewerWords.display(2)])
   }
+
+  @Test("displays that share a name are numbered in the Mac's order, and one with a name of its own isn't")
+  func sameNames() {
+    var watching = Watching.sample()
+    let studios = [2, 3].map { DisplayInfo.retina(id: $0, name: "Studio Display", width: 2560, height: 1440) }
+    watching.displays = [studios[0], .builtIn, studios[1]]
+    watching.display = studios[1]
+    let state = ChromeFacts.chrome(.connected(watching))
+    #expect(state.displays == ["Studio Display 1", "Built-in Retina Display", "Studio Display 2"])
+    #expect(state.shownDisplayName == "Studio Display 2")
+  }
 }
