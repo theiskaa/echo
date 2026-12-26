@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A wait of one length on a clock that is handed in, so a view never names the wall clock and a test moves its own:
-/// how long a key of the keys row is held before it counts as a hold, and how long the keys settle in Take Control's
-/// place.
+/// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's place,
+/// and how long the arrows' dial takes to go.
 struct Wait: Sendable {
   /// How long it lasts.
   let length: Duration
@@ -33,6 +33,14 @@ struct Wait: Sendable {
   /// - Returns: The wait.
   static func keysSettle(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
     Wait(KeyRowLayout.settle, on: clock)
+  }
+
+  /// The arrows' dial fading once the finger lifts (``Motion/dialOut``), before it is taken away.
+  ///
+  /// - Parameter clock: The clock it is timed on.
+  /// - Returns: The wait.
+  static func dialLeaves(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(.seconds(Motion.dialOut), on: clock)
   }
 
   /// Waits its length out.

@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The four arrows as one key of the keys row, a joystick, drawn at rest as the system's ring of four arrowheads round
-/// a dot, at the row's one symbol size and weight. Its quarters would be under the touch minimum, so it isn't tapped
-/// but slid on: it tells where the finger is from where it landed, and the stage presses the arrow the slide points at.
-/// While a finger is on it the symbol lights in the accent on the accent's round highlight, as while an arrow goes, the
-/// row dims its other keys, and a dial above the thumb shows the joystick larger with its knob following the finger
-/// (``ArrowDial``), as the finger hides the key. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
+/// The four arrows as one key of the keys row, a joystick, drawn at rest as a ring with four arrowheads round a dot
+/// (``ArrowsGlyph``). Its quarters would be under the touch minimum, so it isn't tapped but slid on: it tells where the
+/// finger is from the stick's middle (``JoystickPull``), and the stage presses the arrow the slide points at. While a
+/// finger is on it the key shows pressed, as any key, and a dial above the thumb shows the knob following the finger
+/// and the arrow going lit (``ArrowDial``), as the finger hides the key; the row's other keys stay as they are. An
+/// arrow that goes with no finger on the key, as VoiceOver sends one, lights the key. Its touch is a gesture state, as
+/// a key's is (``KeyRowKeyFace``).
 struct ArrowJoystickFace: View {
   /// The joystick, with its four arrows as its parts.
   let cap: KeyRowCap
@@ -15,9 +16,15 @@ struct ArrowJoystickFace: View {
   let height: CGFloat
   /// The arrow going to the Mac; nil while none is.
   let lit: KeyRowKey?
+  /// How many arrows have gone, each repeat counted.
+  let count: Int
   let send: (KeyRowEvent) -> Void
-  // Where the finger is from where it landed, while one is on the key.
+  // Where the finger is from the stick's middle, while one is on the key, and the middle, which trails it.
   @State private var slide: CGSize?
+  @State private var pull = JoystickPull()
+  // Whether the dial is still going, after the finger lifted.
+  @State private var leaves = false
+  private let leaving = Wait.dialLeaves()
   @Environment(\.keyRowPressFeed) private var presses
   @Environment(\.isEnabled) private var isEnabled
   #if DEBUG
@@ -26,22 +33,22 @@ struct ArrowJoystickFace: View {
 
   var body: some View {
     KeyRowGlyph(face: cap.face)
+      .modifier(KeyRowPressed(pressed: held))
       .foregroundStyle(ink)
       .frame(width: width, height: height)
-      .background {
-        Circle()
-          .fill(Colors.accentHeld)
-          .frame(width: KeyRowFit.highlight(key: height), height: KeyRowFit.highlight(key: height))
-          .opacity(held ? 1 : 0)
-      }
+      .keyRowFill(latch: nil, pressed: held, circle: KeyRowFit.highlight(key: height))
       .animation(Motion.strong(lit == nil ? Motion.lightOut : Motion.lightIn), value: lit)
-      .animation(Motion.strong(held ? Motion.lightIn : Motion.lightOut), value: held)
-      // The whole cell takes the finger, its corners too; the highlight alone is round.
+      // The whole cell takes the finger, its corners too.
       .contentShape(Rectangle())
       .modifier(KeyRowPressing(feed: presses, cap: cap, slack: nil, tell: touched))
-      .preference(key: ArrowsHeld.self, value: held)
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
-        held ? [KeyRowPopup(kind: .dial(lit: lit, knob: knob), anchor: anchor)] : []
+        held || leaves
+          ? [KeyRowPopup(kind: .dial(lit: lit, count: count, knob: knob, leaves: !held), anchor: anchor)] : []
+      }
+      .task(id: leaves) {
+        if leaves, await leaving.lasts() {
+          leaves = false
+        }
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(cap.name)
@@ -57,9 +64,10 @@ struct ArrowJoystickFace: View {
       }
   }
 
-  // Lit while a finger holds it or an arrow goes; quiet by its ink, as a key's is, while it sends nothing.
+  // Lit while an arrow goes with no finger on it, as the dial shows it lit under one; quiet by its ink, as a key's is,
+  // while it sends nothing.
   private var ink: Color {
-    if held || lit != nil {
+    if lit != nil, !held {
       return Color.accentColor
     }
     return cap.quiet || !isEnabled ? Color.primary.opacity(KeyRowLayout.quiet) : Color.primary
@@ -79,24 +87,32 @@ struct ArrowJoystickFace: View {
     slide.map(JoystickLook.knob)
   }
 
-  // The touch lands, then each move says how far it is from where it landed.
+  // The touch lands, then each move says how far it is from the stick's middle.
   private func touched(_ change: KeyRowPressChange) {
     switch change {
     case .landed:
-      slide = .zero
       send(.press(cap.key))
       send(.slide(.zero))
+      leaves = false
+      pull = JoystickPull()
+      slide = .zero
     case .moved(_, let translation):
-      slide = translation
-      send(.slide(translation))
+      let pulled = pull.pull(translation)
+      send(.slide(pulled))
+      slide = pulled
     case .lifted:
       send(.lift(cap.key))
       send(.cancel(cap.key))
-      slide = nil
+      letGo()
     case .taken:
       send(.cancel(cap.key))
-      slide = nil
+      letGo()
     }
+  }
+
+  private func letGo() {
+    slide = nil
+    leaves = true
   }
 }
 
@@ -109,7 +125,8 @@ struct ArrowJoystickFace: View {
             cap: PreviewStates.keyRowCap(.arrows),
             width: KeyRowFit.cell(KeyRowLayout.key),
             height: KeyRowFit.key(KeyRowLayout.key),
-            lit: lit
+            lit: lit,
+            count: 1
           ) { _ in }
           .environment(\.arrowsHeld, lit != nil)
         }

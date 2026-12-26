@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestClock
 import EchoTestSupport
@@ -61,6 +62,16 @@ struct StageKeysTests {
     keys.start(input(sent))
     #expect(try sent.all == [.key(KeyCode.leftShift, true, .shift)])
     #expect(keys.heldModifiers == .shift)
+  }
+
+  @Test("an arrow slid to has gone to the Mac before its tick is felt")
+  func sendsBeforeFeeling() {
+    let (keys, sent) = controlling()
+    var sentAtTick: [Int] = []
+    keys.rowBeat = { _ in sentAtTick.append(sent.all.count) }
+    keys.row { row, held in row.press(.arrows, at: .zero, held: held) }
+    keys.row { row, held in row.slide(CGSize(width: 80, height: 0), held: held) }
+    #expect(sentAtTick == [1])
   }
 
   @Test("while controlling a key goes to the Mac and not on to the system, and the shortcut gives control back")

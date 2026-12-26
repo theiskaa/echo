@@ -10,6 +10,11 @@ nonisolated enum KeyRowWords {
     comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
   )
 
+  static let arrowsTip = String(
+    localized: "Slide from the arrows to press one. Keep holding to repeat it.",
+    comment: "Keys row: the tip, shown once, when the arrows' key was tapped, which presses none of them"
+  )
+
   static let pasteTip = String(
     localized: "Set Paste from Other Apps to Allow in Settings › Echo.",
     comment: "Keys row: the tip the first time Paste is used; Settings › Echo is Echo's page in the system's Settings"

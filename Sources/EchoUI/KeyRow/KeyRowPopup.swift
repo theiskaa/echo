@@ -7,12 +7,20 @@ struct KeyRowPopup: Equatable {
   enum Kind: Equatable {
     /// The key's glyph and name, as "⌥ Option".
     case callout(KeyRowCap)
-    /// The joystick larger, the arrow going lit and its knob where the finger has it.
-    case dial(lit: KeyRowKey?, knob: CGSize?)
+    /// The arrows' dial: the arrow going lit, blinking as the count of arrows gone moves on, and its knob where the
+    /// finger has it; going once the finger lifted.
+    case dial(lit: KeyRowKey?, count: Int, knob: CGSize?, leaves: Bool)
   }
 
   /// What it shows.
   let kind: Kind
+  /// The key it belongs to, which tells it from the others as they come and go.
+  var key: KeyRowKey {
+    switch kind {
+    case .callout(let cap): cap.key
+    case .dial: .arrows
+    }
+  }
   /// The key it shows above.
   let anchor: Anchor<CGRect>
 }

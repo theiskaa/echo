@@ -11,8 +11,6 @@ struct KeyRowMiddle<Fixed: View>: View {
   let state: KeyRowState
   /// The glass's corner.
   let corner: CGFloat
-  /// Whether its pages are dimmed, as while a finger holds the arrows.
-  var dimmed = false
   let send: (KeyRowEvent) -> Void
   /// The keys fixed at its end, drawn as the row draws them.
   @ViewBuilder let fixed: Fixed
@@ -27,7 +25,6 @@ struct KeyRowMiddle<Fixed: View>: View {
       }
       .frame(width: CGFloat(layout.whole) * layout.cell)
       .clipped()
-      .opacity(dimmed ? KeyRowLayout.dimmedWhileHeld : 1)
       fixed
     }
     .padding(KeyRowLayout.padding)

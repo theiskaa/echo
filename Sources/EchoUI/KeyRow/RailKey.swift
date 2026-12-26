@@ -11,8 +11,6 @@ struct RailKey: View {
   let height: CGFloat
   /// Where its touch is told while its line scrolls; nil where it presses at once.
   var waiting: KeyRowWaiting?
-  /// Whether a finger holds the arrows' joystick.
-  let arrowsHeld: Bool
   let send: (KeyRowEvent) -> Void
 
   var body: some View {
@@ -48,7 +46,6 @@ struct RailKey: View {
       height: height,
       full: width,
       waiting: waiting,
-      arrowsHeld: arrowsHeld,
       send: send
     )
   }
@@ -68,8 +65,7 @@ struct RailKey: View {
                 cell: cell,
                 state: row,
                 width: KeyRowLayout.key,
-                height: KeyRowLayout.key,
-                arrowsHeld: false
+                height: KeyRowLayout.key
               ) { _ in }
             }
           }

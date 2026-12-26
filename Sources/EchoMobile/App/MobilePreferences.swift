@@ -36,6 +36,7 @@ final class MobilePreferences {
     static let gestureTip = "gestureTip"
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
+    static let arrowsKnown = "arrowsKnown"
     static let typingZoom = "typingZoom"
     static let tailnets = "tailnets"
     static let trackingSpeed = "trackingSpeed"
@@ -181,6 +182,11 @@ final class MobilePreferences {
     didSet { defaults.set(keyRowNudged, forKey: Key.keyRowNudged) }
   }
 
+  /// Whether the person knows the arrows are slid on: they pressed one so, or the tip said it, as it does once ever.
+  var arrowsKnown: Bool {
+    didSet { defaults.set(arrowsKnown, forKey: Key.arrowsKnown) }
+  }
+
   /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
   /// number there; a display with none opens at Fit. Forget clears a Mac's.
   var zooms: [String: [String: KeptZoom]] {
@@ -284,6 +290,7 @@ final class MobilePreferences {
     trackpadLessonDone = defaults.bool(forKey: Key.trackpadLesson)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
+    arrowsKnown = defaults.bool(forKey: Key.arrowsKnown)
     typingZoom = defaults.double(forKey: Key.typingZoom)
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
     dragLock = defaults.bool(forKey: Key.dragLock)

@@ -55,16 +55,13 @@ final class StageKeys {
   // The keys row's keys, its latches, Switch Apps, the shortcut keys and Paste.
   private var row = KeyRowPresses() {
     didSet {
-      let shown = row.shown
-      if shown != oldValue.shown {
-        rowShown(shown)
-      }
-      let beat = row.beat
-      if beat != oldValue.beat {
-        rowBeat(beat)
+      if !rowSends {
+        tellRow(since: oldValue)
       }
     }
   }
+  // Whether a touch on the row is being sent: what it changed shows and is felt once its keys have gone.
+  private var rowSends = false
   private var reader = PressReader()
   private var remaps = SwitcherRemap(isOn: true)
   private var shortcutCatch = ShortcutCatch()
@@ -503,9 +500,26 @@ final class StageKeys {
   @discardableResult
   func row(_ change: (inout KeyRowPresses, Modifiers) -> [Key]) -> Outcome {
     endDelete()
+    let before = row
+    rowSends = true
+    defer {
+      rowSends = false
+      tellRow(since: before)
+    }
     row.shortcuts = choice().shortcuts
     row.commands = choice().commands
     return sendRow(change(&row, reader.held))
+  }
+
+  private func tellRow(since before: KeyRowPresses) {
+    let shown = row.shown
+    if shown != before.shown {
+      rowShown(shown)
+    }
+    let beat = row.beat
+    if beat != before.beat {
+      rowBeat(beat)
+    }
   }
 
   /// The hold on ⌘ opens the panel of the Mac's commands once it has lasted (``KeyRowPresses/panelDue``): a wait is

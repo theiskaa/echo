@@ -418,6 +418,7 @@ final class StageController {
       }
     }
     pane.input.feel(event)
+    teachArrows(event)
   }
 
   /// What the person does on the typing row: Insert, Insert and Return, Discard, a tap or Discard on a line kept
@@ -504,6 +505,23 @@ final class StageController {
   private func hidePasteMissed() {
     if pane.rowTip?.note.title == ViewerWords.notPasted {
       pane.hideRowTip()
+    }
+  }
+
+  // The arrows were tapped, which presses none: the tip says to slide on them, once ever, and never to a person who
+  // has slid on them already; it waits while another tip shows.
+  private func teachArrows(_ event: KeyRowEvent) {
+    guard !preferences.arrowsKnown, pane.input.controlling, !pane.input.lineEdits else {
+      return
+    }
+    switch event {
+    case .slide where pane.input.beat.lit != nil:
+      preferences.arrowsKnown = true
+    case .lift(.arrows) where pane.rowTip == nil:
+      preferences.arrowsKnown = true
+      pane.showRowTip(KeyRowPresenter.arrowsTip)
+    default:
+      break
     }
   }
 

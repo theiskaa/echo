@@ -55,6 +55,7 @@
               width: Self.side,
               height: Self.side,
               lit: nil,
+              count: 0,
               send: send
             )
           }

@@ -13,7 +13,7 @@ import SwiftUI
 /// (``KeyRowFit/Layout/pageCell(swapped:)``); All Keys at their end opens the list of every key (``AllKeysPlace``).
 /// `strip`, while there is one, stands right over the row, under the tip. The panel of the Mac's commands opens there
 /// too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in the row's own room. Its keys are
-/// pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other keys dim. While input
+/// pressed as real keys (``KeyRowKeyFace``). While input
 /// doesn't go to the Mac its keys and tip are dimmed and take no touch, a finger on the cards only told
 /// (``KeyRowDimmedTouch``), fading as input stops going and comes back; the strip stays as it is. Where a fold runs
 /// down through the row, as on a Duo half open like a book, the cards part at it, so no key sits on the crease where
@@ -27,8 +27,6 @@ struct KeyRow<Strip: View>: View {
   var stacks = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // Whether a finger holds the arrows' joystick, as it says.
-  @State private var arrowsHeld = false
   // The strip's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
 
@@ -43,9 +41,6 @@ struct KeyRow<Strip: View>: View {
       .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: stacks ? nil : KeyRowFit.height(key: scaled))
-    .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
-    .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
-    .modifier(KeyRowPopupLayer())
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
@@ -149,7 +144,6 @@ struct KeyRow<Strip: View>: View {
           layout: layout,
           state: state,
           corner: corner,
-          dimmed: arrowsHeld,
           send: send
         ) {
           fixed(layout)
@@ -220,7 +214,6 @@ struct KeyRow<Strip: View>: View {
       width: width,
       height: side,
       shift: shift,
-      arrowsHeld: arrowsHeld,
       send: send
     )
   }

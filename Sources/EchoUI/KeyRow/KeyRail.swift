@@ -9,8 +9,8 @@ import SwiftUI
 /// scroll keep each page's place, and only lines with a key of the page showing are scrolled to. The row's tip stands
 /// beside the card over the picture's near side, clear of the files card's place at the picture's foot
 /// (``RailLayout/tipRaise(card:files:)``); the panel of the Mac's commands opens there instead while ⌘ is held
-/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room. While a
-/// finger holds the joystick the keys dim; while input doesn't go to the Mac they and the tip are dimmed and take no
+/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room. While input
+/// doesn't go to the Mac they and the tip are dimmed and take no
 /// touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
@@ -21,8 +21,6 @@ struct KeyRail: View {
   /// How far down the rails' room the files card's place at the picture's foot begins, which the tip ends over; nil
   /// while that place is at the picture's top.
   let filesTop: CGFloat?
-  /// Whether a finger holds the arrows' joystick, on the tools' rail.
-  let arrowsHeld: Bool
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,7 +40,6 @@ struct KeyRail: View {
     }
     .coordinateSpace(KeyRowLayout.rowSpace)
     .disabled(!state.isEnabled)
-    .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
@@ -107,7 +104,6 @@ struct KeyRail: View {
           width: square,
           height: fit.line,
           waiting: waiting,
-          arrowsHeld: arrowsHeld,
           send: send
         )
       }
@@ -216,8 +212,7 @@ struct KeyRail: View {
             state: PreviewStates.railRows[index],
             side: side,
             panelWidth: 600,
-            filesTop: 300,
-            arrowsHeld: false
+            filesTop: 300
           ) { _ in }
           .coordinateSpace(KeyRowLayout.room)
           .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 360)
