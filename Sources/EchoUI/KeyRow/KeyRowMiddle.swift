@@ -61,12 +61,20 @@ struct KeyRowMiddle<Fixed: View>: View {
     }
   }
 
-  // Keys that stand still side by side.
+  // Keys that stand still side by side, the modifiers parted from the others.
   private func still(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
-    HStack(spacing: .zero) {
+    let groups = KeyRowGroups(keys, key: layout.key, cell: cell)
+    return HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: cell, height: layout.key, panel: state.panel != nil, send: send)
-          .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
+        KeyRowKeyFace(
+          cap: cap,
+          width: cell,
+          height: layout.key,
+          shift: groups.shift(cap.key),
+          panel: state.panel != nil,
+          send: send
+        )
+        .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
       }
     }
   }

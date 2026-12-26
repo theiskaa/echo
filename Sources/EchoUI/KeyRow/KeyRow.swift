@@ -79,7 +79,7 @@ struct KeyRow<Strip: View>: View {
     above: CGFloat,
     fold: ClosedRange<CGFloat>?
   ) -> some View {
-    cards(layout, fold: fold)
+    cards(layout, width: width, fold: fold)
       .modifier(KeyRowDimmedTouch(send: send))
       // Each key fades by its ink: in the row's container of glass the cards' own opacity doesn't show.
       .disabled(!state.isEnabled)
@@ -136,10 +136,12 @@ struct KeyRow<Strip: View>: View {
 
   // The cards, on one line, parted at a fold through it, or, stacked, on two. The middle's card is as wide as its
   // longer page, the person's keys or the shortcut keys, and More.
-  private func cards(_ layout: KeyRowFit.Layout, fold: ClosedRange<CGFloat>?) -> some View {
-    KeyRowCardsLayout(stacked: layout.stacked, fold: fold) {
+  private func cards(_ layout: KeyRowFit.Layout, width: CGFloat, fold: ClosedRange<CGFloat>?) -> some View {
+    // Within a point, as cells that share a room rarely come to it exactly.
+    let atEdge = KeyRowParting.span(layout, in: width, fold: fold).upperBound >= width - 1
+    return KeyRowCardsLayout(stacked: layout.stacked, fold: fold) {
       if !layout.left.isEmpty {
-        card(layout.left, cell: layout.leftCell, id: .left)
+        card(layout.left, cell: layout.leftCell, id: .left, atEdge: false)
       }
       if layout.scrolls {
         // Its cells share the room the side cards leave, so the cards take the width exactly.
@@ -157,15 +159,16 @@ struct KeyRow<Strip: View>: View {
         middle(layout)
       }
       if !layout.right.isEmpty {
-        card(layout.right, cell: layout.toolCell, id: .right)
+        card(layout.right, cell: layout.toolCell, id: .right, atEdge: atEdge)
       }
     }
   }
 
-  private func card(_ keys: [KeyRowKey], cell: CGFloat, id: KeyRowGlassID) -> some View {
+  private func card(_ keys: [KeyRowKey], cell: CGFloat, id: KeyRowGlassID, atEdge: Bool) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
         key(each, width: cell)
+          .environment(\.keyReach, .of(each, in: keys, atEdge: atEdge))
       }
     }
     .padding(KeyRowLayout.padding)
@@ -199,18 +202,27 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  // A page of the middle's keys.
+  // A page of the middle's keys, the modifiers parted from the others.
   private func page(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
-    HStack(spacing: .zero) {
+    let groups = KeyRowGroups(keys, key: side, cell: cell)
+    return HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
-        key(each, width: cell)
+        key(each, width: cell, shift: groups.shift(each))
       }
     }
   }
 
   // A key on a card.
-  private func key(_ key: KeyRowKey, width: CGFloat) -> some View {
-    KeyRowFixedKey(state: state, key: key, width: width, height: side, arrowsHeld: arrowsHeld, send: send)
+  private func key(_ key: KeyRowKey, width: CGFloat, shift: CGFloat = .zero) -> some View {
+    KeyRowFixedKey(
+      state: state,
+      key: key,
+      width: width,
+      height: side,
+      shift: shift,
+      arrowsHeld: arrowsHeld,
+      send: send
+    )
   }
 
   private var panelMotion: AnyTransition {

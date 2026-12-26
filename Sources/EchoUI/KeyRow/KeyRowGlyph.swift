@@ -8,6 +8,8 @@ struct KeyRowGlyph: View {
   let face: KeyRowFace
   /// The most a word takes across; nil where it takes what it needs.
   var wordWidth: CGFloat?
+  /// Whether it is a modifier's on the row, drawn a weight heavier than the other keys.
+  var strong = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var size = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var box = KeyRowLayout.glyphBox
@@ -23,7 +25,7 @@ struct KeyRowGlyph: View {
         .frame(maxWidth: wordWidth)
     case .symbol(let name):
       Image(systemName: name)
-        .font(Typography.rowKey(size))
+        .font(Typography.rowKey(size, strong: strong))
         .frame(width: box, height: box)
     case .pageArrow(let up):
       KeyRowPageArrow(up: up)

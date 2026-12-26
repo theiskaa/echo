@@ -11,6 +11,8 @@ struct KeyRowFixedKey: View {
   let width: CGFloat
   /// The cell's height.
   let height: CGFloat
+  /// How far its face stands off its cell's middle, toward its group (``KeyRowGroups``).
+  var shift = CGFloat.zero
   /// The key's whole size across, where the cell is laid out narrower or wider than its face; nil for the cell's.
   var full: CGFloat?
   /// Where the key's press waits for the lift or the hold, in lines that scroll; nil where it presses at once.
@@ -39,6 +41,7 @@ struct KeyRowFixedKey: View {
         width: width,
         height: height,
         full: full,
+        shift: shift,
         panel: state.panel != nil,
         waiting: waiting,
         send: send

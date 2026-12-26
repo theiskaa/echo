@@ -101,15 +101,15 @@ public enum KeyRowKey: Hashable, Sendable {
   }
 
   /// Whether a finger that slides off it takes its press back, as with any button: a key that acts as the finger lifts,
-  /// Paste, Actions, Customize Keys and a modifier, which the lift latches; but not ⌘ while the panel of the Mac's
-  /// commands is open, as its finger slides to one. Any other key acted as the finger landed.
+  /// Paste, Actions, Customize Keys, the Keyboard key and a modifier, which the lift latches; but not ⌘ while the panel
+  /// of the Mac's commands is open, as its finger slides to one. Any other key acted as the finger landed.
   ///
   /// - Parameter panel: Whether the panel of the Mac's commands is open.
   /// - Returns: Whether it does.
   public func takesBack(panel: Bool) -> Bool {
     switch self {
     case .command: !panel
-    case .paste, .palette, .customize, .control, .option, .shift: true
+    case .paste, .palette, .customize, .keyboard, .control, .option, .shift: true
     default: false
     }
   }

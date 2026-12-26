@@ -7,9 +7,9 @@ extension StageInput {
   /// Access or Switch Control pressed it; or, in a middle that scrolls, a finger landed on it and its press waits. Its
   /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
   /// swaps the shortcut keys into the middle or back, All Keys opens the list of every key, a command goes once with
-  /// its own keys alone, the Keyboard key shows or hides the on-screen keyboard, and a system action's key asks the
-  /// Mac for it as the finger lands. ⌘ held still opens the panel of the Mac's commands, whose command under its
-  /// finger, or tapped, goes as its keys.
+  /// its own keys alone, the Keyboard key shows or hides the on-screen keyboard as the finger lifts, so one that meant
+  /// the arrows beside it can slide off, and a system action's key asks the Mac for it as the finger lands. ⌘ held
+  /// still opens the panel of the Mac's commands, whose command under its finger, or tapped, goes as its keys.
   ///
   /// - Parameters:
   ///   - event: What happened.
@@ -36,11 +36,12 @@ extension StageInput {
     case .lift(.macCommand), .cancel(.macCommand), .favorite:
       // A command went whole as it was pressed, and the favorites are the window's own.
       break
-    case .press(.keyboard), .activate(.keyboard):
-      keys.row { row, _ in
-        row.keyboardPressed()
-        return []
-      }
+    case .press(.keyboard):
+      keyboardPressed()
+    case .lift(.keyboard):
+      toggleKeyboard()
+    case .activate(.keyboard):
+      keyboardPressed()
       toggleKeyboard()
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)
@@ -123,6 +124,14 @@ extension StageInput {
     }
     keys.armPanel(now: time)
     return chosen == .paste
+  }
+
+  // The Keyboard key went down: ⌘ held meanwhile was used.
+  private func keyboardPressed() {
+    keys.row { row, _ in
+      row.keyboardPressed()
+      return []
+    }
   }
 
   // What a key of the row leaves between what was dictated and what is said next: the joystick's are arrows.

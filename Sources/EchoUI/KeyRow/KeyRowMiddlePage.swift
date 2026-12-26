@@ -23,13 +23,15 @@ struct KeyRowMiddlePage: View {
   @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
-    ScrollView(.horizontal) {
+    let groups = KeyRowGroups(keys, key: layout.key, cell: layout.cell)
+    return ScrollView(.horizontal) {
       HStack(spacing: .zero) {
         ForEach(state.caps(keys), id: \.key) { cap in
           KeyRowKeyFace(
             cap: cap,
             width: pitch,
             height: layout.key,
+            shift: groups.shift(cap.key),
             panel: state.panel != nil,
             waiting: waiting,
             send: send

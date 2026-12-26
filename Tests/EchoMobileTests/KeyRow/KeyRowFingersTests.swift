@@ -92,7 +92,7 @@
         var told: [KeyRowPressChange] = []
         let feed = KeyRowPressFeed()
         let place = CGRect(x: 0, y: 0, width: 44, height: 44)
-        feed.show(UUID(), in: .row, at: place, takesBack: false) { told.append($0) }
+        feed.show(UUID(), in: .row, at: place, slack: nil) { told.append($0) }
         let host = KeyRowFingersHost(feed: feed)
         window.addSubview(host)
         let watch = try #require(window.gestureRecognizers?.compactMap { $0 as? KeyRowFingers }.first)
@@ -108,7 +108,7 @@
     private func watch(_ window: UIWindow, tell: @escaping (KeyRowPressChange) -> Void) -> KeyRowFingers {
       window.rootViewController = UIViewController()
       let feed = KeyRowPressFeed()
-      feed.show(UUID(), in: .row, at: CGRect(x: 0, y: 0, width: 44, height: 44), takesBack: false, tell: tell)
+      feed.show(UUID(), in: .row, at: CGRect(x: 0, y: 0, width: 44, height: 44), slack: nil, tell: tell)
       let fingers = KeyRowFingers(feed: feed)
       window.addGestureRecognizer(fingers)
       return fingers

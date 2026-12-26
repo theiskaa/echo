@@ -5,8 +5,8 @@ import SwiftUI
 /// finger landed on one and tells what each finger did. SwiftUI's own gestures wait near the screen's foot until the
 /// system knows a touch is not its swipe home, which holds a key down to most of a second; the device's watch hears the
 /// finger as it lands. Each finger stays with the key it landed on, so one can hold ⌘ while another presses an arrow. A
-/// key that takes its press back lets go of a finger that slides off it, past a button's slack
-/// (``KeyRowLayout/slack``), and is pressed anew as the finger slides back on. Points are the window's.
+/// key that takes its press back lets go of a finger that slides off it, past its slack, a button's
+/// (``KeyRowLayout/slack``) for most, and is pressed anew as the finger slides back on. Points are the window's.
 @MainActor
 public final class KeyRowPressFeed {
   /// Where the keys stand now; nil while none show. The page says so, as keys that left may not know it: SwiftUI tells
@@ -14,9 +14,9 @@ public final class KeyRowPressFeed {
   /// They stand on, out of sight, till the move that takes them comes to rest, most of a second later, and take no
   /// finger meanwhile.
   var home: KeysHome? = .row
-  // The keys showing: which of the keys' places each is in, where it stands, in the window, whether it takes its press
-  // back, and where its changes go.
-  private var keys: [UUID: (home: KeysHome, frame: CGRect, takesBack: Bool, tell: (KeyRowPressChange) -> Void)] = [:]
+  // The keys showing: which of the keys' places each is in, where it stands, in the window, how far past it a finger
+  // may slide before it takes its press back, nil where it never does, and where its changes go.
+  private var keys: [UUID: (home: KeysHome, frame: CGRect, slack: CGFloat?, tell: (KeyRowPressChange) -> Void)] = [:]
   // The fingers down on a key: which key, where they landed, and whether they slid off it.
   private var fingers: [AnyHashable: (key: UUID, landing: CGPoint, isOff: Bool)] = [:]
 
@@ -55,8 +55,9 @@ public final class KeyRowPressFeed {
     guard let (key, landing, wasOff) = fingers[finger], let shown = keys[key] else {
       return
     }
-    let reach = shown.frame.insetBy(dx: -KeyRowLayout.slack, dy: -KeyRowLayout.slack)
-    let isOff = (shown.takesBack || wasOff) && !reach.contains(point)
+    let slack = shown.slack ?? KeyRowLayout.slack
+    let reach = shown.frame.insetBy(dx: -slack, dy: -slack)
+    let isOff = (shown.slack != nil || wasOff) && !reach.contains(point)
     fingers[finger]?.isOff = isOff
     if isOff != wasOff {
       shown.tell(isOff ? .taken : .landed(point))
@@ -91,16 +92,16 @@ public final class KeyRowPressFeed {
   ///   - key: The key, the same while it shows.
   ///   - home: Which of the keys' places it is in.
   ///   - frame: Where it stands, in the window.
-  ///   - takesBack: Whether a finger that slides off it takes its press back.
+  ///   - slack: How far past it a finger may slide before it takes its press back; nil where it never does.
   ///   - tell: Where its changes go.
   func show(
     _ key: UUID,
     in home: KeysHome,
     at frame: CGRect,
-    takesBack: Bool,
+    slack: CGFloat?,
     tell: @escaping (KeyRowPressChange) -> Void
   ) {
-    keys[key] = (home, frame, takesBack, tell)
+    keys[key] = (home, frame, slack, tell)
   }
 
   /// A key went, or can't be touched now: its finger is taken, so it never stays down.
