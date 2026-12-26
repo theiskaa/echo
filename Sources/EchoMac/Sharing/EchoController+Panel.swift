@@ -81,9 +81,15 @@ extension EchoController {
         permissions: permissions,
         asked: preferences.asked,
         reopening: isClosed,
+        statusColor: preferences.statusColor,
         macOS: macOS
       )
     )
+  }
+
+  /// The status colour.
+  var statusColor: StatusColor {
+    preferences.statusColor
   }
 
   /// What the menu bar glyph shows.
@@ -93,6 +99,7 @@ extension EchoController {
       wanted: preferences.shareThisMac && !isClosed && !sharingWaits,
       host: host,
       connection: viewer?.visit.connection ?? .idle,
+      visiting: viewer?.visit.visiting != nil,
       looks: looks
     )
   }

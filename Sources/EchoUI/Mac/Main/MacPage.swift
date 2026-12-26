@@ -9,6 +9,7 @@ struct MacPage: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     MacPageStand {
@@ -22,7 +23,7 @@ struct MacPage: View {
         )
         VStack(spacing: Spacing.xs) {
           name
-          StateLine(detail: page.line, dot: page.dot?.color)
+          StateLine(detail: page.line, dot: page.dot?.color(status: status))
             .font(Typography.body)
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)

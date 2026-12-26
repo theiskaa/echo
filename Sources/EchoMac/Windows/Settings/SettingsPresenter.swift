@@ -104,8 +104,8 @@ enum SettingsPresenter {
     }
   }
 
-  /// General: Echo's version, with Check Now and the switch for updates in a build that can update itself, and
-  /// Open at login with any problem under it.
+  /// General: Echo's version, with Check Now and the switch for updates in a build that can update itself, the
+  /// status colour with where it shows, and Open at login with any problem under it.
   ///
   /// - Parameter facts: What Settings draws from.
   /// - Returns: The page.
@@ -121,6 +121,24 @@ enum SettingsPresenter {
           isOn: facts.preferences.checksForUpdates
         ) : nil,
       updatesNote: facts.updates ? SettingsWords.updatesNote : nil,
+      statusColor: StatusColorState(
+        title: SettingsWords.statusColor,
+        places: StatusColorPlacesState(
+          menuBar: SettingsWords.inMenuBar,
+          controlled: SettingsWords.controlledMac,
+          watch: SettingsWords.watch,
+          control: SettingsWords.control,
+          mode: SettingsWords.watchOrControl,
+          device: SettingsWords.sampleDevice,
+          deviceSymbol: MacIcon.iPhone.symbol,
+          inUse: SettingsWords.whoIsUsing,
+          spoken: SettingsWords.statusColorSpoken
+        ),
+        choices: StatusColor.allCases.map { color in
+          .init(color: color, name: SettingsWords.shortName(of: color), title: SettingsWords.name(of: color))
+        },
+        chosen: facts.preferences.statusColor
+      ),
       startupTitle: SettingsWords.startup,
       openAtLogin: SwitchRowState(
         title: SettingsWords.openAtLogin,

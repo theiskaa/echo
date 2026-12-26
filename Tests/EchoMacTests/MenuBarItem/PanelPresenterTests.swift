@@ -250,6 +250,19 @@ struct PanelPresenterTests {
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .inUse)
   }
 
+  @Test("the glyph says another Mac is open here once it is, but not over a Mac using this one, or while one connects")
+  func glyphVisiting() {
+    var host = HostState()
+    let glyph = { PanelPresenter.glyph(sharing: $0, host: host, connection: $1, visiting: true) }
+    #expect(glyph(true, .idle) == .visiting)
+    #expect(glyph(false, .idle) == .visiting)
+    #expect(glyph(true, .opening("a")) == .connecting)
+    let unshared = PanelPresenter.glyph(sharing: false, wanted: true, host: host, connection: .idle, visiting: true)
+    #expect(unshared == .visiting)
+    host.viewer = "work"
+    #expect(glyph(true, .idle) == .inUse)
+  }
+
   @Test("while the Mac using this one hears it, the panel and the menu bar say so by its name, with Stop Sound")
   func hearing() {
     var host = HostState()

@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 
 /// The person's choices at one moment, as presenters read them.
 struct PreferenceValues: Equatable {
@@ -8,6 +9,7 @@ struct PreferenceValues: Equatable {
   var systemShortcuts: Bool
   var zoomsToType: Bool
   var checksForUpdates: Bool
+  var statusColor: StatusColor
   var controlShortcut: ControlShortcut
   var asked: Set<Permission>
 }

@@ -8,6 +8,8 @@ extension GlyphState {
       MenuWords.off
     case .sharing:
       MacWords.sharing
+    case .visiting:
+      MenuWords.visiting
     case .inUse:
       MenuWords.inUse
     case .hearing(let name):

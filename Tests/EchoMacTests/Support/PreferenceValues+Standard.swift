@@ -11,6 +11,7 @@ extension PreferenceValues {
     systemShortcuts: true,
     zoomsToType: false,
     checksForUpdates: true,
+    statusColor: .system,
     controlShortcut: .standard,
     asked: []
   )

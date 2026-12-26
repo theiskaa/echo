@@ -60,7 +60,7 @@ final class PicturePane: NSView {
     }
   }
   /// What was drawn last, so an update that changes nothing draws nothing.
-  private(set) var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat)?
+  private(set) var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat, drop: CGFloat, color: StatusColor)?
   /// How far the stats stand lower than their own place, clear of the map.
   private(set) var statsDrop: CGFloat = .zero
   // The control note, which holds a moment and fades: the pane then draws again without it.
@@ -98,6 +98,14 @@ final class PicturePane: NSView {
   // The size of what shows of the picture and of the picture itself, as last laid out: a change moves what follows
   // the caret afresh.
   private var laidOut: (shown: CGSize, picture: CGSize)?
+  /// The status colour, as Settings says: the ring round a Mac being controlled is drawn in it, at once.
+  var statusColor = StatusColor.system {
+    didSet {
+      if statusColor != oldValue, let chrome {
+        apply(chrome)
+      }
+    }
+  }
   /// Whether Zoom to Type is on, as Settings says: turned off, a zoom to type that holds comes back to Fit.
   var zoomsToType = false {
     didSet {
@@ -555,10 +563,11 @@ final class PicturePane: NSView {
     if placing.isCovered, !input.person.rule.hasPerson, chrome.hasPicture {
       chrome.note = GuardNoteWords.hidden(thisMac())
     }
-    if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner, drawn.drop == statsDrop {
+    let now = (chrome: chrome, note: note, corner: corner, drop: statsDrop, color: statusColor)
+    if let drawn, drawn == now {
       return
     }
-    drawn = (chrome, note, corner, statsDrop)
+    drawn = now
     card.show(chrome.transfer) { [weak self] in
       self?.events.event(chrome.transferAction)
     } cancel: { [weak self] in
@@ -571,7 +580,15 @@ final class PicturePane: NSView {
     if chrome.transfer != nil {
       needsLayout = true
     }
-    showOverlay(ViewerOverlay(state: chrome, showsControlNote: note, corner: corner, headInset: statsDrop))
+    showOverlay(
+      ViewerOverlay(
+        state: chrome,
+        showsControlNote: note,
+        corner: corner,
+        headInset: statsDrop,
+        statusColor: statusColor
+      )
+    )
   }
 
   override func layout() {

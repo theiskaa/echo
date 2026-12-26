@@ -28,6 +28,7 @@ public struct FullScreenBar: View {
       CardHeader(header: state.header, leading: MainLayout.toggleClearance, hold: .zero, onStage: true, send: send)
     }
     .frame(maxHeight: .infinity, alignment: .top)
+    .environment(\.statusColor, state.statusColor)
   }
 }
 

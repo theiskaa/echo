@@ -124,6 +124,29 @@
     /// This Mac's name and icon being changed in the editor.
     static let settingsEditingThisMac = variant(settingsThisMac) { $0.editor = editorOwnName }
 
+    static let statusColor = StatusColorState(
+      title: "Status Color",
+      places: StatusColorPlacesState(
+        menuBar: "Menu bar",
+        controlled: "A Mac you control",
+        watch: "Watch",
+        control: "Control",
+        mode: "Watch or control",
+        device: "iPhone",
+        deviceSymbol: "iphone",
+        inUse: "Who is using this Mac",
+        spoken: "Shows in the menu bar, round a Mac you control, on Control, and behind who is using this Mac."
+      ),
+      choices: StatusColor.allCases.map { color in
+        .init(
+          color: color,
+          name: color == .system ? "macOS" : color.rawValue.capitalized,
+          title: color == .system ? "Same as macOS" : color.rawValue.capitalized
+        )
+      },
+      chosen: .system
+    )
+
     static let settingsGeneral = GeneralPageState(
       version: "Echo 0.4.0",
       note: "No account and no servers.",
@@ -133,6 +156,7 @@
         When this is on, Echo checks once a day, as its main window opens. An update you downloaded installs by \
         itself while this Mac is shared and not in use.
         """,
+      statusColor: statusColor,
       startupTitle: "Startup",
       openAtLogin: SwitchRowState(title: "Open at login", detail: "Keeps Echo ready in the menu bar.", isOn: true),
       openAtLoginProblem: nil

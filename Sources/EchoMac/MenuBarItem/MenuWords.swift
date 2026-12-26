@@ -102,6 +102,10 @@ enum MenuWords {
       comment: "Menu bar item, spoken: another Mac uses this one and hears what it plays"
     )
   }
+  static let visiting = String(
+    localized: "Connected to another Mac",
+    comment: "Menu bar item, spoken: this Mac shows another one"
+  )
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
 
   static let controlling = String(

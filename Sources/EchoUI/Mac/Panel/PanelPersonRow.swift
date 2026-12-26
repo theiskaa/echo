@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// The Mac using this one, tinted blue, with Stop; while it hears this Mac, a line under it says so, with Stop Sound.
+/// The Mac using this one, tinted in the status colour, with Stop; while it hears this Mac, a line under it says so,
+/// with Stop Sound.
 struct PanelPersonRow: View {
   let person: PanelPerson
   let send: (PanelEvent) -> Void
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     VStack(alignment: .leading, spacing: PanelLayout.rowGap) {
       HStack(spacing: PanelLayout.rowGap) {
-        Tile(symbol: person.symbol, background: .accentColor, foreground: Colors.onAccent)
+        Tile(symbol: person.symbol, background: status.fill, foreground: status.ink)
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           Text(person.name)
             .font(Typography.name)
@@ -35,7 +37,7 @@ struct PanelPersonRow: View {
       }
     }
     .padding(PanelLayout.rowPadding)
-    .background(Colors.accentSoft, in: RoundedRectangle(cornerRadius: Radius.row))
+    .background(status.soft, in: RoundedRectangle(cornerRadius: Radius.row))
     .animation(Motion.strong(Motion.crossFade), value: person.hearing)
   }
 }

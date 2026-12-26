@@ -80,6 +80,39 @@ public enum SettingsLayout {
   /// What a new device may do, as two tiles: a tile's height, and the gap between its symbol and its name.
   static let choiceHeight: CGFloat = 78
   static let choiceGap: CGFloat = 6
+  /// Where the status colour shows, drawn small: the room over and under the four, and between each and its caption.
+  static let placesInset: CGFloat = 18
+  static let placeGap: CGFloat = 7
+  /// The menu bar there: its height, corner and inset, the gap between what stands in it, the lines that stand for
+  /// menus, each this wide, their height, and the dots that stand for other items.
+  static let barHeight: CGFloat = 26
+  static let barRadius: CGFloat = 7
+  static let barInset: CGFloat = 10
+  static let barGap: CGFloat = 8
+  static let barMenus: [CGFloat] = [18, 26, 14]
+  static let barMenu: CGFloat = 5
+  static let barDot: CGFloat = 6
+  /// The picture with the colour round it there: its size and corner.
+  static let placePicture = CGSize(width: 108, height: 62)
+  static let placePictureRadius: CGFloat = 7
+  /// The switch between Watch and Control there: a segment's height and inset.
+  static let placeSegment: CGFloat = 24
+  static let placeSegmentInset: CGFloat = 10
+  /// The row of who is using this Mac there: its height, corner and inset, its tile with that tile's corner, and the
+  /// gap after the tile.
+  static let placeRow: CGFloat = 34
+  static let placeRowRadius: CGFloat = 8
+  static let placeRowInset: CGFloat = 8
+  static let placeTile: CGFloat = 24
+  static let placeTileRadius: CGFloat = 6
+  static let placeTileGap: CGFloat = 7
+  /// A colour to choose: its tile with its corner, Echo's mark on it, the room between the tile and the outline round
+  /// the chosen one, and the gap over its name.
+  static let colorTile: CGFloat = 44
+  static let colorTileRadius: CGFloat = 11
+  static let colorMark: CGFloat = 15
+  static let colorRoom: CGFloat = 4
+  static let colorGap: CGFloat = 6
   /// How many paired devices stand in a line on Devices.
   static let deviceColumns = 2
   /// A paired device's card on Devices: its symbol's tile, the gap after it, and between its lines and its chips.

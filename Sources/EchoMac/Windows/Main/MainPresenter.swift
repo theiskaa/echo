@@ -71,7 +71,8 @@ enum MainPresenter {
       ),
       prompt: prompt(session.switching, visit: facts.visit, macs: facts.macs, looks: facts.looks),
       hint: onStage ? facts.visit?.controlHint(plays: session.hintPlays) : nil,
-      introduction: introduction
+      introduction: introduction,
+      statusColor: facts.panel.statusColor
     )
   }
 

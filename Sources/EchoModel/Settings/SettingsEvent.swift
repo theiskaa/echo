@@ -29,6 +29,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case checkForUpdates
   /// Turns checking for updates by itself on or off.
   case checksForUpdates(Bool)
+  /// Chooses the status colour.
+  case statusColor(StatusColor)
   /// Whether system shortcuts, such as ⌘Space, go to the other Mac while controlling.
   case systemShortcuts(Bool)
   /// Whether typing at Fit into text too small to read zooms the other Mac in about where the person types.

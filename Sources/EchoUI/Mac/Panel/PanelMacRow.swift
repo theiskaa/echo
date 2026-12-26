@@ -9,6 +9,7 @@ struct PanelMacRow: View {
   let isPointed: Bool
   let hover: (Bool) -> Void
   let open: () -> Void
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     Button(action: open) {
@@ -17,7 +18,7 @@ struct PanelMacRow: View {
           symbol: mac.symbol,
           name: mac.name,
           detail: mac.detail(hovering: isPointed),
-          dot: mac.dot?.color,
+          dot: mac.dot?.color(status: status),
           isDimmed: mac.isDimmed
         )
         Spacer(minLength: 0)

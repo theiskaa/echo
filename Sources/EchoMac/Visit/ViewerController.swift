@@ -121,7 +121,13 @@ final class ViewerController {
     } apply: { [weak visit] shown in
       visit?.showStats(shown)
     }
-    followings = [underWay, zoomsToType, showStats]
+    // And the status colour, on the ring round the picture.
+    let statusColor = follow { [weak preferences] in
+      preferences?.statusColor ?? .system
+    } apply: { [weak pane] color in
+      pane?.statusColor = color
+    }
+    followings = [underWay, zoomsToType, showStats, statusColor]
   }
 
   // Nothing is followed once the controller goes, and this Mac's signals stop with it, even where the visit ended
