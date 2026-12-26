@@ -2,19 +2,20 @@ import SwiftUI
 
 /// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
 /// faded while it is away, its name and where it stands, a quiet button at its top trailing corner that opens the Mac's
-/// menu, and one large button, Watch, that opens it, the home's one blue button, grey beside a visit
-/// that has something to answer. Where the Mac didn't answer, or isn't
-/// sharing, the card says what to check on it, a line each, and the button is Try Again; the one gives way to the other
-/// in place, the card's top staying where it is. Beside the page of the visit being opened it has neither
-/// button and only says where the visit stands. The button is as wide as the card in a narrow card and as wide as its
-/// words in a wide one. Where text is at an accessibility size the words stand under the tile.
+/// menu, and one large button, Watch, that opens it, the home's one blue button, grey beside a visit that has something
+/// to answer. At Watch's side a small grey one opens it and takes control; where text is at an accessibility size that
+/// is a button of its own under Watch, whose words need the width. Where the Mac didn't answer, or isn't sharing, the
+/// card says what to check on it, a line each, and the button is Try Again; the one gives way to the other in place,
+/// the card's top staying where it is. Beside the page of the visit being opened it has neither button and only says
+/// where the visit stands. The button is as wide as the card in a narrow card and as wide as its words in a wide one.
+/// Where text is at an accessibility size the words stand under the tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
   /// What it is drawn on.
   var ground = Colors.listCard
   /// The Mac's menu: Rename…, Details and Forget.
   @ViewBuilder let menu: () -> Actions
-  let send: (MainEvent) -> Void
+  let send: (MobileEvent) -> Void
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
@@ -38,8 +39,18 @@ struct LastMacCard<Actions: View>: View {
           .transition(.opacity)
       }
       if !card.isQuiet {
-        button
-          .transition(.opacity)
+        HStack(spacing: Spacing.s) {
+          button
+          if showsControl, let control = card.control {
+            ControlCircle(name: control) { send(.openControlling(card.id)) }
+              .transition(.opacity)
+          }
+        }
+        .transition(.opacity)
+        if textSize.isAccessibilitySize, let control = card.control {
+          ControlButton(name: control) { send(.openControlling(card.id)) }
+            .transition(.opacity)
+        }
       }
     }
     .padding(.horizontal, HomeLayout.cardInset)
@@ -75,19 +86,25 @@ struct LastMacCard<Actions: View>: View {
   // Watch or Try Again.
   private var button: some View {
     Button {
-      send(card.action.event(for: card.id))
+      send(.main(card.action.event(for: card.id)))
     } label: {
       buttonLabel
     }
     .buttonStyle(
-      .capsule(
-        card.isPrimary ? .primary : .secondary,
-        .page,
-        fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize
-      )
+      CapsuleButtonStyle(kind: card.isPrimary ? .primary : .secondary, size: .page, outline: outline)
     )
     // The card moves it as one: its new words would come in where it ends up, outside it until it is there.
     .geometryGroup()
+  }
+
+  // The button fills a narrow card, giving the one beside it its room.
+  private var outline: CapsuleButtonStyle.Outline {
+    let fills = HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize
+    return fills && showsControl ? .shared : .pill(fills: fills)
+  }
+
+  private var showsControl: Bool {
+    card.control != nil && !textSize.isAccessibilitySize
   }
 
   // The button's words with their symbol; where text is at an accessibility size and the card is too narrow for both,

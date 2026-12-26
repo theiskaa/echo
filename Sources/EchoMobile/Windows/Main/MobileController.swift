@@ -649,6 +649,8 @@ final class MobileController {
       answer(event)
     case .main:
       break
+    case .openControlling(let id):
+      open(id, controlling: true)
     case .showVisit:
       showVisit()
     case .cardInSight(let inSight):
@@ -667,6 +669,7 @@ final class MobileController {
         if navigation.backLeaves(visit?.shown, inSight: inSight, in: search.directory.listed) {
           send(.main(.viewer(.leave)))
         }
+        visit?.opensToWatch()
         backToList()
       }
     case .columns(let made):
@@ -964,8 +967,9 @@ final class MobileController {
 
   // A Mac chosen in the list. Its own page is asked for, not how a visit to it ended, so that visit is closed first;
   // and why a Forget failed stays only with its own Mac's page. Nothing for a row gone from the list meanwhile, as from
-  // one whose menu stood open.
+  // one whose menu stood open. One being opened to control is only watched from here, as its card's Watch asks.
   private func select(_ id: String) {
+    visit?.opensToWatch()
     let listed = search.directory.listed
     guard let mac = listed.first(where: { $0.id == id }) else {
       return
@@ -1047,23 +1051,25 @@ final class MobileController {
     leaving = navigation.choice.front == .list ? before : nil
   }
 
-  // Opens the Mac of that row, which stays chosen.
-  private func open(_ id: String) {
+  // Opens the Mac of that row, which stays chosen, to watch, or `controlling` it once its picture shows.
+  private func open(_ id: String, controlling: Bool = false) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
       return
     }
     // The sheet for adding a Mac gives way to the visit, whose page shows the code to compare.
     let place = navigation.opensFrom(sheetIsUp: scan.isUp)
     scan.close()
-    open(mac, from: place)
+    open(mac, from: place, controlling: controlling)
   }
 
   // Opens a listed Mac: its row chosen, its page in front, whatever stood aside put away, and its dial begun, at
-  // `scale` once its picture draws where one is given. Leaving the visit lands at `place`.
+  // `scale` once its picture draws where one is given, and controlled from then where asked. Leaving the visit lands at
+  // `place`.
   private func open(
     _ mac: ListedMac,
     from place: MobileFront,
     at scale: ViewerScale? = nil,
+    controlling: Bool = false,
     counting first: FirstPicture = FirstPicture()
   ) {
     guard let address = mac.address else {
@@ -1073,7 +1079,15 @@ final class MobileController {
     navigation.open(mac)
     let dial = search.directory.opening(address)
     begins(from: place, onItsPage: onItsPage) {
-      stage?.open(address, called: dial.name, expecting: dial.expecting, at: scale, counting: first)
+      stage?
+        .open(
+          address,
+          called: dial.name,
+          expecting: dial.expecting,
+          at: scale,
+          controlling: controlling,
+          counting: first
+        )
     }
   }
 

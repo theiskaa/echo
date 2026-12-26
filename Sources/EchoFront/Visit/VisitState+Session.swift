@@ -21,6 +21,8 @@ extension VisitState {
     /// Whether a session just got in, or the visit learned which paired Mac it is, so the paired Macs are read again
     /// and the Mac counts as answering.
     var gotIn = false
+    /// Whether control was taken as the first picture came, as the Mac was opened to be controlled.
+    var tookControl = false
     /// Whether to say the person at the Mac is asked about sound, as they just began to be.
     var soundAsked = false
     /// Whether to say the person at the Mac didn't allow sound, as they just answered no.
@@ -64,7 +66,13 @@ extension VisitState {
       heard.ask = ask
       heard.clipboardUnread = notes.clipboard
       heard.filesUnread = notes.files
-      heard.cameOnStage = onStage && !wasOnStage ? opened?.choiceID : nil
+      if onStage, !wasOnStage {
+        heard.cameOnStage = opened?.choiceID
+        if takesControl(allowed: watching.control == .allowed) {
+          choose(.controlling)
+          heard.tookControl = true
+        }
+      }
     }
     return heard
   }

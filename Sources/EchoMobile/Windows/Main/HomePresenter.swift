@@ -71,7 +71,7 @@ enum HomePresenter {
       addLabelled: empty != nil,
       settings: MobileWords.settings,
       openNow: card,
-      last: last.map { lastMac($0, directory: directory) },
+      last: last.map { lastMac($0, directory: directory, menu: menu) },
       localNetwork: isAway ? note : nil,
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
@@ -172,9 +172,9 @@ enum HomePresenter {
     )
   }
 
-  // The card of the Mac opened last: Watch, or, where it didn't answer or isn't sharing, what to do and Try Again. Of
-  // one Local Network hid there is nothing to check on it.
-  private static func lastMac(_ shown: Shown, directory: DirectoryFacts) -> LastMacState {
+  // The card of the Mac opened last: Watch, with control beside it where its menu offers that, or, where it didn't
+  // answer or isn't sharing, what to do and Try Again. Of one Local Network hid there is nothing to check on it.
+  private static func lastMac(_ shown: Shown, directory: DirectoryFacts, menu: MacRowMenuState) -> LastMacState {
     let facts = directory.pages
     let name = shown.row.name
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
@@ -194,6 +194,7 @@ enum HomePresenter {
       button: watches ? HomeWords.watch(name) : HomeWords.tryAgain,
       buttonSymbol: watches ? "eye" : "arrow.clockwise",
       action: trouble == nil && tap == .busy ? .busy : .open,
+      control: watches && menu.controllable.contains(shown.mac.id) ? menu.openControlling : nil,
       trouble: trouble,
       more: HomeWords.more
     )

@@ -163,19 +163,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
     // end while a keyboard takes the page's foot, as one does going down as the device turns.
     .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity)
-    // A page that slides in over the home comes as it stands, with none of it still fading in from the page before.
-    .transaction(value: oneColumn ? state.front : nil) { change in
-      change.animation = nil
-      change.disablesAnimations = true
-    }
-    // What changes on it behind the home changes at once: a page out of its window plays nothing, so what moved there
-    // would move only as the page comes again.
-    .transaction { change in
-      if oneColumn, state.front == .list {
-        change.animation = nil
-        change.disablesAnimations = true
-      }
-    }
+    .modifier(PageStandsStill(oneColumn: oneColumn, front: state.front))
     .onAppear { send(.pageInSight(true)) }
     .onDisappear { send(.pageInSight(false)) }
     .modifier(AllKeysPresenting(list: keys?.allKeys) { send(.keys($0)) })
@@ -201,6 +189,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           reserved = places
         }
         .ignoresSafeArea()
+        // From the lists' ground to a visit's with the page's words, as in the dark the two are plainly apart.
+        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: state.stage.isListPage)
+        .modifier(PageStandsStill(oneColumn: oneColumn, front: state.front))
     }
     // The page's whole size: its own and its safe area's, which the bar's room is part of while it shows.
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -225,7 +216,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .toolbarBackground(Colors.page, for: .navigationBar)
       .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
       // Beside a picture at the page's whole height the rail holds what the bar would.
-      .toolbarVisibility(stand == nil ? .automatic : .hidden, for: .navigationBar)
+      .toolbarVisibility(showsPicture && stand != nil ? .hidden : .automatic, for: .navigationBar)
     #endif
     .toolbar {
       if let bar = state.bar {
@@ -264,16 +255,26 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       ) {
         picture
       }
+      // The first picture comes at its own size and place, whatever makes room for it in that step, as the rails or
+      // the trackpad under it do: it fades in there and never grows or slides. This holds what is inside it still, the
+      // one after the room's motions below holds its place, and the fade between them is let through.
+      .transaction(value: showsPicture) { holds(&$0) }
       .transaction(value: slot.stands) { slides(&$0) }
-      .opacity(showsPicture ? 1 : 0)
+      // It fades in as on the Mac. It goes at once, as the picture of a visit that ended has no place to fade at.
+      .animation(showsPicture ? comes : nil) {
+        $0.opacity(showsPicture ? 1 : 0)
+      }
+      .transaction(value: showsPicture) { letsThrough(&$0) }
       .accessibilityHidden(!showsPicture)
       keyRow
+        .transaction(value: showsPicture) { letsThrough(&$0) }
     }
     // The picture and the row under it go between the room's top and its middle as one move where the person changes
     // the way they point; watching and controlling move them on that switch's own spring.
     .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
     // The same as a fold across the room comes or goes, or the row leaves it for the room's foot.
     .transaction(value: room.halves) { slides(&$0) }
+    .transaction(value: showsPicture) { holds(&$0) }
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -304,7 +305,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The rails either side of a picture at the page's whole height, where the page gives the picture more room that
   // way.
   @ViewBuilder private var rail: some View {
-    if let stand, let bar = state.bar {
+    if showsPicture, let stand, let bar = state.bar {
       // Over a clear room the page's size, which the rails, placed in the page's whole size, never make larger.
       Color.clear
         .overlay(alignment: .topLeading) {
@@ -329,13 +330,24 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           }
         }
         .ignoresSafeArea()
+        // They fade in with the first picture they come with, and go as quickly as the bar comes back.
+        .transition(
+          .asymmetric(
+            insertion: AnyTransition(.opacity)
+              .animation(comes),
+            removal: AnyTransition(.opacity)
+              .animation(Motion.strong(Motion.crossFade))
+          )
+        )
     }
   }
 
   // Where the picture and the rails stand where the page gives the picture more room between them than under the bar,
-  // with the keys row at its foot (``StageStand``); nil while they stand under the bar, and while no picture shows.
+  // with the keys row at its foot (``StageStand``); nil while they stand under the bar, and while there is no visit.
+  // It holds from the visit's start, before its first picture, so that picture comes at its own size: the rails come,
+  // and the bar goes, only with it.
   private var stand: StageStand? {
-    guard showsPicture, state.bar != nil else {
+    guard state.bar != nil else {
       return nil
     }
     return StageStand.rail(
@@ -485,6 +497,25 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       }
     }
     .transaction(value: filesPlace) { slides(&$0) }
+  }
+
+  // How the first picture comes, and what stands beside it.
+  private var comes: Animation {
+    reduceMotion ? Motion.reduced : Motion.pictureIn
+  }
+
+  // What comes with the first picture is in its place at once.
+  private func holds(_ change: inout Transaction) {
+    change.pictureHeld = !change.disablesAnimations
+    change.animation = nil
+    change.disablesAnimations = true
+  }
+
+  // Its fade plays, and the keys' beside it, but on a page that stands still whole.
+  private func letsThrough(_ change: inout Transaction) {
+    if change.pictureHeld {
+      change.disablesAnimations = false
+    }
   }
 
   // What moves about the picture's room moves on the change's own curve where it comes with one, as Echo's keyboard's,

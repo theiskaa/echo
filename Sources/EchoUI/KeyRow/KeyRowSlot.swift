@@ -38,6 +38,10 @@ struct KeyRowSlot<Strip: View>: View {
     .transaction(value: watching == nil) { change in
       change.animation = reduceMotion ? Motion.reduced : Motion.rowMorph
     }
+    // Into an empty place and out of it, on the change's own curve where it comes with one, as the command palette's.
+    .transaction(value: watching == nil && keys == nil) { change in
+      change.animation = change.animation ?? (reduceMotion ? Motion.reduced : Motion.rowMorph)
+    }
   }
 
   // What goes fades at once, so nothing of it shows past the glass as the glass parts or joins under it; what comes

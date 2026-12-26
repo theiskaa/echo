@@ -141,6 +141,7 @@ package final class Visit {
   ///   - typed: Whether the person typed the address, so a dial nobody answered asks them to check it.
   ///   - invite: The code just scanned off the Mac's screen, if the visit begins with one: every dial of the visit
   ///     carries it, so the Mac is reached where the code says and pairs by it, with no code to compare.
+  ///   - controlling: Whether to control the Mac from its first picture, where it allows that, rather than watch it.
   ///   - first: What came before the dial on the way to the visit's first picture, where the front end counts it.
   package func connect(
     to address: String,
@@ -148,12 +149,16 @@ package final class Visit {
     expecting key: KeyHash?,
     typed: Bool = false,
     invite: Invite? = nil,
+    controlling: Bool = false,
     counting first: FirstPicture = FirstPicture()
   ) {
     guard !address.isEmpty, !isClosing else {
       return
     }
     guard !state.isVisiting(address, key: key) else {
+      if controlling {
+        state.openControlling()
+      }
       front.present()
       return
     }
@@ -168,6 +173,9 @@ package final class Visit {
       codeAge: clock.elapsed()
     )
     state.open(mac, showsStats: front.facts().showsStats)
+    if controlling {
+      state.openControlling()
+    }
     visiting = state.visiting
     beginFilesAndInput()
     // Held keys repeat at macOS's own pace until this Mac says its own, as its first session starts.
@@ -183,6 +191,12 @@ package final class Visit {
     }
     count(first)
     start()
+  }
+
+  /// The person went elsewhere, or chose to watch, while the Mac they opened to control still connects: its first
+  /// picture is watched, as control is never taken of a Mac out of sight.
+  package func opensToWatch() {
+    state.openWatching()
   }
 
   /// Connecting shows now, however soon the Mac answers: for a front end that slides the visit's page in as it opens,

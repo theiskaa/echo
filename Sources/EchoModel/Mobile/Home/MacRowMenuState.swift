@@ -1,6 +1,11 @@
-/// The menu of a paired Mac's row on the home on iOS, which opens as the row is held: Rename…, which opens the editor
-/// of the Mac's name and icon by the row, Details, which shows its page, and Forget, which asks first.
+/// The menu of a paired Mac's row on the home on iOS, which opens as the row is held: Take Control, on a Mac
+/// a tap would open to watch, Rename…, which opens the editor of the Mac's name and icon by the row, Details, which
+/// shows its page, and Forget, which asks first.
 public struct MacRowMenuState: Equatable, Sendable {
+  /// "Take Control".
+  public var openControlling: String
+  /// The Macs it is offered on, by their rows' ids.
+  public var controllable: Set<String>
   /// "Rename…".
   public var rename: String
   /// "Details".
@@ -9,7 +14,15 @@ public struct MacRowMenuState: Equatable, Sendable {
   public var forgets: [String: MacForgetState]
 
   /// Creates the menu.
-  public init(rename: String, details: String, forgets: [String: MacForgetState]) {
+  public init(
+    openControlling: String,
+    controllable: Set<String>,
+    rename: String,
+    details: String,
+    forgets: [String: MacForgetState]
+  ) {
+    self.openControlling = openControlling
+    self.controllable = controllable
     self.rename = rename
     self.details = details
     self.forgets = forgets

@@ -260,7 +260,7 @@ struct HomeList<Live: View>: View {
         LastMacCard(card: last, ground: cardGround) {
           menu(for: last.id, details: true)
         } send: { event in
-          send(.main(event))
+          send(event)
         }
         .menuLift(corner: HomeLayout.cardCorner)
         .contextMenu { menu(for: last.id, details: true) }
@@ -452,6 +452,9 @@ struct HomeList<Live: View>: View {
   // A paired Mac's menu, each item beside its symbol; a Mac not paired has none.
   @ViewBuilder private func menu(for id: String, details: Bool) -> some View {
     if let forget = home.menu.forgets[id] {
+      if home.menu.controllable.contains(id) {
+        Button(home.menu.openControlling, systemImage: Self.controlSymbol) { send(.openControlling(id)) }
+      }
       Button(home.menu.rename, systemImage: Self.renameSymbol) { send(.main(.edit(.mac(id), .onRow))) }
       if details {
         Button(home.menu.details, systemImage: Self.detailsSymbol) { send(.main(.select(.mac(id)))) }
@@ -461,6 +464,10 @@ struct HomeList<Live: View>: View {
   }
 
   // The symbols beside a Mac's menu's items, as the system's own menus set them, so their names stand on one edge.
+  private static var controlSymbol: String {
+    "cursorarrow"
+  }
+
   private static var renameSymbol: String {
     "pencil"
   }

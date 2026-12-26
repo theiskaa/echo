@@ -64,6 +64,67 @@ struct VisitStateTests {
     #expect(paused.soundHears == nil)
   }
 
+  @Test("a Mac opened to control is not controlled later, where it didn't allow that as its first picture came")
+  func controlNeverComesLate() {
+    let mac = VisitOpened(
+      address: "Studio.local",
+      name: "Studio",
+      key: nil,
+      typed: false,
+      scanned: false,
+      invite: nil,
+      codeAge: { .zero }
+    )
+    for allowed in [true, false] {
+      var state = VisitState()
+      state.open(mac, showsStats: false)
+      state.openControlling()
+      let came = state.heard(.connected(watching(first, control: allowed ? .allowed : .watchOnly)))
+      #expect(came?.tookControl == allowed)
+      let later = state.heard(.connected(watching(first)))
+      #expect(later?.tookControl == false)
+      #expect(state.mode == (allowed ? .controlling : .watching))
+    }
+  }
+
+  @Test("a Mac paired again is watched, though it was opened to control")
+  func pairedAgainWatches() {
+    var state = VisitState()
+    state.open(
+      VisitOpened(
+        address: "Studio.local",
+        name: "Studio",
+        key: nil,
+        typed: false,
+        scanned: false,
+        invite: nil,
+        codeAge: { .zero }
+      ),
+      showsStats: false
+    )
+    state.openControlling()
+    let runs = state.pairAgain(from: state.opened?.serial ?? 0)
+    #expect(runs)
+    #expect(state.heard(.connected(watching(first)))?.tookControl == false)
+  }
+
+  @Test("Try Again on a Mac lost while it was controlled takes control again, and on one lost while watched watches")
+  func triedAgainAsBefore() {
+    for controls in [true, false] {
+      var state = VisitState()
+      _ = state.heard(.connected(watching(first)))
+      if controls {
+        state.choose(.controlling)
+      }
+      state.retry(from: watching(first))
+      state.end(.cantReach(afterDrop: true))
+      _ = state.tryAgain()
+      #expect(state.mode == .watching)
+      let back = state.heard(.connected(watching(first)))
+      #expect(back?.tookControl == controls)
+    }
+  }
+
   private func watching(
     _ display: DisplayInfo? = nil,
     drawn: Bool = true,
