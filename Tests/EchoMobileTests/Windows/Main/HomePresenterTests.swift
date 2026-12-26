@@ -96,6 +96,7 @@ struct HomePresenterTests {
     #expect(card.name == "Studio")
     #expect(card.heading == "Open now")
     #expect(card.show == "Show")
+    #expect(card.leave == "Disconnect from Studio")
     #expect(card.dot == .live)
     #expect(!shown.macs.contains { $0.id == studio.id })
   }
@@ -120,8 +121,12 @@ struct HomePresenterTests {
   @Test("beside an open visit a tap on another Mac switches to it")
   func othersSwitch() {
     let shown = home([work, studio], visit: visit(.connected(.studio)))
-    #expect(shown.macs.map(\.action) == [.open])
+    #expect(shown.macs.map(\.action) == [.switchTo("Switch")])
     #expect(shown.macs.map(\.hint) == ["Switches to Work."])
+    var away = work
+    away.online = false
+    let beside = home([away, studio], visit: visit(.connected(.studio)))
+    #expect(beside.macs.map(\.action) == [.open])
   }
 
   @Test("a visit not let in yet says where it stands, and a tap shows it")

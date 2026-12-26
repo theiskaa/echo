@@ -47,7 +47,7 @@ struct HomeTapTests {
   @Test("beside an open visit a tap switches to the Mac")
   func switches() {
     #expect(tap(studio, visiting: true) == .switchTo)
-    #expect(HomeTap.switchTo.action == .open)
+    #expect(HomeTap.switchTo.action == .switchTo("Switch"))
   }
 
   @Test("a tap tries a Mac away again: out of reach or offline")

@@ -233,6 +233,13 @@ enum HomeWords {
     }
   }
 
+  static func disconnect(_ name: String) -> String {
+    String(
+      localized: "Disconnect from \(name)",
+      comment: "VoiceOver: the button on the card of the Mac open here that leaves it"
+    )
+  }
+
   static func shows(_ name: String) -> String {
     String(localized: "Shows \(name).", comment: "VoiceOver: what a tap does on the card of the Mac open here")
   }

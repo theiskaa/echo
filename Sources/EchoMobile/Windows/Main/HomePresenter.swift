@@ -165,6 +165,7 @@ enum HomePresenter {
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
       dot: chrome.dot,
       show: MacWords.show,
+      leave: HomeWords.disconnect(chrome.name.inSentence),
       showsPicture: HomeLive.picture(chrome) != nil,
       isDimmed: chrome.dimmed,
       spoken: HomeWords.spoken(chrome.name, chrome.status, then: route.map(HomeWords.reachedInWords)),
@@ -234,7 +235,8 @@ enum HomePresenter {
       id: shown.mac.id,
       choiceID: shown.mac.choiceID,
       summary: summary(shown, standing: standing, facts: directory.pages),
-      action: tap.action,
+      // One away may not answer, so its row doesn't hold out a switch.
+      action: tap == .switchTo && standing.away ? .open : tap.action,
       hint: HomeWords.hint(tap, name: name.inSentence),
       info: HomeWords.detailsOf(name)
     )
