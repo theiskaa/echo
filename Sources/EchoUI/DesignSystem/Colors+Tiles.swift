@@ -18,6 +18,9 @@ extension Colors {
   /// Screen Recording's tile on its card in the Mac's Settings, in the red of a recording's light.
   static let tileRecordingTop = Color(hex: 0xFF7468)
   static let tileRecordingFoot = Color(hex: 0xEE3B30)
+  /// Haptics' row, pink as Sounds & Haptics is in iOS's Settings.
+  static let tileHapticsTop = Color(hex: 0xFF6E93)
+  static let tileHapticsFoot = Color(hex: 0xE8275A)
   /// The sheen from an icon's top.
   static let tileSheen = Color.white.opacity(0.16)
   /// The rim's light along the top and its shade along the foot, stronger in dark so the edge holds on the ground.

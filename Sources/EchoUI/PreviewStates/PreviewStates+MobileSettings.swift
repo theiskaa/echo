@@ -36,6 +36,13 @@
         filesFootnote: """
           Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
           """,
+        haptics: SwitchRowState(
+          title: "Haptics",
+          detail: "A light tap for keys and clicks",
+          isOn: true,
+          symbol: SettingsRowSymbols.haptics,
+          tint: .pink
+        ),
         saveEnergy: SwitchRowState(
           title: "Save Energy",
           detail: nil,
@@ -50,7 +57,6 @@
           editor: keyRowEditor,
           shortcutForm: shortcutEditor,
           showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "When I touch", "Never"], chosen: 1),
-          haptics: SwitchRowState(title: "Haptics", detail: "A light tap for keys, clicks and gestures", isOn: true),
           keysFootnote: "Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.",
           typing: "Typing",
           zoomToType: SwitchRowState(title: "Zoom to Type", detail: "The picture follows where you type", isOn: true),

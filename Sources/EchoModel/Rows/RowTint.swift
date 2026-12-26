@@ -6,4 +6,6 @@ public enum RowTint: Equatable, Sendable {
   case blue
   /// Screen Recording.
   case red
+  /// Haptics on iOS.
+  case pink
 }
