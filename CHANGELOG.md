@@ -2,7 +2,7 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
-## Mac [Unreleased]
+## Mac [0.5.0] - 2026-12-26
 
 - **A welcome for a new Mac**: the first time you open Echo, its window says what Echo does and takes you through three short pages: whether to share this Mac or only see others, the permissions macOS asks you to turn on, and adding your iPhone, iPad and other Macs. The permissions are done in order, with one button that opens the next one to turn on, and **Not Now** goes on without them. **Not Now** on the first page skips all of it, and **Finish setting up** in the sidebar brings it back until this Mac is shared or something is paired. On the last page Echo keeps looking for your other Macs by itself, so one you just turned sharing on for shows up without a click.
 - **Echo opens with its mark**: a short opening plays when you open Echo, and ends on the window, already there. It doesn't play when Echo opens at login or reopens itself after an update or a permission. With Reduce Motion on, the mark stands still and the window fades in.
@@ -25,6 +25,9 @@ All notable changes to **Echo** are documented here. The format follows [Keep a 
 - **Only you use the Mac you're viewing**: while another device controls this Mac, nothing it types, clicks or drags goes on to a Mac you have open in Echo here, and what it copies stays off that Mac until you use the window yourself. Echo also hides that Mac's picture until you use the window yourself, so a screenshot taken from the other device doesn't show it.
 - **Echo no longer closes by itself on macOS 26**: it could when you disconnected from a Mac, or when the connection to one stalled. A rarer crash is gone too, on any macOS, when another device hung up just as it connected to this Mac.
 - **Fixes**: **Disconnect** answers a click again when a message covers the picture; the note that another device opened this Mac shows once you unlock it, and stays up when you hide Echo; opening Echo a second time brings the first one forward, and **Reopen** no longer leaves the old one open beside the new one; ⌘ is no longer left held on the other Mac after a paste that waited behind files; when only some of the files you dropped could be saved, Finder shows what's left; a name you give a Mac while Echo updates is kept; an update no longer asks for access to removable volumes, or fails without it; Echo no longer crashes when a visit ends right after a new picture; and on macOS 27, a click from a device that controls this Mac no longer opens Echo's menu bar panel.
+- **Install and updates**: as before. Macs on 0.2.0, 0.3.0 and 0.5.0 work together. **Start in Control** goes by the Mac you connect from, so that's the one that needs 0.5.0. Earlier versions offer this update when you choose **Update**.
+
+[0.5.0]: https://github.com/theiskaa/echo/releases/tag/mac/0.5.0
 
 ## Mac [0.3.0] - 2026-12-21
 
