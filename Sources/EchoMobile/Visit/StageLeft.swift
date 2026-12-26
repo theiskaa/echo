@@ -2,7 +2,7 @@ import EchoUI
 import Foundation
 
 /// The visit the stage left as the scene went to the background: which Mac, at Fit or 100%, and when. The preferences
-/// keep it, as iOS may end Echo in the background and a scene made again within ``SceneRule/lasting`` dials that Mac
+/// keep it, as iOS may end Echo in the background and a scene made again within ``SceneRule/watching`` dials that Mac
 /// at once, at the same scale.
 nonisolated struct StageLeft: Equatable {
   /// The Mac visited, by its choice id.

@@ -286,7 +286,7 @@ struct StageControllerTests {
     #expect(await letGos(heard, untilDrained: stage) == 0)
   }
 
-  @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
+  @Test("a visit left is kept until the scene is back: soon it carries on, and after fifteen minutes it ends")
   func keptUntilBack() async throws {
     let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
@@ -295,13 +295,35 @@ struct StageControllerTests {
     stage.enter(.background)
     #expect(preferences.left?.choiceID == stage.visit.shown?.choiceID)
     // The paused session lets go once its last copy has had its time; then nothing hears the clock but the scene's
-    // count, so the two minutes may pass at once.
+    // count, so the fifteen minutes may pass at once.
     await clock.pass(.seconds(1), answeredBy: studioMac)
     await eventually { stage.visit.drainingVisits == 0 }
-    clock.advance(by: .seconds(120))
+    clock.advance(by: .seconds(15 * 60))
     stage.enter(.active)
     #expect(stage.visit.shown == nil)
     #expect(preferences.left == nil)
+  }
+
+  @Test(
+    "back after some minutes the visit is made again to watch, and keeps how long it was and that control went",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func backToWatch() async throws {
+    let (stage, preferences, host, close) = try await pairedStage()
+    defer { close() }
+    try await showPicture(on: stage, from: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    stage.visit.send(.control)
+    await eventually { stage.pane.input.controlling }
+    stage.enter(.background)
+    clock.advance(by: .seconds(6 * 60))
+    stage.enter(.active)
+    let shown = try #require(stage.visit.shown)
+    #expect(shown.chrome.chosen == .watching)
+    #expect(stage.pane.lines.away == AwayReturn(serial: shown.serial, away: .seconds(361), gaveBack: true))
+    #expect(preferences.left == nil)
+    stage.visit.disconnect()
   }
 
   @Test("a visit left is kept by the device's date as the scene went, not as the visit opened")
@@ -793,14 +815,14 @@ struct StageControllerTests {
     #expect(facts.footCover == pane.covered.bottom)
   }
 
-  @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
+  @Test("a scene made again takes the visit it left within fifteen minutes, and forgets it either way")
   func takesLeft() async throws {
     let (stage, preferences) = try await makeStage()
     let now = Date(timeIntervalSinceReferenceDate: 786_000_000)
     preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-60))
     #expect(stage.takeLeft(now: now)?.scale == .actual)
     #expect(preferences.left == nil)
-    preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-200))
+    preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-901))
     #expect(stage.takeLeft(now: now) == nil)
     #expect(preferences.left == nil)
   }

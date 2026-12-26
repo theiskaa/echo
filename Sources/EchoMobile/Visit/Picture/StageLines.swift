@@ -8,6 +8,8 @@ nonisolated struct StageLines: Equatable {
   var gestureTip = false
   /// The line about switching the Mac's apps or opening its Spotlight, for the visit it is due over.
   var switchLine: SwitchHint?
+  /// The visit this device came back to after a while, until another comes.
+  var away: AwayReturn?
   /// How many times a line has been asked to play: each new one plays.
   var plays = 0
 }

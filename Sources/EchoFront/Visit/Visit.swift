@@ -246,6 +246,14 @@ package final class Visit {
     start()
   }
 
+  /// Gives control back while the visit is paused, before it carries on after a while away: its picture comes back
+  /// watched, as control is never taken again by itself of a Mac out of sight that long.
+  ///
+  /// - Returns: Whether the person had control, or had asked for it.
+  package func giveBackPaused() -> Bool {
+    state.giveBackPaused()
+  }
+
   /// Ends the visit, and the main window shows the Mac's page again. The let go goes first, and the session lasts a
   /// moment longer, so a copy made there still arrives.
   package func disconnect() {

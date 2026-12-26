@@ -39,13 +39,14 @@ enum MobilePicturePresenter {
     picture.zoomedPad = fit ? nil : facts.zoomedPad
     picture.zoomMoves = facts.zoomMoves
     picture.watching = watching
-    picture.search = search(chrome)
+    let away = away(visit, facts: facts)
+    picture.search = search(chrome, away: away?.isBack == false ? away : nil)
     picture.rowCards = preferences.rowCards
     return picture
   }
 
   // What the control note says: the gesture tip while it plays, why Echo took control where the person didn't ask for
-  // it, or that practice reaches the Mac; nil where control merely began.
+  // it, that practice reaches the Mac, or that a while away gave control back; nil where control merely began.
   private static func note(_ visit: VisitShown, facts: PictureFacts, practising: Bool) -> String? {
     if facts.lines.gestureTip {
       return MobileWords.gestureTip
@@ -53,13 +54,32 @@ enum MobilePicturePresenter {
     if let reason = visit.takenFor {
       return ViewerWords.tookControl(visit.chrome.name, for: reason)
     }
-    return practising ? MobileWords.lessonNote(visit.chrome.name) : nil
+    if practising {
+      return MobileWords.lessonNote(visit.chrome.name)
+    }
+    guard let away = away(visit, facts: facts), away.isBack, away.gaveBack, visit.chrome.chosen == .watching else {
+      return nil
+    }
+    return MobileWords.watchesAgain(away.minutes)
   }
 
-  // What the pad says once a pause has lasted, and what to check once it goes on.
-  private static func search(_ chrome: ViewerChromeState) -> PadSearchState? {
+  // The return to this visit after a while away, if it is this visit's.
+  private static func away(_ visit: VisitShown, facts: PictureFacts) -> AwayReturn? {
+    facts.lines.away.flatMap { $0.serial == visit.serial ? $0 : nil }
+  }
+
+  // What the pad says once a pause has lasted, and what to check once it goes on; until then, for a person back after a
+  // while, how long they were away.
+  private static func search(_ chrome: ViewerChromeState, away: AwayReturn?) -> PadSearchState? {
     guard chrome.reconnecting != nil else {
       return nil
+    }
+    if let away, chrome.reconnectingDetail == nil {
+      return PadSearchState(
+        title: MobileWords.reconnectingTo(chrome.name),
+        detail: MobileWords.wereAway(away),
+        showsDetail: true
+      )
     }
     return PadSearchState(
       title: MobileWords.lookingFor(chrome.name),

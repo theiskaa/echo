@@ -449,6 +449,37 @@ enum MobileWords {
     comment: "Picture: under Looking for a Mac, once it has lasted: what to check there"
   )
 
+  static func reconnectingTo(_ name: String) -> String {
+    String(
+      localized: "Reconnecting to \(name)",
+      comment: "Picture: the words in the trackpad's middle as the person comes back to Echo after some minutes away"
+    )
+  }
+
+  /// Under those words: how long the person was away, and, where they controlled the Mac before, that they watch now.
+  ///
+  /// - Parameter away: The return.
+  /// - Returns: The line.
+  static func wereAway(_ away: AwayReturn) -> String {
+    guard away.gaveBack else {
+      return String(
+        localized: "You were away for \(away.minutes) minutes.",
+        comment: "Picture: under Reconnecting to a Mac; the number is never under two"
+      )
+    }
+    return String(
+      localized: "You were away for \(away.minutes) minutes. It opens to watch. Take control when you're ready.",
+      comment: "Picture: under Reconnecting to a Mac the person controlled before; the number is never under two"
+    )
+  }
+
+  static func watchesAgain(_ minutes: Int) -> String {
+    String(
+      localized: "You were away for \(minutes) minutes, so you're watching now.",
+      comment: "Picture: the note as the picture is back and control was given back; the number is never under two"
+    )
+  }
+
   static let touchesStay = String(
     localized: "Your touches stay here",
     comment:

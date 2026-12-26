@@ -223,6 +223,7 @@ final class StageController {
       self?.visitMoved()
       self?.feel(shown)
       self?.noteTaken(shown)
+      self?.noteBack(shown)
     }
     // The screen stays lit only while the scene is active and the visit says so.
     let lit = follow { [weak self] in
@@ -342,7 +343,7 @@ final class StageController {
   }
 
   /// Takes the visit kept as left by a scene before iOS ended Echo, if it is to be opened again now: one left within
-  /// ``SceneRule/lasting``. It is kept no longer either way.
+  /// ``SceneRule/watching``. It is kept no longer either way.
   ///
   /// - Parameter now: Now.
   /// - Returns: The visit left, to open again; nil when there is none to open.
@@ -586,18 +587,33 @@ final class StageController {
         pause()
         saving.stop()
       case .resume:
-        preferences.left = nil
-        visit.resume()
-        if visitUnderWay {
-          saving.follow()
-        }
+        resume()
+      case .resumeWatching where visit.shown?.letIn != true:
+        // Asked again that long after, a Mac that never let this device in would ask a person who no longer waits.
+        end()
+      case .resumeWatching(let away):
+        let gaveBack = visit.giveBackPaused()
+        pane.lines.away = visit.shown.map { AwayReturn(serial: $0.serial, away: away, gaveBack: gaveBack) }
+        resume()
       case .end:
-        preferences.left = nil
-        visit.disconnect()
-        // The paused visit is over here and now: a Mac opened before the stage next looks at its visit is a visit
-        // newly under way, whose device is followed again.
-        saving.visitMoved(underWay: false, left: false)
+        end()
       }
+    }
+  }
+
+  private func end() {
+    preferences.left = nil
+    visit.disconnect()
+    // The paused visit is over here and now: a Mac opened before the stage next looks at its visit is a visit newly
+    // under way, whose device is followed again.
+    saving.visitMoved(underWay: false, left: false)
+  }
+
+  private func resume() {
+    preferences.left = nil
+    visit.resume()
+    if visitUnderWay {
+      saving.follow()
     }
   }
 
@@ -647,8 +663,8 @@ final class StageController {
     system.endTime(closing)
   }
 
-  // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left, is
-  // no longer kept as left.
+  // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left,
+  // is no longer kept as left.
   private func visitMoved() {
     restoreScale()
     // The interval to a first picture is over once the visit has the stage, ended or was left.
@@ -673,6 +689,23 @@ final class StageController {
     let name = shown.chrome.name
     pane.showNote()
     AccessibilityNotification.Announcement(ViewerWords.tookControl(name, for: reason))
+      .post()
+  }
+
+  // The picture is back after a while away: where the person controlled the Mac before, the note says why they watch
+  // it now, and VoiceOver speaks it, once.
+  private func noteBack(_ shown: VisitShown?) {
+    guard let away = pane.lines.away, !away.isBack, let shown, shown.serial == away.serial, shown.onStage,
+      shown.chrome.hasPicture
+    else {
+      return
+    }
+    pane.lines.away?.isBack = true
+    guard away.gaveBack, shown.chrome.chosen == .watching else {
+      return
+    }
+    pane.showNote()
+    AccessibilityNotification.Announcement(MobileWords.watchesAgain(away.minutes))
       .post()
   }
 

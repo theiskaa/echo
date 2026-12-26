@@ -6,8 +6,9 @@ import SwiftUI
 /// under Control Center or an alert, or on the way to or back from the background, the picture stops drawing, and a
 /// visit under way that stays inactive for ``inactiveLimit`` leaves as in the background. In the background the stage
 /// is away and a visit under way leaves at once: it pauses. Back active, a visit that left within its reconnect window
-/// carries on, so a person sees the same patience after switching apps as after a network drop; later it ends, so a
-/// window that comes back hours on never starts a picture on the shared Mac without them. Times are on a clock that
+/// carries on, so a person sees the same patience after switching apps as after a network drop; within ``watching`` it
+/// carries on to watch, control given back; later it ends, so a window that comes back hours on never starts a picture
+/// on the shared Mac without them. Times are on a clock that
 /// counts time asleep, as an iPad left locked sleeps.
 nonisolated struct SceneRule {
   /// What the stage does.
@@ -29,12 +30,16 @@ nonisolated struct SceneRule {
     case pause
     /// The visit carries on: it reconnects, showing the last picture dimmed meanwhile.
     case resume
+    /// The visit carries on to watch, after this long away: it reconnects as after a shorter time, control given back.
+    case resumeWatching(away: Duration)
     /// The visit ends: the Mac's page shows, with Open.
     case end
   }
 
-  /// How long away a visit still carries on: as long as it reconnects after a drop.
+  /// How long away a visit still carries on as it was: as long as it reconnects after a drop.
   static let lasting = ReconnectRule.lasting
+  /// How long away a visit still carries on to watch: a call or a message answered, not an afternoon. Unmeasured.
+  static let watching = Duration.seconds(15 * 60)
   /// How long the scene may stay inactive before a visit under way leaves as it does in the background.
   static let inactiveLimit = Duration.seconds(60)
 
@@ -63,7 +68,7 @@ nonisolated struct SceneRule {
       steps += was == .active ? [] : [.draw]
       if let leftAt {
         self.leftAt = nil
-        steps.append(Self.resumes(away: now - leftAt) ? .resume : .end)
+        steps.append(Self.step(away: now - leftAt))
       }
     case .background:
       steps += was == .active ? [.stopDrawing] : []
@@ -95,19 +100,23 @@ nonisolated struct SceneRule {
     return leave(at: now, visitUnderWay: visitUnderWay)
   }
 
-  /// Whether a scene made again, after iOS ended Echo, dials the Mac it showed at once, as Open would: only when it
-  /// left within ``lasting``, by the date it was kept with.
+  /// Whether a scene made again, after iOS ended Echo, dials the Mac it showed at once, as Open would, to watch: only
+  /// when it left within ``watching``, by the date it was kept with.
   ///
   /// - Parameters:
   ///   - leftAt: When the visit left, as kept.
   ///   - now: Now.
   /// - Returns: Whether to dial at once.
   static func dials(leftAt: Date, now: Date) -> Bool {
-    resumes(away: .seconds(now.timeIntervalSince(leftAt)))
+    step(away: .seconds(now.timeIntervalSince(leftAt))) != .end
   }
 
-  private static func resumes(away: Duration) -> Bool {
-    away >= .zero && away <= lasting
+  // What a visit does as this device is back after `away`; a clock set back says nothing of how long, so it ends.
+  private static func step(away: Duration) -> Step {
+    guard away >= .zero, away <= watching else {
+      return .end
+    }
+    return away <= lasting ? .resume : .resumeWatching(away: away)
   }
 
   private mutating func stopWaiting() -> [Step] {

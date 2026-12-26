@@ -110,6 +110,21 @@ struct VisitStateLifecycleTests {
     #expect([early, resumed, resumedTwice] == [false, true, false])
   }
 
+  @Test("control given back while a visit is paused comes back watched, and counts as no switch of the person's")
+  func givenBackWhilePaused() {
+    var state = VisitState.open()
+    _ = state.connected(.sample())
+    state.choose(.controlling)
+    _ = state.pause()
+    let switches = state.switches
+    let had = state.giveBackPaused()
+    #expect(had)
+    #expect(state.chosen == .watching)
+    #expect(state.switches == switches)
+    let again = state.giveBackPaused()
+    #expect(!again)
+  }
+
   @Test("nothing pauses where no session runs: with no Mac open, or once the visit ended")
   func nothingToPause() {
     var none = VisitState()
