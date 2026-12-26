@@ -15,12 +15,28 @@ public enum KeyRowLayout {
   /// circles, and wider than the 31.5 pt of a key on the system's own keyboard. Six keys, More and the two tools fit so
   /// beside Actions from 365 pt across, under the 374 pt a 390 pt iPhone gives the row.
   static let cellLeast: CGFloat = 33
+  /// How much farther apart the modifiers and the keys beside them are drawn than two keys of one group
+  /// (``KeyRowGroups``): seen as a gap, with the circles of a group's keys still clear of each other.
+  static let groupGap: CGFloat = 6
+  /// The least room left between the circles of two keys of a group, as with ⌘ and ⇧ both held: the gap gives way
+  /// to it where the cells are narrow, or a group has only two keys between two gaps.
+  static let groupClear: CGFloat = 1
+  /// The most gaps a page is parted by: one at each side of the modifiers.
+  static let mostGroupGaps = 2
+  /// How small a key's face gets under the finger, of its size: seen at a glance past the finger's edge, and still
+  /// read.
+  static let pressedScale: CGFloat = 0.82
   /// How many times its width a key's cell spreads at most, where the middle's page has fewer keys than it has
   /// room for: 54 pt apart, so a few keys still read as one group.
   static let spreadMost: CGFloat = 1.5
   /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
   /// row's most pressed, so their card stands a little apart from the keys beside it.
   static let toolExtra: CGFloat = 4
+  /// How much of the Keyboard key's side the arrows beside it take of a finger, past their own cell (``KeyRowReach``).
+  /// Unmeasured.
+  static let arrowsShare: CGFloat = 4
+  /// How far past the row's end the Keyboard key takes a finger, on a row that ends at the window's margin: the margin.
+  static let edgeReach = Spacing.s
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
   /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's, and 3 at
   /// ``cellLeast``.
@@ -131,6 +147,9 @@ public enum KeyRowLayout {
   /// How far past its edges a key that takes its press back keeps a finger: as far as the system's own buttons do,
   /// which the keys in a middle that scrolls are, measured on iOS 26.5 and 27.0.
   static let slack: CGFloat = 70
+  /// How far past its edges the Keyboard key keeps a finger, whose lift brings the keyboard up: far less, so one that
+  /// slides to the arrows beside it brings up none, and one that rolls as it lifts still does. Unmeasured.
+  static let nearSlack: CGFloat = 12
   /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
   /// finger can be found.
   public static var rowSpace: NamedCoordinateSpace {

@@ -40,6 +40,10 @@ public enum Motion {
   /// A segmented choice's highlight gliding to the chosen segment, as Watch to Control or Fit to 100%: a spring with a
   /// touch of give, long enough to see it travel. The input itself changes at once, only the highlight moves.
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)
+  /// A key of the keys row giving as the finger lands: short enough to be seen in a quick tap.
+  static let keyDown = Animation.easeOut(duration: 0.06)
+  /// The key coming back up as the finger lifts, with a little give.
+  static let keyUp = Animation.spring(duration: 0.32, bounce: 0.45)
   /// The arrows' joystick's knob following a finger: a quick spring that keeps up and never jumps.
   static let knobFollow = Animation.interactiveSpring(response: 0.15, dampingFraction: 0.86)
   /// The arrows' dial coming up as a finger lands on the arrows: grown out of the key on a short spring with a little

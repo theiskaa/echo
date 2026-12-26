@@ -52,7 +52,7 @@
           Color.clear
         } else {
           Key(tell: tell)
-            .modifier(KeyRowPressing(feed: feed, cap: PreviewStates.keyRowCap(.escape), takesBack: false) { _ in })
+            .modifier(KeyRowPressing(feed: feed, cap: PreviewStates.keyRowCap(.escape), slack: nil) { _ in })
         }
       }
       .frame(width: Self.side, height: Self.side)

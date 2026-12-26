@@ -21,6 +21,9 @@ struct KeyRowKeyFace: View {
   let height: CGFloat
   /// A key's height where its line is shorter, as on the rail, which its highlight and word keep where they fit.
   var full: CGFloat?
+  /// How far its face and highlight stand off its cell's middle, toward its group (``KeyRowGroups``); the finger still
+  /// has the whole cell.
+  var shift = CGFloat.zero
   /// Whether the panel of the Mac's commands is open, which the finger on ⌘ slides to.
   let panel: Bool
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
@@ -52,7 +55,7 @@ struct KeyRowKeyFace: View {
         }
       }
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
-        touched ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
+        touched && cap.showsCallout ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(cap.name)
@@ -118,20 +121,31 @@ struct KeyRowKeyFace: View {
     } else {
       filled
         .modifier(
-          KeyRowPressing(feed: presses, cap: cap, takesBack: cap.key.takesBack(panel: panel), tell: touched)
+          KeyRowPressing(feed: presses, cap: cap, slack: slack, tell: touched)
         )
     }
   }
 
   private var filled: some View {
     face
+      .modifier(KeyRowPressed(pressed: touched))
       .frame(width: width, height: height)
       .keyRowFill(latch: cap.latch, pressed: touched || cap.isOn, circle: circle)
+      .offset(x: shift)
+      .contentShape(Rectangle())
   }
 
   // The round highlight's width: as the key's height grows, so does it; a key's own in a shorter line that holds it.
   private var circle: CGFloat {
     KeyRowFit.highlight(key: full ?? height, line: height)
+  }
+
+  // How far past it a finger may slide before it takes its press back; nil where it acted as the finger landed.
+  private var slack: CGFloat? {
+    guard cap.key.takesBack(panel: panel) else {
+      return nil
+    }
+    return cap.key == .keyboard ? KeyRowLayout.nearSlack : KeyRowLayout.slack
   }
 
   // Where the device's slide meets the key, on ⌘ alone.
@@ -151,7 +165,7 @@ struct KeyRowKeyFace: View {
     let locked = cap.latch == .locked
     let lift = locked ? (KeyRowLayout.lockBarGap + KeyRowLayout.lockBar.height) / 2 : .zero
     return ZStack {
-      KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
+      KeyRowGlyph(face: cap.face, wordWidth: wordWidth, strong: cap.key.isModifier)
         .offset(y: ink.offset - lift)
         // Quiet by its ink: on the row's glass the face's own opacity doesn't show.
         .foregroundStyle(faceInk)
@@ -186,8 +200,8 @@ struct KeyRowKeyFace: View {
   private func touched(_ change: KeyRowPressChange) {
     switch change {
     case .landed(let point):
-      pressed = true
       send(.press(cap.key))
+      pressed = true
       if cap.commands != nil {
         send(.moved(cap.key, point))
       }

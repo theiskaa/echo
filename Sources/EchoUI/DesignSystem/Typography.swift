@@ -80,10 +80,12 @@ enum Typography {
   /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
   /// key, medium, so symbols and words read as one row. Only iOS draws the row.
   ///
-  /// - Parameter size: Its size, in points.
+  /// - Parameters:
+  ///   - size: Its size, in points.
+  ///   - strong: Whether it is a modifier's, a weight over the other keys', so the eye finds the four first.
   /// - Returns: The font.
-  static func rowKey(_ size: CGFloat) -> Font {
-    Font.system(size: size, weight: .medium)
+  static func rowKey(_ size: CGFloat, strong: Bool = false) -> Font {
+    Font.system(size: size, weight: strong ? .semibold : .medium)
   }
   /// The title over the panel of the Mac's commands.
   static let rowCommandsTitle = Font.subheadline.weight(.semibold)

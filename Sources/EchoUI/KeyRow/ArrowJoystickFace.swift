@@ -38,7 +38,7 @@ struct ArrowJoystickFace: View {
       .animation(Motion.strong(held ? Motion.lightIn : Motion.lightOut), value: held)
       // The whole cell takes the finger, its corners too; the highlight alone is round.
       .contentShape(Rectangle())
-      .modifier(KeyRowPressing(feed: presses, cap: cap, takesBack: false, tell: touched))
+      .modifier(KeyRowPressing(feed: presses, cap: cap, slack: nil, tell: touched))
       .preference(key: ArrowsHeld.self, value: held)
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
         held ? [KeyRowPopup(kind: .dial(lit: lit, knob: knob), anchor: anchor)] : []

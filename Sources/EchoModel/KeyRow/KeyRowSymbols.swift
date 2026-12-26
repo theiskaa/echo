@@ -61,8 +61,8 @@ public enum KeyRowSymbols {
   package static let clear = "xmark.circle.fill"
   /// The soft keyboard, put away.
   public static let hideKeyboard = "keyboard.chevron.compact.down"
-  /// Switch Apps.
-  public static let switchApps = "square.on.square"
+  /// Switch Apps: an app's square with a way to each side, apart from Copy's two pages.
+  public static let switchApps = "arrow.left.arrow.right.square"
   /// Spotlight.
   public static let spotlight = "magnifyingglass.circle"
   /// Mission Control.
@@ -108,7 +108,7 @@ public enum KeyRowSymbols {
     case .cut: "scissors"
     case .copy: "doc.on.doc"
     case .paste: paste
-    case .selectAll: "selection.pin.in.out"
+    case .selectAll: "character.textbox"
     case .find: "magnifyingglass"
     case .save: "square.and.arrow.down"
     case .newTab: "plus.square.on.square"

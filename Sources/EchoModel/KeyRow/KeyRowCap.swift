@@ -64,6 +64,15 @@ public struct KeyRowCap: Equatable, Sendable {
     return name.lowercased() == word.lowercased() ? nil : name
   }
 
+  /// Whether its callout shows over it while it is pressed: not for a word that says itself, as "F5", nor for esc, tab
+  /// and the arrows, known by where they stand and their faces.
+  package var showsCallout: Bool {
+    switch key {
+    case .escape, .tab, .left, .right, .up, .down: false
+    default: calloutName != nil || keys != nil
+    }
+  }
+
   /// Whether VoiceOver reads it as a switch: a modifier, which latches.
   package var isToggle: Bool {
     latch != nil
