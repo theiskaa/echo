@@ -8,9 +8,10 @@ import SwiftUI
 /// While the person watches a Mac they may control the rails go quiet: the ways out, the menu, which stays where it
 /// stood, and at the thumb, where the keys will stand, Take Control, round, with its words under it, and Actions above
 /// it, as the watching bar is in the keys row's place under a picture held upright (``WatchingBar``), so nothing stands
-/// over the Mac's picture; while the link is tried again Take Control fades out in place and Actions stays. The keys
-/// and their tools rise a little as they fade in, and go the same way. While Echo's keyboard is up, the keys leave the
-/// rails for the row on the keyboard, and each keeps its top.
+/// over the Mac's picture but the speaker at its top right (``SoundButton``); while the link is tried again Take
+/// Control fades out in place and Actions stays. The keys and their tools rise a little as they fade in, and go the
+/// same way. Left alone for a while they fade back, so the picture leads (``RailRest``). While Echo's keyboard is up,
+/// the keys leave the rails for the row on the keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -34,18 +35,24 @@ struct StageRail: View {
   let filesTop: CGFloat?
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // The keys fingers hold and what was used on the rails, which their rest alone reads.
+  @State private var touches = RailUse()
 
   var body: some View {
     HStack(alignment: .top, spacing: .zero) {
       switch side {
       case .leading:
         keysRail
+          .modifier(rest)
         Spacer(minLength: .zero)
         toolsRail
+          .modifier(rest)
       case .trailing:
         toolsRail
+          .modifier(rest)
         Spacer(minLength: .zero)
         keysRail
+          .modifier(rest)
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
@@ -56,11 +63,39 @@ struct StageRail: View {
     .dynamicTypeSize(...KeyRowLayout.largestText)
   }
 
+  // The rails gone quiet once nothing on them is used for a while.
+  private var rest: RailRest {
+    RailRest(controls: watching == nil, keys: keys, use: touches)
+  }
+
+  // Something on the rails was used, which brings them back: sent first, so nothing here is ahead of a key.
+  private func use(_ event: MobileEvent) {
+    send(event)
+    touches.uses += 1
+  }
+
+  // A key was used: held from its landing to its lift, which keeps the rails up and starts their wait anew, as a
+  // press by Switch Control or a keyboard does, and not each move of a finger on it.
+  private func used(_ event: KeyRowEvent) {
+    switch event {
+    case .press(let key), .landed(let key):
+      send(.keys(event))
+      touches.held.insert(key)
+    case .lift(let key), .cancel(let key):
+      send(.keys(event))
+      touches.held.remove(key)
+    case .activate, .showCommands:
+      use(.keys(event))
+    default:
+      send(.keys(event))
+    }
+  }
+
   // The way back, then the keys, or at the thumb what a person who watches may do.
   private var keysRail: some View {
     VStack(spacing: RailLayout.spacing) {
       if let back = items?.back {
-        round(back, symbol: Self.backSymbol) { send(.goBack) }
+        round(back, symbol: Self.backSymbol) { use(.goBack) }
       }
       if let watching {
         Spacer(minLength: .zero)
@@ -68,7 +103,7 @@ struct StageRail: View {
       } else if let keys {
         // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
         KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop) {
-          send(.keys($0))
+          used($0)
         }
         .transition(entrance)
       }
@@ -81,11 +116,11 @@ struct StageRail: View {
   private var toolsRail: some View {
     VStack(spacing: RailLayout.spacing) {
       if let leave = bar.leave {
-        round(leave, symbol: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
+        round(leave, symbol: MobileBarLayout.leaveSymbol) { use(.main(.viewer(.leave))) }
       }
       controls
       if watching == nil, let keys {
-        RailTools(state: keys, keysRoom: height - keysTop) { send(.keys($0)) }
+        RailTools(state: keys, keysRoom: height - keysTop) { used($0) }
           .transition(entrance)
       }
     }
@@ -124,7 +159,7 @@ struct StageRail: View {
     VStack(spacing: .zero) {
       menu
       if watching == nil, let controls = bar.controls {
-        ModeButton(state: controls, pulse: bar.pulse) { send(.main($0)) }
+        ModeButton(state: controls, pulse: bar.pulse) { use(.main($0)) }
       }
     }
     .padding(.vertical, (width - ViewerLayout.barButton) / 2)
@@ -137,13 +172,13 @@ struct StageRail: View {
   // them. The name heads those, as the system draws no heading over the row of controls the menu starts with.
   private var menu: some View {
     ViewMenu(title: bar.controls?.controlsMenu ?? bar.name, grouped: true) {
-      PaletteMenuItem(title: items?.menuPalette) { send(.openPalette) }
+      PaletteMenuItem(title: items?.menuPalette) { use(.openPalette) }
       if let controls = bar.controls {
-        ControlsMenuItems(state: controls, modes: false) { send(.main($0)) }
+        ControlsMenuItems(state: controls, modes: false) { use(.main($0)) }
       }
       if let items {
         Section(bar.name) {
-          ViewMenuItems(state: items, sound: bar.controls?.sound, send: send)
+          ViewMenuItems(state: items, sound: bar.controls?.sound, send: use)
         }
       }
     }
@@ -155,7 +190,7 @@ struct StageRail: View {
   private func watchingFoot(_ watching: WatchingBarState) -> some View {
     VStack(spacing: WatchingBarLayout.railGap) {
       Button {
-        send(.openPalette)
+        use(.openPalette)
       } label: {
         Image(systemName: KeyRowSymbols.palette)
           .font(Typography.pageButton)
@@ -178,7 +213,7 @@ struct StageRail: View {
   private func take(_ watching: WatchingBarState) -> some View {
     VStack(spacing: WatchingBarLayout.railGap) {
       Button {
-        send(.main(.viewer(.control)))
+        use(.main(.viewer(.control)))
       } label: {
         Image(systemName: Self.takeSymbol)
           .font(Typography.pageButton)
