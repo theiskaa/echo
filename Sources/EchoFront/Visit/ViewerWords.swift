@@ -189,13 +189,15 @@ package enum ViewerWords {
 
   static func cantReachRoutedBody(_ name: String) -> String {
     String(
-      localized: "\(name) may be asleep, or Tailscale may be off on it.",
+      localized:
+        "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac.unbroken) on. Away from its network, it needs Tailscale on too.",
       comment: "Viewer: under Can't reach, for a Mac also tried over Tailscale"
     )
   }
 
   static let typedCantReach = String(
-    localized: "Check the name, and that Tailscale is on here and on that Mac.",
+    localized:
+      "Check the name, and that Echo is open there with \(SettingLabelWords.shareThisMac.unbroken) on. Away from its network, turn on Tailscale on both.",
     comment: "Viewer: under Can't reach, for a name or address typed where nothing answered"
   )
 
@@ -226,7 +228,7 @@ package enum ViewerWords {
 
   static func notAllowedBody(_ name: String) -> String {
     String(
-      localized: "Nobody allowed it there in time. Ask again when someone is at \(name).",
+      localized: "It was turned down, or nobody answered in time. Ask again when someone is at \(name).",
       comment: "Viewer: under the other Mac didn't allow this Mac"
     )
   }
@@ -285,7 +287,7 @@ package enum ViewerWords {
 
   static func scannedNotAllowedBody(_ name: String) -> String {
     String(
-      localized: "Nobody allowed it there in time. Show a new code on \(name), then scan again.",
+      localized: "It was turned down, or nobody answered in time. Show a new code on \(name), then scan again.",
       comment: "Viewer: under the other Mac didn't allow this device, when it was asked with a scanned code"
     )
   }
