@@ -27,7 +27,7 @@ import Foundation
 /// leads nowhere, so the page of a Mac with one says that Local Network is off too. While the introduction shows
 /// (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs there.
 enum MobilePresenter {
-  private static let download = URL(string: "https://echotail.net")
+  static let download = URL(string: "https://echotail.net")
 
   /// The window.
   ///
@@ -362,9 +362,11 @@ enum MobilePresenter {
       saysOpened: false,
       status: .line(HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords)))
     )
-    // While another Mac is open here, opening this one leaves it, as its row says.
+    // While another Mac is open here, opening this one leaves it, as its row says. One never paired pairs, as its row
+    // on the home says.
     let name = row.name.inSentence
-    let opens = visiting == nil ? MobileWords.open(name) : row.open
+    let pairs = mac.pairedKey == nil && visiting != mac.id
+    let opens = pairs ? MobileWords.pairWith(name) : visiting == nil ? MobileWords.open(name) : row.open
     let tryAgain = visiting == nil ? HomeWords.tryAgain : row.open
     switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
     case .offline:

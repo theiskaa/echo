@@ -390,7 +390,7 @@ struct MobilePresenterTests {
       var opening = visit(phase)
       opening.chrome.message = nil
       let shown = try #require(page(state([studio], chosen: chosen, visit: opening)))
-      #expect(shown.page.open == "Open Studio")
+      #expect(shown.page.open == "Pair with Studio")
       #expect(!shown.page.canOpen)
       #expect(shown.page.line == MacWords.connecting)
     }
@@ -464,12 +464,13 @@ struct MobilePresenterTests {
     #expect(shown.page.note == nil)
   }
 
-  @Test("a Mac not paired has no facts, and its note says what Open asks")
+  @Test("a Mac not paired has no facts, and its button and note say what pairing asks")
   func unpairedPage() throws {
     let found = PageFacts(here: .iPad, unpaired: [studio.id])
     let shown = try #require(page(state([studio], chosen: chosen, facts: found)))
     #expect(shown.facts == nil)
     #expect(shown.links == nil)
+    #expect(shown.page.open == "Pair with Studio")
     #expect(shown.page.note == MacWords.asksToAllow(here: .iPad))
   }
 

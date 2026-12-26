@@ -190,6 +190,13 @@ enum MobileWords {
     String(localized: "Open \(name)", comment: "A Mac's page on iOS: opens the Mac; the name is that Mac's")
   }
 
+  static func pairWith(_ name: String) -> String {
+    String(
+      localized: "Pair with \(name)",
+      comment: "The page on iOS of a Mac never paired: asks it to allow this device; the name is that Mac's"
+    )
+  }
+
   static let cantReachHere = String(
     localized: "Can't reach it from here",
     comment: "A Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
