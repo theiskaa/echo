@@ -1,10 +1,12 @@
-/// How a bar over a visit shows Watch and Control, as its width leaves room
+/// How a bar over a visit shows Watch and Control, and which of the Mac's displays shows, as its width leaves room
 /// (``ViewerLayout/modeSwitch(width:oneColumn:)``).
 enum ModeSwitch: Equatable {
-  /// Watch · Control, two segments before the menu the controls fold into, on a bar more than one column wide.
+  /// The display's button and Watch · Control, two segments, before the menu the controls fold into, on a bar more than
+  /// one column wide.
   case segments
-  /// One round button beside the menu the controls fold into, showing the mode it is in and switching at a tap.
+  /// Beside the menu the controls fold into, a round button for the display and one that shows the mode it is in and
+  /// switches at a tap.
   case button
-  /// Inside the menu the controls fold into, on a bar too narrow for the button beside it.
+  /// Inside the menu the controls fold into, on a bar too narrow for buttons beside it.
   case menu
 }

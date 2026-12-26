@@ -32,7 +32,7 @@ struct DisplayButton: View {
           Text(shown)
             .font(Typography.callout)
             .lineLimit(1)
-            .frame(maxWidth: ViewerLayout.displayName)
+            .frame(maxWidth: ViewerLayout.displayNameWidth)
             .fixedSize()
         }
         .padding(.horizontal, Spacing.xs)
@@ -45,6 +45,8 @@ struct DisplayButton: View {
     }
     .accessibilityLabel(state.displayMenu)
     .accessibilityValue(shown)
+    // By the words on it too, for Voice Control.
+    .accessibilityInputLabels([state.displayMenu, shown])
     .accessibilityShowsLargeContentViewer {
       Label(shown, systemImage: Self.symbol)
     }

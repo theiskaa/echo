@@ -25,10 +25,11 @@ public enum ViewerLayout {
   public static let draggedIcon: CGFloat = 32
   /// A note's distance from the bottom while the corner card sits there.
   static let noteOverCard: CGFloat = 64
-  /// How a bar shows Watch and Control beside the menu the controls fold into: two segments before it where the
-  /// window is more than one column wide; one column wide, one round button beside it on a bar as wide as every
-  /// phone upright or wider, and in the menu on a narrower one. With the Mac's name over where it stands,
-  /// "Controlling" stays whole beside the button there.
+  /// How a bar shows Watch and Control, and the display while the Mac has more than one, beside the menu the controls
+  /// fold into: two segments and a button before it where the window is more than one column wide; one column wide, a
+  /// round button each beside it on a bar as wide as every phone upright or wider, and in the menu on a narrower one.
+  /// With the Mac's name over where it stands, "Controlling" stays whole beside one button there, and from 390 points
+  /// beside both.
   ///
   /// - Parameters:
   ///   - width: The bar's width.
@@ -49,13 +50,13 @@ public enum ViewerLayout {
   static let wordsBar: CGFloat = 744
   /// The least width of a bar one column wide that shows Watch and Control as one button: every phone upright.
   static let leastModesBar: CGFloat = 375
-  /// A button in the group of a narrow bar's controls, Watch or Control and the View menu: a finger's 44 each, side by
-  /// side with no gap, as the system's own grouped bar buttons stand, in one glass capsule.
+  /// A button in the group of a narrow bar's controls, the display, Watch or Control and the View menu: a finger's 44
+  /// each, side by side with no gap, as the system's own grouped bar buttons stand, in one glass capsule.
   static let barButton: CGFloat = 44
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
   /// The widest the display's name stands beside its symbol in iOS's bar, cut past it.
-  static let displayName: CGFloat = 190
+  static let displayNameWidth: CGFloat = 190
   static let statsWidth: CGFloat = 196
   /// How far down the stats card stands from the picture's top: on a Mac clear under the speaker in the same corner,
   /// and on iOS under the zoom map, the zoom hint's reach (``ZoomHintLook/foot``) and the files card, which stands

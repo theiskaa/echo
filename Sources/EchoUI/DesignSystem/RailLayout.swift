@@ -74,6 +74,24 @@ enum RailLayout {
     files.map { max(.zero, card - $0) } ?? .zero
   }
 
+  /// Whether the display's button stands on the tools' rail, between the menu and Watch · Control: only where the keys'
+  /// tools under it keep lines a finger finds, no shorter than a key's cell narrows to
+  /// (``KeyRowLayout/cellLeast``), as they don't on a zoomed phone or in the largest text; else the displays are in
+  /// the menu.
+  ///
+  /// - Parameters:
+  ///   - height: How tall the rail is.
+  ///   - width: How wide it is, and so its round button.
+  ///   - leaves: Whether that button, Disconnect, stands over them.
+  ///   - tools: How many tools stand under them.
+  /// - Returns: Whether it does.
+  static func holdsDisplay(height: CGFloat, width: CGFloat, leaves: Bool, tools: Int) -> Bool {
+    let controls = ViewerLayout.barButton * 2 + width
+    let room = height - (leaves ? width + spacing : .zero) - controls - spacing
+    let line = KeyRowFit.tools(height: room, key: width - KeyRowLayout.padding * 2, lines: tools)
+    return line >= KeyRowLayout.cellLeast
+  }
+
   /// A rail's width at the person's text size: a key's cell and its card's padding. Two of them and their gaps take
   /// 112 pt of a page at the default text size, 4 pt more than the one rail of two columns they took the place of, so
   /// on a phone 874 pt wide a MacBook's picture, which the page's height bounds there, stands as large between them as

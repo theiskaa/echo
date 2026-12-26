@@ -6,8 +6,10 @@ import SwiftUI
 /// beside a sideways picture.
 struct ControlsMenuItems: View {
   let state: ViewerChromeState
-  /// Whether Watch and Control and the displays stand among them, as where no buttons beside the menu have them.
+  /// Whether Watch and Control stand among them, as where no button beside the menu has them.
   let modes: Bool
+  /// Whether the displays stand among them, as where no button beside the menu has them.
+  let displays: Bool
   let send: (MainEvent) -> Void
 
   /// The symbol of the stats.
@@ -60,26 +62,26 @@ struct ControlsMenuItems: View {
       }
       .pickerStyle(.inline)
       .disabled(!state.canControl)
-      if let shown = state.shownDisplayName {
-        Menu {
-          DisplayPicker(state: state, send: send)
-        } label: {
-          MenuValueLabel(title: state.displayMenu, value: shown, symbol: Self.displaySymbol)
-        }
+    }
+    if displays, let shown = state.shownDisplayName {
+      Menu {
+        DisplayPicker(state: state, send: send)
+      } label: {
+        MenuValueLabel(title: state.displayMenu, value: shown, symbol: Self.displaySymbol)
       }
     }
   }
 }
 
 #if DEBUG
-  #Preview("In the controls' menu, with Watch and Control and without") {
+  #Preview("In the controls' menu, with Watch and Control and the displays, and without") {
     let state = PreviewStates.controlling
     HStack(spacing: Spacing.l) {
       Menu(state.controlsMenu) {
-        ControlsMenuItems(state: state, modes: true) { _ in }
+        ControlsMenuItems(state: state, modes: true, displays: true) { _ in }
       }
       Menu(state.controlsMenu) {
-        ControlsMenuItems(state: state, modes: false) { _ in }
+        ControlsMenuItems(state: state, modes: false, displays: false) { _ in }
       }
     }
     .padding()

@@ -9,7 +9,7 @@ struct FoldedControls<Lead: View, More: View>: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
-  /// How the bar shows Watch and Control.
+  /// How the bar shows the display and Watch and Control.
   let modeSwitch: ModeSwitch
   let send: (MainEvent) -> Void
   /// What the menu holds before the controls.
@@ -26,7 +26,7 @@ struct FoldedControls<Lead: View, More: View>: View {
     }
     ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
       lead
-      ControlsMenuItems(state: state, modes: modeSwitch == .menu, send: send)
+      ControlsMenuItems(state: state, modes: modeSwitch == .menu, displays: modeSwitch == .menu, send: send)
       more
     }
   }

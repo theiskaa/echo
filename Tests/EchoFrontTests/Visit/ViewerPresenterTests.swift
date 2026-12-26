@@ -165,7 +165,7 @@ struct ViewerPresenterTests {
     #expect(ChromeFacts.chrome(.connected(unnamed)).displays == ["Built-in Retina Display", ViewerWords.display(2)])
   }
 
-  @Test("displays that share a name are numbered in the Mac's order, and one with a name of its own isn't")
+  @Test("displays that share a name keep their numbers whichever is the main one, and take no other display's name")
   func sameNames() {
     var watching = Watching.sample()
     let studios = [2, 3].map { DisplayInfo.retina(id: $0, name: "Studio Display", width: 2560, height: 1440) }
@@ -174,5 +174,14 @@ struct ViewerPresenterTests {
     let state = ChromeFacts.chrome(.connected(watching))
     #expect(state.displays == ["Studio Display 1", "Built-in Retina Display", "Studio Display 2"])
     #expect(state.shownDisplayName == "Studio Display 2")
+    watching.displays = [studios[1], .builtIn, studios[0]]
+    #expect(
+      ChromeFacts.chrome(.connected(watching)).displays
+        == ["Studio Display 2", "Built-in Retina Display", "Studio Display 1"]
+    )
+    watching.displays[1].name = "Studio Display 1"
+    #expect(
+      ChromeFacts.chrome(.connected(watching)).displays == ["Studio Display 3", "Studio Display 1", "Studio Display 2"]
+    )
   }
 }

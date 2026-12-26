@@ -154,12 +154,15 @@ struct StageRail: View {
     RowEntrance(travel: reduceMotion ? .zero : Motion.keysSwapRise)
   }
 
-  // The menu over Watch · Control, in one capsule; the menu alone, round, while Take Control stands at the thumb. The
-  // menu is first, so it stands in one place either way, and a second tap where Watch was opens nothing.
+  // The menu, the display while the Mac has more than one, and Watch · Control, in one capsule; without the last while
+  // Take Control stands at the thumb. The menu is first, so it stands in one place either way, and a second tap where
+  // Watch was opens nothing. The display's button takes its height from the keys' tools under it, whose lines are then
+  // 42.5 points on a page 390 tall and 38.75 on one 375 tall, rather than 44; where they would be too short for a
+  // finger, the displays are in the menu.
   private var controls: some View {
     VStack(spacing: .zero) {
       menu
-      if let controls = bar.controls, let shown = controls.shownDisplayName {
+      if holdsDisplay, let controls = bar.controls, let shown = controls.shownDisplayName {
         DisplayButton(state: controls, shown: shown, look: .grouped) { use(.main($0)) }
           .buttonStyle(.plain)
       }
@@ -173,13 +176,27 @@ struct StageRail: View {
     .dynamicTypeSize(...RailLayout.largestText)
   }
 
+  // Whether the display has its own button on the rail.
+  private var holdsDisplay: Bool {
+    RailLayout.holdsDisplay(height: height, width: width, leaves: bar.leave != nil, tools: toolCount)
+  }
+
+  // How many of the keys' tools stand on the rail: none while watching, as the keys don't show.
+  private var toolCount: Int {
+    guard watching == nil, let keys else {
+      return .zero
+    }
+    let cards = RailKeys.cards(left: keys.left, middle: keys.middle, shortcuts: keys.shortcuts, right: keys.right)
+    return cards.tools.count
+  }
+
   // The bar's controls, then under the Mac's name the window's items, the way to point and the Mac's sound among
   // them. The name heads those, as the system draws no heading over the row of controls the menu starts with.
   private var menu: some View {
     ViewMenu(title: bar.controls?.controlsMenu ?? bar.name, grouped: true) {
       PaletteMenuItem(title: items?.menuPalette) { use(.openPalette) }
       if let controls = bar.controls {
-        ControlsMenuItems(state: controls, modes: false) { use(.main($0)) }
+        ControlsMenuItems(state: controls, modes: false, displays: !holdsDisplay) { use(.main($0)) }
       }
       if let items {
         Section(bar.name) {

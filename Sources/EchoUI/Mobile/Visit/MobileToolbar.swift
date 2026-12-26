@@ -35,8 +35,9 @@ struct MobileToolbar: ToolbarContent {
     }
     // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
     // room, the display and Watch and Control stand before it as a button each, one group of even buttons in one glass
-    // capsule, as the system groups its own. Wider, they are two segments on their own face, as the system's glass
-    // behind them would be a second capsule, and the menu a button of the bar's own after them.
+    // capsule, as the system groups its own. Wider, the display is a button of the bar's own, Watch and Control two
+    // segments on their own face, as the system's glass behind them would be a second capsule, and the menu a button of
+    // the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
@@ -52,7 +53,9 @@ struct MobileToolbar: ToolbarContent {
       case .segments:
         if let shown = controls.shownDisplayName {
           ToolbarItem(placement: .primaryAction) {
-            DisplayButton(state: controls, shown: shown, look: layout.middle ? .symbol : .named) { send(.main($0)) }
+            DisplayButton(state: controls, shown: shown, look: layout.namesDisplay ? .named : .symbol) {
+              send(.main($0))
+            }
           }
           ToolbarSpacer(.fixed, placement: .primaryAction)
         }
@@ -105,8 +108,8 @@ struct MobileToolbar: ToolbarContent {
     .accessibilityShowsLargeContentViewer()
   }
 
-  // The menu the picture's controls fold into, the window's items after them, and Watch and Control before it or in
-  // it as the bar's width shows them.
+  // The menu the picture's controls fold into, the window's items after them, and the display and Watch and Control
+  // before it or in it as the bar's width shows them.
   private func foldedControls(_ controls: ViewerChromeState) -> some View {
     FoldedControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
       send(.main($0))
