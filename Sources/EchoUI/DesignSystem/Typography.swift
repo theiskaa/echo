@@ -111,6 +111,9 @@ enum Typography {
   static let codeSpacing: CGFloat = Platform.pick(mac: 0.28, mobile: 6 / viewerCodeSize)
   /// The least share of its size that words kept on one line shrink to where their room is narrow: a code, an address.
   static let oneLineLeastScale: CGFloat = 0.5
+  /// The least share of its size that where a Mac stands shrinks to under its name, so "Controlling" is whole beside
+  /// the display's button on an iPhone 390 points wide.
+  static let stateLeastScale: CGFloat = 0.8
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
   /// Echo's name beside its mark, the title at the leading end of the home's bar on iOS (``HomeLockup``): larger

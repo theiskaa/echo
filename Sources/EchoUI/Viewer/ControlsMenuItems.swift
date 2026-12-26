@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The picture's controls as a menu's items: what is switched often first, in one row, Fit, 100% and the stats, each
-/// lit while it is on; then Watch · Control where asked, and the displays in a menu that says the one shown, with the
+/// lit while it is on; then, where asked, Watch · Control and the displays in a menu that says the one shown, with the
 /// same events as the controls themselves. The folded controls' menu holds them, and the menu on the tools' rail
 /// beside a sideways picture.
 struct ControlsMenuItems: View {
   let state: ViewerChromeState
-  /// Whether Watch and Control stand among them, as where no button beside the menu switches them.
+  /// Whether Watch and Control and the displays stand among them, as where no buttons beside the menu have them.
   let modes: Bool
   let send: (MainEvent) -> Void
 
@@ -60,12 +60,12 @@ struct ControlsMenuItems: View {
       }
       .pickerStyle(.inline)
       .disabled(!state.canControl)
-    }
-    if let shown = state.shownDisplayName {
-      Menu {
-        DisplayPicker(state: state, send: send)
-      } label: {
-        MenuValueLabel(title: state.displayMenu, value: shown, symbol: Self.displaySymbol)
+      if let shown = state.shownDisplayName {
+        Menu {
+          DisplayPicker(state: state, send: send)
+        } label: {
+          MenuValueLabel(title: state.displayMenu, value: shown, symbol: Self.displaySymbol)
+        }
       }
     }
   }

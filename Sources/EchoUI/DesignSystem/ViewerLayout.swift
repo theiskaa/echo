@@ -54,6 +54,8 @@ public enum ViewerLayout {
   static let barButton: CGFloat = 44
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
+  /// The widest the display's name stands beside its symbol in iOS's bar, cut past it.
+  static let displayName: CGFloat = 190
   static let statsWidth: CGFloat = 196
   /// How far down the stats card stands from the picture's top: on a Mac clear under the speaker in the same corner,
   /// and on iOS under the zoom map, the zoom hint's reach (``ZoomHintLook/foot``) and the files card, which stands
