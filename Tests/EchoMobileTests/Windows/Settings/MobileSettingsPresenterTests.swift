@@ -57,10 +57,12 @@ struct MobileSettingsPresenterTests {
     let keyboard = state.keyboard
     #expect(state.saveEnergy.symbol == SettingsRowSymbols.saveEnergy)
     #expect(state.saveEnergy.tint == .green)
+    #expect(state.haptics?.symbol == SettingsRowSymbols.haptics)
+    #expect(state.haptics?.tint == .pink)
     #expect(state.files.symbol == SettingsRowSymbols.sentFiles)
     #expect(state.files.tint == .blue)
     let plain = [
-      keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
+      keyboard.showKeys.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
       keyboard.remaps.symbol, keyboard.periodEscapes.symbol, keyboard.swipeKey.symbol, state.touch.leftHanded.symbol,
       state.touch.dragging.symbol,
     ]
@@ -304,8 +306,8 @@ struct MobileSettingsPresenterTests {
 
   @Test("the haptics switch shows only where the device plays haptics")
   func hapticsSwitch() {
-    #expect(settings().keyboard.haptics == nil)
-    let haptics = settings(MobileKeysChoice(haptics: false, playsHaptics: true)).keyboard.haptics
+    #expect(settings().haptics == nil)
+    let haptics = settings(MobileKeysChoice(haptics: false, playsHaptics: true)).haptics
     #expect(haptics?.title == "Haptics")
     #expect(haptics?.isOn == false)
   }

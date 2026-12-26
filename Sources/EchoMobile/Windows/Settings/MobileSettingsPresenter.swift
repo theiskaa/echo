@@ -7,9 +7,9 @@ import Foundation
 /// the top of the first page, changed where it stands; a row for Keyboard (``keyboard(_:shortcut:menuBar:)``), with
 /// the control shortcut drawn as the Mac's Settings draws it, and for Touch (``touch(_:)``), how fingers point on a
 /// Mac with no pick, and the gestures; Files, where files sent or pasted go on every Mac (``sentFilesMenu(_:)``);
-/// Save Energy's switch with what it does under it; and the app's name, version and a line on it at the foot. The
-/// pages open over the first stay as the person left them. Esc closes Settings unless the control shortcut is being
-/// recorded or a name changed, which Esc ends instead. Pure.
+/// the switch for Echo's haptics, where the device plays them; Save Energy's switch with what it does under it; and the
+/// app's name, version and a line on it at the foot. The pages open over the first stay as the person left them. Esc
+/// closes Settings unless the control shortcut is being recorded or a name changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The sections the first page has a row for, in order.
   static let sections: [SettingsSection] = [.keyboard, .touch]
@@ -40,6 +40,7 @@ enum MobileSettingsPresenter {
       device: device(facts.look, ownName: facts.ownName, editing: editing, here: here),
       files: sentFilesMenu(facts.sentFiles),
       filesFootnote: MobileSettingsWords.sentFilesFootnote,
+      haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       saveEnergy: SwitchRowState(
         title: SettingLabelWords.saveEnergy,
         detail: nil,
@@ -65,6 +66,17 @@ enum MobileSettingsPresenter {
       ),
       aboutTitle: MobileSettingsWords.aboutTitle(facts.version),
       aboutNote: MobileSettingsWords.aboutNote
+    )
+  }
+
+  // The switch for Echo's haptics.
+  private static func haptics(_ isOn: Bool) -> SwitchRowState {
+    SwitchRowState(
+      title: MobileSettingsWords.haptics,
+      detail: MobileSettingsWords.hapticsDetail,
+      isOn: isOn,
+      symbol: SettingsRowSymbols.haptics,
+      tint: .pink
     )
   }
 

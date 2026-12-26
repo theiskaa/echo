@@ -3,6 +3,8 @@
 public enum SettingsRowSymbols {
   /// Save Energy, on the first page of iOS's Settings and on Picture in the Mac's.
   public static let saveEnergy = "leaf"
+  /// Haptics, on the first page of Settings on iOS.
+  public static let haptics = "iphone.radiowaves.left.and.right"
   /// Watching: what a new device may do, and a paired one's first chip, in the Mac's Settings.
   public static let watch = "eye"
   /// Controlling, in the same places.

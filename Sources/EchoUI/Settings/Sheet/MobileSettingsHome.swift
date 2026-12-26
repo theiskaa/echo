@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Settings' first page on iOS: this device's name, changed where it stands (``DeviceNameRow``), with who sees it under
 /// it; then one group, a row for each section, with the section's icon in its colour, its name and where it stands,
-/// each opening the section's page, and Files' menu after them, with what it is for under the group; Save Energy's
-/// switch with what it does under it; the app's name, version and a line on it at the foot (``SettingsFoot``); and the
-/// button that closes Settings in the bar.
+/// each opening the section's page, and Files' menu after them, with what it is for under the group; the
+/// switch for haptics, where the device plays them, and Save Energy's with what it does under them; the app's name,
+/// version and a line on it at the foot (``SettingsFoot``); and the button that closes Settings in the bar.
 struct MobileSettingsHome: View {
   let state: MobileSettingsState
   let send: (SettingsSheetEvent) -> Void
@@ -32,6 +32,9 @@ struct MobileSettingsHome: View {
         MenuRow(row: state.files) { send(.sentFiles($0)) }
       }
       FormGroup(footnote: state.saveEnergyNote, look: .sheet, rowsLead: .icon) {
+        if let haptics = state.haptics {
+          SwitchRow(row: haptics) { send(.haptics($0)) }
+        }
         SwitchRow(row: state.saveEnergy) { send(.settings(.picture(.saveEnergy($0)))) }
       }
       SettingsFoot(title: state.aboutTitle, note: state.aboutNote)

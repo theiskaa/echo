@@ -1,7 +1,7 @@
-/// Keyboard in Settings on iOS: the keys row first, the way to Customize Keys, when the row shows and whether Echo
-/// plays haptics; typing, Zoom to Type and Line Typing; and what an attached keyboard does, the control shortcut, which
-/// has a page of its own, its switches and Trackpad Swipes; with Customize Keys' page itself, and the form for a
-/// shortcut of the person's own while one is open.
+/// Keyboard in Settings on iOS: the keys row first, the way to Customize Keys and when the row shows; typing, Zoom to
+/// Type and Line Typing; and what an attached keyboard does, the control shortcut, which has a page of its own, its
+/// switches and Trackpad Swipes; with Customize Keys' page itself, and the form for a shortcut of the person's own
+/// while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
@@ -13,8 +13,6 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var shortcutForm: ShortcutEditorState?
   /// Show Keys: "Always", "When I touch" or "Never".
   public var showKeys: MenuRowState
-  /// The switch for Echo's haptics; nil where the device plays none.
-  public var haptics: SwitchRowState?
   /// Under the keys row's choices; nil where there is nothing to say.
   public var keysFootnote: String?
   /// "Typing", over its switches.
@@ -47,7 +45,6 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     editor: KeyRowEditorState,
     shortcutForm: ShortcutEditorState?,
     showKeys: MenuRowState,
-    haptics: SwitchRowState?,
     keysFootnote: String?,
     typing: String,
     zoomToType: SwitchRowState,
@@ -66,7 +63,6 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     self.editor = editor
     self.shortcutForm = shortcutForm
     self.showKeys = showKeys
-    self.haptics = haptics
     self.keysFootnote = keysFootnote
     self.typing = typing
     self.zoomToType = zoomToType
