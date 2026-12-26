@@ -69,6 +69,32 @@ download a new version. On iPhone and iPad, updates come through Apple.
 Read [how Echo checks devices and updates](docs/architecture.md#pairing-and-updates) or see
 [what stays on your devices](https://echotail.net/privacy). Please [report security concerns privately](SECURITY.md).
 
+## Linux / Omarchy Viewer (`echo-linux`)
+
+This fork adds a native Linux viewer ([`linux/`](linux/README.md)) so you can view and control Macs running **stock Echo** from Linux (Wayland / Hyprland / Omarchy) with full 4:4:4 Retina clarity and low latency.
+
+### Quick Install (Omarchy / Arch Linux)
+
+```sh
+sudo pacman -S --needed ffmpeg wl-clipboard libsecret wayland-protocols tailscale rust
+git clone https://github.com/rblalock/echo.git
+cd echo
+./linux/install-omarchy.sh
+```
+
+`install-omarchy.sh` builds `echo-linux`, installs `~/.local/bin/echo-linux`, extracts Echo's app icon, and adds **Echo** to your app launcher (`SUPER + SPACE` → **Echo**).
+
+### Features
+
+- **Native Launcher Window:** Opens a standalone Wayland window listing your Tailscale Macs with live online, paired, and unlock-login status. First-time 6-digit pairing and optional unlock login happen right inside the window before transitioning into the live session.
+- **4:4:4 HEVC & Low Latency:** Zero-frame-delay HEVC 4:4:4 decoding (`libavcodec`) with direct Vulkan BT.709 YCbCr → RGB rendering (`wgpu`).
+- **Keyboard Shortcut Passthrough:** Grabs Wayland/Hyprland shortcuts while focused so `Super+C`, `Super+V`, `Super+W`, `Super+Space`, `Super+Tab`, etc. go straight to the Mac as `⌘` shortcuts. Tap **`Right Ctrl`** (or **`Ctrl+Alt+Shift+G`**) at any time to release shortcuts back to Linux.
+- **Top-Edge Hover Bar:** Move your cursor to the top-center edge to reveal controls for keyboard grab, **Fit / 1:1 Retina** scaling (with cursor-follow panning), clipboard sync, multi-display switching, `Cmd` modifier mapping (`Super` / `Alt`), live FPS/RTT stats, fullscreen, and close.
+- **Unlock Locked Macs:** Supports Echo 0.3.0+'s native lock-screen unlock (turn on **Unlock** for your Linux device in Echo's **Settings → Macs**), with automatic fallback to Apple Screen Sharing when needed. Click the key icon (or press `L`) in the launcher to save your macOS login in your Linux system keyring.
+- **Clipboard & Drag-and-Drop:** `⌘V` pushes your Wayland clipboard to the Mac, unfocusing pulls text copied on the Mac back to Linux, and dropping local files or folders onto the window sends them to the Mac.
+
+See [`linux/README.md`](linux/README.md) for the full CLI reference and technical details.
+
 ## Contribution
 
 A [bug report](SUPPORT.md#ask-a-question-or-report-a-bug) with steps we can follow is a big help.
