@@ -395,19 +395,38 @@ struct TrackpadDragTests {
     #expect(moves(sent).last?.buttons == [])
   }
 
-  @Test("the lesson's drag lifted and left to run out ends the lesson, and a cut one goes back to its start")
-  func lessonDragWithoutRegrip() {
-    let (input, sent) = lessonAtDrag(ManualClock())
+  @Test("a finger back too late, just after the lesson's drag dropped, presses nothing; one landing later does")
+  func lateRegripPressesNothing() {
+    let clock = ManualClock()
+    let (input, sent) = lessonAtDrag(clock)
     drag(input, by: 80)
     _ = input.padLifted(sample(CGPoint(x: 80, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
-    #expect(input.lesson?.step == .regrip)
     _ = input.padWoke(at: .milliseconds(500) + PadDrag.grace, in: travel)
-    #expect(input.lessonEnded)
+    clock.advance(by: KeyRowLayout.settle / 2)
+    land(input, at: .seconds(1))
+    _ = input.padWoke(at: .seconds(1) + OneFinger.holdTime, in: travel)
+    _ = input.padLifted(sample(.zero, at: .seconds(2)), cancelled: false, in: travel)
     #expect(clicks(sent).isEmpty)
-    let (cut, _) = lessonAtDrag(ManualClock())
-    drag(cut, by: 80)
-    _ = cut.padJoined(in: travel, at: .seconds(1))
-    #expect(cut.lesson?.step == .drag)
+    clock.advance(by: KeyRowLayout.settle)
+    land(input, at: .seconds(3))
+    _ = input.padWoke(at: .seconds(3) + OneFinger.holdTime, in: travel)
+    #expect(downs(sent).count == 1)
+  }
+
+  @Test("the lesson's drag cut short, by another finger, a let go or a mouse's press, goes back to its start")
+  func lessonDragCutShort() {
+    let cuts: [(StageInput) -> Void] = [
+      { _ = $0.padJoined(in: travel, at: .seconds(1)) },
+      { $0.letGo() },
+      { $0.press(Click.primary, at: origin, in: picture, time: .seconds(1), by: .keyOrClick, reach: .zero) },
+    ]
+    for cut in cuts {
+      let (input, _) = lessonAtDrag(ManualClock())
+      drag(input, by: 80)
+      #expect(input.lesson?.step == .regrip)
+      cut(input)
+      #expect(input.lesson?.step == .drag)
+    }
   }
 
   private var travel: PadTravel {
@@ -451,7 +470,7 @@ struct TrackpadDragTests {
   // The trackpad's lesson practised up to its drag, each step passed as the person would and seen first.
   private func lessonAtDrag(_ clock: ManualClock) -> (StageInput, Recorder<InputMessage>) {
     let (input, sent) = StageInput.controlling(trackpad: true, clock: clock)
-    input.startLesson()
+    input.lessonAgain()
     clock.advance(by: TrackpadLesson.seen)
     let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)
     let finger = FingerMove(travel: slide, speed: 50, time: .zero, display: picture, room: picture.width)

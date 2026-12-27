@@ -40,8 +40,8 @@ extension StageInput {
   ) -> [PadSign] {
     padStroke = stroke
     padLocks = locks
-    padPractised = practising
-    padSettles = tookOnPad.map { elapsed() - $0 < KeyRowLayout.settle } ?? false
+    padPractised = practising || justNow(lessonEndedAt)
+    padSettles = justNow(tookOnPad)
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
@@ -155,6 +155,11 @@ extension StageInput {
     return true
   }
 
+  // Whether that was within the settle (``KeyRowLayout/settle``), on the input's own clock.
+  private func justNow(_ time: Duration?) -> Bool {
+    time.map { elapsed() - $0 < KeyRowLayout.settle } ?? false
+  }
+
   // Decisions whose time passed before a sample later than it was told, in order at their own times, so a wake that
   // came late never lets a later sample decide in its place.
   private func overdue(at time: Duration, in room: PadTravel) -> [PadSign] {
@@ -169,7 +174,7 @@ extension StageInput {
   }
 
   /// The pad is forgotten, as everything held was let go: a preview goes back to where the Mac has the pointer, and
-  /// nothing more of the stroke, the drag or the tap that armed one goes.
+  /// nothing more of the stroke, the drag or the tap that armed one goes. The lesson's drag goes back to its start.
   func forgetPad() {
     if let previewFrom {
       touch.cursor = previewFrom
@@ -177,6 +182,7 @@ extension StageInput {
     previewFrom = nil
     oneFinger = OneFinger()
     padDrag = PadDrag()
+    lessonDragCut()
   }
 
   /// The pad's stroke ended and what it did shows: the move waiting for the screen's next refresh goes now, so the
@@ -216,7 +222,7 @@ extension StageInput {
 
   private func carryPointer(_ step: OneFinger.Step, button: UInt8, in room: PadTravel, at time: Duration) -> [PadSign] {
     let picture = room.picture
-    // A stroke that landed as practice presses and clicks nothing once the lesson ended under it.
+    // A stroke that landed as practice, or just after the lesson ended, presses and clicks nothing.
     let practiceOver = padPractised && !practising
     switch step {
     case .tap where practiceOver || padSettles, .press where practiceOver, .committed where practiceOver:

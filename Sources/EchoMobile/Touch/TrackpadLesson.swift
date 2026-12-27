@@ -4,7 +4,7 @@ import EchoUI
 /// The trackpad's lesson, a step for each of its gestures in their order (``PadGesture``), each passed only by doing
 /// it on the pad: a finger sliding far enough, a tap of one finger, two fingers scrolling far enough, a tap of two,
 /// then a whole drag: a tap, a pause and a move far enough, a lift and a finger back carrying it on far enough, and a
-/// drop the person makes. A drag dropped by hand before a finger came back to it ends the lesson too, as it was a
+/// drop the person makes. A drag dropped by hand before a finger carried it on ends the lesson too, as it was a
 /// whole drag; one that ends any other way goes back to its start. What is done before a step has stood long enough to
 /// be seen doesn't count, so a gesture already under way as the lesson begins, or as a step comes, never passes a step
 /// the person didn't see; a drag's regrip and drop follow the drag the lesson saw, and count at once. Pure.
@@ -46,7 +46,7 @@ nonisolated struct TrackpadLesson: Equatable {
   /// How far a finger back on a drag carries it before the regrip's step passes, in points on the glass. Unmeasured.
   static let regripTravel: CGFloat = 40
 
-  /// The step under way; nil once the last is passed.
+  /// The step under way; nil once the lesson is done.
   private(set) var step: PadGesture?
   /// Whether the person asked for it, with Play the Trackpad Lesson; else it began by itself.
   let asked: Bool
@@ -65,7 +65,7 @@ nonisolated struct TrackpadLesson: Equatable {
     since = time
   }
 
-  /// Whether every step is passed.
+  /// Whether the lesson is done.
   var isDone: Bool {
     step == nil
   }
@@ -164,7 +164,7 @@ nonisolated struct TrackpadLesson: Equatable {
     time - since >= Self.seen
   }
 
-  // The next step comes, or the lesson is done.
+  // The next step comes.
   private mutating func pass(at time: Duration) {
     step = step.flatMap { PadGesture(rawValue: $0.rawValue + 1) }
     since = time

@@ -48,6 +48,7 @@ extension StageInput {
       // A button the pad's drag holds comes up before a mouse or the Pencil presses it again, so one owner lets it go.
       if button == Click.primary, padDrag.letGo() {
         release(button, at: point, in: picture)
+        lessonDragCut()
       }
       let messages = pointer.press(button, at: point, in: picture, time: time, reach: reach)
       // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
