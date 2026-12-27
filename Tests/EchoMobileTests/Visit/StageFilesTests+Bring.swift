@@ -33,10 +33,10 @@ extension StageFilesTests {
     return (root, arrivals)
   }
 
-  // Whether nothing is left arriving: only each visit's own folder, empty, as each arrival's folder went.
+  // Whether nothing is left arriving: only the launch's folder and each visit's own in it, empty.
   private static func nothingArriving(in root: URL) throws -> Bool {
     try OnDisk.everything(under: root.appending(path: "Arriving"))
-      .allSatisfy { !$0.contains("/") }
+      .allSatisfy { $0.split(separator: "/").count <= 2 }
   }
 
   @Test("two files and a folder copied on the Mac wait for Bring, then are saved whole in its folder, with Share…")
