@@ -43,11 +43,10 @@ when another device opens it, the first one is disconnected.
 
 1. On the shared Mac, click Echo in the menu bar and choose **Pair iPhone or iPad…**.
 2. On your iPhone or iPad, open Echo, tap **Scan Code** and point the camera at the code on the Mac.
-   The first time you open Echo, tap **Get Started**, then **Other Ways to Add a Mac** and
-   **Scan its code** instead.
+   If Echo already has a Mac, tap the scan symbol at the bottom of the list instead. The first time
+   you open Echo, tap **Get Started**, then **Other Ways to Add a Mac** and **Scan its code**.
 3. Wait until your iPhone or iPad says **Click Allow**. Check the request on the Mac, then click
-   **Allow** if it's yours. Keep the code private.
-4. Tap the Mac in Echo to open it.
+   **Allow** if it's yours. The Mac then opens by itself. Keep the code private.
 
 Prefer to pair without the camera? Pick a Mac from the list or enter its Tailscale name.
 Echo will ask you to compare the codes on both screens.
@@ -88,8 +87,8 @@ If you let a MacBook open your iMac, the iMac still needs your approval to open 
 You make these choices on the Mac you're sharing.
 
 - **Control** lets the device click and type. Leave it off if you only want to share the view.
-  For an iPhone or iPad this isn't asked: before you show the code, open **Settings → This Mac** and
-  set **New devices can** to **Watch**.
+  For an iPhone or iPad that scans a code this isn't asked: before you show the code, open
+  **Settings → This Mac** and set **New devices can** to **Watch**.
 - **Remember** lets the device reconnect without asking you each time. An iPhone or iPad that
   scanned a code is always remembered.
 - **Sound** lets a remembered device hear everything your Mac plays, including calls and alerts.

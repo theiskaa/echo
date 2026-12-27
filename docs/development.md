@@ -1,7 +1,8 @@
 # Developing Echo
 
 You can build Echo and run the Mac tests on one Apple silicon Mac running macOS 26 or later.
-Install the full version of Xcode. If you plan to work on the iPhone or iPad app, install iOS
+Install the full version of Xcode 27.2 or later: Echo uses types that Xcode 26 doesn't have, and we
+haven't tried anything between the two. If you plan to work on the iPhone or iPad app, install iOS
 platform support and an iOS simulator runtime in Xcode too.
 
 We use Xcode 27.2 in [CI](../.github/workflows/check.yml). [Package.swift](../Package.swift)
@@ -57,9 +58,6 @@ If `xcodebuild` says you're using Command Line Tools, run `xcode-select -p` to s
 installation is active. To use Xcode in this shell, run
 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Adjust the path if you keep
 Xcode somewhere else.
-
-If `FixtureBytesTests` reports truncated paths like `ixtures/v5/…` in a temporary checkout under
-`/private/tmp`, retry from a fresh checkout in your home directory. Leave the fixtures intact.
 
 ## Mobile builds and tests
 

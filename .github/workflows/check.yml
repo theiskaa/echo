@@ -19,7 +19,8 @@ jobs:
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     # Xcode 27.2 (27B52) is the maintainers' toolchain, Swift 6.4.2; macos-26 stops at Xcode 26.6.
     runs-on: xcode-27
-    timeout-minutes: 50
+    # A run took 50 minutes before the iPhone's tests joined it, most of it on a runner with few cores.
+    timeout-minutes: 80
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     # An explicit bash runs each step with pipefail, so a build piped into tee fails its step when the build fails.
@@ -93,6 +94,7 @@ jobs:
           grep -q StageController "$RUNNER_TEMP/symbols" ||
             { echo "::error::The iOS release build is without StageController, so its symbols weren't read."; exit 1; }
       - name: simulator tests
+        id: simulator
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         # Mobile's, the UI's and the model's tests again, where what is fenced for iOS runs: in a simulator of the
         # step's own, named for the run and deleted after by its id, here and in the cleanup step below, which runs
@@ -148,6 +150,29 @@ jobs:
               exit 1
             fi
           done
+      - name: iPhone tests
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        # The same build's tests once more on an iPhone, whose screen, safe areas and kind an iPad never has.
+        timeout-minutes: 10
+        run: |
+          sim=$(xcrun simctl create "Echo CI $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            com.apple.CoreSimulator.SimDeviceType.iPhone-17)
+          echo "$sim" > "$RUNNER_TEMP/simulator"
+          trap 'xcrun simctl delete "$sim" || echo "::warning::The simulator $sim was not deleted."' EXIT
+          xcrun simctl bootstatus "$sim" -b
+          xcodebuild test-without-building -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
+            -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/iphone.xcresult"
+      - name: failed simulator results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator-results-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/simulator.xcresult
+            ${{ runner.temp }}/iphone.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
       - name: simulator cleanup
         if: ${{ always() }}
         run: |
