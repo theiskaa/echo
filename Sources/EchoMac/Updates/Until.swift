@@ -1,3 +1,4 @@
+import EchoLink
 import Observation
 
 /// Returns once `condition` holds, reading it again only when something it read changes, or once the caller is
@@ -27,14 +28,5 @@ func until(
   orAfter wait: Duration,
   pause: @escaping @MainActor (Duration) async throws -> Void
 ) async {
-  await withTaskGroup(of: Void.self) { group in
-    group.addTask {
-      await until(condition)
-    }
-    group.addTask {
-      try? await pause(wait)
-    }
-    await group.next()
-    group.cancelAll()
-  }
+  await within(wait, pause: pause) { await until(condition) }
 }

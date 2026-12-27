@@ -5,7 +5,7 @@ extension FileRead {
   /// reading fails. Closing closes the handle.
   ///
   /// - Parameter handle: The open file.
-  init(_ handle: FileHandle) {
+  public init(_ handle: FileHandle) {
     self.init(
       read: { count in
         // Each read's bytes wait in an autorelease pool, which a task drains only as it waits: a loop reading 1 GB held

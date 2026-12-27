@@ -1,5 +1,6 @@
 import CoreServices
 import CryptoKit
+import EchoLink
 import Foundation
 
 /// Where Echo's updates come from and who signs them: the feed's HTTPS address and Ed25519 key, and our team, all
@@ -163,12 +164,12 @@ nonisolated struct UpdateSource: Sendable {
   private static func digest(of file: URL, size: Int) throws(UpdateFailure) -> String {
     let handle: FileHandle
     do { handle = try FileHandle(forReadingFrom: file) } catch { throw .save }
-    defer { try? handle.close() }
+    let blocks = FileRead(handle)
+    defer { blocks.close() }
     var digest = SHA256()
     var count = 0
     while true {
-      let block: Data
-      do { block = try handle.read(upToCount: readBlockBytes) ?? Data() } catch { throw .save }
+      guard let block = blocks.read(readBlockBytes) else { throw .save }
       guard !block.isEmpty else { break }
       count += block.count
       guard count <= size else { throw .invalid }

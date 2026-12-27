@@ -531,11 +531,24 @@ final class UpdateControllerTests {
     #expect(preferences.lastUpdateCheck == nil)
   }
 
-  @Test("a check made by opening the window shows nothing unless a newer version is out")
+  @Test("a check made by opening the window shows nothing where it fails, and runs again at the next opening")
   func quietCheckIsQuiet() async throws {
-    let card = try controller(check: { _ throws(UpdateFailure) in throw .network })
+    var fails = true
+    let card = try controller(
+      check: { _ throws(UpdateFailure) in
+        guard fails else { return self.release }
+        throw .network
+      }
+    )
     card.checkWhenOpened()
     #expect(card.phase == .quietCheck)
     await eventually { card.phase == .idle }
+    fails = false
+    card.checkWhenOpened()
+    try #require(card.phase == .quietCheck)
+    await untilObserved { card.phase == .available(release) }
+    card.dismiss()
+    card.checkWhenOpened()
+    #expect(card.phase == .idle)
   }
 }

@@ -84,8 +84,12 @@ struct UpdateRecoveryTests {
         try Data("{".utf8)
           .write(to: pending.appending(path: "transaction.json"))
       }
+      let longAgo = Date(timeIntervalSinceNow: -2 * TimeInterval(UpdateLeftovers.setAsideFor.components.seconds))
+      try manager.setAttributes([.modificationDate: longAgo], ofItemAtPath: pending.path)
       #expect(try await !UpdateRecovery.recover(at: staged.installed, keep: { _ in }, verify: { _ in false }))
       #expect(try InstallFixture.build(at: staged.installed) == "10")
+      // Set aside just now, however long ago the install broke, so the same launch's sweep keeps it.
+      await UpdateLeftovers.sweep(beside: staged.installed)
       #expect(try InstallFixture.build(at: InstallFixture.preservedBackup(beside: staged.installed)) == "11")
       _ = try UpdateTransaction.begin(staged, sharing: nil)
     }
@@ -102,6 +106,21 @@ struct UpdateRecoveryTests {
         try await UpdateRecovery.recover(at: staged.installed, keep: { _ in }, verify: { _ in true })
       }
       #expect(manager.fileExists(atPath: pending.path))
+    }
+  }
+
+  @Test("an install another account began is left as it is, and Echo starts here as usual")
+  func anotherAccounts() async throws {
+    try await InstallFixture.withInstall { staged in
+      let transaction = try UpdateTransaction.begin(staged, sharing: nil)
+      let recovered = try await UpdateRecovery.recover(
+        at: staged.installed,
+        account: geteuid() + 1,
+        keep: { _ in },
+        verify: { _ in true }
+      )
+      #expect(!recovered)
+      #expect(FileManager.default.fileExists(atPath: transaction.folder.path))
     }
   }
 

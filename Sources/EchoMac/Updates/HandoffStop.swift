@@ -26,16 +26,9 @@ enum HandoffStop {
     _ app: NSRunningApplication,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async -> Bool {
-    let (ends, ended) = AsyncStream<Void>.makeStream()
-    let watch = app.observe(\.isTerminated, options: [.initial, .new]) { app, _ in
-      if app.isTerminated {
-        ended.finish()
-      }
-    }
-    defer { watch.invalidate() }
     do {
       let ending: @Sendable () async throws(UpdateFailure) -> Void = {
-        for await _ in ends {}
+        await OtherCopies.ended([app])
       }
       try await withDeadline(
         HandoffLaunch.launchLimit,

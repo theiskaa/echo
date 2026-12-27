@@ -27,6 +27,8 @@ enum Reopen {
           _ = try await open(app, arguments: inThisPlace)
           outsideTasks { NSApplication.shared.terminate(nil) }
         } catch {
+          let reason = error as NSError
+          Log.updates.error("Echo didn't reopen: \(reason.domain, privacy: .public) \(reason.code, privacy: .public)")
           failed()
         }
       }

@@ -14,6 +14,8 @@ struct UpdateCheck {
   let macOS: OperatingSystemVersion
   /// Whether the check is still quiet: one the person asks for meanwhile is shown from then on.
   let isQuiet: () -> Bool
+  /// Hears that the feed was read, so a check that failed doesn't count as the day's.
+  let answered: () -> Void
   /// Shows what the check found.
   let show: (UpdatePhase) -> Void
 
@@ -23,6 +25,7 @@ struct UpdateCheck {
   func run(_ source: UpdateSource) async {
     do throws(UpdateFailure) {
       let release = try await steps.check(source)
+      answered()
       guard !Task.isCancelled else { return }
       if try release.available(after: build, on: macOS) {
         show(.available(release))

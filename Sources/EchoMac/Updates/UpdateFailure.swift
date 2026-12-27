@@ -22,6 +22,8 @@ nonisolated enum UpdateFailure: Error, Equatable {
   case restore
   /// An earlier install's folder is still beside Echo, which the next launch settles.
   case unfinished
+  /// An install another account began is still beside Echo, which only Echo opened there settles.
+  case unfinishedElsewhere
   /// Echo on disk is no longer the copy that runs.
   case changed
   /// Another process, in any account, runs from the installed app.
@@ -34,7 +36,7 @@ nonisolated enum UpdateFailure: Error, Equatable {
   /// Whether trying again may work, so the card offers Retry.
   var canRetry: Bool {
     switch self {
-    case .invalid, .network, .save, .launch, .slowLaunch, .inUse, .busy: true
+    case .invalid, .network, .save, .launch, .slowLaunch, .unfinishedElsewhere, .inUse, .busy: true
     case .unconfigured, .incompatible, .location, .restore, .unfinished, .changed, .unstopped: false
     }
   }
