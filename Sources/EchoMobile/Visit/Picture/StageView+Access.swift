@@ -38,6 +38,31 @@
       }
     }
 
+    /// How VoiceOver passes touches on: while the person controls the Mac only once they double-tap the picture, so a
+    /// finger looking for a button never moves the Mac's pointer or clicks there; while they watch at once, as nothing
+    /// reaches the Mac.
+    override var accessibilityDirectTouchOptions: UIAccessibility.DirectTouchOptions {
+      get {
+        pane?.input.controlling == true ? .requiresActivation : []
+      }
+      set {
+        super.accessibilityDirectTouchOptions = newValue
+      }
+    }
+
+    /// What VoiceOver says a finger does once touches go to the Mac, and how to start; nothing while watching.
+    override var accessibilityHint: String? {
+      get {
+        guard let pane, let chrome = pane.chrome, pane.input.controlling else {
+          return nil
+        }
+        return MobileWords.controlHint(chrome.name, pointing: pane.input.touchMode)
+      }
+      set {
+        super.accessibilityHint = newValue
+      }
+    }
+
     /// VoiceOver's actions on the stage: while the person controls the Mac, Right Click at the pointer, as the pad's
     /// corner and a hold do, and on the trackpad Start Drag there, or Drop while it holds; its ways to zoom; and while
     /// zoomed past Fit, its ways to move the view.

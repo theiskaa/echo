@@ -30,7 +30,7 @@ struct HeaderTitle: View {
     words
       .lineLimit(1)
       .accessibilityElement(children: .combine)
-      .accessibilityHidden(header.name.isEmpty)
+      .accessibilityHidden(while: header.name.isEmpty)
       .accessibilityLabel(spoken)
       .accessibilityAddTraits(.isHeader)
       .accessibilityActions {

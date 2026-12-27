@@ -27,7 +27,7 @@ public struct MainView<Picture: View>: View {
       // Disabled, so nothing in it offers the splash's disc a place either.
       window
         .disabled(state.introduction != nil)
-        .accessibilityHidden(state.introduction != nil)
+        .accessibilityHidden(while: state.introduction != nil)
         .environment(\.isUnderIntroduction, state.introduction != nil)
       introduction
     }

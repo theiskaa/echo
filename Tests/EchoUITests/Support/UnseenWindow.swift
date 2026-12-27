@@ -58,6 +58,43 @@
       .compactMap(\.self)
     }
 
+    /// What VoiceOver comes to in a view, each thing by what it says, or empty where it says nothing. SwiftUI tells it
+    /// only while the app says something like VoiceOver is there, which it does for as long as this looks.
+    ///
+    /// - Parameters:
+    ///   - view: The view.
+    ///   - size: How large it is laid out.
+    /// - Returns: What each thing says, in the order VoiceOver comes to them.
+    static func spoken(in view: some View, size: CGSize) -> [String] {
+      let app = NSApplication.shared
+      app.setValue(true, forKey: listening)
+      defer { app.setValue(false, forKey: listening) }
+      return show([view], size: size) { words(in: $0) }
+        .flatMap(\.self)
+    }
+
+    private static let listening = "accessibilityEnhancedUserInterface"
+
+    // What each thing in `parent` says, its name, an AppKit control's title, its value and its hint, and what is in it.
+    // What only holds others is left out, and a scroll bar whole.
+    private static func words(in parent: NSObject) -> [String] {
+      let children = parent.value(forKey: "accessibilityChildren") as? [NSObject] ?? []
+      return children.flatMap { child -> [String] in
+        switch child.value(forKey: "accessibilityRole") as? String {
+        case NSAccessibility.Role.scrollBar.rawValue:
+          return []
+        case NSAccessibility.Role.group.rawValue, NSAccessibility.Role.scrollArea.rawValue:
+          return words(in: child)
+        default:
+          let said = ["accessibilityLabel", "accessibilityTitle", "accessibilityValue", "accessibilityHelp"]
+            .filter { child.responds(to: NSSelectorFromString($0)) }
+            .compactMap { child.value(forKey: $0) }
+            .compactMap { ($0 as? NSAttributedString)?.string ?? $0 as? String }
+          return [said.joined(separator: ", ")] + words(in: child)
+        }
+      }
+    }
+
     // Shows each view in turn, and hands back what `look` finds there.
     private static func show<Found>(
       _ views: some Sequence<some View>,

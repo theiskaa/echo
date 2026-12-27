@@ -2,6 +2,7 @@ import AppKit
 import EchoFront
 import EchoHost
 import EchoUI
+import SwiftUI
 
 /// The banner at the top right of the screen when another Mac connects, or what it may do changes, with Stop, and again
 /// once the person is back at this Mac, if they may have missed it (``BannerShowing``). It fades after a few seconds,
@@ -91,6 +92,10 @@ final class BannerController {
       askedAt = .now
     }
     fade.show()
+    if let said = showing.said {
+      AccessibilityNotification.Announcement(said)
+        .post()
+    }
     hold.stop()
     guard state.fix == nil, state.ask == nil else {
       return
@@ -105,6 +110,7 @@ final class BannerController {
   // at the top right of the screen at once. False without a screen to put it on.
   private func draw(_ state: BannerState) -> Bool {
     hosting.rootView = BannerView(state: state) { [weak self] in self?.handle($0) }
+    window.setAccessibilityTitle(state.title)
     guard !window.isVisible else {
       return true
     }

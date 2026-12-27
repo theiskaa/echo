@@ -69,9 +69,11 @@ final class ApprovalController {
     let left = AllowRule.left(after: AllowRule.elapsed(since: since, now: now()))
     let state = ApprovalPresenter.prompt(request, choice: choice, left: left)
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
+    window.setAccessibilityTitle(state.title)
     // Each request is seen before it can be allowed, also one that replaced another on the same prompt, and never
     // inherits the keyboard from the last: Esc answers only a request the person clicked.
-    if press.shows(request), window.isKeyWindow {
+    let isNew = press.shows(request)
+    if isNew, window.isKeyWindow {
       fade.drop()
     }
     // A prompt already counting down is only redrawn, and placed again once its size changed; one taken off for a new
@@ -80,6 +82,10 @@ final class ApprovalController {
       place(hosting.fittingSize)
     }
     fade.show()
+    if isNew {
+      AccessibilityNotification.Announcement("\(state.title) \(state.message)")
+        .post()
+    }
     guard ticking == nil else {
       return
     }
@@ -131,6 +137,7 @@ final class ApprovalController {
         return
       }
       self.hosting.rootView = ApprovalView(state: state) { _ in }
+      self.window.setAccessibilityTitle(state.title)
       self.place(self.hosting.fittingSize)
     }
     AccessibilityNotification.Announcement(state.title)

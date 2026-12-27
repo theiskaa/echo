@@ -266,7 +266,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         $0.opacity(showsPicture ? 1 : 0)
       }
       .transaction(value: showsPicture) { letsThrough(&$0) }
-      .accessibilityHidden(!showsPicture)
+      .accessibilityHidden(while: !showsPicture)
       keyRow
         .transaction(value: showsPicture) { letsThrough(&$0) }
     }

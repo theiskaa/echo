@@ -48,7 +48,9 @@ final class GuardNoteController {
     else {
       return
     }
-    hosting.rootView = GuardNoteView(state: GuardNotePresenter.note(thisMac: name()))
+    let note = GuardNotePresenter.note(thisMac: name())
+    hosting.rootView = GuardNoteView(state: note)
+    window.setAccessibilityTitle(note.title)
     let point = GuardNotePresenter.screenPoint(location, mainHeight: main.frame.height)
     // The note lets clicks through, so the window clicked can be the one under it.
     var number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)

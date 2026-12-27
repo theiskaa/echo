@@ -423,11 +423,19 @@ enum MobileWords {
     )
   }
 
-  static func trackpadHint(_ name: String) -> String {
-    String(
-      localized: "Move a finger to move \(name)'s pointer. Tap to click.",
-      comment: "VoiceOver: the hint on the Mac's picture while the person controls it in Trackpad mode; the Mac's name"
-    )
+  static func controlHint(_ name: String, pointing: TouchMode) -> String {
+    switch pointing {
+    case .touch:
+      String(
+        localized: "Double-tap to start. Then tap to click on \(name), or slide a finger to scroll.",
+        comment: "VoiceOver: the hint on the Mac's picture while controlling it in Touch mode; the Mac's name"
+      )
+    case .trackpad:
+      String(
+        localized: "Double-tap to start. Then move a finger to move \(name)'s pointer, and tap to click.",
+        comment: "VoiceOver: the hint on the Mac's picture while controlling it in Trackpad mode; the Mac's name"
+      )
+    }
   }
 
   static func switchesApps(_ name: String) -> String {

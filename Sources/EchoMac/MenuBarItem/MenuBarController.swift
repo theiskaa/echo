@@ -57,6 +57,7 @@ final class MenuBarController: NSObject {
     hosting = CardHostingView(rootView: PanelView(state: first, opening: 0, isOpen: false) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]
     panel = CardWindow(content: hosting.pinnedToTop(), top: PanelLayout.below)
+    panel.setAccessibilityTitle(MenuWords.title)
     super.init()
     hosting.resized = { [weak self] in
       self?.fit($0)

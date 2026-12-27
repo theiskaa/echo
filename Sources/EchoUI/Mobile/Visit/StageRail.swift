@@ -242,6 +242,7 @@ struct StageRail: View {
       }
       .buttonStyle(.circle(.primary, WatchingBarLayout.railButton))
       .accessibilityLabel(watching.take)
+      .accessibilityHint(watching.note)
       Text(watching.take)
         .font(Typography.railWords)
         .multilineTextAlignment(.center)
@@ -251,7 +252,7 @@ struct StageRail: View {
     }
     .opacity(watching.reconnecting ? 0 : 1)
     .disabled(watching.reconnecting)
-    .accessibilityHidden(watching.reconnecting)
+    .accessibilityHidden(while: watching.reconnecting)
   }
 
   private static let backSymbol = "chevron.backward"

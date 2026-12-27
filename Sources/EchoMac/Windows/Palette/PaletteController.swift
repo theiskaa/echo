@@ -54,6 +54,7 @@ final class PaletteController {
     hosting = NSHostingView(rootView: PaletteOverlay(state: nil) { _ in })
     hosting.sizingOptions = []
     window = PaletteWindow(content: hosting)
+    window.setAccessibilityTitle(PaletteWords.title)
     window.resigned = { [weak self] in
       self?.answer(.close)
     }

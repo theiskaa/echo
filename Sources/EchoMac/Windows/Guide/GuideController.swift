@@ -301,7 +301,9 @@ final class GuideController {
     } landed: { [weak self] in
       self?.dropLanded()
     }
+    let state = state
     hosting.rootView = GuideView(state: state, icon: icon) { [weak self] in self?.handle($0) }
+    window.setAccessibilityTitle(state.title)
     guard !window.isVisible else {
       return
     }

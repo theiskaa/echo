@@ -71,7 +71,7 @@ struct KeyRowKeyFace: View {
       .accessibilityShowsLargeContentViewer {
         largeContent
       }
-      .accessibilityHidden(pageHidden)
+      .accessibilityHidden(while: pageHidden)
   }
 
   // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word or a
