@@ -14,7 +14,7 @@ struct ThisMacHead: View {
         Text(state.name)
           .font(Typography.settingsMacName)
           .lineLimit(SettingsLayout.deviceNameLines)
-          .help(state.name)
+          .named(state.name)
           .accessibilityAddTraits(.isHeader)
         StateLine(detail: state.standingLine, dot: state.standing.color)
           .font(Typography.settingsMacStanding)

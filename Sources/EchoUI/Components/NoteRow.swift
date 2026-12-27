@@ -34,7 +34,7 @@ struct NoteRow: View {
         NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
       }
       .padding(Spacing.xl)
-      .frame(width: SettingsLayout.formWidth)
+      .frame(width: PreviewStates.formWidth)
       .background(Colors.page)
     }
   }

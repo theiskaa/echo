@@ -16,7 +16,7 @@ struct PageHead<Picture: View, Ending: View>: View {
         Text(title)
           .font(Typography.settingsHead)
           .lineLimit(1)
-          .help(title)
+          .named(title)
         Text(detail)
           .font(Typography.settingsDetail)
           .foregroundStyle(.secondary)

@@ -4,7 +4,8 @@ import SwiftUI
 /// system's menu of choices, the chosen one showing, at its own width: before chevrons on a circle on the Mac. Where
 /// the menu may go under the row's name (``ControlLayout/controlMayGoUnder(at:wide:)``), as wherever text grows, the
 /// chosen one stands on one line, quietly, as a row's value, smaller where the row is narrower than it: the system's
-/// own menu keeps its room beside the name and breaks the name, or a long choice, inside a word there.
+/// own menu keeps its room beside the name and breaks the name, or a long choice, inside a word there. VoiceOver comes
+/// to the menu alone, named by the row's words.
 struct MenuRow: View {
   let row: MenuRowState
   let choose: (Int) -> Void
@@ -32,7 +33,7 @@ struct MenuRow: View {
         }
         // The choice takes a touch as tall as its row, and none of the row's height.
         .padding(.vertical, -look.rowInset.top)
-        .accessibilityLabel(row.title)
+        .rowSpoken(row.title, detail: row.detail)
         .accessibilityValue(row.chosenTitle)
       } else {
         Menu {
@@ -54,11 +55,12 @@ struct MenuRow: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .fixedSize()
-        .accessibilityLabel(row.title)
+        .rowSpoken(row.title, detail: row.detail)
         .accessibilityValue(row.chosenTitle)
       }
     }
     .endingWide()
+    .spokenByControl()
   }
 
   private var choices: some View {

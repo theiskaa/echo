@@ -143,12 +143,11 @@ struct FormGroup<Content: View>: View {
     let add = PreviewStates.addMacLocalNetworkOff
     let mac = PreviewStates.settingsMacs.macs[0]
     let links = PreviewStates.macLinks
-    let look = FormLook.page
     LightAndDark(alignment: .top) {
       FormGroup(
         title: mac.name,
         footnote: links.forget.detail,
-        look: look,
+        look: .page,
         action: FormAction(title: links.rename) {}
       ) {
         FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
@@ -172,8 +171,6 @@ struct FormGroup<Content: View>: View {
         if let note = add.localNetwork {
           NoteRow(text: note.text, action: FormAction(title: note.openSettings) {})
         }
-        LookingRow(title: PreviewStates.panelLooking.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
-          .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(Spacing.xl)
       .frame(width: 600)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A ``FormRow`` that ends in the system's own switch.
+/// A ``FormRow`` that ends in the system's own switch. VoiceOver comes to the switch alone, named by the row's words.
 struct SwitchRow: View {
   let row: SwitchRowState
   /// Whether its symbol is a device's, as this Mac's, which keeps a tile of its own.
@@ -14,7 +14,9 @@ struct SwitchRow: View {
         .controlSize(.small)
         .labelsHidden()
         .disabled(!row.isEnabled)
+        .rowSpoken(row.title, detail: row.detail)
     }
+    .spokenByControl()
   }
 }
 

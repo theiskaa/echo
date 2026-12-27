@@ -90,6 +90,7 @@
             .filter { child.responds(to: NSSelectorFromString($0)) }
             .compactMap { child.value(forKey: $0) }
             .compactMap { ($0 as? NSAttributedString)?.string ?? $0 as? String }
+            .filter { !$0.isEmpty }
           return [said.joined(separator: ", ")] + words(in: child)
         }
       }

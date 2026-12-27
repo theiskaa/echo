@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A wait of one length on a clock that is handed in, so a view never names the wall clock and a test moves its own:
 /// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's place,
-/// how long the rails go unused before they rest, and how long the arrows' dial takes to go.
+/// how long the rails go unused before they rest, how long the arrows' dial takes to go, and how long the palette waits
+/// for a keyboard.
 struct Wait: Sendable {
   /// How long it lasts.
   let length: Duration
@@ -49,6 +50,15 @@ struct Wait: Sendable {
   /// - Returns: The wait.
   static func dialLeaves(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
     Wait(.seconds(Motion.dialOut), on: clock)
+  }
+
+  /// The command palette standing unseen until the on-screen keyboard comes, before it comes alone
+  /// (``PalettePresenting``).
+  ///
+  /// - Parameter clock: The clock it is timed on.
+  /// - Returns: The wait.
+  static func paletteKeyboard(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(Motion.paletteKeyboardWait, on: clock)
   }
 
   /// Waits its length out.

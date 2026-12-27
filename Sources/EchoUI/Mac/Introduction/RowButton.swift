@@ -10,7 +10,7 @@ struct RowButton: View {
     Button(action: press) {
       Text(title)
         .font(Typography.headline)
-        .foregroundStyle(Colors.introductionLink)
+        .foregroundStyle(Colors.accentInk)
     }
     .buttonStyle(.capsule(.quiet, .large))
     .fixedSize()

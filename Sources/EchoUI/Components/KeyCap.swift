@@ -9,7 +9,7 @@ struct KeyCap: View {
       .font(Typography.keyCap)
       .tracking(ControlLayout.keyTracking)
       .padding(.horizontal, ControlLayout.keyCapPadding)
-      .frame(height: ControlLayout.keyCap)
+      .controlHeight(ControlLayout.keyCap)
       // A fill that follows the appearance, so the cap shows in light and dark.
       .background(Colors.keyCapFill, in: RoundedRectangle(cornerRadius: ControlLayout.keyCapRadius))
   }

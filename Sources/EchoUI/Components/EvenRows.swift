@@ -3,9 +3,6 @@ import SwiftUI
 /// Words in the least width that takes as many rows as their room does, to a point, so the rows are of a length. After
 /// them it takes what is as wide as their longest word, never seen, so it breaks none to make the rows even.
 struct EvenRows: Layout {
-  /// Whether they are; else they are as wide as they draw.
-  var isOn = true
-
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let words = subviews.first else {
       return .zero
@@ -23,7 +20,7 @@ struct EvenRows: Layout {
       words.sizeThatFits(ProposedViewSize(width: width, height: nil))
     }
     let whole = size(width)
-    guard isOn, let width, width.isFinite else {
+    guard let width, width.isFinite else {
       return whole
     }
     var fits = width

@@ -14,13 +14,13 @@ struct QRCodeFigureTests {
   @Test("the clear circle for Echo's mark leaves out at most 7% of a code, and a pairing code's at least 6%")
   func cover() throws {
     for side in sides {
-      let figure = try figure(side: side)
-      #expect(Double(figure.cleared) <= QRCodeLook.markCover * Double(side * side))
+      let cleared = QRCodeFigure.cleared(side: side, radius: try figure(side: side).markRadius)
+      #expect(Double(cleared) <= QRCodeLook.markCover * Double(side * side))
     }
     // The usual invite's code and the longest's.
     for side in [49, 69] {
-      let figure = try figure(side: side)
-      #expect(Double(figure.cleared) >= 0.06 * Double(side * side))
+      let cleared = QRCodeFigure.cleared(side: side, radius: try figure(side: side).markRadius)
+      #expect(Double(cleared) >= 0.06 * Double(side * side))
     }
   }
 

@@ -117,6 +117,7 @@ public struct PanelView: View {
       .padding(
         EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
       )
+      .accessibilityAddTraits(.isHeader)
     if state.isLooking {
       LookingRow(title: state.lookingTitle, moves: isOpen)
         .transition(.opacity)

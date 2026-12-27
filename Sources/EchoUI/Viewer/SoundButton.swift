@@ -39,10 +39,10 @@ public struct SoundButton: View {
         .padding(Self.reachRoom)
         .contentShape(Rectangle())
         .padding(-Self.reachRoom)
+        .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
-    .help(state.label)
-    .accessibilityLabel(state.label)
+    .named(state.label)
     .accessibilityValue(state.value)
     .accessibilityShowsLargeContentViewer()
     .animation(Motion.strong(Motion.crossFade), value: state.look)

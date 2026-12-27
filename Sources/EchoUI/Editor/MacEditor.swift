@@ -61,6 +61,9 @@ struct MacEditor: View {
             send(.cancel)
             return .handled
           }
+          // Save's shortcut answers a keyboard's Return only, not the on-screen keyboard's.
+          .submitLabel(.done)
+          .onSubmit { send(.save) }
         #endif
         Text(editor.note)
           .font(Typography.caption)

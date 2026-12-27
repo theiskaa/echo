@@ -111,7 +111,7 @@ struct ApprovalQuestion: View {
       }
       .frame(width: ApprovalLayout.width * 3)
       .padding(Spacing.xl)
-      .background(Colors.window)
+      .background(PreviewStates.windowGround)
     }
   }
 #endif

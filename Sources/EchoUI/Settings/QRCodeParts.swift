@@ -31,7 +31,7 @@ struct QRCodeParts: View {
     LightAndDark {
       if let modules = PreviewStates.pairCodeModules {
         QRCodeParts(modules: modules)
-          .background(Colors.window)
+          .background(PreviewStates.windowGround)
       }
     }
   }

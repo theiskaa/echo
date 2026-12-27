@@ -134,6 +134,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       #if os(macOS)
         .contentShape(.focusEffect, shape)
       #endif
+      .modifier(PointerLight(outline: shape))
   }
 
   // A capsule, or a circle, at one line. Where its words wrap it keeps the corners of one line, so they stay clear of
@@ -162,7 +163,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     switch drawn {
     case .plain, .quiet: Color.primary
     case .primary: Colors.onAccent
-    case .quietDefault: Colors.acting
+    case .quietDefault: Colors.accentInk
     case .off: Color.secondary
     }
   }

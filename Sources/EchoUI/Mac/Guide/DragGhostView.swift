@@ -82,7 +82,7 @@ public struct DragGhostView: View {
   #Preview("Playing, dark") {
     DragGhostView(path: DragGhostPath(from: CGPoint(x: 60, y: 160), to: CGPoint(x: 300, y: 70), start: .now))
       .frame(width: 360, height: 220)
-      .background(Colors.window)
+      .background(PreviewStates.windowGround)
       .preferredColorScheme(.dark)
   }
 #endif

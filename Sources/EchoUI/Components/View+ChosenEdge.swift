@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-  /// Rings the one chosen in a sidebar whose selection lies flat, only while the person has asked macOS for more
-  /// contrast, as its fill is close to the ground's.
+  /// Rings the one chosen in a sidebar, only while the person has asked for more contrast, as its fill is close to the
+  /// ground's.
   ///
   /// - Parameters:
   ///   - isChosen: Whether it is the one chosen.

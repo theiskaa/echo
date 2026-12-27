@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A glyph button's symbol in its circle: lit under the pointer on ``Motion/hover(_:)``, unless the window is being
-/// resized, and firmer while pressed; its ink, ring and fills turn pale on the dark card with the card's ground.
+/// resized, and firmer while pressed; the keyboard's focus ring follows the circle; its ink, ring and fills turn pale
+/// on the dark card with the card's ground.
 struct GlyphButtonBody: View {
   let configuration: ButtonStyleConfiguration
   let onStage: Bool
@@ -26,6 +27,9 @@ struct GlyphButtonBody: View {
         }
       }
       .contentShape(Circle())
+      #if os(macOS)
+        .contentShape(.focusEffect, Circle())
+      #endif
       .onHover { isHovered = $0 }
       .animation(configuration.isPressed ? nil : Motion.pressRelease, value: configuration.isPressed)
       .animation(Motion.hover(isLit), value: isLit)

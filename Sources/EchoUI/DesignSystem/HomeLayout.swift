@@ -50,12 +50,11 @@ enum HomeLayout {
   /// holds the window's controls and the lockup at its leading end, and Settings and the sidebar's button at its
   /// trailing end.
   static let listColumn: CGFloat = 344
-  /// Add a Mac, floating at the foot of the list's room at its trailing side: its side at the default text size, and
-  /// how far it stands up from that foot, which is above the home indicator.
+  /// Add a Mac, floating at the foot of the list's room at its trailing side: its side at the default text size.
   static let addButton: CGFloat = 56
   /// The card of the Mac opened last: its padding above and below, in from its sides as a row's content is
-  /// (``cardInset``), its corner, its tile, the tile's corner and symbol, and the
-  /// button at its corner that opens the Mac's menu.
+  /// (``cardInset``), its corner, its tile, the tile's corner and symbol, and the button at its corner that opens the
+  /// Mac's menu.
   static let cardPadding = Spacing.l
   static let cardCorner: CGFloat = 28
   static let cardTile: CGFloat = 60
@@ -82,6 +81,7 @@ enum HomeLayout {
   static let cardBesideFrom: CGFloat = 700
   /// How wide the list's column may grow with the card beside the other Macs.
   static let besideColumn: CGFloat = 960
+  /// How far Add a Mac stands up from the foot of the list's room, which is above the home indicator.
   static let addLift = Spacing.s
   /// The least room kept between the list's end and that button, so the last row, its info button at the same side,
   /// stands clear of it once the list is scrolled to its end, in any room and at any text size.

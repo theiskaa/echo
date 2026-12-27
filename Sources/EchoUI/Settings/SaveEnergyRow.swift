@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Save Energy on Picture: its leaf on a green tile, what it does, and before its switch the most frames a second
 /// without it and while it saves. The numbers are drawn only; the line under
-/// the name says them to VoiceOver.
+/// the name, which VoiceOver says for the switch, has them.
 struct SaveEnergyRow: View {
   let state: PicturePageState
   let set: (Bool) -> Void
@@ -21,8 +21,10 @@ struct SaveEnergyRow: View {
           .controlSize(.small)
           .labelsHidden()
           .disabled(!state.saveEnergy.isEnabled)
+          .rowSpoken(state.saveEnergy.title, detail: state.saveEnergy.detail)
       }
     }
+    .spokenByControl()
   }
 
   private var frames: some View {

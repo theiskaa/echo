@@ -16,8 +16,7 @@ struct IconChoice: View {
         .frame(width: EditorLayout.choice, height: EditorLayout.choice)
     }
     .buttonStyle(PillRowStyle(isSelected: isSelected, outline: RoundedRectangle(cornerRadius: Radius.tile)))
-    .help(name)
-    .accessibilityLabel(name)
+    .named(name)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 

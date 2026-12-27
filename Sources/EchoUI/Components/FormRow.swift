@@ -27,6 +27,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   @ViewBuilder let trailing: Trailing
   /// Whether the control is as wide as its words (``endingWide()``).
   private var endsWide = false
+  /// Whether the control says the row's words for VoiceOver (``spokenByControl()``).
+  private var controlSpeaks = false
   @Environment(\.formLook) private var look
   @Environment(\.rowsLead) private var lead
   @Environment(\.dynamicTypeSize) private var textSize
@@ -40,14 +42,14 @@ struct FormRow<Name: View, Trailing: View>: View {
       }
       if controlMayGoUnder {
         BesideOrUnderLayout(gap: look.tileGap, spacing: Spacing.s) {
-          words
+          spokenWords
           trailing
         }
       } else {
         // One gap between the name and the control, not the row's gap on each side of a spacer as well, so a short name
         // keeps its word whole beside a wide menu.
         HStack(spacing: 0) {
-          words
+          spokenWords
           Spacer(minLength: look.tileGap)
           trailing
         }
@@ -96,6 +98,11 @@ struct FormRow<Name: View, Trailing: View>: View {
     }
   }
 
+  private var spokenWords: some View {
+    words
+      .accessibilityHidden(while: controlSpeaks)
+  }
+
   private var words: some View {
     VStack(alignment: .leading, spacing: look.detailGap) {
       name
@@ -125,6 +132,14 @@ struct FormRow<Name: View, Trailing: View>: View {
   func endingWide() -> Self {
     var row = self
     row.endsWide = true
+    return row
+  }
+
+  /// The row with its words left to its control, which says them itself (``SwiftUI/View/rowSpoken(_:detail:)``), so
+  /// VoiceOver comes to the row once.
+  func spokenByControl() -> Self {
+    var row = self
+    row.controlSpeaks = true
     return row
   }
 }
@@ -179,7 +194,7 @@ extension FormRow where Name == Text {
         .toggleStyle(.switch)
         .controlSize(.small)
     }
-    .frame(width: SettingsLayout.formWidth)
+    .frame(width: PreviewStates.formWidth)
   }
 
   #Preview("Off, with a hint, in the Mac's Settings") {

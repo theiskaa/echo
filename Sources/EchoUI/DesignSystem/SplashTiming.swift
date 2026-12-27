@@ -17,8 +17,6 @@ enum SplashTiming {
   static let gather = 0.85
   static let gatherFor = 0.17
   static let gathered = 0.9
-  /// The page is laid out under it and holds still from here on.
-  static let ready = 0.90
   /// The ring opens.
   static let open = 1.02
   static let openFor = 0.46
