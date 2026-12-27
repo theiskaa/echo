@@ -113,6 +113,9 @@ extension ViewerSession {
       watching?.lidClosed = lid.closed
     case .typesLate:
       watching?.typesLate = true
+    case .otherAccount:
+      // Told at once, as the link may end before the notice that follows, and the visit still ends for it.
+      watching?.otherAccount = true
     case .streamStarted(let started):
       #if DEBUG
         measure.started(started, at: HostTime.now())

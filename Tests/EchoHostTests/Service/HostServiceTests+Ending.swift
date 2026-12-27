@@ -136,6 +136,43 @@ extension HostServiceTests {
     #expect(states.last?.viewer == nil)
   }
 
+  @Test("another account coming in front ends the session, its viewer told why just before the goodbye")
+  func otherAccount() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    async let stopped: Void = service.stop(otherAccount: true)
+    var heard: [ControlMessage] = []
+    while heard.last != .notice(.ended) {
+      heard.append(try await viewer.control.receive())
+    }
+    close()
+    await stopped
+    await served
+    #expect(heard.dropLast().last == .otherAccount(OtherAccount()))
+    #expect(states.last?.viewer == nil)
+  }
+
+  @Test("a viewer let in just as another account came in front is told why too")
+  func otherAccountTurnsAway() async throws {
+    let (service, store, _, _) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    await service.stop(otherAccount: true)
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    var heard: [ControlMessage] = []
+    while heard.last != .notice(.ended) {
+      heard.append(try await viewer.control.receive())
+    }
+    close()
+    await served
+    #expect(heard.dropLast().last == .otherAccount(OtherAccount()))
+  }
+
   @Test("forgetting the connected Mac ends its session")
   func forgetEnds() async throws {
     let (service, store, _, states) = try make()

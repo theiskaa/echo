@@ -6,6 +6,6 @@ import EchoLink
 nonisolated struct Serving: Sendable {
   /// Listens until cancelled, as ``HostService/run()`` does.
   var run: @Sendable (HostService) async throws(LinkError) -> Void
-  /// Ends the session and returns once it is over, as ``HostService/stop()`` does.
-  var stop: @Sendable (HostService) async -> Void
+  /// Ends the session and returns once it is over, as ``HostService/stop(otherAccount:)`` does.
+  var stop: @Sendable (HostService, _ otherAccount: Bool) async -> Void
 }

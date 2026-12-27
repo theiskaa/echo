@@ -85,7 +85,8 @@ struct VisitTries {
       reopening: reopening && goodbyes <= Self.quittingGoodbyes,
       since: droppedAt.map { at - $0 } ?? .zero,
       tries: tries,
-      givenUp: givenUp
+      givenUp: givenUp,
+      otherAccount: wasIn?.otherAccount == true
     )
   }
 

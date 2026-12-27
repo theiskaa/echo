@@ -4,6 +4,8 @@ import EchoLink
 /// seconds for two minutes; anything else ends the visit. A link given up after a silence waits for its first try
 /// too, as a standby was dialled each second already. An end that follows Screen Recording off there is Echo reopening
 /// there, as turning it on makes it do: it is tried again too, never at once, as the copy there is still quitting.
+/// Another account in front there ends it whatever came before: who answers next is that account's Echo, with another
+/// key.
 public struct ReconnectRule: Sendable {
   /// What to do next.
   public enum Step: Equatable, Sendable {
@@ -41,6 +43,8 @@ public struct ReconnectRule: Sendable {
     var tries: Int
     /// Whether the link was given up after a silence, standbys tried meanwhile.
     var givenUp: Bool
+    /// Whether another account came in front there.
+    var otherAccount: Bool
   }
 
   /// The next step after a link ended.
@@ -48,6 +52,9 @@ public struct ReconnectRule: Sendable {
   /// - Parameter end: How it ended, and where the visit's tries stood.
   /// - Returns: Whether to connect again, and when.
   func next(after end: End) -> Step {
+    if end.otherAccount {
+      return .end(.otherAccount)
+    }
     if end.stopped, !end.reopening {
       return .end(.stopped)
     }

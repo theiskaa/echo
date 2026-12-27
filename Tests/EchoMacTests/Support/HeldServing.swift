@@ -18,6 +18,8 @@ final class HeldServing: Sendable {
     case cancelled(Int)
     /// It was asked to stop.
     case stop(Int)
+    /// It was asked to stop, as another account came in front.
+    case stopBehind(Int)
   }
 
   private struct Held {
@@ -45,7 +47,7 @@ final class HeldServing: Sendable {
         let error = await self.run(service)
         throw error
       },
-      stop: { await self.stop($0) }
+      stop: { await self.stop($0, otherAccount: $1) }
     )
   }
 
@@ -125,16 +127,17 @@ final class HeldServing: Sendable {
     }
   }
 
-  private func stop(_ service: HostService) async {
+  private func stop(_ service: HostService, otherAccount: Bool) async {
     let number = number(service)
+    let step = otherAccount ? Step.stopBehind(number) : .stop(number)
     guard holdsStops else {
-      held.withLock { $0.log.append(.stop(number)) }
+      held.withLock { $0.log.append(step) }
       return
     }
     await withCheckedContinuation { (stop: CheckedContinuation<Void, Never>) in
       held.withLock { state in
         state.stops[number] = stop
-        state.log.append(.stop(number))
+        state.log.append(step)
       }
     }
   }

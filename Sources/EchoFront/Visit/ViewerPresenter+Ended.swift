@@ -7,6 +7,7 @@ extension ViewerPresenter {
   static func ended(_ ending: ViewerEnding, _ facts: ChromeFacts) -> Said {
     switch ending {
     case .stopped: stopped(facts)
+    case .otherAccount: otherAccount(facts)
     case .cantReach(let afterDrop): cantReach(afterDrop: afterDrop, facts)
     case .tailscaleOff: tailscaleOff(facts)
     case .notApproved: notApproved(facts)
@@ -35,6 +36,18 @@ extension ViewerPresenter {
       badge: grey(ViewerFigure.stopped),
       title: ViewerWords.stopped(facts.name),
       body: ViewerWords.stoppedBody(facts.name, here: facts.here),
+      secondary: close,
+      action: next(ViewerWords.openAgain, .again)
+    )
+    return Said(status: ViewerWords.stoppedState, message: message)
+  }
+
+  private static func otherAccount(_ facts: ChromeFacts) -> Said {
+    let message = ViewerMessage(
+      device: facts.otherFigure,
+      badge: grey(ViewerFigure.otherAccount),
+      title: ViewerWords.otherAccount(facts.name),
+      body: ViewerWords.otherAccountBody(facts.name),
       secondary: close,
       action: next(ViewerWords.openAgain, .again)
     )

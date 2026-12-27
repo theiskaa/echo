@@ -96,7 +96,7 @@ package enum ViewerWords {
   )
   static let otherKeyBody = String(
     localized:
-      "It answered with a different key, as it does after Echo is installed again. Pair again only if you know that happened.",
+      "It answered with a different key. If another account is in front there, switch back to yours. Pair again only if you know Echo was installed again.",
     comment: "Viewer: under the other-key title"
   )
   static let cantDecodeBody = String(
@@ -173,6 +173,20 @@ package enum ViewerWords {
     return String(
       localized: "It was stopped on \(name). You can open it again while it's shared.",
       comment: "Viewer: under the other Mac ended the session"
+    )
+  }
+
+  static func otherAccount(_ name: String) -> String {
+    String(
+      localized: "\(name) switched away from your account",
+      comment: "Viewer: another account, or the login window, came in front on the other Mac, which ended the session"
+    )
+  }
+
+  static func otherAccountBody(_ name: String) -> String {
+    String(
+      localized: "Echo shares only the account in front. Switch back to yours on \(name), then open it again.",
+      comment: "Viewer: under the other Mac switched away from your account"
     )
   }
 

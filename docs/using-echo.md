@@ -96,6 +96,10 @@ You make these choices on the Mac you're sharing.
 Sound and Unlock are off by default. You can change them later in **Settings → Devices**,
 in the **⋯** menu on the device's card.
 
+If your Mac has more than one account, Echo shares only the one in front. When someone switches to
+another account, the connection ends and your device says why. Open the Mac again once your account is
+back in front. A device keeps its pairing with one account on a Mac at a time.
+
 When your Mac locks, file transfers, clipboard sharing and sound stop. Regular clicks and
 keystrokes won't go through until you unlock the Mac. You can do that at the Mac itself or use
 **Unlock** on a device you've approved.

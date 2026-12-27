@@ -130,7 +130,7 @@
     static let panelCantListen = variant(panelEmpty) { state in
       state.callout = PanelCallout(
         title: "Sharing couldn't start",
-        detail: "Another copy of Echo may be open. Quit it, then try again.",
+        detail: "Another copy of Echo may be open, here or in another account. Quit it, then try again.",
         actions: [.init(title: "Try Again", event: .share(true))]
       )
       state.macs = [studioRow]

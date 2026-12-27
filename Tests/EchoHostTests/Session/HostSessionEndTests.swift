@@ -56,7 +56,7 @@ struct HostSessionEndTests {
     let clock = ManualClock()
     let held = host.held(by: fault)
     fault.hold()
-    async let said: Void = HostSession.sayGoodbye(on: held) { try await clock.sleep(for: $0) }
+    async let said: Void = HostSession.sayGoodbye(.goodbye, on: held) { try await clock.sleep(for: $0) }
     await eventually { clock.sleeping == 1 && fault.parked == 1 }
     clock.advance(by: HostSession.goodbye)
     await eventually { clock.sleeping == 1 }

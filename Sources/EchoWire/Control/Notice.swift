@@ -8,8 +8,8 @@ public enum Notice: UInt8, WireMessage {
   case screenRecordingOff = 3
   /// Accessibility is off for Echo on the shared Mac, so it can only be watched.
   case accessibilityOff = 4
-  /// The session ended from the shared Mac: Stop, Forget, sharing turned off, a newer session, or Echo quitting or
-  /// reopening there. The viewer ends its visit rather than connecting again.
+  /// The session ended from the shared Mac: Stop, Forget, sharing turned off, another account in front, a newer
+  /// session, or Echo quitting or reopening there. The viewer ends its visit rather than connecting again.
   case ended = 5
   /// The shared Mac couldn't start or keep its picture, for a reason other than Screen Recording.
   case pictureFailed = 6

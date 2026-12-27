@@ -32,7 +32,7 @@ enum MenuWords {
     comment: "Panel: the title of the problem when sharing couldn't start"
   )
   static let anotherCopy = String(
-    localized: "Another copy of Echo may be open. Quit it, then try again.",
+    localized: "Another copy of Echo may be open, here or in another account. Quit it, then try again.",
     comment: "Panel: why sharing couldn't start, and what to do"
   )
   static let tryAgain = String(localized: "Try Again", comment: "Panel: starts sharing again after it couldn't start")

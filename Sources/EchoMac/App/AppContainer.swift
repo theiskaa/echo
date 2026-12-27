@@ -76,11 +76,13 @@ final class AppContainer {
         )
       },
       folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept, sent: configuration.sent),
-      handingOver: handingOver
+      handingOver: handingOver,
+      isBehind: presence.isBehind
     )
     let echo = echo
     pane.thisMac = { echo.name }
     presence.mutesVisit(of: echo)
+    presence.sharesInFront(echo)
     updates = UpdateController(
       configuration: configuration,
       preferences: preferences,

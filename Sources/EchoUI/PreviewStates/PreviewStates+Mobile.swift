@@ -150,6 +150,7 @@
         PreviewSample(name: "picture-stopped", state: mobileMidVisit(mobilePictureStopped, "No picture")),
         PreviewSample(name: "cant-decode", state: mobileMidVisit(mobileCantDecode, "No picture")),
         PreviewSample(name: "ended", state: mobileEnded(mobileStopped, "Ended")),
+        PreviewSample(name: "other-account", state: mobileEnded(otherAccount, "Ended")),
         PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
         PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
         PreviewSample(name: "not-allowed", state: mobileEnded(mobileNotAllowed, "Not allowed")),

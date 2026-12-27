@@ -20,7 +20,7 @@ struct WarningLabel: View {
 #if DEBUG
   #Preview("Light and dark") {
     LightAndDark {
-      WarningLabel(text: "Another copy of Echo may be open. Quit it, then try again.")
+      WarningLabel(text: "Another copy of Echo may be open, here or in another account. Quit it, then try again.")
         .frame(width: PanelLayout.width)
         .sampleOver(Colors.card)
     }

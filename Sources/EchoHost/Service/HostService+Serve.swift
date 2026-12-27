@@ -102,7 +102,7 @@ extension HostService {
       return false
     }
     await seat.posting.close()
-    await HostSession.sayGoodbye(on: seat.link, pause: pause)
+    await HostSession.sayGoodbye(farewell, on: seat.link, pause: pause)
     over(seat.number)
     return true
   }
