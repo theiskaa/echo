@@ -138,13 +138,15 @@ extension ViewerSession {
     asks.withLock { $0.showsStats = shown }
   }
 
-  /// Whether the window can be seen: while it is minimised or covered, frames are decoded but not drawn and this Mac's
-  /// display may sleep, and once it is back the newest one is drawn.
+  /// Whether the window can be seen: while it is minimised or covered, the shared Mac is asked for fewer pictures,
+  /// which are decoded but not drawn, and this Mac's display may sleep; once it is back the newest one is drawn, and as
+  /// many come as before.
   ///
   /// - Parameter visible: Whether it can be seen.
   public nonisolated func showPicture(_ visible: Bool) {
     if asks.withLock({ $0.picture(visible: visible) }) {
       sights.say(visible)
+      asked.say()
     }
   }
 

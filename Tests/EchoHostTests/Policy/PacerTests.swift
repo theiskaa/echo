@@ -42,6 +42,21 @@ struct PacerTests {
     #expect(pacer.inFlight(at: 10) == 1_000)
   }
 
+  @Test("a cut rate climbs back on a probe while no frame is on its way, and stays while one is")
+  func probeRaisesCutRate() {
+    let second = 1_000 * millisecond
+    var still = Pacer()
+    let rate = still.link.bytesPerSecond
+    still.blocked(at: second)
+    var busy = still
+    #expect(busy.link.bytesPerSecond < rate)
+    busy.sent(1, bytes: 10_000, at: second)
+    busy.probed(10 * millisecond, oneWay: 5 * millisecond, at: 2 * second)
+    #expect(busy.link.bytesPerSecond < rate)
+    still.probed(10 * millisecond, oneWay: 5 * millisecond, at: 2 * second)
+    #expect(still.link.bytesPerSecond == rate)
+  }
+
   @Test("acknowledgements time the link by what the viewer received, on its clock, as frames left")
   func timesTheLink() {
     var pacer = Pacer()
