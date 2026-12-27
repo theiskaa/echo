@@ -15,7 +15,7 @@ struct VisitState {
     /// is nothing to let go of or copy: the link goes now, and the prompt there with it, rather than staying until its
     /// time runs out or, on a switch, getting in beside the next visit.
     let stopsAttempt: Bool
-    /// The serial of the visit left, if control was taken in it: only then may its last copy still arrive here.
+    /// The opening of the visit left, if control was taken in it: only then may its last copy still arrive here.
     let left: Int?
   }
 
@@ -108,7 +108,7 @@ struct VisitState {
   /// Whether the visit's sessions run, one after another: from the Mac being opened, or tried again, until the visit
   /// is left, paused or told the codes differ. An ended visit ran out of sessions by itself.
   private(set) var runs = false
-  /// The serial of the visit just left or paused, for the moment its last copy may still arrive, if control was taken
+  /// The opening of the visit just left or paused, for the moment its last copy may still arrive, if control was taken
   /// in it.
   var leaving: Int?
   // Counts each visit, and each time one goes on cut off from its session.
@@ -303,7 +303,7 @@ struct VisitState {
   /// A visit left has let go of its session and files, so no last copy of its comes any more. Another left since
   /// is still waited on.
   ///
-  /// - Parameter left: The serial it was left under, if control was taken in it.
+  /// - Parameter left: The opening of the visit left, if control was taken in it.
   mutating func drained(left: Int?) {
     if let left, leaving == left {
       leaving = nil
@@ -436,23 +436,18 @@ struct VisitState {
   }
 
   /// The wait the window shows is looked at again: one that began, changed or ended is counted from now, with
-  /// nothing said of how long it has lasted.
+  /// nothing said of how long it has lasted. A paused visit's is counted from its return, not from leaving.
   ///
   /// - Returns: Whether the wait moved on, so ``waited`` is counted down afresh.
   mutating func waitMovedOn() -> Bool {
     let wait = VisitWait(shownPhase)
-    guard wait != waited else {
+    guard runs || isEnded, wait != waited else {
       return false
     }
     waited = wait
     reconnectingShown = false
     stillWaiting = false
     return true
-  }
-
-  /// No wait is counted for now: a paused visit's is counted from its return, not from leaving.
-  mutating func stopCounting() {
-    waited = nil
   }
 
   /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
@@ -559,7 +554,7 @@ struct VisitState {
       case .connected, .ended: false
       case .connecting, .waiting, .reconnecting: true
       }
-    leaving = tookControl ? opened?.serial : nil
+    leaving = tookControl ? opened?.opening : nil
     runs = false
     waited = nil
     return Leaving(stopsAttempt: stopsAttempt, left: leaving)

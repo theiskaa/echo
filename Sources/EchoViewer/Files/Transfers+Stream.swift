@@ -230,6 +230,6 @@ extension Transfers {
     if let placed, await !placed() {
       return .displayChanged
     }
-    return await holds() ? nil : .failed(.cancelled)
+    return await holds() ? nil : .notControlled
   }
 }

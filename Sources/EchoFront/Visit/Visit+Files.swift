@@ -8,7 +8,7 @@ extension Visit {
   // never sends on a closed queue, and what one brings lands only while it is the visit shown. Input reaches only the
   // files it was made with, so a late send from one left behind never reaches the next.
   func beginFilesAndInput() {
-    guard let serial = state.opened?.serial else {
+    guard let opening = state.opened?.opening else {
       return
     }
     // What comes is written through this visit's own input, judged by its own let goes, even once it was left.
@@ -16,7 +16,7 @@ extension Visit {
     let macs = state.macs(front.facts())
     let bringing = Bringing(folder: front.arriving(macs.name), alone: front.bringAlone) {
       [weak self] files, since, claim in
-      await self?.place(files, since: since, from: serial, through: owner.input, claim: claim) ?? .withdrawn
+      await self?.place(files, since: since, from: opening, through: owner.input, claim: claim) ?? .withdrawn
     }
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
@@ -109,9 +109,9 @@ extension Visit {
   }
 
   // Whether control holds as files placed now go: the same visit, controlled without a break since now. A reconnect
-  // breaks nothing: the control the person had comes back with its picture.
+  // breaks nothing, nor does leaving Echo for a moment: the control the person had comes back with its picture.
   private func controlHolds() -> @MainActor @Sendable () -> Bool {
-    guard let serial = state.opened?.serial else {
+    guard let opening = state.opened?.opening else {
       return { false }
     }
     let switches = state.switches
@@ -119,7 +119,7 @@ extension Visit {
       guard let state = self?.state else {
         return false
       }
-      return state.opened?.serial == serial && state.switches == switches && state.chosen == .controlling
+      return state.opened?.opening == opening && state.switches == switches && state.chosen == .controlling
     }
   }
 
@@ -181,13 +181,7 @@ extension Visit {
     // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
     // doesn't wait for it.
     return Task { [weak self, clock, clearing] in
-      try? await clock.sleep(for: LastCopyRule.copy)
-      await withTaskGroup(of: Void.self) { group in
-        group.addTask { await fetches?.settled() }
-        group.addTask { try? await clock.sleep(for: LastCopyRule.fetch - LastCopyRule.copy) }
-        await group.next()
-        group.cancelAll()
-      }
+      await Self.lastCopyCame(fetches, on: clock)
       sessions?.cancel()
       await sessions?.value
       await clearing.clear(folder)
@@ -204,6 +198,36 @@ extension Visit {
     }
   }
 
+  // Lets a paused visit's sessions go once a last copy has come. Its files stay, as after a drop: what is on its way
+  // either way waits for the next session. Returns what does it, done once the link has closed; cancelled, it closes
+  // it at once.
+  func drainPaused(_ sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
+    let fetches = files?.fetches
+    drainingVisits += 1
+    // Unstructured: the paused session ends a moment later, on its own, or as the visit is resumed, which cancels it.
+    return Task { [weak self, clock] in
+      await Self.lastCopyCame(fetches, on: clock)
+      // An offer still waiting for Bring ends with the session that made it: it goes unsaid, as once text is copied.
+      fetches?.textCopied()
+      sessions?.cancel()
+      await sessions?.value
+      self?.drainingVisits -= 1
+      self?.state.drained(left: left)
+    }
+  }
+
+  // Returns once a last copy made on the other Mac has had its time, and what is still coming from it settled or had
+  // its own; at once where cancelled.
+  private static func lastCopyCame(_ fetches: Fetches?, on clock: any Clock<Duration>) async {
+    try? await clock.sleep(for: LastCopyRule.copy)
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { await fetches?.settled() }
+      group.addTask { try? await clock.sleep(for: LastCopyRule.fetch - LastCopyRule.copy) }
+      await group.next()
+      group.cancelAll()
+    }
+  }
+
   // What came from the other Mac goes on this device's clipboard only through the input of the visit it came in, from
   // that visit, or the one just left until the person takes control in the next, and only when nothing was copied here
   // since the clipboard read `since`, the clipboard can be written, and the fetch still claims its place. Decided at
@@ -211,11 +235,11 @@ extension Visit {
   private func place(
     _ files: ClipboardFiles,
     since: Int,
-    from serial: Int,
+    from opening: Int,
     through input: VisitInput?,
     claim: () -> Bool
   ) -> ClipboardPlacing {
-    guard state.writesCopy(from: serial), let input else {
+    guard state.writesCopy(from: opening), let input else {
       return .withdrawn
     }
     return input.write(files, since: since, claim: claim)

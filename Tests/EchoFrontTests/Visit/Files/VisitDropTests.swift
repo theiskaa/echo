@@ -134,6 +134,41 @@ struct VisitDropTests {
     visit.disconnect()
   }
 
+  @Test("promised files handed over while the picture is paused are kept, and go once the link is back")
+  func promisedWaitForTheLink() async throws {
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let (second, macAgain, closeSecond) = RecordedFront.studioPair()
+    defer { closeSecond() }
+    let front = try await RecordedFront.home(
+      paired: [RecordedFront.studio],
+      dials: [.success(first), .success(second)]
+    )
+    let visit = front.openStudio(on: clock)
+    try await mac.letInWithPicture()
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    let files = try #require(visit.files)
+    let hand = dropPromised(on: files)
+    closeFirst()
+    await untilObserved { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    let file = try handedOver()
+    defer { try? FileManager.default.removeItem(at: file.folder) }
+    hand.yield(file)
+    await untilObserved { visit.shown != nil && files.getting == nil }
+    #expect(exists(file.folder))
+    var streams = macAgain.fileStreams()
+      .makeAsyncIterator()
+    try await macAgain.letInWithPicture()
+    let stream = try #require(await streams.next())
+    guard case .offer(let offer) = try await stream.next() else {
+      Issue.record("the file wasn't offered")
+      return
+    }
+    #expect(offer.name == "Notes.txt")
+    await stream.end()
+    visit.disconnect()
+  }
+
   @Test("promised files still being handed over as the visit ends are no longer waited for")
   func promisedStopAsTheVisitEnds() async throws {
     let (visit, files, close) = try await controlling()
@@ -218,11 +253,11 @@ struct VisitDropTests {
     visit.send(.control)
     try await stream.send(.refuse(.noRoom))
     await stream.end()
-    let cancelled = TransferReport.Stage.ended(.failed(.cancelled))
+    let notControlled = TransferReport.Stage.ended(.notControlled)
     await untilObserved {
-      visit.shown != nil && files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled
+      visit.shown != nil && files.transfer?.name == "Two.txt" && files.transfer?.stage == notControlled
     }
-    #expect(files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled)
+    #expect(files.transfer?.name == "Two.txt" && files.transfer?.stage == notControlled)
     visit.disconnect()
   }
 }

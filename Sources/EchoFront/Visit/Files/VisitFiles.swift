@@ -254,6 +254,14 @@ package final class VisitFiles {
     }
   }
 
+  /// Whether files are on their way there now, rather than waiting for the connection.
+  var isSending: Bool {
+    switch transfer?.stage {
+    case .reading, .sending: true
+    case .paused, .ended, nil: false
+    }
+  }
+
   /// Files that won't go say so on the card at once, as a transfer's end does, until it has been seen: as Echo didn't
   /// control the Mac as they were to be placed, the display they were aimed at went, or a picker failed.
   ///
@@ -375,11 +383,12 @@ package final class VisitFiles {
     handOvers = [:]
   }
 
-  // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
-  // them or what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at
-  // once. Handed over once another display came on screen, they never go, and say so at once; once it comes on screen
-  // later, they never go as their turn comes (``FileDrop/placed``). Aimed nowhere, they are saved, never placed, and
-  // only what they were sent for must still hold.
+  // Waits for the app to hand the files over, then sends them, unless the visit ended, something covers the picture or
+  // what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at once.
+  // Handed over while the picture is paused, they wait for the connection, as those on their way do. Handed over once
+  // another display came on screen, they never go, and say so at once; once it comes on screen later, they never go as
+  // their turn comes (``FileDrop/placed``). Aimed nowhere, they are saved, never placed, and only what they were sent
+  // for must still hold.
   private func receive(
     _ name: String,
     count: Int,
@@ -409,7 +418,7 @@ package final class VisitFiles {
         self.refuse(.failed(.couldntRead), name: name, count: count)
         return
       }
-      guard aimed == nil || !self.covered && self.takesDrops(), holds() else {
+      guard aimed == nil || !self.covered, holds() else {
         try? FileManager.default.removeItem(at: received.folder)
         self.changed()
         return

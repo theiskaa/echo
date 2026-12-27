@@ -869,6 +869,19 @@ struct MobileControllerTests {
     #expect(controller.state.columns == .both)
   }
 
+  @Test("Pair Again… puts away the list of Macs brought back over the picture, so the next picture has the window")
+  func pairAgainTakesTheWindow() async throws {
+    let controller = try await twoPaired()
+    let visit = try #require(controller.stage?.visit)
+    visit.shown = .studio(.connected(.studio), choiceID: pairedStudio.choiceID)
+    controller.send(.columns(.both))
+    #expect(controller.state.columns == .both)
+    visit.shown = .studio(.ended(.otherKey), choiceID: pairedStudio.choiceID)
+    controller.send(.main(.viewer(.pairAgain)))
+    visit.shown = .studio(.connected(.studio), choiceID: pairedStudio.choiceID, serial: 2, opening: 1)
+    #expect(controller.state.columns == .page)
+  }
+
   @Test("the columns the system only says back don't draw the window again")
   func columnsSaidBackDrawNothing() async throws {
     let controller = try await twoPaired()
@@ -1256,6 +1269,21 @@ struct MobileControllerTests {
       controller.stage?.visit.shown?.chrome.transfer?.line
         == "Another display came on screen, so Notes.txt wasn't dropped. Drop it again."
     )
+  }
+
+  @Test("files picked while the link is tried again aren't sent, and the card says the connection dropped")
+  func pickedWhileReconnecting() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let visit = try #require(controller.stage?.visit)
+    sendFiles(controller)
+    visit.state.retry(from: try #require(visit.state.watched))
+    visit.redraw()
+    let asked = Recorder<Int>()
+    promiseNotes(controller) { asked.record(1) }
+    #expect(visit.shown?.chrome.transfer?.line == "Notes.txt not sent")
+    #expect(visit.shown?.chrome.transfer?.detail == "The connection dropped")
+    #expect(asked.all.isEmpty)
   }
 
   @Test("files picked go nowhere once control was given back and taken again since the picker opened, as the card says")

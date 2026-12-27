@@ -51,9 +51,10 @@ extension Visit {
 
   // The screen stays lit for a picture in sight: under the list of Macs or Settings it sleeps by its own idle timer,
   // as a Mac that never stops changing would otherwise keep it lit for good, behind a page that shows a small still of
-  // it at most.
+  // it at most. It stays lit for files on their way to the other Mac too, whatever is over the picture, as a device
+  // that locks by itself leaves the visit and stops them.
   func lightScreen() {
-    let lit = state.screenAwake && !covered
+    let lit = state.screenAwake && !covered || files?.isSending == true
     if lit != screenAwake {
       screenAwake = lit
     }

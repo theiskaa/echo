@@ -41,12 +41,12 @@ final class StageController {
   // Waits out the scene's minute inactive; stopped as the scene comes back or leaves.
   @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
-  @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
+  @ObservationIgnored private var restoring: (opening: Int, scale: ViewerScale)?
   // Whether the trackpad's lesson was wanted as last looked at, so its note shows as it comes and not at each step.
   @ObservationIgnored private var lessonWasWanted = false
   // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
-  // and not again as a reconnect hides and brings back why.
-  @ObservationIgnored private var taken: (serial: Int, switches: Int)?
+  // and not again as a reconnect, or leaving Echo for a moment, hides and brings back why.
+  @ObservationIgnored private var taken: (opening: Int, switches: Int)?
   /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
   /// ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
   /// as another begins; nil while none is under way.
@@ -328,7 +328,7 @@ final class StageController {
     let serial = visit.shown?.serial
     visit.connect(to: address, called: name, expecting: key, controlling: controlling, counting: first)
     if let scale {
-      restoring = visit.shown.map { ($0.serial, scale) }
+      restoring = visit.shown.map { ($0.opening, scale) }
     }
     if visit.shown?.serial != serial {
       endCount()
@@ -701,10 +701,10 @@ final class StageController {
     guard let shown, let reason = shown.takenFor else {
       return
     }
-    guard taken?.serial != shown.serial || taken?.switches != shown.switches else {
+    guard taken?.opening != shown.opening || taken?.switches != shown.switches else {
       return
     }
-    taken = (shown.serial, shown.switches)
+    taken = (shown.opening, shown.switches)
     let name = shown.chrome.name
     pane.showNote()
     AccessibilityNotification.Announcement(ViewerWords.tookControl(name, for: reason))
@@ -769,7 +769,7 @@ final class StageController {
       return
     }
     self.restoring = nil
-    if shown.serial == restoring.serial {
+    if shown.opening == restoring.opening {
       visit.show(scale: restoring.scale)
     }
   }

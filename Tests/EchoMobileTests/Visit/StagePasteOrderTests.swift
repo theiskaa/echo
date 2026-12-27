@@ -365,8 +365,8 @@ final class StagePasteOrderTests {
       .drop(x: 10, y: 10, holds: { holds.withLock { $0 } }, read: { .files([file]) })
     holds.withLock { $0 = false }
     try await mac.land(mac.taken(at: 0))
-    let cancelled = ViewerWords.cancelled
-    await eventually { stage.visit.shown?.chrome.transfer?.line == cancelled || mac.taken.count > 1 }
+    let notControlled = ViewerWords.notControlled("Studio")
+    await eventually { stage.visit.shown?.chrome.transfer?.line == notControlled || mac.taken.count > 1 }
     #expect(mac.taken.count == 1)
     stage.visit.disconnect()
   }

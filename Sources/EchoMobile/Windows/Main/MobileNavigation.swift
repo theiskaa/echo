@@ -185,7 +185,8 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
     letIn = true
   }
 
-  /// Try Again starts the visit that ended again, so its next picture takes the window as a new visit's does.
+  /// Try Again or Pair Again… starts the visit that ended again, so its next picture takes the window as a new
+  /// visit's does.
   mutating func startsAgain() {
     columns.visitStartsAgain()
     aside = nil
@@ -323,7 +324,7 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
   ///   - macs: The Macs listed.
   ///   - hasPaired: Whether this device has paired with a Mac.
   ///   - introducing: Whether a page of the introduction is over the window.
-  /// - Returns: Its serial; nil while no picture has the window, or the person stepped aside from it to another page.
+  /// - Returns: Its opening; nil while no picture has the window, or the person stepped aside from it to another page.
   func onStage(_ visit: VisitShown?, in macs: [ListedMac], hasPaired: Bool, introducing: Bool) -> Int? {
     let aside = isAside(visit, in: macs, hasPaired: hasPaired)
     return MobileColumnsChoice.onStage(visit, steppedAside: aside, introducing: introducing)

@@ -11,27 +11,28 @@ import EchoUI
 nonisolated struct MobileColumnsChoice: Equatable {
   /// What was made of the two.
   var made = MobileColumns.both
-  /// The serial of the visit whose picture had the window when it was made; nil when none had it.
+  /// The opening of the visit whose picture had the window when it was made, which stays as Echo is left for a moment;
+  /// nil when none had it.
   var onStage: Int?
 
-  /// The serial of a visit while its picture has the window. Under a page of the introduction, which covers both the
+  /// The opening of a visit while its picture has the window. Under a page of the introduction, which covers both the
   /// list and the page, a visit has it before its picture comes, so no list slides off the picture as that page goes.
   ///
   /// - Parameters:
   ///   - visit: The visit as it shows, if one does.
   ///   - steppedAside: Whether the person stepped aside from it, so a page they chose has the window in its place.
   ///   - introducing: Whether a page of the introduction is over the window.
-  /// - Returns: Its serial while its picture has the window; nil otherwise.
+  /// - Returns: Its opening while its picture has the window; nil otherwise.
   static func onStage(_ visit: VisitShown?, steppedAside: Bool, introducing: Bool) -> Int? {
     guard let visit, visit.onStage || introducing, !steppedAside else {
       return nil
     }
-    return visit.serial
+    return visit.opening
   }
 
   /// What shows of the two.
   ///
-  /// - Parameter onStage: The serial of the visit whose picture has the window now; nil when none has it.
+  /// - Parameter onStage: The opening of the visit whose picture has the window now; nil when none has it.
   /// - Returns: The list and the page, or the page alone.
   func columns(onStage: Int?) -> MobileColumns {
     if self.onStage == onStage {
@@ -40,8 +41,8 @@ nonisolated struct MobileColumnsChoice: Equatable {
     return onStage == nil ? .both : .page
   }
 
-  /// The visit starts again, as Try Again starts it, under the same serial: what was made over its picture goes, so
-  /// its next picture takes the window as a new visit's does.
+  /// The visit starts again, as Try Again or Pair Again… starts it, under the same opening: what was made over its
+  /// picture goes, so its next picture takes the window as a new visit's does.
   mutating func visitStartsAgain() {
     if onStage != nil {
       self = MobileColumnsChoice()

@@ -307,9 +307,12 @@ struct VisitStateLifecycleTests {
     let changed = state.waitMovedOn()
     #expect(state.waited == .reconnecting)
     state.reconnectingLasted()
-    state.stopCounting()
+    _ = state.pause()
+    let paused = state.waitMovedOn()
+    #expect(state.waited == nil)
+    _ = state.resume()
     let returned = state.waitMovedOn()
     #expect(!state.reconnectingShown)
-    #expect([began, same, ended, changed, returned] == [true, false, true, true, true])
+    #expect([began, same, ended, changed, paused, returned] == [true, false, true, true, false, true])
   }
 }

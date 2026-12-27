@@ -116,7 +116,7 @@ struct StageControllerTests {
     #expect(stage.visit.shown?.ended == false)
   }
 
-  @Test("back while the paused link still closes, the visit carries on, and the paused link closes once done")
+  @Test("back while the paused link still closes, it closes at once, and then the visit carries on over a new one")
   func backWhileClosing() async throws {
     let (dial, host, hostAgain, dials, close) = reconnecting()
     defer { close() }
@@ -129,16 +129,45 @@ struct StageControllerTests {
     #expect(system.log.all == ["begin"])
     stage.enter(.inactive)
     stage.enter(.active)
-    let studioAgain = AnsweringMac(hostAgain)
-    try await studioAgain.letIn()
+    try await hostAgain.letIn()
     await eventually { dials.all.count == 2 }
-    #expect(closed.all.isEmpty)
-    // The paused link closes once its last copy has had its time, while the Mac back goes on answering, so the visit
-    // carried on hears no silence.
-    await clock.pass(.seconds(1), answeredBy: studioAgain)
     await eventually { !closed.all.isEmpty }
     await eventually { system.log.all == ["begin", "end"] }
     #expect(stage.visit.shown?.ended == false)
+  }
+
+  @Test("why Echo took control is said once, not again as the picture is back after Echo was left for a moment")
+  func takenSaidOnce() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    try await showPicture(on: stage, from: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    #expect(stage.visit.takeControl(for: .files))
+    await untilObserved { stage.pane.lines.noteShown }
+    stage.pane.hideNote()
+    stage.enter(.background)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.hasPicture == true && stage.visit.shown?.takenFor == .files }
+    await MainActor.turn()
+    #expect(!stage.pane.lines.noteShown)
+  }
+
+  @Test("a scale kept for a Mac opened again is shown at its first picture, though Echo was left before it came")
+  func keepsScaleThroughAPause() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    stage.enter(.active)
+    stage.open("Studio.local", called: "Studio", expecting: hostKey, at: .actual)
+    try await host.letIn()
+    await untilObserved { stage.visit.shown?.letIn == true }
+    stage.enter(.background)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.onStage == true }
+    await untilObserved { stage.visit.shown?.chrome.scale == .actual }
   }
 
   @Test("the paused link closes at once when the system's time runs out before it has")

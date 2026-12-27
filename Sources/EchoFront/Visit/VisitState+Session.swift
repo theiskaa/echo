@@ -198,7 +198,7 @@ extension VisitState {
   // Control gives this visit the clipboard: the last copy of a visit left before it is no longer waited on.
   private mutating func takeClipboard() {
     tookControl = true
-    if leaving != opened?.serial {
+    if leaving != opened?.opening {
       leaving = nil
     }
   }
@@ -350,10 +350,10 @@ extension VisitState {
   /// Whether what a session copied on the other Mac is written here: only from the visit under way, or the one just
   /// left while its last copy may still arrive.
   ///
-  /// - Parameter serial: The serial the session began under.
+  /// - Parameter opening: The opening of the visit the session was of.
   /// - Returns: Whether to write it.
-  func writesCopy(from serial: Int) -> Bool {
-    writesCopy(current: isCurrent(serial), justLeft: leaving == serial)
+  func writesCopy(from opening: Int) -> Bool {
+    writesCopy(current: opened?.opening == opening, justLeft: leaving == opening)
   }
 
   /// Whether text copied on the other Mac is written here: only from a visit in which the person took control, this

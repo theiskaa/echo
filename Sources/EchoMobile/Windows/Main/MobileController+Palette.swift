@@ -89,9 +89,10 @@ extension MobileController {
   /// Mac's Downloads, in Echo, watching or controlling, while that visit holds; or placed where the Mac's pointer last
   /// was, or the display's middle where it was never placed, as files let go there would, on the display it was opened
   /// over, under the control it was opened under, or, picked while watching, once Echo took control for them, which
-  /// the note says, unless the person switched meanwhile. Where they can't be placed so, as the Mac locked or the
-  /// person chose Watch, nothing goes and the card says so; no take waits for later. Each holds both now and once the
-  /// files are handed over. Cancelled, nothing changes. The picker's hold on the picture's input goes.
+  /// the note says, unless the person switched meanwhile. Where they can't be placed so, as the Mac locked, the
+  /// person chose Watch or the link is being tried again, nothing goes and the card says why; no take waits for later.
+  /// Each holds both now and once the files are handed over. Cancelled, nothing changes. The picker's hold on the
+  /// picture's input goes.
   ///
   /// - Parameter dropped: The files picked; nil for none.
   func picked(_ dropped: Dropped?) {
@@ -115,6 +116,8 @@ extension MobileController {
         return
       }
       place(dropped, at: request.place, on: files, holds: holds)
+    case .refused where visit.paletteStanding == .reconnecting:
+      files.refuse(.dropped, dropped)
     case .place, .takeThenPlace, .refused:
       files.refuse(.notControlled)
     }

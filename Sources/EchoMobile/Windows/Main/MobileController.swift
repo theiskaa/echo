@@ -626,7 +626,7 @@ final class MobileController {
       // Tailscale may be on by now, or the Mac heard on this network, so the name typed may lead elsewhere.
       pairTyped()
     case .main(.viewer(let event)):
-      if event == .again, visit?.shown?.ended == true {
+      if event == .again || event == .pairAgain, visit?.shown?.ended == true {
         navigation.startsAgain()
       }
       if event == .control || event == .toggleControl {
