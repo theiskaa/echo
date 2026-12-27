@@ -19,7 +19,7 @@ jobs:
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     # Xcode 27.2 (27B52) is the maintainers' toolchain, Swift 6.4.2; macos-26 stops at Xcode 26.6.
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     # An explicit bash runs each step with pipefail, so a build piped into tee fails its step when the build fails.
@@ -43,7 +43,14 @@ jobs:
         run: swift format lint --strict -rs Sources Tests Package.swift Apps
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        timeout-minutes: 15
         run: swift test
+      - name: connection tests
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        # The tests that open real connections over the runner's loopback, which the run above leaves out. One at a
+        # time: one queue of Network's serves every connection of a process, and side by side some wait past their limit.
+        timeout-minutes: 10
+        run: ECHO_LOOPBACK_TESTS=1 swift test --skip-build --no-parallel --filter Loopback
       - name: release build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         # Some warnings get past -warnings-as-errors: any in the compiler's file:line form fails the step.
@@ -94,7 +101,7 @@ jobs:
         # side on a simulator still starting, some outlast a session's limits on the real clock. The step fails
         # unless each of the three bundles, and any other the scheme lists, ran tests that passed; one whose every test
         # was skipped ran none.
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           xcrun simctl list devices | RUN="Echo CI $GITHUB_RUN_ID-" perl -ne '
             print "$1\n" if /^\s+\Q$ENV{RUN}\E\d+ \(([0-9A-F-]{36})\)/' |
@@ -103,9 +110,10 @@ jobs:
             com.apple.CoreSimulator.SimDeviceType.iPad-A16)
           echo "$sim" > "$RUNNER_TEMP/simulator"
           trap 'xcrun simctl delete "$sim" || echo "::warning::The simulator $sim was not deleted."' EXIT
+          set -- -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" -derivedDataPath .build/xcode-tests
+          xcodebuild build-for-testing "$@" -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
           xcrun simctl bootstatus "$sim" -b
-          xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
-            -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
+          xcodebuild test-without-building "$@" -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/simulator.xcresult"
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/simulator.xcresult" > "$RUNNER_TEMP/tests.json"
           scheme=.swiftpm/xcode/xcshareddata/xcschemes/EchoMobileTests.xcscheme

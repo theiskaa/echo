@@ -86,10 +86,7 @@ struct VisitClockTests {
     visit.disconnect()
   }
 
-  @Test(
-    "a visit's transfers wait on its clock, so a paste the Mac never answers ends once that clock passes its limit",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a visit's transfers wait on its clock, so a paste the Mac never answers ends once that clock passes its limit")
   func transfersOnTheVisitsClock() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -109,8 +106,7 @@ struct VisitClockTests {
   }
 
   @Test(
-    "a visit's fetches tell the time since a let go by its clock, so an offer after that clock passed the limit is left",
-    .enabled(if: Frame.pictureDecodes)
+    "a visit's fetches tell the time since a let go by its clock, so an offer after that clock passed the limit is left"
   )
   func fetchesOnTheVisitsClock() async throws {
     let (link, mac, close) = RecordedFront.studioPair()

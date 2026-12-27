@@ -8,7 +8,7 @@ import Testing
 // Against a server on this Mac: the requests go through the sessions and delegates Echo ships with. They open real
 // connections, so they run only when loopback tests are asked for.
 @Suite(.enabled(if: Loopback.isAsked))
-struct UpdateTransportTests {
+struct UpdateTransportLoopbackTests {
   @Test("a redirect comes back as itself, and the address it names is never asked", .timeLimit(.minutes(1)))
   func refusesRedirects() async throws {
     let server = try await LocalServer(["/feed": .init(status: 302, headers: ["Location": "/elsewhere"])])

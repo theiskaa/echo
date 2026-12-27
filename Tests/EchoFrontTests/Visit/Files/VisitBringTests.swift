@@ -9,7 +9,7 @@ import Testing
 
 /// What the person asks for of the Mac's copy, through a whole visit to a Mac played on the other end of a link in
 /// memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitBringTests {
   private let clock = ManualClock()

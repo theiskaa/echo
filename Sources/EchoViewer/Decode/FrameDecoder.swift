@@ -2,9 +2,9 @@ import CoreMedia
 import EchoWire
 import VideoToolbox
 
-/// The hardware HEVC decoder, giving 4:4:4 pictures Metal can read. It starts at a key frame and starts again when the
-/// parameter sets change, as they do when the stream's size does. It owns its session, which ends with it, so it is
-/// never copied.
+/// The HEVC decoder, in hardware wherever one is free, giving 4:4:4 pictures Metal can read. It starts at a key frame
+/// and starts again when the parameter sets change, as they do when the stream's size does. It owns its session, which
+/// ends with it, so it is never copied.
 struct FrameDecoder: ~Copyable {
   private var format: CMFormatDescription?
   private var session: VTDecompressionSession?
@@ -73,7 +73,9 @@ struct FrameDecoder: ~Copyable {
       kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
       kCVPixelBufferMetalCompatibilityKey: true,
     ]
-    let specification: [CFString: Any] = [kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: true]
+    // Asked for and not required: a Mac gives only so many hardware decoders at once (256 on an M5 Pro) and a
+    // simulator none, and a picture decoded in software is better than none.
+    let specification = [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: true]
     var made: VTDecompressionSession?
     // Unsafe: the session is written through a pointer to a local that outlives the call.
     let status = unsafe VTDecompressionSessionCreate(
@@ -84,12 +86,25 @@ struct FrameDecoder: ~Copyable {
       decompressionSessionOut: &made
     )
     guard status == noErr, let made else {
-      Log.picture.error("The hardware decoder couldn't start: \(status, privacy: .public)")
+      Log.picture.error("The decoder couldn't start: \(status, privacy: .public)")
       return
+    }
+    if !Self.isInHardware(made) {
+      Log.picture.notice("No hardware decoder was free, so the picture is decoded in software")
     }
     format = next
     session = made
     VTSessionSetProperty(made, key: kVTDecompressionPropertyKey_RealTime, value: kCFBooleanTrue)
+  }
+
+  private static func isInHardware(_ session: VTDecompressionSession) -> Bool {
+    let key = kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder
+    var answer: CFBoolean?
+    // Unsafe: the answer is written through a pointer to a local that outlives the call.
+    withUnsafeMutablePointer(to: &answer) { answer in
+      _ = unsafe VTSessionCopyProperty(session, key: key, allocator: nil, valueOut: answer)
+    }
+    return answer == kCFBooleanTrue
   }
 
   private mutating func reset() {

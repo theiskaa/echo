@@ -1,3 +1,4 @@
+import Dispatch
 import EchoWire
 
 extension FileReceiving {
@@ -20,8 +21,11 @@ extension FileReceiving {
     stopped: AsyncStream<Void>,
     another: (@Sendable () async -> Void)?
   ) async -> ReadBack? {
-    await withTaskGroup(of: ReadBack?.self) { group in
-      group.addTask {
+    // A read holds its thread to its end, however long. On a thread of its own it leaves the few every task shares to
+    // the tasks that stop it.
+    let reading = DispatchQueue(label: "dev.theiskaa.echo.read-back", qos: .userInitiated)
+    return await withTaskGroup(of: ReadBack?.self) { group in
+      group.addTask(executorPreference: reading) {
         var partial = partial
         return partial.readBack()
           .map { .held($0, partial) }

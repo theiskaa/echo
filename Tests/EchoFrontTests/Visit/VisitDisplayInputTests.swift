@@ -8,7 +8,7 @@ import Testing
 @testable import EchoFront
 
 /// Input that lands at a place, as a display of the Mac's is switched to.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitDisplayInputTests {
   // The visits' waits, which pass only as a test moves it.

@@ -52,7 +52,6 @@ extension MainController {
     if introduced {
       preferences.shared.introduction.resolve(paired: true)
     }
-    let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-main-nowhere")
     let hidden = HiddenWindows()
     let pane = PicturePane.bare(preferences, leftOut: hidden)
     let clock = ManualClock()
@@ -73,7 +72,7 @@ extension MainController {
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      folders: DropFolders(arrivals: nowhere, kept: nowhere, sent: nowhere),
+      folders: .nowhere,
       serving: serving
     )
     if let visit {

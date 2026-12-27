@@ -16,7 +16,7 @@ import Testing
 /// a picture comes by itself after a let go and lands on the clipboard once, a copy made here meanwhile keeps its
 /// place, files wait for Bring and are saved in the Mac's folder, and the card goes a moment after the person could
 /// read it.
-@Suite(.enabled(if: Frame.pictureDecodes), .timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct StageFilesTests {
   // This device's clipboard: what is on it and its change count.

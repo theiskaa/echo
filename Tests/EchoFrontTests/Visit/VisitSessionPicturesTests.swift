@@ -8,7 +8,7 @@ import Testing
 @testable import EchoFront
 
 /// Each session's pictures told apart from the session before's, from the moment its gate stands.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitSessionPicturesTests {
   // The visits' waits, which pass only as a test moves it.

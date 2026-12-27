@@ -22,7 +22,6 @@ extension SettingsHandler {
     checkForUpdates: @escaping () -> Void = {},
     openList: @escaping (URL) -> Void = { _ in }
   ) -> SettingsHandler {
-    let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-settings-nowhere")
     let hidden = HiddenWindows()
     let pane = PicturePane.bare(preferences, leftOut: hidden)
     let echo =
@@ -42,7 +41,7 @@ extension SettingsHandler {
             asks: ViewerAsks(present: {}, download: {}, changed: onChange)
           )
         },
-        folders: DropFolders(arrivals: nowhere, kept: nowhere, sent: nowhere)
+        folders: .nowhere
       )
     let permissions = PermissionWatch()
     let configuration = Configuration.fixture(source: nil)

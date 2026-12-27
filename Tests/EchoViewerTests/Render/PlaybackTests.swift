@@ -5,7 +5,6 @@ import Testing
 
 @testable import EchoViewer
 
-@Suite(.enabled(if: Frame.pictureDecodes))
 struct PlaybackTests {
   private static let start: UInt64 = 1_000_000_000
 

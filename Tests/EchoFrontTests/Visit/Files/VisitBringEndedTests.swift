@@ -9,7 +9,7 @@ import Testing
 @testable import EchoFront
 
 /// What a Bring What … Copied still waiting for its answer leaves once its visit ended.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitBringEndedTests {
   private let clock = ManualClock()

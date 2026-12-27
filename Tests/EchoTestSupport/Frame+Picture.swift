@@ -1,14 +1,7 @@
 import EchoWire
 import Foundation
-import VideoToolbox
 
 extension Frame {
-  /// Whether this Mac decodes the sample picture, which takes the hardware decoder a viewer draws with: a test whose
-  /// visit needs its picture drawn runs only where it does.
-  public static var pictureDecodes: Bool {
-    VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)
-  }
-
   /// A key frame the shared Mac's encoder made of a grey picture 64 pixels square: sent by a test's shared Mac, it
   /// draws in its viewer as a real picture does.
   ///

@@ -10,7 +10,7 @@ import Testing
 
 /// What a phone does with files the Mac offers as they are copied there while the phone holds it, through a whole
 /// visit to a Mac played on the other end of a link in memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitAsMadeTests {
   private let clock = ManualClock()

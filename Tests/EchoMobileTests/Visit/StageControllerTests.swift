@@ -73,7 +73,6 @@ struct StageControllerTests {
 
   @Test(
     "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func keepsWireVersion() async throws {
@@ -87,7 +86,6 @@ struct StageControllerTests {
 
   @Test(
     "with Start in Control on in Settings, a Mac's first picture comes controlled, and nothing is felt",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func startsInControl() async throws {
@@ -157,10 +155,7 @@ struct StageControllerTests {
     await eventually { !closed.all.isEmpty }
   }
 
-  @Test(
-    "Open on the Mac a scene made again is already opening keeps the scale that Mac was left at",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Open on the Mac a scene made again is already opening keeps the scale that Mac was left at")
   func openAgainKeepsScale() async throws {
     let (stage, _, host, close) = try await pairedStage()
     defer { close() }
@@ -174,7 +169,6 @@ struct StageControllerTests {
 
   @Test(
     "a Mac opened to control is controlled from its first picture, and felt, and one opened to watch is watched",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func opensControlling() async throws {
@@ -196,7 +190,6 @@ struct StageControllerTests {
 
   @Test(
     "leaving a visit with a hardware Delete held lets it go by one let go, with no up of it after",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leavingLetsGoOnce() async throws {
@@ -228,7 +221,6 @@ struct StageControllerTests {
 
   @Test(
     "going inactive and then to the background while controlling lets go of the Mac once",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func inactiveThenBackgroundLetsGoOnce() async throws {
@@ -242,7 +234,6 @@ struct StageControllerTests {
 
   @Test(
     "what is typed just before the person leaves Echo is seen to the Mac, and none of it kept apart once they are back",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leavingKeepsNothingApart() async throws {
@@ -260,7 +251,6 @@ struct StageControllerTests {
 
   @Test(
     "leaving a visit while controlling and then going inactive lets go of the Mac once",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leaveThenInactiveLetsGoOnce() async throws {
@@ -274,7 +264,6 @@ struct StageControllerTests {
 
   @Test(
     "giving control back, taking it and giving it back again with nothing sent between lets go each time",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func eachGivingBackLetsGo() async throws {
@@ -294,7 +283,6 @@ struct StageControllerTests {
 
   @Test(
     "a visit only watched lets go of nothing as it is left",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func watchedLetsGoOfNothing() async throws {
@@ -327,7 +315,6 @@ struct StageControllerTests {
 
   @Test(
     "back after some minutes the visit is made again to watch, and keeps how long it was and that control went",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func backToWatch() async throws {
@@ -623,7 +610,6 @@ struct StageControllerTests {
 
   @Test(
     "taking control is felt firmly and giving it back softly",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func switchesFelt() async throws {

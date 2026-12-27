@@ -10,7 +10,7 @@ import Testing
 @testable import EchoFront
 
 /// Files dragged and dropped on a visit's picture: taken only where input reaches the Mac, and read only once taken.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitDropTests {
   // The visits' waits, which pass only as a test moves it.

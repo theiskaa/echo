@@ -41,7 +41,6 @@ struct StageBackgroundTimeTests {
 
   @Test(
     "a copy the Mac makes as the paused visit lets go of it is written here, in the time the system gave",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func copyLandsInTheTime() async throws {

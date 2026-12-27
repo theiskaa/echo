@@ -120,7 +120,6 @@ final class PairCodeBench {
     (inviteAsked, tellInviteAsked) = AsyncStream.makeStream()
     let (waitedOn, tell) = AsyncStream<Void>.makeStream()
     self.waitedOn = waitedOn
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     // Echo without this Mac's key shares nothing: it only stands behind the press on Allow.
     echo = EchoController(
       thisMac: .failure(.identityUnavailable),
@@ -129,11 +128,7 @@ final class PairCodeBench {
       preferences: Preferences(choices),
       hidden: hidden,
       makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
-      folders: DropFolders(
-        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
-        sent: folder.appending(path: "Sent", directoryHint: .isDirectory)
-      )
+      folders: .nowhere
     )
     self.tell = tell
   }

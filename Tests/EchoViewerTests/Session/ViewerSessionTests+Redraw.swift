@@ -6,10 +6,7 @@ import Testing
 @testable import EchoViewer
 
 extension ViewerSessionTests {
-  @Test(
-    "a new viewport reaches the Mac while the picture is held up drawing, and the picture is drawn again after",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a new viewport reaches the Mac while the picture is held up drawing, and the picture is drawn again after")
   func viewportBeforeDraw() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let session = try makeSession { _ in }

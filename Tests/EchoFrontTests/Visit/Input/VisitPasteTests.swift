@@ -15,10 +15,7 @@ import Testing
 struct VisitPasteTests {
   private let clock = ManualClock()
 
-  @Test(
-    "a ⌘V of a copy here that can't go pastes nothing there and says why over the picture",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a ⌘V of a copy here that can't go pastes nothing there and says why over the picture")
   func pasteMissedSaysWhy() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }

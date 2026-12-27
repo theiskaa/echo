@@ -41,6 +41,13 @@ These commands check formatting, run the Mac tests and build the release executa
 you need for these checks is in the public repository. You can ignore references to the
 maintainers' `internal/` directory.
 
+The tests that open real connections between two ends on your Mac are left out of `swift test`. Run
+them after a change to how Macs connect or how Echo updates:
+
+```sh
+ECHO_LOOPBACK_TESTS=1 swift test --no-parallel --filter Loopback
+```
+
 Maintainers package the executable into `Echo.app`, sign it and submit it to Apple for notarization.
 If you just want to use Echo, [download the signed app](https://echotail.net).
 

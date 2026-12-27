@@ -15,7 +15,7 @@ import Testing
 /// Pastes and drops through a whole visit to a Mac played on the other end of a link in memory, each step held by the
 /// test apart: an app handing its copy over, the Mac landing each transfer, the Mac reading the input lane, and the Mac
 /// drawing the display asked for. What each ⌘V pasted is what the Mac's clipboard held as it read it.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 final class StagePasteOrderTests {
   // This device's clipboard: the types of each item, its text, its items, and its change count.

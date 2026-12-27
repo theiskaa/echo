@@ -250,9 +250,7 @@ struct VisitTests {
     #expect(visit.input !== input)
   }
 
-  @Test(
-    "a visit draws a name, icon or control shortcut chosen meanwhile at once, and opens with the stats as chosen"
-  )
+  @Test("a visit draws a name, icon or control shortcut chosen meanwhile at once, and opens with the stats as chosen")
   func followsChoices() async throws {
     let front = try await RecordedFront.home(dials: [.failure(.unreachable("Studio"))])
     front.facts.showsStats = true
@@ -546,10 +544,7 @@ struct VisitTests {
     #expect(!front.calls.contains(.end))
   }
 
-  @Test(
-    "a visit says how long its first picture took once, with what came before its dial, and again when carried on",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a visit says how long its first picture took once, with what came before its dial, and again when carried on")
   func firstPicture() async throws {
     let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
     defer { close() }

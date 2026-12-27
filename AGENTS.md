@@ -163,8 +163,8 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   number but 0, 1 or 2 in a view; a scanner that fails to read what it checks fails the step;
 - `internal/scripts/model-alone.sh`, EchoModel typechecked alone, with no other Echo module, for the Mac and for iOS;
 - the measure script's own test;
-- `swift test` and a release build, warnings as errors, whose binary holds the stats it logs and none of a debug
-  build's diagnostics;
+- `swift test`, the loopback tests, which open real connections on this Mac, and a release build, warnings as errors,
+  whose binary holds the stats it logs and none of a debug build's diagnostics;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
 - the shell's app built in Release for iOS, which holds no `MobileGallery`, `SampleRoot` or `SampleLaunch` symbol;
 - `EchoMobile`'s, `EchoUI`'s and `EchoModel`'s tests again in an iOS simulator the step makes and deletes, where what
@@ -179,6 +179,7 @@ Without `internal/`, run the same checks but the rules:
 
 ```sh
 swift test
+ECHO_LOOPBACK_TESTS=1 swift test --no-parallel --filter Loopback
 swift build -c release -Xswiftc -warnings-as-errors
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
 swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \

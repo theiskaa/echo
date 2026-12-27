@@ -10,7 +10,7 @@ import Testing
 
 /// What the palette's Bring What … Copied does through a whole visit to a Mac played on the other end of a link in
 /// memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitPaletteBringTests {
   private let clock = ManualClock()
