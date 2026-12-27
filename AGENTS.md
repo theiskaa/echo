@@ -65,6 +65,10 @@ Four things decide every change, in this order when they conflict:
 
 - Swift 6 language mode, macOS 26. Each front end defaults to `MainActor` and marks what leaves it `nonisolated`.
   Every level below them defaults to nonisolated and writes its isolation out.
+- `EchoUI` alone builds without Swift's check, as the app runs, that main-actor code is on the main thread: on iOS 26
+  SwiftUI runs views' closures on its render thread too, and the check stopped the app there. So a closure SwiftUI
+  draws with only turns values into views; what changes anything shared goes in an action or a `task`, or checks for
+  itself with `MainActor.preconditionIsolated()`, as `TileGlyph` does.
 - `EchoWire`, `EchoModel`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26.
   What only a Mac has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own
   version in the change that first needs it.
@@ -194,6 +198,7 @@ xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -configurati
   -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-release CODE_SIGNING_ALLOWED=NO -quiet
 ! nm .build/xcode-release/Build/Products/Release-iphoneos/Echo.app/Echo \
   | grep -E 'MobileGallery|SampleRoot|SampleLaunch'
+! nm -u .build/xcode-release/Build/Products/Release-iphoneos/EchoUI.o | grep swift_task_isCurrentExecutor
 for device in iPad-A16 iPhone-17; do (
   set -e
   sim=$(xcrun simctl create "Echo check" "com.apple.CoreSimulator.SimDeviceType.$device")

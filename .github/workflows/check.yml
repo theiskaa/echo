@@ -93,6 +93,20 @@ jobs:
           done
           grep -q StageController "$RUNNER_TEMP/symbols" ||
             { echo "::error::The iOS release build is without StageController, so its symbols weren't read."; exit 1; }
+      - name: iOS release drawing
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        # EchoUI holds no check that it is on the main thread, which stops the app on iOS 26 as SwiftUI draws
+        # (drawnOffMain in Package.swift). EchoMobile still does, so the check is known by its name here.
+        run: |
+          products=.build/xcode-release/Build/Products/Release-iphoneos
+          nm -u "$products/EchoUI.o" > "$RUNNER_TEMP/drawing"
+          nm -u "$products/EchoMobile.o" > "$RUNNER_TEMP/front"
+          grep -q swift_task_isCurrentExecutor "$RUNNER_TEMP/front" ||
+            { echo "::error::EchoMobile holds no swift_task_isCurrentExecutor, so EchoUI can't be told by it."; exit 1; }
+          if grep -q swift_task_isCurrentExecutor "$RUNNER_TEMP/drawing"; then
+            echo "::error::EchoUI checks that it is on the main thread, which stops the app on iOS 26 as it draws."
+            exit 1
+          fi
       - name: simulator tests
         id: simulator
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
