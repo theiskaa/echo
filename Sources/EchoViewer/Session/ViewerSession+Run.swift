@@ -53,10 +53,10 @@ extension ViewerSession {
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
     let standbysWanted = Newest<Void>()
     measure.begin()
-    stats.begin(at: HostTime.now(), arrived: bytesArrived.load(ordering: .relaxed))
+    stats.begin(at: now(), arrived: bytesArrived.load(ordering: .relaxed))
     // The run's last moments are logged however the lanes end.
     defer {
-      if let line = measure.last(at: HostTime.now()) {
+      if let line = measure.last(at: now()) {
         Log.picture.notice("Measured: \(line, privacy: .public)")
       }
     }
@@ -85,7 +85,7 @@ extension ViewerSession {
             await fetches.serve(link, as: fetching)
           }
         }
-        add { try await Self.probe(link, every: self.clock) }
+        add { try await self.probe(link) }
         let (errands, errand) = AsyncStream<SoundErrand>.makeStream()
         add { await self.listen(link, sounds.events, telling: sounds.line, outgoing: errand, hearing: sounds.hearing) }
         add { try await self.runErrands(link, errands, hearing: sounds.hearing, telling: sounds.line) }
@@ -119,7 +119,7 @@ extension ViewerSession {
   private nonisolated func keepRoutes(for link: Link) async {
     for await routes in routeLists.values {
       do throws(LinkError) {
-        // Only routes that are a tailnet device's own are kept, so none steers this one outside the tailnet.
+        // Only addresses that are a tailnet device's own are kept, and names, whatever they name.
         try await store.keepRoutes(routes.list.filter(\.isTailnetDestination), for: link.peer)
       } catch {
         let reason = String(describing: error)
@@ -132,8 +132,8 @@ extension ViewerSession {
     defer { outbox.close() }
     while let message = await outbox.next() {
       if let sent = message.sent {
-        let now = HostTime.now()
-        measure.inputSent(age: now > sent ? now - sent : 0)
+        let went = now()
+        measure.inputSent(age: went > sent ? went - sent : 0)
       }
       try await link.input.send(message)
     }
@@ -150,7 +150,7 @@ extension ViewerSession {
         if case .viewport = message {
           redraws.say()
           #if DEBUG
-            measure.asked(at: HostTime.now())
+            measure.asked(at: now())
           #endif
         }
         try await link.control.send(message)

@@ -49,7 +49,6 @@ struct PointerShapesTests {
       return true
     }
     #expect(PointerShapes.shape(of: NSCursor(image: brush, hotSpot: NSCursor.iBeam.hotSpot)) == .arrow)
-    #expect(PointerShapes.shape(of: nil) == .arrow)
   }
 
   // The image drawn into a single bitmap of its own, `pixelsWide` across, shown at `size`.

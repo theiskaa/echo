@@ -35,9 +35,9 @@ struct FrameDecoder: ~Copyable {
         }
         return Self.decode(sample, with: session)
       }
-    // A session that failed fails again; the next key frame makes a new one.
-    if picture == nil, frame.flags.contains(.keyFrame) {
-      Log.picture.error("A key frame didn't decode; the decoder starts again at the next one")
+    // A session that failed, on whichever frame, may fail again; the next key frame makes a new one.
+    if picture == nil {
+      Log.picture.error("A frame didn't decode; the decoder starts again at the next key frame")
       reset()
     }
     return picture
@@ -46,22 +46,31 @@ struct FrameDecoder: ~Copyable {
   // Without the asynchronous flag, decoding finishes, and the handler runs, before the call returns.
   private static func decode(_ sample: CMSampleBuffer, with session: VTDecompressionSession) -> sending CVPixelBuffer? {
     nonisolated(unsafe) var picture: CVPixelBuffer?
-    let status = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) {
+    nonisolated(unsafe) var decoded = noErr
+    let taken = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) {
       status,
       _,
       image,
       _,
       _,
       _ in
-      if status == noErr {
-        unsafe picture = image
-      }
+      unsafe decoded = status
+      unsafe picture = image
     }
-    return status == noErr ? unsafe picture : nil
+    let status = taken == noErr ? unsafe decoded : taken
+    guard status == noErr else {
+      Log.picture.error("The decoder failed: \(status, privacy: .public)")
+      return nil
+    }
+    return unsafe picture
   }
 
   private mutating func prepare(_ parameterSets: [Data]) {
-    guard let next = try? CMFormatDescription(hevcParameterSets: parameterSets) else {
+    let next: CMFormatDescription
+    do {
+      next = try CMFormatDescription(hevcParameterSets: parameterSets)
+    } catch {
+      Log.picture.error("A key frame's parameter sets couldn't be read: \(error, privacy: .public)")
       return
     }
     if session != nil, let format, CMFormatDescriptionEqual(format, otherFormatDescription: next) {

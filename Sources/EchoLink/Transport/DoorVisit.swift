@@ -79,7 +79,7 @@ final class DoorVisit: Sendable {
     return state.withLock { $0.shown && !$0.over } && !turnedAway.hasEnded
   }
 
-  /// The connection was let in, or its request reached the person.
+  /// The connection was let in, or its pairing began.
   func letIn() {
     if let ticket = state.withLock({ $0.ticket }) {
       doorway.letIn(ticket)

@@ -49,12 +49,8 @@ struct VisitState {
   private(set) var passingNote: String?
   /// Where typing the other Mac's password at its lock screen stands.
   var unlockTry = UnlockTry.ready
-  /// Whether the lid opened or the Mac unlocked while a picture asked again was on its way, so it is asked once more if
-  /// that one stops too: the Mac's display may not have been on yet when it was asked.
-  var pictureOwed = false
-  /// The picture last drawn when the picture was asked for again, while no newer one has drawn since: the ask is on its
-  /// way, started or not. Nil when none is.
-  var pictureAskedOver: UInt32??
+  /// The picture asked for again, while the ask is on its way.
+  var pictureAsk: PictureAsk?
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
   /// Whether Start in Control was on as the Mac was opened, until its first picture comes: control is then taken as

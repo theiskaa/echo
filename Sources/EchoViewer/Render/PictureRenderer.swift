@@ -42,40 +42,43 @@ public struct PictureRenderer: @unchecked Sendable {
   private let nearest: MTLSamplerState
   private let smooth: MTLSamplerState
   /// Told of each picture once it has reached the layer, with the frame it is, on no particular thread: for a front end
-  /// that keeps the picture last drawn. Nil, as on a Mac, for none. Given at init; settable still, for a front end that
-  /// sets it once the renderer is made.
-  public var drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)?
+  /// that keeps the picture last drawn; nil for none.
+  let drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)?
 
-  /// Creates a renderer for a layer; fails when Metal can't draw on this Mac.
+  /// Creates a renderer for a layer; fails when Metal can't draw on this device. Metal compiles the shader on threads
+  /// of its own, as the first time after an install that takes 0.2 to 0.3 s: asked to wait for it, the main thread
+  /// stood still for all of that, and this way for 1 to 3 ms (a bench of 6 runs each on an M5 Pro with macOS 27.0.1;
+  /// not measured on a phone).
   ///
   /// - Parameters:
   ///   - layer: The layer, with its device and BGRA pixel format set.
-  ///   - drew: Told of each picture once it is sent to the screen, as ``drew`` is; nil for none.
-  public init?(layer: CAMetalLayer, drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)? = nil) {
+  ///   - drew: Told of each picture once it has reached the layer, with the frame it is, on no particular thread; nil
+  ///     for none.
+  @MainActor
+  public init?(layer: CAMetalLayer, drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)? = nil) async {
     guard let device = layer.device, let queue = device.makeCommandQueue(),
       let nearest = Self.sampler(device, .nearest), let smooth = Self.sampler(device, .linear)
     else {
       Log.picture.error("Metal isn't available")
       return nil
     }
-    let library: MTLLibrary
+    let pipeline: MTLRenderPipelineState
     do {
-      library = try device.makeLibrary(source: PictureShader.source, options: nil)
+      let library = try await device.makeLibrary(source: PictureShader.source, options: nil)
+      let description = MTLRenderPipelineDescriptor()
+      description.vertexFunction = library.makeFunction(name: "picture_vertex")
+      description.fragmentFunction = library.makeFunction(name: "picture_fragment")
+      description.colorAttachments[0].pixelFormat = layer.pixelFormat
+      pipeline = try await device.makeRenderPipelineState(descriptor: description)
     } catch {
-      Log.picture.error("The picture shader didn't compile: \(error.localizedDescription, privacy: .public)")
+      Log.picture.error("The picture pipeline couldn't be made: \(error.localizedDescription, privacy: .public)")
       return nil
     }
-    let description = MTLRenderPipelineDescriptor()
-    description.vertexFunction = library.makeFunction(name: "picture_vertex")
-    description.fragmentFunction = library.makeFunction(name: "picture_fragment")
-    description.colorAttachments[0].pixelFormat = layer.pixelFormat
     var textures: CVMetalTextureCache?
     // Unsafe: the cache is written through a pointer to a local that outlives the call.
-    guard let pipeline = try? device.makeRenderPipelineState(descriptor: description),
-      unsafe CVMetalTextureCacheCreate(nil, nil, device, nil, &textures) == kCVReturnSuccess,
-      let textures
-    else {
-      Log.picture.error("The picture pipeline couldn't be made")
+    let status = unsafe CVMetalTextureCacheCreate(nil, nil, device, nil, &textures)
+    guard status == kCVReturnSuccess, let textures else {
+      Log.picture.error("The picture's texture cache couldn't be made: \(status, privacy: .public)")
       return nil
     }
     self.layer = layer

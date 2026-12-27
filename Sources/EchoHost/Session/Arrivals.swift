@@ -109,6 +109,7 @@ struct Arrivals {
     let point = offer.purpose == .dropped ? await posting.point(offer.x, offer.y) : nil
     let spot = point.map(landing.spot)
     guard let arrival = landing.folder.arrival() else {
+      Log.files.notice("A transfer was refused: no folder could be made for it")
       try? await stream.send(.refuse(.cantUseFolder))
       return nil
     }
@@ -131,23 +132,7 @@ struct Arrivals {
     on stream: SideStream<FileMessage>,
     before line: OpeningLine<(SideStream<FileMessage>, Opening)>
   ) async {
-    // Not taken up on a session handed over or ending: it stays held for the next, and this stream just ends.
-    guard gate.permits(.resumes) else {
-      Log.files.notice("A resume was left for the next session")
-      return
-    }
-    let (keeper, viewer, gate) = (keeper, viewer, gate)
-    let found = await line.untilAnother {
-      await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) })
-    }
-    guard case .taken(let held, let ticket) = found else {
-      // Nothing held: the viewer sends it afresh. Anything else is left as it is, for the viewer to come back to.
-      guard case .gone = found, gate.permits(.resumes) else {
-        Log.files.notice("A resume was left as it is: still under way, given up, or for the next session")
-        return
-      }
-      Log.files.notice("A resume was refused: nothing is held")
-      try? await stream.send(.refuse(.gone))
+    guard let (held, ticket) = await keeper.resume(resume, of: viewer, on: stream, before: line, gate: gate) else {
       return
     }
     let kept = await goOn(with: held, resume, on: stream, before: line)
@@ -245,7 +230,7 @@ struct Arrivals {
       }
       return .partial(partial.moved(to: moved.store), folder: moved.folder, point: point, spot: spot)
     case .failed(let failure):
-      Log.files.notice("A transfer ended before it arrived")
+      Log.files.notice("A transfer ended before it arrived: \(String(describing: failure), privacy: .public)")
       return .failed(failure)
     case .refused:
       return nil
@@ -263,6 +248,7 @@ struct Arrivals {
     on stream: SideStream<FileMessage>
   ) async {
     guard let (store, pasted) = into(offer) else {
+      Log.files.notice("A paste was refused: no folder could be made for it")
       try? await stream.send(.refuse(.cantUseFolder))
       return
     }
@@ -275,10 +261,15 @@ struct Arrivals {
     Log.files.notice("A paste began: \(offer.items, privacy: .public) items, \(offer.bytes, privacy: .public) bytes")
     let received = await FileReceiving.receive(offer, on: stream, into: store, elapsed: elapsed)
     guard case .arrived(let roots) = received, let first = roots.first else {
-      if case .cut = received {
+      switch received {
+      case .cut:
         store.discard()
+        Log.files.notice("A paste was cut short")
+      case .failed(let failure):
+        Log.files.notice("A paste ended before it arrived: \(String(describing: failure), privacy: .public)")
+      case .arrived, .refused:
+        break
       }
-      Log.files.notice("A paste ended before it arrived")
       return
     }
     // Made ready before its turn, so the input behind it never waits on a picture made a PNG; one that can't be fails

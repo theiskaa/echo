@@ -316,7 +316,7 @@ final class FakeStreams: Sendable {
       Listing.Display(id: id, points: { self.points.withLock { $0 } }, pixels: { Self.side })
     }
     let found = hiding.subtracting(unlisted.withLock { $0 })
-    return Listing(displays: displays, hidden: found, screen: Screen(displays: [], hidden: [], names: [:]))
+    return Listing(displays: displays, hidden: found, screen: Screen(displays: [], hidden: []))
   }
 
   // An encode answers at once, on the caller's thread as the encoder's own may, unless encodes are held.

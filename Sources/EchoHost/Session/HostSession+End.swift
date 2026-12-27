@@ -37,7 +37,7 @@ extension HostSession {
     async let settled: Void = settlePicture(closing, wires)
     await releaseInput(wires)
     // What other tasks send after it, the viewer ignores: it leaves on the notice.
-    await Self.within(Self.goodbye, pause: waits.pause) { [closing] in await Self.tell(closing, on: link) }
+    await within(Self.goodbye, pause: waits.pause) { [closing] in await Self.tell(closing, on: link) }
     await settled
     if closing != .handOver {
       await Self.awaitClose(of: link, within: Self.goodbye, pause: waits.pause)
@@ -68,7 +68,14 @@ extension HostSession {
     if !wires.pictureSettled.withLock({ $0 }) {
       await ties.retire(capturing)
     }
-    files.landing.folder.clear()
+    await Self.clear(files.landing.folder)
+  }
+
+  // Off the service's actor, which a Stop or a viewer coming back waits for: a clear also sizes every kept file, 34 ms
+  // at 16,000 of them on an M5 Pro.
+  @concurrent
+  private static func clear(_ folder: ArrivalFolder) async {
+    folder.clear()
   }
 
   // Every key still queued is dropped at once, once: cut while the claim is held, so an end from here and the
@@ -108,26 +115,6 @@ extension HostSession {
       await ties.retire(capturing)
     } else {
       await capturing.finish()
-    }
-  }
-
-  /// Runs `work` for at most `limit`, then goes on without it: `work` must stop when cancelled, as a send and a wait
-  /// on a stream do.
-  ///
-  /// - Parameters:
-  ///   - limit: How long it is given.
-  ///   - pause: The clock's sleep.
-  ///   - work: The work.
-  static func within(
-    _ limit: Duration,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    _ work: @escaping @Sendable () async -> Void
-  ) async {
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await work() }
-      group.addTask { try? await pause(limit) }
-      await group.next()
-      group.cancelAll()
     }
   }
 

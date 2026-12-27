@@ -25,27 +25,6 @@ extension Picture {
     return true
   }
 
-  /// Whether a filter update runs now.
-  var isUpdating: Bool {
-    life.updating
-  }
-
-  /// Whether a filter update is owed, as the windows to leave out changed while one ran.
-  var owesUpdate: Bool {
-    life.owesUpdate
-  }
-
-  /// How many times the windows to leave out changed, as the picture heard them, in whatever order they came.
-  var windowChanges: Int {
-    life.changesHeard
-  }
-
-  /// Whether the picture stopped, or didn't start, over a window that must reach no viewer, to run again once none of
-  /// those it stopped over is left.
-  var stoppedForWindow: Bool {
-    life.stoppedForWindow
-  }
-
   /// Whether none of the windows the picture stopped over must still reach no viewer.
   var missedGone: Bool {
     missed.isDisjoint(with: hidden.required)
@@ -206,7 +185,9 @@ extension Picture {
       }
       return
     }
-    Log.picture.error("A capture filter went unanswered for \(Self.answerLasts); the picture starts again")
+    Log.picture.error(
+      "A capture filter went unanswered for \(Self.answerLasts, privacy: .public); the picture starts again"
+    )
     let stopped = change { $0.retire() }
     if !waited {
       mayRestart()

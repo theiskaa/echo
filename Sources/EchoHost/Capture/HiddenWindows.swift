@@ -1,3 +1,4 @@
+import EchoLink
 import Synchronization
 
 /// The windows of this app that the shared Mac's picture leaves out: those showing another Mac's screen, so a viewer
@@ -132,17 +133,7 @@ public final class HiddenWindows: Sendable {
     for changed in behind {
       changed()
     }
-    let pause = pause
-    return await withTaskGroup(of: Bool.self) { group in
-      group.addTask { await self.answer(id, for: number) }
-      group.addTask {
-        try? await pause(Self.longestWait)
-        return false
-      }
-      let first = await group.next() ?? false
-      group.cancelAll()
-      return first
-    }
+    return await within(Self.longestWait, pause: pause) { await self.answer(id, for: number) } ?? false
   }
 
   private func answer(_ id: UInt64, for number: UInt32) async -> Bool {

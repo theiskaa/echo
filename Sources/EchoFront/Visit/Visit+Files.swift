@@ -19,7 +19,12 @@ extension Visit {
       await self?.place(files, since: since, from: opening, through: owner.input, claim: claim) ?? .withdrawn
     }
     let files = VisitFiles(
-      takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
+      takesDrops: { [weak self] in
+        guard let shown = self?.shown else {
+          return false
+        }
+        return InputRoute.reaches(shown.chrome)
+      },
       takesOnDrop: { [weak self] in self?.takesForFiles ?? false },
       take: { [weak self] in self?.takeForFiles() },
       controlled: { [weak self] in self?.controlHolds() ?? { false } },
@@ -51,7 +56,7 @@ extension Visit {
           return
         }
         let macs = self.state.macs(self.front.facts())
-        self.say(ViewerWords.pasteMissedLine(miss, here: macs.here, mac: macs.name))
+        self.say(ViewerWords.pasteMissedLine(miss, here: macs.here, mac: macs.name.inSentence))
       },
       sendRepeat: { [weak self] key in
         guard let self, self.state.sends(input: made) else {
@@ -167,9 +172,8 @@ extension Visit {
   }
 
   // Lets the files of a visit left go once a copy that came by itself as it was left has come, then its sessions, then
-  // what it brought, so a late copy still lands. Returns what does it, done once all is let go.
-  @discardableResult
-  func drain(_ files: VisitFiles?, sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
+  // what it brought, so a late copy still lands.
+  func drain(_ files: VisitFiles?, sessions: Task<Void, Never>?, left: Int?) {
     let (fetches, folder) = (files?.fetches, files?.folder)
     let held = fetches.map(ObjectIdentifier.init)
     fetches?.leave()
@@ -177,10 +181,7 @@ extension Visit {
       lettingGo[held] = fetches
     }
     let leftInput = files?.input
-    drainingVisits += 1
-    // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
-    // doesn't wait for it.
-    return Task { [weak self, clock, clearing] in
+    startDrain(left: left) { [weak self, clock, clearing] in
       await Self.lastCopyCame(fetches, on: clock)
       sessions?.cancel()
       await sessions?.value
@@ -193,8 +194,6 @@ extension Visit {
       if let self, let leftInput, self.input === leftInput, self.files == nil {
         self.input = nil
       }
-      self?.drainingVisits -= 1
-      self?.state.drained(left: left)
     }
   }
 
@@ -203,28 +202,39 @@ extension Visit {
   // it at once.
   func drainPaused(_ sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
     let fetches = files?.fetches
-    drainingVisits += 1
-    // Unstructured: the paused session ends a moment later, on its own, or as the visit is resumed, which cancels it.
-    return Task { [weak self, clock] in
+    return startDrain(left: left) { [clock] in
       await Self.lastCopyCame(fetches, on: clock)
       // An offer still waiting for Bring ends with the session that made it: it goes unsaid, as once text is copied.
       fetches?.textCopied()
       sessions?.cancel()
       await sessions?.value
-      self?.drainingVisits -= 1
+    }
+  }
+
+  // Lets go of a visit by `work`, kept until it is done, so leaving Echo can wait for it or cut it short.
+  @discardableResult
+  private func startDrain(left: Int?, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+    lastDrain += 1
+    let number = lastDrain
+    // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
+    // doesn't wait for it. Cancelled as Echo quits, as its time in the background runs out, or as a paused visit is
+    // resumed.
+    let drain = Task { [weak self] in
+      await work()
+      self?.drains[number] = nil
       self?.state.drained(left: left)
     }
+    drains[number] = drain
+    return drain
   }
 
   // Returns once a last copy made on the other Mac has had its time, and what is still coming from it settled or had
   // its own; at once where cancelled.
   private static func lastCopyCame(_ fetches: Fetches?, on clock: any Clock<Duration>) async {
-    try? await clock.sleep(for: LastCopyRule.copy)
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await fetches?.settled() }
-      group.addTask { try? await clock.sleep(for: LastCopyRule.fetch - LastCopyRule.copy) }
-      await group.next()
-      group.cancelAll()
+    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    try? await pause(LastCopyRule.copy)
+    await within(LastCopyRule.fetch - LastCopyRule.copy, pause: pause) {
+      await fetches?.settled()
     }
   }
 

@@ -19,7 +19,12 @@ extension ExclusiveMove {
         guard unsafe renameatx_np(source.rawValue, from, folder.rawValue, to, flags) != 0 else {
           return .moved
         }
-        return errno == EEXIST ? .taken : .failed
+        let code = errno
+        guard code != EEXIST else {
+          return .taken
+        }
+        Log.files.notice("A move failed: errno \(code, privacy: .public)")
+        return .failed
       }
     }
   }

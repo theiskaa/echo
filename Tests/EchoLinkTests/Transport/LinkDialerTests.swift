@@ -10,10 +10,13 @@ struct LinkDialerTests {
   private let other = KeyHash.sample("other")
 
   @Test("a dial that expects a key takes only that key; one that expects none, a probe or a first pairing, takes any")
-  func pin() {
+  func pin() throws {
     #expect(LinkDialer.accepts(paired, expecting: paired))
     #expect(!LinkDialer.accepts(other, expecting: paired))
     #expect(LinkDialer.accepts(other, expecting: nil))
+    let call = LinkDialer.Call(name: "work", identity: .sample("home"), expecting: paired)
+    #expect(try LinkDialer.checked(paired, for: call) == paired)
+    #expect(throws: LinkError.otherKey("work")) { try LinkDialer.checked(other, for: call) }
   }
 
   @Test("a tailnet address whose path shows no tunnel says Tailscale is off")

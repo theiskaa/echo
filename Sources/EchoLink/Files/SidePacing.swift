@@ -127,8 +127,8 @@ public final class SidePacing: Sendable {
       pace now \(rate / 1000, privacy: .public) KB/s, \(cuts - run.cuts, privacy: .public) cuts
       """
     )
-    Log.files.notice(
-      "Files paced, a second each as rate/sent KB/s, queue/target+base ms, cuts: \(run.trace.line, privacy: .public)"
-    )
+    for line in run.trace.lines {
+      Log.files.notice("Files paced, rate/sent KB/s, queue/target+base ms, cuts, from second \(line, privacy: .public)")
+    }
   }
 }

@@ -42,6 +42,14 @@ struct ByteReader {
     }
   }
 
+  /// A byte that is one of an enum's cases; one it doesn't know is refused.
+  mutating func choice<Choice: RawRepresentable<UInt8>>() throws(WireError) -> Choice {
+    guard let choice = Choice(rawValue: try u8()) else {
+      throw .unknownValue
+    }
+    return choice
+  }
+
   /// `count` bytes, sharing the message's storage.
   mutating func bytes(_ count: Int) throws(WireError) -> Data {
     guard count >= 0, data.endIndex - offset >= count else {

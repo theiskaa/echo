@@ -83,6 +83,37 @@ extension OffersTests {
     }
   }
 
+  @Test("a drag whose walk the screen locks during is refused so, never left to look like a dropped connection")
+  func lockedDuringTheDragsWalk() async throws {
+    let hands = FakeHands()
+    // Once the drag is fetched, its walk is held at its first look until the lock was heard.
+    let (looking, look) = AsyncStream<Void>.makeStream()
+    let locked = DispatchSemaphore(value: 0)
+    let fetched = Mutex(false)
+    var walking = Self.files.source
+    let looks = walking.look
+    walking.look = { url in
+      if fetched.withLock({ asked in
+        defer { asked = false }
+        return asked
+      }) {
+        look.yield()
+        locked.wait()
+      }
+      return looks(url)
+    }
+    try await session(copies: [], hands: hands, files: walking) { viewer in
+      let drag = try await Self.dragged([URL(filePath: "/d/notes")], from: viewer, hands: hands)
+      fetched.withLock { $0 = true }
+      async let answer = Self.fetch(drag.id, on: viewer)
+      await looking.first { true }
+      hands.lock(true)
+      while try await viewer.control.receive() != .notice(.locked) {}
+      locked.signal()
+      #expect(try await answer == .refused(.locked))
+    }
+  }
+
   @Test(
     "a dragged item gone by the time it is fetched fails as unreadable, and one of nothing there isn't offered"
   )

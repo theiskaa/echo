@@ -70,7 +70,7 @@ struct ArrivalsTests {
     let stream = try await viewer.openFileStream()
     let end = await FileSending.send(
       walk,
-      as: offer,
+      opening: .offer(offer),
       on: stream,
       source: source,
       pace: during.map { Self.pace(once: $0, viewer) } ?? Self.pace,

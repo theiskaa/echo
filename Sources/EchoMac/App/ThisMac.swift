@@ -3,8 +3,7 @@ import EchoLink
 
 /// This Mac as both roles need it: its own name, its certificate, and the Macs it is paired with.
 struct ThisMac {
-  /// Its name as macOS has it, which its certificate carries: a name the person chooses in Echo shows in its place,
-  /// and never changes the certificate.
+  /// Its name as macOS has it: one the person chooses in Echo shows in its place.
   let name: String
   let identity: Identity
   let store: PairedMacsStore
@@ -21,7 +20,6 @@ struct ThisMac {
   init(_ configuration: Configuration) throws(LinkError) {
     name = configuration.name
     let device = try ThisDevice.keychain(
-      name: configuration.name,
       file: configuration.pairedMacsFile,
       lock: ListLock(configuration.pairedMacsLock)
     )

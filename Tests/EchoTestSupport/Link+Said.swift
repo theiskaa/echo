@@ -30,4 +30,15 @@ extension Link {
       said.append(message)
     }
   }
+
+  /// What the shared Mac still says on the control lane, read until the link ends, so nothing sent is missed.
+  ///
+  /// - Returns: The messages, in order.
+  package func saidUntilEnded() async -> [ControlMessage] {
+    var said: [ControlMessage] = []
+    while let message = try? await control.receive() {
+      said.append(message)
+    }
+    return said
+  }
 }

@@ -192,7 +192,7 @@ extension ViewerSessionTests {
     try await host.welcome(as: "work")
     await advance(clock, quarters: 3)
     await eventually { dialled.all.count > 2 }
-    #expect(dialled.all[2] == "100.64.0.5")
+    #expect(dialled.all.dropFirst(2).first == "100.64.0.5")
     close()
     closeStandby()
     _ = await connect

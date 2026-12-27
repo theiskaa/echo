@@ -1,3 +1,4 @@
+import EchoLink
 import Foundation
 
 /// A visit's words.
@@ -66,6 +67,7 @@ package enum ViewerWords {
   static let noPictureState = String(localized: "No picture", comment: "Viewer state")
   static let stoppedState = String(localized: "Ended", comment: "Viewer state: the other Mac ended the visit")
   static let cantReachState = String(localized: "Can't reach", comment: "Viewer state: the other Mac never answered")
+  static let unsavedState = String(localized: "Not saved", comment: "Viewer state: this device couldn't save the Mac")
   static let lostState = String(localized: "Connection lost", comment: "Viewer state: two minutes of tries ran out")
   static let notAllowedState = String(localized: "Not allowed", comment: "Viewer state: the other Mac said no")
   static let lostPairingState = String(localized: "Not paired", comment: "Viewer state: this Mac lost its pairing")
@@ -217,13 +219,31 @@ package enum ViewerWords {
     )
   }
 
+  static func unsaved(_ name: String) -> String {
+    String(
+      localized: "Couldn't save \(name)",
+      comment: "Viewer: the other Mac let this device in, which couldn't save it in its list of paired Macs"
+    )
+  }
+
+  static func unsavedBody(_ name: String, here: Here) -> String {
+    String(
+      localized:
+        "\(name) answered, but \(here.named) couldn't save it with its paired Macs. Check there's free space, then try again.",
+      comment: "Viewer: under Couldn't save; the second name is this device's, as \"this Mac\""
+    )
+  }
+
+  /// How long Echo tries again after a drop, as a sentence says it: "2 minutes".
+  package static let tries = ComeBack.tries.formatted(.units(allowed: [.minutes], width: .wide))
+
   static func lost(_ name: String) -> String {
     String(localized: "Lost the connection to \(name)", comment: "Viewer: two minutes of tries after a drop ran out")
   }
 
   static func lostBody(_ name: String) -> String {
     String(
-      localized: "Echo tried for 2 minutes. Make sure \(name) is awake and online.",
+      localized: "Echo tried for \(tries). Make sure \(name) is awake and online.",
       comment: "Viewer: under Lost the connection"
     )
   }
@@ -237,7 +257,10 @@ package enum ViewerWords {
 
   static func notAllowedBody(_ name: String) -> String {
     String(
-      localized: "It was turned down, or nobody answered in time. Ask again when someone is at \(name).",
+      localized: """
+        It was turned down, nobody answered in time, or \(name) was busy with another request. Wait a minute, then ask \
+        again when someone is there.
+        """,
       comment: "Viewer: under the other Mac didn't allow this Mac"
     )
   }
@@ -296,7 +319,10 @@ package enum ViewerWords {
 
   static func scannedNotAllowedBody(_ name: String) -> String {
     String(
-      localized: "It was turned down, or nobody answered in time. Show a new code on \(name), then scan again.",
+      localized: """
+        It was turned down, nobody answered in time, or \(name) was busy with another request. Wait a minute, then \
+        scan a new code there.
+        """,
       comment: "Viewer: under the other Mac didn't allow this device, when it was asked with a scanned code"
     )
   }
@@ -587,13 +613,16 @@ package enum ViewerWords {
 
   /// What the wait for Allow is called: what to do on a device that is tapped, where the title is the first thing
   /// read; on a Mac, that it waits.
-  static func allowTitle(_ name: String, here: Here) -> String {
+  package static func allowTitle(_ name: String, here: Here) -> String {
     guard here.isTapped else {
       return waitingTitle(name)
     }
     return String(
       localized: "Click Allow on \(name)",
-      comment: "Viewer on an iPad or iPhone: the title while the other Mac asks its person to let this device in"
+      comment: """
+        Viewer on an iPad or iPhone, and the scan sheet's card after a read: the title while the other Mac asks its \
+        person to let this device in
+        """
     )
   }
 
@@ -629,7 +658,7 @@ package enum ViewerWords {
 
   static func stillTrying(_ name: String) -> String {
     String(
-      localized: "Still trying for up to 2 minutes. Make sure \(name) is awake and online.",
+      localized: "Still trying for up to \(tries). Make sure \(name) is awake and online.",
       comment: "Viewer: under Reconnecting, after 15 seconds"
     )
   }

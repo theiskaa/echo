@@ -14,6 +14,7 @@ extension HostSession {
       let message = try await link.control.receiveKnown(dropped: &dropped)
       // The lane is in order: whatever the viewer said before this, a mute too, has arrived.
       wires.soundGuard.heard()
+      wires.silence.withLock { $0.heard(at: waits.elapsed()) }
       switch message {
       case .viewport(let viewport):
         wires.show(viewport)

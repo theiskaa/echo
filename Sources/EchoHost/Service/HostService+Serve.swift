@@ -75,7 +75,7 @@ extension HostService {
       seat.finished.finish()
     }
     if let previous = seat.previous {
-      await HostSession.within(Self.keptWait, pause: pause) {
+      await within(Self.keptWait, pause: pause) {
         for await _ in previous.done {}
       }
     }
@@ -222,7 +222,7 @@ extension HostService {
     // haven't; one let in once never may.
     let number = guest.number
     let soundGrant = SoundGrant(
-      leave: still?.mayHear,
+      leave: hearNoes.holds(link.peer) ? false : still?.mayHear,
       paired: guest.paired,
       ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
@@ -230,9 +230,11 @@ extension HostService {
     // Only a paired viewer that may control this Mac may unlock it, as the person here allowed, while no off is saving.
     let unlockGrant = UnlockGrant(mayUnlock(link.peer, saved: still), possible: guest.paired && control)
     var posting = posting
-    let releasing = posting.release
-    posting.release = {
+    let (releasing, copiesSeen, key) = (posting.release, posting.copiesSeen, link.peer)
+    posting.release = { [weak self] in
       await releasing()
+      // Before the next session may start, which asks for it.
+      await self?.endCopies(number, for: key, through: await copiesSeen())
       lettingGo.done()
     }
     current = Current(
@@ -313,6 +315,7 @@ extension HostService {
     return HostSession.Ties(
       ended: seat.ended,
       after: seat.lettingGo.before.map { before in { @Sendable in await before.wait() } },
+      copiesSeen: { [weak self] in await self?.beginCopies(number, for: key) },
       retire: { [weak self] capturing in
         guard let self else {
           await capturing.finish()

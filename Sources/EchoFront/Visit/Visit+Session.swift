@@ -72,10 +72,16 @@ extension Visit {
   // cancelled meanwhile. It dials the Mac as the visit knows it by now, so a reconnect expects the key that let this
   // device in.
   private func attempt(_ serial: Int, over standby: Link?) async -> SessionEnd? {
+    // Made before the visit is asked after, as the person may leave it meanwhile.
+    var renderer = renderer
+    if renderer == nil {
+      renderer = await front.surface.renderer()
+    }
     guard let visit = state.opened, visit.serial == serial else {
       standby?.discard()
       return nil
     }
+    self.renderer = renderer
     let (updates, report) = AsyncStream<Update>.makeStream()
     let session = makeSession(reporting: report)
     let fetches = files?.fetches
@@ -354,7 +360,7 @@ extension Visit {
     if state.knowsShownDisplay {
       files?.transfers.displayKnown()
     }
-    let name = state.macs(front.facts()).name
+    let name = state.macs(front.facts()).name.inSentence
     // The Mac saying it couldn't read what was copied answers a bring as a copy does, so what it offers after was not
     // asked for.
     if heard.clipboardUnread || heard.filesUnread {
@@ -382,7 +388,8 @@ extension Visit {
 
   // An action the other Mac couldn't carry out is said once a visit, with what to do, as nothing happened there.
   private func refused(_ action: SystemAction) {
-    guard let note = ViewerWords.actionOff(action, on: state.macs(front.facts()).name), state.refused(action) else {
+    let name = state.macs(front.facts()).name.inSentence
+    guard let note = ViewerWords.actionOff(action, on: name), state.refused(action) else {
       return
     }
     showNote(note)

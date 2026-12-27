@@ -241,7 +241,11 @@ struct FocusWatchTests {
     watch.follow(display, asking: true)
     watch.follow(display, asking: false)
     watch.follow(display, asking: true)
-    #expect(apps.asked == [1, nil, 1])
+    // Together with new bounds, as after the displays were arranged anew.
+    let moved = display.offsetBy(dx: 1000, dy: 0)
+    watch.follow(moved, asking: false)
+    watch.follow(display, asking: true)
+    #expect(apps.asked == [1, nil, 1, nil, 1])
   }
 
   @Test("an app asked for its tree is observed once it has built it, a while later, and its field told")

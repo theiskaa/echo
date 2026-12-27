@@ -220,6 +220,7 @@ extension HostServiceTests {
     await eventually { states.last?.viewer != nil }
     screen.stop(with: .ended)
     #expect(try await Self.toldEnded(first.viewer))
+    #expect(states.last?.stops == 1)
     first.close()
     await served
     let again = Link.memoryPair(viewer: viewerKey, host: hostKey)

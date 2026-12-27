@@ -6,7 +6,7 @@ import Foundation
 /// they had come in its place, credit given back for the bytes on the wire as they are taken, links made last, after
 /// every file, and each folder left as it came once everything in it is. A failure throws everything away, with the
 /// block it was collecting; a stream that ends before done leaves what was written, for the caller to keep or throw
-/// away, and a later stream takes it up with ``resume(_:on:cancelling:lingering:progress:elapsed:)``.
+/// away, and a later stream takes it up with ``resume(_:on:until:cancelling:lingering:progress:elapsed:)``.
 public enum FileReceiving {
   // What the receiver hears: the message it asked the stream for, the person cancelling, or the wait for a sender to
   // answer a cancel running out.
@@ -80,6 +80,11 @@ public enum FileReceiving {
     progress: @escaping @Sendable (UInt64) -> Void = { _ in },
     elapsed: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
   ) async -> FileArrival {
+    // A drag is never held, so none comes back; without its resume it would run as one from its start.
+    guard let resumed = FileResume(offer: partial.offer) else {
+      partial.store.discard()
+      return .failed(.badEntry)
+    }
     var partial = partial
     let (stopped, stop) = AsyncStream<Void>.makeStream()
     let hearing = AsyncStream<Heard>.makeStream()
@@ -123,7 +128,7 @@ public enum FileReceiving {
     }
     return await run(
       partial,
-      resumed: FileResume(offer: partial.offer),
+      resumed: resumed,
       first: first,
       on: stream,
       hearing: hearing,

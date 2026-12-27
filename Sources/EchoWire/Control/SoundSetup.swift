@@ -31,9 +31,7 @@ public struct SoundSetup: Sendable, Equatable {
 
   init(from reader: inout ByteReader) throws(WireError) {
     let epoch = try reader.u32()
-    guard let profile = SoundProfile(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
+    let profile: SoundProfile = try reader.choice()
     // The length is checked before anything is read for it.
     let length = Int(try reader.u16())
     let lengths = 1...Self.longestCookie

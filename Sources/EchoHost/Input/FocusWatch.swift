@@ -80,6 +80,9 @@ final class FocusWatch {
       stopFronts = source.fronts { [weak self] app in self?.frontChanged(app) }
     } else {
       tell()
+      if askingChanged {
+        askForTree()
+      }
     }
   }
 

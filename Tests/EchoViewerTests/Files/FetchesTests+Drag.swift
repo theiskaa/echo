@@ -22,7 +22,7 @@ extension FetchesTests {
     )
     let end = await FileSending.send(
       walk,
-      as: offer,
+      opening: .offer(offer),
       on: stream,
       source: tree.source,
       pace: wide,
@@ -78,7 +78,7 @@ extension FetchesTests {
     }
   }
 
-  @Test("a cancel once a drag's items came whole, before they are handed over, places nothing and its promises fail")
+  @Test("a cancel once a drag's items came whole, before they are handed over, leaves nothing and its promises fail")
   func dragCancelledBeforeDelivery() async throws {
     let (fake, reports, fetches) = Self.receiving()
     fake.settling.withLock { $0 = { fetches.cancel() } }
@@ -99,6 +99,7 @@ extension FetchesTests {
       await failed.until { failed.all == [true] }
       await reports.until { Self.ended(reports) != nil }
       #expect(Self.ended(reports) == .failed(.cancelled))
+      #expect(fake.tree.events.last == "discard /in")
     }
   }
 
@@ -123,6 +124,7 @@ extension FetchesTests {
       let end = try await Self.send(drag: drag, urls, on: try #require(await nextStream()))
       #expect(end == .failed(.badEntry))
       await failed.until { failed.all == [true] }
+      #expect(fake.tree.events.last == "discard /in")
     }
   }
 

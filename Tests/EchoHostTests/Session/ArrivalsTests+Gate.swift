@@ -56,7 +56,7 @@ extension ArrivalsTests {
     }()
     let end = await FileSending.send(
       walk,
-      as: offer,
+      opening: .offer(offer),
       on: stream,
       source: source,
       pace: Self.pace(once: { _ in during() }, viewer),
@@ -94,17 +94,17 @@ extension ArrivalsTests {
     async let taken: Void = arrivals.take(arriving)
     let offer = try #require(FileOffer(purpose: .dropped, x: 10, y: 20, items: 1, bytes: 4, name: "a"))
     let first = try await viewer.openFileStream()
-    try await first.send(.resume(FileResume(offer: offer)))
+    try await first.send(.resume(try #require(FileResume(offer: offer))))
     let resumed = try #require(await streams.next())
     _ = try? await resumed.next()
-    arrive.yield((resumed, .resume(FileResume(offer: offer))))
+    arrive.yield((resumed, .resume(try #require(FileResume(offer: offer)))))
     await eventually { clock.sleeping == 1 }
     // The viewer gave that resume up and took the drop up again on a new stream, as after a cancel.
     let second = try await viewer.openFileStream()
-    try await second.send(.resume(FileResume(offer: offer)))
+    try await second.send(.resume(try #require(FileResume(offer: offer))))
     let again = try #require(await streams.next())
     _ = try? await again.next()
-    arrive.yield((again, .resume(FileResume(offer: offer))))
+    arrive.yield((again, .resume(try #require(FileResume(offer: offer)))))
     #expect(try await first.next() == nil)
     arrive.finish()
     _ = await taken
@@ -213,10 +213,10 @@ extension ArrivalsTests {
     let streams = host.fileStreams()
     async let taken: Void = arrivals.take(arriving)
     let stream = try await viewer.openFileStream()
-    try await stream.send(.resume(FileResume(offer: offer)))
+    try await stream.send(.resume(try #require(FileResume(offer: offer))))
     for await arrived in streams {
       _ = try? await arrived.next()
-      arrive.yield((arrived, .resume(FileResume(offer: offer))))
+      arrive.yield((arrived, .resume(try #require(FileResume(offer: offer)))))
       break
     }
     await during()

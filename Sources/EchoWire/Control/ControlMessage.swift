@@ -28,9 +28,9 @@ public enum ControlMessage: Sendable, Equatable {
   case clockReply(ClockReply)
   /// How far apart the viewer's clock probes come from now on.
   case beat(Beat)
-  /// Text copied on the shared Mac, sent when the viewer lets go.
+  /// Text copied on the shared Mac, sent when the viewer lets go, and to an iPhone or iPad also as it is copied.
   case clipboard(ClipboardText)
-  /// Files or a picture copied on the shared Mac, offered when the viewer lets go.
+  /// Files or a picture copied on the shared Mac, offered when text copied there would be sent.
   case filesOffered(FilesOffered)
   /// The files a drag there carries, offered as the pointer left the picture with its press.
   case dragOffered(DragOffered)

@@ -201,11 +201,4 @@ extension Picture {
     // Unstructured: this runs inside an encode's callback, which can't wait; the stop follows on this actor.
     Task { await self.letGo(stopped) }
   }
-
-  /// Stops a stream the picture let go.
-  ///
-  /// - Parameter running: The stream.
-  func stop(_ running: Running?) async {
-    await running?.stream.stop()
-  }
 }

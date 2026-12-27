@@ -4,9 +4,11 @@
 /// many streams, opened by the viewer, one per transfer. Byte 4 is kept for a side lane of its own, and names no lane
 /// yet.
 public enum Lane: UInt8, Sendable, CaseIterable {
-  /// Hello, pairing, the viewport, notices, clock probes and the shared Mac's clipboard.
+  /// Everything but input, video and files: hello and pairing, the viewport and the displays, notices, clock probes,
+  /// setting up sound, and the shared Mac's clipboard and offers.
   case control = 1
-  /// Keys, pointer, scroll, frame acknowledgements and the viewer's clipboard, from the viewer.
+  /// Keys, typed text, pointer, scroll, system actions, the password for the lock screen, frame acknowledgements and
+  /// the viewer's clipboard, from the viewer.
   case input = 2
   /// Encoded frames, from the shared Mac.
   case video = 3

@@ -2,19 +2,20 @@ import EchoLink
 import EchoWire
 
 extension HostSession {
-  /// What decides whether the focus there is followed: what the picture now shows, whether the viewer wants focus, or
-  /// the gate opening or shutting.
+  /// What decides whether and where the focus there is followed: what the picture now shows, this Mac's displays as
+  /// listed anew, whether the viewer wants focus, or the gate opening or shutting.
   enum Follow {
     case shown(Shown)
+    case displays
     case wanted(Bool)
     case gate
 
-    /// Whether it is what the picture now shows.
-    var isShown: Bool {
-      if case .shown = self {
-        return true
+    /// Whether the display followed may have other bounds since: a new picture's mode, or displays arranged anew.
+    var changesBounds: Bool {
+      switch self {
+      case .shown, .displays: true
+      case .wanted, .gate: false
       }
-      return false
     }
   }
 
@@ -51,15 +52,17 @@ extension HostSession {
   /// once as control starts or comes back. It is read 20 times a second for two seconds as the session starts, and
   /// until two to four seconds after the viewer's last input; then once a second, a wait the next input ends. While
   /// control is gone only whether it came back is looked at, once a second, or 50 ms after input, and nothing is read.
+  /// Of a shape macOS doesn't give nothing is told, so the viewer's pointer keeps the one it had; the log says so once.
   ///
   /// - Parameters:
   ///   - read: Reads the pointer's shape.
   ///   - wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
-  func pointer(_ read: @Sendable () async -> PointerShape, _ wires: Wires) async throws(LinkError) {
+  func pointer(_ read: @Sendable () async -> PointerShape?, _ wires: Wires) async throws(LinkError) {
     let gate = wires.gate
     var cues = wires.pointerCues.makeAsyncIterator()
     var said: PointerShape?
+    var gaveNone = false
     var quick = Self.pointerReads
     while true {
       if quick > 0 {
@@ -90,6 +93,13 @@ extension HostSession {
       guard gate.goes(.keys, since: stops) else {
         said = nil
         quick = 0
+        continue
+      }
+      guard let shape else {
+        if !gaveNone {
+          gaveNone = true
+          Log.sharing.notice("macOS gives no pointer shape: the viewer's stays as it is")
+        }
         continue
       }
       if shape != said {
@@ -124,7 +134,7 @@ extension HostSession {
         shown = said
       case .wanted(let said):
         wanted = said
-      case .gate:
+      case .displays, .gate:
         break
       }
       let now = shown.flatMap { shown in
@@ -132,9 +142,9 @@ extension HostSession {
       }
       let asking = now != nil && wanted
       guard now != followed else {
-        // Each new picture of the display followed reads its bounds again, which its mode may have changed, so the
+        // Each new picture of the display followed, and each change of the displays, reads its bounds again, so the
         // caret is told where the picture shows it; and whether the viewer wants the focus is told as it changes.
-        if now != nil, change.isShown || asking != asked {
+        if now != nil, change.changesBounds || asking != asked {
           asked = asking
           await posting.follow(now, asking)
         }

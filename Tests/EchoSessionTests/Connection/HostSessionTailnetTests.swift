@@ -12,15 +12,6 @@ import Testing
 /// end, so nothing sent is missed.
 @Suite(.timeLimit(.minutes(1)))
 struct HostSessionTailnetTests {
-  // Everything the viewer's control lane still holds, read until the link ends.
-  private static func rest(of viewer: Link) async -> [ControlMessage] {
-    var heard: [ControlMessage] = []
-    while let message = try? await viewer.control.receive() {
-      heard.append(message)
-    }
-    return heard
-  }
-
   // A session whose routes and Macs come as `routes` and `macs` say, ended once `ready` holds, with the gate let go
   // only after the viewer heard the end: what the viewer heard, and how often the Macs were read.
   private static func ended(
@@ -47,7 +38,7 @@ struct HostSessionTailnetTests {
     await settle()
     close()
     _ = await session
-    return heard + (await rest(of: viewer))
+    return heard + (await viewer.saidUntilEnded())
   }
 
   @Test("routes still waited on as the session ends are never sent, nor are the tailnet's Macs read")

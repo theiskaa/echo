@@ -71,10 +71,7 @@ extension Landing {
   }
 
   private static func saved(_ item: URL, into folder: URL) -> URL? {
-    let name = item.lastPathComponent
-    let numbered = (2...FreeName.most).lazy
-      .map { FreeName.numbered(name, $0) }
-    for candidate in [name] + numbered {
+    for candidate in FreeName.candidates(item.lastPathComponent) {
       let place = folder.appending(path: candidate)
       do {
         try FileManager.default.moveItem(at: item, to: place)

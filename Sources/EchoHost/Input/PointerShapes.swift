@@ -3,7 +3,7 @@ import EchoWire
 
 /// The pointer's shape on this Mac, named by AppKit's own cursors: whichever app shows it, matched by look, as macOS
 /// draws a cursor at the pointer size set and the screen's scale. One that matches none, such as an app's own brush, is
-/// the arrow, and so is none at all.
+/// the arrow.
 @MainActor
 enum PointerShapes {
   // A cursor as compared: its image drawn into a small raster, and its hot spot as a place on that raster, so a cursor
@@ -85,18 +85,19 @@ enum PointerShapes {
     }
   }()
 
-  /// The shape of the cursor this Mac shows now, in any app.
-  static func current() -> PointerShape {
-    shape(of: NSCursor.currentSystem)
+  /// The shape of the cursor this Mac shows now, in any app; nil when macOS gives none, as Apple says a later one
+  /// never will.
+  static func current() -> PointerShape? {
+    NSCursor.currentSystem.map(shape)
   }
 
   /// The shape a cursor is.
   ///
-  /// - Parameter cursor: The cursor; nil, as a later macOS may give, is the arrow.
+  /// - Parameter cursor: The cursor.
   /// - Returns: The shape of the AppKit cursor with the same hot spot, scaled to its size, that it looks nearest, if
   ///   near enough; otherwise the arrow.
-  static func shape(of cursor: NSCursor?) -> PointerShape {
-    guard let cursor, let look = Look(cursor) else {
+  static func shape(of cursor: NSCursor) -> PointerShape {
+    guard let look = Look(cursor) else {
       return .arrow
     }
     let nearest = named.filter { $0.look.hotSpot == look.hotSpot }

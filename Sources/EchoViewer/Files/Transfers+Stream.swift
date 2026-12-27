@@ -14,7 +14,10 @@ extension Transfers {
     on link: Link
   ) async -> (FileEnd, TransferJob.Cut?) {
     let source = drop.source ?? source
-    let walk = FileWalk(drop.files, source: source)
+    let walk = FileWalk(drop.files, source: source) { isCancelled }
+    guard !walk.stopped else {
+      return (.failed(.cancelled), nil)
+    }
     shown.name = walk.roots.first ?? shown.name
     shown.linksLeftOut = walk.linksLeftOut
     shown.missed = drop.missed
@@ -133,7 +136,9 @@ extension Transfers {
     let progress: @Sendable (UInt64) -> Void = { [weak self] sent in self?.sent(sent, of: total) }
     let opening: FileSending.Opening
     if resuming {
-      let message = FileResume(offer: job.offer)
+      guard let message = FileResume(offer: job.offer) else {
+        return .failed(.badEntry)
+      }
       do {
         try await stream.send(.resume(message))
       } catch {
@@ -166,22 +171,14 @@ extension Transfers {
   // Tells the other Mac a drop it holds was cancelled while it waited for the connection, so it throws it away now,
   // and waits for it to end its side, for as long as it is given.
   func tell(_ offer: FileOffer, on link: Link) async {
-    guard let stream = try? await link.openFileStream() else {
+    guard let resume = FileResume(offer: offer), let stream = try? await link.openFileStream() else {
       return
     }
-    try? await stream.send(.resume(FileResume(offer: offer)))
+    try? await stream.send(.resume(resume))
     try? await stream.send(.failed(.cancelled))
     try? await stream.finish()
-    let pause = pause
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask {
-        while (try? await stream.next()) != nil {}
-      }
-      group.addTask {
-        try? await pause(FileGrace.lingering)
-      }
-      await group.next()
-      group.cancelAll()
+    await within(FileGrace.lingering, pause: pause) {
+      while (try? await stream.next()) != nil {}
     }
     await stream.end()
   }

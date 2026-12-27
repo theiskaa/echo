@@ -36,13 +36,28 @@ final class ClipboardTests {
   }
 
   @Test("what was on the clipboard as it was taken as looked at is never sent; a later copy is")
-  func skipCurrent() throws {
+  func skipped() throws {
     let clipboard = clipboard()
     copy("pasted by the viewer before")
-    clipboard.skipCurrent()
+    clipboard.skip(through: clipboard.count)
     #expect(clipboard.copied(asking: false) == nil)
     copy("after")
     #expect(clipboard.copied(asking: false) == .text(try #require(ClipboardText("after"))))
+  }
+
+  @Test("a clipboard going on from where another stopped sends what was copied since, and what that one gave back")
+  func goesOn() throws {
+    let first = clipboard()
+    first.write(try #require(ClipboardText("from the other Mac")))
+    let second = clipboard()
+    second.skip(through: first.seenThrough)
+    #expect(second.copied(asking: false) == nil)
+    copyFiles(["/tmp/a.pdf"])
+    #expect(second.copied(asking: false, files: true) != nil)
+    second.again()
+    let third = clipboard()
+    third.skip(through: second.seenThrough)
+    #expect(third.copied(asking: false, files: true) == .files([URL(filePath: "/tmp/a.pdf")]))
   }
 
   @Test("text the other Mac sent isn't sent back")
@@ -70,10 +85,12 @@ final class ClipboardTests {
     #expect(clipboard.copied(asking: true) == .text(try #require(ClipboardText("copied"))))
   }
 
-  @Test("where the person said never, nothing is read, even when pasting")
+  @Test("where the person said never, nothing is read, and the first paste of a copy stops and says why")
   func denied() {
     let clipboard = clipboard(.alwaysDeny)
     copy("copied")
+    #expect(clipboard.copied(asking: false) == .notAllowed)
+    #expect(clipboard.copied(asking: true) == .unusable(.unreadable))
     #expect(clipboard.copied(asking: true) == nil)
   }
 
@@ -119,14 +136,15 @@ final class ClipboardTests {
   }
 
   @Test("a copy of a kind that doesn't go, a picture that can't be read, or one found earlier say why they can't go")
-  func unusableSaysWhy() {
+  func unusableSaysWhy() async {
     let clipboard = clipboard()
     pasteboard.clearContents()
     pasteboard.setData(Data([1, 2, 3]), forType: NSPasteboard.PasteboardType("com.example.own-kind"))
     #expect(clipboard.copied(asking: true, files: true) == .unusable(.notText))
     pasteboard.clearContents()
     pasteboard.setData(Data([1, 2, 3]), forType: .tiff)
-    #expect(clipboard.copied(asking: true, files: true) == .unusable(.unreadable))
+    let unreadable = clipboard.copied(asking: true, files: true)
+    #expect(await unreadable?.asPNG() == .unusable(.unreadable))
     copy(String(repeating: "a", count: ClipboardText.longest + 1))
     #expect(clipboard.copied(asking: false) == nil)
     #expect(clipboard.copied(asking: true) == .unusable(.tooLong))
@@ -197,20 +215,26 @@ final class ClipboardTests {
   }
 
   @Test("a copied picture goes as PNG: as it is when it is one, else made from what was copied")
-  func picture() throws {
+  func picture() async throws {
     let clipboard = clipboard()
     let png = try Self.png()
     pasteboard.clearContents()
     pasteboard.setData(png, forType: .png)
-    #expect(clipboard.copied(asking: true, files: true) == .picture(png))
+    let copied = clipboard.copied(asking: true, files: true)
+    #expect(await copied?.asPNG() == .picture(png))
     pasteboard.clearContents()
     let bitmap = try Self.bitmap()
+    bitmap.size = NSSize(width: 1, height: 1)
     pasteboard.setData(try #require(bitmap.tiffRepresentation as Data?), forType: .tiff)
-    guard case .picture(let made) = clipboard.copied(asking: true, files: true) else {
+    let tiff = clipboard.copied(asking: true, files: true)
+    guard case .picture(let made) = await tiff?.asPNG() else {
       Issue.record("a TIFF copy wasn't read as a picture")
       return
     }
-    #expect(NSBitmapImageRep(data: made)?.pixelsWide == 2)
+    let read = NSBitmapImageRep(data: made)
+    #expect(read?.pixelsWide == 2)
+    // The size it is pasted at, of a Retina screenshot half its pixels, goes too.
+    #expect(read?.size == bitmap.size)
     #expect(made.starts(with: [0x89, 0x50, 0x4E, 0x47]))
   }
 

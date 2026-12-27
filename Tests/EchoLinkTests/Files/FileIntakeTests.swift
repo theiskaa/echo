@@ -1,7 +1,8 @@
 import Darwin
-import EchoLink
 import EchoWire
 import Testing
+
+@testable import EchoLink
 
 struct FileIntakeTests {
   private static func offer(items: UInt32 = 10, bytes: UInt64 = 100) throws -> FileOffer {

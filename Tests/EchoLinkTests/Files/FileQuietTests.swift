@@ -92,7 +92,8 @@ struct FileQuietTests {
     let large = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 120_000_000_000, name: "a"))
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
     let clock = ManualClock()
-    let (resuming, ended) = Self.start(.resume(FileResume(offer: large)), walk, on: viewer, from: source, clock: clock)
+    let resume = try #require(FileResume(offer: large))
+    let (resuming, ended) = Self.start(.resume(resume), walk, on: viewer, from: source, clock: clock)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: ComeBack.tries + FileSending.quietLimit)
     await eventually { clock.sleeping == 1 }
@@ -156,7 +157,7 @@ struct FileQuietTests {
     let lingering = Recorder<Void>()
     async let sent = FileSending.send(
       walk,
-      as: offer,
+      opening: .offer(offer),
       on: viewer,
       source: source,
       pace: Self.pace(on: clock),

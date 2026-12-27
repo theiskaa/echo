@@ -64,11 +64,18 @@
       seen = skipsCurrent ? pasteboard.changeCount : nil
     }
 
-    /// Takes what is on the clipboard now as looked at, as at the start on the shared Mac: it never goes.
-    public func skipCurrent() {
-      seen = pasteboard.changeCount
+    /// Takes what was on the clipboard at a change count as looked at, and nothing copied since: it never goes.
+    ///
+    /// - Parameter count: The change count: ``count`` for what is on it now, or as ``seenThrough`` gave it.
+    public func skip(through count: Int) {
+      seen = count
       looked = nil
       refused = nil
+    }
+
+    /// The change count of the last copy that goes no more: one before the count now while a copy waits.
+    public var seenThrough: Int {
+      seen ?? count - 1
     }
 
     /// Puts text the other Mac sent on the clipboard.
@@ -158,9 +165,13 @@
       case .alwaysAllow:
         break
       case .alwaysDeny:
+        // Stops the first paste made of the copy, which says why, as one the person doesn't allow does.
+        guard asking else {
+          return .notAllowed
+        }
         seen = pasteboard.changeCount
         looked = nil
-        return nil
+        return .unusable(.unreadable)
       default:
         // Not marked seen: once allowed, or when the person pastes, it is still sent.
         guard asking else {
@@ -222,25 +233,22 @@
         }
         return .text(text)
       case .picture:
-        guard let png = picture(types) else {
+        guard let picture = picture(types) else {
           Log.clipboard.info("A picture that couldn't be read stays on this Mac")
           return .unusable(.unreadable)
         }
-        return .picture(png)
+        return .picture(picture)
       }
     }
 
-    // The picture as PNG: as it was copied when it is one, as a screenshot is; else made, losing nothing, from the
-    // first kind of picture on the clipboard macOS can read.
+    // The picture as it was copied: its PNG when there is one, as of a screenshot; else the first kind of picture on
+    // the clipboard.
     private func picture(_ types: [NSPasteboard.PasteboardType]) -> Data? {
       if types.contains(.png) {
         return pasteboard.data(forType: .png)
       }
-      guard let type = types.first(where: Self.isPicture), let data = pasteboard.data(forType: type) else {
-        return nil
-      }
-      return NSBitmapImageRep(data: data)?
-        .representation(using: .png, properties: [:])
+      return types.first(where: Self.isPicture)
+        .flatMap { pasteboard.data(forType: $0) }
     }
 
     // A picture copied from a browser also carries its web address as text, which isn't what the person copied: with

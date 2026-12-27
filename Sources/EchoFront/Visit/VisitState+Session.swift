@@ -89,24 +89,22 @@ extension VisitState {
   private mutating func pictureMayBeBack(from before: Watching?, to watching: Watching) -> Bool {
     let opened = before?.lidClosed == true && !watching.lidClosed
     let unlocked = before?.locked == true && !watching.locked
-    if watching.retrying, pictureAskedOver == nil {
-      pictureAskedOver = .some(before?.drawnGeneration ?? watching.drawnGeneration)
+    if watching.retrying, pictureAsk == nil {
+      pictureAsk = PictureAsk(over: before?.drawnGeneration ?? watching.drawnGeneration)
     }
-    if let over = pictureAskedOver, watching.drawnGeneration != over {
-      pictureAskedOver = nil
-      pictureOwed = false
+    if let asked = pictureAsk, watching.drawnGeneration != asked.over {
+      pictureAsk = nil
     }
-    if opened || unlocked, pictureAskedOver != nil {
-      pictureOwed = true
+    if opened || unlocked {
+      pictureAsk?.isOwed = true
     }
     guard watching.pictureProblem == .pictureFailed else {
       return false
     }
     defer {
-      pictureOwed = false
-      pictureAskedOver = nil
+      pictureAsk = nil
     }
-    return opened || unlocked || pictureOwed
+    return opened || unlocked || pictureAsk?.isOwed == true
   }
 
   // The marks the Mac's session shows it reached are passed. Returns the count once the picture drew, which ends it.
@@ -231,8 +229,7 @@ extension VisitState {
     requested = nil
     displaySwitch = nil
     freshSession = true
-    pictureOwed = false
-    pictureAskedOver = nil
+    pictureAsk = nil
   }
 
   /// The session's Mac's last start: none while the picture is still the session before's.
@@ -290,8 +287,7 @@ extension VisitState {
     phase = .reconnecting(picture)
     mode = .watching
     unlockTry = .ready
-    pictureOwed = false
-    pictureAskedOver = nil
+    pictureAsk = nil
   }
 
   /// A session reported it is in, with what it shows. Control the person had comes back once its picture draws, unless

@@ -7,8 +7,7 @@ extension FoundMac {
   /// - Parameter status: The command's output.
   /// - Returns: The Macs, or none when the output isn't a status.
   static func macs(inTailscaleStatus status: Data) -> [FoundMac] {
-    let decoder = JSONDecoder()
-    guard let peers = try? decoder.decode(TailscaleStatus.self, from: status).peers else {
+    guard let peers = TailscaleStatus.read(status)?.peers else {
       return []
     }
     return peers.values

@@ -1,5 +1,5 @@
-/// One way into the tailnet to the shared Mac: its MagicDNS name, or one of its addresses in Tailscale's own ranges, so
-/// a route can't steer a viewer anywhere outside the tailnet.
+/// One way into the tailnet to the shared Mac: its MagicDNS name, or one of its addresses in Tailscale's own ranges. A
+/// name is only checked to be a host name, whatever it names.
 public struct TailnetRoute: Sendable, Hashable {
   /// What a route is.
   public enum Kind: UInt8, Sendable {
@@ -35,9 +35,7 @@ public struct TailnetRoute: Sendable, Hashable {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    guard let kind = Kind(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
+    let kind: Kind = try reader.choice()
     let length =
       switch kind {
       case .name: Int(try reader.u8())

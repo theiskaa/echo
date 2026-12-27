@@ -102,7 +102,7 @@ extension LinkListener {
       // kept, as are those of a lane this version doesn't know, which end that stream only, so a later viewer's extra
       // lanes don't end the link. Read as bytes: a stream that ends empty hands back none, which Network's typed
       // receive traps on.
-      let byte = await Self.within(Self.unreadLimit - (now() - arrived), pause: pause) { [receiving] in
+      let byte = await within(Self.unreadLimit - (now() - arrived), pause: pause) { [receiving] in
         try await receiving.receive(on: stream) { stream in
           try await stream.receive(exactly: 1)
             .content
@@ -202,11 +202,7 @@ extension LinkListener {
     }
 
     private func readToEnd(_ stream: QUIC.Stream<QUICStream>, since arrived: Duration) async {
-      let left = Self.unreadLimit - (now() - arrived)
-      guard left > .zero else {
-        return
-      }
-      await Self.readToEnd(within: left, pause: pause) { [receiving] in
+      await Self.readToEnd(within: Self.unreadLimit - (now() - arrived), pause: pause) { [receiving] in
         try await receiving.receive(on: stream) { try await ShieldedReceive.dropChunk(from: $0) }
       }
     }
@@ -241,39 +237,10 @@ extension LinkListener {
     /// well under that; one still sending after it is read on to its end by the read the handler left.
     static let unreadLimit = Duration.seconds(1)
 
-    /// What `work` gives back, or nil once `limit` is up or it fails.
-    ///
-    /// - Parameters:
-    ///   - limit: How long to wait; none at all when it is up already.
-    ///   - pause: The clock's sleep.
-    ///   - work: The work.
-    /// - Returns: Its answer, or nil.
-    static func within<T: Sendable>(
-      _ limit: Duration,
-      pause: @escaping @Sendable (Duration) async throws -> Void,
-      _ work: @escaping @Sendable () async throws -> T
-    ) async -> T? {
-      guard limit > .zero else {
-        return nil
-      }
-      return await withTaskGroup(of: T?.self) { group in
-        group.addTask {
-          try? await work()
-        }
-        group.addTask {
-          try? await pause(limit)
-          return nil
-        }
-        let first = await group.next() ?? nil
-        group.cancelAll()
-        return first
-      }
-    }
-
     /// Reads with `receive` until it says the stream ended, fails, or `limit` is up.
     ///
     /// - Parameters:
-    ///   - limit: How long to read for.
+    ///   - limit: How long to read for; nothing is read when it is up already.
     ///   - pause: The clock's sleep.
     ///   - receive: Reads once, dropping what it read, and says whether the stream ended.
     static func readToEnd(
@@ -281,15 +248,8 @@ extension LinkListener {
       pause: @escaping @Sendable (Duration) async throws -> Void,
       _ receive: @escaping @Sendable () async throws -> Bool
     ) async {
-      await withTaskGroup(of: Void.self) { group in
-        group.addTask {
-          while !Task.isCancelled, (try? await receive()) == false {}
-        }
-        group.addTask {
-          try? await pause(limit)
-        }
-        await group.next()
-        group.cancelAll()
+      await within(limit, pause: pause) {
+        while !Task.isCancelled, (try? await receive()) == false {}
       }
     }
   }

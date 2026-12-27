@@ -245,6 +245,24 @@ struct VisitLeftBehindTests {
     }
   }
 
+  @Test("Echo quitting just after a visit was left closes its link at once, a last copy's time not waited out")
+  func quitAfterLeaving() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
+    try await mac.welcome()
+    await untilObserved { visit.shown?.letIn == true }
+    visit.disconnect()
+    await visit.leave()
+    #expect(visit.drainingVisits == 0)
+    await #expect(throws: LinkError.self) {
+      while true {
+        _ = try await mac.control.receive()
+      }
+    }
+  }
+
   @Test("an ended visit opened again lets go of the files it ended with, as a visit left does")
   func openedAgainDrains() async throws {
     let (_, visit) = try await RecordedFront.endedStudio(on: clock)

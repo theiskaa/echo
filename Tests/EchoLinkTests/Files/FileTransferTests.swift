@@ -325,7 +325,7 @@ struct FileTransferTests {
     let (ends, end) = AsyncStream<Void>.makeStream()
     async let sent = FileSending.send(
       walk,
-      as: offer,
+      opening: .offer(offer),
       on: viewer,
       source: source.source,
       pace: Self.pace,

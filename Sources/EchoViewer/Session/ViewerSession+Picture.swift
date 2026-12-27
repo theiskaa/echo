@@ -17,7 +17,7 @@ extension ViewerSession {
     var skipping = false
     while true {
       let frame = try await link.video.receive()
-      let received = HostTime.now()
+      let received = now()
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
       framesArrived.add(1, ordering: .relaxed)
       let record = FrameRecord(frame, received: received)
@@ -49,10 +49,10 @@ extension ViewerSession {
     var askedKey = false
     for await (frame, record) in frames {
       let waiting = frames.count
-      let now = elapsed()
-      let newest = FrameBacklog.draws(behind: waiting, undrawn: lastDrawn.map { now - $0 })
+      let reached = elapsed()
+      let newest = FrameBacklog.draws(behind: waiting, undrawn: lastDrawn.map { reached - $0 })
       if newest {
-        lastDrawn = now
+        lastDrawn = reached
       }
       if FrameBacklog.overruns(waiting), !askedKey, asks.withLock({ $0.decodes }) {
         askedKey = true
@@ -63,7 +63,7 @@ extension ViewerSession {
       }
       measure.decoding(
         received: record.received,
-        began: HostTime.now(),
+        began: now(),
         waiting: waiting,
         drawn: newest,
         dropped: frames.dropped
@@ -98,7 +98,7 @@ extension ViewerSession {
     }
     tries.arrived(frame.generation)
     let draws = newest && asks.withLock { $0.pictureVisible } && tries.draws(isKey: isKey)
-    let began = HostTime.now()
+    let began = now()
     let measure = measure
     // A frame drawn may be drawn within `present`, so its decode ends when the playback says, not when that returns.
     let decoded = await playback.present(frame, draws: draws, drawn: drawnHere) { decodedAt, presented in
@@ -106,7 +106,7 @@ extension ViewerSession {
       shown(decodedAt, presented)
     }
     if !draws {
-      measure.decoded(began: began, ended: HostTime.now())
+      measure.decoded(began: began, ended: now())
     }
     if decoded {
       tries.decoded(isKey: isKey)
@@ -192,11 +192,11 @@ extension ViewerSession {
   // overlay is on. While sound plays its counts are logged every few ticks, so a run that never stops cleanly still
   // leaves them. Whether the screen should stay awake is judged on the same tick, and published when it flips.
   func publishStats(closest: UInt64?) {
-    let summary = stats.summary(at: HostTime.now(), arrived: bytesArrived.load(ordering: .relaxed))
+    let summary = stats.summary(at: now(), arrived: bytesArrived.load(ordering: .relaxed))
     if let summary, summary.framesPerSecond > 0 {
       Log.picture.notice("Shown: \(summary.logLine, privacy: .public)")
     }
-    if let line = measure.line(at: HostTime.now(), closest: closest) {
+    if let line = measure.line(at: now(), closest: closest) {
       Log.picture.notice("Measured: \(line, privacy: .public)")
     }
     let heard = soundCounts

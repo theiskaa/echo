@@ -77,9 +77,9 @@ struct StreamLife<Stream> {
     return stop()
   }
 
-  /// A new stream is about to be made. From before the old one stops until ``startEnded()``, one counts as running
-  /// with nothing left out: nobody waiting on a window is answered by a stream that hasn't left it out, nor kept
-  /// waiting on one that never ran. Why an earlier start stopped is this one's to find again: one that fails for
+  /// A new stream is about to be made. From before the old one stops until ``startEnded(missedGone:)``, one counts
+  /// as running with nothing left out: nobody waiting on a window is answered by a stream that hasn't left it out, nor
+  /// kept waiting on one that never ran. Why an earlier start stopped is this one's to find again: one that fails for
   /// another reason never starts the picture again.
   ///
   /// - Returns: The old stream, to stop, with its number.

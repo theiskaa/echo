@@ -142,6 +142,17 @@ struct HostSessionControlTests {
     _ = await session
   }
 
+  @Test("a session that can control tells its service so as it starts, in case the one before said it couldn't")
+  func tellsControl() async throws {
+    let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let told = Told<Notice>()
+    async let session: Void? = try? HostSession.run(host, posting: FakeHands().posting, told: { told.record($0) })
+    await told.until { !told.all.isEmpty }
+    #expect(told.all == [.controlBack])
+    close()
+    _ = await session
+  }
+
   @Test("a session tells its service each notice it sends, once sent")
   func tellsService() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

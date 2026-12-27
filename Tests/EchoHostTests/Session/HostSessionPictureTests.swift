@@ -207,6 +207,32 @@ struct HostSessionPictureTests {
     #expect(listed)
   }
 
+  @Test("a listing that fails once a display was found is tried again with nothing told, as the picture runs on")
+  func listedAgainQuietly() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, screen: screen, on: clock)
+    _ = try await SessionFixture.listing(on: viewer)
+    screen.failedListings.withLock { $0 = 1 }
+    screen.displaysChanged()
+    // Beside Accessibility's own wait, as long.
+    await clock.until(asleep: HostSession.recheck, HostSession.recheck)
+    clock.advance(by: .seconds(1))
+    let next = try await SessionFixture.next(on: viewer) { message -> ControlMessage? in
+      switch message {
+      case .displays, .notice: message
+      default: nil
+      }
+    }
+    guard case .displays = next else {
+      Issue.record("the viewer was told \(next)")
+      return
+    }
+    close()
+    _ = await session
+  }
+
   @Test("a listing with no display, as while the display sleeps, is tried again until the viewer has one to show")
   func listedUntilShown() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

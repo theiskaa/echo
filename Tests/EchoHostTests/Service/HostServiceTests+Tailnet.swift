@@ -26,15 +26,6 @@ extension HostServiceTests {
     }
   }
 
-  // Everything the viewer's control lane still holds, read until the link ends.
-  private static func rest(of viewer: Link) async -> [ControlMessage] {
-    var heard: [ControlMessage] = []
-    while let message = try? await viewer.control.receive() {
-      heard.append(message)
-    }
-    return heard
-  }
-
   private static func isTailnetMacs(_ message: ControlMessage?) -> Bool {
     if case .tailnetMacs = message {
       return true
@@ -58,7 +49,7 @@ extension HostServiceTests {
     await service.endSession()
     close()
     await served
-    heard += await Self.rest(of: viewer)
+    heard += await viewer.saidUntilEnded()
     #expect(heard.filter(Self.isTailnetMacs) == [.tailnetMacs(TailnetMacs(firstOf: answer.macs))])
   }
 
@@ -74,7 +65,7 @@ extension HostServiceTests {
     await service.endSession()
     close()
     await served
-    heard += await Self.rest(of: viewer)
+    heard += await viewer.saidUntilEnded()
     #expect(!heard.contains(where: Self.isTailnetMacs))
   }
 

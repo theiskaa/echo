@@ -60,14 +60,14 @@ public struct ReconnectRule: Sendable {
     }
     let ending = ViewerEnding(end.error)
     // A real answer from the Mac, such as a no or another key, ends the visit even while it reopens. Tailscale off here
-    // is no answer: the Mac may yet be back on this network.
-    guard end.wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {
+    // is no answer: the Mac may yet be back on this network. A list this device couldn't save may be saved next time.
+    guard end.wasIn, [.cantReach(afterDrop: false), .tailscaleOff, .unsaved].contains(ending) else {
       return .end(ending)
     }
     let after = end.tries == 0 && !end.reopening && !end.givenUp ? Duration.zero : every
     // No try starts past the two minutes, so a Mac's Stop, held a little longer than them, outlasts every try.
     guard end.since + after < lasting else {
-      return .end(.cantReach(afterDrop: true))
+      return .end(ending == .unsaved ? .unsaved : .cantReach(afterDrop: true))
     }
     return .retry(after: after)
   }

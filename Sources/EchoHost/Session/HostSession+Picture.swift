@@ -6,11 +6,14 @@ extension HostSession {
   /// other than Screen Recording, which needs Echo reopened, is tried again every ``recheck`` until the viewer has a
   /// display to show, and the viewer is told again only when what it finds differs. macOS 26.2 lists no display while
   /// it sleeps, as with the lid closed, and a session begun then saw no change as it woke, so it never got its picture.
+  /// Once a display was found, a listing that fails is only tried again: a picture may be running, which says itself if
+  /// it stops.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func describe(_ wires: Wires) async throws(LinkError) {
     var changes = capturing.displayChanges.makeAsyncIterator()
+    var found = false
     repeat {
       var said: Result<Displays, HostError>?
       while true {
@@ -20,16 +23,24 @@ extension HostSession {
           return
         }
         if listing != said {
-          try await tell(listing, wires)
+          if found, listing == .failure(.captureFailed) {
+            Log.picture.error("The displays couldn't be listed again; they are tried again")
+          } else {
+            try await tell(listing, wires)
+          }
           said = listing
         }
         guard !Self.settles(listing) else {
+          if case .success = listing {
+            found = true
+          }
           break
         }
         guard (try? await waits.pause(Self.recheck)) != nil else {
           return
         }
       }
+      wires.follow.yield(.displays)
     } while await changes.next() != nil
   }
 

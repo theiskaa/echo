@@ -39,6 +39,7 @@ final class FrameEncoder {
     let properties: [CFString: Any] = [
       kVTCompressionPropertyKey_RealTime: true,
       kVTCompressionPropertyKey_AllowFrameReordering: false,
+      // By its name's text, as Apple's header leaves out the 4:4:4 profiles: the nearest it has, Main42210, is 4:2:2.
       kVTCompressionPropertyKey_ProfileLevel: "HEVC_Main444_AutoLevel",
       // Key frames only when asked: one costs as much as twenty typing frames.
       kVTCompressionPropertyKey_MaxKeyFrameInterval: Int32.max,

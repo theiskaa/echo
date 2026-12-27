@@ -85,10 +85,10 @@ final class PicturePlacingTests {
     let started = generation(1)
     #expect(await pane.started(started))
     #expect(pane.metalLayer.drawableSize == CGSize(width: 1920, height: 1246))
-    let renderer = try #require(PictureRenderer(layer: pane.metalLayer))
+    let renderer = try #require(await PictureRenderer(layer: pane.metalLayer))
     let gate = PictureGate(byGeneration: true)
     gate.letThrough(started.generation, size: PictureSize(width: 1920, height: 1246))
-    let picture = try #require(Self.picture())
+    let picture = try #require(CVPixelBuffer.small())
     let sink = gate.sink(renderer)
     #expect(sink.draw(picture, PictureTag(generation: 1, frame: 1, qp: 22)) { _, _ in })
   }
@@ -381,13 +381,5 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(1, region: try Self.part(40000))))
     #expect(await pane.started(generation(2, region: try Self.part(20000))))
     #expect(pane.placing.stills.cover.before?.region == left)
-  }
-
-  // A small 4:4:4 picture, as the decoder hands them over.
-  private static func picture() -> CVPixelBuffer? {
-    let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-    var buffer: CVPixelBuffer?
-    let status = CVPixelBufferCreate(nil, 64, 40, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, attributes, &buffer)
-    return status == kCVReturnSuccess ? buffer : nil
   }
 }

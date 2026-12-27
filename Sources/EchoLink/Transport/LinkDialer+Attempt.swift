@@ -90,7 +90,7 @@ extension LinkDialer {
   ///   - pause: The clock's sleep.
   /// - Returns: The link.
   /// - Throws: ``LinkError/closed`` when the connection ended first, ``LinkError/unreachable(_:)`` when it shows no
-  ///   key.
+  ///   key, ``LinkError/otherKey(_:)`` when it shows one the dial doesn't take.
   static func link(
     on dialled: DialledConnection,
     _ call: Call,
@@ -105,9 +105,10 @@ extension LinkDialer {
     let control: LaneStream<ControlMessage> = try await lane()
     let input: LaneStream<InputMessage> = try await lane()
     let video: LaneStream<Frame> = try await lane()
-    guard let peer = LinkParameters.peer(of: connection) else {
+    guard let shown = LinkParameters.peer(of: connection) else {
       throw .unreachable(call.name)
     }
+    let peer = try checked(shown, for: call)
     let path = connection.currentPath
     tally.takes(DataCount.Route(path?.remoteEndpoint))
     // QUIC drops a connection after 30 s without packets, as it is while the person decides about pairing or the

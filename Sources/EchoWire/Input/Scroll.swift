@@ -42,13 +42,8 @@ public struct Scroll: WireMessage {
     dx = try reader.s32()
     dy = try reader.s32()
     lines = try reader.flag()
-    guard let phase = ScrollPhase(rawValue: try reader.u8()),
-      let momentum = ScrollMomentum(rawValue: try reader.u8())
-    else {
-      throw .unknownValue
-    }
-    self.phase = phase
-    self.momentum = momentum
+    phase = try reader.choice()
+    momentum = try reader.choice()
     sent = try reader.u64()
     place = try reader.u32()
   }

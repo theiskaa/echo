@@ -321,7 +321,7 @@ actor Picture {
       guard (try? await pause(Self.startLasts)) != nil else {
         return
       }
-      Log.picture.error("A capture start went unanswered for \(Self.startLasts); the picture fails")
+      Log.picture.error("A capture start went unanswered for \(Self.startLasts, privacy: .public); the picture fails")
       self.began(id, .failure(.captureFailed))
     }
     defer { deadline.cancel() }
@@ -385,9 +385,11 @@ actor Picture {
       Task { await unsafe stop() }
       return
     }
-    guard await answered({ await running.stream.stop() }) != nil else {
-      Log.picture.error("A capture stop went unanswered for \(Self.answerLasts); it runs on by itself")
-      return
+    // Cancelled, the wait ends early, and says nothing of how long the stop takes.
+    if await answered({ await running.stream.stop() }) == nil, !Task.isCancelled {
+      Log.picture.error(
+        "A capture stop went unanswered for \(Self.answerLasts, privacy: .public); it runs on by itself"
+      )
     }
   }
 
@@ -427,7 +429,7 @@ actor Picture {
     // Unstructured: the deadline, cancelled once the listing is answered.
     let deadline = Task {
       if (try? await pause(Self.listingLasts)) != nil {
-        Log.picture.error("A capture listing went unanswered for \(Self.listingLasts)")
+        Log.picture.error("A capture listing went unanswered for \(Self.listingLasts, privacy: .public)")
         self.listed(number, nil)
       }
     }
@@ -448,7 +450,8 @@ actor Picture {
   }
 
   /// The displays as the viewer is told about them, listed as ``listed(_:)`` lists, so a listing that never answers,
-  /// as while this Mac wakes, holds up neither the session nor its end.
+  /// as while this Mac wakes, holds up neither the session nor its end. Only here are their names read, which waits for
+  /// the main thread: a picture starts without them.
   ///
   /// - Returns: The displays.
   /// - Throws: ``HostError/screenRecordingOff`` when Echo may not record the screen, ``HostError/captureFailed`` when
@@ -457,7 +460,11 @@ actor Picture {
     guard let listing = await listed([]) else {
       throw .captureFailed
     }
-    return try listing.get().screen.described
+    let screen = try listing.get().screen
+    guard let names = await answered({ await Screen.names() }) else {
+      throw .captureFailed
+    }
+    return screen.described(as: names)
   }
 
   // A listing waited on ends, if it still waits.

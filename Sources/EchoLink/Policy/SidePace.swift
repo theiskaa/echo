@@ -132,20 +132,20 @@ public struct SidePace: Sendable {
   public private(set) var bytesPerSecond = Self.starting
 
   /// How often a queue past the target cut the rate.
-  public private(set) var cuts = 0
+  package private(set) var cuts = 0
 
   /// A pace before any round trip: the starting rate.
   public init() {}
 
   /// The next piece's size, in bytes: 5 ms of the rate, at least a packet and at most a data message.
-  public var piece: Int {
+  package var piece: Int {
     let bytes = Int(UInt64(bytesPerSecond) * Self.pieceTime / 1_000_000_000)
     return min(max(bytes, Self.leastPiece), FileData.longest)
   }
 
   /// The most bytes of entries and data that may be sent and not yet given back as credit: 250 ms of the rate, within
   /// the window, and never under a top-up and the largest piece, which the receiver's credit needs to come back.
-  public var unread: Int {
+  package var unread: Int {
     let least = SideCredit.topUp + Framing.headerSize + FileData.longest
     let ofRate = Int(UInt64(bytesPerSecond) * Self.flight / 1_000_000_000)
     return min(max(ofRate, least), FileCredit.window)
@@ -155,7 +155,7 @@ public struct SidePace: Sendable {
   ///
   /// - Parameter bytes: The piece's size.
   /// - Returns: The wait, in nanoseconds.
-  public func gap(after bytes: Int) -> UInt64 {
+  package func gap(after bytes: Int) -> UInt64 {
     // A piece sized before a dip and sent during it, as one waiting for credit is, would be charged at the floor:
     // 64 KiB held the stream a second, three times the dip.
     min(UInt64(bytes) * 1_000_000_000 / UInt64(bytesPerSecond), Self.dip)
@@ -164,7 +164,7 @@ public struct SidePace: Sendable {
   /// Side bytes left.
   ///
   /// - Parameter bytes: How many.
-  public mutating func sent(_ bytes: Int) {
+  package mutating func sent(_ bytes: Int) {
     sentSinceStep += bytes
   }
 
@@ -173,7 +173,7 @@ public struct SidePace: Sendable {
   /// - Parameters:
   ///   - roundTrip: Its round trip, in nanoseconds, without the time the other Mac held it.
   ///   - at: When it came back, in host time.
-  public mutating func heard(_ roundTrip: UInt64, at: UInt64) {
+  package mutating func heard(_ roundTrip: UInt64, at: UInt64) {
     trips.append(roundTrip)
     trips = Array(trips.suffix(Self.recent))
     if let raised, trips.count == Self.recent, let recent = trips.min(), recent + Self.ceiling < raised {
@@ -195,7 +195,7 @@ public struct SidePace: Sendable {
   }
 
   /// What the recent round trip reads while this Mac adds no queue; nil before any probe.
-  public var base: UInt64? {
+  package var base: UInt64? {
     guard let floor else {
       return nil
     }
@@ -208,7 +208,7 @@ public struct SidePace: Sendable {
   }
 
   /// How far the recent round trip is over its base; nil until enough probes came back.
-  public var queue: UInt64? {
+  package var queue: UInt64? {
     guard trips.count == Self.recent, let recent = trips.min() else {
       return nil
     }
@@ -216,7 +216,7 @@ public struct SidePace: Sendable {
   }
 
   /// The queue side bytes may add, from how far the path swings by itself.
-  public var target: UInt64 {
+  package var target: UInt64 {
     let sorted = spreads.sorted()
     guard !sorted.isEmpty else {
       return Self.targets.upperBound

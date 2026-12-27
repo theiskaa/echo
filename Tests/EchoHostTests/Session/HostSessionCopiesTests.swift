@@ -23,6 +23,7 @@ struct HostSessionCopiesTests {
     hands: FakeHands = FakeHands(),
     mayControl: Bool = true,
     after: (@Sendable () async -> Void)? = nil,
+    files: FileSource = files.source,
     _ body: (Link, ManualClock) async throws -> Void
   ) async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -32,7 +33,7 @@ struct HostSessionCopiesTests {
       posting: hands.posting,
       mayControl: mayControl,
       pause: { try await clock.sleep(for: $0) },
-      files: files.source,
+      files: files,
       after: after,
       device: device
     )
@@ -243,6 +244,35 @@ struct HostSessionCopiesTests {
       try await viewer.input.send(.letGo(LetGo()))
       #expect(try await Self.answer(on: viewer) == .nothingCopied(NothingCopied(heard: 1)))
       #expect(hands.looks.withLock { $0 } == 0)
+    }
+  }
+
+  @Test("files the screen locks on as they are read here, or looked through, go again at a later let go")
+  func filesStoppedByALock() async throws {
+    let hands = FakeHands()
+    var source = Self.files.source
+    let look = source.look
+    source.look = { url in
+      hands.lockState.withLock { $0 = (locked: true, locks: 2) }
+      return look(url)
+    }
+    let report = ClipboardCopy.files([URL(filePath: "/d/report.pdf")])
+    try await Self.session(.mac, hands: hands, files: source) { viewer, _ in
+      try await Self.hold(viewer, hands)
+      let locksAsRead: @Sendable () async -> ClipboardCopy? = {
+        hands.lockState.withLock { $0 = (locked: true, locks: 1) }
+        return report
+      }
+      hands.reads.withLock { $0 = (count: { 1 }, copied: locksAsRead) }
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.answer(on: viewer) == .nothingCopied(NothingCopied(heard: 1)))
+      #expect(hands.handedBack.all.count == 1)
+      hands.lockState.withLock { $0 = (locked: false, locks: 1) }
+      hands.reads.withLock { $0 = (count: { 1 }, copied: { report }) }
+      try await Self.hold(viewer, hands)
+      try await viewer.input.send(.letGo(LetGo()))
+      #expect(try await Self.answer(on: viewer) == .nothingCopied(NothingCopied(heard: 2)))
+      #expect(hands.handedBack.all.count == 2)
     }
   }
 

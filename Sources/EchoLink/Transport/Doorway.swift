@@ -3,7 +3,7 @@ import Synchronization
 /// The shared Mac's door, for connections whose first stream showed a key that isn't paired: which of them wait to be
 /// let in, and from which addresses it takes no more for now. A paired key never comes here (`DoorVisit`).
 ///
-/// A connection waits from when its key showed until it is let in, as a new Mac before its request reaches the person.
+/// A connection waits from when its key showed until it is let in, as a new Mac before its pairing begins.
 /// Past `room` of them, the oldest from the address with the most waiting is turned away, so a crowd turns its own away
 /// first, and reaches one waiting from elsewhere only with one each from as many proven addresses as the room holds;
 /// then the oldest waiting goes, as a Mac that answers is let in within moments of its request. One that is turned
@@ -78,7 +78,7 @@ final class Doorway: Sendable {
     return ticket
   }
 
-  /// The connection was let in, or its request reached the person: it no longer waits, and costs its address nothing.
+  /// The connection was let in, or its pairing began: it no longer waits, and costs its address nothing.
   /// Calling it again, or after ``leave(_:)``, does nothing.
   ///
   /// - Parameter ticket: Its ticket.

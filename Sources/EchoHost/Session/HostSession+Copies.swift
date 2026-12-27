@@ -51,8 +51,11 @@ extension HostSession {
       return false
     }
     Log.sharing.notice("The copy here changed: \(copy.logged, privacy: .public)")
+    // Files or a picture stopped here from now go at the next let go they may, as they never reached the viewer; text
+    // read across a lock never leaves.
     guard goes() else {
       Log.sharing.notice("The copy here wasn't sent: control or the screen stopped it as it was read")
+      await posting.again()
       return false
     }
     // Only a copy that goes withdraws the offer standing, asked as it does: one macOS won't let this Mac read is
@@ -77,17 +80,21 @@ extension HostSession {
     case .files, .picture:
       guard stands() else {
         Log.files.notice("The copy here wasn't offered: control or the screen stopped it")
+        await posting.again()
         return false
       }
       // The offer standing stays fetchable through the walk, which may be long, until this one takes its place.
-      let looked = Offered.look(at: copy, files: files.source)
+      let looked = Offered.look(at: copy, files: files.source) { !goes() }
+      guard stands() else {
+        Log.files.notice("The copy here wasn't offered: control or the screen stopped it as it was looked through")
+        await handBack(to: offers, since: before)
+        return false
+      }
       guard case .offered(let offered) = looked else {
         let why = looked.isUnreadable ? "files that can't all be read, or too many" : "a picture too big to hold"
         Log.files.notice("The copy here failed to be offered: \(why, privacy: .public)")
         // Nothing to offer: the offer before it is withdrawn all the same, as it is no longer what was copied.
-        if stands() {
-          await offers.withdraw(through: before)
-        }
+        await offers.withdraw(through: before)
         guard looked.isUnreadable, !said.unreadable else {
           return false
         }
@@ -99,6 +106,9 @@ extension HostSession {
       // what was copied.
       guard let message = await offers.stand(offered, since: before, while: stands) else {
         Log.files.notice("The copy here wasn't offered: something newer stood, or control or the screen stopped it")
+        if !stands() {
+          await handBack(to: offers, since: before)
+        }
         return false
       }
       try await link.control.send(.filesOffered(message))
@@ -112,6 +122,13 @@ extension HostSession {
       return true
     case .notAllowed, .unusable:
       return false
+    }
+  }
+
+  // A copy stopped on its way to stand goes at the next let go it may, unless something newer stood meanwhile.
+  private func handBack(to offers: Offers, since before: UInt32) async {
+    if await offers.issued == before {
+      await posting.again()
     }
   }
 

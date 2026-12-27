@@ -28,8 +28,8 @@ package final class Visit {
   package internal(set) var connection = Connection.idle
   /// The address of the Mac open in the window, until its visit ends, so the list of Macs can show which it is.
   package internal(set) var visiting: String?
-  /// Visits left, still ending.
-  package internal(set) var drainingVisits = 0
+  /// What lets go of each visit left or paused, by its number, until it has: cancelled, one closes its link at once.
+  package internal(set) var drains: [Int: Task<Void, Never>] = [:]
   /// Pair Again… clicks still forgetting the key the visit pinned, before it opens anew: busy, as a visit is.
   package internal(set) var pairingAgain = 0
   /// Whether Echo is closing, as for an update, so no visit starts and the visit's controls do nothing.
@@ -94,9 +94,12 @@ package final class Visit {
   /// The wait for the other Mac to unlock after its password was typed here.
   @ObservationIgnored let unlockWait: Hold
   @ObservationIgnored let question = CodeQuestion()
+  /// What draws the visit's pictures, made as its first session begins.
   @ObservationIgnored var renderer: PictureRenderer?
   /// The visit's files: dropped, pasted and how each transfer goes.
   @ObservationIgnored package internal(set) var files: VisitFiles?
+  /// The number of the last visit let go of, as ``drains`` keeps it.
+  @ObservationIgnored var lastDrain = 0
   /// The fetches of visits left, while their last copy may still come, so another visit taking the clipboard stops
   /// them.
   @ObservationIgnored var lettingGo: [ObjectIdentifier: Fetches] = [:]
@@ -111,6 +114,11 @@ package final class Visit {
   @ObservationIgnored var bringNote: String?
   /// ``copiesHeard`` as the palette of the bring waiting opened.
   @ObservationIgnored var bringSince = 0
+
+  /// How many visits left or paused are still ending.
+  package var drainingVisits: Int {
+    drains.count
+  }
 
   /// Creates the visit over what a front end gives it.
   ///
@@ -184,7 +192,6 @@ package final class Visit {
     // Held keys repeat at macOS's own pace until this Mac says its own, as its first session starts.
     front.surface.keyRepeat(.standard)
     front.present()
-    renderer = front.surface.renderer()
     beginPicture()
     redraw()
     // Connecting shows only after 300 ms, so a quick connect never flashes it; stopped with the visit.
@@ -281,19 +288,22 @@ package final class Visit {
   }
 
   /// Ends the visit as Echo quits: the let go goes out, then the link closes properly, so the other Mac ends its
-  /// session at once rather than waiting for the connection to time out. Returns once it has.
+  /// session at once rather than waiting for the connection to time out. So does the link of a visit left just
+  /// before, which may still be open for a last copy. Returns once all have.
   package func leave() async {
-    // A visit that already ended has no link to close.
-    guard state.opened != nil, !state.isEnded else {
-      disconnect()
-      return
-    }
-    let running = sessions
-    // Its let go goes first; the visit's sessions keep the link open while it leaves, then close it.
+    // A visit that already ended has no let go to send.
+    let letsGo = state.opened != nil && !state.isEnded
     disconnect()
-    try? await clock.sleep(for: Self.letGoGoes)
-    running?.cancel()
-    await running?.value
+    if letsGo {
+      try? await clock.sleep(for: Self.letGoGoes)
+    }
+    let closing = drains.values
+    for drain in closing {
+      drain.cancel()
+    }
+    for drain in closing {
+      await drain.value
+    }
   }
 
   // A Mac opened, or opened again after its visit ended or it was paired again, starts as Start in Control says now:

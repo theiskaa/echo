@@ -40,10 +40,7 @@ public struct FileOffer: WireMessage {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    guard let purpose = FilePurpose(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self.purpose = purpose
+    purpose = try reader.choice()
     x = try reader.u16()
     y = try reader.u16()
     items = try reader.u32()

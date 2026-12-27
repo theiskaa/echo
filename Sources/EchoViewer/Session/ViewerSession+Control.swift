@@ -32,7 +32,7 @@ extension ViewerSession {
         // Whether sent files are kept there is asked the same way, once, by an iPad or iPhone, which sends them so.
         if keeping.asks(KeepAsk.isAsked(by: device) && transfers != nil) {
           try await link.control.send(.keepsSentFilesWanted(KeepsSentFilesWanted()))
-          keeping.sent(at: HostTime.now())
+          keeping.sent(at: now())
         }
         // Sound is asked only of a Mac that welcomed again, which drops an ask it doesn't read.
         if !welcomed {
@@ -61,8 +61,8 @@ extension ViewerSession {
       }
       if case .clockProbe(let probe) = message {
         // The shared Mac times the path with these for its pacing: answered at once, from this reader.
-        let received = HostTime.now()
-        let reply = ClockReply(answering: probe, received: received, replied: HostTime.now())
+        let received = now()
+        let reply = ClockReply(answering: probe, received: received, replied: now())
         try await link.control.send(.clockReply(reply))
         continue
       }
@@ -118,7 +118,7 @@ extension ViewerSession {
       watching?.otherAccount = true
     case .streamStarted(let started):
       #if DEBUG
-        measure.started(started, at: HostTime.now())
+        measure.started(started, at: now())
       #endif
       watching?.pictureStarted(started)
     case .clipboard(let text):
@@ -165,7 +165,7 @@ extension ViewerSession {
 
   // A clock reply: the link answers, the clocks are aligned by it, and it sets the transfers' pace.
   private func replied(_ reply: ClockReply) {
-    let sample = ClockSample(reply, back: HostTime.now())
+    let sample = ClockSample(reply, back: now())
     // The replies a silence held up are read first, ahead of what the Mac said meanwhile, as that its focus moved: the
     // silence ends with one that came as quickly as ever, or on a slow link at the next check.
     if sample.roundTrip < Self.silenceCheck {
@@ -192,11 +192,11 @@ extension ViewerSession {
     return .milliseconds(milliseconds.rounded())
   }
 
-  static func probe(_ link: Link, every clock: any Clock<Duration>) async throws(LinkError) {
+  nonisolated func probe(_ link: Link) async throws(LinkError) {
     var id: UInt32 = 0
     repeat {
       id &+= 1
-      try await link.control.send(.clockProbe(ClockProbe(id: id, sent: HostTime.now())))
-    } while (try? await clock.sleep(for: probeInterval)) != nil
+      try await link.control.send(.clockProbe(ClockProbe(id: id, sent: now())))
+    } while (try? await clock.sleep(for: Self.probeInterval)) != nil
   }
 }

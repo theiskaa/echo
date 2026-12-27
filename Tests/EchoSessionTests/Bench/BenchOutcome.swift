@@ -85,14 +85,14 @@
         let before = shown.last { $0.presented < from }
         let quantizers = within.map(\.qp)
         let finest = quantizers.min() ?? before?.qp ?? 51
-        guard let lastCoarse else {
-          let alreadySharp = (before?.qp ?? 51) <= Self.sharp
-          return (alreadySharp ? 0 : nil, finest)
+        if lastCoarse == nil, (before?.qp ?? 51) <= Self.sharp {
+          return (0, finest)
         }
-        guard lastCoarse + 1 < within.count else {
+        let sharpens = lastCoarse.map { $0 + 1 } ?? 0
+        guard sharpens < within.count else {
           return (nil, finest)
         }
-        return (Double(within[lastCoarse + 1].presented - from) / Self.millisecond, finest)
+        return (Double(within[sharpens].presented - from) / Self.millisecond, finest)
       }
     }
 

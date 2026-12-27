@@ -6,7 +6,7 @@ import EchoWire
 /// its window and tests record. One surface serves every visit in turn.
 package struct VisitSurface: Sendable {
   /// A renderer for the picture's layer; nil when the device can't draw.
-  package var renderer: @MainActor @Sendable () -> PictureRenderer?
+  package var renderer: @MainActor @Sendable () async -> PictureRenderer?
   /// A visit begins: everything of the last is forgotten, and input goes through the one given.
   package var begin: @MainActor @Sendable (VisitInput) -> Void
   /// The visit ended: its input stops and its picture goes.
@@ -69,7 +69,7 @@ package struct VisitSurface: Sendable {
   ///   - started: Stands the layer where a new generation shows; nil for a layer that shows it all.
   ///   - sessionPictures: Tells the session's pictures from the session before's; nil where nothing is kept.
   package init(
-    renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
+    renderer: @escaping @MainActor @Sendable () async -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (VisitInput) -> Void,
     end: @escaping @MainActor @Sendable () -> Void,
     newSession: @escaping @MainActor @Sendable () -> Void,
