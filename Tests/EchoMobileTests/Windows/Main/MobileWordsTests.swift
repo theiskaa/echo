@@ -66,4 +66,10 @@ struct MobileWordsTests {
     let zoomed = MobileWords.stageValue(chrome, zoom: .zoomed(0.79), fit: 0.25)
     #expect(zoomed.hasSuffix(", \(times)"))
   }
+
+  @Test("photos the picker hands over are counted in words, one and several, with no markup")
+  func photos() {
+    #expect(MobileWords.photos(1) == "1 photo")
+    #expect(MobileWords.photos(3) == "3 photos")
+  }
 }

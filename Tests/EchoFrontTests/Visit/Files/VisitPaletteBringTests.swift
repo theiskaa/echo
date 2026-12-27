@@ -136,6 +136,26 @@ struct VisitPaletteBringTests {
     #expect(visit.shown?.chrome.note != PaletteWords.nothingNew("Studio"))
   }
 
+  @Test("while the Mac may not read what is copied there, each Bring What … Copied says so, until a copy comes")
+  func bringSaysTheSettingEachTime() async throws {
+    let (visit, _, mac, close) = try await controlled()
+    defer { close() }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    try await mac.control.send(.notice(.clipboardNotAllowed))
+    await eventually { visit.shown?.chrome.note == ViewerWords.clipboardNotAllowed("Studio") }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 2)))
+    await untilObserved { visit.shown?.chrome.note != PaletteWords.asking("Studio") }
+    #expect(visit.shown?.chrome.note == ViewerWords.clipboardNotAllowed("Studio"))
+    let heard = visit.copiesHeard
+    try await mac.control.send(.clipboard(try #require(ClipboardText("copied"))))
+    await eventually { visit.copiesHeard > heard }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 3)))
+    await untilObserved { visit.shown?.chrome.note == PaletteWords.nothingNew("Studio") }
+  }
+
   @Test("a second Bring What … Copied that needs no line takes the first one's line away, so it never stays")
   func secondBringClearsTheLine() async throws {
     let (visit, studioMac, _, close) = try await controlled()

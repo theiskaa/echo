@@ -39,7 +39,8 @@ nonisolated enum PickedCopy {
     guard let first = urls.first else {
       return nil
     }
-    return .promised(name: first.lastPathComponent, count: urls.count) { await lent(urls) }
+    let name = ViewerWords.items(urls.count, named: first.lastPathComponent)
+    return .promised(name: name, count: urls.count) { await lent(urls) }
   }
 
   /// A new folder of Echo's own for picked files, in this launch's folder, so what a launch stopped mid-transfer left

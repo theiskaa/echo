@@ -24,7 +24,7 @@ extension ViewerPresenter {
     case .tooBig:
       return problem(ViewerWords.pictureTooBigToBring)
     case .leftOffClipboard:
-      return problem(ViewerWords.copiedHereMeanwhile(report.name))
+      return problem(ViewerWords.copiedHereMeanwhile(report.name, items: report.items))
     case .clipboardAway:
       return problem(ViewerWords.clipboardAway(from: name, here: here))
     case .getting(let taken, let total):
@@ -73,13 +73,13 @@ extension ViewerPresenter {
     size: String,
     control: ControlLeave
   ) -> CornerCardState {
-    let file = report.name
+    let (file, items) = (report.name, report.items)
     switch end {
     case .landed(let landing) where landing.outcome == .shown:
       return CornerCardState(
         line: ViewerWords.shown(here: here),
         lineLimit: nil,
-        detail: ViewerWords.copiedHereMeanwhile(file),
+        detail: ViewerWords.copiedHereMeanwhile(file, items: items),
         mark: .problem
       )
     case .landed:
@@ -87,11 +87,11 @@ extension ViewerPresenter {
     case .refused(let refusal):
       return problem(refused(refusal, report, from: name, here: here, size: size, control: control))
     case .failed(let failure):
-      return problem(failed(failure, file: file, of: report.items, from: name, here: here))
+      return problem(failed(failure, file: file, of: items, from: name, here: here))
     case .cut, .unanswered, .dropped:
-      return problem(ViewerWords.droppedNotBrought(file))
+      return problem(ViewerWords.droppedNotBrought(file, items: items))
     case .notOpened, .displayChanged, .notKept, .notControlled:
-      return problem(ViewerWords.didntAnswer(name, file))
+      return problem(ViewerWords.didntAnswer(name, file, items: items))
     }
   }
 
@@ -109,7 +109,8 @@ extension ViewerPresenter {
     case .locked: ViewerWords.lockedThereCopy(name)
     case .gone: ViewerWords.copyReplaced(name)
     case .noRoom: ViewerWords.noRoomHere(for: size, here: here)
-    case .cantUseFolder, .tooManyItems: ViewerWords.couldntSave(report.name, here: here)
+    case .cantUseFolder, .tooManyItems:
+      ViewerWords.couldntSave(ViewerWords.items(Int(report.items), named: report.name), here: here)
     }
   }
 
@@ -127,7 +128,7 @@ extension ViewerPresenter {
     case .couldntRead: ViewerWords.couldntReadThere(name, file)
     case .couldntWrite where items > 1, .noRoom where items > 1: ViewerWords.couldntSaveAll(here: here)
     case .couldntWrite, .noRoom: ViewerWords.couldntSave(file, here: here)
-    case .badEntry: ViewerWords.notBrought(file, name)
+    case .badEntry: ViewerWords.notBrought(ViewerWords.items(Int(items), named: file), name)
     }
   }
 

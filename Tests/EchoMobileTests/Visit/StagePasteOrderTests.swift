@@ -435,7 +435,7 @@ final class StagePasteOrderTests {
     let macAgain = PastingMac(hostAgain, holding: "old")
     macAgain.landsAtOnce()
     _ = try await shown(by: hostAgain, streaming: 2)
-    let why = ViewerWords.unanswered("Studio", "W.pdf")
+    let why = ViewerWords.unanswered("Studio", "W.pdf", count: 1)
     await eventually { stage.visit.shown?.chrome.transfer?.line == why || !macAgain.taken.isEmpty }
     await settle()
     #expect(macAgain.taken.isEmpty)

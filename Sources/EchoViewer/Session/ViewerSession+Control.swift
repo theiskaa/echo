@@ -122,12 +122,14 @@ extension ViewerSession {
       #endif
       watching?.pictureStarted(started)
     case .clipboard(let text):
+      watching?.clipboardNotAllowed = false
       calls.copied(text)
     case .nothingCopied(let nothing):
       // Judged where it is acted on (``answersNewest(_:)``), as a newer let go may go before then.
       calls.nothingCopied(nothing)
       return false
     case .filesOffered(let files):
+      watching?.clipboardNotAllowed = false
       if let fetching {
         calls.offered(files, fetching)
       }

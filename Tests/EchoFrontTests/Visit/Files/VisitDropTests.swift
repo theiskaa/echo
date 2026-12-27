@@ -181,7 +181,7 @@ struct VisitDropTests {
     hand.yield(file)
     await eventually { !exists(file.folder) }
     #expect(!exists(file.folder))
-    let why = ViewerWords.displayChanged("Notes.txt")
+    let why = ViewerWords.displayChanged("Notes.txt", count: 1)
     await eventually { visit.shown?.chrome.transfer?.line == why }
     #expect(visit.shown?.chrome.transfer?.line == why)
     visit.disconnect()

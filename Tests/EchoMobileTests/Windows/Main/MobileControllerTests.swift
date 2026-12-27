@@ -1243,6 +1243,21 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
   }
 
+  @Test("files picked while watching go nowhere once another display was chosen, and the card names them")
+  func pickedWhileWatchingAfterAnotherDisplay() async throws {
+    let (controller, close) = try await controlling(twoDisplays: true)
+    defer { close() }
+    controller.send(.main(.viewer(.watch)))
+    try pickFiles(controller)
+    controller.send(.main(.viewer(.showDisplay(2))))
+    await eventually { controller.stage?.visit.place?.display == 2 }
+    promiseNotes(controller) {}
+    #expect(
+      controller.stage?.visit.shown?.chrome.transfer?.line
+        == "Another display came on screen, so Notes.txt wasn't dropped. Drop it again."
+    )
+  }
+
   @Test("files picked go nowhere once control was given back and taken again since the picker opened, as the card says")
   func pickedAfterControlRetaken() async throws {
     let (controller, close) = try await controlling()

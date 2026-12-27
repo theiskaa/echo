@@ -90,8 +90,11 @@ package enum PaletteWords {
 
   package static func nothingNew(_ name: String) -> String {
     String(
-      localized: "Nothing new was copied on \(name).",
-      comment: "Viewer: Bring What … Copied found nothing copied on the other Mac since the last look"
+      localized: "Nothing new came from \(name).",
+      comment: """
+        Viewer: Bring What … Copied brought nothing, as nothing was copied on the other Mac since the last look, or what \
+        was can't be sent
+        """
     )
   }
 

@@ -523,9 +523,14 @@ enum MobileWords {
   )
 
   static func photos(_ count: Int) -> String {
-    String(
-      localized: "^[\(count) photo](inflect: true)",
-      comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 3 photos…"
-    )
+    count == 1
+      ? String(
+        localized: "1 photo",
+        comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 1 photo…"
+      )
+      : String(
+        localized: "\(count) photos",
+        comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 3 photos…"
+      )
   }
 }

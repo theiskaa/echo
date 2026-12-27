@@ -189,13 +189,13 @@ extension ViewerPresenter {
     case .failed(let failure):
       return problem(failed(failure, report, name: name, here: here))
     case .cut, .dropped:
-      return problem(ViewerWords.linkDropped(file))
+      return problem(ViewerWords.linkDropped(file, count: count))
     case .unanswered:
-      return problem(ViewerWords.unanswered(name, file))
+      return problem(ViewerWords.unanswered(name, file, count: count))
     case .notOpened:
-      return problem(ViewerWords.notOpened(name, file))
+      return problem(ViewerWords.notOpened(name, file, count: count))
     case .displayChanged:
-      return problem(ViewerWords.displayChanged(file))
+      return problem(ViewerWords.displayChanged(file, count: count))
     case .notKept:
       return problem(ViewerWords.notKept(name))
     case .notControlled:
@@ -261,7 +261,7 @@ extension ViewerPresenter {
       ViewerWords.couldntPaste(name, file, count: count, picture: report.purpose == .pastedPicture)
     case .couldntWrite where count > 1, .noRoom where count > 1: ViewerWords.couldntWriteAll(name)
     case .couldntWrite, .noRoom: ViewerWords.couldntWrite(name, file)
-    case .badEntry: ViewerWords.notSent(file, name)
+    case .badEntry: ViewerWords.notSent(ViewerWords.items(count, named: file), name)
     }
   }
 

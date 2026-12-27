@@ -25,6 +25,23 @@ extension ViewerWords {
     String(localized: "Drop to send to \(name)", comment: "Viewer: files dragged over the picture")
   }
 
+  /// What a sentence calls files: one by its name, where it has one, and more by how many they are.
+  ///
+  /// - Parameters:
+  ///   - count: How many there are.
+  ///   - name: The first one's name; nil where the app that promised it gives none.
+  /// - Returns: The name, or how many.
+  package static func items(_ count: Int, named name: String? = nil) -> String {
+    guard count == 1 else {
+      return String(
+        localized: "\(count) items",
+        comment: "Files card: several files, in a sentence saying what became of them"
+      )
+    }
+    return name
+      ?? String(localized: "1 item", comment: "Files card: a file with no name, in a sentence saying what became of it")
+  }
+
   static func getting(_ file: String) -> String {
     String(localized: "Getting \(file)…", comment: "Viewer: an app is still handing over files dropped from it")
   }
@@ -150,32 +167,52 @@ extension ViewerWords {
     )
   }
 
-  static func displayChanged(_ file: String) -> String {
-    String(
-      localized: "Another display came on screen, so \(file) wasn't dropped. Drop it again.",
-      comment: "Viewer: files dropped on the picture didn't go, as the person switched displays before they went"
-    )
+  static func displayChanged(_ file: String, count: Int) -> String {
+    count == 1
+      ? String(
+        localized: "Another display came on screen, so \(file) wasn't dropped. Drop it again.",
+        comment: "Viewer: files dropped on the picture didn't go, as the person switched displays before they went"
+      )
+      : String(
+        localized: "Another display came on screen, so \(count) items weren't dropped. Drop them again.",
+        comment: "Viewer: several files dropped didn't go, as the person switched displays before they went"
+      )
   }
 
-  static func linkDropped(_ file: String) -> String {
-    String(
-      localized: "The connection dropped. \(file) wasn't sent.",
-      comment: "Viewer: the link ended while files were going"
-    )
+  static func linkDropped(_ file: String, count: Int) -> String {
+    count == 1
+      ? String(
+        localized: "The connection dropped. \(file) wasn't sent.",
+        comment: "Viewer: the link ended while files were going"
+      )
+      : String(
+        localized: "The connection dropped. \(count) items weren't sent.",
+        comment: "Viewer: the link ended while several files were going"
+      )
   }
 
-  static func unanswered(_ name: String, _ file: String) -> String {
-    String(
-      localized: "\(name) didn't say what became of \(file). It may be there.",
-      comment: "Viewer: every file went, but the other Mac never said whether it was placed or pasted"
-    )
+  static func unanswered(_ name: String, _ file: String, count: Int) -> String {
+    count == 1
+      ? String(
+        localized: "\(name) didn't say what became of \(file). It may be there.",
+        comment: "Viewer: every file went, but the other Mac never said whether it was placed or pasted"
+      )
+      : String(
+        localized: "\(name) didn't say what became of \(count) items. They may be there.",
+        comment: "Viewer: all of several files went, but the other Mac never said whether they were placed or pasted"
+      )
   }
 
-  static func notOpened(_ name: String, _ file: String) -> String {
-    String(
-      localized: "\(name) didn't answer in time. \(file) wasn't sent.",
-      comment: "Viewer: the other Mac didn't let the files start"
-    )
+  static func notOpened(_ name: String, _ file: String, count: Int) -> String {
+    count == 1
+      ? String(
+        localized: "\(name) didn't answer in time. \(file) wasn't sent.",
+        comment: "Viewer: the other Mac didn't let the files start"
+      )
+      : String(
+        localized: "\(name) didn't answer in time. \(count) items weren't sent.",
+        comment: "Viewer: the other Mac didn't let several files start"
+      )
   }
 
   static func couldntRead(_ file: String, here: Here = .mac) -> String {

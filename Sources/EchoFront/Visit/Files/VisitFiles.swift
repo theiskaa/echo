@@ -31,7 +31,7 @@ package final class VisitFiles {
   private(set) var dragging = false
   // Whether files over the picture would take control as they are let go, as the last drag over it found.
   private var dropTakes = false
-  /// The first promised file's name, while an app still hands over the files dropped from it.
+  /// What the card calls the promised files, while an app still hands over those dropped from it.
   private(set) var getting: String?
   /// The transfer under way, or how the last one ended, for a moment.
   private(set) var transfer: TransferReport?
@@ -267,6 +267,19 @@ package final class VisitFiles {
       transfers.letGoFailed()
     }
     transferred(TransferReport(name: name, count: count, stage: .ended(end)))
+  }
+
+  /// Files let go or picked that won't go say so on the card, as ``refuse(_:name:count:)`` does, by their name or how
+  /// many they are.
+  ///
+  /// - Parameters:
+  ///   - end: Why they won't go.
+  ///   - dropped: The files.
+  package func refuse(_ end: FileEnd, _ dropped: Dropped) {
+    switch dropped {
+    case .files(let files): refuse(end, name: files.first?.lastPathComponent ?? "", count: files.count)
+    case .promised(let name, let count, _): refuse(end, name: name, count: count)
+    }
   }
 
   // Where a drop lands: where it was aimed, only while it still lands there; one aimed nowhere, where the picture lands

@@ -166,11 +166,16 @@ extension ViewerWords {
     )
   }
 
-  static func copiedHereMeanwhile(_ file: String) -> String {
-    String(
-      localized: "You copied something else here, so \(file) isn't on the clipboard.",
-      comment: "Viewer: brought files were shown in Finder, as something was copied on this Mac while they came"
-    )
+  static func copiedHereMeanwhile(_ file: String, items: UInt32) -> String {
+    items == 1
+      ? String(
+        localized: "You copied something else here, so \(file) isn't on the clipboard.",
+        comment: "Viewer: brought files were shown in Finder, as something was copied on this Mac while they came"
+      )
+      : String(
+        localized: "You copied something else here, so the \(items) items aren't on the clipboard.",
+        comment: "Viewer: several brought files were shown in Finder, as something was copied here while they came"
+      )
   }
 
   static func noRoomHere(for size: String, here: Here) -> String {
@@ -194,18 +199,28 @@ extension ViewerWords {
     )
   }
 
-  static func droppedNotBrought(_ file: String) -> String {
-    String(
-      localized: "The connection dropped. \(file) wasn't brought.",
-      comment: "Viewer: the link ended while files came"
-    )
+  static func droppedNotBrought(_ file: String, items: UInt32) -> String {
+    items == 1
+      ? String(
+        localized: "The connection dropped. \(file) wasn't brought.",
+        comment: "Viewer: the link ended while files came"
+      )
+      : String(
+        localized: "The connection dropped. \(items) items weren't brought.",
+        comment: "Viewer: the link ended while several files came"
+      )
   }
 
-  static func didntAnswer(_ name: String, _ file: String) -> String {
-    String(
-      localized: "\(name) didn't answer in time. \(file) wasn't brought.",
-      comment: "Viewer: the other Mac didn't start sending files in time"
-    )
+  static func didntAnswer(_ name: String, _ file: String, items: UInt32) -> String {
+    items == 1
+      ? String(
+        localized: "\(name) didn't answer in time. \(file) wasn't brought.",
+        comment: "Viewer: the other Mac didn't start sending files in time"
+      )
+      : String(
+        localized: "\(name) didn't answer in time. \(items) items weren't brought.",
+        comment: "Viewer: the other Mac didn't start sending several files in time"
+      )
   }
 
   static func couldntReadThere(_ name: String, _ file: String) -> String {

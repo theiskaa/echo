@@ -14,9 +14,9 @@ extension Visit {
   /// the palette's open let go of the Mac, come now, by Bring's own path. A copy that came since `since` came already,
   /// by itself, and nothing more is asked for, so no later copy comes as asked. Otherwise the let go goes now, and a
   /// line says the Mac is asked until its answer comes, or, once the Mac says nothing went or its answer could no
-  /// longer come (``NothingNewRule``), that nothing new was copied there. While watching, Echo takes control for it
-  /// first, where the person sees it, as a visit only watched never takes what was copied there, and never while
-  /// something covers the picture; on a Mac, only while controlling.
+  /// longer come (``NothingNewRule``), that nothing new came. While watching, Echo takes control for it first,
+  /// where the person sees it, as a visit only watched never takes what was copied there, and never while something
+  /// covers the picture; on a Mac, only while controlling.
   ///
   /// - Parameter since: ``copiesHeard`` as the palette opened, whose own let go may have brought a copy already.
   package func bringCopied(heardSince since: Int) {
@@ -61,8 +61,9 @@ extension Visit {
     bringOver(name)
   }
 
-  // A bring waiting is answered by nothing: that nothing new was copied on the Mac, unless a copy, an offer or a fetch
-  // came since, which tells the rest; the line saying it is asked goes either way.
+  // A bring waiting is answered by nothing: that nothing new came, or, while the Mac may not read what is copied there,
+  // which it says once a session, how to let it; unless a copy, an offer or a fetch came since, which tells the rest.
+  // The line saying it is asked goes either way.
   private func bringOver(_ name: String) {
     bringWaits.stop()
     guard let asking = bringNote else {
@@ -73,7 +74,8 @@ extension Visit {
       return
     }
     bringNote = nil
-    say(PaletteWords.nothingNew(name))
+    let unread = state.watched?.clipboardNotAllowed == true
+    say(unread ? ViewerWords.clipboardNotAllowed(name) : PaletteWords.nothingNew(name))
   }
 
   /// The Mac answered a bring with a copy, an offer or a failure to read, or another bring takes its place: the line

@@ -111,7 +111,7 @@ extension MobileController {
       place(dropped, at: request.place, on: files, holds: holds)
     case .takeThenPlace where request.mayTake(over: visit.shown) && request.place != nil:
       guard visit.place == request.place, visit.takeForFiles() != nil else {
-        files.refuse(visit.place == request.place ? .notControlled : .displayChanged)
+        files.refuse(visit.place == request.place ? .notControlled : .displayChanged, dropped)
         return
       }
       place(dropped, at: request.place, on: files, holds: holds)
@@ -253,7 +253,7 @@ extension MobileController {
     holds: @escaping @MainActor @Sendable () -> Bool
   ) {
     guard let aimed else {
-      files.refuse(.displayChanged)
+      files.refuse(.displayChanged, dropped)
       return
     }
     let middle = Pointer.position(Self.middleShare)
