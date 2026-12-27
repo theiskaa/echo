@@ -17,6 +17,8 @@ enum TileGlyph {
   /// The symbol drawn white in `box`, cut to its ink, at ``TileLayout/inkScale`` pixels a point; nil for a symbol that
   /// draws nothing.
   static func ink(of symbol: String, in box: CGSize) -> CGImage? {
+    // Checked here, as EchoUI is built without Swift's own check (Package.swift) and this changes what tiles share.
+    MainActor.preconditionIsolated()
     let key = Key(symbol: symbol, width: box.width, height: box.height)
     if let image = drawn[key] {
       return image
