@@ -40,10 +40,11 @@ struct StageBackgroundTimeTests {
   private let system = System()
 
   @Test(
-    "a copy the Mac makes as the paused visit lets go of it is written here, in the time the system gave",
-    .timeLimit(.minutes(1))
+    "a copy the Mac makes as a visit paused, or left just before Echo was, lets go of it is written here in that time",
+    .timeLimit(.minutes(1)),
+    arguments: [false, true]
   )
-  func copyLandsInTheTime() async throws {
+  func copyLandsInTheTime(left: Bool) async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
     let time = BackgroundTime(grant: system.grant)
@@ -64,6 +65,9 @@ struct StageBackgroundTimeTests {
     stage.pane.input.keyChanged(true, for: stage)
     stage.visit.send(.control)
     await untilObserved { stage.pane.input.controlling }
+    if left {
+      stage.visit.disconnect()
+    }
     stage.enter(.inactive)
     stage.enter(.background)
     #expect(time.isHeld)

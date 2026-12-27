@@ -59,4 +59,8 @@ struct MainMenuActions {
   /// Whether Look Again applies now, where the palette's item does: with no picture and no page of the introduction on
   /// the main window, and no look under way.
   var lookAgainApplies: () -> Bool = { false }
+  /// Opens the user guide on the web.
+  var openGuide: () -> Void = {}
+  /// Opens the page on getting help with Echo on the web.
+  var openSupport: () -> Void = {}
 }

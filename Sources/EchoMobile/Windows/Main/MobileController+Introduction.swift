@@ -126,7 +126,7 @@ extension MobileController {
     return IntroductionLook(
       onLastPage: onLastPage,
       inFront: isActive,
-      isCovered: isUnderSplash || settings.isOpen || gesturesOpen || scan.isUp,
+      isCovered: isUnderSplash || covers.isUnderSheet,
       visiting: visit?.shown.map { !($0.unanswered && search.localNetworkOff) } ?? false,
       looking: search.isLooking,
       mayBeHeld: search.lastLook == nil && search.directory.onNetwork.isEmpty,

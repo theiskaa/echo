@@ -22,8 +22,10 @@
         controlsMenu: "View",
         fullScreen: "Full Screen",
         fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
-        displays: ["Built-in Retina Display", "Studio Display"],
-        shownDisplayName: "Built-in Retina Display",
+        displays: [
+          DisplayChoice(id: 1, name: "Built-in Retina Display"), DisplayChoice(id: 2, name: "Studio Display"),
+        ],
+        shownDisplay: 1,
         showsStats: true,
         trailing: "Disconnect",
         message: nil,
@@ -133,7 +135,10 @@
     static let notAllowed = retryMessage(
       symbol: "hand.raised.fill",
       title: "Studio didn't allow this Mac",
-      body: "Nobody allowed it there in time. Ask again when someone is at Studio.",
+      body: """
+        It was turned down, nobody answered in time, or Studio was busy with another request. Wait a minute, then ask \
+        again when someone is there.
+        """,
       button: "Ask Again"
     )
 

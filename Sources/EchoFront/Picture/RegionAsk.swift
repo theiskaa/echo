@@ -17,12 +17,15 @@ import EchoWire
 /// also whenever the part asked has fewer pixels than the zoom shows it at, across or down, by more than the encoder's
 /// rounding, so a zoom that comes to rest always ends at its own pixels, or the display's where those are fewer. Pure.
 package struct RegionAsk: Equatable {
-  /// The margin round what shows, as a share of its size on each side. A starting value.
+  /// The margin round what shows, as a share of its size on each side. A starting value, not measured, as ``whole`` and
+  /// ``drift`` are: what tells is the asks a minute, the data and the time until sharp while a person zooms and pans on
+  /// an iPhone and on an iPad.
   package static let margin: CGFloat = 0.15
-  /// How much of the display a part covers, as a share of its area, from which all of it is asked. A starting value.
+  /// How much of the display a part covers, as a share of its area, from which all of it is asked. A starting value,
+  /// not measured.
   package static let whole: CGFloat = 0.8
   /// How far the zoom moves from the one a part was asked at, as a share of it, before the part is asked afresh at
-  /// the new zoom's pixels. A starting value.
+  /// the new zoom's pixels. A starting value, not measured.
   package static let drift: CGFloat = 0.15
   // How near the part's edge, as a share of the margin, what shows comes before the part is asked afresh.
   private static let nearing: CGFloat = 0.25

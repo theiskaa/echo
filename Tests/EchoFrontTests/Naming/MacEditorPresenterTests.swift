@@ -16,7 +16,15 @@ struct MacEditorPresenterTests {
     let selected = state.choices.filter(\.isSelected)
     #expect(selected.map(\.icon) == [.macStudio])
     #expect(!state.canReset)
-    #expect(state.note == "Other Macs see this name.")
+    #expect(state.note == "Your other devices see this name.")
+  }
+
+  @Test("a Mac with phone in its name has a Mac's icon selected, as every icon offered is one")
+  func namedLikeAPhone() {
+    let edit = MacEdit(.other(id: "a"), place: .onRow, own: "WorkPhone", look: MacLook())
+    let state = MacEditorPresenter.state(edit, target: .mac("a"), here: .mac)
+    let selected = state.choices.filter(\.isSelected)
+    #expect(selected.map(\.icon) == [.laptop])
   }
 
   @Test("another Mac's name is only this Mac's, and anything chosen can be reset")

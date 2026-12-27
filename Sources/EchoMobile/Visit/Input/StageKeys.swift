@@ -208,7 +208,7 @@ final class StageKeys {
     for code in pressed where held.isDown(code) && !held.repeats(code) {
       repeater.lifted(code)
     }
-    remaps.letGo()
+    remaps.keyboardGone()
     passedPaste = nil
     refusedPaste = nil
     reader.forget()
@@ -828,11 +828,6 @@ final class StageKeys {
     }
   }
 
-  // A key from `source` goes to the Mac while controlling: through the remaps, as itself or with ⌥ and ⌘ swapped
-  // around it, then the keys held, which send a key's down only as the first holds it and its up only as the last
-  // lets go, then the repeats. A modifier key's change stops any repeat; the newest key down repeats unless it goes
-  // once or a remap changed it. An up the remap sends in its own name, ⌥ making way for ⌘ and ⌘ coming up in ⌥'s place,
-  // goes whatever holds the key, as the key it came with may be another keyboard's.
   // The palette's own key while controlling never reaches the Mac, its up swallowed too.
   private func openPalette(_ code: UInt16) -> Outcome {
     repeater.stop()
@@ -849,6 +844,11 @@ final class StageKeys {
     }
   }
 
+  // A key from `source` goes to the Mac while controlling: through the remaps, as itself or with ⌥ and ⌘ swapped
+  // around it, then the keys held, which send a key's down only as the first holds it and its up only as the last
+  // lets go, then the repeats. A modifier key's change stops any repeat; the newest key down repeats unless it goes
+  // once or a remap changed it. An up the remap sends in its own name, ⌥ making way for ⌘ and ⌘ coming up in ⌥'s place,
+  // goes whatever holds the key, as the key it came with may be another keyboard's.
   private func send(_ key: Key?, from source: HeldKeys.Source, repeats: Bool = true) {
     guard let key, isControlling else {
       return

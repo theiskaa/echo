@@ -19,8 +19,8 @@ final class PaneZoomMap: NSView {
   private(set) var shows = false
   // The part of the display it shows, as last drawn.
   private var shown: CGRect?
-  // Whether the press on it has moved, so it is a drag rather than a click.
-  private var moved = false
+  // Where the press on it began, in the window, while it is still a click.
+  private var pressedAt: CGPoint?
   /// Creates the map, hidden.
   init() {
     super.init(frame: .zero)
@@ -54,13 +54,12 @@ final class PaneZoomMap: NSView {
       return
     }
     self.shown = shown
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    self.frame = frame
-    // The map's rules count from its top left, its layer from its foot.
-    let drawn = ZoomMap.part(shown, in: frame.size)
-    part.frame = CGRect(x: drawn.minX, y: frame.height - drawn.maxY, width: drawn.width, height: drawn.height)
-    CATransaction.commit()
+    CALayer.atOnce {
+      self.frame = frame
+      // The map's rules count from its top left, its layer from its foot.
+      let drawn = ZoomMap.part(shown, in: frame.size)
+      part.frame = CGRect(x: drawn.minX, y: frame.height - drawn.maxY, width: drawn.width, height: drawn.height)
+    }
     guard !shows else {
       return
     }
@@ -94,22 +93,26 @@ final class PaneZoomMap: NSView {
   }
 
   override func mouseDown(with event: NSEvent) {
-    moved = false
+    pressedAt = event.locationInWindow
   }
 
   override func mouseDragged(with event: NSEvent) {
-    moved = true
-    let point = convert(event.locationInWindow, from: nil)
+    let at = event.locationInWindow
+    if let pressedAt, hypot(at.x - pressedAt.x, at.y - pressedAt.y) < AppDragSource.threshold {
+      return
+    }
+    pressedAt = nil
+    let point = convert(at, from: nil)
     dragged(ZoomMap.place(CGPoint(x: point.x, y: bounds.height - point.y), in: bounds.size))
   }
 
   override func mouseUp(with event: NSEvent) {
-    if moved {
+    if pressedAt == nil {
       lifted()
     } else {
       clicked()
     }
-    moved = false
+    pressedAt = nil
   }
 
   override func updateLayer() {

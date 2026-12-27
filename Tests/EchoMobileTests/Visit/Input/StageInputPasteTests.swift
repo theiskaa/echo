@@ -49,7 +49,6 @@ final class StageInputPasteTests {
     var pasteboard = Pasteboard.empty
     pasteboard.changeCount = { 1 }
     pasteboard.items = { 1 }
-    pasteboard.hasPicture = { true }
     pasteboard.types = { [types] }
     pasteboard.picture = { png }
     pasteboard.handed = { handed }

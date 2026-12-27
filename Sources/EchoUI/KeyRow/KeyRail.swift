@@ -145,29 +145,7 @@ struct KeyRail: View {
 
   // Where the keys of lines that scroll tell their touches, each key's its own.
   private var waiting: KeyRowWaiting {
-    KeyRowWaiting(
-      land: { key in
-        touch.land(key, moving: phase != .idle)
-          .forEach(send)
-      },
-      stay: { key in
-        touch.stayed(key)
-          .forEach(send)
-      },
-      lift: { key in
-        touch.lift(key, moving: phase != .idle)
-          .forEach(send)
-        return !touch.phases.isEmpty
-      },
-      end: { key in
-        touch.end(key, panel: state.panel != nil)
-          .forEach(send)
-      },
-      slide: { key, change in
-        touch.slide(key, change)
-          .forEach(send)
-      }
-    )
+    KeyRowWaiting(touch: $touch, phase: $phase, panel: state.panel != nil, send: send)
   }
 
   private var panelMotion: AnyTransition {

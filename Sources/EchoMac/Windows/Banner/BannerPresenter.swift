@@ -18,7 +18,7 @@ enum BannerPresenter {
   ///   - since: When the Mac came in.
   ///   - permissions: Where each permission stands.
   ///   - asked: The permissions the person asked to allow.
-  ///   - reopening: Whether Echo is reopening.
+  ///   - reopening: Whether Echo is about to open again, reopening or closed for an update.
   ///   - looks: The names the person chose, which name the Mac by its key over its own.
   /// - Returns: What the banner draws, or nil while no Mac is connected.
   static func banner(

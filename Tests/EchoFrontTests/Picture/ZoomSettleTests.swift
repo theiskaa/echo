@@ -56,7 +56,7 @@ struct ZoomSettleTests {
       toOffset: CGPoint(x: 0, y: -250),
       speed: 0.5
     )
-    #expect(abs(motion.drift(at: 0).y) < 2000)
+    #expect(abs(motion.velocity(at: 0).drift.y) < 2000)
     let first = motion.step(at: 1.0 / 120)
     #expect(abs(first.offset.y + 150) < 20)
   }
@@ -108,8 +108,8 @@ struct ZoomSettleTests {
   func turnsBack() {
     for speed in [1, 4, 40] as [CGFloat] {
       let motion = spring(speed: speed)
-      #expect(motion.speed(at: 0) > 0)
-      #expect(motion.speed(at: 0) <= speed)
+      #expect(motion.velocity(at: 0).speed > 0)
+      #expect(motion.velocity(at: 0).speed <= speed)
       let farthest =
         (0...400)
         .map { motion.step(at: CGFloat($0) / 400).scale }
@@ -128,13 +128,13 @@ struct ZoomSettleTests {
       to: 1.5,
       fromOffset: now.offset,
       toOffset: CGPoint(x: 300, y: 200),
-      speed: first.speed(at: 0.1),
-      drift: first.drift(at: 0.1)
+      speed: first.velocity(at: 0.1).speed,
+      drift: first.velocity(at: 0.1).drift
     )
-    let before = first.drift(at: 0.1)
-    let after = onward.drift(at: 0)
+    let before = first.velocity(at: 0.1).drift
+    let after = onward.velocity(at: 0).drift
     #expect(hypot(after.x - before.x, after.y - before.y) < 0.001)
-    #expect(abs(onward.speed(at: 0) - first.speed(at: 0.1)) < 0.000_001)
+    #expect(abs(onward.velocity(at: 0).speed - first.velocity(at: 0.1).speed) < 0.000_001)
   }
 
   @Test("a zoom in and the same zoom out are as far along at every moment, as halving and doubling are one way")
@@ -212,7 +212,7 @@ struct ZoomSettleTests {
     for step in 0...100 {
       #expect(motion.step(at: CGFloat(step) / 200).offset.x >= 0)
     }
-    #expect(motion.drift(at: 0).x < 0)
+    #expect(motion.velocity(at: 0).drift.x < 0)
   }
 
   @Test("a settle tells how fast its scale grows at any moment, as a share of itself a second")
@@ -223,19 +223,20 @@ struct ZoomSettleTests {
       let before = motion.step(at: time - moment).scale
       let after = motion.step(at: time + moment).scale
       let grows = (after - before) / (2 * moment) / motion.step(at: time).scale
-      #expect(abs(motion.speed(at: time) - grows) < 0.001)
+      #expect(abs(motion.velocity(at: time).speed - grows) < 0.001)
     }
-    #expect(abs(motion.speed(at: 2)) < 0.000_001)
+    #expect(abs(motion.velocity(at: 2).speed) < 0.000_001)
   }
 
   @Test("a settle starts at the speed it is handed, so one sent on keeps the speed the one before had")
   func startsAtItsSpeed() {
     let shrinking = spring(speed: -1)
-    #expect(abs(shrinking.speed(at: 0) + 1) < 0.000_001)
+    #expect(abs(shrinking.velocity(at: 0).speed + 1) < 0.000_001)
     let first = settle(from: 1, to: 2, response: 0.4)
     let now = first.step(at: 0.1)
-    let sentOn = settle(from: now.scale, to: 4, fromOffset: now.offset, speed: first.speed(at: 0.1), response: 0.4)
-    #expect(abs(sentOn.speed(at: 0) - first.speed(at: 0.1)) < 0.000_001)
+    let speed = first.velocity(at: 0.1).speed
+    let sentOn = settle(from: now.scale, to: 4, fromOffset: now.offset, speed: speed, response: 0.4)
+    #expect(abs(sentOn.velocity(at: 0).speed - speed) < 0.000_001)
   }
 
   @Test("a settle handed a speed is farther along early than one handed none")

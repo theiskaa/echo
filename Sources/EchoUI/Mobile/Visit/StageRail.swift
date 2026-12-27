@@ -143,8 +143,7 @@ struct StageRail: View {
     }
     .buttonStyle(.plain)
     .glassEffect(.regular.interactive(), in: .circle)
-    .help(name)
-    .accessibilityLabel(name)
+    .named(name)
     .accessibilityShowsLargeContentViewer()
     .dynamicTypeSize(...RailLayout.largestText)
   }
@@ -165,6 +164,7 @@ struct StageRail: View {
       if holdsDisplay, let controls = bar.controls, let shown = controls.shownDisplayName {
         DisplayButton(state: controls, shown: shown, look: .grouped) { use(.main($0)) }
           .buttonStyle(.plain)
+          .modifier(PointerLight(outline: .circle))
       }
       if watching == nil, let controls = bar.controls {
         ModeButton(state: controls, pulse: bar.pulse) { use(.main($0)) }
@@ -205,6 +205,7 @@ struct StageRail: View {
       }
     }
     .buttonStyle(.plain)
+    .modifier(PointerLight(outline: .circle))
     .accessibilityShowsLargeContentViewer()
   }
 
@@ -218,8 +219,7 @@ struct StageRail: View {
           .font(Typography.pageButton)
       }
       .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
-      .help(watching.actions)
-      .accessibilityLabel(watching.actions)
+      .named(watching.actions)
       .accessibilityShowsLargeContentViewer {
         Label(watching.actions, systemImage: KeyRowSymbols.palette)
       }

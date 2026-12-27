@@ -49,8 +49,8 @@ extension PicturePaneZoomTests {
       Issue.record("no settle under way")
       return
     }
-    let was = first.drift(at: CGFloat(asked - began))
-    let goes = next.drift(at: 0)
+    let was = first.velocity(at: CGFloat(asked - began)).drift
+    let goes = next.velocity(at: 0).drift
     #expect(hypot(was.x, was.y) > 100)
     #expect(hypot(goes.x - was.x, goes.y - was.y) < hypot(was.x, was.y) / 20)
   }

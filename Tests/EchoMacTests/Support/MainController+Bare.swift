@@ -78,13 +78,22 @@ extension MainController {
     if let visit {
       echo.viewer?.visit.shown = visit
     }
+    let configuration = Configuration.fixture(source: nil)
     return MainController(
       echo: echo,
       preferences: preferences,
       permissions: permissions,
-      configuration: .fixture(source: nil),
-      presence: Presence(from: .at(locked: false, onConsole: true)),
-      clock: AppClock(now: { .now }, pause: pause),
+      configuration: configuration,
+      introduction: IntroductionController(
+        echo: echo,
+        preferences: preferences,
+        permissions: permissions,
+        configuration: configuration,
+        presence: Presence(from: .at(locked: false, onConsole: true)),
+        clock: AppClock(now: { .now }, pause: pause),
+        settings: settings,
+        checkUpdates: checkUpdates
+      ),
       pane: pane,
       router: PanelRouter(
         echo: echo,
@@ -96,8 +105,6 @@ extension MainController {
         openPairCode: openPairCode,
         settings: settings
       ),
-      settings: settings,
-      checkUpdates: checkUpdates,
       toggleFullScreen: toggleFullScreen
     )
   }

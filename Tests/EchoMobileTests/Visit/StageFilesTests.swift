@@ -152,7 +152,6 @@ struct StageFilesTests {
     pasteboard.changeCount = { board.count }
     pasteboard.items = { 1 }
     pasteboard.put = { _ in board.count += 1 }
-    pasteboard.hasPicture = { !board.pictures.isEmpty }
     pasteboard.putPicture = { png in
       board.pictures.append(png)
       board.count += 1

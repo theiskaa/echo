@@ -83,7 +83,7 @@
       symbol: "laptopcomputer",
       standing: .shared,
       standingLine: "Shared · 4 devices can open it",
-      detail: "Your other devices see this name and icon.",
+      detail: "Your other devices see this name.",
       edit: "Edit…",
       editLabel: "Edit Name and Icon…",
       editor: nil,

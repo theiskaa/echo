@@ -102,7 +102,7 @@ struct ZoomReplayTests {
     for elapsed in [CGFloat(0), 0.05, 0.1, 0.2, 0.4, 0.8, 1.6] {
       let step = settle.step(at: elapsed)
       taken += [rounded(step.scale), rounded(step.offset.x), rounded(step.offset.y), step.rests ? 1 : 0]
-      taken.append(rounded(settle.speed(at: elapsed)))
+      taken.append(rounded(settle.velocity(at: elapsed).speed))
     }
     taken.append(rounded(SpringSpeed.start(2, from: 0.8, to: 1.5, response: 0.35)))
     taken.append(rounded(CriticalSpring.pace(response: 0.35)))

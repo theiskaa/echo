@@ -1,4 +1,5 @@
 import EchoModel
+import EchoWire
 
 /// The keys row's keys as they show, on the row, in the list of every key, on the panel of the Mac's commands and in
 /// Customize Keys: the person's keys card by card, each key's face, its VoiceOver words and, for a modifier, its latch;
@@ -137,15 +138,11 @@ package enum KeyRowCapPresenter {
   /// - Returns: Its item.
   package static func commandItem(_ command: MacCommand) -> CommandPanelState.Item {
     let chord = MacCommandKeys.chord(command)
-    let modifiers = RowShortcutRules.modifiers.filter { chord.modifiers.contains($0.modifier) }
-      .map { look($0.key).1 }
-    let written = MacCommandKeys.written(command)
-    let spoken = modifiers + [look(chord.key).1]
     return CommandPanelState.Item(
       command: command,
       name: KeyRowKeyWords.macCommand(command),
-      keys: written,
-      spoken: spoken.joined(separator: " "),
+      keys: MacCommandKeys.written(command),
+      spoken: spoken(chord.key, with: chord.modifiers),
       symbol: KeyRowSymbols.command(command)
     )
   }
@@ -160,10 +157,10 @@ package enum KeyRowCapPresenter {
     cap(key, KeyRowDisplay(), shortcuts: shortcuts, typing: false)
   }
 
-  // A shortcut's keys as VoiceOver reads them, each by its name: "Option Shift Command Delete".
-  private static func spoken(_ shortcut: RowShortcut) -> String {
-    (RowShortcutRules.modifiers.filter { shortcut.modifiers.contains($0.modifier) }
-      .map(\.key) + [shortcut.key])
+  // A key with modifiers held as VoiceOver reads them, each by its name: "Option Shift Command Delete".
+  private static func spoken(_ key: KeyRowKey, with modifiers: Modifiers) -> String {
+    (RowShortcutRules.modifiers.filter { modifiers.contains($0.modifier) }
+      .map(\.key) + [key])
       .map { look($0).1 }
       .joined(separator: " ")
   }
@@ -182,7 +179,7 @@ package enum KeyRowCapPresenter {
         key: key,
         face: .word(shortcut.map(RowShortcutRules.keys) ?? ""),
         name: shortcut.map(RowShortcutRules.name) ?? "",
-        value: shortcut.map(spoken)
+        value: shortcut.map { spoken($0.key, with: $0.modifiers) }
       )
     }
     if case .macCommand(let command) = key {

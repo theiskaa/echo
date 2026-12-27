@@ -22,7 +22,6 @@ final class Preferences {
     static let sidebarHidden = "sidebarHidden"
     static let updateCheck = "lastUpdateCheck"
     static let checksForUpdates = "checksForUpdates"
-    static let paletteRecents = "paletteRecents"
     static let statusColor = "statusColor"
   }
 
@@ -35,7 +34,7 @@ final class Preferences {
   /// Whether the saved choices couldn't be read as kept at launch, so some may read as a first launch's.
   let choicesUnread: Bool
 
-  /// When Echo last checked its update feed.
+  /// When Echo last read its update feed.
   var lastUpdateCheck: Date? {
     get { defaults.object(forKey: Key.updateCheck) as? Date }
     set { defaults.set(newValue, forKey: Key.updateCheck) }
@@ -152,11 +151,6 @@ final class Preferences {
     set { shared.macLooks = newValue }
   }
 
-  /// The actions run lately from the command palette on this Mac, latest first, which it lists first.
-  var paletteRecents: [PaletteAction] {
-    didSet { defaults.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
-  }
-
   /// Where the permission guide was, so it is picked up after Echo reopens; nil when no guide runs.
   var guideMark: GuideMark? {
     // A mark that can't be written only means the guide isn't picked up after reopening; the rows still say
@@ -203,7 +197,6 @@ final class Preferences {
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)
     asked = Set(Permission.allCases.filter { defaults.bool(forKey: Key.asked + $0.rawValue) })
-    paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // A mark from another version that no longer reads is dropped, as an old one is.
     guideMark = defaults.kept(forKey: Key.guideMark)
     // Someone who has used Echo for long would be welcomed as new.
@@ -216,9 +209,6 @@ final class Preferences {
   /// since launch.
   func readAgain() {
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
-    if let kept = defaults.stringArray(forKey: Key.paletteRecents) {
-      paletteRecents = PaletteRecents.read(kept)
-    }
     shared.readListsAgain()
   }
 

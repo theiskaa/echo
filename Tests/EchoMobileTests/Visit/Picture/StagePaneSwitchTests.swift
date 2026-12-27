@@ -237,12 +237,12 @@ struct StagePaneSwitchTests {
     #expect(pane.drawn.last().generation == nil)
   }
 
-  // A pane over a visit, telling what it asks of the Mac, the scales it shows at, and the input it sends; what a
+  // A pane over a visit, telling what it asks of the Mac, where its zoom stands, and the input it sends; what a
   // picture drawn tells reaches it at once, or as the test delivers it from `told`.
   private func pane(
     sending sent: Recorder<InputMessage> = Recorder(),
     telling told: HeldTells? = nil
-  ) -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
+  ) -> (StagePane, Recorder<Viewport>, Recorder<ZoomStanding>) {
     let pane = StagePane(
       clipboard: MobileClipboard(.empty),
       choice: { KeyboardChoice() },
@@ -250,13 +250,13 @@ struct StagePaneSwitchTests {
       drawn: told.map { DrawnPicture(tell: $0.hold) } ?? DrawnPicture()
     )
     let told = Recorder<Viewport>()
-    let scales = Recorder<ViewerScale>()
+    let zooms = Recorder<ZoomStanding>()
     var events = StageEvents.none
     events.resized = { told.record($0) }
-    events.scale = { scales.record($0) }
+    events.zoomed = { zooms.record($0) }
     pane.events = events
     pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
     pane.newSession()
-    return (pane, told, scales)
+    return (pane, told, zooms)
   }
 }

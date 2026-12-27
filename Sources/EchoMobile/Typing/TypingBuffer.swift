@@ -234,7 +234,9 @@ nonisolated struct TypingBuffer: Equatable {
     }
     let start = characterStart(at: range.lowerBound, in: tail)
     let deletes = MacDelete.count(String(decoding: units[start...], as: UTF16.self))
-    let fixed = string + String(decoding: units[min(range.upperBound, units.count)...], as: UTF16.self)
+    // The Deletes take the whole character the range starts inside: what comes before the range there goes again.
+    let changed = units[start..<range.lowerBound] + string.utf16 + units[min(range.upperBound, units.count)...]
+    let fixed = String(decoding: changed, as: UTF16.self)
     tail = String(decoding: units[..<start], as: UTF16.self)
     shift(by: start - units.count)
     // A fix that would press Return or Tab, or lose a character, waits to be looked at: even a lone line break, which

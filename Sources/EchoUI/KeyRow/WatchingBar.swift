@@ -58,12 +58,12 @@ struct WatchingBar: View {
       KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
         .frame(width: height, height: height)
         .contentShape(Circle())
+        .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
     .glassCard(radius: height / 2)
     .keyRowCard(.left)
-    .help(bar.actions)
-    .accessibilityLabel(bar.actions)
+    .named(bar.actions)
     .accessibilityShowsLargeContentViewer {
       Label(bar.actions, systemImage: KeyRowSymbols.palette)
     }

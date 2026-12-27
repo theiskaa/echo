@@ -15,7 +15,7 @@
       let lifted = PanReading(pan, in: view, travel: &travel)
       #expect(moved.travel == CGPoint(x: 30, y: 40))
       #expect(lifted.travel == .zero)
-      #expect(lifted.speed == 1_500)
+      #expect(lifted.velocity == CGPoint(x: 900, y: 1_200))
       #expect(pan.translation(in: view) == CGPoint(x: 30, y: 40))
     }
 

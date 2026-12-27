@@ -188,7 +188,7 @@ final class StagePasteOrderTests {
         stage.pane.input.keyChanged(true, for: stage)
       }
       await settle()
-      try await mac.land(mac.taken[0])
+      try await mac.land(mac.taken(at: 0))
       await eventually { mac.pasted.all.count == 1 }
       await settle()
       #expect(mac.pasted.all == [HeldPicture.name], "back: \(back)")
@@ -216,7 +216,7 @@ final class StagePasteOrderTests {
       await settle(turns: 20_000)
     }
     #expect(stops.all.contains(false))
-    try await mac.land(mac.taken[0])
+    try await mac.land(mac.taken(at: 0))
     await eventually { mac.pasted.all.count == 1 }
     await settle()
     #expect(mac.pasted.all == [HeldPicture.name])

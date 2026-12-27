@@ -39,6 +39,21 @@ struct VisitStateTests {
     #expect(!state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).sends)
   }
 
+  @Test("the Mac's commands say why they rest: Accessibility off there, or a watched picture that is paused")
+  func whyTheCommandsRest() {
+    var state = VisitState()
+    var picture = Watching.sample()
+    let reason = { (phase: VisitPhase) in
+      state.phase = phase
+      return MacItemsPresenter.reason(state.menu(ViewerPresenter.chrome(.sample(phase))), recording: false)
+    }
+    #expect(reason(.reconnecting(picture)) == MacMenuWords.paused)
+    picture.control = .needsAccessibility
+    #expect(reason(.connected(picture)) == MacMenuWords.needsAccessibility)
+    picture.control = .watchOnly
+    #expect(reason(.connected(picture)) == MacMenuWords.watchOnly)
+  }
+
   @Test("the View menu's sound item says and asks what the speaker over the picture does, and is gone without one")
   func soundItemFollowsTheSpeaker() {
     var state = VisitState()

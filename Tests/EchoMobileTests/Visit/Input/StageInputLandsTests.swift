@@ -82,6 +82,23 @@ struct StageInputLandsTests {
     #expect(input.tap(Click.primary, at: .zero, in: picture, time: .seconds(10)) == nil)
   }
 
+  @Test("a press that landed nowhere holds nothing and keeps no place, and the next is a single click")
+  func refusedPress() throws {
+    let (input, sent, lands) = Self.stage()
+    lands.record(false)
+    #expect(input.holdPressed(Click.primary, at: landed, in: picture, time: .zero) == nil)
+    #expect(input.lastClick == nil)
+    lands.record(true)
+    input.move(to: landed, in: picture)
+    #expect(!input.release(Click.primary, at: landed, in: picture))
+    input.press(Click.primary, at: landed, in: picture, time: .milliseconds(200), by: .touch, reach: 20)
+    #expect(input.lastClick != nil)
+    let (x, y) = StagePointer.position(landed, in: picture)
+    let moved = InputMessage.pointer(try #require(Pointer(x: x, y: y, buttons: [])))
+    let down = InputMessage.click(try #require(Click(button: Click.primary, down: true, count: 1, x: x, y: y)))
+    #expect(Array(sent.all.suffix(3)) == [moved, moved, down])
+  }
+
   @Test("a scroll whose beginning landed nowhere never coasts after the fingers lift")
   func refusedScrollNeverCoasts() {
     let (input, sent, lands) = Self.stage()
@@ -103,14 +120,14 @@ struct StageInputLandsTests {
   @Test("a scroll begun while another display was awaited never coasts, though it shows before the fingers lift")
   func fencedScrollNeverCoasts() {
     let (input, sent, _) = Self.stage()
-    input.fence.awaitDisplay()
+    input.awaitDisplay()
     input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
-    input.fence.displayShown()
+    input.displayShown()
     input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
     #expect(!input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: picture, at: .zero))
-    input.fence.awaitDisplay()
+    input.awaitDisplay()
     input.scroll(CGPoint(x: 0, y: -40), phase: .began, at: landed, in: picture)
-    input.fence.displayShown()
+    input.displayShown()
     input.scroll(.zero, phase: .ended, at: landed, in: picture)
     #expect(!input.lift(CGPoint(x: 0, y: -2_000), at: .zero))
     let coasted = sent.all.contains { message in

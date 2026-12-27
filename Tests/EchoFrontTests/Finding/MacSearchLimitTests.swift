@@ -49,7 +49,7 @@ struct MacSearchLimitTests {
     await eventually { asked.all.count == 4 }
     await settle()
     #expect(asked.all.count == 4)
-    gates[asked.all[0]]?.continuation.finish()
+    gates[try #require(asked.all.first)]?.continuation.finish()
     await eventually { asked.all.count == 5 }
     await settle()
     #expect(asked.all.count == 5)

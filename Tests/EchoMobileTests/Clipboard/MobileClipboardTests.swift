@@ -334,7 +334,6 @@ struct MobileClipboardTests {
         board.picture = nil
         board.count += 1
       },
-      hasPicture: { board.picture != nil },
       putPicture: { png in
         guard !board.refusesPicture else {
           return false

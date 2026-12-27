@@ -8,7 +8,6 @@ extension StagePane {
       lift: lift,
       footCover: covered.bottom,
       last: input.lastInput,
-      between: between,
       trackpadRoom: input.roomIsTrackpad,
       settled: input.settled,
       lesson: input.practising ? input.lessonStep : nil,

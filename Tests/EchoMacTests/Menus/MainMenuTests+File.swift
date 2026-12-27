@@ -145,7 +145,7 @@ extension MainMenuTests {
       used: false
     )
     #expect(lit().isEmpty)
-    main.introduce(.next)
+    main.send(.introduction(.next))
     #expect(lit() == resting)
   }
 

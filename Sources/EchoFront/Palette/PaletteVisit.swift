@@ -9,14 +9,10 @@ package struct PaletteVisit: Equatable {
   package var standing: PaletteStanding
   /// What the View menu shows of the visit: Take Control or Give Back Control, the stats, the zoom and the sound.
   package var viewer: ViewerMenuState
-  /// Whether the zoom is neither Fit nor 100%.
-  package var between = false
-  /// The Mac's displays by name, in order; empty while it has one.
-  package var displays: [String] = []
-  /// The id of each of `displays`, in the same order, which a Show row names.
-  package var displayIDs: [UInt32] = []
-  /// The display shown, by its place.
-  package var shownDisplay = 0
+  /// The Mac's displays, in order; empty while it has one.
+  package var displays: [DisplayChoice] = []
+  /// The id of the display shown; nil while the Mac has one.
+  package var shownDisplay: UInt32?
   /// "Disconnect", or "Cancel" before the Mac let this device in.
   package var leave: String
 
@@ -25,18 +21,14 @@ package struct PaletteVisit: Equatable {
     name: String,
     standing: PaletteStanding,
     viewer: ViewerMenuState,
-    between: Bool = false,
-    displays: [String] = [],
-    displayIDs: [UInt32] = [],
-    shownDisplay: Int = 0,
+    displays: [DisplayChoice] = [],
+    shownDisplay: UInt32? = nil,
     leave: String
   ) {
     self.name = name
     self.standing = standing
     self.viewer = viewer
-    self.between = between
     self.displays = displays
-    self.displayIDs = displayIDs
     self.shownDisplay = shownDisplay
     self.leave = leave
   }

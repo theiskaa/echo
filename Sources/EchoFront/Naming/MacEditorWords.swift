@@ -38,7 +38,7 @@ package enum MacEditorWords {
   package static let save = String(localized: "Save", comment: "Name and icon editor: button")
   /// Under this Mac's name: who sees it.
   static let othersSee = String(
-    localized: "Other Macs see this name.",
+    localized: "Your other devices see this name.",
     comment: "Name and icon editor, for this Mac: under the name"
   )
 

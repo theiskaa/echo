@@ -13,9 +13,11 @@
     let read: (String) -> Void
     /// Called when the scanner couldn't start, or stopped by itself.
     let failed: () -> Void
+    /// Called as the system takes the camera away for another app beside Echo, and as it gives it back.
+    let interrupted: (Bool) -> Void
 
     func makeCoordinator() -> ScanReader {
-      ScanReader(read: read, failed: failed)
+      ScanReader(read: read, failed: failed, interrupted: interrupted)
     }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
@@ -36,6 +38,7 @@
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
       context.coordinator.read = read
       context.coordinator.failed = failed
+      context.coordinator.interrupted = interrupted
       guard runs else {
         scanner.stopScanning()
         return

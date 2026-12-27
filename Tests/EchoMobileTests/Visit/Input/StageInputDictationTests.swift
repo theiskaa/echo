@@ -93,7 +93,7 @@ struct StageInputDictationTests {
     change("Hello word", to: "Hello world", in: input)
     input.secret = true
     #expect(try sent.all == [text("Hello word")])
-    #expect(input.buffer.text.isEmpty)
+    #expect(input.words.buffer.text.isEmpty)
   }
 
   @Test("once the Mac's focus moved, a change to what went before is left out, and the next word begins there")
@@ -162,7 +162,7 @@ struct StageInputDictationTests {
     change("Hello word", to: "Hello world.", in: input)
     try await over(input)
     #expect(try sent.all == [text("Hello word")])
-    #expect(input.buffer.text.isEmpty)
+    #expect(input.words.buffer.text.isEmpty)
   }
 
   @Test("a key typed by hand as the microphone goes off goes at once, even for a password, and ends the dictation")
@@ -172,7 +172,7 @@ struct StageInputDictationTests {
     input.secret = true
     input.type("a")
     #expect(try sent.all == [text("Hello"), text("a")])
-    #expect(!input.hold.dictating)
+    #expect(!input.words.hold.dictating)
   }
 
   @Test("where the Mac's focus is on no text a phrase goes once, a second after its last change, and never a Delete")
@@ -227,7 +227,7 @@ struct StageInputDictationTests {
       }
       let before = sent.all.count
       input.line = true
-      let guess = input.buffer.text
+      let guess = input.words.buffer.text
       input.typeReplacing(0..<guess.utf16.count, with: "Hello world")
       change("Hello", to: "Hello, world.", in: input)
       #expect(!input.typed.drafts)

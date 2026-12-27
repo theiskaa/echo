@@ -25,7 +25,7 @@ struct TouchHoldTests {
     let farther = CGPoint(x: 160, y: 220)
     #expect(hold.moved(to: farther, slack: slack) == [.drag(farther)])
     #expect(hold.moved(to: rest, slack: slack) == [.drag(rest)])
-    #expect(hold.lifted() == [.drop])
+    #expect(hold.lifted() == [.drop(byHand: true)])
   }
 
   @Test("another finger or a cut right-clicks nothing: a still hold's mark goes, and a drag under way drops")
@@ -37,7 +37,7 @@ struct TouchHoldTests {
     var dragging = TouchHold()
     dragging.held(at: rest)
     _ = dragging.moved(to: CGPoint(x: 200, y: 200), slack: slack)
-    #expect(dragging.ended() == [.drop])
+    #expect(dragging.ended() == [.drop(byHand: false)])
     #expect(dragging.lifted().isEmpty)
   }
 

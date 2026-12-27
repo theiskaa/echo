@@ -10,6 +10,21 @@ extension Visit {
     return PaletteStanding.of(state.phase, chrome: shown.chrome)
   }
 
+  /// The visit as the palette lists its rows, while it is under way; nil without one, or once it ended.
+  package var paletteVisit: PaletteVisit? {
+    guard let shown, !shown.ended, let standing = paletteStanding, let leave = leaveTitle else {
+      return nil
+    }
+    return PaletteVisit(
+      name: shown.chrome.name,
+      standing: standing,
+      viewer: menu,
+      displays: shown.chrome.displays,
+      shownDisplay: shown.chrome.shownDisplay,
+      leave: leave
+    )
+  }
+
   /// Brings what was copied on the Mac, as the palette's row asks. Files the Mac offered already, waiting for Bring as
   /// the palette's open let go of the Mac, come now, by Bring's own path. A copy that came since `since` came already,
   /// by itself, and nothing more is asked for, so no later copy comes as asked. Otherwise the let go goes now, and a
@@ -23,7 +38,9 @@ extension Visit {
     if state.mode == .watching, TakeReason.takes(on: front.facts().here), !covered {
       takeControl(for: .bring)
     }
-    guard state.mode == .controlling, let serial = state.opened?.serial, let name = shown?.chrome.name else {
+    guard state.mode == .controlling, let serial = state.opened?.serial,
+      let name = shown?.chrome.name.inSentence
+    else {
       return
     }
     // A bring before this one stops waiting, and its line goes with it, whatever this one says.
@@ -55,7 +72,7 @@ extension Visit {
   /// The Mac said the let go sent nothing copied there: a bring waiting says at once what it would once its time ran
   /// out.
   func bringFoundNothing() {
-    guard bringWaits.isHolding, let name = shown?.chrome.name else {
+    guard bringWaits.isHolding, let name = shown?.chrome.name.inSentence else {
       return
     }
     bringOver(name)

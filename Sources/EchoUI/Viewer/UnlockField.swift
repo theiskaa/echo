@@ -61,7 +61,7 @@ struct UnlockField: View {
     }
     .padding(.leading, ViewerLayout.unlockLead)
     .padding(.trailing, ViewerLayout.unlockTrail)
-    .frame(height: ViewerLayout.unlockHeight)
+    .controlHeight(ViewerLayout.unlockHeight)
     .background(Colors.unlockField, in: Capsule())
     .overlay {
       Capsule()
@@ -104,7 +104,8 @@ struct UnlockField: View {
         }
       }
       .frame(width: ViewerLayout.unlockArrow, height: ViewerLayout.unlockArrow)
-      .contentShape(Circle())
+      .contentShape(ControlTouch.circle)
+      .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
     .accessibilityLabel(entry.button)
@@ -168,7 +169,7 @@ struct UnlockField: View {
     guard !typed.isEmpty, !entry.isSending else {
       return
     }
-    let password = typed
+    let password = HiddenText(typed)
     draft.wrappedValue = ""
     send(.unlock(password))
   }

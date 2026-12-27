@@ -4,8 +4,8 @@ import EchoWire
 /// Fingers on the picture as the stage keeps them between gestures: how they point; Trackpad mode's pointer, which
 /// stays where the Mac's pointer was last sent, by a finger or by a trackpad or mouse alike, so the two never part;
 /// and what the Mac trackpad's system swipes left open there, which anything else sent there closes. Where a finger's
-/// gesture acts follows from how fingers point. A tap in Trackpad mode is a click and nothing after it: a finger
-/// moving soon after only moves the pointer, and only a touch and hold drags. Pure.
+/// gesture acts follows from how fingers point. A tap in Trackpad mode clicks at once, whatever comes after it: a
+/// finger that lands soon after, rests and then moves drags, as a touch and hold does (``OneFinger``). Pure.
 nonisolated struct TouchInput {
   /// Where a finger's gesture acts.
   enum Place: Equatable {

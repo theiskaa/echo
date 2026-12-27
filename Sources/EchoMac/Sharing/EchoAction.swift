@@ -32,7 +32,7 @@ enum EchoAction: Equatable {
   case forgetOpened(id: String)
   /// Keeps the name and icon chosen for one of the other Macs, by its ``ListedMac/choiceID``.
   case keepLook(MacLook, id: String)
-  /// Keeps the name and icon chosen for this Mac, which the other Macs are told from their next connection.
+  /// Keeps the name and icon chosen for this Mac; the other devices are told the name from their next connection.
   case keepThisMacLook(MacLook)
   /// The person read that the Macs paired before must pair again, and put it away.
   case pairAgainSeen

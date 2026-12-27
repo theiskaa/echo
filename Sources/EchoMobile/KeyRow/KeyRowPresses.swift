@@ -614,7 +614,7 @@ nonisolated struct KeyRowPresses {
     switcher?.strokeEnded()
   }
 
-  /// The command chosen on the panel since this was last asked, to go now (``run(_:held:)``).
+  /// The command chosen on the panel since this was last asked, to go now (``StageInput/run(_:)``).
   ///
   /// - Returns: The command; nil for none.
   mutating func takeCommand() -> MacCommand? {

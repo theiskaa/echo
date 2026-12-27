@@ -123,19 +123,17 @@
     private func wakePad() {
       padWake?.cancel()
       padWake = nil
-      guard let deadline = pane?.input.padDeadline else {
+      guard let pane, let deadline = pane.input.padDeadline else {
         return
       }
-      let wait = deadline - .seconds(CACurrentMediaTime())
-      // Unstructured: the wake outlives this call and is the stage's one, cancelled as the stroke moves on or is cut.
-      padWake = Task { [weak self] in
-        try? await Task.sleep(for: max(.zero, wait))
-        guard !Task.isCancelled, let self, let input = self.pane?.input else {
+      let wait = deadline - .seconds(pane.refreshTime())
+      padWake = pane.after(max(.zero, wait)) { [weak self] pane in
+        guard let self else {
           return
         }
-        self.padWake = nil
-        self.show(input.padWoke(at: .seconds(CACurrentMediaTime()), in: self.padTravel))
-        self.wakePad()
+        padWake = nil
+        show(pane.input.padWoke(at: .seconds(pane.refreshTime()), in: padTravel))
+        wakePad()
       }
     }
 

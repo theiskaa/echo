@@ -11,42 +11,56 @@ import SwiftUI
 /// control without Accessibility), it stays, with the permission's next step, until that is fixed or the session
 /// stopped. While the Mac connected asks to hear this one it stays too, until the person answers or the session ends;
 /// Allow counts only once the question has been up a moment, and goes at once only for the person's own click
-/// (``HearPress``). It never takes the keyboard.
+/// (``LeavePress``). It never takes the keyboard.
 final class BannerController {
   private let handler: SettingsHandler
   private let hosting = CardHostingView(rootView: BannerView(state: BannerPresenter.placeholder) { _ in })
   private let window: CardWindow
-  private let fade: CardFade
+  private let card: CardOnScreen
   private var showing = BannerShowing()
-  private let hold = Hold()
+  private let hold: Hold
   // Whether the banner follows the permissions, which it does while it offers a fix.
   private var watching = false
   // What the answer to the Mac asking to hear this one does, by the rule Sound in Settings follows too.
-  private let hear: HearPress
+  private let hear: LeavePress
   // When the question to hear this Mac came up on screen, for whether a press on Allow counts.
   private var askedAt: Date?
+  private let now: () -> Date
 
   /// Creates the banner, hidden until a Mac connects.
   ///
-  /// - Parameter handler: Where the session is and what the fix's step does, as the permission rows do it.
-  init(handler: SettingsHandler) {
+  /// - Parameters:
+  ///   - handler: Where the session is and what the fix's step does, as the permission rows do it.
+  ///   - onScreen: The banner's way on and off the screen; its window's own unless given.
+  ///   - clock: What the time before the banner fades is counted on.
+  ///   - now: The time now, against which the time a question has been up is counted.
+  ///   - confirm: Asks macOS to confirm the owner, as ``LeavePress`` does; macOS's own dialog unless given.
+  init(
+    handler: SettingsHandler,
+    onScreen: @MainActor (CardWindow) -> CardOnScreen = CardOnScreen.live,
+    clock: any Clock<Duration> = ContinuousClock(),
+    now: @escaping () -> Date = { .now },
+    confirm: @escaping (String) async -> Bool = { await OwnerCheck.confirm($0) }
+  ) {
     self.handler = handler
-    hear = HearPress(echo: handler.echo)
+    self.now = now
+    hold = Hold(on: clock)
+    hear = LeavePress(.hear, echo: handler.echo, confirm: confirm)
     hosting.sizingOptions = [.intrinsicContentSize]
     window = CardWindow(content: hosting.pinnedToTop(), onEverySpace: true, keyboard: .never)
     window.level = .floating
-    fade = CardFade(window)
+    card = onScreen(window)
     hosting.resized = { [weak self] in
       self?.fit($0)
     }
-    let stands = { @MainActor [handler, echo = handler.echo] in
+    let stands = { @MainActor [handler, echo = handler.echo, now] in
       let state = BannerPresenter.banner(
         echo.host,
         on: handler.configuration.macOS,
-        since: echo.personSince ?? .now,
+        since: echo.personSince ?? now(),
         permissions: handler.permissions.states,
         asked: handler.preferences.asked,
-        reopening: echo.reopening,
+        reopening: echo.isClosed,
         looks: echo.looks
       )
       return (state, echo.host.lock)
@@ -78,7 +92,7 @@ final class BannerController {
     }
     guard let state else {
       hold.stop()
-      fade.hide()
+      card.hide()
       return
     }
     guard comesUp else {
@@ -89,9 +103,9 @@ final class BannerController {
       return
     }
     if state.ask != nil, askedAt == nil {
-      askedAt = .now
+      askedAt = now()
     }
-    fade.show()
+    card.show()
     if let said = showing.said {
       AccessibilityNotification.Announcement(said)
         .post()
@@ -102,7 +116,7 @@ final class BannerController {
     }
     // Held until the session ends or changes, and no longer.
     hold.start(for: Motion.bannerHold) { [weak self] in
-      self?.fade.hide()
+      self?.card.hide()
     }
   }
 
@@ -111,7 +125,7 @@ final class BannerController {
   private func draw(_ state: BannerState) -> Bool {
     hosting.rootView = BannerView(state: state) { [weak self] in self?.handle($0) }
     window.setAccessibilityTitle(state.title)
-    guard !window.isVisible else {
+    guard !card.isUp() else {
       return true
     }
     guard let screen = NSScreen.main else {
@@ -133,13 +147,16 @@ final class BannerController {
 
   // A fix row coming, going or changing its step resizes the banner in step with it, its top right corner kept.
   private func fit(_ size: NSSize) {
-    guard window.isVisible else {
+    guard card.isUp() else {
       return
     }
     window.fitCard(size, keepingRight: true, over: Motion.crossFade)
   }
 
-  private func handle(_ event: BannerEvent) {
+  /// The person pressed something on the banner.
+  ///
+  /// - Parameter event: What they pressed.
+  func handle(_ event: BannerEvent) {
     switch event {
     case .stop:
       handler.echo.send(.endSession)
@@ -150,7 +167,7 @@ final class BannerController {
       let origin = PressOrigin.now(in: window)
       let echo = handler.echo
       // Counted from when the banner showed the question, its own clock.
-      let upFor = AllowRule.elapsed(since: askedAt, now: .now)
+      let upFor = AllowRule.elapsed(since: askedAt, now: now())
       // Only the question on screen now is answered, and Allow only once it has been up a moment.
       guard showing.shown?.ask?.id == ask, echo.host.askingToHear == ask, let key = echo.host.viewerKey,
         let own = echo.host.viewer, !allows || AllowRule.settled(upFor)

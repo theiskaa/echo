@@ -212,6 +212,20 @@ final class PicturePaneZoomTests {
     await eventually { !pane.hint.shows }
   }
 
+  @Test("VoiceOver has the picture's name, where the visit stands and the zoom, as it is when asked")
+  func spoken() {
+    let pane = pane()
+    defer { pane.end() }
+    let chrome = PreviewStates.controlling
+    pane.apply(chrome)
+    #expect(pane.picture.isAccessibilityElement())
+    #expect(pane.picture.accessibilityLabel() == chrome.screenLabel)
+    #expect(pane.picture.accessibilityValue() as? String == "\(chrome.status), \(chrome.fit)")
+    pane.show(scale: .actual)
+    let actual = pane.picture.accessibilityValue() as? String
+    #expect(actual?.hasPrefix("\(chrome.status), \(ViewerWords.actualSizeHint), showing") == true)
+  }
+
   @Test("the stats stand lower while the map shows, clear of it")
   func statsDrop() {
     let pane = pane()

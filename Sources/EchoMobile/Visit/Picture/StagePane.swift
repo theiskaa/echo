@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoFront
+import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
@@ -240,7 +241,7 @@ final class StagePane {
     self.refreshTime = refreshTime
     self.drawn = drawn
     still = LiveStill(of: drawn, clock: clock)
-    elapsed = Self.stopwatch(clock)
+    elapsed = clock.elapsed()
     input = StageInput(
       clipboard: clipboard,
       choice: choice,
@@ -263,6 +264,7 @@ final class StagePane {
     foldTimer?.cancel()
     focusTimer?.cancel()
     restTimer?.cancel()
+    pinchPause?.cancel()
   }
 
   /// The picture scrolled: what shows has its middle there now.
@@ -343,7 +345,7 @@ final class StagePane {
     _ = endSettling()
     newVisit()
     waits.end()
-    input.fence = DisplayFence()
+    input.forgetDisplay()
     forgetPictures()
     ask.forget()
     moving = MoveAsk()
@@ -451,7 +453,7 @@ final class StagePane {
       if switches {
         stills.blank(over: metalLayer)
         input.displaySwitched()
-        input.fence.awaitDisplay()
+        input.awaitDisplay()
         waits.awaitStart()
       } else {
         stills.forget(over: metalLayer)
@@ -463,7 +465,7 @@ final class StagePane {
       let stale = placed.flatMap(drawn.lastFrame(of:))
       forgetPictures()
       stills.blank(over: metalLayer)
-      input.fence.awaitDisplay()
+      input.awaitDisplay()
       input.forgetPlaces()
       if let placed {
         // The Mac may go on with the same generation, which the home's still is made of again.
@@ -489,7 +491,12 @@ final class StagePane {
     if other {
       let kept = events.keptZoom(display.id)
       let zoom = kept.map { kept in fit.map { PictureZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
+      let stood = self.zoom
       take(zoom ?? .fit, middle: kept?.middle)
+      // Said also where nothing moved: a visit opened again after it ended remembers the zoom it ended at.
+      if self.zoom == stood {
+        events.zoomed(zoomStanding)
+      }
       // The part shown on the new display is known only once the stage lays out there, so only that is asked for.
       if stage.switched(), !reshaping {
         reshaping = true
@@ -638,21 +645,7 @@ final class StagePane {
 
   // After `wait` on the pane's clock, `then` acts on the pane, unless the wait is cancelled first or the pane is gone.
   func after(_ wait: Duration, then: @escaping @MainActor (StagePane) -> Void) -> Task<Void, Never> {
-    // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
-    Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
-        return
-      }
-      then(self)
-    }
-  }
-
-  // A stopwatch on `clock`, started now.
-  private static func stopwatch<Kept: Clock<Duration>>(_ clock: Kept) -> () -> Duration {
-    let start = clock.now
-    return {
-      start.duration(to: clock.now)
-    }
+    clock.after(wait, on: self, then: then)
   }
 
   /// How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
@@ -712,17 +705,14 @@ final class StagePane {
     display = nil
   }
 
-  // Takes a zoom about a middle, telling the visit Fit or 100% where that changes what the window draws.
+  // Takes a zoom about a middle, telling the visit where it stands where that changes.
   func take(_ zoom: PictureZoom, middle: CGPoint?) {
     self.middle = middle
     guard zoom != self.zoom else {
       return
     }
-    let scale = self.zoom.scale
     self.zoom = zoom
     restand()
-    if zoom.scale != scale {
-      events.scale(zoom.scale)
-    }
+    events.zoomed(zoomStanding)
   }
 }

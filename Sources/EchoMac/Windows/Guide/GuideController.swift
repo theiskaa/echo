@@ -138,7 +138,7 @@ final class GuideController {
       sharing: isShared,
       macOS: configuration.macOS,
       translocated: configuration.isTranslocated,
-      reopening: echo.reopening
+      reopening: echo.isClosed
     )
   }
 
@@ -153,7 +153,7 @@ final class GuideController {
     if following == nil {
       permissions.begin()
       following = follow { [weak self, permissions, echo] in
-        (permissions.states, permissions.quietNotices, self?.isShared, echo.reopening)
+        (permissions.states, permissions.quietNotices, self?.isShared, echo.isClosed)
       } apply: { [weak self] now in
         self?.followed(now.0, quiet: now.1)
       }

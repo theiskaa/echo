@@ -323,7 +323,7 @@ struct StageInputTypingTests {
     input.tapRow(.command, at: .milliseconds(200))
     input.type("hello")
     input.typeDelete()
-    #expect(input.buffer.text.isEmpty)
+    #expect(input.words.buffer.text.isEmpty)
   }
 
   @Test("what is typed in Live over a paused picture goes by itself as it is back, in no field, and typing goes on")
@@ -398,7 +398,7 @@ struct StageInputTypingTests {
     input.type("theis")
     input.type("\t")
     input.type("hunter2")
-    #expect(input.hold.ahead?.shown == "theis\t•••••••")
+    #expect(input.words.hold.ahead?.shown == "theis\t•••••••")
     input.focusStartsOver()
     input.draw(.studio(.controlling))
     // An app that names its fields late names the name's, which the ⇥ never left.
@@ -415,7 +415,7 @@ struct StageInputTypingTests {
     input.fieldHeard(Focus(window: nil, caret: nil, field: .unknown, turn: 2))
     input.draw(paused)
     input.type("hunter2")
-    #expect(input.hold.ahead?.hides == true)
+    #expect(input.words.hold.ahead?.hides == true)
   }
 
   @Test("⇥, ⏎ and Esc pressed just before a pause may have left the field, and a letter may not")
@@ -426,7 +426,7 @@ struct StageInputTypingTests {
       input.send(try .key(code, true))
       input.draw(paused)
       input.type("hunter2")
-      #expect(input.hold.ahead?.hides == (code != KeyCode.k))
+      #expect(input.words.hold.ahead?.hides == (code != KeyCode.k))
     }
   }
 
@@ -521,7 +521,7 @@ struct StageInputTypingTests {
     }
     #expect(input.typed.attempts.map(\.text) == (moves == .never ? [] : ["hello"]))
     // The keyboard can still fix what is on the Mac.
-    #expect(input.buffer.text == (moves == .never ? "hello" : ""))
+    #expect(input.words.buffer.text == (moves == .never ? "hello" : ""))
   }
 
   @Test("the rest of what a pause kept apart is kept with it, its Return too, from any keyboard, and typing goes on")
@@ -634,7 +634,7 @@ struct StageInputTypingTests {
     clock.advance(by: .seconds(60))
     input.typeReplacing(3..<3, with: "end")
     #expect(try sent.all.dropFirst(before) == [text("end")])
-    #expect(input.buffer.text == "end")
+    #expect(input.words.buffer.text == "end")
   }
 
   @Test("the keyboard fixing what a pause kept apart, once that is let go, deletes nothing on the Mac")

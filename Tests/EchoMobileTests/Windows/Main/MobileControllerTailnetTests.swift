@@ -25,11 +25,6 @@ struct MobileControllerTailnetTests {
     mayConnectHere: false
   )
 
-  private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
-    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
-    return try #require(TailnetMac(name: name, route: route))
-  }
-
   private func controller(
     paired: [PairedMac],
     tunnel: @escaping @autoclosure @Sendable () -> Bool = true,
@@ -69,8 +64,8 @@ struct MobileControllerTailnetTests {
   @Test("a forgotten Mac takes its list with it, and another Mac's stays")
   func forgottenTakesItsList() async throws {
     let kept = MobilePreferences(choices, kind: .iPhone)
-    kept.tailnets.heard([try mac("Office", 2)], from: studio.key, at: MobileSeams.testDate)
-    kept.tailnets.heard([try mac("desk", 3)], from: work.key, at: MobileSeams.testDate)
+    kept.tailnets.heard([try .sample("Office", 2)], from: studio.key, at: MobileSeams.testDate)
+    kept.tailnets.heard([try .sample("desk", 3)], from: work.key, at: MobileSeams.testDate)
     let controller = try await controller(paired: [work, studio])
     controller.enter(.active)
     await eventually { controller.state.home.everyMac.count == 2 }
@@ -86,7 +81,7 @@ struct MobileControllerTailnetTests {
   @Test("with no tunnel up, no tailnet address is dialed, kept or a paired Mac's, while this network's Macs still are")
   func onlyWithTunnel() async throws {
     let preferences = MobilePreferences(choices, kind: .iPhone)
-    preferences.tailnets.heard([try mac("Office", 2)], from: work.key, at: MobileSeams.testDate)
+    preferences.tailnets.heard([try .sample("Office", 2)], from: work.key, at: MobileSeams.testDate)
     let atRoute = PairedMac(name: "Studio", address: "100.64.0.3", key: studio.key, mayConnectHere: false)
     let asked = Recorder<String>()
     let controller = try await controller(
@@ -132,7 +127,7 @@ struct MobileControllerTailnetTests {
   @Test("a kept tailnet Mac that answers is listed nearby, not paired, with Pair")
   func keptMacListed() async throws {
     let preferences = MobilePreferences(choices, kind: .iPhone)
-    preferences.tailnets.heard([try mac("Office", 2)], from: work.key, at: MobileSeams.testDate)
+    preferences.tailnets.heard([try .sample("Office", 2)], from: work.key, at: MobileSeams.testDate)
     let office = KeyHash.sample("Office")
     let controller = try await controller(
       paired: [work],
@@ -147,7 +142,7 @@ struct MobileControllerTailnetTests {
   @Test("a paired Mac at an address only kept on a list that doesn't answer reads Can't reach, never Not sharing")
   func keptNeverClaimsOnline() async throws {
     let preferences = MobilePreferences(choices, kind: .iPhone)
-    preferences.tailnets.heard([try mac("studio", 2)], from: work.key, at: MobileSeams.testDate)
+    preferences.tailnets.heard([try .sample("studio", 2)], from: work.key, at: MobileSeams.testDate)
     let atRoute = PairedMac(name: "Studio", address: "100.64.0.2", key: studio.key, mayConnectHere: false)
     let controller = try await controller(paired: [work, atRoute])
     controller.enter(.active)
@@ -182,8 +177,8 @@ struct MobileControllerTailnetTests {
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     try await host.welcomeAgain()
     try await askedForTailnet(host, by: controller)
-    try await host.control.send(.routes(Routes(firstOf: [try mac("studio", 1).route])))
-    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("Office", 2)])))
+    try await host.control.send(.routes(Routes(firstOf: [try TailnetMac.sample("studio", 1).route])))
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try .sample("Office", 2)])))
     await eventually { controller.state.home.everyMac.contains { $0.summary.name == "Office" } }
     let row = try #require(controller.state.home.everyMac.first { $0.summary.name == "Office" })
     #expect(row.summary.line == "Not paired")
@@ -198,7 +193,7 @@ struct MobileControllerTailnetTests {
   func replacedListDropsWaiting() async throws {
     let preferences = MobilePreferences(choices, kind: .iPhone)
     let numbers: ClosedRange<UInt8> = 2...7
-    preferences.tailnets.heard(try numbers.map { try mac("m\($0)", $0) }, from: work.key, at: MobileSeams.testDate)
+    preferences.tailnets.heard(try numbers.map { try .sample("m\($0)", $0) }, from: work.key, at: MobileSeams.testDate)
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: work.key)
     defer { close() }
     let asked = Recorder<String>()
@@ -227,7 +222,7 @@ struct MobileControllerTailnetTests {
     try await host.welcome(as: "Work")
     try await host.welcomeAgain(as: "Work")
     try await askedForTailnet(host, by: controller)
-    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    try await host.control.send(.routes(Routes(firstOf: [try TailnetMac.sample("work", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [])))
     await eventually {
       let stored = MobilePreferences(choices, kind: .iPhone)
@@ -245,7 +240,7 @@ struct MobileControllerTailnetTests {
   @Test("forgetting a Mac takes the Macs only its list had off the list at once, with no look to wait for")
   func forgottenRowsGo() async throws {
     let preferences = MobilePreferences(choices, kind: .iPhone)
-    preferences.tailnets.heard([try mac("Office", 2)], from: studio.key, at: MobileSeams.testDate)
+    preferences.tailnets.heard([try .sample("Office", 2)], from: studio.key, at: MobileSeams.testDate)
     let office = KeyHash.sample("Office")
     let asks = Recorder<String>()
     let controller = try await controller(

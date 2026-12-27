@@ -20,6 +20,10 @@ package final class Hold {
     self.init { try await clock.sleep(for: $0) }
   }
 
+  isolated deinit {
+    waiting?.cancel()
+  }
+
   /// Whether a wait is under way.
   package var isHolding: Bool {
     waiting != nil
@@ -32,7 +36,7 @@ package final class Hold {
   ///   - then: What happens once the time has passed, unless a newer wait or a stop came first.
   package func start(for duration: Duration, then: @escaping () -> Void) {
     waiting?.cancel()
-    // Unstructured: the hold's one wait, cancelled by the next wait or by `stop()`, and acting only while it stands.
+    // Unstructured: the hold's one wait, cancelled by the next wait, by `stop()`, or as the hold goes.
     waiting = Task { [weak self, pause] in
       // A wait that ended just as it was cancelled must not act on what replaced it.
       guard (try? await pause(duration)) != nil, !Task.isCancelled else {

@@ -8,7 +8,6 @@
       items: { 0 },
       text: { nil },
       put: { _ in },
-      hasPicture: { false },
       putPicture: { _ in false }
     )
   }

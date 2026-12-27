@@ -1,23 +1,6 @@
 import Foundation
 
-/// Values kept by key, as the user defaults keep them: a value a property list can't hold is kept as JSON, and moments
-/// as numbers.
-package protocol KeptValues {
-  /// The value kept under a key, or registered for it; nil when there is none.
-  ///
-  /// - Parameter key: The key.
-  /// - Returns: The value.
-  func object(forKey key: String) -> Any?
-
-  /// Keeps a value under a key, in place of the one kept before; nil keeps nothing there any more.
-  ///
-  /// - Parameters:
-  ///   - value: The value, one a property list holds.
-  ///   - key: The key.
-  func set(_ value: Any?, forKey key: String)
-}
-
-extension KeptValues {
+extension PreferenceStore {
   /// Reads a value kept as JSON.
   ///
   /// - Parameters:
@@ -25,9 +8,18 @@ extension KeptValues {
   ///   - key: The key it is kept under.
   /// - Returns: The value; nil when none is kept, or the one kept no longer reads, as one another version wrote.
   package func kept<Value: Decodable>(_ type: Value.Type = Value.self, forKey key: String) -> Value? {
+    guard let written = object(forKey: key) as? Data else {
+      return nil
+    }
     let decoder = JSONDecoder()
-    return (object(forKey: key) as? Data)
-      .flatMap { try? decoder.decode(type, from: $0) }
+    do {
+      return try decoder.decode(type, from: written)
+    } catch {
+      // The error itself names what was kept: a Mac's key or address stands in its path.
+      let code = (error as NSError).code
+      Log.preferences.error("A kept \(type, privacy: .public) no longer reads: \(code, privacy: .public)")
+      return nil
+    }
   }
 
   /// Keeps a value as JSON, in place of the one kept before. One that can't be written leaves the one last kept, for

@@ -5,7 +5,7 @@ import EchoWire
 
 extension StagePane {
   /// The person moved the view by hand, zooming to a zoom or panning: the caret isn't followed until they type, and
-  /// the zoom to type takes it in (``TypingZoom/personMoved(to:fit:typing:)``).
+  /// the zoom to type takes it in (``TypingZoom/personMoved(to:fit:typing:caret:)``).
   ///
   /// - Parameter value: The zoom they came to; nil for a pan.
   func movedByHand(to value: CGFloat?) {

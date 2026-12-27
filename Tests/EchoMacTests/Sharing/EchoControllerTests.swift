@@ -229,6 +229,23 @@ struct EchoControllerTests {
     await pauses.asked(for: HostService.stopHolds)
   }
 
+  @Test("sharing that starts again while a stop made in macOS still holds waits for it too", .timeLimit(.minutes(1)))
+  func restartWaitsOutStopInMacOS() async throws {
+    let pauses = HeldPauses()
+    defer { pauses.cancelAll() }
+    let preferences = Preferences(PreferenceStore.inMemory())
+    preferences.shareThisMac = true
+    let echo = EchoController.keyless(preferences, elapsed: { .zero }, pause: { try await pauses.pause($0) })
+    var using = HostState()
+    using.viewer = "Studio"
+    await echo.heard(using)
+    var stopped = HostState()
+    stopped.stops = 1
+    await echo.heard(stopped)
+    echo.resumeSharing()
+    await pauses.asked(for: HostService.stopHolds)
+  }
+
   // The person stops the Mac using this one, and its session ends.
   private func stop(_ echo: EchoController) async throws {
     var using = HostState()

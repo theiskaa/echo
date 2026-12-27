@@ -22,11 +22,11 @@ extension StageInput {
     if turned || unnamed {
       forgetTail(turned ? .move : .pause, settling: false)
     }
-    buffer.dictatesWhole = focus.field == .notText
-    if turned && !(hold.paused && focus.field == .text) || unnamed {
+    words.buffer.dictatesWhole = focus.field == .notText
+    if turned && !(words.hold.paused && focus.field == .text) || unnamed {
       typedMayMove()
     }
-    hold.fieldHeard(focus.field, turned: turned, at: elapsed())
+    words.hold.fieldHeard(focus.field, turned: turned, at: elapsed())
     if focus.field != .unknown {
       secret = focus.field == .secret
     }
@@ -37,7 +37,7 @@ extension StageInput {
   /// no longer known.
   func focusStartsOver() {
     focusTurn = nil
-    hold.aheadMoves()
+    words.hold.aheadMoves()
     forgetTail(.move, settling: false)
     typedMayMove()
   }
@@ -57,7 +57,7 @@ extension StageInput {
       return
     }
     focusWanted = wanted
-    hold.mayMove(at: elapsed(), begun: true)
+    words.hold.mayMove(at: elapsed(), begun: true)
     events.focusWanted(wanted)
   }
 }

@@ -183,6 +183,22 @@ struct MainMenuTests {
     #expect(pressed == 1)
   }
 
+  @Test("Help is the last menu and the app's own, and opens the user guide and the support page")
+  func help() throws {
+    var opened: [String] = []
+    var actions = actions()
+    actions.openGuide = { opened.append("guide") }
+    actions.openSupport = { opened.append("support") }
+    let menu = MainMenu.make(actions)
+    let help = try #require(menu.items.last?.submenu)
+    #expect(NSApplication.shared.helpMenu === help)
+    #expect(help.items.map(\.title) == ["Echo User Guide", "Echo Support"])
+    for index in help.items.indices {
+      help.performActionForItem(at: index)
+    }
+    #expect(opened == ["guide", "support"])
+  }
+
   @Test("every key of Echo's menus is one MenuKeys holds, so the control shortcut is refused each one")
   func keysAreMenuKeys() {
     let menu = MainMenu.make(actions())

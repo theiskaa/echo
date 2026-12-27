@@ -40,4 +40,14 @@ extension HostState {
     host.transferred = transferred
     return host
   }
+
+  /// A Mac or device asking to use this one.
+  ///
+  /// - Parameter request: What it asks with.
+  /// - Returns: The state.
+  static func asking(_ request: PairingRequest) -> HostState {
+    var host = HostState()
+    host.request = request
+    return host
+  }
 }

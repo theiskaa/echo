@@ -79,11 +79,10 @@ extension ViewerPresenter {
     guard watching.displays.count > 1 else {
       return
     }
-    state.displays = names(of: watching.displays)
-    state.displayIDs = watching.displays.map(\.id)
-    let shown = watching.displays.firstIndex { $0.id == watching.display?.id } ?? 0
-    state.shownDisplayName = state.displays[shown]
-    state.shownDisplay = shown
+    state.displays = zip(watching.displays, names(of: watching.displays))
+      .map { DisplayChoice(id: $0.id, name: $1) }
+    let shown = state.displays.first { $0.id == watching.display?.id } ?? state.displays.first
+    state.shownDisplay = shown?.id
   }
 
   // Why the session's picture doesn't come, if something stops it. Only a locked Mac, a closed one, or one without

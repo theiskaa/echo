@@ -51,6 +51,9 @@ nonisolated struct PaneZooming {
   var told: ZoomStanding?
   /// What the scroll view showed of the picture as last laid out, in points.
   var room = CGSize.zero
+  /// The middle of what shows, as shares of the display, as it was last laid out about, scrolled to or shown: what a
+  /// zoom keeps in the middle as the room changes size, which moves what shows before it is laid out again.
+  var middle = centre
   /// The zoom a settle under way scales from, which its steps' scales are of.
   var settlesFrom: CGFloat = 1
   /// The zoom a settle under way comes to rest at.
@@ -81,6 +84,12 @@ nonisolated struct PaneZooming {
   @discardableResult
   mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, moving: Bool = false) -> Bool {
     ask.ask(shown: shown, zoom: shown == nil ? .zero : zoom, picture: picture, moving: moving, leaving: moving)
+  }
+
+  /// The zoom rests at Fit, laid out at no size of its own.
+  mutating func toFit() {
+    zoom = .fit
+    laidOut = nil
   }
 
   /// A pinch begins: it may ask ahead once again.

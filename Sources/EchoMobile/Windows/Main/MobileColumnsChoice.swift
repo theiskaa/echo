@@ -4,10 +4,10 @@ import EchoUI
 /// What the system's sidebar button, or the system laying the two out, last made of the list of Macs and the page
 /// while the window has room for both, with the visit whose picture had the window then. A visit's picture has the
 /// whole window, so the list is away while one has it and beside the page while none does, as while the person stepped
-/// aside from it to another page (``VisitShown/isSteppedAside(_:chosen:in:)``). What was made holds while
-/// the same visit has the window, or while none has it if none had it then: the list brought back over a visit goes
-/// as a picture takes the window afresh, as the Mac's sidebar over its card does, and the list put away beside a page
-/// stays away while no visit has the window.
+/// aside from it to another page (``VisitShown/isSteppedAside(_:chosen:visited:in:hasPaired:)``). What was made holds
+/// while the same visit has the window, or while none has it if none had it then: the list brought back over a visit
+/// goes as a picture takes the window afresh, as the Mac's sidebar over its card does, and the list put away beside a
+/// page stays away while no visit has the window.
 nonisolated struct MobileColumnsChoice: Equatable {
   /// What was made of the two.
   var made = MobileColumns.both

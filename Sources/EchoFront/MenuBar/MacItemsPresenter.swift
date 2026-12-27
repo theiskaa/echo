@@ -108,6 +108,10 @@ package enum MacItemsPresenter {
     if viewer.controlling || !viewer.connected {
       return MacMenuWords.paused
     }
-    return viewer.canControl ? MacMenuWords.watching : MacMenuWords.watchOnly
+    return switch viewer.leave {
+    case .watchOnly: MacMenuWords.watchOnly
+    case .needsAccessibility: MacMenuWords.needsAccessibility
+    case .allowed: viewer.canControl ? MacMenuWords.watching : MacMenuWords.paused
+    }
   }
 }

@@ -8,6 +8,7 @@ import EchoLink
 final class AllowPress {
   private let echo: EchoController
   private let elapsed: () -> Duration
+  private let confirm: (String) async -> Bool
   // Which request came up last, and when on ``elapsed``, for whether a press on Allow counts.
   private var shownAt: (id: String, at: Duration)?
   // Whether a choice beside Allow was changed other than by the person's own click or key, for the request shown.
@@ -24,9 +25,15 @@ final class AllowPress {
   /// - Parameters:
   ///   - echo: The app's state, which a press answers through.
   ///   - elapsed: Reads the time gone by on the clock a request's time up is counted on.
-  init(echo: EchoController, elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed()) {
+  ///   - confirm: Asks macOS to confirm the owner, as ``LeavePress`` does; macOS's own dialog unless given.
+  init(
+    echo: EchoController,
+    elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
+    confirm: @escaping (String) async -> Bool = { await OwnerCheck.confirm($0) }
+  ) {
     self.echo = echo
     self.elapsed = elapsed
+    self.confirm = confirm
   }
 
   /// How long the request shown has been up.
@@ -111,8 +118,8 @@ final class AllowPress {
     let asked = echo.prompt
     // Unstructured: macOS's dialog, up until the owner answers; cancelled, which takes the dialog away, when the
     // request goes or another replaces it.
-    confirming = Task { [weak self] in
-      let confirmed = await OwnerCheck.confirm(ApprovalPresenter.confirmation(request, choice: asked))
+    confirming = Task { [weak self, confirm] in
+      let confirmed = await confirm(ApprovalPresenter.confirmation(request, choice: asked))
       guard let self, !Task.isCancelled else {
         return
       }

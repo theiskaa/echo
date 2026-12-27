@@ -367,6 +367,26 @@
       }
     }
 
+    @Test("VoiceOver has Show Map and Back to Last Click among the picture's actions only while their buttons show")
+    func mapButtonsAreActions() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        let buttons = [MobileWords.showMap, MobileWords.backToClick]
+        var offered: [UIAccessibilityCustomAction] {
+          stage.accessibilityCustomActions?.filter { buttons.contains($0.name) } ?? []
+        }
+        pane.input.lastClick = CGPoint(x: 0.95, y: 0.9)
+        #expect(offered.isEmpty)
+        pane.keyboardUp = true
+        #expect(offered.map(\.name) == buttons)
+        for action in offered {
+          #expect(action.actionHandler?(action) == true)
+        }
+        #expect(pane.mapAsked)
+        #expect(offered.map(\.name) == [MobileWords.backToClick])
+        #expect(!stage.backToClick())
+      }
+    }
+
     @Test("with Reduce Motion, Fit from a zoom comes to rest at once, without a settle")
     func reduceMotionFit() throws {
       try zoomed(pointing: .touch) { stage, pane in
@@ -398,6 +418,34 @@
       pane.stills.stand(image, region: nil, over: pane.metalLayer)
       pane.region = pane.ask.region
       pane.pictures = pane.ask.pixels
+    }
+
+    @Test("with Reduce Motion, the map brought back while typing shows the part the view followed the caret to")
+    func mapFollowsTheCaretAtOnce() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        stage.marks.reduceMotion = true
+        pane.keyboardUp = true
+        stage.mapButtons.showMap()
+        let part = try #require(stage.map.layer.sublayers?.first)
+        let before = part.frame
+        pane.input.send(InputMessage.text(try #require(TypedText("a"))))
+        pane.caretHeard(Region(x: 100, y: 100, width: 60, height: 1300))
+        #expect(stage.following == nil)
+        #expect(part.frame != before)
+      }
+    }
+
+    @Test("with Reduce Motion, a swipe in from the edge has the zoomed view there at once, and asks the Mac for it")
+    func edgeWithoutMotion() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        stage.marks.reduceMotion = true
+        let layout = try #require(stage.layout)
+        stage.reveal(CGPoint(x: stage.canvas.bounds.width, y: stage.canvas.bounds.midY))
+        let shown = try #require(stage.shownPart(layout))
+        #expect(abs(shown.maxX - 1) < 0.01)
+        let part = try #require(pane.ask.part)
+        #expect(part.contains(shown))
+      }
     }
 
     // Runs `body` with Studio controlled, or watched, on a stage an upright phone's size, in a window of the test's

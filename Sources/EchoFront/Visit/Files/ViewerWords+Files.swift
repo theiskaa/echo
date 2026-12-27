@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 
 /// The viewer's words for files dropped on the picture, and files or a picture pasted there. `name` is the other Mac's
@@ -17,7 +18,7 @@ extension ViewerWords {
     comment: "Viewer: the person cancelled files going to the other Mac or coming from it"
   )
   static let tooMany = String(
-    localized: "That's more than 100,000 items. Nothing was sent.",
+    localized: "That's more than \(FileOffer.mostItems.formatted()) items. Nothing was sent.",
     comment: "Viewer: too many files dropped at once"
   )
 
@@ -170,12 +171,12 @@ extension ViewerWords {
   static func displayChanged(_ file: String, count: Int) -> String {
     count == 1
       ? String(
-        localized: "Another display came on screen, so \(file) wasn't dropped. Drop it again.",
-        comment: "Viewer: files dropped on the picture didn't go, as the person switched displays before they went"
+        localized: "Another display came on screen, so \(file) wasn't sent. Send it again.",
+        comment: "Viewer: files dropped or picked didn't go, as the person switched displays before they went"
       )
       : String(
-        localized: "Another display came on screen, so \(count) items weren't dropped. Drop them again.",
-        comment: "Viewer: several files dropped didn't go, as the person switched displays before they went"
+        localized: "Another display came on screen, so \(count) items weren't sent. Send them again.",
+        comment: "Viewer: several files dropped or picked didn't go, as the person switched displays before they went"
       )
   }
 

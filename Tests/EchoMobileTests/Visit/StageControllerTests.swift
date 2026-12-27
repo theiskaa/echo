@@ -170,6 +170,24 @@ struct StageControllerTests {
     await untilObserved { stage.visit.shown?.chrome.scale == .actual }
   }
 
+  @Test("a session starting again after a pause keeps a zoom of 250%, and the visit says it is neither Fit nor 100%")
+  func keepsZoomThroughAPause() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    connect(stage)
+    try await host.showPicture()
+    await untilObserved { stage.visit.shown?.onStage == true }
+    stage.pane.zoomed(to: .zoomed(2.5), middle: CGPoint(x: 0.5, y: 0.5))
+    stage.enter(.background)
+    #expect(stage.visit.shown?.chrome.dimmed == true)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.dimmed == false }
+    #expect(stage.pane.zoom == .zoomed(2.5))
+    #expect(stage.visit.shown?.chrome.between == true)
+  }
+
   @Test("the paused link closes at once when the system's time runs out before it has")
   func timeRunsOut() async throws {
     let closed = Recorder<Int>()

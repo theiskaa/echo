@@ -84,6 +84,7 @@ struct TypingField: View {
         .foregroundStyle(.secondary)
         .frame(width: TypingRowLayout.circle(text: text), height: TypingRowLayout.circle(text: text))
         .contentShape(ControlTouch.circle)
+        .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
     .accessibilityLabel(state.discard)

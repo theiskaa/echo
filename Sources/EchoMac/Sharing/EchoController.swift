@@ -1,15 +1,14 @@
-import AppKit
 import EchoFront
 import EchoHost
 import EchoLink
-import EchoUI
 import EchoViewer
-import EchoWire
+import Foundation
 import Observation
 
 /// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, the main window, Settings,
-/// the prompt and the banner ask, and holds what each of them draws. Its state is set only in this file, which starts
-/// and stops sharing and closes Echo for an update or a reopen; its extensions read it and ask for those changes.
+/// the prompt and the banner ask, and holds what each of them draws. This file starts and stops sharing and closes Echo
+/// for an update or a reopen, and sets the state for it; of the rest, the extension for closing sets ``handingOver``
+/// and ``sharedAsClosed``, and the one for the Macs ``macsKnown`` and ``pairedCount``.
 @Observable
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
@@ -97,6 +96,8 @@ final class EchoController {
   @ObservationIgnored let elapsed: () -> Duration
   /// The service sharing this Mac, from its start to its stop.
   @ObservationIgnored let lifetime: SharingLifetime
+  // How the service is told the person's answer to a request.
+  @ObservationIgnored private let decide: @Sendable (HostService, Bool, String, PromptChoice) async -> Void
   /// The service sharing this Mac, while it is shared.
   var service: HostService? {
     lifetime.service
@@ -105,9 +106,8 @@ final class EchoController {
   /// How many times the person answered, or forgot, each paired Mac's leave to hear this one, so an answer waiting on
   /// macOS's confirmation goes nowhere once a later one came.
   @ObservationIgnored private(set) var hearAnswers: [KeyHash: Int] = [:]
-  // The answers on sound being saved, one after another in the order given.
-  @ObservationIgnored var hearSaves: Task<Void, Never>?
-  @ObservationIgnored var unlockSaves: Task<Void, Never>?
+  // The answers on hearing and unlocking this Mac being saved, one after another in the order given.
+  @ObservationIgnored var leaveSaves: Task<Void, Never>?
   /// How many times the person answered, or forgot, each paired device's leave to unlock this Mac, so an answer
   /// waiting on macOS's confirmation goes nowhere once a later one came.
   @ObservationIgnored private(set) var unlockAnswers: [KeyHash: Int] = [:]
@@ -126,7 +126,7 @@ final class EchoController {
   ///     those kept past their time.
   ///   - now: The time now; the real clock unless given.
   ///   - elapsed: The time gone by, on a clock that never jumps; the continuous clock unless given.
-  ///   - serving: How the service runs and stops; its own unless given.
+  ///   - serving: How the service runs, stops and is told an answer; its own unless given.
   ///   - pause: Waits; the clock's sleep unless given.
   ///   - handingOver: Whether this copy was opened by an update to take over from the copy it replaces, so its switch,
   ///     its Macs and its visits stay shut until ``takeOver()``.
@@ -151,6 +151,7 @@ final class EchoController {
     self.now = now
     self.elapsed = elapsed
     lifetime = SharingLifetime(serving: serving, pause: pause)
+    decide = serving.decide
     arrivals = HostService.clearArrivals(folders.arrivals, kept: folders.kept)
     search = MacSearch(nearby: nearby, tailnet: tailnet)
     self.tailnet = tailnet
@@ -236,22 +237,15 @@ final class EchoController {
       prompt.unlock = on
     case .allow(let id):
       guard !isClosed else { return }
-      let prompt = prompt
-      tell {
-        await $0.decide(
-          true,
-          id: id,
-          control: prompt.control,
-          remember: prompt.remember,
-          hear: prompt.hears,
-          unlock: prompt.unlocks
-        )
-      }
+      var given = prompt
+      given.hear = prompt.hears
+      given.unlock = prompt.unlocks
+      tell { [decide, given] in await decide($0, true, id, given) }
     case .decline(let id):
-      tell { await $0.decide(false, id: id, control: false, remember: false) }
+      tell { [decide] in await decide($0, false, id, PromptChoice(control: false, remember: false)) }
     case .endSession:
       if host.viewer != nil {
-        stopEnds = elapsed() + HostService.stopHolds
+        noteStop()
       }
       tell { await $0.stopSession() }
     case .stopSound:
@@ -383,6 +377,10 @@ final class EchoController {
     if state.viewerKey != host.viewerKey {
       personSince = state.viewer == nil ? nil : now()
     }
+    // A stop made in macOS is heard of here alone; one made in Echo was noted as it was clicked.
+    if state.stops > host.stops {
+      noteStop()
+    }
     let said = host.problem
     host = state
     isFull = isFull || state.isFull
@@ -392,6 +390,11 @@ final class EchoController {
       failure = nil
     }
     await refreshMacs()
+  }
+
+  // The person here stopped a visit: a new service, which knows nothing of that, starts only once it has run its time.
+  private func noteStop() {
+    stopEnds = elapsed() + HostService.stopHolds
   }
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off. What waits

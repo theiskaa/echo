@@ -64,6 +64,25 @@ extension PicturePaneZoomTests {
     }
   }
 
+  @Test("a zoom out let go on from the edge of the picture showing keeps the speed the picture moves at on the screen")
+  func goesOnAtItsDrift() async throws {
+    let pane = try await reopenedShowingCrop(reduceMotion: false, about: CGPoint(x: 0.3, y: 0.4))
+    defer { pane.end() }
+    pane.map.clicked()
+    #expect(pane.zooms.onward != nil)
+    let now = CACurrentMediaTime()
+    pane.stepSettle(at: now, after: now - 0.05)
+    let held = pane.zooms.phase
+    let before = try #require(held.velocity(at: CACurrentMediaTime()).drift)
+    pane.goOn()
+    let after = try #require(pane.zooms.phase.velocity(at: .zero).drift)
+    let later = try #require(held.velocity(at: CACurrentMediaTime()).drift)
+    let across = min(before.x, later.x)...max(before.x, later.x)
+    let down = min(before.y, later.y)...max(before.y, later.y)
+    #expect(across.contains(after.x))
+    #expect(down.contains(after.y))
+  }
+
   @Test("a click on the map tells the visit Fit as the spring there sets off, not only once it rests")
   func fitToldAsItSetsOff() {
     let pane = pane(reduceMotion: false)

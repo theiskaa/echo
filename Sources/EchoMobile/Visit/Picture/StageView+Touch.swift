@@ -225,7 +225,7 @@
         }
       case .ended, .cancelled, .failed:
         fingers.gestures.holdLifted()
-        endHold()
+        endHold(byHand: hold.state == .ended)
       default:
         break
       }
@@ -289,8 +289,8 @@
           marks.moveLoupe(to: at)
           input.holdMoved(to: convert(at, to: canvas), as: fingerMove(travel, speed: speed, at: now), in: size)
           followFinger(at)
-        case .drop:
-          endHold()
+        case .drop(let byHand):
+          endHold(byHand: byHand)
         case .letGo:
           holdMark.fade()
         }
@@ -439,7 +439,7 @@
         case .swipeEnded:
           input.swipeEnded()
         case .holdEnded:
-          endHold()
+          endHold(byHand: false)
         case .pictureScrollEnded:
           endPictureScroll()
         }
@@ -489,11 +489,11 @@
       }
     }
 
-    // A hold ends: a drag's button comes up where the Mac's pointer was last sent, one finger's felt as a soft tap,
-    // and its loupe and Touch mode's ring go.
-    private func endHold() {
+    // A hold ends: a drag's button comes up where the Mac's pointer was last sent, one finger's felt as a soft tap
+    // where its lift made the drop, and its loupe and Touch mode's ring go.
+    private func endHold(byHand: Bool) {
       if let held = fingers.held {
-        pane?.input.holdLifted(held, in: canvas.bounds.size)
+        pane?.input.holdLifted(held, in: canvas.bounds.size, felt: byHand)
       }
       fingers.held = nil
       fingers.touchHold = TouchHold()
@@ -667,8 +667,11 @@
       )
     }
 
-    // At 100% the picture scrolls to the edge a swipe reached, so what the Mac shows there is in sight.
-    private func reveal(_ point: CGPoint) {
+    /// At 100% the picture scrolls to the edge a swipe reached, so what the Mac shows there is in sight; it is there at
+    /// once with Reduce Motion.
+    ///
+    /// - Parameter point: Where the swipe reached the display's edge, on the picture.
+    func reveal(_ point: CGPoint) {
       guard let layout, !layout.fits else {
         return
       }
@@ -684,7 +687,13 @@
       } else if point.y >= size.height {
         wanted.y = size.height
       }
-      scroller.setContentOffset(layout.offset(wanted, room: uncovered.size), animated: true)
+      let target = layout.offset(wanted, room: uncovered.size)
+      guard !marks.reduceMotion else {
+        scroll(to: target, by: .hand)
+        rests(at: target)
+        return
+      }
+      scroller.setContentOffset(target, animated: true)
     }
   }
 #endif

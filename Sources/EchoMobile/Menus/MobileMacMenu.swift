@@ -6,12 +6,10 @@ nonisolated struct MobileMacMenu: Equatable {
   /// Its name and icon and the items that send keys there, as the bar's View menu shows them too where there is no
   /// menu bar.
   var items: MacItemsState
-  /// Its displays by name, when it has more than one; the shown one is checked.
-  var displays: [String]
-  /// Which of `displays` shows, by place.
-  var shownDisplay: Int
-  /// The id of each of `displays`, in the same order, which a choice among them names.
-  var displayIDs: [UInt32]
+  /// Its displays, when it has more than one; the shown one is checked.
+  var displays: [DisplayChoice]
+  /// The id of the one of `displays` shown; nil without a choice.
+  var shownDisplay: UInt32?
   /// Whether Switch Apps and Spotlight take ⌥Tab and ⌥Space as their keys, as while those are remapped.
   var remapped: Bool
   /// "Disconnect", or "Cancel" before the Mac let this device in.

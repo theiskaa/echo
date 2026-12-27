@@ -129,6 +129,16 @@
     private(set) lazy var dropAction = UIAccessibilityCustomAction(name: MobileWords.dropAction) { [weak self] _ in
       self?.dropAtPointer() ?? false
     }
+    /// VoiceOver's Show Map, as its button shows it.
+    private(set) lazy var showMapAction = UIAccessibilityCustomAction(name: MobileWords.showMap) { [weak self] _ in
+      self?.mapButtons.showMap()
+      return true
+    }
+    /// VoiceOver's Back to Last Click, as its button goes there.
+    private(set) lazy var backToClickAction = UIAccessibilityCustomAction(name: MobileWords.backToClick) {
+      [weak self] _ in
+      self?.backToClick() ?? false
+    }
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
     // Where what covers the room's foot began as the pane was last read, which the pad's foot follows.
@@ -412,7 +422,7 @@
         }
       }
       // This app's keyboard going and the scene going each let everything held come up on the Mac; the stage's own
-      // window losing the key does as the stage is no longer in front (``StageInput/keyChanged(_:inFront:for:)``).
+      // window losing the key does as the stage is no longer in front (``StageInput/keyChanged(_:inFront:in:for:)``).
       for name in [UIResponder.keyboardWillHideNotification, UIScene.didDisconnectNotification] {
         center.removeObserver(self, name: name, object: nil)
       }

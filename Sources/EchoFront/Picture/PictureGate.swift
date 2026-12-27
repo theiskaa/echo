@@ -21,8 +21,8 @@ package final class PictureGate: Sendable {
   ///
   /// - Parameters:
   ///   - outer: The gate this one opens within, as a session's within its visit's.
-  ///   - byGeneration: Whether pictures go only of the generation let through (``letThrough(_:)``); every
-  ///     generation's go unless said.
+  ///   - byGeneration: Whether pictures go only of the generation let through (``letThrough(_:size:)``);
+  ///     every generation's go unless said.
   package init(within outer: PictureGate? = nil, byGeneration: Bool = false) {
     self.outer = outer
     self.byGeneration = byGeneration

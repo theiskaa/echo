@@ -106,7 +106,7 @@ struct MobileControllerMenuTests {
     let controller = try await window(over: link, camera: .test())
     controller.send(.main(.select(.add)))
     await untilObserved { controller.state.scan != nil }
-    controller.send(.scan(.read(CodeText(Invite.sample(for: garage, host: "garage.local").text))))
+    controller.send(.scan(.read(HiddenText(Invite.sample(for: garage, host: "garage.local").text))))
     controller.send(.main(.select(.add)))
     try #require(await host.saysHello())
     try await host.control.send(.welcome(Welcome(name: "Garage", paired: false)))

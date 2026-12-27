@@ -56,6 +56,13 @@ struct LastOpenedWordsTests {
     #expect(value(hoursAgo: 24 * 30) == "4 Nov")
   }
 
+  @Test("opened in an earlier year, the date says which")
+  func earlierYear() {
+    #expect(value(hoursAgo: 24 * 366) == "3 Dec 2025")
+    #expect(note(hoursAgo: 24 * 366) == "Last opened on 3 Dec 2025")
+    #expect(short(hoursAgo: 24 * 366) == "opened 3 Dec 2025")
+  }
+
   @Test("never opened, they say not yet")
   func valueNever() {
     #expect(value(hoursAgo: nil) == "Not yet")

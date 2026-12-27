@@ -57,10 +57,6 @@ package final class PictureWaits {
     self.lost = lost
   }
 
-  isolated deinit {
-    hold.stop()
-  }
-
   /// Another display shows, or the visit begins or ends: nothing is awaited, and nothing under way counts.
   package func end() {
     turn &+= 1

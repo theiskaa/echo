@@ -318,6 +318,8 @@
       let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
       endZoom()
       pane.zoomed(to: PictureZoom(shown.zoom, fit: fit), middle: part.middle)
+      // Caught on its way to Fit it stands in the room past Fit again before it is laid out, not in Fit's frame.
+      stand(at: pane.standsNow)
       noteShown()
       setNeedsLayout()
       layoutIfNeeded()
@@ -605,13 +607,13 @@
     /// A zoom asked with a middle, as the zoom to type, that is settling comes to rest in the room as it is now, as
     /// Echo's keyboard, the keys row or the strip of typed text came or went over it: its middle in the middle of what
     /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
-    /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:)``). It goes on from where the picture shows
-    /// now at the speed it has, so nothing jumps, a zoom to type on the spring Echo's keyboard rises on as it last told
-    /// it, and the Mac is asked for where it rests now, once the keyboard's room is known. What shows is cut to that
-    /// room step by step with the zoom (``ZoomCut``), so the picture covers no more than the top edge of the trackpad
-    /// under it, for a moment, as the two move. A zoom to type back to Fit settles again for Fit in the room as it is
-    /// now, from where it shows at the speed it has. A zoom let go by fingers, which rests about them, and any other
-    /// settle to Fit go on as they were.
+    /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:look:)``). It goes on from where the picture
+    /// shows now at the speed it has, so nothing jumps, a zoom to type on the spring Echo's keyboard rises on as it
+    /// last told it, and the Mac is asked for where it rests now, once the keyboard's room is known. What shows is cut
+    /// to that room step by step with the zoom (``ZoomCut``), so the picture covers no more than the top edge of the
+    /// trackpad under it, for a moment, as the two move. A zoom to type back to Fit settles again for Fit in the room
+    /// as it is now, from where it shows at the speed it has. A zoom let go by fingers, which rests about them, and any
+    /// other settle to Fit go on as they were.
     func reaim() {
       guard case .settling(let landed, let motion, _, let mover) = zooming, let pane, let shown = shownNow else {
         return

@@ -77,12 +77,9 @@ final class PicturePane: NSView {
   private(set) lazy var caretScroll = CaretScroll(scroller, reduceMotion: reduceMotion)
   /// Whether the pane wants the other Mac's focus, as the visit was last told.
   var focusTold = false
-  /// Whether the pane itself is changing Fit or 100%, as a zoom to type comes or goes, so it isn't the person's choice.
-  var choosingScale = false
-  /// The zoom a zoom to type the pane is choosing goes to, while it chooses it.
-  var choosingZoom: PictureZoom?
-  /// The place a zoom to type the pane is choosing stands about, as shares of the display, while it chooses it.
-  var choosingAbout: CGPoint?
+  /// While the pane itself changes Fit or 100%, as a zoom to type comes or goes, so it isn't the person's choice: the
+  /// zoom a zoom to type goes to, and the place it stands about, as shares of the display.
+  var choosing: (zoom: PictureZoom?, about: CGPoint?)?
   /// Time on the pane's clock, which typing is timed by.
   let elapsed: () -> Duration
   /// The newest focus heard while another display was on its way, once the other Mac started it: heard as its first
@@ -250,6 +247,18 @@ final class PicturePane: NSView {
       return [map, card, speaker].contains { $0.hitTest(here) != nil }
     }
     picture.onPalette = events.openPalette
+    picture.spokenValue = { [weak self] in
+      guard let self, let chrome = self.chrome else {
+        return nil
+      }
+      return ViewerWords.pictureValue(
+        chrome,
+        zoom: zooms.zoom,
+        fit: fitValue,
+        restsAtActual: restsAtActualUnderFit,
+        middle: shownPart?.middle
+      )
+    }
     input.palette = events.openPalette
     input.person.moved = { [weak self] in
       self?.coverFromViewer()
@@ -314,8 +323,7 @@ final class PicturePane: NSView {
     map.hide()
     speaker.startOver()
     if typingDisplayChanged() {
-      zooms.zoom = .fit
-      zooms.laidOut = nil
+      zooms.toFit()
     }
     chrome = nil
     typingStartsOver()
@@ -398,8 +406,7 @@ final class PicturePane: NSView {
     if let shown = self.display, shown.id != display.id {
       otherDisplay()
       if typingDisplayChanged() {
-        zooms.zoom = .fit
-        zooms.laidOut = nil
+        zooms.toFit()
         picture.isScrolling = false
       }
     }
@@ -425,20 +432,20 @@ final class PicturePane: NSView {
   /// shows at the speed it has; before, as a visit opens at the zoom it keeps, with Reduce Motion, or while a pinch
   /// holds the zoom, at once.
   func show(scale: ViewerScale) {
-    let target: PictureZoom = scale == .fit ? .fit : choosingZoom ?? .zoomed(1)
+    let target: PictureZoom = scale == .fit ? .fit : choosing?.zoom ?? .zoomed(1)
     // The person's choice, also of 100% over a zoom to type past it or on its way, which then stays theirs.
-    if !choosingScale, target != aimedZoom || typingSettles {
+    if choosing == nil, target != aimedZoom || typingSettles {
       typing.chose(scale, fit: fitValue)
       fitWaits = false
       scaleTurn &+= 1
     }
     caretScroll.stop()
-    let mover: ZoomHint.Mover = choosingScale ? .typing : .hand
+    let mover: ZoomHint.Mover = choosing == nil ? .hand : .typing
     guard springs(to: target) else {
-      lay(target, about: choosingAbout, by: mover)
+      lay(target, about: choosing?.about, by: mover)
       return
     }
-    spring(to: target, about: choosingAbout, by: mover)
+    spring(to: target, about: choosing?.about, by: mover)
   }
 
   // Whether a zoom to type, or one back from it, is on its way.
@@ -482,8 +489,7 @@ final class PicturePane: NSView {
         lay(at: value, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
       }
     } else {
-      zooms.zoom = .fit
-      zooms.laidOut = nil
+      zooms.toFit()
     }
     picture.isScrolling = !laysOutFit
     relayOut()
@@ -553,8 +559,8 @@ final class PicturePane: NSView {
     return true
   }
 
-  /// Draws the overlay and the card, and routes input for the chrome's mode. The control note shows the first time
-  /// control begins in a visit, and each time while the picture has the screen.
+  /// Draws the overlay and the card, names the picture for VoiceOver, and routes input for the chrome's mode. The
+  /// control note shows the first time control begins in a visit, and each time while the picture has the screen.
   ///
   /// - Parameter chrome: What to draw.
   func apply(_ chrome: ViewerChromeState) {
@@ -576,6 +582,7 @@ final class PicturePane: NSView {
       return
     }
     drawn = now
+    picture.setAccessibilityLabel(chrome.screenLabel)
     card.show(chrome.transfer) { [weak self] in
       self?.events.event(chrome.transferAction)
     } cancel: { [weak self] in

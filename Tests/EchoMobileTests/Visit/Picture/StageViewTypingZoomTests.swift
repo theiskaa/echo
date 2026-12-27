@@ -48,9 +48,9 @@
       let clock = ManualClock()
       try typing(clock: clock) { stage, pane in
         frames(stage, 4, clock: clock)
-        let before = stage.zooming.speed(at: pane.refreshTime())
+        let before = stage.zooming.velocity(at: pane.refreshTime()).speed
         keyboardCame(pane, stage)
-        let after = stage.zooming.speed(at: pane.refreshTime())
+        let after = stage.zooming.velocity(at: pane.refreshTime()).speed
         #expect(before > 0)
         #expect(abs(after - before) < before * 0.05)
       }
@@ -79,10 +79,10 @@
         refresh(stage, in: 10)
         pane.keyboardWent(byPerson: true)
         frames(stage, 4, clock: clock)
-        let before = stage.zooming.speed(at: pane.refreshTime())
+        let before = stage.zooming.velocity(at: pane.refreshTime()).speed
         pane.room(PictureRoom(whole: whole, row: row))
         stage.update()
-        let after = stage.zooming.speed(at: pane.refreshTime())
+        let after = stage.zooming.velocity(at: pane.refreshTime()).speed
         #expect(before < 0)
         #expect(abs(after - before) < abs(before) * 0.05)
         let fit = try #require(pane.stands(at: .fit)?.frame)

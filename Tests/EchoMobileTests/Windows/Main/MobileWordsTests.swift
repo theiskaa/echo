@@ -54,19 +54,6 @@ struct MobileWordsTests {
     }
   }
 
-  @Test("the stage's value says the zoom as the hint does, and past Fit where the view's middle stands")
-  func stageValue() {
-    let chrome = ViewerChromeState.studio(.watching)
-    let status = chrome.status
-    let middle = CGPoint(x: 0.25, y: 0.6)
-    #expect(MobileWords.stageValue(chrome, zoom: .fit, fit: 0.25, middle: middle) == "\(status), \(chrome.fit)")
-    let actual = MobileWords.stageValue(chrome, zoom: .zoomed(1), fit: 0.25, middle: middle)
-    #expect(actual == "\(status), \(MobileWords.actualSize), showing 25% across, 60% down")
-    let times = ZoomHint.figure(0.79, fit: 0.25, fitName: chrome.fit, actualName: MobileWords.actualSize)
-    let zoomed = MobileWords.stageValue(chrome, zoom: .zoomed(0.79), fit: 0.25)
-    #expect(zoomed.hasSuffix(", \(times)"))
-  }
-
   @Test("photos the picker hands over are counted in words, one and several, with no markup")
   func photos() {
     #expect(MobileWords.photos(1) == "1 photo")

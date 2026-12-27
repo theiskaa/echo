@@ -13,8 +13,8 @@ struct MobileToolbar: ToolbarContent {
   let bar: HeaderState
   /// What the window adds to the View menu after the controls; nil for nothing.
   let windowItems: WindowItemsState?
-  /// The saving mark's card, while it is open.
-  let savingCard: SavingCardState?
+  /// Where the saving mark stands in the window, which its card opens from (``SavingPresenting``).
+  @Binding var savingPlace: CGRect
   /// The page's width, which the bar has.
   let width: CGFloat
   /// Whether the window is one column wide.
@@ -103,8 +103,7 @@ struct MobileToolbar: ToolbarContent {
     } label: {
       Image(systemName: KeyRowSymbols.palette)
     }
-    .help(palette)
-    .accessibilityLabel(palette)
+    .named(palette)
     .accessibilityShowsLargeContentViewer()
   }
 
@@ -127,8 +126,7 @@ struct MobileToolbar: ToolbarContent {
   private func leaveButton(_ leave: String) -> some View {
     Button(leave, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
       .labelStyle(.iconOnly)
-      .help(leave)
-      .accessibilityLabel(leave)
+      .named(leave)
       .accessibilityShowsLargeContentViewer()
   }
 
@@ -161,18 +159,13 @@ struct MobileToolbar: ToolbarContent {
     }
   }
 
-  // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card
-  // opens from it while the state has one, on the page's ground, in a popover, which a room too narrow for one shows as
-  // a sheet as tall as the card. A phone held sideways has the room, and would show a sheet over its whole screen. Esc
-  // on a keyboard closes it, as a tap outside it does.
+  // The mark that says the device saves, after the bar's words, a button of its own beside their one header.
   private func savingMark(_ saving: SavingMarkState) -> some View {
     SavingMark(state: saving) { send(.openSaving) }
-      .popover(isPresented: Binding(get: { savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
-        if let card = savingCard {
-          SavingCard(state: card, set: { send(.saveEnergy($0)) }, close: { send(.closeSaving) })
-            .presentationBackground(Colors.page)
-            .presentationCompactAdaptation(horizontal: .sheet, vertical: .popover)
-        }
+      .onGeometryChange(for: CGRect.self) { proxy in
+        proxy.frame(in: .global)
+      } action: { place in
+        savingPlace = place
       }
   }
 }

@@ -28,9 +28,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
   /// The sheet that pairs an iPhone or iPad, made with the window it shows over.
   private(set) var pairCode: PairCodeController?
   // What Sound on a remembered Mac does, by the rule the banner's answer follows too.
-  private let hear: HearPress
+  private let hear: LeavePress
   // What Unlock on a remembered device does: on only by the person's own press, or with the owner's confirmation.
-  private let unlock: UnlockPress
+  private let unlock: LeavePress
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
 
@@ -40,7 +40,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   ///   - handler: What Settings does with the person's choices, as the introduction and the banner do.
   ///   - hidden: Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
   ///   - presence: Whether the person is at this Mac.
-  ///   - confirm: Asks macOS to confirm the owner, as ``UnlockPress`` does; macOS's own dialog unless given.
+  ///   - confirm: Asks macOS to confirm the owner, as ``LeavePress`` does; macOS's own dialog unless given.
   init(
     handler: SettingsHandler,
     hidden: HiddenWindows,
@@ -48,8 +48,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
     confirm: @escaping (String) async -> Bool = { await OwnerCheck.confirm($0) }
   ) {
     self.handler = handler
-    hear = HearPress(echo: handler.echo)
-    unlock = UnlockPress(echo: handler.echo, confirm: confirm)
+    hear = LeavePress(.hear, echo: handler.echo, confirm: confirm)
+    unlock = LeavePress(.unlock, echo: handler.echo, confirm: confirm)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
@@ -318,7 +318,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
     handler.permissions.end()
   }
 
-  private static func state(
+  // What Settings shows now, over what the app holds.
+  static func state(
     _ handler: SettingsHandler,
     session: SettingsSession,
     pairCode: PairCodeSession?,
@@ -341,7 +342,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       openAtLoginWaits: handler.loginItem.waits,
       canLook: echo.canLook,
       problem: echo.problem,
-      reopening: echo.reopening,
+      reopening: echo.isClosed,
       handingOver: echo.handingOver,
       version: handler.configuration.version,
       updates: handler.configuration.updateSource != nil,

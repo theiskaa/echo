@@ -10,7 +10,7 @@ nonisolated enum KeyRowPresenter {
     NoteCardState(
       title: KeyRowWords.pasteTipTitle,
       words: KeyRowWords.pasteTip,
-      action: KeyRowWords.openSettings,
+      action: MobileWords.openSettings,
       close: KeyRowWords.closeTip
     ),
     isAdvice: true
@@ -32,7 +32,7 @@ nonisolated enum KeyRowPresenter {
       close: KeyRowWords.closeTip
     )
     guard miss != .unreadable else {
-      note.action = KeyRowWords.openSettings
+      note.action = MobileWords.openSettings
       return KeyRowTip(note)
     }
     return KeyRowTip(note, action: .pasteMacCopy)

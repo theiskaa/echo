@@ -10,16 +10,19 @@ extension ClipboardSeam {
   static func live(_ clipboard: Clipboard = Clipboard(skipsCurrent: false)) -> ClipboardSeam {
     ClipboardSeam(
       copiedForPaste: {
-        guard let copy = clipboard.copied(asking: true, files: true) else {
+        guard let read = clipboard.copied(asking: true, files: true) else {
           return nil
         }
+        // Taken with the read, as another look may come while a picture is made a PNG.
+        let number = clipboard.lastLook ?? 0
+        let copy = await read.asPNG()
         // The paste pastes nothing, which the person hears, as for any paste that can't be made; the note over the
         // picture says why.
         if case .unusable = copy {
           NSSound.beep()
         }
         // By the look that read it, which a paste that never got there gives back.
-        return PasteCopy(copy, number: clipboard.lastLook ?? 0)
+        return PasteCopy(copy, number: number)
       },
       copiedText: {
         guard case .text(let text) = clipboard.copied(asking: false, files: false) else {

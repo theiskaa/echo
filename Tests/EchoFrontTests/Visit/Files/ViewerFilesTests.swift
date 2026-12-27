@@ -322,7 +322,7 @@ struct ViewerFilesTests {
     #expect(ended(.cut) == "The connection dropped. 3 items weren't sent.")
     #expect(ended(.notOpened) == "work didn't answer in time. 3 items weren't sent.")
     #expect(ended(.unanswered) == "work didn't say what became of 3 items. They may be there.")
-    #expect(ended(.displayChanged) == "Another display came on screen, so 3 items weren't dropped. Drop them again.")
+    #expect(ended(.displayChanged) == "Another display came on screen, so 3 items weren't sent. Send them again.")
     #expect(ended(.failed(.badEntry)) == "3 items couldn't be sent to work. Nothing was left there.")
     #expect(ended(.dropped, count: 1) == "The connection dropped. report.pdf wasn't sent.")
   }

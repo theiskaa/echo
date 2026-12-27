@@ -144,29 +144,12 @@ package struct ZoomSettle {
     return rests ? (toScale, toOffset, true) : (now.scale, kept(now.offset, at: now.scale), false)
   }
 
-  /// How fast the scale grows `elapsed` seconds after it began, as a share of itself a second, as a pinch tells its
-  /// speed: what a settle sent on to another target is let go at.
+  /// How fast the scale grows and the offset moves `elapsed` seconds after it began, its springs solved once: what a
+  /// settle sent on to another target is let go at, so what shows keeps its speed on the screen.
   ///
   /// - Parameter elapsed: The time since it began, in seconds.
-  /// - Returns: The speed; less than zero while the scale shrinks.
-  package func speed(at elapsed: CGFloat) -> CGFloat {
-    motion(at: elapsed).speed
-  }
-
-  /// How fast the offset moves `elapsed` seconds after it began, in points a second: what a settle sent on to another
-  /// target goes on at, so what shows keeps its speed on the screen.
-  ///
-  /// - Parameter elapsed: The time since it began, in seconds.
-  /// - Returns: The speed, across and down.
-  package func drift(at elapsed: CGFloat) -> CGPoint {
-    motion(at: elapsed).drift
-  }
-
-  /// How fast the scale grows and the offset moves `elapsed` seconds after it began, its springs solved once
-  /// (``speed(at:)``, ``drift(at:)``).
-  ///
-  /// - Parameter elapsed: The time since it began, in seconds.
-  /// - Returns: The scale's speed, as a share of itself a second, and the offset's, in points a second.
+  /// - Returns: The scale's speed, as a share of itself a second, as a pinch tells its speed, less than zero while the
+  ///   scale shrinks; and the offset's, in points a second, across and down.
   package func velocity(at elapsed: CGFloat) -> (speed: CGFloat, drift: CGPoint) {
     let now = motion(at: elapsed)
     return (now.speed, now.drift)

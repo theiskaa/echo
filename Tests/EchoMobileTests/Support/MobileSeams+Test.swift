@@ -23,6 +23,7 @@ extension MobileSeams {
   ///   - signals: What the device says of itself.
   ///   - playsHaptics: Whether the device plays haptics.
   ///   - haptics: What plays them.
+  ///   - announce: Has VoiceOver say something.
   ///   - openSettings: Opens Echo's page in the system's Settings.
   ///   - openUpdates: Opens the app Echo is updated in.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
@@ -41,6 +42,7 @@ extension MobileSeams {
     signals: DeviceSignals = .cool,
     playsHaptics: Bool = false,
     haptics: HapticPlayer = .none,
+    announce: @escaping @MainActor @Sendable (String) -> Void = { _ in },
     openSettings: @escaping @MainActor @Sendable () -> Void = {},
     openUpdates: @escaping @MainActor @Sendable () -> Void = {},
     hardwareKeyboard: Bool = true,
@@ -62,6 +64,7 @@ extension MobileSeams {
       signals: signals,
       playsHaptics: playsHaptics,
       haptics: haptics,
+      announce: announce,
       openSettings: openSettings,
       openUpdates: openUpdates,
       hardwareKeyboard: { hardwareKeyboard },

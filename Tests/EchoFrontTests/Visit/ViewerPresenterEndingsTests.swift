@@ -12,7 +12,7 @@ struct ViewerPresenterEndingsTests {
   private let endings: [ViewerEnding] = [
     .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
     .otherAccount, .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
-    .inviteSpent(used: true), .inviteSpent(used: false), .otherMacPaired,
+    .inviteSpent(used: true), .inviteSpent(used: false), .otherMacPaired, .unsaved,
   ]
 
   @Test("a code that ran out says to show a new one, and one another device used says to click Don't Allow there")
@@ -180,6 +180,16 @@ struct ViewerPresenterEndingsTests {
     #expect(off.message?.action == never.message?.action)
   }
 
+  @Test("a list of Macs this device couldn't save is said of this device, never as a Mac that can't be reached")
+  func unsaved() {
+    #expect(ViewerEnding(.pairedMacsUnsaved) == .unsaved)
+    let state = ChromeFacts.chrome(.ended(.unsaved), here: .iPad)
+    #expect(state.status == ViewerWords.unsavedState)
+    #expect(state.message?.title == ViewerWords.unsaved("work"))
+    #expect(state.message?.body == ViewerWords.unsavedBody("work", here: .iPad))
+    #expect(state.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
+  }
+
   @Test("a Mac that didn't allow this one offers Ask Again as the default")
   func notAllowed() {
     let state = ChromeFacts.chrome(.ended(.notApproved))
@@ -258,7 +268,7 @@ struct ViewerPresenterEndingsTests {
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
     #expect(newer?.action == ViewerAction(title: "Open TestFlight", event: .download, isDefault: true))
-    #expect(newer?.device == ChromeFacts.here)
+    #expect(newer?.device == MacIcon.iPad.symbol)
     let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
     #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
     #expect(ChromeFacts.chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))

@@ -52,7 +52,7 @@ enum MobilePicturePresenter {
       return MobileWords.gestureTip
     }
     if let reason = visit.takenFor {
-      return ViewerWords.tookControl(visit.chrome.name, for: reason)
+      return ViewerWords.tookControl(visit.chrome.name.inSentence, for: reason)
     }
     if practising {
       return MobileWords.lessonNote(visit.chrome.name)

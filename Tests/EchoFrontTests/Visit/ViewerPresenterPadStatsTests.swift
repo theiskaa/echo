@@ -15,7 +15,7 @@ struct ViewerPresenterPadStatsTests {
     network: .milliseconds(5),
     decode: .milliseconds(2),
     present: .milliseconds(8),
-    bytesPerSecond: 6_200_000,
+    bytesPerSecond: 6_000_000,
     qp: 22
   )
 
@@ -33,7 +33,7 @@ struct ViewerPresenterPadStatsTests {
       stats.glances == [
         .init(label: "Delay", value: "18", unit: "ms"),
         .init(label: "Frames", value: "60", unit: "a second"),
-        .init(label: "Data", value: "6.2", unit: "MB/s"),
+        .init(label: "Data", value: "6", unit: "MB/s"),
       ]
     )
   }

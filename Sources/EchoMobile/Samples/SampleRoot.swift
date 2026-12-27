@@ -41,7 +41,7 @@
           wantStill(of: pane, inSight: inSight)
         },
         scale: pane?.scale ?? .fit,
-        between: pane?.between ?? false,
+        between: pane?.zoomStanding.between ?? false,
         shownHeight: pane?.shownHeight,
         zoomedPad: pane?.zoomedPad,
         zoomMoves: pane?.zoomMoves ?? false,

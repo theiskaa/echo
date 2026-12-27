@@ -1,3 +1,5 @@
+import EchoLink
+import EchoModel
 import EchoWire
 import Foundation
 import Observation
@@ -5,8 +7,8 @@ import Observation
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
 /// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, Start in Control, the zoom each Mac's
-/// displays were left at, where files sent to a Mac go there, and where the person is in the introduction. Each front
-/// end gives its own first values.
+/// displays were left at, where files sent to a Mac go there, the actions run lately from the command palette, and
+/// where the person is in the introduction. Each front end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -20,6 +22,7 @@ package final class SharedPreferences {
     static let startsInControl = "startsInControl"
     static let zooms = "zooms"
     static let sentFiles = "sentFiles"
+    static let paletteRecents = "paletteRecents"
     static let introduction = "introduction"
   }
 
@@ -79,6 +82,11 @@ package final class SharedPreferences {
     didSet { store.set(sentFiles.rawValue, forKey: Key.sentFiles) }
   }
 
+  /// The actions run lately from the command palette on this device, latest first, which it lists first.
+  package var paletteRecents: [PaletteAction] {
+    didSet { store.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
+  }
+
   /// Where the person is in the introduction. Its word is kept as it changes; while it has none, as before the paired
   /// list is read or when a launch can't know, the word kept before stays.
   package var introduction: IntroductionProgress {
@@ -109,6 +117,7 @@ package final class SharedPreferences {
     sentFiles =
       store.string(forKey: Key.sentFiles)
       .flatMap(SentFiles.init(rawValue:)) ?? .save
+    paletteRecents = PaletteRecents.read(store.stringArray(forKey: Key.paletteRecents) ?? [])
     // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
     controlShortcut =
       store.kept(ControlShortcut.self, forKey: Key.controlShortcut)
@@ -136,6 +145,18 @@ package final class SharedPreferences {
   package func opened(_ id: String, at moment: Date) {
     lastOpened[id] = moment
     wireVersions[id] = Int(WireVersion.current)
+  }
+
+  /// A Mac was forgotten: everything kept here under its key, or under its address from before it was paired, goes.
+  ///
+  /// - Parameter mac: The Mac as it was before the Forget.
+  package func forget(_ mac: PairedMac) {
+    macLooks.forget(mac.choiceID, at: mac.address)
+    for key in ForgetRule.keys(of: mac) {
+      lastOpened[key] = nil
+      wireVersions[key] = nil
+      zooms[key] = nil
+    }
   }
 
   /// The zoom a display of the Mac `visit` shows was left at, by its number there; nil for Fit, or with no Mac on show.
@@ -166,6 +187,9 @@ package final class SharedPreferences {
     }
     if let kept = store.kept([String: [String: KeptZoom]].self, forKey: Key.zooms) {
       zooms = kept
+    }
+    if let kept = store.stringArray(forKey: Key.paletteRecents) {
+      paletteRecents = PaletteRecents.read(kept)
     }
   }
 

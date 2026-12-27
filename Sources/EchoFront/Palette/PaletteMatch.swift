@@ -26,17 +26,7 @@ package enum PaletteMatch {
     guard !wanted.isEmpty else {
       return .wordStart
     }
-    let name = folded(name)
-    var best: Rank?
-    var from = name.startIndex
-    while let found = name.range(of: wanted, range: from..<name.endIndex) {
-      if found.lowerBound == name.startIndex || !Self.inWord(name[name.index(before: found.lowerBound)]) {
-        return .wordStart
-      }
-      best = .anywhere
-      from = name.index(after: found.lowerBound)
-    }
-    return best
+    return match(folded(name), wanted)?.rank
   }
 
   /// Where what was typed matches a name, as its letters' places there, for the name to show them: the first place it
@@ -49,24 +39,12 @@ package enum PaletteMatch {
   package static func letters(_ name: String, _ query: String) -> Range<Int>? {
     let wanted = folded(query.trimmingCharacters(in: .whitespacesAndNewlines))
     let folded = folded(name)
-    guard !wanted.isEmpty, folded.count == name.count else {
+    guard !wanted.isEmpty, folded.count == name.count, let place = match(folded, wanted)?.place else {
       return nil
     }
-    var first: Range<String.Index>?
-    var from = folded.startIndex
-    while let found = folded.range(of: wanted, range: from..<folded.endIndex) {
-      if found.lowerBound == folded.startIndex || !Self.inWord(folded[folded.index(before: found.lowerBound)]) {
-        first = found
-        break
-      }
-      first = first ?? found
-      from = folded.index(after: found.lowerBound)
-    }
-    return first.map { found in
-      let start = folded.distance(from: folded.startIndex, to: found.lowerBound)
-      let end = folded.distance(from: folded.startIndex, to: found.upperBound)
-      return start..<end
-    }
+    let start = folded.distance(from: folded.startIndex, to: place.lowerBound)
+    let end = folded.distance(from: folded.startIndex, to: place.upperBound)
+    return start..<end
   }
 
   /// The names that match what was typed, best first, each rank in their order.
@@ -83,6 +61,20 @@ package enum PaletteMatch {
       }
       .sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }
       .map(\.index)
+  }
+
+  // Where a folded name holds what was typed: the first place it starts a word, else the first place it stands.
+  private static func match(_ name: String, _ wanted: String) -> (place: Range<String.Index>, rank: Rank)? {
+    var first: Range<String.Index>?
+    var from = name.startIndex
+    while let found = name.range(of: wanted, range: from..<name.endIndex) {
+      if found.lowerBound == name.startIndex || !inWord(name[name.index(before: found.lowerBound)]) {
+        return (found, .wordStart)
+      }
+      first = first ?? found
+      from = name.index(after: found.lowerBound)
+    }
+    return first.map { ($0, .anywhere) }
   }
 
   // Whether a character belongs to a word, so what follows it doesn't start one.

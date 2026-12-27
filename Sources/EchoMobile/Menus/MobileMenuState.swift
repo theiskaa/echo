@@ -36,8 +36,6 @@ nonisolated struct MobileMenuState: Equatable {
   var statsOn = false
   /// Whether Fit, Actual Size and the zoom's items apply: as the stats item, with nothing over the window.
   var scaleOn = false
-  /// Whether the zoom is neither Fit nor 100%, so neither shows checked.
-  var between = false
   /// Whether Echo's own items with keys, as Settings, Add a Mac, the stats item, Fit and Actual Size, show their keys:
   /// not while the person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being
   /// recorded. They stay a click away.

@@ -89,11 +89,4 @@ struct MobileArrivalsTests {
     let arrival = try #require(folder.arrival())
     #expect(Self.exists(arrival.folder))
   }
-
-  @Test("nothing arrives anywhere for a front that refuses brought files")
-  func refusing() {
-    let folder = MobileArrivals.refusing.folder("Studio")
-    #expect(folder.room() == nil)
-    #expect(folder.arrival() == nil)
-  }
 }

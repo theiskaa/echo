@@ -28,7 +28,7 @@ extension StagePane {
     // its way reveals nothing meanwhile. A wait for its start goes on as it was, as the Mac offers the display before
     // again with whatever it tells, or begins.
     if let display, started.display != display {
-      input.fence.awaitDisplay()
+      input.awaitDisplay()
       waits.startedElsewhere()
       return false
     }
@@ -83,7 +83,7 @@ extension StagePane {
         return
       }
       stills.firstDrawn(in: metalLayer, fades: fades)
-      input.fence.displayShown()
+      input.displayShown()
     }
   }
 

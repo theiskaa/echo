@@ -35,10 +35,13 @@ struct VisitDropTests {
   }
 
   // Drops a promised file on the picture, which the app hands over only as `hand` yields.
-  private func dropPromised(on files: VisitFiles) -> AsyncStream<HandedOver?>.Continuation {
+  private func dropPromised(
+    on files: VisitFiles,
+    named name: String = "Notes.txt"
+  ) -> AsyncStream<HandedOver?>.Continuation {
     let (handed, hand) = AsyncStream<HandedOver?>.makeStream()
     files.drop(x: 10, y: 10) {
-      .promised(name: "Notes.txt", count: 1) {
+      .promised(name: name, count: 1) {
         for await next in handed {
           return next
         }
@@ -131,6 +134,25 @@ struct VisitDropTests {
     await eventually { visit.shown?.chrome.transfer.map { $0.line != getting } == true }
     #expect(exists(file.folder))
     #expect(visit.shown?.chrome.transfer.map { $0.line != getting } == true)
+    visit.disconnect()
+  }
+
+  @Test("a promised drop still coming stays on the card as a later one fails, and why it failed shows after it")
+  func promisedStillComing() async throws {
+    let (visit, files, close) = try await controlling()
+    defer { close() }
+    visit.keyChanged(true)
+    let first = dropPromised(on: files, named: "First.txt")
+    let second = dropPromised(on: files, named: "Second.txt")
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.getting("Second.txt"))
+    second.yield(nil)
+    await untilObserved { visit.shown?.chrome.transfer?.line == ViewerWords.getting("First.txt") }
+    clock.advance(by: Visit.passingNote)
+    // Let go of once handed over, so no card of its own takes the place of the other's.
+    visit.send(.watch)
+    first.yield(try handedOver())
+    await untilObserved { visit.shown?.chrome.transfer?.line == ViewerWords.couldntRead("Second.txt") }
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.couldntRead("Second.txt"))
     visit.disconnect()
   }
 

@@ -212,12 +212,10 @@ nonisolated struct StagePointer {
 
   /// A mouse wheel stepped: a coast under way ends first.
   ///
-  /// - Parameters:
-  ///   - translation: The movement, in points.
-  ///   - pointsPerNotch: The points UIKit gives one notch, if known.
+  /// - Parameter translation: The movement, in points.
   /// - Returns: The scrolls, in order.
-  mutating func wheel(_ translation: CGPoint, pointsPerNotch: CGFloat?) -> [InputMessage] {
-    momentum.scroll(ScrollMapping.wheel(translation, pointsPerNotch: pointsPerNotch))
+  mutating func wheel(_ translation: CGPoint) -> [InputMessage] {
+    momentum.scroll(ScrollMapping.wheel(translation))
       .map(InputMessage.scroll)
   }
 

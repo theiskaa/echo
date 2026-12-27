@@ -5,16 +5,13 @@ import EchoWire
 /// How the viewer's own events become input for the shared Mac: positions as fractions of the picture, keys with
 /// exactly their modifiers, scrolls in their own units. Pure, so every rule is tested without events.
 nonisolated enum InputMapping {
-  /// The Fn key's code: the only key that carries Fn. AppKit also sets Fn on arrows and function keys, and posted
-  /// there it sticks.
-  static let functionKey: UInt16 = 63
   // Each modifier key of a pair by code, with the device-dependent bit that tells its own side held: with both Shifts
   // down, letting go of one is an up, though Shift stays held.
   private static let sideBits: [UInt16: UInt] = [
     KeyCode.leftShift: 0x02, KeyCode.rightShift: 0x04, KeyCode.leftControl: 0x01, KeyCode.rightControl: 0x2000,
     KeyCode.leftOption: 0x20, KeyCode.rightOption: 0x40, KeyCode.leftCommand: 0x08, KeyCode.rightCommand: 0x10,
   ]
-  private static let toggles: [UInt16: Modifiers] = [KeyCode.capsLock: .capsLock, functionKey: .function]
+  private static let toggles: [UInt16: Modifiers] = [KeyCode.capsLock: .capsLock, KeyCode.function: .function]
   // `pressedMouseButtons`' bits for the primary and secondary buttons; any other bit is another button.
   private static let primaryAndSecondary = 0b11
   // macOS numbers up to 32 buttons.
@@ -92,7 +89,8 @@ nonisolated enum InputMapping {
     Modifiers(flags)
   }
 
-  /// A key going down or up, with the modifiers held, and Fn only on the Fn key.
+  /// A key going down or up, with the modifiers held, and Fn only on the Fn key: AppKit also sets Fn on arrows and
+  /// function keys, and posted there it sticks.
   ///
   /// - Parameters:
   ///   - code: The key's code.
@@ -101,7 +99,7 @@ nonisolated enum InputMapping {
   /// - Returns: The key.
   static func key(code: UInt16, down: Bool, flags: NSEvent.ModifierFlags) -> Key? {
     var held = modifiers(flags)
-    if code != functionKey {
+    if code != KeyCode.function {
       held.remove(.function)
     }
     return Key(code: code, down: down, modifiers: held)

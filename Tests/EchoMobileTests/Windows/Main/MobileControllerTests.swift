@@ -20,6 +20,8 @@ import Testing
 @MainActor
 struct MobileControllerTests {
   private let choices = PreferenceStore.inMemory()
+  // What VoiceOver was told to say.
+  private let said = Told<String>()
 
   // HID usages and `UIKeyModifierFlags`' bits, as UIKit gives them.
   private static let aUsage = 0x04
@@ -97,7 +99,13 @@ struct MobileControllerTests {
         ask: ask
       ),
       preferences: preferences,
-      seams: .test(clock: clock, dial: dial, signals: signals, openSettings: openSettings)
+      seams: .test(
+        clock: clock,
+        dial: dial,
+        signals: signals,
+        announce: { [said] in said.record($0) },
+        openSettings: openSettings
+      )
     )
   }
 
@@ -1077,7 +1085,7 @@ struct MobileControllerTests {
     let recent = controller.state.palette?.sections.first
     #expect(recent?.title == PaletteWords.recent)
     #expect(recent?.rows.map(\.action) == [.toggleStats])
-    #expect(MobilePreferences(choices, kind: .iPad).paletteRecents == [.toggleStats])
+    #expect(MobilePreferences(choices, kind: .iPad).shared.paletteRecents == [.toggleStats])
   }
 
   @Test("the palette's hold passes to its picker, keeping keys and the Mac's menu off until it goes; files still drop")
@@ -1242,7 +1250,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.place?.display == 2)
   }
 
-  @Test("files picked go nowhere once another display was chosen since the picker opened")
+  @Test("files picked go nowhere once another display was chosen since the picker opened, and the card names them")
   func pickedAfterAnotherDisplay() async throws {
     let (controller, close) = try await controlling(twoDisplays: true)
     defer { close() }
@@ -1253,7 +1261,10 @@ struct MobileControllerTests {
     promiseNotes(controller) { asked.record(1) }
     await settle()
     #expect(asked.all.isEmpty)
-    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+    #expect(
+      controller.stage?.visit.shown?.chrome.transfer?.line
+        == "Another display came on screen, so Notes.txt wasn't sent. Send it again."
+    )
   }
 
   @Test("files picked while watching go nowhere once another display was chosen, and the card names them")
@@ -1267,7 +1278,7 @@ struct MobileControllerTests {
     promiseNotes(controller) {}
     #expect(
       controller.stage?.visit.shown?.chrome.transfer?.line
-        == "Another display came on screen, so Notes.txt wasn't dropped. Drop it again."
+        == "Another display came on screen, so Notes.txt wasn't sent. Send it again."
     )
   }
 
@@ -1328,6 +1339,43 @@ struct MobileControllerTests {
     let card = controller.stage?.visit.shown?.chrome.transfer
     #expect(card?.line == "This iPad couldn't read the files you picked.")
     #expect(card?.mark == .problem)
+  }
+
+  @Test("the end of a transfer is said once, and the next one's again")
+  func transferEndSaid() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let line = "This iPad couldn't read the files you picked."
+    for ends in 1...2 {
+      sendFiles(controller)
+      controller.pickFailed()
+      await said.until { [said] in said.all.count >= ends }
+      #expect(said.all == Array(repeating: line, count: ends))
+    }
+  }
+
+  @Test("the note on the strip of typed text is said once, however the words change under it, and again as it returns")
+  func stripNoteSaid() async throws {
+    let (controller, input, close) = try await controlledInput()
+    defer { close() }
+    let waiting = Told<String?>()
+    let strip = follow {
+      controller.state.strip?.waiting
+    } apply: {
+      waiting.record($0)
+    }
+    defer { strip.stop() }
+    input.draft("hello")
+    input.tapRow(.tab)
+    await said.until { [said] in !said.all.isEmpty }
+    input.type("x")
+    await waiting.until { waiting.last == "hellox" }
+    controller.send(.strip(.discard))
+    await waiting.until { waiting.last == .some(nil) }
+    #expect(said.all == [KeyRowWords.typedMoved("Studio")])
+    input.draft("hello")
+    input.tapRow(.tab)
+    await said.until { [said] in said.all.count > 1 }
   }
 
   @Test(
@@ -2199,11 +2247,11 @@ struct MobileControllerTests {
       }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.count == others.count + 1 }
+    await untilObserved { controller.state.home.everyMac.count == others.count + 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.letIn()
     try await host.control.send(.notice(.screenRecordingOff))
-    await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
+    await untilObserved { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     return (controller, close)
   }
 
@@ -2232,7 +2280,7 @@ struct MobileControllerTests {
     let controller = try await studioController(over: viewer, signals: signals, kind: kind)
     controller.preferences.sentFiles = .place
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.count == 1 }
+    await untilObserved { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     if twoDisplays {
       let displays = [1, 2].map { id in
@@ -2240,18 +2288,18 @@ struct MobileControllerTests {
       }
       try await StartingMac(host)
         .letIn(showing: displays)
-      await eventually { controller.stage?.pane.shape != nil }
+      await untilObserved { controller.stage?.pane.shape != nil }
       controller.stage?.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
       await eventually { controller.stage?.visit.place != nil }
     } else {
       try await host.showPicture()
-      await eventually { controller.state.isOnStage }
+      await untilObserved { controller.state.isOnStage }
     }
     let input = try #require(controller.stage?.pane.input)
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
     controller.send(.toggleControl)
-    await eventually { input.controlling }
+    await untilObserved { input.controlling }
     return (controller, close)
   }
 

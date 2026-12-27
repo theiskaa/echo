@@ -133,19 +133,23 @@
 
     /// Back to Last Click: the zoomed view moves to have the place the person last clicked in its middle, and nothing
     /// else moves, no pointer, no button, so nothing goes to the Mac; not while a zoom or a drag moves the view.
-    func backToClick() {
+    ///
+    /// - Returns: Whether the view moved.
+    @discardableResult
+    func backToClick() -> Bool {
       guard zooming.isIdle, !scroller.isDragging, let layout, !layout.fits, let click = pane?.input.lastClick else {
-        return
+        return false
       }
       let room = uncovered.size
       let offset = layout.offset(ShownPart.offset(middle: click, room: room, picture: layout.size), room: room)
       guard offset != scroller.contentOffset else {
-        return
+        return false
       }
       stopFollowing()
       pane?.movedByHand(to: nil)
       scroll(to: offset, by: .hand)
       rests(at: offset)
+      return true
     }
 
     // One wait at a time for the map to go, on the pane's clock, waiting on while moves by hand go on or a finger holds

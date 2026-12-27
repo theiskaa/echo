@@ -107,16 +107,16 @@ struct MobileCommands: Commands {
             mac.items.name,
             selection: Binding(
               get: { mac.shownDisplay },
-              set: { index in
-                if mac.displayIDs.indices.contains(index) {
-                  menu?.send(.main(.viewer(.showDisplay(mac.displayIDs[index]))))
+              set: { id in
+                if let id {
+                  menu?.send(.main(.viewer(.showDisplay(id))))
                 }
               }
             )
           ) {
-            ForEach(Array(mac.displays.enumerated()), id: \.offset) { index, name in
-              Text(name)
-                .tag(index)
+            ForEach(mac.displays) { display in
+              Text(display.name)
+                .tag(display.id)
             }
           }
           .pickerStyle(.inline)
@@ -143,7 +143,7 @@ struct MobileCommands: Commands {
     Toggle(
       title,
       isOn: Binding(
-        get: { viewer?.scale == scale && menu?.state.between != true },
+        get: { viewer?.scale == scale && viewer?.zoom.between != true },
         set: { _ in menu?.send(.main(.viewer(.scale(scale)))) }
       )
     )

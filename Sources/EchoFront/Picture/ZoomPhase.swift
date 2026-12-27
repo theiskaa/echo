@@ -12,18 +12,6 @@ package enum ZoomPhase {
   /// work done as it is asked for never eats into its way; nil till then.
   case settling(ZoomLanding, ZoomSettle, began: Double?, by: ZoomHint.Mover)
 
-  /// How fast a settle under way grows now, as a share of itself a second, at `time` on the refreshes' clock; as it
-  /// starts, for one no refresh has stepped yet. Zero for no settle.
-  ///
-  /// - Parameter time: When, in seconds.
-  /// - Returns: The speed.
-  package func speed(at time: Double) -> CGFloat {
-    guard case .settling(_, let motion, let began, _) = self else {
-      return .zero
-    }
-    return motion.speed(at: began.map { time - $0 } ?? .zero)
-  }
-
   /// How fast a settle under way moves now, at `time` on the refreshes' clock, its springs solved once; as it starts,
   /// for one no refresh has stepped yet: what a settle sent on from it goes on at.
   ///

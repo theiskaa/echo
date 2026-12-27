@@ -25,7 +25,7 @@ extension MobileController {
   /// While it is open ⌘K is its field's, which closes it (``PaletteKeyRule``). The picture's input is held at once.
   func openPalette() {
     // The press that opened it comes here once more when its field takes the keys, as K repeats or is let go.
-    guard isClear, !palette.isOpen else {
+    guard covers.mayOpen else {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
@@ -144,7 +144,7 @@ extension MobileController {
     // As the menus would stand without the palette over the picture.
     let covered = pictureCovered(in: listed, palette: false)
     let menu = menu(covered: covered)
-    let visit = paletteVisit
+    let visit = visit?.paletteVisit
     return PaletteFacts(
       here: kind.here,
       visit: visit,
@@ -152,30 +152,11 @@ extension MobileController {
       looking: stage == nil ? nil : search.isLooking,
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
-      recents: preferences.paletteRecents,
+      recents: preferences.shared.paletteRecents,
       query: query,
       chosen: palette.chosen,
       typing: palette.typing,
       hardwareKeyboard: hardwareKeyboard
-    )
-  }
-
-  // The visit under the palette, while one is under way.
-  private var paletteVisit: PaletteVisit? {
-    guard let visit, let shown = visit.shown, !shown.ended, let standing = visit.paletteStanding,
-      let leave = shown.chrome.trailing
-    else {
-      return nil
-    }
-    return PaletteVisit(
-      name: shown.chrome.name,
-      standing: standing,
-      viewer: visit.menu,
-      between: stage?.pane.between ?? false,
-      displays: shown.chrome.displays,
-      displayIDs: shown.chrome.displayIDs,
-      shownDisplay: shown.chrome.shownDisplay,
-      leave: leave
     )
   }
 
@@ -193,7 +174,7 @@ extension MobileController {
     guard run.runs(among: rows) else {
       return
     }
-    preferences.paletteRecents = PaletteRecents.noting(run.action, in: preferences.paletteRecents)
+    preferences.shared.paletteRecents = PaletteRecents.noting(run.action, in: preferences.shared.paletteRecents)
     switch run.action {
     case .sendFiles, .sendPhotos: break
     default: holdInputNow()

@@ -8,18 +8,13 @@ import Testing
 @testable import EchoMobile
 
 struct KeptTailnetsTests {
-  private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
-    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
-    return try #require(TailnetMac(name: name, route: route))
-  }
-
   @Test("the newest list comes first, each address once, and no more than 24 in all")
   func newestFirstOnceEach() throws {
     var kept = KeptTailnets()
     let olderRange = 5...30
     let newerRange = 1...10
-    let older = try olderRange.map { try mac("old-\($0)", UInt8($0)) }
-    let newer = try newerRange.map { try mac("new-\($0)", UInt8($0)) }
+    let older = try olderRange.map { try TailnetMac.sample("old-\($0)", UInt8($0)) }
+    let newer = try newerRange.map { try TailnetMac.sample("new-\($0)", UInt8($0)) }
     kept.heard(older, from: KeyHash.sample("Work"), at: Date(timeIntervalSinceReferenceDate: 0))
     kept.heard(newer, from: KeyHash.sample("Studio"), at: Date(timeIntervalSinceReferenceDate: 60))
     let macs = kept.macs(at: Date(timeIntervalSinceReferenceDate: 120))
@@ -35,7 +30,7 @@ struct KeptTailnetsTests {
     var kept = KeptTailnets()
     let day: TimeInterval = 24 * 60 * 60
     let came = Date(timeIntervalSinceReferenceDate: 0)
-    kept.heard([try mac("Office", 2)], from: KeyHash.sample("Work"), at: came)
+    kept.heard([try .sample("Office", 2)], from: KeyHash.sample("Work"), at: came)
     let later = kept.macs(at: came.addingTimeInterval(13 * day))
     #expect(later.map(\.name) == ["Office"])
     #expect(kept.macs(at: came.addingTimeInterval(14 * day)).isEmpty)
@@ -48,8 +43,8 @@ struct KeptTailnetsTests {
     let day: TimeInterval = 24 * 60 * 60
     let came = Date(timeIntervalSinceReferenceDate: 0)
     let work = KeyHash.sample("Work")
-    kept.heard([try mac("Office", 2)], from: work, at: came)
-    kept.heard([try mac("desk", 3)], from: KeyHash.sample("Studio"), at: came.addingTimeInterval(13 * day))
+    kept.heard([try .sample("Office", 2)], from: work, at: came)
+    kept.heard([try .sample("desk", 3)], from: KeyHash.sample("Studio"), at: came.addingTimeInterval(13 * day))
     kept.keep(only: [work, KeyHash.sample("Studio")], at: came.addingTimeInterval(14 * day))
     let encoder = JSONEncoder()
     let stored = try encoder.encode(kept)
@@ -77,7 +72,7 @@ struct KeptTailnetsTests {
   @Test("a kept Mac never says it is online, as its list may be days old")
   func neverOnline() throws {
     var kept = KeptTailnets()
-    kept.heard([try mac("Office", 2)], from: KeyHash.sample("Work"), at: .now)
+    kept.heard([try .sample("Office", 2)], from: KeyHash.sample("Work"), at: .now)
     let macs = kept.macs(at: .now)
     #expect(macs.map(\.online) == [nil])
   }
@@ -104,7 +99,7 @@ struct KeptTailnetsTests {
   func lineHasNoNames() throws {
     var kept = KeptTailnets()
     #expect(kept.line(at: .now) == "none")
-    kept.heard([try mac("Office", 2)], from: KeyHash.sample("Work"), at: Date(timeIntervalSinceReferenceDate: 0))
+    kept.heard([try .sample("Office", 2)], from: KeyHash.sample("Work"), at: Date(timeIntervalSinceReferenceDate: 0))
     let line = kept.line(at: Date(timeIntervalSinceReferenceDate: 720))
     #expect(line == "1 from 1 Mac, the newest 12 min ago")
   }

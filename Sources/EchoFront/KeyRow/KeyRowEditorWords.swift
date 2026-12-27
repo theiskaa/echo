@@ -179,9 +179,17 @@ package enum KeyRowEditorWords {
     )
   }
 
-  /// What VoiceOver reads for a key and its part: "Shift, Middle".
+  /// What VoiceOver reads for a key that stays, and its part: "More Keys, Right".
   package static func spoken(_ name: String, in part: String) -> String {
     String(localized: "\(name), \(part)", comment: "Customize Keys, VoiceOver: a key's name, then its part")
+  }
+
+  /// What VoiceOver reads for a key the person can move: "Shift, Middle, 3 of 9".
+  package static func spoken(_ name: String, in part: String, at place: Int, of count: Int) -> String {
+    String(
+      localized: "\(name), \(part), \(place) of \(count)",
+      comment: "Customize Keys, VoiceOver: a key's name, its part, then its place among the part's keys"
+    )
   }
 
   /// Under the name, once the shortcut has its key: "Left empty, it is called ⇧⌘F4."
@@ -208,7 +216,7 @@ package enum KeyRowEditorWords {
   /// ⌃⌘Q, which can't be saved.
   package static func locks(_ mac: String) -> String {
     String(
-      localized: "Locks \(mac)'s screen, which Echo can't unlock, so it can't be a shortcut.",
+      localized: "Locks \(mac)'s screen, which cuts you off until it's unlocked, so it can't be a shortcut.",
       comment: "The shortcut's form: under ⌃⌘Q, which Save refuses; the Mac's name"
     )
   }

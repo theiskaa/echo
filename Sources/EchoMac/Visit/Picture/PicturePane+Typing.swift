@@ -218,13 +218,9 @@ extension PicturePane {
   // Fit or 100% chosen by the pane itself, through the visit, so the window's controls say it too: for a zoom to type,
   // `zoom` past Fit about `place`.
   private func choose(_ scale: ViewerScale, zoom: PictureZoom? = nil, about place: CGPoint? = nil) {
-    choosingScale = true
-    choosingZoom = zoom
-    choosingAbout = place
+    choosing = (zoom, place)
+    defer { choosing = nil }
     events.event(.scale(scale))
-    choosingAbout = nil
-    choosingZoom = nil
-    choosingScale = false
   }
 
   // The person moved what shows themselves: the caret isn't kept in sight until they type, and the move under way
