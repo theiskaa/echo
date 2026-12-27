@@ -32,34 +32,10 @@ extension SpeakerSession {
         ),
         center: .default
       )
-      session.countLosses()
+      session.countLosses(by: OutputLoss.watch)
       return session
     #else
       SpeakerSession(switching: Switch(prepare: {}, activate: {}, deactivate: {}), center: .default)
     #endif
   }
-
-  #if os(iOS)
-    // Counts, for the app's life, each time the output goes away as a speaker would end for it: the device it played
-    // on gone, another app interrupting, or the media services restarting.
-    private func countLosses() {
-      let lost: @Sendable () -> Void = { [weak self] in self?.outputLost() }
-      // Watched by the session, which removes them as it goes.
-      watch(AVAudioSession.routeChangeNotification) { note in
-        let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-        if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
-          lost()
-        }
-      }
-      watch(AVAudioSession.interruptionNotification) { note in
-        let kind = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-        if kind == AVAudioSession.InterruptionType.began.rawValue {
-          lost()
-        }
-      }
-      watch(AVAudioSession.mediaServicesWereResetNotification) { _ in
-        lost()
-      }
-    }
-  #endif
 }
