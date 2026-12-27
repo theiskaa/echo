@@ -139,16 +139,27 @@ struct TrackpadLessonView: View {
     .accessibilityHint(lesson.note)
   }
 
+  // Skip, taking a finger's touch about its word and only the word's room in the row. The button itself is that large,
+  // as a touch past a button's edges goes to the picture's own view under the lesson, whatever its content shape.
   private var skipButton: some View {
-    Button(action: skip) {
-      Text(lesson.skip)
-        .lineLimit(1)
-        .fixedSize()
-        .contentShape(ControlTouch.mark)
-    }
-    .font(Typography.small.weight(.semibold))
-    .foregroundStyle(Colors.padLink)
-    .buttonStyle(.borderless)
+    skipWord
+      .hidden()
+      .overlay {
+        Button(action: skip) {
+          skipWord
+            .frame(minWidth: TrackpadLessonLayout.skipTouch, minHeight: TrackpadLessonLayout.skipTouch)
+            .contentShape(.rect)
+        }
+        .foregroundStyle(Colors.padLink)
+        .buttonStyle(.borderless)
+      }
+  }
+
+  private var skipWord: some View {
+    Text(lesson.skip)
+      .font(Typography.small.weight(.semibold))
+      .lineLimit(1)
+      .fixedSize()
   }
 }
 
