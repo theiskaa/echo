@@ -52,6 +52,9 @@ final class EchoController {
   private(set) var reopening = false
   /// Whether Echo is closed to sessions for an update, until it opens again or quits.
   private(set) var closedForUpdate = false
+  /// Whether another account is in front on this Mac: one copy of Echo listens on a Mac, so this account's shares only
+  /// while it is in front, and the switch stays as the person set it.
+  private(set) var isBehind: Bool
   /// Whether an install has taken this Mac's sharing as it stood, so its switch holds until Echo quits or opens again.
   var handingOver = false
   /// Whether this Mac was shared as Echo last closed for an update.
@@ -127,6 +130,7 @@ final class EchoController {
   ///   - pause: Waits; the clock's sleep unless given.
   ///   - handingOver: Whether this copy was opened by an update to take over from the copy it replaces, so its switch,
   ///     its Macs and its visits stay shut until ``takeOver()``.
+  ///   - isBehind: Whether another account is in front on this Mac now, so sharing waits until this one is.
   init(
     thisMac: Result<ThisMac, LinkError>,
     tailnet: Tailnet,
@@ -139,8 +143,10 @@ final class EchoController {
     elapsed: @escaping () -> Duration = ContinuousClock.continuous.elapsed(),
     serving: Serving = .live,
     pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-    handingOver: Bool = false
+    handingOver: Bool = false,
+    isBehind: Bool = false
   ) {
+    self.isBehind = isBehind
     self.folders = folders
     self.now = now
     self.elapsed = elapsed
@@ -306,8 +312,8 @@ final class EchoController {
     Task { await action(service) }
   }
 
-  /// Starts sharing this Mac, unless it is shared already or has no key.
-  func startSharing() {
+  // Starts sharing this Mac, unless it is shared already or has no key.
+  private func startSharing() {
     guard let thisMac, service == nil else {
       return
     }
@@ -389,10 +395,13 @@ final class EchoController {
   }
 
   /// Sharing as the person left it: started when it's on and nothing still holds the port, else shown off. What waits
-  /// for the introduction (``sharingWaits``) stays off, unless the person has switched it on.
+  /// for the introduction (``sharingWaits``) stays off, unless the person has switched it on; and behind another
+  /// account it is shown as they left it and starts once this one is in front.
   func resumeSharing() {
     if !preferences.shareThisMac || (sharingWaits && !sharing) {
       sharing = false
+    } else if isBehind {
+      sharing = thisMac != nil
     } else if service == nil, let left = stopLeft {
       // A new service knows nothing of the Stop: it starts once the Stop has run its time, shown on meanwhile.
       sharing = thisMac != nil
@@ -407,6 +416,34 @@ final class EchoController {
     lifetime.stop()
     sharing = false
     host = HostState()
+  }
+
+  /// Another account came in front, or this one is back in front. Behind, sharing stops, telling the viewer why, so
+  /// Echo in the account in front can listen; back in front it starts again as the person left it, unless Echo is
+  /// closed.
+  ///
+  /// - Parameter behind: Whether another account is in front.
+  func accountMoved(behind: Bool) {
+    isBehind = behind
+    lifetime.startOver()
+    // What kept this copy from listening is over with the switch: it tries afresh.
+    if failure == .link(.cantListen) {
+      failure = nil
+    }
+    if behind {
+      // What the service said is over with it: the next one says its own.
+      if let said = host.problem, failure == .link(said) {
+        failure = nil
+      }
+      Log.sharing.notice("Another account is in front: sharing here stops until this one is again")
+      if service != nil {
+        lifetime.stop(otherAccount: true)
+        host = HostState()
+      }
+    } else if !isClosed {
+      Log.sharing.notice("This account is in front again")
+      resumeSharing()
+    }
   }
 
   /// Shuts Echo to sessions for an update, or opens it again.

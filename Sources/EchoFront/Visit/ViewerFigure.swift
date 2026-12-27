@@ -3,6 +3,7 @@ enum ViewerFigure {
   static let ready = "checkmark"
   static let away = "minus"
   static let stopped = "stop.fill"
+  static let otherAccount = "person.2.fill"
   static let noSignal = "wifi.slash"
   static let notAllowed = "hand.raised.fill"
   static let unpaired = "link.badge.plus"

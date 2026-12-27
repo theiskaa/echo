@@ -219,8 +219,8 @@ enum MobileWords {
   )
   static let otherKeyDetail = String(
     localized: """
-      That happens when Echo is installed again, or when another Mac has its address. Pair again only if you know Echo \
-      was installed again.
+      That happens when another account is in front there, when Echo is installed again, or when another Mac has its \
+      address. Pair again only if you know Echo was installed again.
       """,
     comment: "A paired Mac's page on iOS: under It answered with a different key, over Pair Again…"
   )

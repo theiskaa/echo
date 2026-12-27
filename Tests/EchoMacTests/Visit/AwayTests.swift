@@ -42,4 +42,17 @@ struct AwayTests {
     #expect(Away.at(locked: false, onConsole: false).isAway)
     #expect(!Away.at(locked: false, onConsole: true).isAway)
   }
+
+  @Test("only another account in front puts this one behind it, never a lock or sleep alone")
+  func behindOnlyByAccount() {
+    #expect(!Away.at(locked: true, onConsole: true).isBehind)
+    #expect(Away.at(locked: false, onConsole: false).isBehind)
+    var away = Away()
+    away.note(.asleep, holds: true)
+    #expect(!away.isBehind)
+    away.note(.otherUser, holds: true)
+    #expect(away.isBehind)
+    away.note(.otherUser, holds: false)
+    #expect(!away.isBehind)
+  }
 }

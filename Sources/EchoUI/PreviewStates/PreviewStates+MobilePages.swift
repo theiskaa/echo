@@ -217,7 +217,8 @@
 
     static let otherKeyNote = OtherKeyNoteState(
       title: "It answered with a different key",
-      detail: "That happens when Echo is installed again, or when another Mac has its address. "
+      detail: "That happens when another account is in front there, when Echo is installed again, or when another Mac "
+        + "has its address. "
         + "Pair again only if you know Echo was installed again.",
       pairAgain: "Pair Again…"
     )

@@ -59,6 +59,8 @@ public struct Watching: Equatable, Sendable {
   public var filesUnreadable = false
   /// Whether the person there ended the session.
   public var ended = false
+  /// Whether it ended because another account came in front there, as it said just before.
+  public var otherAccount = false
   /// Whether the shared Mac has stopped answering for a moment, as when it sleeps or drops off the network: the
   /// picture is paused until it answers, or the link ends.
   public var silent = false

@@ -51,14 +51,15 @@ extension HostService {
     await serve(link)
   }
 
-  // A Mac that isn't let in is told it ended, which a viewer reads as a Stop, unless sharing closed for an app update:
-  // then its link goes without a word, so it finds Echo here not answering, as it will once this copy quits, or tries
-  // again, as after a drop, until the new copy lets it in.
+  // A Mac that isn't let in is told it ended, which a viewer reads as a Stop, and that another account came in front
+  // here where that is why, unless sharing closed for an app update: then its link goes without a word, so it finds
+  // Echo here not answering, as it will once this copy quits, or tries again, as after a drop, until the new copy lets
+  // it in.
   func turnAway(_ link: Link) async {
     if closedForUpdate {
       link.discard()
     } else {
-      await HostSession.sayGoodbye(on: link, pause: pause)
+      await HostSession.sayGoodbye(farewell, on: link, pause: pause)
     }
   }
 

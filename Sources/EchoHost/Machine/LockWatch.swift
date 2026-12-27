@@ -112,8 +112,12 @@ public final class LockWatch: NSObject, Sendable {
     return !session.locked && session.inFront
   }
 
-  /// Whether this account's session is the one in front, rather than another account's after a switch of users.
+  /// Whether this account's session is the one in front, rather than another account's after a switch of users: in
+  /// front when the session can't be read, as a Mac taken to be behind doesn't share until a switch says otherwise.
   public static var isOnConsole: Bool {
-    now.inFront
+    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+      return true
+    }
+    return session[kCGSessionOnConsoleKey as String] as? Bool ?? false
   }
 }

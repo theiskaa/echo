@@ -100,6 +100,13 @@
       button: "Open Again"
     )
 
+    static let otherAccount = retryMessage(
+      symbol: "person.2.fill",
+      title: "Studio switched away from your account",
+      body: "Echo shares only the account in front. Switch back to yours on Studio, then open it again.",
+      button: "Open Again"
+    )
+
     static let cantReach = retryMessage(
       symbol: "wifi.slash",
       title: "Can't reach Studio",
@@ -140,8 +147,8 @@
       badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
       title: "This may not be your Studio",
       body:
-        "It answered with a different key, as it does after Echo is installed again. Pair again only if you know that "
-        + "happened.",
+        "It answered with a different key. If another account is in front there, switch back to yours. Pair again "
+        + "only if you know Echo was installed again.",
       secondary: ViewerAction(title: "Pair Again…", event: .pairAgain),
       action: ViewerAction(title: "Close", event: .close, isDefault: true),
       escape: .close
@@ -245,8 +252,8 @@
 
     /// Every viewer state without a picture, one of each.
     static let everyState = [
-      ended, cantReach, lost, notAllowed, lostPairing, otherKey, newer, older, screenRecordingOff, reopening,
-      pictureStopped, cantDecode, cantDraw, compare, matched, codesDiffer, locked,
+      ended, otherAccount, cantReach, lost, notAllowed, lostPairing, otherKey, newer, older, screenRecordingOff,
+      reopening, pictureStopped, cantDecode, cantDraw, compare, matched, codesDiffer, locked,
     ]
 
     /// A picture paused a moment ago, as the link went silent while controlling: dimmed, with Reconnecting in the

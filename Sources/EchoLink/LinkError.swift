@@ -66,7 +66,8 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       )
     case .cantListen:
       String(
-        localized: "Echo couldn't listen for other Macs. Quit any other copy of Echo, then turn sharing on again.",
+        localized:
+          "Echo couldn't listen for other Macs. Quit any other copy of Echo, in other accounts too, then turn sharing on again.",
         comment: "Sharing can't start"
       )
     case .overfull:

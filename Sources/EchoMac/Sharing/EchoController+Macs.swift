@@ -229,7 +229,8 @@ extension EchoController {
     }
     if isFirst, !paired.isEmpty, preferences.shareThisMac, !preferences.hasShared {
       // Shared before by an Echo that didn't keep that it was, so no page of the introduction holds it up.
-      startSharing()
+      preferences.hasShared = true
+      resumeSharing()
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
     // Set only when it changes: each set writes the user defaults.

@@ -694,6 +694,17 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("a visit whose link ends right after its Mac said another account came in front ends for that too")
+  func otherAccountWithoutNotice() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    let (_, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
+    try await mac.control.send(.otherAccount(OtherAccount()))
+    await eventually { visit.state.watched?.otherAccount == true }
+    close()
+    await untilObserved { visit.shown?.ended == true }
+    #expect(visit.state.phase == .ended(.otherAccount))
+  }
+
   @Test("the visit's input knows that the Mac types what came late once the Mac says so, and when its replies are late")
   func typesLate() async throws {
     let (link, mac, close) = RecordedFront.studioPair()

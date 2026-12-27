@@ -76,4 +76,6 @@ public enum ControlMessage: Sendable, Equatable {
   case lid(Lid)
   /// The shared Mac posts typing that waited out a stall where only the viewer's own input moved its focus since.
   case typesLate(TypesLate)
+  /// Another account came in front on the shared Mac, which ends the session next.
+  case otherAccount(OtherAccount)
 }

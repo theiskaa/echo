@@ -14,6 +14,8 @@ final class SharingLifetime {
   @ObservationIgnored private(set) var service: HostService?
   // The task the service runs in, which stopping cancels.
   @ObservationIgnored private var task: Task<Void, Never>?
+  // The last service switched off winding down, which quitting waits for.
+  @ObservationIgnored private var winding: Task<Void, Never>?
   // Sharing that couldn't listen is started again later: how many times so far, and the wait for the next.
   @ObservationIgnored private var tries = 0
   @ObservationIgnored private let again: Hold
@@ -83,17 +85,21 @@ final class SharingLifetime {
 
   /// Stops the service at once; it winds down behind, counted in ``stopsUnderway`` until it has, and then its run is
   /// cancelled.
-  func stop() {
+  ///
+  /// - Parameter otherAccount: Whether it stops as another account came in front, which its viewer is told.
+  func stop(otherAccount: Bool = false) {
     let task = task
     let stopping = service
     let stop = serving.stop
     stopsUnderway += 1
-    // Unstructured: turning sharing off returns at once; the service winds down behind it, which an update waits for.
-    Task {
+    // Unstructured: turning sharing off returns at once; the service winds down behind it, which an update and
+    // quitting wait for.
+    winding = Task { [winding] in
       if let stopping {
-        await stop(stopping)
+        await stop(stopping, otherAccount)
       }
       task?.cancel()
+      await winding?.value
       stopsUnderway -= 1
     }
     service = nil
@@ -104,13 +110,13 @@ final class SharingLifetime {
     service = nil
   }
 
-  /// Stops the service sharing this Mac and returns once its session is over, as before Echo quits: its run goes on
-  /// until cancelled.
+  /// Stops the service sharing this Mac and returns once its session is over, and that of one switched off just before,
+  /// as before Echo quits: its run goes on until cancelled.
   func stopAndWait() async {
-    guard let service else {
-      return
+    if let service {
+      await serving.stop(service, false)
     }
-    await serving.stop(service)
+    await winding?.value
   }
 
   /// Cancels the run and waits for it to end, as before a new copy of Echo listens: `stopping` is let go, but a service
@@ -146,7 +152,8 @@ final class SharingLifetime {
     again.start(for: wait, then: start)
   }
 
-  /// Calls off a wait to start again and counts the tries from none, as the person switched sharing.
+  /// Calls off a wait to start again and counts the tries from none, as the person switched sharing or another
+  /// account came or went in front.
   func startOver() {
     again.stop()
     tries = 0

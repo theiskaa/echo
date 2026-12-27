@@ -11,7 +11,7 @@ import Testing
 struct ViewerPresenterEndingsTests {
   private let endings: [ViewerEnding] = [
     .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
-    .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
+    .otherAccount, .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
     .inviteSpent(used: true), .inviteSpent(used: false), .otherMacPaired,
   ]
 
@@ -133,6 +133,14 @@ struct ViewerPresenterEndingsTests {
     #expect(message?.device == ChromeFacts.there)
     #expect(message?.badge == ViewerBadge(symbol: ViewerFigure.stopped, tone: .ended))
     #expect(message?.secondary == ViewerAction(title: ViewerWords.close, event: .close))
+    #expect(message?.action == ViewerAction(title: ViewerWords.openAgain, event: .again, isDefault: true))
+  }
+
+  @Test("another account in front there says so, not that the session was ended, and offers Open Again")
+  func otherAccount() {
+    let message = ChromeFacts.chrome(.ended(.otherAccount)).message
+    #expect(message?.title == ViewerWords.otherAccount("work"))
+    #expect(message?.body == ViewerWords.otherAccountBody("work"))
     #expect(message?.action == ViewerAction(title: ViewerWords.openAgain, event: .again, isDefault: true))
   }
 

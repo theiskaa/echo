@@ -126,6 +126,8 @@ public actor HostService {
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false
+  // What a Mac let in as sharing is turned off is told, as the session running is.
+  var farewell = Closing.goodbye
   // Set once sharing closed for an app update: a Mac arriving from then on is told nothing, as the update is no Stop.
   var closedForUpdate = false
   // Fires once this Mac keeps too much of what connections left (`EndedConnections`): no Mac more is let in, while
@@ -372,17 +374,21 @@ public actor HostService {
     current.end.yield(closing)
     current.end.finish()
     // Handing over, the same viewer's next session follows at once: this Mac's banner doesn't flicker for it.
-    if closing == .goodbye {
+    if closing != .handOver {
       clearViewer()
     }
   }
 
   /// Ends the current session, telling the viewer, and returns once it is over: what turning sharing off does before
   /// it stops listening, so the viewer hears the session ended instead of trying to reconnect.
-  public func stop() async {
+  ///
+  /// - Parameter otherAccount: Whether it stops as another account came in front on this Mac, which the viewer is told.
+  public func stop(otherAccount: Bool = false) async {
+    let closing: Closing = otherAccount ? .otherAccount : .goodbye
     sharingStops = true
+    farewell = closing
     // Before anything is waited for: the session, or one seated and waiting to start, ends now, and its input with it.
-    endSession()
+    end(closing)
     endInvites()
     stopWarm()
     await drops.close()
@@ -392,7 +398,7 @@ public actor HostService {
     }
     await withCheckedContinuation { finished in
       stopping.append(finished)
-      endSession()
+      end(closing)
     }
   }
 

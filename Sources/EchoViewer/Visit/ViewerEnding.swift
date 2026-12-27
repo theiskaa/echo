@@ -13,7 +13,10 @@ public enum ViewerEnding: Equatable, Sendable {
   case lostPairing
   /// The person there ended the session.
   case stopped
-  /// The Mac at that address isn't the one paired: a clean install there, or another Mac.
+  /// Another account came in front there, and Echo shares only the account in front.
+  case otherAccount
+  /// The Mac at that address isn't the one paired: a clean install there, another account in front, or
+  /// another Mac.
   case otherKey
   /// It runs another version of Echo: a newer one than this Mac's, or an older one.
   case otherVersion(newer: Bool)
