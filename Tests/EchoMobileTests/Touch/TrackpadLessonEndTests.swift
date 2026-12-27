@@ -49,6 +49,30 @@ struct TrackpadLessonEndTests {
     #expect(clicks(sent).isEmpty)
   }
 
+  @Test("a practised drag a finger carries as the lesson is skipped drops at its lift, though the drag lock is on")
+  func skipLeavesTheCarriedDrag() {
+    let (input, sent) = lesson()
+    input.startDrag(in: picture, at: .zero)
+    input.fingerLanded(at: .seconds(1))
+    input.padLanded(sample(.zero, at: .seconds(1)), stroke: .pointer(Click.primary), locks: true, in: picture)
+    input.skipLesson()
+    #expect(input.padHolds)
+    _ = input.padLifted(sample(.zero, at: .seconds(2)), cancelled: false, in: travel)
+    #expect(!input.padHolds)
+    #expect(clicks(sent).isEmpty)
+  }
+
+  @Test("a real drag held before the lesson began is still held as the lesson is skipped")
+  func skipKeepsTheRealDrag() {
+    let (input, sent) = trackpad()
+    input.startDrag(in: picture, at: .zero)
+    input.startLesson()
+    input.skipLesson()
+    #expect(input.padLocked)
+    let clicks = clicks(sent)
+    #expect(clicks.map(\.down) == [true])
+  }
+
   @Test("a tap practised before the lesson is skipped arms no drag for the touch after it")
   func skippedPracticeArmsNothing() {
     let clock = ManualClock()

@@ -81,7 +81,9 @@ extension StageInput {
     var signs = cancelled ? [] : overdue(at: sample.time, in: room)
     signs += carry(oneFinger.lifted(sample, cancelled: cancelled), in: room, at: sample.time)
     measure { $0.rested(wobbling: oneFinger.wobble) }
-    let drops = cancelled ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
+    // A practised press whose lesson ended under the finger waits for nothing, as the Mac never had it.
+    let practiceOver = practice.holds && !practising
+    let drops = cancelled || practiceOver ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
     if drops {
       signs += dropped(in: room.picture, at: sample.time, byHand: !cancelled)
     }

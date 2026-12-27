@@ -177,6 +177,11 @@
     /// finger lifted on the pad, as VoiceOver started the drag, the ring stands in the pad's middle.
     func showHeld() {
       let shown = pane?.input.padDrag.shown ?? .free
+      // The button came up with no sign to the fingers, as a lesson skipped or a mouse's press drops a drag.
+      if shown == .free, fingers.held == Click.primary {
+        fingers.held = nil
+        fingerWatch?.placeAgain()
+      }
       let at = pad.map { $0.contains(fingers.leadPoint) ? fingers.leadPoint : CGPoint(x: $0.midX, y: $0.midY) }
       switch shown {
       case .grace(let ends):
