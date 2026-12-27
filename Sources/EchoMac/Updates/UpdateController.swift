@@ -218,7 +218,7 @@ final class UpdateController {
         staged = try await prepare()
       } catch {
         guard !Task.isCancelled else { return }
-        phase = .failed(error, release)
+        failed(error, release: release)
         return
       }
       let outcome = await install.run(staged, release: release, from: source)
@@ -246,9 +246,14 @@ final class UpdateController {
       }
     case .failed(let failure):
       if failure.blocksUpdates { blocked = failure }
-      phase = .failed(failure, release)
+      failed(failure, release: release)
     case .cancelled:
       break
     }
+  }
+
+  private func failed(_ failure: UpdateFailure, release: UpdateRelease) {
+    Log.updates.error("The update failed: \(String(describing: failure), privacy: .public)")
+    phase = .failed(failure, release)
   }
 }

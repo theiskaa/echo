@@ -36,6 +36,7 @@ struct UpdateCheck {
       }
     } catch {
       guard !Task.isCancelled else { return }
+      Log.updates.error("The check for an update failed: \(String(describing: error), privacy: .public)")
       show(isQuiet() ? .idle : .failed(error, nil))
     }
   }

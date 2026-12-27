@@ -52,11 +52,11 @@ nonisolated struct UpdateSource: Sendable {
   ///   ``key`` or isn't well formed.
   @concurrent func check(through transport: UpdateTransport) async throws(UpdateFailure) -> UpdateRelease {
     let data: Data
-    do {
-      let (body, response) = try await transport.fetch(feed, Self.maximumFeedBytes)
-      guard Self.accepts(response, at: feed) else { throw UpdateFailure.network }
-      data = body
-    } catch { throw .network }
+    let response: URLResponse
+    do { (data, response) = try await transport.fetch(feed, Self.maximumFeedBytes) } catch {
+      throw Self.unreached(error)
+    }
+    guard Self.accepts(response, at: feed) else { throw .network }
     return try UpdateRelease.verified(data, key: key)
   }
 
@@ -82,7 +82,7 @@ nonisolated struct UpdateSource: Sendable {
     }
     let file: URL
     let response: URLResponse
-    do { (file, response) = try await downloaded } catch { throw .network }
+    do { (file, response) = try await downloaded } catch { throw Self.unreached(error) }
     guard Self.accepts(response, at: url) else {
       try? FileManager.default.removeItem(at: file)
       throw .network
@@ -142,7 +142,21 @@ nonisolated struct UpdateSource: Sendable {
 
   // Only a direct answer from the address asked: redirects are refused, so a 3xx comes back as itself.
   private static func accepts(_ response: URLResponse, at url: URL) -> Bool {
-    (response as? HTTPURLResponse)?.statusCode == okStatus && response.url == url
+    let status = (response as? HTTPURLResponse)?.statusCode
+    guard status == okStatus, response.url == url else {
+      Log.updates.error("The update server's answer was refused, its status \(status ?? 0, privacy: .public)")
+      return false
+    }
+    return true
+  }
+
+  // Every way it can fail reads alike on the card, so the log says which it was: a full disk comes here too.
+  private static func unreached(_ error: any Error) -> UpdateFailure {
+    let reason = error as NSError
+    if !Task.isCancelled {
+      Log.updates.error("A download failed: \(reason.domain, privacy: .public) \(reason.code, privacy: .public)")
+    }
+    return .network
   }
 
   // The file's SHA-256, in lowercase hex, when it is exactly `size` bytes.
