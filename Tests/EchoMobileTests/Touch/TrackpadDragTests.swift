@@ -395,18 +395,19 @@ struct TrackpadDragTests {
     #expect(moves(sent).last?.buttons == [])
   }
 
-  @Test("the lesson's drag left to run out before its regrip goes back to its start, and a cut one does too")
-  func lessonDragEndsTooSoon() {
-    let clock = ManualClock()
-    let (input, _) = lessonAtDrag(clock)
+  @Test("the lesson's drag lifted and left to run out ends the lesson, and a cut one goes back to its start")
+  func lessonDragWithoutRegrip() {
+    let (input, sent) = lessonAtDrag(ManualClock())
     drag(input, by: 80)
     _ = input.padLifted(sample(CGPoint(x: 80, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    #expect(input.lesson?.step == .regrip)
     _ = input.padWoke(at: .milliseconds(500) + PadDrag.grace, in: travel)
-    #expect(input.lesson?.step == .drag)
-    clock.advance(by: TrackpadLesson.seen)
-    drag(input, by: 80, from: .seconds(2))
-    _ = input.padJoined(in: travel, at: .seconds(3))
-    #expect(input.lesson?.step == .drag)
+    #expect(input.lessonEnded)
+    #expect(clicks(sent).isEmpty)
+    let (cut, _) = lessonAtDrag(ManualClock())
+    drag(cut, by: 80)
+    _ = cut.padJoined(in: travel, at: .seconds(1))
+    #expect(cut.lesson?.step == .drag)
   }
 
   private var travel: PadTravel {

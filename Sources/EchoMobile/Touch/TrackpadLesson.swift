@@ -4,10 +4,10 @@ import EchoUI
 /// The trackpad's lesson, a step for each of its gestures in their order (``PadGesture``), each passed only by doing
 /// it on the pad: a finger sliding far enough, a tap of one finger, two fingers scrolling far enough, a tap of two,
 /// then a whole drag: a tap, a pause and a move far enough, a lift and a finger back carrying it on far enough, and a
-/// drop the person makes. A drag that ends any other way before its drop goes back to its start, so its three steps
-/// pass only together. What is done before a step has stood long enough to be seen doesn't count, so a gesture already
-/// under way as the lesson begins, or as a step comes, never passes a step the person didn't see; a drag's regrip and
-/// drop follow the drag the lesson saw, and count at once. Pure.
+/// drop the person makes. A drag dropped by hand before a finger came back to it ends the lesson too, as it was a
+/// whole drag; one that ends any other way goes back to its start. What is done before a step has stood long enough to
+/// be seen doesn't count, so a gesture already under way as the lesson begins, or as a step comes, never passes a step
+/// the person didn't see; a drag's regrip and drop follow the drag the lesson saw, and count at once. Pure.
 nonisolated struct TrackpadLesson: Equatable {
   /// What tapped.
   enum Tap: Equatable {
@@ -104,11 +104,11 @@ nonisolated struct TrackpadLesson: Equatable {
   /// - Parameters:
   ///   - byHand: Whether the person made the drop: a lift, a tap, or a grace run out; not a cancel or a let go.
   ///   - time: When.
-  /// - Returns: Whether that passed the drop's step; a drag that ends any other way after its start goes back to it.
+  /// - Returns: Whether that ended the lesson; a drag that ends any other way after its start goes back to it.
   mutating func dropped(byHand: Bool, at time: Duration) -> Bool {
     switch step {
-    case .drop where byHand:
-      pass(at: time)
+    case .regrip where byHand, .drop where byHand:
+      step = nil
       return true
     case .regrip, .drop:
       step = .drag
