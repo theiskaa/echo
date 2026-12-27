@@ -134,7 +134,8 @@ public enum KeyRowLayout {
   public static let hold = Duration.milliseconds(400)
   /// How long after the person takes control a tap may be the second of a quick two on Take Control: the keys that come
   /// in the button's place take no touch then, and where the trackpad may have that place, a tap on it clicks nothing.
-  /// As long as the strip of typed text gives a line that came back. A starting value, not measured.
+  /// And how long after the trackpad's lesson is done or skipped a finger landing there presses nothing. As long as the
+  /// strip of typed text gives a line that came back. A starting value, not measured.
   public static let settle = Duration.milliseconds(500)
   /// How far past its edges a key that takes its press back keeps a finger: as far as the system's own buttons do,
   /// which the keys in a middle that scrolls are, measured on iOS 26.5 and 27.0.

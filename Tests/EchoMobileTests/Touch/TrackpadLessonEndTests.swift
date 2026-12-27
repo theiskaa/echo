@@ -1,6 +1,7 @@
 import CoreGraphics
 import EchoTestClock
 import EchoTestSupport
+import EchoUI
 import EchoWire
 import Testing
 
@@ -22,12 +23,64 @@ struct TrackpadLessonEndTests {
     #expect(clicks(sent).isEmpty)
   }
 
+  @Test("the second of two quick taps on Skip, landing on the pad, clicks nothing")
+  func secondTapOnSkipClicksNothing() {
+    let (input, sent) = lesson()
+    input.skipLesson()
+    land(input, at: .zero)
+    _ = input.padLifted(sample(.zero, at: .milliseconds(60)), cancelled: false, in: travel)
+    #expect(clicks(sent).isEmpty)
+  }
+
+  @Test("a practised drag the lock holds is dropped as the lesson is skipped, so a finger moves the Mac's pointer")
+  func skipDropsTheLockedDrag() {
+    let (input, sent) = lesson()
+    input.startDrag(in: picture, at: .zero)
+    #expect(input.padLocked)
+    input.skipLesson()
+    #expect(!input.padHolds)
+    let before = sent.all.count
+    land(input, at: .seconds(1))
+    let steps = 1...6
+    let slide = steps.map { sample(CGPoint(x: CGFloat($0) * 15, y: 0), at: .milliseconds(1000 + $0 * 16)) }
+    _ = input.padMoved(slide, in: travel)
+    let since = sent.all.dropFirst(before)
+    #expect(since.contains { if case .pointer = $0 { true } else { false } })
+    #expect(clicks(sent).isEmpty)
+  }
+
+  @Test("a practised drag a finger carries as the lesson is skipped drops at its lift, though the drag lock is on")
+  func skipLeavesTheCarriedDrag() {
+    let (input, sent) = lesson()
+    input.startDrag(in: picture, at: .zero)
+    input.fingerLanded(at: .seconds(1))
+    input.padLanded(sample(.zero, at: .seconds(1)), stroke: .pointer(Click.primary), locks: true, in: picture)
+    input.skipLesson()
+    #expect(input.padHolds)
+    _ = input.padLifted(sample(.zero, at: .seconds(2)), cancelled: false, in: travel)
+    #expect(!input.padHolds)
+    #expect(clicks(sent).isEmpty)
+  }
+
+  @Test("a real drag held before the lesson began is still held as the lesson is skipped")
+  func skipKeepsTheRealDrag() {
+    let (input, sent) = trackpad()
+    input.startDrag(in: picture, at: .zero)
+    input.startLesson()
+    input.skipLesson()
+    #expect(input.padLocked)
+    let clicks = clicks(sent)
+    #expect(clicks.map(\.down) == [true])
+  }
+
   @Test("a tap practised before the lesson is skipped arms no drag for the touch after it")
   func skippedPracticeArmsNothing() {
-    let (input, sent) = lesson()
+    let clock = ManualClock()
+    let (input, sent) = lesson(clock)
     land(input, at: .zero)
     _ = input.padLifted(sample(.zero, at: .milliseconds(60)), cancelled: false, in: travel)
     input.skipLesson()
+    clock.advance(by: KeyRowLayout.settle)
     land(input, at: .milliseconds(200))
     let rested = Duration.milliseconds(200) + OneFinger.rest + .milliseconds(10)
     _ = input.padMoved([sample(.zero, at: rested)], in: travel)
@@ -84,8 +137,7 @@ struct TrackpadLessonEndTests {
   }
 
   // The trackpad's lesson under way at its first step, seen, so what the pad does is practice.
-  private func lesson() -> (StageInput, Recorder<InputMessage>) {
-    let clock = ManualClock()
+  private func lesson(_ clock: ManualClock = ManualClock()) -> (StageInput, Recorder<InputMessage>) {
     let (input, sent) = StageInput.controlling(trackpad: true, clock: clock)
     input.startLesson()
     clock.advance(by: TrackpadLesson.seen)

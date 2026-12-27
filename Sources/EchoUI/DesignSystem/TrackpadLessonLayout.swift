@@ -39,6 +39,8 @@ public enum TrackpadLessonLayout {
   /// Between the lesson's parts, and between its two lines.
   static let gap = Spacing.m
   static let lineGap = Spacing.xs
+  /// The least Skip takes a touch across and down, as large as the bar's controls do.
+  static let skipTouch = ViewerLayout.control + ViewerLayout.controlTouchRoom * 2
   /// The dots of its steps: a dot's size, the step under way's width, and the room between them.
   static let dot: CGFloat = 6
   static let dotNow: CGFloat = 18

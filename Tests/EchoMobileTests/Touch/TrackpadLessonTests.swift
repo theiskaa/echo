@@ -61,12 +61,16 @@ struct TrackpadLessonTests {
     #expect(lesson.isDone)
   }
 
-  @Test("a drag that ends before its drop, cut short or dropped too soon, goes back to its start")
-  func dragEndsTooSoon() {
-    var early = dragStarted(at: .seconds(10))
-    let droppedEarly = done(&early, .drop(byHand: true), at: .seconds(11))
-    #expect(!droppedEarly)
-    #expect(early.step == .drag)
+  @Test("a drag dropped before a finger came back to it is a whole drag, and ends the lesson")
+  func dropWithoutRegrip() {
+    var lesson = dragStarted(at: .seconds(10))
+    let dropped = done(&lesson, .drop(byHand: true), at: .seconds(11))
+    #expect(dropped)
+    #expect(lesson.isDone)
+  }
+
+  @Test("a drag cut short before its drop goes back to its start")
+  func dragCutShort() {
     var cut = dragStarted(at: .seconds(10))
     _ = done(&cut, .slide(TrackpadLesson.regripTravel, holding: .regrip), at: .seconds(10))
     let cancelled = done(&cut, .drop(byHand: false), at: .seconds(11))
