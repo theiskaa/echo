@@ -169,7 +169,10 @@ final class MenuBarController: NSObject {
     // loses it at once. It closes on a click anywhere else and when Echo stops being active, as after ⌘Tab, and
     // the app the person was in gets the keyboard back.
     let front = NSWorkspace.shared.frontmostApplication
-    previous = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+    // Opened again while it fades, Echo is still in front, and the app from before is the one to go back to.
+    if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+      previous = front
+    }
     NSApplication.shared.activate()
     panel.isPutAway = false
     panel.makeKeyAndOrderFront(nil)
@@ -273,11 +276,13 @@ final class MenuBarController: NSObject {
         guard self.openings == opening else {
           return
         }
+        // A window of Echo's that was opened or clicked has the keyboard by now, and keeps it. Read before the panel
+        // goes, as macOS then hands the keyboard to whichever window of Echo's is next, though nobody asked for it.
+        let taken = NSApplication.shared.keyWindow.map { $0 !== self.panel } ?? false
         // Off the screen, so the keyboard goes where it would; then back, unseen, for the next opening.
         self.panel.orderOut(nil)
-        let others = NSApplication.shared.windows.contains { $0 !== self.panel && $0.isVisible && $0.canBecomeMain }
         // Only while Echo still has the keyboard: if the person went elsewhere meanwhile, that's where they are.
-        if !others, NSApplication.shared.isActive {
+        if !taken, NSApplication.shared.isActive {
           self.previous?.activate()
         }
         self.previous = nil

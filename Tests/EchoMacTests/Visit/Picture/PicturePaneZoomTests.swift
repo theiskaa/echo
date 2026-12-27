@@ -116,6 +116,17 @@ final class PicturePaneZoomTests {
     #expect(kept[display.id] == nil)
   }
 
+  @Test("on a Mac that always shows scroll bars, they take none of the room the picture is zoomed and scrolled in")
+  func scrollBarsTakeNoRoom() {
+    let pane = pane()
+    defer { pane.end() }
+    pane.show(scale: .actual)
+    // As AppKit does once the person has them always show.
+    pane.scroller.scrollerStyle = .legacy
+    pane.scroller.tile()
+    #expect(pane.zoomRoom == pane.bounds.size)
+  }
+
   @Test("the map stands in the top trailing corner just below the speaker")
   func mapUnderSpeaker() {
     let pane = pane()

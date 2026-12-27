@@ -54,6 +54,9 @@ final class PictureView: NSView {
   /// Whether every key is the other Mac's (``InputRoute/keysAreTheirs(_:covered:)``), over a paused picture too, where
   /// it goes nowhere rather than to a menu.
   var keysAreTheirs: () -> Bool = { false }
+  /// Whether something of Echo's over the picture, as the speaker, the map or the card, takes the pointer at a point in
+  /// the window: the tracking area hears the pointer there too.
+  var isBeneathOthers: (NSPoint) -> Bool = { _ in false }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -349,11 +352,16 @@ final class PictureView: NSView {
   }
 
   override func cursorUpdate(with event: NSEvent) {
-    shownPointer.cursor.set()
+    let shape = pointer(at: event.locationInWindow)
+    shape.cursor.set()
   }
 
   override func mouseMoved(with event: NSEvent) {
-    move(event)
+    if isBeneathOthers(event.locationInWindow) {
+      glide.stop()
+    } else {
+      move(event)
+    }
     showPointer()
   }
 

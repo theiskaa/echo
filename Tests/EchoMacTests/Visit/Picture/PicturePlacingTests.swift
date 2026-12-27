@@ -119,10 +119,10 @@ final class PicturePlacingTests {
     await eventually { pane.placing.isLeftOut }
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     let asked = told.count
-    for _ in 0..<PicturePlacing.firstPictureTries {
+    for _ in 0..<PictureWaits.tries {
       await waitOut()
     }
-    await eventually { told.count >= asked + PicturePlacing.firstPictureTries }
+    await eventually { told.count >= asked + PictureWaits.tries }
     await waitOut()
     await eventually { noPictures == 1 }
     #expect(pane.placing.stills.hidesLayer)
@@ -148,7 +148,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     pane.holdReports(.resizing)
     let asked = told.count
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await clock.until(asleep: Motion.firstPictureWait)
@@ -168,7 +168,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     pane.beginPinch(at: CGPoint(x: 400, y: 300), time: 0)
     pane.movePinch(1, time: 1)
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await clock.until(asleep: Motion.firstPictureWait)
@@ -182,7 +182,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     pane.see(false)
     let asked = told.count
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await clock.until(asleep: Motion.firstPictureWait)
@@ -306,10 +306,24 @@ final class PicturePlacingTests {
     let (pane, _) = pane()
     defer { pane.end() }
     pane.show(display: other)
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await eventually { noPictures == 1 }
+  }
+
+  @Test("once the other Mac starts another display than the one shown, the one shown is asked for until it starts")
+  func startedElsewhere() async {
+    let (pane, _) = pane()
+    defer { pane.end() }
+    let asked = told.count
+    #expect(!(await pane.started(StreamStarted(generation: 1, display: other.id, width: 100, height: 100))))
+    await waitOut()
+    await clock.until(asleep: Motion.firstPictureWait)
+    #expect(told.count == asked + 1)
+    #expect(told.last?.display == display.id)
+    #expect(await pane.started(generation(2)))
+    #expect(noPictures == 0)
   }
 
   @Test("a visit's end lets go of the picture kept, the stills and the wait for a first picture")

@@ -76,14 +76,21 @@ extension PictureView {
       .applying(shown.inverted())
   }
 
+  /// The shape this Mac's pointer has at a point in the window: the arrow over what stands over the picture.
+  func pointer(at point: NSPoint) -> PointerShape {
+    isBeneathOthers(point) ? .arrow : shownPointer
+  }
+
   /// This Mac's pointer takes the shape shown, while it is over the part of the picture that can be seen, in the key
   /// window: a shape that changes as the pointer rests, or control starting or stopping, shows without a move.
   func showPointer() {
     guard let window = hostWindow(), window.isKeyWindow else {
       return
     }
-    if seen.contains(onPicture(window.mouseLocationOutsideOfEventStream)) {
-      shownPointer.cursor.set()
+    let point = window.mouseLocationOutsideOfEventStream
+    if seen.contains(onPicture(point)) {
+      let shape = pointer(at: point)
+      shape.cursor.set()
     }
   }
 

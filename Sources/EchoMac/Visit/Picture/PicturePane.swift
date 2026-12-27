@@ -13,7 +13,7 @@ import SwiftUI
 /// out of the picture this Mac shares.
 final class PicturePane: NSView {
   let picture: PictureView
-  let scroller = NSScrollView()
+  let scroller = PictureScrollView()
   // Made with the first visit's chrome, as it has nothing to draw before.
   private var overlay: PassThroughHostingView<ViewerOverlay>?
   private let card = CornerCardView()
@@ -202,6 +202,7 @@ final class PicturePane: NSView {
     )
     super.init(frame: .zero)
     scroller.contentView = CenteringClipView()
+    scroller.scrollerStyle = .overlay
     scroller.documentView = picture
     scroller.hasHorizontalScroller = true
     scroller.hasVerticalScroller = true
@@ -240,6 +241,13 @@ final class PicturePane: NSView {
     }
     picture.isZooming = { [weak self] in
       self?.zooms.phase.isIdle == false
+    }
+    picture.isBeneathOthers = { [weak self] point in
+      guard let self else {
+        return false
+      }
+      let here = convert(point, from: nil)
+      return [map, card, speaker].contains { $0.hitTest(here) != nil }
     }
     picture.onPalette = events.openPalette
     input.palette = events.openPalette
