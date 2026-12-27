@@ -1,6 +1,6 @@
 import ScreenCaptureKit
 
-/// Hears that macOS stopped a stream: the person clicked Stop Sharing, took Screen Recording away, or the display went.
+/// Hears that a stream stopped: the person stopped it in macOS, took Screen Recording away, or the display went.
 /// A type of its own, as a stream takes its delegate when it is made and holds it weakly.
 final class StreamStops: NSObject, SCStreamDelegate, Sendable {
   private let stopped: @Sendable (HostError) -> Void
@@ -13,6 +13,8 @@ final class StreamStops: NSObject, SCStreamDelegate, Sendable {
   }
 
   func stream(_ stream: SCStream, didStopWithError error: any Error) {
+    let reason = error as NSError
+    Log.picture.notice("macOS stopped a stream: \(reason.code, privacy: .public)")
     stopped(Self.reason(error, screenRecording: CGPreflightScreenCaptureAccess()))
   }
 
@@ -21,8 +23,17 @@ final class StreamStops: NSObject, SCStreamDelegate, Sendable {
   /// - Parameters:
   ///   - error: The stream's error.
   ///   - screenRecording: Whether Echo may still record the screen.
-  /// - Returns: Screen Recording off when the person declined or took it away, else a failure.
+  /// - Returns: Screen Recording off when the person declined or took it away, stopped here when they stopped this
+  ///   stream alone, else a failure.
   static func reason(_ error: any Error, screenRecording: Bool) -> HostError {
-    (error as? SCStreamError)?.code == .userDeclined || !screenRecording ? .screenRecordingOff : .captureFailed
+    guard screenRecording else {
+      return .screenRecordingOff
+    }
+    let code = (error as? SCStreamError)?.code
+    return switch code {
+    case .userDeclined: .screenRecordingOff
+    case .userStopped: .stoppedHere
+    default: .captureFailed
+    }
   }
 }

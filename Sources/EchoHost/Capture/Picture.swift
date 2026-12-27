@@ -616,7 +616,7 @@ actor Picture {
     guard halts == life.halts else {
       return
     }
-    await stop(telling: reason == .screenRecordingOff ? .screenRecordingOff : .pictureFailed) { $0.stop() }
+    await stop(telling: reason.notice) { $0.stop() }
   }
 
   /// The picture stops by itself, as `ending` says, and the viewer is told why: nothing more goes out from what was

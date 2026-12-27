@@ -163,16 +163,11 @@ package enum ViewerWords {
     String(localized: "\(name) ended the session", comment: "Viewer: the other Mac ended the session")
   }
 
-  static func stoppedBody(_ name: String, here: Here) -> String {
-    guard !here.isTapped else {
-      return String(
-        localized: "You can open it again while \(name) is shared.",
-        comment: "Viewer on an iPad or iPhone: under the other Mac ended the session"
-      )
-    }
-    return String(
-      localized: "It was stopped on \(name). You can open it again while it's shared.",
-      comment: "Viewer: under the other Mac ended the session"
+  static func stoppedBody(_ name: String) -> String {
+    String(
+      localized:
+        "It was stopped on \(name), or another device opened it. After a stop, you can open it again in about 3 minutes.",
+      comment: "Viewer: under the other Mac ended the session, which turns this device away for a while after a stop"
     )
   }
 

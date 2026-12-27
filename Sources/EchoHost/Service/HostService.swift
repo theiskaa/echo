@@ -402,20 +402,23 @@ public actor HostService {
     }
   }
 
-  /// A Mac may no longer open this one without asking, and its session ends if it is the one connected; one being let
-  /// in as it is forgotten is turned away once in.
+  /// A Mac may no longer open this one without asking, and its session ends at once if it is the one connected, even
+  /// when the list then can't be saved; one being let in as it is forgotten is turned away once in.
   ///
   /// - Parameter key: Its key's hash.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved.
   public func stopAllowing(_ key: KeyHash) async throws(LinkError) {
-    if current?.key == key {
-      current?.soundGrant.withdraw()
-      current?.unlockGrant.withdraw()
-    }
     revocations.revoke(key)
+    // Before the save, which may wait for another copy of Echo or fail.
+    endVisit(of: key)
     try await store.stopAllowing(key)
     await drops.drop(key)
     await fetches.drop(key)
+    // Back while the list still allowed it, the Mac may have been let in again.
+    endVisit(of: key)
+  }
+
+  private func endVisit(of key: KeyHash) {
     stopWarm(for: key)
     if current?.key == key {
       endSession()

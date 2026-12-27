@@ -96,7 +96,9 @@
     static let ended = retryMessage(
       symbol: "stop.fill",
       title: "Studio ended the session",
-      body: "It was stopped on Studio. You can open it again while it's shared.",
+      body: """
+        It was stopped on Studio, or another device opened it. After a stop, you can open it again in about 3 minutes.
+        """,
       button: "Open Again"
     )
 

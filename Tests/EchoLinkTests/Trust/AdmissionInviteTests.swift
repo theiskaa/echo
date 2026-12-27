@@ -117,7 +117,7 @@ struct AdmissionInviteTests {
     #expect(door.asked.last?.code == nil)
     #expect(door.saved.all == ["Home"])
     #expect(steps.all == ["asking"])
-    #expect(!door.isGood(invite, from: viewerKey))
+    #expect(!door.isGood(invite, from: .sample("another device")))
   }
 
   @Test("a proof that matches no invite is answered invite spent, ran out, before any exchange, and asks nobody")

@@ -36,7 +36,8 @@ change the shortcut in Settings. To take control as soon as a Mac opens, turn on
 **Settings → Keyboard → Start in Control**.
 
 You can have one Mac open at a time. If you pick another in the sidebar, or choose **Pair…**, Echo
-asks before leaving the one that's open.
+asks before leaving the one that's open. A shared Mac shows its screen to one device at a time:
+when another device opens it, the first one is disconnected.
 
 ## From an iPhone or iPad
 
@@ -87,7 +88,10 @@ If you let a MacBook open your iMac, the iMac still needs your approval to open 
 You make these choices on the Mac you're sharing.
 
 - **Control** lets the device click and type. Leave it off if you only want to share the view.
-- **Remember** lets the device reconnect without asking you each time.
+  For an iPhone or iPad this isn't asked: before you show the code, open **Settings → This Mac** and
+  set **New devices can** to **Watch**.
+- **Remember** lets the device reconnect without asking you each time. An iPhone or iPad that
+  scanned a code is always remembered.
 - **Sound** lets a remembered device hear everything your Mac plays, including calls and alerts.
   Each connection starts muted. Use the speaker button above the picture to listen.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
@@ -142,7 +146,7 @@ picture pauses, they do nothing until it's back. Only the key for taking control
 ## Disconnect or remove access
 
 Choose **Disconnect** on the device you're using or click **Stop** in the banner on the shared
-Mac. A remembered device can still reconnect.
+Mac. After **Stop**, a remembered device can reconnect in about 3 minutes.
 
 To make it ask again, open **Settings → Devices** on the shared Mac and choose **Don't Let It
 Open This Mac…** from the **⋯** menu beside the device. To stop sharing with everyone, turn off

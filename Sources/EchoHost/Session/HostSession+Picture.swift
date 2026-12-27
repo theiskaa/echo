@@ -39,7 +39,7 @@ extension HostSession {
     case .success(let displays):
       try await link.control.send(.displays(displays))
     case .failure(let error):
-      try await sayPictureProblem(Self.notice(for: error), wires)
+      try await sayPictureProblem(error.notice, wires)
     }
   }
 
@@ -83,7 +83,7 @@ extension HostSession {
         wires.follow.yield(.shown(Shown(display: started.display, part: started.region != nil)))
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
-        try await sayPictureProblem(Self.notice(for: error), wires)
+        try await sayPictureProblem(error.notice, wires)
       }
     }
   }
@@ -155,18 +155,18 @@ extension HostSession {
   }
 
   // A picture that stopped takes its sound with it, here and at once, before the viewer is told: sound plays only
-  // beside a live picture, and only a new press brings it back.
+  // beside a live picture, and only a new press brings it back. One the person here stopped ends the session as Stop
+  // does, and its goodbye is what the viewer hears.
   private func sayPictureProblem(_ notice: Notice, _ wires: Wires) async throws(LinkError) {
     switch notice {
     case .pictureFailed, .screenRecordingOff:
       wires.soundGuard.expire()
+    case .ended:
+      await ties.told(notice)
+      return
     default:
       break
     }
     try await say(notice)
-  }
-
-  private static func notice(for error: HostError) -> Notice {
-    error == .screenRecordingOff ? .screenRecordingOff : .pictureFailed
   }
 }
