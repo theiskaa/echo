@@ -5,7 +5,6 @@ use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files;
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
-use crate::unlock::UnlockHold;
 use crate::wire::{
     ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame, frame_flags,
 };
@@ -70,11 +69,6 @@ pub enum UiEvent {
     ClipboardSynced(String),
     /// Something to say over the picture for a moment.
     Note(String),
-    UnlockFinished {
-        unlocked: bool,
-        hold: Option<UnlockHold>,
-        error: Option<String>,
-    },
     /// Another account came in front on the other computer, which ends the session next.
     OtherAccount,
     Disconnected(String),
@@ -572,7 +566,7 @@ async fn run_session(
                     }
                 }
                 ControlMessage::MayUnlock(allowed) => {
-                    info!("Mac native unlock allowed: {allowed}");
+                    info!("Mac lets this computer unlock it: {allowed}");
                     if let Ok(mut s) = ctrl_status.lock() {
                         s.may_unlock = allowed;
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));

@@ -16,7 +16,7 @@ import qs.Ui
 // `echo-linux list --json`, run as the panel opens.
 Panel {
   id: root
-  moduleName: "tgomareli.echo"
+  moduleName: "insanearts.echo"
 
   readonly property string command: String(setting("command", "") || Quickshell.env("HOME") + "/.local/bin/echo-linux")
   readonly property int port: Number(setting("port", 7678))

@@ -8,12 +8,14 @@ set -euo pipefail
 
 bin=$HOME/.local/bin/echo-linux
 unit=$HOME/.config/systemd/user/echo-host.service
-plugin=$HOME/.config/omarchy/plugins/tgomareli.echo
+plugins=$HOME/.config/omarchy/plugins
 lib=$HOME/.local/lib/echo-linux
 launcher=$HOME/.local/bin/echo-app
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 kept=${XDG_CONFIG_HOME:-$HOME/.config}/echo-linux
-id=tgomareli.echo
+id=insanearts.echo
+# What the plugin was called before it was Echo's own.
+former=tgomareli.echo
 
 forget=0
 case "${1:-}" in
@@ -30,8 +32,11 @@ rm -f "$unit"
 systemctl --user daemon-reload
 
 # Out of the bar first, so the shell doesn't keep a place for a plugin that is gone.
-omarchy-shell -q shell setPluginEnabled $id false
-rm -rf "$plugin"
+for each in $id $former; do
+  [[ -d $plugins/$each ]] || continue
+  omarchy-shell -q shell setPluginEnabled $each false
+  rm -rf "${plugins:?}/$each"
+done
 omarchy-shell -q shell rescanPlugins
 
 # Its window, closed first if it is open.
@@ -44,6 +49,8 @@ rm -f "$bin"
 
 if (( forget )); then
   rm -rf "$data/echo" "$kept"
+  # The logins of Macs an earlier Echo kept in the keyring, which nothing reads now.
+  command -v secret-tool > /dev/null && secret-tool clear service echo-linux || true
   echo "Echo is out, with its key, the devices it allowed, the Macs it was paired with, and its settings."
 else
   echo "Echo is out. Its key and the devices allowed are kept, in $data/echo, and its settings, in $kept."

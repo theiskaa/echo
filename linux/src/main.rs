@@ -1,20 +1,16 @@
 mod announce;
-mod canvas;
 mod chrome;
 mod clipboard;
 mod decode;
 mod encode;
 mod files;
 mod found;
-mod gui_launcher;
 mod host;
 mod identity;
 mod inhibit;
 mod inject;
 mod invite;
 mod keymap;
-mod keyring;
-mod launcher;
 mod paint;
 mod picture;
 mod render;
@@ -25,13 +21,11 @@ mod stock;
 mod tailscale;
 mod timing;
 mod transport;
-mod unlock;
 mod watch;
 mod wire;
 
 use crate::chrome::{Action, Chrome, Facts, Guest, Machine, Side, SideRow, UnlockTry};
 use crate::found::Found;
-use crate::gui_launcher::{LauncherController, LauncherEvent};
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::inhibit::ShortcutInhibitor;
 use crate::keymap::{
@@ -40,14 +34,12 @@ use crate::keymap::{
 use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
-use crate::unlock::{UnlockHold, UnlockSignal};
 use crate::wire::{
     CLIPBOARD_MAX_BYTES, InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES,
     modifiers, pointer_buttons,
 };
 
 pub(crate) enum AppEvent {
-    Launcher(LauncherEvent),
     Ui(UiEvent),
     /// The computers a look has found so far.
     Listed(Vec<Found>),
@@ -76,11 +68,11 @@ use winit::window::{CursorIcon, Fullscreen, Window, WindowAttributes, WindowId};
 #[derive(Parser)]
 #[command(
     name = "echo-linux",
-    about = "Native Linux viewer for Echo — low-latency 4:4:4 Mac screen sharing over Tailscale/QUIC"
+    about = "Echo for Linux: shares this computer, and opens a Mac that shares"
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Option<Commands>,
+    command: Commands,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -102,12 +94,6 @@ impl From<CmdArg> for CmdKeyMode {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Open Echo's native Wayland launcher window (default when run with no args)
-    Launch {
-        /// Use the terminal TUI picker instead of the native Echo GUI window
-        #[arg(long)]
-        tui: bool,
-    },
     /// List the Macs this computer can open: the paired ones, and any other found sharing on your tailnet or on
     /// this network
     List {
@@ -125,15 +111,6 @@ enum Commands {
         /// Start without grabbing Wayland/Hyprland compositor shortcuts
         #[arg(long)]
         no_grab: bool,
-        /// If the Mac is locked (or at LoginWindow), unlock it over Apple Screen Sharing (VNC/ARD) first
-        #[arg(long)]
-        unlock: bool,
-        /// macOS username for --unlock (defaults to saved keyring user, $USER, or interactive prompt)
-        #[arg(long)]
-        user: Option<String>,
-        /// Ignore saved keyring credentials and prompt interactively
-        #[arg(long)]
-        no_keyring: bool,
         /// Display name shown to the Mac during pairing/session (defaults to system hostname)
         #[arg(long)]
         name: Option<String>,
@@ -150,40 +127,6 @@ enum Commands {
         /// or anything else to stop. For Echo's window, which shows it all
         #[arg(long, hide = true)]
         events: bool,
-    },
-    /// Unlock a locked Mac via Apple Screen Sharing (VNC/ARD port 5900), then open Echo
-    Unlock {
-        /// Target Mac name, DNS name, or IP address
-        target: String,
-        /// macOS username (defaults to saved keyring user, $USER, or interactive prompt)
-        #[arg(long)]
-        user: Option<String>,
-        /// Ignore saved keyring credentials and prompt interactively
-        #[arg(long)]
-        no_keyring: bool,
-        /// Only unlock the Mac; do not open the Echo viewer window afterward
-        #[arg(long)]
-        no_connect: bool,
-        /// Skip the Echo lock-state check and force sending the unlock sequence over VNC/ARD
-        #[arg(long)]
-        force: bool,
-        /// Which Linux key acts as macOS Command when opening Echo
-        #[arg(long, value_enum, default_value = "super")]
-        cmd_key: CmdArg,
-        /// Start Echo without grabbing Wayland/Hyprland compositor shortcuts
-        #[arg(long)]
-        no_grab: bool,
-        /// Display name shown to the Mac during pairing/session (defaults to system hostname)
-        #[arg(long)]
-        name: Option<String>,
-        /// Auto-confirm pairing code locally
-        #[arg(long)]
-        yes: bool,
-    },
-    /// Manage saved macOS unlock credentials in the Linux system keyring (GNOME Keyring / Secret Service)
-    Auth {
-        #[command(subcommand)]
-        action: AuthCommands,
     },
     /// Forget a previously paired Mac locally
     Forget {
@@ -287,37 +230,18 @@ enum Commands {
     },
 }
 
-#[derive(Subcommand)]
-enum AuthCommands {
-    /// Save macOS unlock username + password in your system keyring for a Mac
-    Set {
-        /// Target Mac name, DNS name, or IP address
-        target: String,
-        /// macOS username (defaults to interactive prompt with $USER)
-        #[arg(long)]
-        user: Option<String>,
-    },
-    /// Remove saved unlock credentials from your system keyring for a Mac
-    Clear {
-        /// Target Mac name, DNS name, or IP address
-        target: String,
-    },
-}
-
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
     // What is said as events goes out alone, with the log beside it.
-    if matches!(cli.command, Some(Commands::Connect { events: true, .. })) {
+    if matches!(cli.command, Commands::Connect { events: true, .. }) {
         tracing_subscriber::fmt().with_env_filter(filter).with_writer(io::stderr).init();
     } else {
         tracing_subscriber::fmt().with_env_filter(filter).init();
     }
 
-    match cli.command.unwrap_or(Commands::Launch { tui: false }) {
-        Commands::Launch { tui: true } => launcher::run_launcher(),
-        Commands::Launch { tui: false } => cmd_launch_gui(),
+    match cli.command {
         Commands::Share { name, port, announce_as } => share::run(name, port, announce_as),
         Commands::Host { port, ask } => host::ask(ask, port),
         Commands::Watch { target, seconds, width, height, dump, stream, nudge, no_decode, tap } => {
@@ -343,14 +267,10 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Commands::Auth { action } => cmd_auth(action),
         Commands::Connect {
             target,
             cmd_key,
             no_grab,
-            unlock,
-            user,
-            no_keyring,
             name,
             yes,
             pair_only,
@@ -359,43 +279,10 @@ fn main() -> Result<()> {
         } => {
             if events {
                 cmd_connect_events(&target, dial, cmd_key.into(), !no_grab, name)
-            } else if unlock {
-                cmd_unlock(
-                    &target,
-                    user.as_deref(),
-                    !no_keyring,
-                    true,
-                    false,
-                    cmd_key.into(),
-                    !no_grab,
-                    name,
-                    yes,
-                )
             } else {
-                cmd_connect(&target, dial, cmd_key.into(), !no_grab, name, yes, false, pair_only, None)
+                cmd_connect(&target, dial, cmd_key.into(), !no_grab, name, yes, pair_only)
             }
         }
-        Commands::Unlock {
-            target,
-            user,
-            no_keyring,
-            no_connect,
-            force,
-            cmd_key,
-            no_grab,
-            name,
-            yes,
-        } => cmd_unlock(
-            &target,
-            user.as_deref(),
-            !no_keyring,
-            !no_connect,
-            force,
-            cmd_key.into(),
-            !no_grab,
-            name,
-            yes,
-        ),
     }
 }
 
@@ -409,68 +296,11 @@ fn cmd_identity() -> Result<()> {
     Ok(())
 }
 
-fn cmd_launch_gui() -> Result<()> {
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .context("creating tokio runtime")?;
-
-    let event_loop = EventLoop::<AppEvent>::with_user_event().build()?;
-    event_loop.set_control_flow(ControlFlow::Wait);
-    let proxy = event_loop.create_proxy();
-
-    let mut app = ViewerApp::new(rt.handle().clone(), proxy.clone(), default_viewer_name());
-    app.launcher = Some(LauncherController::new(rt.handle().clone(), proxy));
-
-    event_loop.run_app(&mut app)?;
-    app.unlock_hold = None;
-    Ok(())
-}
-
-fn cmd_auth(action: AuthCommands) -> Result<()> {
-    match action {
-        AuthCommands::Set { target, user } => {
-            let (_dial, stable) = tailscale::resolve_target(&target);
-            let existing = user
-                .or_else(|| keyring::saved_username(&stable));
-            let (username, mut password) = unlock::prompt_credentials(&stable, existing.as_deref())?;
-            let res = keyring::store(&stable, &username, &password);
-            unsafe {
-                for b in password.as_bytes_mut() {
-                    std::ptr::write_volatile(b, 0);
-                }
-            }
-            password.clear();
-            res?;
-            println!("Saved unlock login for {stable} ({username}) in system keyring.");
-            Ok(())
-        }
-        AuthCommands::Clear { target } => {
-            let (_dial, stable) = tailscale::resolve_target(&target);
-            keyring::clear(&stable)?;
-            println!("Cleared saved unlock login for {stable} from system keyring.");
-            Ok(())
-        }
-    }
-}
-
 fn cmd_list(json: bool) -> Result<()> {
-    // A Mac's row with the login saved for it, which the list itself doesn't know of.
-    let said = |list: &[found::Found]| {
-        let rows: Vec<serde_json::Value> = list
-            .iter()
-            .map(|mac| {
-                let mut row = serde_json::to_value(mac).unwrap_or_default();
-                row["login"] = keyring::saved_username(&mac.address).into();
-                row
-            })
-            .collect();
-        println!("{}", serde_json::Value::from(rows));
-    };
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let list = runtime.block_on(found::look(|list| {
         if json {
-            said(list);
+            println!("{}", serde_json::to_value(list).unwrap_or_default());
         }
     }))?;
     if json {
@@ -480,7 +310,7 @@ fn cmd_list(json: bool) -> Result<()> {
         println!("No Mac is sharing on your tailnet or on this network. Open Echo there and turn sharing on.");
         return Ok(());
     }
-    println!("{:<28} {:<22} {:<8} {:<16} {}", "NAME", "NOW", "PAIRED", "UNLOCK LOGIN", "ADDRESS");
+    println!("{:<28} {:<22} {:<8} {}", "NAME", "NOW", "PAIRED", "ADDRESS");
     for mac in list {
         let now = match (mac.sharing, mac.other_key, mac.route) {
             (_, true, _) => "answers with another key",
@@ -488,13 +318,11 @@ fn cmd_list(json: bool) -> Result<()> {
             (Some(true), _, _) => "sharing, on your tailnet",
             _ => "away",
         };
-        let login = keyring::saved_username(&mac.address).map(|user| format!("saved ({user})")).unwrap_or_else(|| "—".to_owned());
         println!(
-            "{:<28} {:<22} {:<8} {:<16} {}",
+            "{:<28} {:<22} {:<8} {}",
             mac.name,
             now,
             if mac.paired { "yes" } else { "no" },
-            login,
             mac.dial.as_deref().unwrap_or(&mac.address)
         );
     }
@@ -508,331 +336,6 @@ fn cmd_forget(target: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) enum LockProbe {
-    Unlocked,
-    Locked {
-        link: EchoLink,
-        may_unlock: bool,
-        lid_closed: bool,
-    },
-    /// Echo responded on port 7678 with an incompatible wire version (e.g. Mac updated ahead of
-    /// echo-linux or vice versa). Never touch VNC/ARD in this state.
-    Incompatible(String),
-    /// Could not reach or complete admission with Echo on port 7678. Never blindly type a saved
-    /// password in this state because the Mac may be unlocked with Echo stopped/unshared.
-    Unreachable(String),
-}
-
-pub(crate) async fn probe_echo_lock_state(
-    dial_addr: &str,
-    identity: &Identity,
-    pinned_key: crate::identity::KeyHash,
-    viewer_name: &str,
-) -> LockProbe {
-    let mut link = match EchoLink::dial(dial_addr, identity, Some(pinned_key), Duration::from_secs(3))
-        .await
-    {
-        Ok(l) => l,
-        Err(e) => return LockProbe::Unreachable(format!("{e:#}")),
-    };
-    if let Err(e) = link
-        .admit(viewer_name, true, |_, _| async { false })
-        .await
-    {
-        link.connection.close(0u32.into(), b"probe");
-        let is_version_mismatch = e
-            .chain()
-            .any(|cause| matches!(cause.downcast_ref::<wire::WireError>(), Some(wire::WireError::OtherVersion(_))));
-        let msg = format!("{e:#}");
-        return if is_version_mismatch {
-            LockProbe::Incompatible(msg)
-        } else {
-            LockProbe::Unreachable(msg)
-        };
-    }
-
-    // Echo's HostSession immediately sends Notice::Locked (and on 0.3.0+, MayUnlock / Lid right
-    // after) when the Mac is locked; when unlocked, it sends Displays and no Notice::Locked.
-    let mut deadline = tokio::time::Instant::now() + Duration::from_millis(700);
-    let mut locked = false;
-    let mut may_unlock = false;
-    let mut lid_closed = false;
-    loop {
-        let now = tokio::time::Instant::now();
-        if now >= deadline {
-            break;
-        }
-        match tokio::time::timeout(
-            deadline - now,
-            transport::recv_control_known(&mut link.control_rx, wire::Lane::Control.max_body_len()),
-        )
-        .await
-        {
-            Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Locked))) => {
-                locked = true;
-                // Wait briefly for Echo 0.3.0+'s MayUnlock / Lid notices sent right behind Locked.
-                deadline = (tokio::time::Instant::now() + Duration::from_millis(220)).min(deadline);
-            }
-            Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Unlocked))) => {
-                locked = false;
-                break;
-            }
-            Ok(Ok(wire::ControlMessage::MayUnlock(allowed))) => {
-                may_unlock = allowed;
-                if locked && allowed {
-                    break;
-                }
-            }
-            Ok(Ok(wire::ControlMessage::Lid(closed))) => {
-                lid_closed = closed;
-            }
-            Ok(Ok(_)) => continue,
-            _ => break,
-        }
-    }
-    if locked {
-        // Keep the Echo link open so we can send native UnlockText (0.3.0+) or watch Notice::Unlocked.
-        LockProbe::Locked {
-            link,
-            may_unlock,
-            lid_closed,
-        }
-    } else {
-        link.connection.close(0u32.into(), b"probe done");
-        LockProbe::Unlocked
-    }
-}
-
-/// Unlocks a Mac running Echo 0.3.0+ natively over EchoWire (`InputMessage::Unlock`) without VNC.
-/// Wipes the password from memory immediately after sending and waits up to 6s for `Notice::Unlocked`.
-pub(crate) async fn unlock_via_native_echo(
-    link: &mut EchoLink,
-    mut password: String,
-) -> Result<bool> {
-    info!("Unlocking Mac natively via Echo 0.3.0+ (no VNC needed)...");
-    let send_res = transport::send_input(
-        &mut link.input_tx,
-        &InputMessage::Unlock {
-            text: password.clone(),
-            sent: 0,
-        },
-    )
-    .await;
-    unsafe {
-        for b in password.as_bytes_mut() {
-            std::ptr::write_volatile(b, 0);
-        }
-    }
-    password.clear();
-    send_res?;
-
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(6);
-    loop {
-        let now = tokio::time::Instant::now();
-        if now >= deadline {
-            return Ok(false);
-        }
-        match tokio::time::timeout(
-            deadline - now,
-            transport::recv_control_known(&mut link.control_rx, wire::Lane::Control.max_body_len()),
-        )
-        .await
-        {
-            Ok(Ok(wire::ControlMessage::Notice(wire::Notice::Unlocked))) => {
-                info!("Echo confirmed Mac is now UNLOCKED (native)!");
-                return Ok(true);
-            }
-            Ok(Ok(wire::ControlMessage::MayUnlock(false))) => {
-                return Ok(false);
-            }
-            Ok(Ok(_)) => continue,
-            _ => return Ok(false),
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn cmd_unlock(
-    target: &str,
-    user: Option<&str>,
-    use_keyring: bool,
-    then_connect: bool,
-    force: bool,
-    cmd_mode: CmdKeyMode,
-    grab_shortcuts: bool,
-    name_override: Option<String>,
-    auto_yes: bool,
-) -> Result<()> {
-    let viewer_name = name_override.clone().unwrap_or_else(default_viewer_name);
-    let identity = Identity::load_or_create(&viewer_name)?;
-    let store = PairedStore::load()?;
-    let (dial_addr, stable_addr) = tailscale::resolve_target(target);
-    let pinned_key = store
-        .key_for_address(&stable_addr)
-        .or_else(|| store.key_for_address(&dial_addr))
-        .or_else(|| store.key_for_address(target));
-
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .context("creating tokio runtime")?;
-
-    let mut need_unlock = force;
-    let wait_for_echo_startup = force;
-    let mut watch_link: Option<EchoLink> = None;
-    let mut native_may_unlock = false;
-
-    if !force {
-        let Some(key) = pinned_key else {
-            anyhow::bail!(
-                "{stable_addr} is not paired with Echo yet — pair first before auto-unlocking, or pass --force if you know it is at the macOS Login Screen."
-            );
-        };
-        info!("Checking whether {stable_addr} is locked before touching VNC...");
-        match rt.block_on(probe_echo_lock_state(&dial_addr, &identity, key, &viewer_name)) {
-            LockProbe::Unlocked => {
-                info!("{stable_addr} is already unlocked — skipping unlock.");
-                need_unlock = false;
-            }
-            LockProbe::Locked {
-                link,
-                may_unlock,
-                lid_closed,
-            } => {
-                if lid_closed {
-                    link.connection.close(0u32.into(), b"lid closed");
-                    anyhow::bail!(
-                        "{stable_addr}'s lid is closed with nothing keeping it awake — open the lid to unlock it."
-                    );
-                }
-                if may_unlock {
-                    info!("{stable_addr} is locked — Echo 0.3.0+ native unlock is enabled!");
-                } else {
-                    info!("{stable_addr} is locked — proceeding with Apple Screen Sharing (ARD) unlock.");
-                }
-                watch_link = Some(link);
-                native_may_unlock = may_unlock;
-                need_unlock = true;
-            }
-            LockProbe::Incompatible(msg) => {
-                anyhow::bail!(
-                    "{msg} — update Echo on {stable_addr} or echo-linux (refusing to send unlock password)"
-                );
-            }
-            LockProbe::Unreachable(msg) => {
-                anyhow::bail!(
-                    "Could not verify lock state on {stable_addr} ({msg}). Refusing to type unlock password blindly; pass --force only if you know the Mac is at the Login Screen."
-                );
-            }
-        }
-    }
-
-    let mut unlock_hold: Option<(tokio::runtime::Runtime, unlock::UnlockHold)> = None;
-
-    if need_unlock {
-        let mut from_keyring = false;
-        let (username, password) = if use_keyring
-            && let Some((saved_user, saved_pass)) = keyring::lookup(&stable_addr)
-        {
-            info!("Using saved unlock login for {stable_addr} ({saved_user}) from system keyring.");
-            from_keyring = true;
-            let chosen_user = user.map(ToOwned::to_owned).unwrap_or(saved_user);
-            (chosen_user, saved_pass)
-        } else {
-            unlock::prompt_credentials(&stable_addr, user)?
-        };
-
-        // Keep a copy only if we may offer to save interactively right after a successful unlock.
-        let save_candidate = if !from_keyring && use_keyring && keyring::is_available() {
-            Some((username.clone(), password.clone()))
-        } else {
-            None
-        };
-
-        let (unlocked, hold) = rt.block_on(async {
-            if let Some(mut link) = watch_link.take() {
-                if native_may_unlock {
-                    let ok = unlock_via_native_echo(&mut link, password).await?;
-                    link.connection.close(0u32.into(), b"unlock done");
-                    return Ok::<(bool, Option<UnlockHold>), anyhow::Error>((ok, None));
-                }
-                let sig = unlock::UnlockSignal::default();
-                let sig_bg = sig.clone();
-                let conn = link.connection.clone();
-                let watcher = tokio::spawn(async move {
-                    while let Ok(msg) = transport::recv_control_known(
-                        &mut link.control_rx,
-                        wire::Lane::Control.max_body_len(),
-                    )
-                    .await
-                    {
-                        if matches!(msg, wire::ControlMessage::Notice(wire::Notice::Unlocked)) {
-                            info!("Echo confirmed Mac is now UNLOCKED!");
-                            sig_bg.mark_unlocked();
-                            break;
-                        }
-                    }
-                });
-                let res =
-                    unlock::unlock_via_ard(&dial_addr, &username, password, Some(sig), then_connect)
-                        .await;
-                watcher.abort();
-                conn.close(0u32.into(), b"unlock done");
-                res
-            } else {
-                unlock::unlock_via_ard(&dial_addr, &username, password, None, then_connect).await
-            }
-        })?;
-
-        if let Some((u, mut p)) = save_candidate {
-            if unlocked
-                && launcher::prompt_yes_no(
-                    &format!("Save unlock login for {stable_addr} in system keyring? [Y/n]: "),
-                    true,
-                )
-            {
-                if let Err(e) = keyring::store(&stable_addr, &u, &p) {
-                    warn!("Could not save unlock login to keyring: {e:#}");
-                } else {
-                    info!("Saved unlock login for {stable_addr} in system keyring.");
-                }
-            }
-            unsafe {
-                for b in p.as_bytes_mut() {
-                    std::ptr::write_volatile(b, 0);
-                }
-            }
-            p.clear();
-        }
-
-        if !unlocked {
-            warn!(
-                "{stable_addr} still reported Locked after VNC unlock attempt (display may need a click into the password box or a slightly longer wake)."
-            );
-        }
-        if let Some(h) = hold {
-            unlock_hold = Some((rt, h));
-        }
-    }
-
-    if then_connect {
-        cmd_connect(
-            target,
-            None,
-            cmd_mode,
-            grab_shortcuts,
-            name_override,
-            auto_yes,
-            wait_for_echo_startup,
-            false,
-            unlock_hold,
-        )
-    } else {
-        Ok(())
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
 fn cmd_connect(
     target: &str,
     dial: Option<String>,
@@ -840,9 +343,7 @@ fn cmd_connect(
     grab_shortcuts: bool,
     name_override: Option<String>,
     auto_yes: bool,
-    retry_for_startup: bool,
     pair_only: bool,
-    unlock_hold: Option<(tokio::runtime::Runtime, unlock::UnlockHold)>,
 ) -> Result<()> {
     let viewer_name = name_override.unwrap_or_else(default_viewer_name);
     let identity = Identity::load_or_create(&viewer_name)?;
@@ -870,29 +371,7 @@ fn cmd_connect(
         .context("creating tokio runtime")?;
 
     let admitted = rt.block_on(async {
-        let mut link = if retry_for_startup {
-            let mut last_err = None;
-            let mut connected = None;
-            for attempt in 1..=15 {
-                match EchoLink::dial(&dial_addr, &identity, pinned_key, Duration::from_secs(3)).await {
-                    Ok(l) => {
-                        connected = Some(l);
-                        break;
-                    }
-                    Err(e) => {
-                        last_err = Some(e);
-                        info!("Waiting for Echo to start on {stable_addr} (attempt {attempt}/15)...");
-                        tokio::time::sleep(Duration::from_secs(1)).await;
-                    }
-                }
-            }
-            match connected {
-                Some(l) => l,
-                None => return Err(last_err.unwrap()),
-            }
-        } else {
-            EchoLink::dial(&dial_addr, &identity, pinned_key, Duration::from_secs(6)).await?
-        };
+        let mut link = EchoLink::dial(&dial_addr, &identity, pinned_key, Duration::from_secs(6)).await?;
         let knows_mac = store.contains_key(link.peer_key);
 
         let mac_name = link
@@ -945,13 +424,9 @@ fn cmd_connect(
 
     let here = viewer_name.clone();
     run_viewer(&rt, Opened { link, mac_name, here, dial_addr, stable_addr, cmd_mode, grab_shortcuts, events: false })?;
-    // Explicitly drop the VNC unlock hold on exit (letting macOS re-lock if it was locked).
-    drop(unlock_hold);
     Ok(())
 }
 
-/// The session's window, until the session is over. What ended it when that wasn't the person here: the words the
-/// connection gave.
 /// How a session ended that the person here hadn't ended.
 struct EndedThere {
     /// What the connection said.
@@ -960,23 +435,15 @@ struct EndedThere {
     other_account: bool,
 }
 
+/// The session's window, until the session is over. What ended it when that wasn't the person here: the words the
+/// connection gave.
 fn run_viewer(rt: &tokio::runtime::Runtime, opened: Opened) -> Result<Option<EndedThere>> {
     let event_loop = EventLoop::<AppEvent>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
 
-    let mut app = ViewerApp::new(rt.handle().clone(), proxy, opened.here);
-    app.peer_key = opened.link.peer_key.to_hex();
-    app.events = opened.events;
-    app.pending_link = Some(opened.link);
-    app.mac_name = opened.mac_name;
-    app.dial_addr = opened.dial_addr;
-    app.stable_addr = opened.stable_addr;
-    app.cmd_mode = opened.cmd_mode;
-    app.grab_enabled = opened.grab_shortcuts;
-
+    let mut app = ViewerApp::new(rt.handle().clone(), proxy, opened);
     event_loop.run_app(&mut app)?;
-    app.unlock_hold = None;
     let other_account = app.other_account;
     Ok(app.ended_there.take().map(|text| EndedThere { text, other_account }))
 }
@@ -1174,16 +641,14 @@ struct Opened {
 
 struct ViewerApp {
     rt_handle: tokio::runtime::Handle,
-    launcher: Option<LauncherController>,
     pending_link: Option<EchoLink>,
-    unlock_hold: Option<UnlockHold>,
     mac_name: String,
     here: String,
     dial_addr: String,
     stable_addr: String,
-    unlock_in_progress: bool,
-    live_unlock_signal: Option<UnlockSignal>,
     unlock_try: UnlockTry,
+    /// When a password sent to the other computer counts as missed.
+    unlock_due: Option<Instant>,
     cmd_mode: CmdKeyMode,
     grab_enabled: bool,
     // Drop Wayland-bound resources (inhibitor, GPU surface) strictly before `window` and `EventLoop`.
@@ -1235,8 +700,7 @@ struct ViewerApp {
     looking: bool,
     /// When the last look ended.
     looked: Option<Instant>,
-    /// Whether this computer's own sharing is followed yet, where it is asked, and what it last said.
-    following: bool,
+    /// Where this computer's own sharing is asked, and what it last said.
     host_port: u16,
     host: Option<serde_json::Value>,
     /// What the switch was asked for and when, until this computer's sharing is that.
@@ -1245,21 +709,19 @@ struct ViewerApp {
 }
 
 impl ViewerApp {
-    fn new(rt_handle: tokio::runtime::Handle, proxy: EventLoopProxy<AppEvent>, here: String) -> Self {
+    fn new(rt_handle: tokio::runtime::Handle, proxy: EventLoopProxy<AppEvent>, opened: Opened) -> Self {
         Self {
             rt_handle,
-            launcher: None,
-            pending_link: None,
-            unlock_hold: None,
-            mac_name: String::new(),
-            here,
-            dial_addr: String::new(),
-            stable_addr: String::new(),
-            unlock_in_progress: false,
-            live_unlock_signal: None,
+            peer_key: opened.link.peer_key.to_hex(),
+            pending_link: Some(opened.link),
+            mac_name: opened.mac_name,
+            here: opened.here,
+            dial_addr: opened.dial_addr,
+            stable_addr: opened.stable_addr,
             unlock_try: UnlockTry::Idle,
-            cmd_mode: CmdKeyMode::Super,
-            grab_enabled: true,
+            unlock_due: None,
+            cmd_mode: opened.cmd_mode,
+            grab_enabled: opened.grab_shortcuts,
             inhibitor: None,
             renderer: None,
             window: None,
@@ -1290,13 +752,11 @@ impl ViewerApp {
             cursor_shown: CursorIcon::Default,
             ended_there: None,
             other_account: false,
-            events: false,
-            peer_key: String::new(),
+            events: opened.events,
             macs: Vec::new(),
             before: Vec::new(),
             looking: false,
             looked: None,
-            following: false,
             // A test's copy shares on a port of its own, as Echo's window is told too.
             host_port: std::env::var("ECHO_HOST_PORT")
                 .ok()
@@ -1344,10 +804,6 @@ impl ViewerApp {
 
     /// Hears what this computer shares for as long as the window stands, for the list's first row.
     fn follow_host(&mut self) {
-        if self.following {
-            return;
-        }
-        self.following = true;
         let (proxy, port) = (self.proxy.clone(), self.host_port);
         std::thread::spawn(move || host::follow(port, |state| proxy.send_event(AppEvent::Host(state)).is_ok()));
     }
@@ -1406,8 +862,7 @@ impl ViewerApp {
 
     /// Whether a computer found is the one this window shows.
     fn is_open(&self, found: &Found) -> bool {
-        found.key.as_deref().is_some_and(|key| !self.peer_key.is_empty() && key == self.peer_key)
-            || found::same(&found.address, &self.stable_addr)
+        found.key.as_deref() == Some(self.peer_key.as_str()) || found::same(&found.address, &self.stable_addr)
     }
 
     /// The list of computers: this one and who uses it, those paired with it, and those found that are not.
@@ -1472,7 +927,7 @@ impl ViewerApp {
     }
 
     /// Leaves this computer for another, or to pair one. Echo's window opens it once this one has gone; with no
-    /// such window, Echo is started for it.
+    /// such window, only one it is paired with can be opened.
     fn leave_for(&mut self, id: Option<String>, event_loop: &ActiveEventLoop) {
         use serde_json::json;
         if self.events {
@@ -1493,7 +948,7 @@ impl ViewerApp {
                     (Ok(this), None) => start(&this, &["connect", &found.address]),
                     (Err(error), _) => Err(error),
                 },
-                (None, _) => std::env::current_exe().and_then(|this| start(&this, &["launch"])),
+                (None, _) => Err(io::Error::other("Echo's window isn't installed")),
             };
             if let Err(error) = started {
                 warn!("couldn't start Echo for the next computer: {error}");
@@ -1718,10 +1173,16 @@ impl ViewerApp {
     }
 
     fn update_control_flow(&self, event_loop: &ActiveEventLoop) {
-        let wake = [self.chrome.next_wake(Instant::now()), self.viewport_due, self.look_due(), self.turn_due()]
-            .into_iter()
-            .flatten()
-            .min();
+        let wake = [
+            self.chrome.next_wake(Instant::now()),
+            self.viewport_due,
+            self.look_due(),
+            self.turn_due(),
+            self.unlock_due,
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         event_loop.set_control_flow(match wake {
             Some(at) => ControlFlow::WaitUntil(at),
             None => ControlFlow::Wait,
@@ -1793,7 +1254,7 @@ impl ViewerApp {
     /// the other computer hasn't unlocked for in time says it is still locked.
     fn unlock_with(&mut self, mut password: String) {
         let locked = self.last_status.as_ref().is_some_and(|s| s.is_locked && s.may_unlock && !s.lid_closed);
-        if self.unlock_in_progress || !locked {
+        if self.unlock_try == UnlockTry::Sending || !locked {
             wipe(&mut password);
             return;
         }
@@ -1804,70 +1265,7 @@ impl ViewerApp {
         }
         self.send_input(InputMessage::Unlock { text: password, sent: 0 });
         self.unlock_try = UnlockTry::Sending;
-        self.await_unlock();
-    }
-
-    /// Waits for the other computer to unlock, as long as a password sent to it is given.
-    fn await_unlock(&mut self) {
-        let signal = UnlockSignal::default();
-        self.live_unlock_signal = Some(signal.clone());
-        self.unlock_in_progress = true;
-        let proxy = self.proxy.clone();
-        self.rt_handle.spawn(async move {
-            let unlocked = signal.wait_timeout(UNLOCK_WAITS).await;
-            let _ = proxy.send_event(AppEvent::Ui(UiEvent::UnlockFinished {
-                unlocked,
-                hold: None,
-                error: None,
-            }));
-        });
-    }
-
-    /// Unlocks the other computer with the login saved for it in the keyring, where there is one.
-    fn trigger_live_unlock(&mut self) {
-        if self.unlock_in_progress {
-            return;
-        }
-        let Some(status) = self.last_status.as_ref() else {
-            return;
-        };
-        if !status.is_locked || status.lid_closed {
-            return;
-        }
-        let use_native = status.may_unlock;
-        let Some((username, password)) = keyring::lookup(&self.stable_addr) else {
-            let note = format!("No login is saved for {}.", self.mac_name);
-            self.chrome.show_note(&note, Instant::now());
-            return;
-        };
-        if use_native {
-            // Echo 0.3.0+ native unlock: send UnlockText straight over the active Echo session (zero VNC!).
-            info!("Sending native Echo unlock over active session...");
-            self.unlock_with(password);
-            return;
-        }
-        let dial = self.dial_addr.clone();
-        let sig = UnlockSignal::default();
-        self.live_unlock_signal = Some(sig.clone());
-        self.unlock_in_progress = true;
-        self.unlock_try = UnlockTry::Sending;
-
-        let proxy = self.proxy.clone();
-        self.rt_handle.spawn(async move {
-            let ev = match unlock::unlock_via_ard(&dial, &username, password, Some(sig), true).await {
-                Ok((unlocked, hold)) => UiEvent::UnlockFinished {
-                    unlocked,
-                    hold,
-                    error: None,
-                },
-                Err(e) => UiEvent::UnlockFinished {
-                    unlocked: false,
-                    hold: None,
-                    error: Some(format!("Unlock failed: {e}")),
-                },
-            };
-            let _ = proxy.send_event(AppEvent::Ui(ev));
-        });
+        self.unlock_due = Some(Instant::now() + UNLOCK_WAITS);
     }
 
     fn toggle_fullscreen(&mut self) {
@@ -1985,12 +1383,12 @@ fn wipe(password: &mut String) {
     password.clear();
 }
 
-/// A count of bytes as a person reads it, the way a Mac writes it: 512 bytes, 38 KB, 1.2 MB, 4.07 GB.
 /// A time in whole milliseconds with the unit after a space, as the other numbers have theirs: "31 ms".
 fn milliseconds(ns: u64) -> String {
     format!("{:.0} ms", ns as f64 / 1e6)
 }
 
+/// A count of bytes as a person reads it, the way a Mac writes it: 512 bytes, 38 KB, 1.2 MB, 4.07 GB.
 fn byte_size(count: u64) -> String {
     let count = count as f64;
     if count < 1.0 {
@@ -2012,14 +1410,11 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             return;
         }
         // The window is named Echo and nothing more, as a Mac's is: the desktop knows it by that.
-        let mut attrs = WindowAttributes::default().with_title("Echo").with_name("echo-linux", "echo-linux");
-        attrs = if self.launcher.is_some() {
-            attrs.with_inner_size(LogicalSize::new(460.0, 440.0))
-        } else {
-            attrs
-                .with_inner_size(LogicalSize::new(FIRST_SIZE.0, FIRST_SIZE.1))
-                .with_min_inner_size(LogicalSize::new(LEAST_SIZE.0, LEAST_SIZE.1))
-        };
+        let attrs = WindowAttributes::default()
+            .with_title("Echo")
+            .with_name("echo-linux", "echo-linux")
+            .with_inner_size(LogicalSize::new(FIRST_SIZE.0, FIRST_SIZE.1))
+            .with_min_inner_size(LogicalSize::new(LEAST_SIZE.0, LEAST_SIZE.1));
         let window = match event_loop.create_window(attrs) {
             Ok(w) => Arc::new(w),
             Err(e) => {
@@ -2029,7 +1424,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             }
         };
 
-        let mut renderer = match Renderer::new(window.clone()) {
+        let renderer = match Renderer::new(window.clone()) {
             Ok(r) => r,
             Err(e) => {
                 warn!("failed to initialize GPU renderer: {e:#}");
@@ -2037,16 +1432,6 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 return;
             }
         };
-
-        if let Some(launcher) = &mut self.launcher {
-            launcher.draw(&mut renderer, window.scale_factor());
-            self.window = Some(window);
-            self.renderer = Some(renderer);
-            if let Some(l) = &self.launcher {
-                l.update_control_flow(event_loop);
-            }
-            return;
-        }
 
         self.window = Some(window);
         self.renderer = Some(renderer);
@@ -2068,30 +1453,22 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        if let Some(l) = &mut self.launcher {
-            l.cancel_inflight();
-        }
         self.command(SessionCommand::Disconnect);
         self.teardown_wayland();
-        self.unlock_hold = None;
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some(launcher) = &mut self.launcher {
-            if launcher.on_about_to_wait()
-                && let (Some(r), Some(w)) = (&mut self.renderer, &self.window)
-            {
-                launcher.draw(r, w.scale_factor());
-            }
-            launcher.update_control_flow(event_loop);
-            return;
-        }
         let now = Instant::now();
         if self.viewport_due.is_some_and(|due| due <= now) {
             self.send_current_viewport();
         }
         if self.look_due().is_some_and(|due| due <= now) {
             self.look_for_computers();
+            self.draw();
+        }
+        if self.unlock_due.is_some_and(|due| due <= now) {
+            self.unlock_due = None;
+            self.unlock_try = UnlockTry::Missed;
             self.draw();
         }
         if self.turn_due().is_some_and(|due| due <= now) {
@@ -2106,52 +1483,6 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AppEvent) {
         match event {
-            AppEvent::Launcher(lev) => {
-                let connected = self.launcher.as_mut().and_then(|l| l.on_event(lev));
-                if let Some(conn) = connected {
-                    // Transition seamlessly from launcher -> live 4:4:4 Echo viewer in the SAME window!
-                    self.launcher = None;
-                    self.modifiers = ModifiersState::empty();
-                    self.remote_modifiers = 0;
-                    self.mac_name = conn.mac_name;
-                    self.peer_key = conn.link.peer_key.to_hex();
-                    self.dial_addr = conn.dial_addr;
-                    self.stable_addr = conn.stable_addr;
-                    self.unlock_hold = conn.unlock_hold;
-                    // A size the desktop gives at once comes with no word of it after: it is taken up here.
-                    let mut given = None;
-                    if let Some(win) = &self.window {
-                        win.set_cursor(CursorIcon::Default);
-                        win.set_min_inner_size(Some(LogicalSize::new(LEAST_SIZE.0, LEAST_SIZE.1)));
-                        given = win.request_inner_size(LogicalSize::new(FIRST_SIZE.0, FIRST_SIZE.1));
-                    }
-                    if let Some(renderer) = &mut self.renderer {
-                        // The launcher's own picture goes.
-                        renderer.set_overlay_layout(0.0, 0.0, 0, 0, 0.0);
-                        if let Some(size) = given.filter(|size| size.width > 0 && size.height > 0) {
-                            renderer.resize(size.width, size.height);
-                        }
-                    }
-                    self.cursor_shown = CursorIcon::Default;
-                    self.begin_viewing();
-                    let tx = spawn_session(
-                        conn.link,
-                        self.mac_name.clone(),
-                        self.viewport(),
-                        self.frame_slot.clone(),
-                        self.proxy.clone(),
-                        &self.rt_handle,
-                    );
-                    self.cmd_tx = Some(tx);
-                    self.draw();
-                    self.update_control_flow(event_loop);
-                } else if let Some(launcher) = &mut self.launcher {
-                    if let (Some(r), Some(w)) = (&mut self.renderer, &self.window) {
-                        launcher.draw(r, w.scale_factor());
-                    }
-                    launcher.update_control_flow(event_loop);
-                }
-            }
             AppEvent::Ui(event) => {
                 match event {
                     UiEvent::PictureReady => {
@@ -2165,36 +1496,13 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     }
                     UiEvent::StatusUpdate(info) => {
                         let info = self.pretended(info);
-                        if !info.is_locked
-                            && let Some(sig) = self.live_unlock_signal.take()
-                        {
-                            sig.mark_unlocked();
-                        }
                         // A try belongs to the lock screen it was made at: once that goes, leave to unlock it
                         // does, or the lid closes, it is over.
                         if !(info.is_locked && info.may_unlock) || info.lid_closed {
                             self.unlock_try = UnlockTry::Idle;
+                            self.unlock_due = None;
                         }
                         self.last_status = Some(info);
-                        self.draw();
-                    }
-                    UiEvent::UnlockFinished {
-                        unlocked,
-                        hold,
-                        error,
-                    } => {
-                        self.unlock_in_progress = false;
-                        self.live_unlock_signal = None;
-                        if let Some(h) = hold {
-                            self.unlock_hold = Some(h);
-                        }
-                        if let Some(err) = error {
-                            warn!("{err}");
-                        }
-                        let locked = self.last_status.as_ref().is_some_and(|s| s.is_locked);
-                        if self.unlock_try == UnlockTry::Sending {
-                            self.unlock_try = if unlocked || !locked { UnlockTry::Idle } else { UnlockTry::Missed };
-                        }
                         self.draw();
                     }
                     UiEvent::PointerShape(shape) => {
@@ -2256,48 +1564,6 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
         _id: WindowId,
         event: WindowEvent,
     ) {
-        if let Some(launcher) = &mut self.launcher {
-            match event {
-                WindowEvent::CloseRequested => {
-                    launcher.cancel_inflight();
-                    self.teardown_wayland();
-                    event_loop.exit();
-                }
-                WindowEvent::Resized(sz) => {
-                    if sz.width > 0 && sz.height > 0 {
-                        if let (Some(r), Some(w)) = (&mut self.renderer, &self.window) {
-                            r.resize(sz.width, sz.height);
-                            launcher.draw(r, w.scale_factor());
-                        }
-                    }
-                }
-                WindowEvent::RedrawRequested => {
-                    if let (Some(r), Some(w)) = (&mut self.renderer, &self.window) {
-                        launcher.draw(r, w.scale_factor());
-                    }
-                }
-                other => {
-                    let (redraw, exit) = if let Some(w) = &self.window {
-                        launcher.on_window_event(&other, w)
-                    } else {
-                        (false, false)
-                    };
-                    if exit {
-                        launcher.cancel_inflight();
-                        self.teardown_wayland();
-                        event_loop.exit();
-                        return;
-                    }
-                    if redraw
-                        && let (Some(r), Some(w)) = (&mut self.renderer, &self.window)
-                    {
-                        launcher.draw(r, w.scale_factor());
-                    }
-                    launcher.update_control_flow(event_loop);
-                }
-            }
-            return;
-        }
         let now = Instant::now();
         match event {
             WindowEvent::CloseRequested => self.leave(event_loop),
@@ -2511,8 +1777,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 }
 
                 // The same and a few things more, for a keyboard without that key: Ctrl + Alt + Shift with G for
-                // control, K for the key that is Command there, U to unlock with a saved login, C for the
-                // clipboard.
+                // control, K for the key that is Command there, C for the clipboard.
                 if down && !repeat && self.modifiers.control_key() && self.modifiers.alt_key() && self.modifiers.shift_key()
                 {
                     let known = match code {
@@ -2524,10 +1789,6 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         }
                         KeyCode::KeyK => {
                             self.toggle_cmd_key();
-                            true
-                        }
-                        KeyCode::KeyU => {
-                            self.trigger_live_unlock();
                             true
                         }
                         KeyCode::KeyC => {

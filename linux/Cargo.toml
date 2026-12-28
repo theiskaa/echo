@@ -7,15 +7,12 @@ license = "MIT"
 
 [dependencies]
 ab_glyph = "0.2"
-aes = "0.8"
 anyhow = "1.0"
 base64 = "0.22"
 bytes = "1.10"
 clap = { version = "4.5", features = ["derive"] }
 hmac = "0.12"
 libc = "0.2"
-md-5 = "0.10"
-num-bigint = "0.4"
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 pollster = "0.4"
 qrcode = { version = "0.15", default-features = false }

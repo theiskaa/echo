@@ -145,7 +145,7 @@ echo-linux host off      # stops sharing this computer (on shares it again, at e
 echo-linux list          # the computers this one can open
 ```
 
-To open the bar's panel with a key, bind one to `omarchy-shell shell toggle tgomareli.echo ''`.
+To open the bar's panel with a key, bind one to `omarchy-shell shell toggle insanearts.echo ''`.
 
 ## Set up
 
@@ -297,7 +297,7 @@ Without `--forget`, a later install finds the same devices allowed and the same 
 | `~/.local/bin/echo-app` | what opens Echo's window and settings |
 | `~/.local/lib/echo-linux/` | the window's files, and the program before the last `--program` |
 | `~/.config/systemd/user/echo-host.service` | the service that shares this computer |
-| `~/.config/omarchy/plugins/tgomareli.echo/` | the bar item |
+| `~/.config/omarchy/plugins/insanearts.echo/` | the bar item |
 | `~/.local/share/applications/echo-linux.desktop` | Echo among your apps |
 | `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired |
 | `~/.config/echo-linux/settings.json` | what Echo's settings keep |

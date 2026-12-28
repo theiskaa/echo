@@ -20,7 +20,7 @@ install restarts sharing, which cuts off a device that is connected at that mome
 | --- | --- | --- |
 | `install.sh`, `uninstall.sh` | puts everything in place, takes it out | |
 | `echo-host.service` | shares this computer from login on (`echo-linux share`) | `~/.config/systemd/user/` |
-| `plugin/` | the bar item and its panel: the code to scan, who is connected, your computers | `~/.config/omarchy/plugins/tgomareli.echo/` |
+| `plugin/` | the bar item and its panel: the code to scan, who is connected, your computers | `~/.config/omarchy/plugins/insanearts.echo/` |
 | `app/` | Echo's window and its settings | `~/.local/lib/echo-linux/app/` |
 | `echo-app` | opens the window (`--code`, `--pair`, `--settings`, `--open <key>`, `--quit`) | `~/.local/bin/echo-app` |
 | `icons/` | Echo's icon, for the app entry | `~/.local/share/icons/hicolor/` |

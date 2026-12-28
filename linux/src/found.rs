@@ -54,7 +54,7 @@ pub struct Place {
 pub struct Found {
     /// Its name: as paired, else as found.
     pub name: String,
-    /// The address it is remembered by, and its saved login kept under.
+    /// The address it is remembered by.
     pub address: String,
     /// Where it answers now; none for a Mac that doesn't.
     pub dial: Option<String>,

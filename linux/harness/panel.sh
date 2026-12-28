@@ -101,8 +101,8 @@ ShellRoot {
 
   PluginBarApi {
     id: api
-    pluginId: "tgomareli.echo"
-    moduleName: "tgomareli.echo"
+    pluginId: "insanearts.echo"
+    moduleName: "insanearts.echo"
     foreground: Commons.Color.foreground
     barForeground: Commons.Color.foreground
     background: Commons.Color.background
@@ -285,7 +285,7 @@ viewer_env() { echo "XDG_DATA_HOME=$W/$1 ECHO_VIEWER_NAME=Viewer-$1 ECHO_DIAL_PO
 computer() { # name, key, whether it shares, whether it answers with another key
   jq -cn --arg name "$1" --arg key "$2" --argjson sharing "$3" --argjson other "${4:-false}" \
     '{name: $name, address: ($key + ".ts.net"), dial: "100.1.1.1", route: "tailnet", key: $key, paired: true,
-      sharing: $sharing, otherKey: $other, login: null, opened: null}'
+      sharing: $sharing, otherKey: $other, opened: null}'
 }
 # Two: one that shares and one that is away, first as they stand before either has answered.
 two() {

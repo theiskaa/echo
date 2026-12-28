@@ -888,7 +888,7 @@ impl Chrome {
         let ground = if full { CARD } else { GROUND };
         renderer.set_clear([ground.r, ground.g, ground.b]);
         let room = self.room();
-        renderer.set_room(Some(room));
+        renderer.set_room(room);
         renderer.set_picture_opacity(self.picture.value(now));
         let (inset, band) = (px(CARD_INSET), px(BAND));
         renderer.set_shape(

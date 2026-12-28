@@ -19,7 +19,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 source=$here/..
 bin=$HOME/.local/bin/echo-linux
 unit=$HOME/.config/systemd/user/echo-host.service
-plugin=$HOME/.config/omarchy/plugins/tgomareli.echo
+plugin=$HOME/.config/omarchy/plugins/insanearts.echo
 app=$HOME/.local/lib/echo-linux/app
 launcher=$HOME/.local/bin/echo-app
 previous=$HOME/.local/lib/echo-linux/previous/echo-linux
@@ -27,7 +27,9 @@ data=${XDG_DATA_HOME:-$HOME/.local/share}
 entry=$data/applications/echo-linux.desktop
 icons=$data/icons/hicolor
 kept=${XDG_CONFIG_HOME:-$HOME/.config}/echo-linux/settings.json
-id=tgomareli.echo
+id=insanearts.echo
+# What the plugin was called before it was Echo's own: a copy still there would be a second icon in the bar.
+former=tgomareli.echo
 port=7678
 
 fail() { echo "install: $*" >&2; exit 1; }
@@ -136,9 +138,15 @@ put_in_bar() {
   omarchy-shell shell rescanPlugins
   for _ in $(seq 1 50); do known && break; sleep 0.1; done
   known || fail "the shell didn't find the plugin in $plugin"
-  # Only where it isn't in the bar already: a place you moved it to is kept.
-  placed=$(omarchy-shell shell putBarWidget $id '{"section":"right"}')
+  # Only where it isn't in the bar already: a place you moved it to is kept, and so is the former one's. With neither,
+  # its manifest says where.
+  placed=$(omarchy-shell shell putBarWidget $id "{\"before\":\"$former\"}")
   [[ $placed == ok ]] || fail "the bar didn't take it: $placed"
+  if [[ -d ${plugin%/*}/$former ]]; then
+    omarchy-shell -q shell setPluginEnabled $former false
+    rm -rf "${plugin%/*}/$former"
+    omarchy-shell shell rescanPlugins
+  fi
 }
 
 if (( program_only )); then

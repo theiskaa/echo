@@ -16,7 +16,7 @@ This page is for working on the program itself.
 ## Needs
 
 ```sh
-sudo pacman -S --needed ffmpeg wl-clipboard libsecret wayland-protocols rust
+sudo pacman -S --needed ffmpeg wl-clipboard wayland-protocols rust
 ```
 
 - **Building**: Rust, a C compiler, `pkgconf`, and FFmpeg's `libavcodec`, `libavutil` and `libswscale`. With
@@ -25,8 +25,7 @@ sudo pacman -S --needed ffmpeg wl-clipboard libsecret wayland-protocols rust
 - **Sharing**: an NVIDIA GPU with `hevc_nvenc` in FFmpeg, and a compositor with `wlr-screencopy` version 3,
   `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). `wl-clipboard` carries copied
   text, and Avahi (`avahi-publish-service`) is what a Mac finds this computer by.
-- **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan. `libsecret` (`secret-tool`) is only
-  for a saved unlock login, and `gum` only for `echo-linux launch --tui`.
+- **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan.
 - **Reaching each other**: UDP port 7678, fixed. Tailscale on both for anywhere; without it, the same network with
   that port open.
 
@@ -58,12 +57,6 @@ echo-linux connect <mac> --events   # says each step as a JSON line, for Echo's 
 echo-linux rename <key> <name>      # calls a paired Mac by another name here
 echo-linux forget <mac>             # forgets a paired Mac here
 echo-linux identity                 # this computer's key hash and data folder
-
-# The launcher and the unlock of #1
-echo-linux                          # its launcher window (the same as `echo-linux launch`; `--tui` for a terminal)
-echo-linux unlock <mac>             # unlocks a locked Mac over Apple Screen Sharing, then opens it
-echo-linux connect <mac> --unlock
-echo-linux auth set <mac> [--user <macos-user>]     # keeps a Mac's login in the system keyring (clear drops it)
 ```
 
 `<mac>` is a Tailscale short name, a DNS name or an address. The commands marked `(scratch)` in `--help` (`watch`,
@@ -80,8 +73,8 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
 - It opens in **Watch**. **Control** (the button, a tap of `Right Ctrl`, or `Ctrl + Alt + Shift + G`) sends keys and
   clicks to the Mac and holds the compositor's shortcuts off (`zwp_keyboard_shortcuts_inhibit_v1`), so `Super + C`,
   `Super + Space` or `Super + Tab` reach the Mac as Command shortcuts. The same tap gives the keyboard back.
-- `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt), `C` in its place syncs the clipboard,
-  and `U` unlocks with a saved login.
+- `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt), and `C` in its place syncs the
+  clipboard.
 - **Clipboard**: Command + V sends this computer's clipboard text (`wl-paste`) with the key. As control stops, the
   window sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`).
 - **Files**: a file dropped on the window while controlling is sent to the Mac at that place (the code of #1; not
@@ -89,15 +82,9 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
 
 ## Unlocking a locked Mac
 
-Echo takes no input for a locked Mac. Two ways round that are in the program:
-
-- **In the window.** For a Mac that lets this computer unlock it (on the Mac: Echo Settings › Devices › this
-  computer › Unlock), the window asks for the Mac's password, types it there once and doesn't keep it.
-- **Over Apple Screen Sharing**, the way of #1, not tried since. With Screen Sharing or Remote Management on
-  in the Mac's System Settings and a login saved with `echo-linux auth set <mac>` (kept in the system keyring through
-  `secret-tool`, never in a file), `echo-linux unlock <mac>` or `connect --unlock` signs in over port 5900, unlocks
-  the screen and waits for Echo to say so. It keeps that connection open and idle while Echo is used, since macOS
-  locks the Mac again when it closes.
+Echo takes no input for a locked Mac but its password. For a Mac that lets this computer unlock it (on the Mac: Echo
+Settings › Devices › this computer › Unlock), the window asks for the Mac's password, sends it once over Echo's own
+connection and doesn't keep it. The Mac types it only at its own lock screen.
 
 ## Files it keeps
 
@@ -105,8 +92,6 @@ Echo takes no input for a locked Mac. Two ways round that are in the program:
 - `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer
 - `~/.local/share/echo/paired.json` (`0600`): the Macs paired, by key hash, with their addresses
 - `$XDG_RUNTIME_DIR/echo/host.sock`: where `echo-linux host` and the bar's panel reach the copy that shares
-- `~/.local/state/echo/echo.log`: the launcher's log, with `--tui`
-- the system keyring (`org.freedesktop.secrets`): a Mac's unlock login, if one was saved
 
 ## Build and test
 
