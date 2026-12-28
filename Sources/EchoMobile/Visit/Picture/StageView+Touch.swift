@@ -12,7 +12,8 @@
     /// and in Touch mode begins to fill the hold's ring. Every finger is watched from landing to lift
     /// (``FingerWatch``), and which gesture acts, and what it sends, is the fingers' count's to say
     /// (``FingerGestures``): the stage only tells it what its gestures see and carries out its steps. In Trackpad mode
-    /// one finger's stroke is no gesture's: its own samples decide it (``OneFinger``).
+    /// one finger's stroke is no gesture's: its own samples decide it (``OneFinger``). Nor is one finger's slide at Fit
+    /// while watching: it is answered as the finger lifts.
     func addFingers() {
       gestures.know(picturePan: scroller.panGestureRecognizer)
       gestures.edge = { [weak self] in self?.edgePoint($0) }
@@ -23,7 +24,12 @@
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.sampled = { [weak self] in self?.padSampled($0, $1) }
-      watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
+      watch.ended = { [weak self] touch, sample, cancelled in
+        self?.padEnded(touch, sample, cancelled: cancelled)
+        if !cancelled {
+          self?.watchedSlideEnded(at: sample.point)
+        }
+      }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
       watch.paired = { [weak self] middle, spread, time in
         self?.fingersPaired(middle: middle, spread: spread, at: time)
@@ -98,10 +104,28 @@
       tapped(as: fingers.landing.stroke, at: here)
     }
 
-    // One finger's tap in Touch mode, as the stroke it began says: a click there, or nothing while it steps the Mac's
-    // switcher.
-    private func tapped(as stroke: FingerStroke, at here: CGPoint) {
-      guard stroke != .switcher else {
+    // A finger lifted at `point`: while watching, one that slid over the picture at Fit, as if to scroll the Mac,
+    // bounces Control as a tap does. One that panned or zoomed the picture doesn't, nor one in from the window's edge,
+    // which brings in the list of Macs, nor one that scrolled the Mac until control stopped under it.
+    private func watchedSlideEnded(at point: CGPoint) {
+      guard !gestures.holdsOff, !scroller.isScrollEnabled, zooming.isIdle, let slide = fingers.gestures.loneSlide else {
+        return
+      }
+      let landing = CGPoint(x: point.x - slide.x, y: point.y - slide.y)
+      guard onPicture(landing), !StageRules.swipesBack(from: convert(landing, to: nil).x, moved: slide) else {
+        return
+      }
+      fingers.slideAnswered = pane?.input.bounceControl() == true
+    }
+
+    /// One finger's tap, in Touch mode or while watching: a click there. Nothing while its stroke steps the Mac's
+    /// switcher, or once its slide bounced Control, as UIKit reads a short slide as a tap too.
+    ///
+    /// - Parameters:
+    ///   - stroke: The stroke it began.
+    ///   - here: Where it was, on the stage.
+    func tapped(as stroke: FingerStroke, at here: CGPoint) {
+      guard stroke != .switcher, !fingers.slideAnswered else {
         return
       }
       click(Click.primary, at: convert(here, to: canvas), ring: here)
@@ -394,6 +418,7 @@
     // A finger landed, each counted: one that makes more fingers than were down ends what the fewer had under way, the
     // pad's stroke too, and the hold's ring goes.
     private func fingerCounted(at time: Duration) {
+      fingers.slideAnswered = false
       carry(fingers.gestures.landed(at: time))
       if fingers.gestures.fingersDown > 1 {
         padJoined(at: time)

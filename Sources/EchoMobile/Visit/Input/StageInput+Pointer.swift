@@ -126,12 +126,25 @@ extension StageInput {
     clickAim.clicked(place, at: elapsed())
   }
 
+  /// Bounces Control for something typed, clicked or slid at the picture that goes nowhere, as the person only watches
+  /// a Mac they may control; not with something over it, nor once they chose Control, which is waiting to go on.
+  ///
+  /// - Returns: Whether it does.
+  @discardableResult
+  func bounceControl() -> Bool {
+    guard !covered, !keysAreTheirs, chrome?.canControl == true else {
+      return false
+    }
+    events.watchingInput()
+    return true
+  }
+
   /// A click begins. While the list of Macs covers the picture, the click only asks for it to go, as a click beside a
-  /// sidebar over a page does. While watching, Control bounces, unless it is chosen already, as over a paused picture.
-  /// While the trackpad's lesson is practised a finger's or the Pencil's is practice: the keys row is left as it is,
-  /// Switch Apps open and a latched key unused; a trackpad's or a mouse's ends a lesson that began by itself. While
-  /// Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes
-  /// up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  /// sidebar over a page does. While watching a Mac they may control, Control bounces, unless it is chosen already, as
+  /// over a paused picture. While the trackpad's lesson is practised a finger's or the Pencil's is practice: the keys
+  /// row is left as it is, Switch Apps open and a latched key unused; a trackpad's or a mouse's ends a lesson that
+  /// began by itself. While Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer
+  /// goes there and ⌘ comes up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -147,9 +160,7 @@ extension StageInput {
     guard controlling else {
       // Over a paused picture it was meant to go, so what is typed after it is for where it would have clicked.
       words.hold.acts(at: elapsed())
-      if !keysAreTheirs {
-        events.watchingInput()
-      }
+      bounceControl()
       return .watching
     }
     guard !practises(input) else {

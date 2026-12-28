@@ -152,7 +152,8 @@ struct MobilePresenterTests {
     keys: String = "",
     saving: SavingShown? = nil,
     mode: ViewerMode = .watching,
-    startedControlled: Bool = false
+    startedControlled: Bool = false,
+    pulse: Int = 0
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -179,7 +180,7 @@ struct MobilePresenterTests {
       letIn: letIn,
       ended: ended,
       onStage: onStage ?? chrome.hasPicture,
-      pulse: 0,
+      pulse: pulse,
       startedControlled: startedControlled,
       typed: typed,
       scanned: scanned
@@ -1366,15 +1367,17 @@ struct MobilePresenterTests {
     #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil))
   }
 
-  @Test("while watching a Mac that lets this device control it, Take Control stands where the keys row's cards will")
+  @Test("while watching a Mac this device may control, Take Control stands where the row's cards will, and can bounce")
   func watchingBar() throws {
     let cards = KeyRowCards(left: [.escape], middle: [.command, .shift], right: [.more, .keyboard])
-    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"), rowCards: cards)
+    let visit = visit(.connected(watching), keys: "⌘ /", pulse: 2)
+    let shown = state([studio], chosen: chosen, visit: visit, rowCards: cards)
     let bar = WatchingBarState(
       note: MobileWords.touchesStay,
       take: MenuBarWords.takeControl,
       cards: cards,
-      actions: "Actions"
+      actions: "Actions",
+      pulse: 2
     )
     #expect(try #require(shown.picture).watching == bar)
   }

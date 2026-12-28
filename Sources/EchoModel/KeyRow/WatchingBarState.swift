@@ -17,6 +17,8 @@ public struct WatchingBarState: Equatable, Sendable {
   public var actions: String
   /// Whether Take Control can't take control now, as while the link is tried again, so it is off in place.
   public var reconnecting: Bool
+  /// Bumped each time the person tries to use the picture while only watching: Take Control bounces once.
+  public var pulse: Int
 
   /// Creates the state.
   public init(
@@ -26,7 +28,8 @@ public struct WatchingBarState: Equatable, Sendable {
     cards: KeyRowCards,
     row: Bool = true,
     actions: String,
-    reconnecting: Bool = false
+    reconnecting: Bool = false,
+    pulse: Int = 0
   ) {
     self.note = note
     self.take = take
@@ -35,5 +38,6 @@ public struct WatchingBarState: Equatable, Sendable {
     self.row = row
     self.actions = actions
     self.reconnecting = reconnecting
+    self.pulse = pulse
   }
 }

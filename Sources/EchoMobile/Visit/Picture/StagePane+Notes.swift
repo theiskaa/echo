@@ -27,7 +27,7 @@ extension StagePane {
     lineTimer = after(Motion.hintLength) { $0.lines.switchLine = nil }
   }
 
-  /// The control hint plays again at the picture's foot, as a touch or a click while watching asks.
+  /// The control hint plays again at the picture's foot, as a touch, a click or a key while watching asks.
   func replayHint() {
     lines.plays += 1
   }

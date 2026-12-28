@@ -123,6 +123,12 @@ nonisolated struct FingerGestures {
     travel = CGPoint(x: travel.x + delta.x, y: travel.y + delta.y)
   }
 
+  /// How far one finger slid from where it landed, in the window's points, with no other down since; nil within a tap's
+  /// slack.
+  var loneSlide: CGPoint? {
+    count.most == 1 && hypot(travel.x, travel.y) > StageGesture.tapSlack ? travel : nil
+  }
+
   /// Whether a tap of `fingers` acts: only as the count they reached, so two fingers that land a moment apart never
   /// tap as one first.
   ///

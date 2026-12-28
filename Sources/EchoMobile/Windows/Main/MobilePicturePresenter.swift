@@ -110,7 +110,8 @@ enum MobilePicturePresenter {
       cards: preferences.rowCards,
       row: preferences.rowWanted,
       actions: PaletteWords.title,
-      reconnecting: !visit.chrome.hasPicture || !visit.chrome.canControl
+      reconnecting: !visit.chrome.hasPicture || !visit.chrome.canControl,
+      pulse: visit.pulse
     )
   }
 

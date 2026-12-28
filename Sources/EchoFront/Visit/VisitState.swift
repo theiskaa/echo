@@ -80,7 +80,7 @@ struct VisitState {
   /// What counts the links of the visit's sessions before the one now, so the count goes on across a reconnect, a
   /// standby, a pause and an ended visit opened again, and takes in what a session giving way still carries.
   var earlier: [LinkTally] = []
-  /// Bumped by a click on the picture while watching, so Control bounces once.
+  /// Bumped each time the person tries to use the picture while only watching, so Control bounces once.
   private(set) var pulse = 0
   /// Bumped each time the person's own choice switches between watching and controlling.
   var switches = 0
@@ -495,7 +495,7 @@ struct VisitState {
     pictureVisible = visible
   }
 
-  /// The person clicked the picture while watching, so Control bounces once more.
+  /// The person tried to use the picture while only watching, so Control bounces once more.
   mutating func pulsed() {
     pulse += 1
   }

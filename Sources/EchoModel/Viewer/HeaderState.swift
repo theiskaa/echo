@@ -14,7 +14,7 @@ public struct HeaderState: Equatable, Sendable {
   public var leave: String?
   /// "Close", once a visit ended, on iOS, whose bar shows it where no way back is beside it; nil for none.
   public var close: String?
-  /// Bumped when the person clicks the picture while watching: Control bounces once.
+  /// Bumped each time the person tries to use the picture while only watching: Control bounces once.
   public var pulse: Int
   /// The mark beside the state while the device saves; nil while it saves nothing, and on a Mac, which never does.
   public var saving: SavingMarkState?
