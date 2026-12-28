@@ -229,7 +229,8 @@ public struct MacDirectory: Equatable, Sendable {
     let network = networkHeard ? onNetwork : []
     let tailnet = tailnetHeard ? onTailnet : []
     let mine = pairedAsks(in: tailnet + network, network: network)
-    let present = (network + tailnet).filter { $0.online != false && !Self.has(mine, $0.address) }
+    let listed = network + tailnet
+    let present = listed.filter { $0.online != false && !Self.has(mine, $0.address) }
     let others = present.filter { $0.online == true } + present.filter { $0.online == nil }
     var asking = mine
     for mac in others where !Self.has(asking, mac.address) {
