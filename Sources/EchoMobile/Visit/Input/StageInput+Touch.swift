@@ -54,8 +54,8 @@ extension StageInput {
   /// whatever comes after it, as a finger that lands soon after may drag (``OneFinger``). While watching or covered,
   /// nothing clicks. While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no
   /// click and leaves the keys row as it is, and fingers' tap may pass its step. Fingers' tap at Trackpad mode's
-  /// pointer is felt as a trackpad's click. Fingers' tap in a stroke that stopped a coast is only its brake, and clicks
-  /// nothing.
+  /// pointer is felt as a trackpad's click, unless its press landed nowhere. Fingers' tap in a stroke that stopped a
+  /// coast is only its brake, and clicks nothing.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
@@ -78,21 +78,16 @@ extension StageInput {
       return nil
     }
     let place = touch.place(point, in: picture)
-    let start = clickBegins(at: place.point, in: picture, by: .touch)
-    if fingers, start != .watching, case .pointer = place {
-      haptics.feel(button == Click.primary ? .click : .secondaryClick)
-    }
-    switch start {
+    switch clickBegins(at: place.point, in: picture, by: .touch) {
     case .watching:
       return nil
     case .picksApp:
-      return place
+      break
     case .goes where practising:
       if fingers {
         let tap: TrackpadLesson.Tap = corner ? .corner : button == Click.primary ? .one : .two
         practised { $0.tapped(tap, at: $1) }
       }
-      return place
     case .goes:
       decided(.tap, at: time)
       let row = pointer.row
@@ -111,8 +106,11 @@ extension StageInput {
         return nil
       }
       clicked(button, at: place.point, in: picture)
-      return place
     }
+    if fingers, case .pointer = place {
+      haptics.feel(button == Click.primary ? .click : .secondaryClick)
+    }
+    return place
   }
 
   /// A hold pressed: its button goes down where the finger is in Touch mode, at the pointer in Trackpad mode. One

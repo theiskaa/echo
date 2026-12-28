@@ -8,7 +8,7 @@ import EchoLink
 /// for that device, from here or elsewhere, or after it was forgotten or its question went, goes nowhere.
 final class LeavePress {
   /// What the device is let do.
-  enum Leave: CaseIterable {
+  enum Leave {
     /// Hear this Mac.
     case hear
     /// Unlock this Mac from its lock screen.

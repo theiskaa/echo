@@ -163,8 +163,22 @@ actor SoundSpeaker {
         Task { await self?.end() }
       }
       watches += OutputLoss.watch(on: center, end)
+      watches.append(
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { [weak self] _ in
+          // Unstructured: notices come on any thread; the speaker notes what it plays on from its actor.
+          Task { await self?.routeChanged() }
+        }
+      )
     #endif
   }
+
+  #if os(iOS)
+    // Headphones or AirPods may join without the engine stopping: it plays on them from then, so the output moving
+    // off them later still ends the speaker.
+    private func routeChanged() {
+      isPersonal = isPersonal || RouteOutputs.isPersonal()
+    }
+  #endif
 
   // The output changed under the engine, which stopped: once it settles, the device it played on gone, or the output,
   // which the engine follows, moved off the headphones or AirPods it played on, ends the speaker, and otherwise it

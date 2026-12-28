@@ -1,7 +1,7 @@
 /// What a visit reads of the device it runs on and the person's choices, afresh each time it draws, so a name or a
 /// shortcut chosen meanwhile shows at once.
 package struct VisitFacts {
-  /// This device's own name, as its certificate carries it.
+  /// This device's own name.
   package var name: String
   /// The device this is, which a sentence naming it says whole.
   package var here: Here

@@ -82,6 +82,19 @@ struct StageInputLandsTests {
     #expect(input.tap(Click.primary, at: .zero, in: picture, time: .seconds(10)) == nil)
   }
 
+  @Test("a tap at Trackpad mode's pointer is felt as a click only once its press landed")
+  func refusedTapIsNotFelt() {
+    let heard = HapticsHeard()
+    let (input, _, lands) = Self.stage(haptics: heard.player)
+    input.touchMode = .trackpad
+    lands.record(false)
+    input.tap(Click.primary, at: .zero, in: picture, time: .zero)
+    #expect(heard.played.isEmpty)
+    lands.record(true)
+    input.tap(Click.primary, at: .zero, in: picture, time: .seconds(10))
+    #expect(heard.played == [.light])
+  }
+
   @Test("a press that landed nowhere holds nothing and keeps no place, and the next is a single click")
   func refusedPress() throws {
     let (input, sent, lands) = Self.stage()
@@ -147,9 +160,17 @@ struct StageInputLandsTests {
 
   // Input controlling Studio over a visit that lets what lands at a place through only while the last told says so,
   // and what lets go always, as a visit does, and what it sent.
-  private static func stage() -> (StageInput, Recorder<InputMessage>, Recorder<Bool>) {
+  private static func stage(
+    haptics: HapticPlayer = .none
+  ) -> (StageInput, Recorder<InputMessage>, Recorder<Bool>) {
     let clipboard = MobileClipboard(.empty)
-    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
+    let input = StageInput(
+      clipboard: clipboard,
+      choice: { KeyboardChoice() },
+      clock: ManualClock(),
+      hapticPlayer: haptics,
+      playsHaptics: { true }
+    )
     let sent = Recorder<InputMessage>()
     let lands = Recorder<Bool>()
     let visit = VisitInput(

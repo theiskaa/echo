@@ -14,7 +14,7 @@ struct LeavePressTests {
 
   @Test(
     "a programmatic press lets a device hear or unlock this Mac only once the owner confirms",
-    arguments: LeavePress.Leave.allCases
+    arguments: [LeavePress.Leave.hear, .unlock]
   )
   func yesNeedsOwner(_ leave: LeavePress.Leave) async {
     let (asked, ask) = AsyncStream<Void>.makeStream()
@@ -41,7 +41,7 @@ struct LeavePressTests {
     #expect(!LeavePress.grants(confirmed: true, answersThen: 1, answersNow: 2))
   }
 
-  @Test("a no never waits for confirmation", arguments: LeavePress.Leave.allCases)
+  @Test("a no never waits for confirmation", arguments: [LeavePress.Leave.hear, .unlock])
   func noAtOnce(_ leave: LeavePress.Leave) {
     let press = LeavePress(leave, echo: echo) { _ in
       Issue.record("a no asked the owner to confirm")

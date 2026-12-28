@@ -64,6 +64,12 @@ package final class PictureWaits {
     hold.stop()
   }
 
+  /// The display shown changed its size before anything of it was placed: what is on its way to be placed no longer
+  /// counts, and a wait under way goes on.
+  package func supersede() {
+    turn &+= 1
+  }
+
   /// Waits for the other Mac to start the picture of the display shown.
   package func awaitStart() {
     awaited = .start

@@ -51,6 +51,5 @@ extension ViewerWords {
     )
   }
 
-  // A hundred percent.
   private static let whole: CGFloat = 100
 }

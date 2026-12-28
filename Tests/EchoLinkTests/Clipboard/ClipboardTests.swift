@@ -144,6 +144,7 @@ final class ClipboardTests {
     pasteboard.clearContents()
     pasteboard.setData(Data([1, 2, 3]), forType: .tiff)
     let unreadable = clipboard.copied(asking: true, files: true)
+    #expect(unreadable == .picture(Data([1, 2, 3])))
     #expect(await unreadable?.asPNG() == .unusable(.unreadable))
     copy(String(repeating: "a", count: ClipboardText.longest + 1))
     #expect(clipboard.copied(asking: false) == nil)

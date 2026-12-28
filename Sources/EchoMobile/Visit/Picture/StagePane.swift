@@ -471,6 +471,8 @@ final class StagePane {
         // The Mac may go on with the same generation, which the home's still is made of again.
         still.shows(placed)
         awaitPictures(of: placed, after: stale)
+      } else {
+        waits.supersede()
       }
       report.ask()
     }

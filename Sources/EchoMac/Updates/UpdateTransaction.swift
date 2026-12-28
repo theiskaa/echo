@@ -170,7 +170,14 @@ nonisolated struct UpdateTransaction: Sendable {
     let kept = UpdateFiles.setAside(beside: installed)
     do { try FileManager.default.moveItem(at: UpdateFiles.pending(for: installed), to: kept) } catch { throw .restore }
     // A move keeps the date, and the sweep counts how long it is kept from that (``UpdateLeftovers``).
-    try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: kept.path)
+    do {
+      try FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: kept.path)
+    } catch {
+      let reason = error as NSError
+      Log.updates.error(
+        "A copy set aside kept its old date: \(reason.domain, privacy: .public) \(reason.code, privacy: .public)"
+      )
+    }
     return kept
   }
 

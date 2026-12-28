@@ -43,8 +43,9 @@ when another device opens it, the first one is disconnected.
 
 1. On the shared Mac, click Echo in the menu bar and choose **Pair iPhone or iPad…**.
 2. On your iPhone or iPad, open Echo, tap **Scan Code** and point the camera at the code on the Mac.
-   If Echo already has a Mac, tap the scan symbol at the bottom of the list instead. The first time
-   you open Echo, tap **Get Started**, then **Other Ways to Add a Mac** and **Scan its code**.
+   If Echo already has a Mac, tap the scan symbol instead: it's at the bottom of the list, or in the
+   bar when the list is long or the screen is low. The first time you open Echo, tap
+   **Get Started**, then **Other Ways to Add a Mac** and **Scan its code**.
 3. Wait until your iPhone or iPad says **Click Allow**. Check the request on the Mac, then click
    **Allow** if it's yours. The Mac then opens by itself. Keep the code private.
 

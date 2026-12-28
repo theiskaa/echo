@@ -8,7 +8,7 @@ import Observation
 /// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, the main window, Settings,
 /// the prompt and the banner ask, and holds what each of them draws. This file starts and stops sharing and closes Echo
 /// for an update or a reopen, and sets the state for it; of the rest, the extension for closing sets ``handingOver``
-/// and ``sharedAsClosed``, and the one for the Macs ``macsKnown`` and ``pairedCount``.
+/// and ``sharedAsClosed``, and the one for the Macs ``macsKnown``, ``pairedCount`` and ``leaveSaves``.
 @Observable
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.

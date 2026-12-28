@@ -87,7 +87,8 @@ The commands below create a temporary iPad simulator and remove it when the test
 )
 ```
 
-Check that all three suites ran. The [CI workflow](../.github/workflows/check.yml) also checks the
+Check that all three suites ran. To run them on an iPhone as well, as the checks do, use `iPhone-17`
+in place of `iPad-A16`. The [CI workflow](../.github/workflows/check.yml) also checks the
 Release build of the mobile app for debug-only samples.
 
 ## Code and test conventions

@@ -267,6 +267,20 @@ struct FocusWatchTests {
     #expect(told.all.last?.caret == Region(covering: caret, on: display))
   }
 
+  @Test("an app that couldn't be observed as it came to the front is tried once more a while later, unasked")
+  func observedLaterUnasked() {
+    let apps = Apps()
+    apps.refusing = [1]
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    apps.refusing = []
+    #expect(apps.later.count == 1)
+    apps.later.removeFirst()()
+    #expect(Array(apps.observed.keys) == [1])
+    #expect(apps.later.isEmpty)
+    #expect(told.all.last?.field == .text)
+  }
+
   @Test("an app asked for its tree is observed at a look before the wait is up, and one never asked is not")
   func observedAtALook() {
     let apps = Apps()

@@ -115,6 +115,10 @@ public struct FileWalk: Sendable {
       }
       var taken: Set<String> = []
       for name in names.sorted() {
+        // A walk that ended looks at no more of the folder, which may hold very many.
+        guard !tooMany, unreadable == nil, !stopped else {
+          break
+        }
         let sent = FreeName.fitted(name)
         let before = items.count
         walk(url.appending(path: name, directoryHint: .notDirectory), as: path + [sent], stops: stops)

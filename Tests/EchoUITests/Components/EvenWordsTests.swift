@@ -41,4 +41,13 @@ struct EvenWordsTests {
     let even = try Self.size(of: EvenWords(words), in: word.width * 1.5, font: font)
     #expect(even.width >= word.width)
   }
+
+  #if os(macOS)
+    @Test("VoiceOver hears the words once, and as a heading where they are one")
+    func spokenOnce() {
+      let title = EvenWords("Connecting to Studio")
+        .accessibilityAddTraits(.isHeader)
+      #expect(UnseenWindow.spoken(in: title, size: CGSize(width: 300, height: 200)) == ["Connecting to Studio"])
+    }
+  #endif
 }

@@ -99,12 +99,16 @@ nonisolated enum PickedCopy {
   // Once the visit it was picked for ended, the wait for its app, or for iCloud, ends too.
   private static func copyOnceWritten(_ item: URL, to place: URL) async throws {
     let reading = NSFileAccessIntent.readingIntent(with: item)
-    let coordinator = Mutex(NSFileCoordinator())
+    // Whether the visit ended is kept beside the coordinator: a cancel that comes before the ask cancels nothing there.
+    let asking = Mutex((coordinator: NSFileCoordinator(), isCancelled: false))
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
         // Only asked for here, and carried out on the queue, so a cancel never waits for the copy.
-        coordinator.withLock { coordinator in
-          coordinator.coordinate(with: [reading], queue: OperationQueue()) { refused in
+        asking.withLock { asking in
+          guard !asking.isCancelled else {
+            return done.resume(throwing: CancellationError())
+          }
+          asking.coordinator.coordinate(with: [reading], queue: OperationQueue()) { refused in
             done.resume(
               with: Result {
                 if let refused {
@@ -117,7 +121,10 @@ nonisolated enum PickedCopy {
         }
       }
     } onCancel: {
-      coordinator.withLock { $0.cancel() }
+      asking.withLock { asking in
+        asking.isCancelled = true
+        asking.coordinator.cancel()
+      }
     }
   }
 

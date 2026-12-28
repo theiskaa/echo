@@ -119,6 +119,24 @@ final class FocusWatch {
     observe()
     tell(raising: true)
     askForTree()
+    if let front, stopApp == nil, asked != front {
+      observeLater(front)
+    }
+  }
+
+  // An app busy as it comes to the front may run out the time it has to answer, and is then not observed at all
+  // (``FocusSource``): it is tried once more a while after, also where the viewer asks for no tree. One that only
+  // refuses answers at once, so asking it again costs little.
+  private func observeLater(_ app: pid_t) {
+    source.after(Self.treeWait) { [weak self] in
+      guard let self, self.app == app, stopApp == nil else {
+        return
+      }
+      observe()
+      if stopApp != nil {
+        tell()
+      }
+    }
   }
 
   // Asks the app in front for its tree while the viewer wants the focus and the app shows none without it, refusing
