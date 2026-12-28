@@ -49,8 +49,9 @@ const HINT_FACE: Ink = Ink {
 };
 const HINT_EDGE: Ink = Ink::white(0.14);
 
-const TAKES: &str = "takes control";
-const GIVES: &str = "gives back";
+const TAP: &str = "Tap";
+const TAKES: &str = "to take control";
+const GIVES: &str = "to get them back";
 
 fn cap_width(fonts: &Fonts, keys: &str) -> f32 {
     fonts.measure(KEYCAP, keys) + CAP_PADDING * 2.0
@@ -67,22 +68,31 @@ fn cap(p: &mut Painter, fonts: &Fonts, keys: &str, x: f32, cy: f32, ink: Ink) ->
 
 /// How control is taken: shown as a picture arrives, and gone by itself.
 pub(super) fn hint(fonts: &Fonts, scale: f32, keys: &str) -> Option<Sheet> {
-    let w = CHIP_PADDING * 2.0 + cap_width(fonts, keys) + CHIP_GAP + fonts.measure(SMALL, TAKES);
+    let w = CHIP_PADDING * 2.0
+        + CHIP_GAP * 2.0
+        + fonts.measure(SMALL, TAP)
+        + cap_width(fonts, keys)
+        + fonts.measure(SMALL, TAKES);
     let mut sheet = Sheet::new(w, CHIP, 1.0, scale)?;
     let (m, w, h) = (sheet.margin, sheet.w, sheet.h);
     let p = &mut sheet.painter;
     p.glass(m, m, w, h, h / 2.0, HINT_FACE, HINT_EDGE);
     let cy = m + h / 2.0;
-    let x = m + CHIP_PADDING;
-    let key = cap(p, fonts, keys, x, cy, INK_ON_STAGE);
-    p.text(fonts, SMALL, TAKES, x + key + CHIP_GAP, cy, INK_ON_STAGE);
+    let mut x = m + CHIP_PADDING;
+    x += p.text(fonts, SMALL, TAP, x, cy, INK_ON_STAGE) + CHIP_GAP;
+    x += cap(p, fonts, keys, x, cy, INK_ON_STAGE) + CHIP_GAP;
+    p.text(fonts, SMALL, TAKES, x, cy, INK_ON_STAGE);
     Some(sheet)
 }
 
 /// That the keys and clicks now go to the other computer, and what gives them back.
 pub(super) fn control_note(fonts: &Fonts, scale: f32, name: &str, keys: &str, room: f32) -> Option<Sheet> {
-    let lead = format!("Your keys and clicks go to {name}");
-    let rest = CHIP_PADDING * 2.0 + CHIP_GAP * 2.0 + cap_width(fonts, keys) + fonts.measure(CALLOUT, GIVES);
+    let lead = format!("Your keys and clicks go to {name}.");
+    let rest = CHIP_PADDING * 2.0
+        + CHIP_GAP * 3.0
+        + fonts.measure(CALLOUT, TAP)
+        + cap_width(fonts, keys)
+        + fonts.measure(CALLOUT, GIVES);
     // Short of room, the name gives way.
     let lead = fonts.elide(CALLOUT, &lead, (room - CHIP_EDGE * 2.0 - rest).max(40.0));
     let w = rest + fonts.measure(CALLOUT, &lead);
@@ -93,6 +103,7 @@ pub(super) fn control_note(fonts: &Fonts, scale: f32, name: &str, keys: &str, ro
     let cy = m + h / 2.0;
     let mut x = m + CHIP_PADDING;
     x += p.text(fonts, CALLOUT, &lead, x, cy, OVERLAY_TEXT) + CHIP_GAP;
+    x += p.text(fonts, CALLOUT, TAP, x, cy, OVERLAY_TEXT) + CHIP_GAP;
     x += cap(p, fonts, keys, x, cy, OVERLAY_TEXT) + CHIP_GAP;
     p.text(fonts, CALLOUT, GIVES, x, cy, OVERLAY_TEXT);
     Some(sheet)

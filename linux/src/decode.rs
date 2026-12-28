@@ -41,6 +41,8 @@ pub enum PixelFormat {
 
 /// Owned tightly-packed Y, U, V planes ready for GPU upload.
 pub struct DecodedPicture {
+    /// The picture it is one of, as the other computer counts those it starts.
+    pub generation: u32,
     pub width: u32,
     pub height: u32,
     #[allow(dead_code)]
@@ -199,6 +201,7 @@ impl HevcDecoder {
         };
 
         Ok(Some(DecodedPicture {
+            generation: frame.generation,
             width,
             height,
             format,

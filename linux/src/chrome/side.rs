@@ -93,7 +93,7 @@ impl SideRow {
         } else if found.sharing.is_none() && looking {
             ("Looking…", Dot::None, false)
         } else {
-            ("Offline", Dot::None, true)
+            ("Not answering", Dot::None, true)
         };
         Self {
             id: found.key.clone().unwrap_or_else(|| found.address.clone()),
@@ -191,6 +191,11 @@ pub(super) enum Part {
 pub(super) struct Laid {
     pub parts: Vec<Part>,
     pub gear: R,
+    /// How many of the parts stay as the list is scrolled: the first ones.
+    fixed: usize,
+    /// Between which heights the others show, and how far they scroll.
+    rows: (f32, f32),
+    pub most: f32,
 }
 
 impl Laid {
@@ -198,7 +203,8 @@ impl Laid {
         if self.gear.contains(x, y) {
             return Some(Hit::Gear);
         }
-        self.parts.iter().find_map(|part| match part {
+        let shown = if (self.rows.0..self.rows.1).contains(&y) { self.parts.len() } else { self.fixed };
+        self.parts.iter().take(shown).find_map(|part| match part {
             Part::Here { switch, .. } => R::new(
                 switch.x - SWITCH_REACH,
                 switch.y - SWITCH_REACH,
@@ -228,7 +234,8 @@ fn heading(y: f32, first: bool, words: &'static str) -> (Part, f32) {
     )
 }
 
-pub(super) fn lay(fonts: &Fonts, side: &Side, height: f32) -> Laid {
+/// Lays the list out in a window so high, with its rows scrolled so far down.
+pub(super) fn lay(fonts: &Fonts, side: &Side, height: f32, scroll: f32) -> Laid {
     let row = |y: f32| R::new(INSET, y, WIDTH - INSET * 2.0, ROW);
     let button = |words: &str, r: R| {
         let w = fonts.measure(CALLOUT, words).ceil() + BUTTON_PADDING * 2.0;
@@ -252,50 +259,42 @@ pub(super) fn lay(fonts: &Fonts, side: &Side, height: f32) -> Laid {
     }
     let (part, end) = heading(y, false, YOURS);
     parts.push(part);
-    y = end + GAP;
 
-    // The list itself: what does not fit over the gear is left out.
-    let floor = height - FOOT;
-    let fits = |y: f32, high: f32| y + high <= floor;
-    if side.looking && side.rows.is_empty() && fits(y, ROW) {
+    // The rows: they show between here and the gear, and scroll where there are more.
+    let shown = (end, (height - FOOT).max(end));
+    let fixed = parts.len();
+    y = end + GAP;
+    if side.looking && side.rows.is_empty() {
         parts.push(Part::Looking { r: row(y) });
         y += ROW + GAP;
     }
     for at in 0..side.rows.len() {
-        if !fits(y, ROW) {
-            break;
-        }
         parts.push(Part::Mac { r: row(y), at });
         y += ROW + GAP;
     }
-    if fits(y, ROW) {
-        parts.push(Part::Pair { r: row(y) });
-        y += ROW + GAP;
-    }
+    parts.push(Part::Pair { r: row(y) });
+    y += ROW + GAP;
     if !side.nearby.is_empty() {
         let (part, end) = heading(y, false, NEARBY);
-        // A heading with no row under it says nothing.
-        if fits(end + GAP, ROW) {
-            parts.push(part);
-            y = end + GAP;
-            for at in 0..side.nearby.len() {
-                if !fits(y, ROW) {
-                    break;
-                }
-                let r = row(y);
-                parts.push(Part::Near {
-                    r,
-                    at,
-                    button: button(PAIR, r),
-                });
-                y += ROW + GAP;
-            }
+        parts.push(part);
+        y = end + GAP;
+        for at in 0..side.nearby.len() {
+            let r = row(y);
+            parts.push(Part::Near { r, at, button: button(PAIR, r) });
+            y += ROW + GAP;
         }
     }
-    Laid {
-        parts,
-        gear: R::new(14.0, height - FOOT, TILE, TILE),
+    let most = (y - shown.1).max(0.0);
+    let up = scroll.clamp(0.0, most);
+    for part in &mut parts[fixed..] {
+        match part {
+            Part::Heading { cy, .. } => *cy -= up,
+            Part::Near { r, button, .. } => (r.y, button.y) = (r.y - up, button.y - up),
+            Part::Looking { r } | Part::Mac { r, .. } | Part::Pair { r } => r.y -= up,
+            Part::Here { .. } | Part::Guest { .. } => {}
+        }
     }
+    Laid { parts, gear: R::new(14.0, height - FOOT, TILE, TILE), fixed, rows: shown, most }
 }
 
 /// How the list looks now.
@@ -410,7 +409,13 @@ pub(super) fn paint(
     p.shadow(0.0, 14.0, WIDTH, height, 0.0, SHADOW, Ink::black(0.5));
     p.rect(0.0, 0.0, WIDTH, height, GROUND);
 
-    for part in &laid.parts {
+    // The rows that scroll first, then the ground over what of them is past the list's ends, and the rest on it.
+    let (still, moving) = laid.parts.split_at(laid.fixed);
+    for (at, part) in moving.iter().chain(still).enumerate() {
+        if at == moving.len() {
+            p.rect(0.0, 0.0, WIDTH, laid.rows.0, GROUND);
+            p.rect(0.0, laid.rows.1, WIDTH, height - laid.rows.1, GROUND);
+        }
         match part {
             Part::Heading { cy, words } => {
                 p.text(fonts, HEADING, words, INSET * 2.0, *cy, SECONDARY);
@@ -698,7 +703,7 @@ mod tests {
         let office = found("Office", Some("cd34"), None);
         assert_eq!(SideRow::of(&office, true, false).line, "Looking…");
         let gone = SideRow::of(&office, false, false);
-        assert_eq!((gone.line.as_str(), gone.dimmed), ("Offline", true));
+        assert_eq!((gone.line.as_str(), gone.dimmed), ("Not answering", true));
         assert!(!SideRow::of(&office, false, true).dimmed);
         let mut other = found("Office", Some("cd34"), Some(true));
         other.other_key = true;
@@ -731,7 +736,7 @@ mod tests {
             rows: vec![row("Studio", true), row("Office", false)],
             ..Side::default()
         };
-        let laid = lay(&fonts, &side, 728.0);
+        let laid = lay(&fonts, &side, 728.0, 0.0);
         assert_eq!(laid.parts[0], Part::Heading { cy: 63.0, words: HERE });
         assert!(matches!(&laid.parts[1], Part::Here { r, switch }
             if *r == R::new(10.0, 78.0, 216.0, 44.0) && *switch == R::new(172.0, 90.0, 44.0, 20.0)));
@@ -750,13 +755,17 @@ mod tests {
             machine: Machine::Phone,
         });
         side.nearby = vec![row("Den", false)];
-        let laid = lay(&fonts, &side, 728.0);
+        let laid = lay(&fonts, &side, 728.0, 0.0);
         assert!(matches!(&laid.parts[2], Part::Guest { r, .. } if r.y == 124.0));
         assert_eq!(laid.parts[4], Part::Mac { r: R::new(10.0, 206.0, 216.0, 44.0), at: 0 });
         assert!(matches!(laid.parts.last(), Some(Part::Near { at: 0, .. })));
-        // In a low window the rows that would stand on the gear are left out.
-        let low = lay(&fonts, &side, 300.0);
-        assert!(low.parts.iter().all(|part| !matches!(part, Part::Near { .. } | Part::Pair { .. })));
+        // In a low window the rows past the gear are scrolled to, and are nothing under it.
+        let low = lay(&fonts, &side, 300.0, 0.0);
+        assert_eq!(low.hit(100.0, 280.0), None);
+        let low = lay(&fonts, &side, 300.0, f32::MAX);
+        assert!(matches!(low.parts.last(), Some(Part::Near { r, .. }) if r.bottom() <= 260.0));
+        assert_eq!(low.hit(100.0, 230.0), Some(Hit::Near(0)));
+        assert_eq!(low.hit(100.0, 150.0), None);
         assert!(paint(
             &fonts,
             1.25,
@@ -792,11 +801,13 @@ mod tests {
         let ask = ask(&fonts, 2.0, card, "Studio", &picked);
         assert_eq!(ask.title, ["Leave Studio for Office?"]);
         assert_eq!(ask.go, "Switch");
-        assert_eq!(ask.r, R::new(400.0, 122.0, 320.0, 126.0));
-        assert_eq!(ask.stay_at, R::new(420.0, 200.0, 136.0, 28.0));
-        assert_eq!(ask.go_at, R::new(564.0, 200.0, 136.0, 28.0));
-        assert_eq!(ask.hit(430.0, 210.0), Some(Hit::Stay));
-        assert_eq!(ask.hit(600.0, 210.0), Some(Hit::Go));
+        // Written in a wider family than a Mac's, what stands under the question takes a line more.
+        let more = (ask.detail.len() - 1) as f32 * ASK_DETAIL_LINE.1;
+        assert_eq!(ask.r, R::new(400.0, 122.0, 320.0, 126.0 + more));
+        assert_eq!(ask.stay_at, R::new(420.0, 200.0 + more, 136.0, 28.0));
+        assert_eq!(ask.go_at, R::new(564.0, 200.0 + more, 136.0, 28.0));
+        assert_eq!(ask.hit(430.0, 210.0 + more), Some(Hit::Stay));
+        assert_eq!(ask.hit(600.0, 210.0 + more), Some(Hit::Go));
         assert_eq!(ask.hit(430.0, 150.0), None);
         assert!(ask_sheet(&fonts, 2.0, &ask, Some(Hit::Go)).is_some());
 

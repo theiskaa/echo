@@ -22,7 +22,7 @@ impl Shortcuts {
     /// The shortcuts Hyprland has now; none where another compositor runs.
     pub fn read() -> Option<Self> {
         // Not as JSON, which Hyprland 0.56 writes broken.
-        let listed = output("hyprctl", &["binds"], MOST, LIMIT)?;
+        let listed = output("hyprctl", &["binds"], MOST, LIMIT).ok()?;
         Some(Self::parse(&String::from_utf8_lossy(&listed))).filter(|shortcuts| !shortcuts.0.is_empty())
     }
 
@@ -59,7 +59,7 @@ impl Shortcuts {
 /// Whether the window in front may be a terminal, by the tag Omarchy gives them: Control+Z there stops the program in
 /// it, so one that can't be asked about counts as one.
 pub fn in_terminal() -> bool {
-    let window = output("hyprctl", &["activewindow"], MOST, LIMIT);
+    let window = output("hyprctl", &["activewindow"], MOST, LIMIT).ok();
     window.is_none_or(|window| is_terminal(&String::from_utf8_lossy(&window)))
 }
 

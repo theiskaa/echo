@@ -319,6 +319,8 @@ pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    /// The largest picture and window the graphics take, in pixels across.
+    largest: u32,
     pipeline: wgpu::RenderPipeline,
     bind_group_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -347,8 +349,6 @@ pub struct Renderer {
 impl Renderer {
     pub fn new(window: Arc<Window>) -> Result<Self> {
         let size = window.inner_size();
-        let width = size.width.max(1);
-        let height = size.height.max(1);
 
         // Prefer pure Vulkan first (avoids initializing an unused Mesa EGL/Wayland display
         // context alongside Vulkan); fall back to GL only if no Vulkan adapter exists.
@@ -391,12 +391,16 @@ impl Renderer {
             &wgpu::DeviceDescriptor {
                 label: Some("echo-device"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
+                // What the window draws with, which older graphics have too, and pictures as large as these take.
+                required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
                 memory_hints: wgpu::MemoryHints::Performance,
             },
             None,
         ))
         .context("requesting wgpu device")?;
+        // Left to itself, an error in the graphics ends the program, and the visit with it.
+        device.on_uncaptured_error(Box::new(|error| tracing::warn!("the graphics failed: {error}")));
+        let largest = device.limits().max_texture_dimension_2d;
 
         let caps = surface.get_capabilities(&adapter);
         // Prefer non-sRGB UNORM surface format so our already-gamma-encoded BT.709 RGB values
@@ -421,8 +425,8 @@ impl Renderer {
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
-            width,
-            height,
+            width: size.width.clamp(1, largest),
+            height: size.height.clamp(1, largest),
             present_mode,
             alpha_mode: caps.alpha_modes[0],
             view_formats: vec![],
@@ -501,7 +505,7 @@ impl Renderer {
 
         let initial_uniforms: [f32; 12] = [
             -1.0, 1.0, 1.0, -1.0, //
-            0.0, 0.0, width as f32, height as f32, //
+            0.0, 0.0, config.width as f32, config.height as f32, //
             0.0, 1.0, 0.0, 0.0,
         ];
         let uniform_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -655,6 +659,7 @@ impl Renderer {
             device,
             queue,
             config,
+            largest,
             pipeline,
             bind_group_layout,
             sampler,
@@ -863,8 +868,8 @@ impl Renderer {
         if width == 0 || height == 0 {
             return;
         }
-        self.config.width = width;
-        self.config.height = height;
+        self.config.width = width.min(self.largest);
+        self.config.height = height.min(self.largest);
         self.surface.configure(&self.device, &self.config);
         self.update_uniforms();
     }
@@ -969,7 +974,11 @@ impl Renderer {
         }
     }
 
-    pub fn upload_picture(&mut self, pic: &DecodedPicture) {
+    /// Takes a picture to draw. Whether the graphics take one so large.
+    pub fn upload_picture(&mut self, pic: &DecodedPicture) -> bool {
+        if pic.width.max(pic.height) > self.largest {
+            return false;
+        }
         let need_recreate = self.pic_size != (pic.width, pic.height)
             || self.uv_size != (pic.uv_width, pic.uv_height)
             || self.bind_group.is_none();
@@ -1026,6 +1035,7 @@ impl Renderer {
             upload_r8(&self.queue, tu, &pic.u, pic.uv_width, pic.uv_height);
             upload_r8(&self.queue, tv, &pic.v, pic.uv_width, pic.uv_height);
         }
+        true
     }
 
     fn update_uniforms(&mut self) {

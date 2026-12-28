@@ -282,7 +282,7 @@ async fn asked(dial: String, identity: Arc<Identity>) -> (String, Option<KeyHash
         return (dial, None);
     };
     match EchoLink::connect(&number.to_string(), &identity, None, ASK_LIMIT).await {
-        Ok((connection, key)) => {
+        Ok((_, connection, key)) => {
             connection.close(0u32.into(), b"");
             (dial, Some(key))
         }

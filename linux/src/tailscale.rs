@@ -1,9 +1,15 @@
 //! Discovers macOS peers via `tailscale status --json` (mirroring FoundMac+Tailscale.swift).
 
+use crate::output::output;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::process::Command;
+use std::time::Duration;
+
+// Not measured: a tailnet of a thousand computers takes a few megabytes, and Tailscale answers in milliseconds unless
+// it is stuck.
+const STATUS_MOST: usize = 16 * 1024 * 1024;
+const LIMIT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone)]
 pub struct TailscaleMac {
@@ -35,17 +41,10 @@ struct Peer {
 }
 
 pub fn discover_macs() -> Result<Vec<TailscaleMac>> {
-    let output = Command::new("tailscale")
-        .args(["status", "--json"])
-        .output()
-        .context("failed to run `tailscale status --json`")?;
-    if !output.status.success() {
-        anyhow::bail!(
-            "`tailscale status --json` failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    parse_status(&output.stdout)
+    let said = output("tailscale", &["status", "--json"], STATUS_MOST, LIMIT)
+        .ok()
+        .context("`tailscale status` said nothing: Tailscale isn't here, is off, or is stuck")?;
+    parse_status(&said)
 }
 
 pub fn parse_status(json: &[u8]) -> Result<Vec<TailscaleMac>> {

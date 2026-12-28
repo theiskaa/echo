@@ -1,19 +1,21 @@
-//! Async viewer session managing Echo's Control, Input, Video, and File lanes.
+//! A visit to another computer: its control, input and video lanes, and what the window asks of them.
 
-use crate::clipboard;
+use crate::aim::{Aim, Start};
+use crate::backlog::{self, Backlog, Step, Tries};
+use crate::clipboard::{self, Copied, Crossed, Why};
 use crate::decode::{DecodedPicture, HevcDecoder};
-use crate::files;
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
     ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame, frame_flags,
+    modifiers,
 };
 use std::collections::VecDeque;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, mpsc, watch};
+use tokio::task::JoinHandle;
 use tracing::{debug, info, warn};
 
 /// Monotonic nanosecond clock shared across FrameAck and InputMessage timestamps
@@ -45,6 +47,12 @@ impl Default for MonoClock {
 const PROBE_EVERY: Duration = Duration::from_millis(50);
 /// The numbers of the visit are worked out once a second.
 const PROBES_A_SECOND: u32 = 20;
+/// This long without an answer, what is typed or clicked would come too late to land: as long as a Mac waits.
+const SILENT: u64 = 1_000_000_000;
+/// How long a visit that is left waits for what was copied there last: as long as a Mac waits.
+const LAST_COPY: Duration = Duration::from_millis(500);
+/// How long the end of a visit has to reach the other computer. Not measured: three round trips of a slow link.
+const GOODBYE: Duration = Duration::from_millis(500);
 
 /// Commands sent from the winit UI thread into the async QUIC session.
 pub enum SessionCommand {
@@ -55,9 +63,10 @@ pub enum SessionCommand {
     ShowDisplay(u32),
     /// Asks for the picture again after it stopped.
     RetryPicture,
-    /// Smart bidirectional clipboard sync (pushes new Linux clipboard or pulls Mac clipboard).
-    SyncClipboard,
-    DropFile { path: PathBuf, x: u16, y: u16 },
+    /// Control begins: what was copied here goes ahead.
+    TakesControl,
+    /// ⌘V, by its key: what was copied here since goes with it, and else it pastes what the other computer holds.
+    Paste { code: u16, modifiers: u8 },
     Disconnect,
 }
 
@@ -66,7 +75,6 @@ pub enum UiEvent {
     PictureReady,
     StatusUpdate(StatusInfo),
     PointerShape(PointerShape),
-    ClipboardSynced(String),
     /// Something to say over the picture for a moment.
     Note(String),
     /// Another account came in front on the other computer, which ends the session next.
@@ -77,13 +85,8 @@ pub enum UiEvent {
 #[derive(Debug, Clone)]
 pub struct StatusInfo {
     pub mac_name: String,
-    pub display_size: Option<(u32, u32)>,
-    pub display_index: usize,
-    pub display_count: usize,
-    pub display_name: Option<String>,
     /// The link's round trip now.
     pub rtt_ms: Option<f64>,
-    pub notice: Option<String>,
     pub is_locked: bool,
     pub may_unlock: bool,
     pub lid_closed: bool,
@@ -96,8 +99,12 @@ pub struct StatusInfo {
     /// Why it can't show its picture, until a picture starts.
     pub screen_recording_off: bool,
     pub picture_failed: bool,
+    /// This computer can't decode the picture that comes.
+    pub cant_decode: bool,
     /// The picture was asked for again, until it starts or fails again.
     pub retrying: bool,
+    /// The other computer hasn't answered for a moment.
+    pub silent: bool,
     /// All the data of the visit, both ways.
     pub total_bytes: u64,
     /// The pictures shown lately and where their time went, or none when none was shown in the last five seconds.
@@ -140,12 +147,13 @@ pub fn display_names(displays: &[DisplayInfo]) -> Vec<String> {
 }
 
 /// Latest-frame-wins slot shared between the decode thread and the wgpu UI renderer, with the clock the visit's times
-/// are read by and the times of the pictures that reached the screen.
+/// are read by, the times of the pictures that reached the screen, and which display what is done on them lands on.
 #[derive(Default)]
 pub struct FrameSlot {
     latest: Mutex<Option<(DecodedPicture, Arrival)>>,
     clock: MonoClock,
     timing: Mutex<Timing>,
+    aim: Mutex<Aim>,
 }
 
 impl FrameSlot {
@@ -160,10 +168,138 @@ impl FrameSlot {
     }
 
     /// The picture taken is on the screen now.
-    pub fn shown(&self, arrival: &Arrival) {
+    pub fn shown(&self, arrival: &Arrival, generation: u32) {
         let presented = self.clock.now_ns();
+        self.aim.lock().unwrap_or_else(PoisonError::into_inner).shows(generation);
         if let Ok(mut timing) = self.timing.lock() {
             timing.shown(arrival, presented);
+        }
+    }
+
+    /// Where what is done on the picture now lands on the other computer; none while it lands nowhere.
+    pub fn place(&self) -> Option<u32> {
+        self.aim.lock().unwrap_or_else(PoisonError::into_inner).place()
+    }
+}
+
+/// What the other computer is asked to show: which display, and how large. Each ask is numbered, so that the picture
+/// that answers it can be told.
+struct Viewports {
+    asked: Mutex<Asked>,
+    slot: Arc<FrameSlot>,
+    say: mpsc::UnboundedSender<ControlMessage>,
+}
+
+struct Asked {
+    display: Option<u32>,
+    size: (u32, u32),
+    number: u32,
+}
+
+impl Viewports {
+    fn new(size: (u32, u32), slot: Arc<FrameSlot>, say: mpsc::UnboundedSender<ControlMessage>) -> Self {
+        Self { asked: Mutex::new(Asked { display: None, size, number: 0 }), slot, say }
+    }
+
+    fn display(&self) -> Option<u32> {
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner).display
+    }
+
+    fn show(&self, display: u32) {
+        self.ask(|asked| asked.display = Some(display));
+    }
+
+    fn resize(&self, size: (u32, u32)) {
+        self.ask(|asked| asked.size = size);
+    }
+
+    /// The same once more, after its picture stopped.
+    fn again(&self) {
+        self.ask(|_| {});
+    }
+
+    // The lock is held until it is sent, so the asks go in the order of their numbers.
+    fn ask(&self, change: impl FnOnce(&mut Asked)) {
+        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        let was = asked.display;
+        change(&mut asked);
+        let Some(display) = asked.display else { return };
+        asked.number = asked.number.wrapping_add(1);
+        let (ask, (width, height)) = (asked.number, asked.size);
+        let mut aim = self.slot.aim.lock().unwrap_or_else(PoisonError::into_inner);
+        if was == Some(display) {
+            aim.asks_again(ask);
+        } else {
+            aim.switches(display, ask);
+        }
+        let _ = self.say.send(ControlMessage::Viewport { display, width, height, region: None, ask });
+    }
+}
+
+/// Why a paste pasted nothing.
+fn not_pasted(why: Why, name: &str) -> String {
+    match why {
+        Why::Private => format!("Your copy is private, so nothing was pasted on {name}."),
+        Why::TooLong => format!("Your copy is too long to send to {name}. Copy a smaller part."),
+        Why::Unreadable => format!("Echo couldn't read your copy, so nothing was pasted on {name}. Copy it again."),
+    }
+}
+
+/// How many let goes went to the other computer, and how many of them it has answered: what was copied there is on the
+/// clipboard here, or there is nothing to come.
+#[derive(Clone, Copy, Default)]
+struct LetGoes {
+    sent: u32,
+    answered: u32,
+}
+
+impl LetGoes {
+    fn answered(&mut self, so_many: u32) {
+        self.answered = self.answered.max(so_many);
+    }
+}
+
+// Looks beside the visit: the program it was copied in hands it over itself, in its own time.
+fn look_here() -> JoinHandle<Copied> {
+    tokio::task::spawn_blocking(clipboard::copied)
+}
+
+// The look as control begins: after what was copied there last is here, or it would go back over it.
+fn look_ahead(let_goes: &watch::Sender<LetGoes>) -> JoinHandle<Copied> {
+    let mut answers = let_goes.subscribe();
+    tokio::spawn(async move {
+        all_answered(&mut answers).await;
+        look_here().await.unwrap_or(Copied::Nothing)
+    })
+}
+
+/// Waits until each let go is answered, but no longer than for the last copy.
+async fn all_answered(answers: &mut watch::Receiver<LetGoes>) {
+    let answered = answers.wait_for(|let_goes| let_goes.answered >= let_goes.sent);
+    let _ = tokio::time::timeout(LAST_COPY, answered).await;
+}
+
+/// What a look a ⌘ key waits for finds copied here. What is typed after it waits in `later`, to go after it, but not a let go or the end of
+/// the visit: they drop the look and all that was typed since.
+async fn found_here(
+    mut look: JoinHandle<Copied>,
+    commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
+    later: &mut VecDeque<SessionCommand>,
+) -> Option<Copied> {
+    loop {
+        tokio::select! {
+            copied = &mut look => return Some(copied.unwrap_or(Copied::Nothing)),
+            Some(command) = commands.recv() => {
+                let ends = matches!(command, SessionCommand::Input(InputMessage::LetGo) | SessionCommand::Disconnect);
+                if ends {
+                    use SessionCommand::{Input, Paste, TakesControl};
+                    later.retain(|command| !matches!(command, Input(_) | Paste { .. } | TakesControl));
+                }
+                later.push_back(command);
+                if ends {
+                    return None;
+                }
+            }
         }
     }
 }
@@ -208,6 +344,7 @@ impl InputOutbox {
     }
 }
 
+/// Runs the visit. It takes commands until it is over, which its handle waits for.
 pub fn spawn_session(
     link: EchoLink,
     mac_name: String,
@@ -215,9 +352,9 @@ pub fn spawn_session(
     frame_slot: Arc<FrameSlot>,
     event_proxy: winit::event_loop::EventLoopProxy<crate::AppEvent>,
     rt: &tokio::runtime::Handle,
-) -> mpsc::UnboundedSender<SessionCommand> {
+) -> (mpsc::UnboundedSender<SessionCommand>, JoinHandle<()>) {
     let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
-    rt.spawn(run_session(
+    let session = rt.spawn(run_session(
         link,
         mac_name,
         initial_size,
@@ -225,7 +362,7 @@ pub fn spawn_session(
         event_proxy,
         cmd_rx,
     ));
-    cmd_tx
+    (cmd_tx, session)
 }
 
 async fn run_session(
@@ -240,8 +377,7 @@ async fn run_session(
     let outbox = Arc::new(InputOutbox::new());
     let (ctrl_tx_ch, mut ctrl_tx_rx) = mpsc::unbounded_channel::<ControlMessage>();
     // Each picture goes to the decoder with when it was received, by the visit's clock.
-    let (decode_tx, mut decode_rx) = mpsc::unbounded_channel::<(VideoFrame, u64)>();
-    let backlog = Arc::new(AtomicUsize::new(0));
+    let backlog = Arc::new(Backlog::<(VideoFrame, u64)>::new());
     // The bytes of every picture that has arrived so far, shown or not.
     let bytes_arrived = Arc::new(AtomicU64::new(0));
     if let Ok(mut timing) = frame_slot.timing.lock() {
@@ -249,12 +385,7 @@ async fn run_session(
     }
     let status_state = Arc::new(Mutex::new(StatusInfo {
         mac_name: mac_name.clone(),
-        display_size: None,
-        display_index: 0,
-        display_count: 1,
-        display_name: None,
         rtt_ms: None,
-        notice: None,
         is_locked: false,
         may_unlock: false,
         lid_closed: false,
@@ -264,12 +395,15 @@ async fn run_session(
         accessibility_off: false,
         screen_recording_off: false,
         picture_failed: false,
+        cant_decode: false,
         retrying: false,
+        silent: false,
         total_bytes: 0,
         shown: None,
     }));
 
     let EchoLink {
+        endpoint,
         connection,
         mut control_tx,
         mut control_rx,
@@ -283,24 +417,60 @@ async fn run_session(
     let decode_proxy = event_proxy.clone();
     let decode_ctrl = ctrl_tx_ch.clone();
     let decode_backlog = backlog.clone();
+    let decode_status = status_state.clone();
     let decode_clock = clock.clone();
     let decode_thread = std::thread::Builder::new()
         .name("echo-hevc-decode".into())
         .spawn(move || {
+            // Until a key frame decodes, or the picture is asked for again.
+            let cant_decode = |cant: bool| {
+                if let Ok(mut s) = decode_status.lock()
+                    && s.cant_decode != cant
+                {
+                    s.cant_decode = cant;
+                    s.retrying &= !cant;
+                    let _ = decode_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
+                }
+            };
             let mut decoder = match HevcDecoder::new(4) {
                 Ok(d) => d,
                 Err(e) => {
                     warn!("failed to create HEVC decoder: {e:#}");
+                    // Said of each picture that starts, as it may be asked for again.
+                    while let Some(((frame, _), _)) = decode_backlog.next() {
+                        if frame.is_key_frame() {
+                            cant_decode(true);
+                        }
+                    }
                     return;
                 }
             };
-            let mut last_kf_req = Instant::now() - Duration::from_secs(10);
+            let mut tries = Tries::default();
+            let mut asked_key = false;
+            let mut drawn: Option<Instant> = None;
 
-            while let Some((frame, received)) = decode_rx.blocking_recv() {
-                let remaining = decode_backlog.fetch_sub(1, Ordering::AcqRel) - 1;
-                let is_newest = remaining == 0;
-                match decoder.decode(&frame, is_newest) {
-                    Ok(Some(pic)) => {
+            while let Some(((frame, received), behind)) = decode_backlog.next() {
+                let ask_key = || {
+                    let generation = frame.generation;
+                    let _ = decode_ctrl.send(ControlMessage::KeyFrameRequest { generation });
+                };
+                let is_key = frame.is_key_frame();
+                tries.arrived(frame.generation);
+                if backlog::overruns(behind) && !asked_key {
+                    info!("pictures come faster than they decode, {behind} waiting: asked for a key frame");
+                    asked_key = true;
+                    ask_key();
+                } else if behind == 0 || is_key {
+                    asked_key = false;
+                }
+                let draws = backlog::draws(behind, drawn.map(|at| at.elapsed())) && tries.draws(is_key);
+                match decoder.decode(&frame, draws) {
+                    Ok(pic) => {
+                        tries.decoded(is_key);
+                        if is_key {
+                            cant_decode(false);
+                        }
+                        let Some(pic) = pic else { continue };
                         let arrival = Arrival {
                             captured_at: frame.captured_at,
                             encoded_at: frame.encoded_at,
@@ -309,21 +479,16 @@ async fn run_session(
                             qp: frame.qp,
                             sharpening: frame.flags & frame_flags::SHARPENING != 0,
                         };
+                        drawn = Some(Instant::now());
                         decode_slot.store(pic, arrival);
                         let _ = decode_proxy.send_event(crate::AppEvent::Ui(UiEvent::PictureReady));
                     }
-                    Ok(None) => {
-                        if !is_newest {
-                            debug!("skipped drawing stale frame {}", frame.id);
-                        }
-                    }
                     Err(e) => {
                         warn!("HEVC decode error on frame {}: {e:#}", frame.id);
-                        if last_kf_req.elapsed() > Duration::from_millis(250) {
-                            last_kf_req = Instant::now();
-                            let _ = decode_ctrl.send(ControlMessage::KeyFrameRequest {
-                                generation: frame.generation,
-                            });
+                        match tries.failed(is_key) {
+                            Step::Wait => {}
+                            Step::Ask => ask_key(),
+                            Step::GiveUp => cant_decode(true),
                         }
                     }
                 }
@@ -357,7 +522,8 @@ async fn run_session(
     let vid_clock = clock.clone();
     let vid_backlog = backlog.clone();
     let vid_bytes = bytes_arrived.clone();
-    let video_reader = tokio::spawn(async move {
+    let vid_ctrl = ctrl_tx_ch.clone();
+    let video_reader: JoinHandle<anyhow::Result<()>> = tokio::spawn(async move {
         loop {
             let frame = recv_video(&mut video_rx).await?;
             let received = vid_clock.now_ns();
@@ -367,44 +533,40 @@ async fn run_session(
                 id: frame.id,
                 received,
             });
-            vid_backlog.fetch_add(1, Ordering::AcqRel);
-            if decode_tx.send((frame, received)).is_err() {
-                break;
+            let (generation, is_key) = (frame.generation, frame.is_key_frame());
+            if vid_backlog.put((frame, received), is_key) {
+                warn!("the decoder stopped: asked for a key frame");
+                let _ = vid_ctrl.send(ControlMessage::KeyFrameRequest { generation });
             }
         }
-        Ok::<(), anyhow::Error>(())
     });
 
     // 5) Control reader task
-    let displays_state = Arc::new(Mutex::new(Vec::<DisplayInfo>::new()));
-    let active_display = Arc::new(Mutex::new(None::<u32>));
-    let active_place = Arc::new(AtomicU32::new(0));
-    let viewport_ask = Arc::new(AtomicU32::new(0));
-    let win_size = Arc::new(Mutex::new(initial_size));
-    let last_mac_clip = Arc::new(Mutex::new(None::<String>));
-    let last_pushed_clip = Arc::new(Mutex::new(None::<String>));
+    let viewports = Arc::new(Viewports::new(initial_size, frame_slot.clone(), ctrl_tx_ch.clone()));
+    let crossed = Arc::new(Mutex::new(Crossed::default()));
+    let let_goes = Arc::new(watch::Sender::new(LetGoes::default()));
+    // What was copied here at the newest let go.
+    let at_let_go = Arc::new(Mutex::new(None::<JoinHandle<Copied>>));
+    // When the other computer last answered a probe.
+    let last_answer = Arc::new(AtomicU64::new(clock.now_ns()));
     let ctrl_clock = clock.clone();
     let ctrl_tx_for_reader = ctrl_tx_ch.clone();
     let ctrl_slot = frame_slot.clone();
     let ctrl_status = status_state.clone();
     let ctrl_proxy = event_proxy.clone();
-    let ctrl_displays = displays_state.clone();
-    let ctrl_display = active_display.clone();
-    let ctrl_place = active_place.clone();
-    let ctrl_ask = viewport_ask.clone();
-    let ctrl_winsize = win_size.clone();
-    let ctrl_mac_clip = last_mac_clip.clone();
-    let control_reader = tokio::spawn(async move {
+    let ctrl_viewports = viewports.clone();
+    let ctrl_crossed = crossed.clone();
+    let ctrl_let_goes = let_goes.clone();
+    let ctrl_at_let_go = at_let_go.clone();
+    let ctrl_last_answer = last_answer.clone();
+    let control_reader: JoinHandle<anyhow::Result<()>> = tokio::spawn(async move {
         loop {
             let msg = recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await?;
             match msg {
                 ControlMessage::Displays(list) => {
-                    if let Ok(mut ds) = ctrl_displays.lock() {
-                        *ds = list.clone();
-                    }
                     // Keep current display if it still exists; otherwise pick the primary (first).
-                    let current_id = ctrl_display.lock().ok().and_then(|g| *g);
-                    let chosen_idx = current_id
+                    let chosen_idx = ctrl_viewports
+                        .display()
                         .and_then(|id| list.iter().position(|d| d.id == id))
                         .unwrap_or(0);
                     if let Some(chosen) = list.get(chosen_idx) {
@@ -416,20 +578,11 @@ async fn run_session(
                             chosen.pixel_height
                         );
                         if let Ok(mut s) = ctrl_status.lock() {
-                            s.display_index = chosen_idx;
-                            s.display_count = list.len();
-                            s.display_name = Some(chosen.name.clone());
                             s.displays = list.iter().map(|d| d.id).zip(display_names(&list)).collect();
                             s.display_id = Some(chosen.id);
                             let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                         }
-                        set_display_and_send_viewport(
-                            chosen,
-                            &ctrl_display,
-                            &ctrl_winsize,
-                            &ctrl_ask,
-                            &ctrl_tx_for_reader,
-                        );
+                        ctrl_viewports.show(chosen.id);
                     }
                 }
                 ControlMessage::StreamStarted {
@@ -437,22 +590,20 @@ async fn run_session(
                     display: display_id,
                     width,
                     height,
+                    answers,
                     place,
                     ..
                 } => {
-                    ctrl_place.store(place, Ordering::Release);
+                    let start = Start { generation, display: display_id, answers, place };
+                    ctrl_slot.aim.lock().unwrap_or_else(PoisonError::into_inner).started(start);
                     info!(
                         "Stream started: gen={generation} display={display_id} place={place} {width}x{height} (HEVC 4:4:4)"
                     );
                     if let Ok(mut s) = ctrl_status.lock() {
-                        s.display_size = Some((width, height));
                         // A picture started: whatever stopped it before is over.
                         s.screen_recording_off = false;
                         s.picture_failed = false;
                         s.retrying = false;
-                        if s.displays.iter().any(|(id, _)| *id == display_id) {
-                            s.display_id = Some(display_id);
-                        }
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
                 }
@@ -476,42 +627,35 @@ async fn run_session(
                     ..
                 } => {
                     let back = ctrl_clock.now_ns();
+                    ctrl_last_answer.store(back, Ordering::Relaxed);
                     if let Ok(mut timing) = ctrl_slot.timing.lock() {
                         timing.replied(ClockSample { sent, received, replied, back });
                     }
                 }
                 ControlMessage::Clipboard(text) => {
-                    debug!("Received {} bytes of clipboard text from Mac", text.len());
-                    if let Ok(mut last) = ctrl_mac_clip.lock() {
-                        *last = Some(text.clone());
-                    }
-                    std::thread::spawn(move || clipboard::write_text(&text));
-                    let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::ClipboardSynced(
-                        "Pulled Mac clipboard".to_owned(),
-                    )));
+                    debug!("{} bytes of text copied there came", text.len());
+                    let before = ctrl_at_let_go.lock().unwrap_or_else(PoisonError::into_inner).take();
+                    let (crossed, let_goes) = (ctrl_crossed.clone(), ctrl_let_goes.clone());
+                    let answers = let_goes.borrow().sent;
+                    tokio::spawn(async move {
+                        let before = match before {
+                            Some(look) => look.await.ok(),
+                            None => None,
+                        };
+                        let written = tokio::task::spawn_blocking(move || {
+                            // Something copied here since the let go is newer than what was copied there before it.
+                            if before.is_none_or(|before| before == clipboard::copied()) {
+                                clipboard::write_text(&text);
+                            }
+                            // Noted only after it is written: a look meanwhile finds the older copy, which must still
+                            // count as crossed.
+                            crossed.lock().unwrap_or_else(PoisonError::into_inner).take(text.as_bytes());
+                        });
+                        let _ = written.await;
+                        let_goes.send_modify(|let_goes| let_goes.answered(answers));
+                    });
                 }
                 ControlMessage::Notice(notice) => {
-                    let text = match notice {
-                        Notice::Locked => Some("Mac is locked".to_owned()),
-                        Notice::Unlocked => None,
-                        Notice::ScreenRecordingOff => {
-                            Some("Enable Screen Recording for Echo on Mac".to_owned())
-                        }
-                        Notice::AccessibilityOff => {
-                            Some("Watch-only: enable Accessibility for Echo on Mac".to_owned())
-                        }
-                        Notice::WatchOnly => Some("Watch-only mode".to_owned()),
-                        Notice::ControlBack => None,
-                        Notice::PictureFailed => Some("Mac screen capture failed".to_owned()),
-                        Notice::ClipboardNotAllowed => {
-                            Some("Allow Paste from Other Apps in Echo on Mac".to_owned())
-                        }
-                        Notice::FilesUnreadable => Some("Mac could not read copied files".to_owned()),
-                        Notice::Ended => {
-                            info!("Session ended by Mac");
-                            return Err(anyhow::anyhow!("Session ended by Mac"));
-                        }
-                    };
                     info!("Mac notice: {notice:?}");
                     if let Ok(mut s) = ctrl_status.lock() {
                         match notice {
@@ -543,25 +687,22 @@ async fn run_session(
                                 s.accessibility_off = false;
                             }
                             Notice::ClipboardNotAllowed => {
+                                ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
                                 let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(format!(
                                     "To copy from {}, set Echo to Allow in Paste from Other Apps there.",
                                     s.mac_name
                                 ))));
                             }
                             Notice::FilesUnreadable => {
+                                ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
                                 let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(format!(
                                     "{} couldn't read the files copied there. Check Files & Folders for Echo \
                                      there, in Privacy & Security.",
                                     s.mac_name
                                 ))));
                             }
-                            Notice::Ended => {}
+                            Notice::Ended => return Err(anyhow::anyhow!("Session ended by Mac")),
                         }
-                        s.notice = if s.lid_closed {
-                            Some("Mac lid is closed".to_owned())
-                        } else {
-                            text
-                        };
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
                 }
@@ -576,15 +717,6 @@ async fn run_session(
                     info!("Mac lid closed: {closed}");
                     if let Ok(mut s) = ctrl_status.lock() {
                         s.lid_closed = closed;
-                        if closed {
-                            s.notice = Some("Mac lid is closed".to_owned());
-                        } else if s.notice.as_deref() == Some("Mac lid is closed") {
-                            s.notice = if s.is_locked {
-                                Some("Mac is locked".to_owned())
-                            } else {
-                                None
-                            };
-                        }
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
                 }
@@ -592,8 +724,12 @@ async fn run_session(
                     info!("Another account came in front on the Mac");
                     let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::OtherAccount));
                 }
+                ControlMessage::NothingCopied { heard } => {
+                    ctrl_let_goes.send_modify(|let_goes| let_goes.answered(heard));
+                }
                 ControlMessage::FilesOffered { name, items, .. } => {
                     info!("Mac offered {items} copied file(s): {name}");
+                    ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
                 }
                 ControlMessage::DragOffered { items, .. } => {
                     info!("Mac offered {} dragged item(s)", items.len());
@@ -603,8 +739,6 @@ async fn run_session(
                 }
             }
         }
-        #[allow(unreachable_code)]
-        Ok::<(), anyhow::Error>(())
     });
 
     // 6) Periodic ClockProbe + 1s stats publisher
@@ -615,6 +749,7 @@ async fn run_session(
     let probe_proxy = event_proxy.clone();
     let probe_bytes = bytes_arrived.clone();
     let probe_conn = connection.clone();
+    let probe_last_answer = last_answer.clone();
     let probe_task = tokio::spawn(async move {
         let mut id = 0u32;
         let mut ticks = 0u32;
@@ -630,6 +765,14 @@ async fn run_session(
                 .is_err()
             {
                 break;
+            }
+            let silent = probe_clock.now_ns().saturating_sub(probe_last_answer.load(Ordering::Relaxed)) > SILENT;
+            if let Ok(mut s) = probe_status.lock()
+                && s.silent != silent
+            {
+                info!("The other computer {}", if silent { "stopped answering" } else { "answers again" });
+                s.silent = silent;
+                let _ = probe_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
             }
             ticks += 1;
             if ticks.is_multiple_of(PROBES_A_SECOND) {
@@ -652,60 +795,95 @@ async fn run_session(
     // 7) UI command forwarder
     let cmd_clock = clock.clone();
     let cmd_outbox = outbox.clone();
-    let cmd_ctrl = ctrl_tx_ch.clone();
-    let cmd_displays = displays_state.clone();
-    let cmd_display = active_display.clone();
-    let cmd_place = active_place.clone();
-    let cmd_ask = viewport_ask.clone();
-    let cmd_winsize = win_size.clone();
+    let cmd_viewports = viewports.clone();
     let cmd_status = status_state.clone();
     let cmd_proxy = event_proxy.clone();
-    let cmd_mac_clip = last_mac_clip.clone();
-    let cmd_pushed_clip = last_pushed_clip.clone();
     let cmd_conn = connection.clone();
     let cmd_task = tokio::spawn(async move {
-        while let Some(cmd) = cmd_rx.recv().await {
+        let put = |msg: InputMessage| cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
+        let crosses = |copy: &[u8]| crossed.lock().unwrap_or_else(PoisonError::into_inner).take(copy);
+        let let_go = || {
+            let_goes.send_modify(|let_goes| let_goes.sent += 1);
+            *at_let_go.lock().unwrap_or_else(PoisonError::into_inner) = Some(look_here());
+            put(InputMessage::LetGo);
+        };
+        let goes_ahead = |copied: Option<Copied>| match copied {
+            Some(Copied::Text(text)) if crosses(text.as_bytes()) => {
+                put(InputMessage::Clipboard(text));
+                true
+            }
+            _ => false,
+        };
+        // Whether anything went since the last let go, and the key of a ⌘V that sent nothing, whose release goes
+        // nowhere either.
+        let mut controlled = false;
+        let mut unsent = None;
+        // The look at what goes ahead as control begins, and what came while a ⌘ key waited for a look.
+        let mut ahead = None::<JoinHandle<Copied>>;
+        let mut later = VecDeque::new();
+        loop {
+            let cmd = match later.pop_front() {
+                Some(cmd) => Some(cmd),
+                None => tokio::select! {
+                    cmd = cmd_rx.recv() => cmd,
+                    Some(copied) = async { Some(ahead.as_mut()?.await) } => {
+                        ahead = None;
+                        controlled |= goes_ahead(copied.ok());
+                        continue;
+                    }
+                },
+            };
+            let Some(cmd) = cmd else { break };
             match cmd {
+                SessionCommand::Input(InputMessage::LetGo) => {
+                    (unsent, ahead, controlled) = (None, None, false);
+                    let_go();
+                }
                 SessionCommand::Input(msg) => {
-                    match &msg {
-                        InputMessage::Clipboard(text) | InputMessage::Paste { text, .. } => {
-                            if let Ok(mut p) = cmd_pushed_clip.lock() {
-                                *p = Some(text.clone());
-                            }
+                    if let InputMessage::Key { code, down, modifiers, .. } = &msg {
+                        // A shortcut may copy there, which what was copied here before mustn't take the place of: that
+                        // goes first.
+                        if modifiers & modifiers::COMMAND != 0
+                            && let Some(look) = ahead.take()
+                        {
+                            controlled |= goes_ahead(found_here(look, &mut cmd_rx, &mut later).await);
                         }
-                        _ => {}
+                        if unsent.take_if(|unsent| unsent == code).is_some() && !down {
+                            continue;
+                        }
                     }
-                    let place = cmd_place.load(Ordering::Acquire);
-                    cmd_outbox.push(msg.with_place(place).stamp(cmd_clock.now_ns()));
+                    controlled = true;
+                    put(msg);
                 }
-                SessionCommand::Resize { width, height } => {
-                    if let Ok(mut ws) = cmd_winsize.lock() {
-                        *ws = (width, height);
-                    }
-                    if let Ok(Some(display)) = cmd_display.lock().map(|g| *g) {
-                        let ask = cmd_ask.fetch_add(1, Ordering::Relaxed) + 1;
-                        let _ = cmd_ctrl.send(ControlMessage::Viewport {
-                            display,
-                            width,
-                            height,
-                            region: None,
-                            ask,
-                        });
+                SessionCommand::TakesControl => ahead = Some(look_ahead(&let_goes)),
+                SessionCommand::Paste { code, modifiers } => {
+                    ahead = None;
+                    match found_here(look_here(), &mut cmd_rx, &mut later).await {
+                        None => {}
+                        Some(Copied::Text(text)) if crosses(text.as_bytes()) => {
+                            controlled = true;
+                            put(InputMessage::Paste { text, code, down: true, modifiers, sent: 0 });
+                        }
+                        Some(Copied::Kept(why, copy)) if crosses(&copy) => {
+                            unsent = Some(code);
+                            let note = not_pasted(why, &mac_name);
+                            let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(note)));
+                        }
+                        Some(_) => {
+                            controlled = true;
+                            put(InputMessage::Key { code, down: true, modifiers, sent: 0 });
+                        }
                     }
                 }
+                SessionCommand::Resize { width, height } => cmd_viewports.resize((width, height)),
                 SessionCommand::ShowDisplay(id) => {
-                    let list = cmd_displays.lock().ok().map(|g| g.clone()).unwrap_or_default();
-                    if let Some(index) = list.iter().position(|d| d.id == id) {
-                        let shown = &list[index];
-                        info!("Showing display {}/{}: '{}'", index + 1, list.len(), shown.name);
-                        if let Ok(mut s) = cmd_status.lock() {
-                            s.display_index = index;
-                            s.display_count = list.len();
-                            s.display_name = Some(shown.name.clone());
-                            s.display_id = Some(shown.id);
-                            let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
-                        }
-                        set_display_and_send_viewport(shown, &cmd_display, &cmd_winsize, &cmd_ask, &cmd_ctrl);
+                    if let Ok(mut s) = cmd_status.lock()
+                        && s.displays.iter().any(|(display, _)| *display == id)
+                    {
+                        info!("Showing display {id}");
+                        s.display_id = Some(id);
+                        let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
+                        cmd_viewports.show(id);
                     }
                 }
                 SessionCommand::RetryPicture => {
@@ -713,70 +891,19 @@ async fn run_session(
                     // failure again.
                     if let Ok(mut s) = cmd_status.lock() {
                         s.picture_failed = false;
+                        s.cant_decode = false;
                         s.retrying = true;
                         let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
-                    let size = cmd_winsize.lock().map(|g| *g).ok();
-                    if let (Some((width, height)), Ok(Some(display))) = (size, cmd_display.lock().map(|g| *g)) {
-                        let ask = cmd_ask.fetch_add(1, Ordering::Relaxed) + 1;
-                        let _ = cmd_ctrl.send(ControlMessage::Viewport {
-                            display,
-                            width,
-                            height,
-                            region: None,
-                            ask,
-                        });
-                    }
-                }
-                SessionCommand::SyncClipboard => {
-                    let local_text = tokio::task::spawn_blocking(clipboard::read_shareable_text)
-                        .await
-                        .ok()
-                        .flatten();
-                    let should_push = match local_text.as_deref() {
-                        Some(t) if !t.is_empty() => {
-                            let same_as_mac = cmd_mac_clip
-                                .lock()
-                                .ok()
-                                .and_then(|g| g.clone())
-                                .as_deref()
-                                == Some(t);
-                            let same_as_pushed = cmd_pushed_clip
-                                .lock()
-                                .ok()
-                                .and_then(|g| g.clone())
-                                .as_deref()
-                                == Some(t);
-                            !same_as_mac && !same_as_pushed
-                        }
-                        _ => false,
-                    };
-                    if should_push && let Some(text) = local_text {
-                        if let Ok(mut p) = cmd_pushed_clip.lock() {
-                            *p = Some(text.clone());
-                        }
-                        cmd_outbox.push(InputMessage::Clipboard(text));
-                        let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::ClipboardSynced(
-                            "Pushed clipboard -> Mac".to_owned(),
-                        )));
-                    } else {
-                        // Trigger Mac HostSession to read its clipboard and send ControlMessage::Clipboard.
-                        cmd_outbox.push(InputMessage::LetGo);
-                    }
-                }
-                SessionCommand::DropFile { path, x, y } => {
-                    let conn = cmd_conn.clone();
-                    tokio::spawn(async move {
-                        info!("Sending dropped file {} to Mac...", path.display());
-                        match files::send_dropped_path(&conn, path, x, y).await {
-                            Ok(summary) => info!("Dropped file landed on Mac: {summary}"),
-                            Err(e) => warn!("File drop failed: {e:#}"),
-                        }
-                    });
+                    cmd_viewports.again();
                 }
                 SessionCommand::Disconnect => {
-                    cmd_outbox.push(InputMessage::LetGo);
-                    tokio::time::sleep(Duration::from_millis(25)).await;
+                    // A visit only watched lets go of nothing. One that controlled does, and what was copied there
+                    // last comes back for it.
+                    if controlled {
+                        let_go();
+                    }
+                    all_answered(&mut let_goes.subscribe()).await;
                     cmd_conn.close(0u32.into(), b"user closed");
                     break;
                 }
@@ -793,33 +920,11 @@ async fn run_session(
     };
 
     probe_task.abort();
+    backlog.end();
     connection.close(0u32.into(), b"session ended");
     let _ = event_proxy.send_event(crate::AppEvent::Ui(UiEvent::Disconnected(reason)));
     drop(decode_thread);
-}
-
-fn set_display_and_send_viewport(
-    display: &DisplayInfo,
-    active_display: &Mutex<Option<u32>>,
-    win_size: &Mutex<(u32, u32)>,
-    viewport_ask: &AtomicU32,
-    ctrl_tx: &mpsc::UnboundedSender<ControlMessage>,
-) {
-    if let Ok(mut d) = active_display.lock() {
-        *d = Some(display.id);
-    }
-    let (w, h) = win_size
-        .lock()
-        .map(|g| *g)
-        .unwrap_or((display.pixel_width, display.pixel_height));
-    let ask = viewport_ask.fetch_add(1, Ordering::Relaxed) + 1;
-    let _ = ctrl_tx.send(ControlMessage::Viewport {
-        display: display.id,
-        width: w,
-        height: h,
-        region: None,
-        ask,
-    });
+    let _ = tokio::time::timeout(GOODBYE, endpoint.wait_idle()).await;
 }
 
 fn format_exit(
@@ -830,5 +935,26 @@ fn format_exit(
         Ok(Ok(())) => format!("{name} closed"),
         Ok(Err(e)) => format!("{name}: {e:#}"),
         Err(e) => format!("{name} panicked: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_let_go_drops_the_paste_and_what_was_typed_since() {
+        let (say, mut commands) = mpsc::unbounded_channel();
+        let key = |down| SessionCommand::Input(InputMessage::Key { code: 5, down, modifiers: 0, sent: 0 });
+        for command in [key(true), SessionCommand::RetryPicture, key(false), SessionCommand::Input(InputMessage::LetGo)] {
+            say.send(command).unwrap();
+        }
+        let mut later = VecDeque::new();
+        let look = tokio::spawn(std::future::pending());
+        assert!(found_here(look, &mut commands, &mut later).await.is_none());
+        assert!(matches!(
+            later.make_contiguous(),
+            [SessionCommand::RetryPicture, SessionCommand::Input(InputMessage::LetGo)]
+        ));
     }
 }

@@ -4,10 +4,12 @@
 use crate::decode::HevcDecoder;
 use crate::identity::{Identity, default_viewer_name};
 use crate::session::MonoClock;
-use crate::transport::{EchoLink, recv_control, recv_control_known, recv_video, send_control, send_input};
+use crate::transport::{
+    EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
+};
 use crate::wire::{
-    ControlMessage, InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction,
-    TailnetRouteKind, ViewerKind,
+    ControlMessage, FileMessage, FilePurpose, FileRefusal, InputMessage, Invite, InviteSpent, Lane, Notice, Region,
+    SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
 };
 use anyhow::{Result, bail};
 use std::fmt::Display;
@@ -800,18 +802,14 @@ async fn actions(session: &Session, report: &mut Report, options: &Options) {
 
 async fn files(session: &Session, report: &mut Report) {
     let Ok((mut send, mut receive)) = session.connection.open_bi().await else {
-        return report.check("a file's stream is refused", false, "couldn't open one");
+        return report.check("a file is refused", false, "couldn't open a stream");
     };
-    let _ = send.write_all(&[Lane::File as u8, 9, 0, 0, 0, 1]).await;
-    let mut byte = [0u8; 1];
-    let read = tokio::time::timeout(ANSWER_LIMIT, receive.read(&mut byte)).await;
-    let refused = matches!(read, Ok(Err(_)));
-    let stopped = tokio::time::timeout(Duration::from_millis(300), send.stopped()).await;
-    report.check(
-        "a file's stream is refused",
-        refused || matches!(stopped, Ok(Ok(Some(_)))),
-        format!("read: {read:?}, send side: {stopped:?}"),
-    );
+    let (purpose, name) = (FilePurpose::Dropped, "note.txt".to_owned());
+    let _ = send.write_all(&[Lane::File as u8]).await;
+    let _ = send_file(&mut send, &FileMessage::Offer { purpose, x: 0, y: 0, items: 1, bytes: 5, name }).await;
+    let answer = tokio::time::timeout(ANSWER_LIMIT, recv_file(&mut receive)).await;
+    let refused = matches!(answer, Ok(Ok(FileMessage::Refuse(FileRefusal::CantUseFolder))));
+    report.check("a file is refused", refused, format!("{answer:?}"));
 }
 
 fn clock_check(session: &Session, report: &mut Report) {
@@ -831,7 +829,7 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
     // What a viewer does to see whether a computer is there: connect, open one stream, say nothing, leave.
     let began = Instant::now();
     match EchoLink::connect(&options.target, &identity, None, Duration::from_secs(2)).await {
-        Ok((connection, key)) => {
+        Ok((_, connection, key)) => {
             let stream = connection.open_bi().await;
             tokio::time::sleep(Duration::from_millis(300)).await;
             connection.close(0u32.into(), b"");
@@ -968,7 +966,7 @@ pub fn probe(targets: Vec<String>) -> Result<()> {
         for target in targets {
             let began = Instant::now();
             match EchoLink::connect(&target, &identity, None, Duration::from_secs(3)).await {
-                Ok((connection, key)) => {
+                Ok((_, connection, key)) => {
                     let stream = connection.open_bi().await.is_ok();
                     tokio::time::sleep(Duration::from_millis(200)).await;
                     connection.close(0u32.into(), b"");

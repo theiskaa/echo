@@ -87,8 +87,8 @@ const HINT_RISE: f32 = 8.0;
 /// The same for the note that control was taken, and how long a passing note stays.
 const CONTROL_NOTE: (f32, f32, f32) = (0.15, 2.4, 0.3);
 const NOTE_HOLD: Duration = Duration::from_millis(2400);
-/// After this long with no picture, the window says it is still connecting.
-const STILL_CONNECTING: Duration = Duration::from_secs(5);
+/// After this long with no picture, the window says that it hasn't come.
+const PICTURE_LATE: Duration = Duration::from_secs(5);
 /// From one step of a wheel to the next, and from the caret's showing to its hiding, in thousandths of a second.
 const SPIN_STEP: u64 = 90;
 const CARET_BLINK: u64 = 500;
@@ -228,6 +228,10 @@ pub struct Facts {
     pub lid_closed: bool,
     pub screen_recording_off: bool,
     pub picture_failed: bool,
+    /// This computer can't show the picture that comes: it doesn't decode, or is larger than the graphics take.
+    pub cant_decode: bool,
+    /// The other computer hasn't answered for a moment: nothing typed or clicked goes there until it does.
+    pub silent: bool,
     pub watch_only: bool,
     pub accessibility_off: bool,
     /// The other computer's displays, and the one shown.
@@ -372,6 +376,8 @@ pub struct Chrome {
     /// The list of computers: how it is laid out, whether it is out, how far, and what of it the pointer is on.
     side_laid: side::Laid,
     side_out: bool,
+    /// How far down its rows are scrolled, in points.
+    side_scroll: f32,
     slide: Spring,
     side_hover: Option<Hit>,
     /// What was picked from the list while a computer is open, and the question about it as it is laid out:
@@ -449,6 +455,7 @@ impl Chrome {
             hovered: None,
             side_laid: side::Laid::default(),
             side_out: false,
+            side_scroll: 0.0,
             slide: Spring::at(0.0, 0.35, 0.0, now),
             side_hover: None,
             picked: None,
@@ -484,8 +491,9 @@ impl Chrome {
         self.px = (width.max(1), height.max(1));
         self.width = self.px.0 as f32 / self.scale;
         self.height = self.px.1 as f32 / self.scale;
-        // A menu stands where its button was.
+        // A menu stands where its button was: it goes at once.
         self.menu = None;
+        self.menu_fade.jump(0.0, Instant::now());
         self.hovered = None;
         self.relay();
     }
@@ -504,9 +512,9 @@ impl Chrome {
         self.facts.has_picture && self.kind.is_none()
     }
 
-    /// Whether the other computer lets itself be controlled from here.
+    /// Whether the other computer can be controlled from here now: it allows it, and answers.
     pub fn can_control(&self) -> bool {
-        !self.facts.watch_only && !self.facts.accessibility_off
+        !self.facts.watch_only && !self.facts.accessibility_off && !self.facts.silent
     }
 
     /// Whether keys and clicks go to the other computer now.
@@ -555,10 +563,10 @@ impl Chrome {
     }
 
     /// What is so now. What follows from a change follows here: the hint as a first picture comes, the note as
-    /// control is taken.
-    pub fn set_facts(&mut self, facts: Facts, now: Instant) {
+    /// control is taken. Whether anything is other than it was.
+    pub fn set_facts(&mut self, facts: Facts, now: Instant) -> bool {
         if facts == self.facts {
-            return;
+            return false;
         }
         let (was_live, was_controlling, was_full) = (self.live(), self.controls(), self.facts.full_screen);
         let (was_kind, was_try) = (self.kind, self.facts.unlock);
@@ -619,6 +627,7 @@ impl Chrome {
         self.relay();
         self.sync(now);
         self.settle_pointer(now);
+        true
     }
 
     /// A click on a picture that is only watched: Control's arrow swells, and where the picture has the screen
@@ -663,6 +672,19 @@ impl Chrome {
     pub fn pointer_left(&mut self, now: Instant) -> bool {
         self.pointer = None;
         self.settle_pointer(now)
+    }
+
+    /// Scrolls the list of computers so many points down, where the pointer is on it. Whether anything looks different.
+    pub fn scroll(&mut self, x: f64, y: f64, down: f32, now: Instant) -> bool {
+        let (x, _) = self.points(x, y);
+        let to = (self.side_scroll + down).clamp(0.0, self.side_laid.most);
+        if !self.side_out || self.menu.is_some() || x >= side::WIDTH || to == self.side_scroll {
+            return false;
+        }
+        self.side_scroll = to;
+        self.relay();
+        self.settle_pointer(now);
+        true
     }
 
     pub fn press(&mut self, x: f64, y: f64, now: Instant) -> Option<Action> {
@@ -742,10 +764,14 @@ impl Chrome {
                 let out = !self.side_out;
                 self.uncover(now);
                 self.side_out = out;
+                if out {
+                    self.side_scroll = 0.0;
+                    self.relay();
+                }
                 self.slide.set(if out { 1.0 } else { 0.0 }, now);
                 out.then_some(Action::LookForComputers)
             }
-            Hit::Watch => self.can_control().then_some(Action::Watch),
+            Hit::Watch => Some(Action::Watch),
             Hit::Control => self.can_control().then(|| {
                 // Control is taken of a picture that shows.
                 self.uncover(now);
@@ -860,7 +886,7 @@ impl Chrome {
                 wake = wake.sooner(Wake::At(next_step(self.caret_since, CARET_BLINK, now)));
             }
             if self.kind == Some(Kind::Connecting) && !self.slow {
-                wake = wake.sooner(Wake::At(self.waiting_since + STILL_CONNECTING));
+                wake = wake.sooner(Wake::At(self.waiting_since + PICTURE_LATE));
             }
         }
         match wake {
@@ -964,7 +990,7 @@ impl Chrome {
             self.layer(
                 renderer,
                 LayerSlot::Sidebar,
-                key(&(&self.facts.side, &look, height, scale)),
+                key(&(&self.facts.side, &look, self.side_scroll, height, scale)),
                 |chrome| side::paint(&chrome.fonts, scale, &chrome.facts.side, &chrome.side_laid, &look, height),
             )
         };
@@ -1266,8 +1292,9 @@ impl Chrome {
             Some(Kind::LidClosed) => ("Lid closed".to_owned(), WAITING),
             Some(Kind::Unlock | Kind::Locked) => ("Locked".to_owned(), WAITING),
             Some(Kind::ScreenRecordingOff) => (format!("Waiting for {}", self.facts.name), WAITING),
-            Some(Kind::PictureFailed) => ("No picture".to_owned(), TERTIARY),
+            Some(Kind::PictureFailed | Kind::CantDecode) => ("No picture".to_owned(), TERTIARY),
             Some(Kind::Connecting) => ("Connecting…".to_owned(), WAITING),
+            None if self.facts.silent => ("Reconnecting…".to_owned(), WAITING),
             None if !self.can_control() => ("Watching only".to_owned(), LIVE),
             None if self.facts.controlling => ("Controlling".to_owned(), self.tone.fill),
             None => ("Watching".to_owned(), LIVE),
@@ -1312,7 +1339,8 @@ impl Chrome {
             self.laid = Some(message::lay(&self.fonts, &words, self.card(), self.scale));
             self.words = Some(words);
         }
-        self.side_laid = side::lay(&self.fonts, &self.facts.side, self.height);
+        self.side_laid = side::lay(&self.fonts, &self.facts.side, self.height, self.side_scroll);
+        self.side_scroll = self.side_scroll.min(self.side_laid.most);
         if let Some(picked) = &self.picked {
             let card = self.card();
             self.asked = Some(side::ask(&self.fonts, self.scale, card, &self.facts.name, picked));
@@ -1324,7 +1352,7 @@ impl Chrome {
         let live = self.live();
         let controlling = self.controls();
         let slow = self.kind == Some(Kind::Connecting)
-            && now.saturating_duration_since(self.waiting_since) >= STILL_CONNECTING;
+            && now.saturating_duration_since(self.waiting_since) >= PICTURE_LATE;
         if slow != self.slow {
             self.slow = slow;
             self.relay();
@@ -1358,13 +1386,13 @@ impl Chrome {
         if self.passing.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.passing = None;
         }
-        // What holds as long as the visit does comes before what only passes.
+        // What is so now comes before what is only said in passing.
         let name = &self.facts.name;
-        let note = if !live {
-            None
-        } else if self.facts.accessibility_off {
+        let note = if live && self.facts.silent {
+            Some(format!("{name} isn't answering. Nothing you type is sent."))
+        } else if live && self.facts.accessibility_off {
             Some(format!("To control {name}, turn on Accessibility for Echo there."))
-        } else if self.facts.watch_only {
+        } else if live && self.facts.watch_only {
             Some(format!("{name} lets you watch, not control."))
         } else {
             self.passing.as_ref().map(|(text, _)| text.clone())
@@ -1684,7 +1712,7 @@ mod tests {
         assert!(!chrome.live() && !chrome.controls());
         assert_eq!(chrome.status().0, "Locked");
         assert!(chrome.bar.modes.is_none());
-        let late = now + STILL_CONNECTING;
+        let late = now + PICTURE_LATE;
         assert!(chrome.captures(700.0, 500.0, late));
     }
 

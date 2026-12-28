@@ -5,8 +5,11 @@
 //! thick is a pixel and a quarter where the desktop is scaled by 1.25.
 
 use ab_glyph::{Font, FontArc, FontVec, PxScale, ScaleFont, VariableFont};
+use crate::output::output;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::fs;
-use std::process::Command;
+use std::time::Duration;
 use tiny_skia::{
     BlendMode, Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, Stroke, StrokeDash, Transform,
 };
@@ -161,9 +164,51 @@ impl Type {
     }
 }
 
-/// The faces the window writes in: one family at three weights.
+/// The faces the window writes in: one family at three weights, and others for the letters it hasn't, as in a name in
+/// Japanese.
 pub struct Fonts {
     faces: [Option<FontArc>; 3],
+    others: RefCell<HashMap<char, Option<FontArc>>>,
+    /// Whether fontconfig answers: once it doesn't, no other letter waits for it.
+    answers: Cell<bool>,
+}
+
+/// Where fontconfig finds the face for a pattern: its file, and which of the file's faces it is.
+fn matched(pattern: &str) -> Option<(String, u32)> {
+    // Not measured: it answers in milliseconds, but for the first time after fonts were installed.
+    const LIMIT: Duration = Duration::from_secs(2);
+    let said = output("fc-match", &["-f", "%{file}\n%{index}", pattern], 4096, LIMIT).ok()?;
+    let said = String::from_utf8(said).ok()?;
+    let (file, index) = said.split_once('\n')?;
+    // The bits above the sixteenth say which of a variable face's named weights.
+    Some((file.to_owned(), index.trim().parse::<u32>().ok()? & 0xffff))
+}
+
+fn opened((file, index): (String, u32)) -> Option<FontArc> {
+    FontVec::try_from_vec_and_index(fs::read(file).ok()?, index).ok().map(FontArc::new)
+}
+
+/// Whether a letter is of a script written from right to left: Hebrew, Arabic and those between them.
+fn leftward(ch: char) -> bool {
+    matches!(ch, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{feff}')
+}
+
+/// Letters in the order they stand from left to right: words written from right to left are turned round.
+fn in_line(text: &str) -> Vec<char> {
+    let mut line: Vec<char> = text.chars().collect();
+    let mut at = 0;
+    while at < line.len() {
+        if !leftward(line[at]) {
+            at += 1;
+            continue;
+        }
+        // To the last such letter before one written the other way: what stands between words goes with them.
+        let run = line[at..].iter().take_while(|ch| leftward(**ch) || !ch.is_alphanumeric());
+        let long = run.enumerate().filter(|(_, ch)| leftward(**ch)).map(|(place, _)| place + 1).last().unwrap_or(1);
+        line[at..at + long].reverse();
+        at += long;
+    }
+    line
 }
 
 /// The family the window's other part is written in: Inter under the desktop's name for it, with every weight in
@@ -206,26 +251,43 @@ impl Fonts {
                 Some(FontArc::new(font))
             });
             if faces.iter().all(Option::is_some) {
-                return Self { faces };
+                return Self::of(faces);
             }
         }
         for family in FIXED {
             let faces = family.map(|path| fs::read(path).ok().and_then(|bytes| FontArc::try_from_vec(bytes).ok()));
             if faces.iter().all(Option::is_some) {
-                return Self { faces };
+                return Self::of(faces);
             }
         }
         // Whatever the desktop writes in, at the one weight it is found in.
-        let found = Command::new("fc-match")
-            .args(["-f", "%{file}", "sans-serif"])
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .and_then(|out| fs::read(String::from_utf8_lossy(&out.stdout).trim()).ok())
-            .and_then(|bytes| FontArc::try_from_vec(bytes).ok());
-        Self {
-            faces: [found.clone(), found.clone(), found],
+        let found = matched("sans-serif").and_then(opened);
+        Self::of([found.clone(), found.clone(), found])
+    }
+
+    fn of(faces: [Option<FontArc>; 3]) -> Self {
+        Self { faces, others: RefCell::default(), answers: Cell::new(true) }
+    }
+
+    /// The face a letter is written in: the family's own, or for one it hasn't, another of the desktop's that has it.
+    fn face_for(&self, weight: Weight, ch: char) -> Option<FontArc> {
+        let own = self.face(weight)?;
+        if ch.is_ascii() || ch.is_whitespace() || own.glyph_id(ch).0 != 0 {
+            return Some(own.clone());
         }
+        let known = self.others.borrow().get(&ch).cloned();
+        let other = known.unwrap_or_else(|| {
+            let has = |font: &FontArc| font.glyph_id(ch).0 != 0;
+            let loaded = self.others.borrow().values().flatten().find(|font| has(font)).cloned();
+            let found = loaded.or_else(|| {
+                let named = self.answers.get().then(|| matched(&format!("sans-serif:charset={:x}", ch as u32)))?;
+                self.answers.set(named.is_some());
+                named.and_then(opened).filter(has)
+            });
+            self.others.borrow_mut().insert(ch, found.clone());
+            found
+        });
+        other.or_else(|| Some(own.clone()))
     }
 
     fn face(&self, weight: Weight) -> Option<&FontArc> {
@@ -243,6 +305,10 @@ impl Fonts {
         PxScale::from(size * font.height_unscaled() / font.units_per_em().unwrap_or(1000.0))
     }
 
+    fn advance(&self, weight: Weight, size: f32, ch: char) -> f32 {
+        self.face_for(weight, ch).map_or(0.0, |font| font.as_scaled(Self::px(&font, size)).h_advance(font.glyph_id(ch)))
+    }
+
     /// How wide words are, in points.
     pub fn measure(&self, ty: Type, text: &str) -> f32 {
         let Some(font) = self.face(ty.weight) else {
@@ -252,7 +318,7 @@ impl Fonts {
         let cell = digit_cell(&scaled, ty);
         text.chars()
             .map(|ch| {
-                let advance = scaled.h_advance(font.glyph_id(ch));
+                let advance = self.advance(ty.weight, ty.size, ch);
                 let step = if ty.tabular && ch.is_ascii_digit() {
                     cell
                 } else {
@@ -286,7 +352,8 @@ impl Fonts {
             return lines;
         }
         // The narrowest room that still takes no more lines.
-        let (mut low, mut high) = (0.0, room);
+        let widest = text.split_whitespace().map(|word| self.measure(ty, word)).fold(0.0, f32::max);
+        let (mut low, mut high) = (widest.min(room), room);
         for _ in 0..12 {
             let middle = (low + high) / 2.0;
             if self.wrap(ty, text, middle).len() <= lines.len() {
@@ -298,20 +365,22 @@ impl Fonts {
         self.wrap(ty, text, high)
     }
 
-    /// The words on as many lines as they take in `room`, each line as full as it gets.
+    /// The words on as many lines as they take in `room`, each line as full as it gets. A word wider than a line is cut
+    /// short.
     pub fn wrap(&self, ty: Type, text: &str, room: f32) -> Vec<String> {
         let mut lines = Vec::new();
         let mut line = String::new();
         for word in text.split_whitespace() {
+            let word = self.elide(ty, word, room);
             let longer = if line.is_empty() {
-                word.to_owned()
+                word.clone()
             } else {
                 format!("{line} {word}")
             };
             if line.is_empty() || self.measure(ty, &longer) <= room {
                 line = longer;
             } else {
-                lines.push(std::mem::replace(&mut line, word.to_owned()));
+                lines.push(std::mem::replace(&mut line, word));
             }
         }
         if !line.is_empty() {
@@ -721,16 +790,18 @@ impl Painter {
         let width = self.pix.width() as i32;
         let height = self.pix.height() as i32;
         let data = self.pix.data_mut();
-        for ch in text.chars() {
-            let id = font.glyph_id(ch);
-            let advance = scaled.h_advance(id);
+        for ch in in_line(text) {
+            let Some(face) = fonts.face_for(ty.weight, ch) else { continue };
+            let px = Fonts::px(&face, ty.size * s);
+            let id = face.glyph_id(ch);
+            let advance = face.as_scaled(px).h_advance(id);
             let (lead, step) = if ty.tabular && ch.is_ascii_digit() {
                 ((cell - advance) / 2.0, cell)
             } else {
                 (0.0, advance)
             };
             let glyph = id.with_scale_and_position(px, ab_glyph::point(pen + lead, baseline));
-            if let Some(outline) = font.outline_glyph(glyph) {
+            if let Some(outline) = face.outline_glyph(glyph) {
                 let bounds = outline.px_bounds();
                 let (left, top) = (bounds.min.x as i32, bounds.min.y as i32);
                 outline.draw(|gx, gy, coverage| {
@@ -963,6 +1034,25 @@ mod tests {
     }
 
     #[test]
+    fn a_name_written_from_right_to_left_starts_at_its_right() {
+        let line = |text: &str| in_line(text).into_iter().collect::<String>();
+        assert_eq!(line("Mac של דנה 2"), "Mac הנד לש 2");
+        assert_eq!(line("Studio"), "Studio");
+    }
+
+    #[test]
+    fn a_letter_the_family_hasnt_is_written_in_another() {
+        let fonts = Fonts::load();
+        let named = matched("sans-serif:charset=65e5").and_then(opened);
+        let Some(other) = named.filter(|font| font.glyph_id('日').0 != 0) else {
+            eprintln!("not checked: no font here has the letter");
+            return;
+        };
+        let face = fonts.face_for(Weight::Regular, '日').unwrap();
+        assert_eq!(face.glyph_id('日'), other.glyph_id('日'));
+    }
+
+    #[test]
     fn words_keep_to_their_room() {
         let fonts = Fonts::load();
         let ty = Type::new(13.0, Weight::Regular);
@@ -971,6 +1061,10 @@ mod tests {
         }
         let cut = fonts.elide(ty, "A computer with a long name", 60.0);
         assert!(cut.ends_with('…') && fonts.measure(ty, &cut) <= 60.0);
+        let long = "Connecting to a-computer-with-a-name-longer-than-a-line";
+        for lines in [fonts.wrap(ty, long, 120.0), fonts.balanced(ty, long, 120.0)] {
+            assert!(lines.len() > 1 && lines.iter().all(|line| fonts.measure(ty, line) <= 120.0));
+        }
         let lines = fonts.balanced(ty, "Unlock it at Studio, and the picture comes back by itself.", 200.0);
         assert!(lines.len() >= 2);
         assert!(lines.iter().all(|line| fonts.measure(ty, line) <= 200.0));

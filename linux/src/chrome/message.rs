@@ -22,11 +22,13 @@ pub(super) enum Kind {
     Locked,
     ScreenRecordingOff,
     PictureFailed,
+    /// It comes, and this computer can't show it.
+    CantDecode,
 }
 
 /// The first of the reasons that holds.
 pub(super) fn kind(facts: &Facts) -> Option<Kind> {
-    let problem = facts.screen_recording_off || facts.picture_failed;
+    let problem = facts.screen_recording_off || facts.picture_failed || facts.cant_decode;
     if facts.lid_closed && (facts.locked || problem || !facts.has_picture) {
         Some(Kind::LidClosed)
     } else if facts.locked && facts.may_unlock {
@@ -37,6 +39,8 @@ pub(super) fn kind(facts: &Facts) -> Option<Kind> {
         Some(Kind::ScreenRecordingOff)
     } else if facts.picture_failed {
         Some(Kind::PictureFailed)
+    } else if facts.cant_decode {
+        Some(Kind::CantDecode)
     } else if !facts.has_picture {
         Some(Kind::Connecting)
     } else {
@@ -131,8 +135,9 @@ pub(super) fn says(kind: Kind, facts: &Facts, slow: bool) -> Words {
     match kind {
         Kind::Connecting => {
             if slow {
-                words.title = format!("Still connecting to {name}");
-                words.body = format!("Make sure {name} is awake and online.");
+                // It has let this computer in already.
+                words.title = format!("Waiting for {name}'s picture");
+                words.body = format!("{name} answered, but its picture hasn't come yet.");
             } else {
                 words.title = format!("Connecting to {name}");
             }
@@ -199,6 +204,13 @@ pub(super) fn says(kind: Kind, facts: &Facts, slow: bool) -> Words {
             words.body = format!("Something went wrong on {name}'s side.");
             words.action = TRY_AGAIN;
             words.help = format!("If it keeps stopping, quit and reopen Echo on {name}.");
+        }
+        Kind::CantDecode => {
+            words.figure = Figure::Device(device, Badge::Mark);
+            words.title = format!("This computer can't show {name}'s picture");
+            words.body = "What arrived couldn't be shown here.".to_owned();
+            words.action = TRY_AGAIN;
+            words.help = "If it keeps failing, restart this computer.".to_owned();
         }
     }
     words

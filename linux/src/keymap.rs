@@ -186,9 +186,16 @@ pub fn to_echo_modifiers(state: ModifiersState, cmd_mode: CmdKeyMode) -> u8 {
     out
 }
 
-/// Returns true if this key press is a macOS Paste chord (⌘V).
+/// Whether this is ⌘V, the paste, and not another shortcut on the same key, as ⌥⌘V is in Finder.
 pub fn is_cmd_v(mac_code: u16, echo_mods: u8) -> bool {
-    mac_code == 0x09 && (echo_mods & modifiers::COMMAND != 0)
+    mac_code == 0x09 && echo_mods == modifiers::COMMAND
+}
+
+/// Whether a key held repeats there. One with Command or Control is a command, which held would close, quit or paste
+/// one thing after another; only the keys that move and select repeat with them, as on a Mac's keyboard.
+pub fn repeats(mac_code: u16, echo_mods: u8) -> bool {
+    const MOVES: [u16; 8] = [0x73, 0x74, 0x77, 0x79, 0x7B, 0x7C, 0x7D, 0x7E];
+    echo_mods & (modifiers::COMMAND | modifiers::CONTROL) == 0 || MOVES.contains(&mac_code)
 }
 
 /// Resolves a `winit` key event to `(macos_keycode, modifier_bit)`.
@@ -239,6 +246,8 @@ pub fn resolve_key(
                 };
                 Some((code, Some(bit)))
             }
+            // What types a key's third character here is Option there, whichever key is Command.
+            NamedKey::AltGraph => Some((0x3D, Some(modifiers::OPTION))),
             NamedKey::Control => Some((if is_right { 0x3E } else { 0x3B }, Some(modifiers::CONTROL))),
             NamedKey::Shift => Some((if is_right { 0x3C } else { 0x38 }, Some(modifiers::SHIFT))),
             NamedKey::CapsLock => Some((0x39, Some(modifiers::CAPS_LOCK))),
@@ -320,5 +329,28 @@ mod tests {
             CmdKeyMode::Super,
         );
         assert_eq!(resolved, Some((0x3B, Some(modifiers::CONTROL))));
+    }
+
+    #[test]
+    fn altgr_is_option_whichever_key_is_command() {
+        for mode in [CmdKeyMode::Super, CmdKeyMode::Alt] {
+            let resolved = resolve_key(KeyCode::AltRight, &Key::Named(NamedKey::AltGraph), KeyLocation::Right, mode);
+            assert_eq!(resolved, Some((0x3D, Some(modifiers::OPTION))));
+        }
+    }
+
+    #[test]
+    fn a_held_command_goes_once() {
+        assert!(repeats(0x00, modifiers::SHIFT));
+        assert!(!repeats(0x0D, modifiers::COMMAND));
+        assert!(!repeats(0x02, modifiers::CONTROL));
+        assert!(repeats(0x7B, modifiers::COMMAND | modifiers::SHIFT));
+    }
+
+    #[test]
+    fn only_command_and_v_paste() {
+        assert!(is_cmd_v(0x09, modifiers::COMMAND));
+        assert!(!is_cmd_v(0x09, modifiers::COMMAND | modifiers::OPTION));
+        assert!(!is_cmd_v(0x09, modifiers::CONTROL));
     }
 }

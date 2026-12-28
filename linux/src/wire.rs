@@ -87,21 +87,34 @@ impl fmt::Display for WireError {
 
 impl std::error::Error for WireError {}
 
+/// Whether names and other short text may hold a character: no control, format or line-breaking one (Unicode's
+/// categories Cc, Cf, Zl and Zp), as `WireText` in `Sources/EchoWire` refuses them.
 pub fn is_allowed_text_char(c: char) -> bool {
-    if c.is_control() {
-        return false;
-    }
-    !matches!(
-        c,
-        '\u{00AD}'
-            | '\u{061C}'
-            | '\u{180E}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{2028}'..='\u{202E}'
-            | '\u{2060}'..='\u{206F}'
-            | '\u{FEFF}'
-            | '\u{FFF9}'..='\u{FFFB}'
-    )
+    !c.is_control()
+        && !matches!(
+            c,
+            '\u{AD}'
+                | '\u{600}'..='\u{605}'
+                | '\u{61C}'
+                | '\u{6DD}'
+                | '\u{70F}'
+                | '\u{890}'..='\u{891}'
+                | '\u{8E2}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{206F}'
+                | '\u{FEFF}'
+                | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{110BD}'
+                | '\u{110CD}'
+                | '\u{13430}'..='\u{1343F}'
+                | '\u{1BCA0}'..='\u{1BCA3}'
+                | '\u{1D173}'..='\u{1D17A}'
+                | '\u{E0001}'
+                | '\u{E0020}'..='\u{E007F}'
+        )
 }
 
 pub fn fit_wire_text(s: &str) -> String {
@@ -1681,55 +1694,6 @@ impl InputMessage {
                 sent: now,
             },
             Self::Unlock { text, .. } => Self::Unlock { text, sent: now },
-            other => other,
-        }
-    }
-
-    pub fn with_place(self, place: u32) -> Self {
-        match self {
-            Self::Pointer {
-                x, y, buttons, sent, ..
-            } => Self::Pointer {
-                x,
-                y,
-                buttons,
-                sent,
-                place,
-            },
-            Self::Click {
-                button,
-                down,
-                count,
-                x,
-                y,
-                sent,
-                ..
-            } => Self::Click {
-                button,
-                down,
-                count,
-                x,
-                y,
-                sent,
-                place,
-            },
-            Self::Scroll {
-                dx,
-                dy,
-                lines,
-                phase,
-                momentum,
-                sent,
-                ..
-            } => Self::Scroll {
-                dx,
-                dy,
-                lines,
-                phase,
-                momentum,
-                sent,
-                place,
-            },
             other => other,
         }
     }

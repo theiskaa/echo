@@ -92,6 +92,7 @@ impl ServerCertVerifier for EchoServerCertVerifier {
 }
 
 pub struct EchoLink {
+    pub endpoint: Endpoint,
     pub connection: Connection,
     pub local_key: KeyHash,
     pub peer_key: KeyHash,
@@ -111,11 +112,12 @@ impl EchoLink {
         expected_key: Option<KeyHash>,
         timeout: Duration,
     ) -> Result<Self> {
-        let (connection, peer_key) = Self::connect(dial_host, identity, expected_key, timeout).await?;
+        let (endpoint, connection, peer_key) = Self::connect(dial_host, identity, expected_key, timeout).await?;
         let (control_tx, control_rx) = open_lane(&connection, Lane::Control).await?;
         let (input_tx, input_rx) = open_lane(&connection, Lane::Input).await?;
         let (video_tx, video_rx) = open_lane(&connection, Lane::Video).await?;
         Ok(Self {
+            endpoint,
             connection,
             local_key: identity.key_hash,
             peer_key,
@@ -134,7 +136,7 @@ impl EchoLink {
         identity: &Identity,
         expected_key: Option<KeyHash>,
         timeout: Duration,
-    ) -> Result<(Connection, KeyHash)> {
+    ) -> Result<(Endpoint, Connection, KeyHash)> {
         let port = std::env::var("ECHO_DIAL_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(ECHO_PORT);
         let remote_addr = resolve_sockaddr(dial_host, port)?;
 
@@ -194,7 +196,7 @@ impl EchoLink {
             .ok()
             .and_then(|g| *g)
             .context("peer did not present a valid P-256 certificate")?;
-        Ok((connection, peer_key))
+        Ok((endpoint, connection, peer_key))
     }
 
     #[allow(dead_code)]

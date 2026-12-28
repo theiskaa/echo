@@ -46,11 +46,11 @@ one; `systemctl --user restart echo-host.service` shares with the new one, and c
 
 ## The download
 
-People don't build Echo: `release/build.sh` makes what they install, `dist/Echo-<version>-omarchy-x86_64.tar.gz`, on any
-computer with Docker, a Mac included. The download has the program, everything in `omarchy/` and the licences of what is
-built in, and `omarchy/install.sh` there puts the program in place instead of building it. FFmpeg is linked in, with
-only the decoder and the encoder Echo uses, so an Omarchy update can't take it away. The version is `Cargo.toml`'s, the
-same as Echo for Mac's.
+People don't build Echo: `release/build.sh` makes what they install, `dist/Echo-<version>-omarchy.tar.gz`, on any
+computer with Docker, a Mac included. The download has the program for x86_64 and for aarch64, everything in `omarchy/`
+and the licences of what is built in, and `omarchy/install.sh` there puts the program in place instead of building it.
+FFmpeg is linked in, with only the decoder and the encoder Echo uses, so an Omarchy update can't take it away. The
+version is `Cargo.toml`'s, the same as Echo for Mac's.
 
 ## Commands
 
@@ -89,13 +89,15 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
 - It opens in **Watch**. **Control** (the button, a tap of `Right Ctrl`, or `Ctrl + Alt + Shift + G`) sends keys and
   clicks to the Mac and holds the compositor's shortcuts off (`zwp_keyboard_shortcuts_inhibit_v1`), so `Super + C`,
   `Super + Space` or `Super + Tab` reach the Mac as Command shortcuts. The same tap gives the keyboard back.
-- `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt), and `C` in its place syncs the
-  clipboard.
-- **Clipboard**: Command + V sends this computer's clipboard text (`wl-paste`) with the key, but not what a password
-  manager marks as a password. As control stops, the window sends `LetGo` and what was copied on the Mac comes to this
-  clipboard (`wl-copy`).
-- **Files**: a file dropped on the window while controlling is sent to the Mac at that place (the code of #1; not
-  tried on a real Mac since).
+  Clicks and scrolls go only over the picture, and none while another display is awaited.
+- `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt).
+- **Clipboard**: text copied here (`wl-paste`) goes to the Mac as control starts, and with Command + V if it was copied
+  since. What a password manager marks as a password, or is longer than Echo sends, stays here: the first Command + V
+  after it pastes nothing, and the window says why; the next pastes what the Mac holds. As control stops, and as the
+  window closes, it sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`), unless something
+  newer was copied here meanwhile.
+- **A link gone quiet** for a second lets go of the Mac and says "Reconnecting…"; control comes back with the first
+  answer. After 30 s without one the visit ends.
 
 ## Unlocking a locked Mac
 
@@ -139,8 +141,8 @@ for, `ECHO_SETTINGS` another settings file, `ECHO_APP_DIR` another copy of the w
 `ECHO_START=settings` opens the settings alone. For the window of a computer that is open: `ECHO_HOST_PORT` is the
 port of this computer's own sharing, which its list shows and switches (a test names a scratch host's, or the switch
 reaches the real service); `ECHO_APP` is the launcher it hands over to when it runs without Echo's window (empty for
-none); `ECHO_PRETEND` (`locked`, `unlock`, `lid`, `recording`, `failed`, `waiting`, `watch-only`, `accessibility`,
-`displays`) makes it show what a Mac in that state would have it show.
+none); `ECHO_PRETEND` (`locked`, `unlock`, `lid`, `recording`, `failed`, `undecoded`, `silent`, `waiting`, `watch-only`,
+`accessibility`, `displays`) makes it show what a Mac in that state would have it show.
 
 `connect --events` says each step as a JSON line (`connecting`, `code`, `waiting`, `open`, `ended`, `failed`,
 `stopped`), and `ask` for what the person asked for in that window and Echo's own window does: `{"event":"ask",

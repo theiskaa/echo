@@ -29,19 +29,20 @@ you allowed that device here, once.
 curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-It needs Omarchy 4 on a computer with an Intel or AMD processor, and an NVIDIA GPU to share this computer: see
-[What you need](#what-you-need).
+It needs Omarchy 4, on an Intel, AMD or ARM processor. Sharing this computer also needs an NVIDIA GPU; without one it
+can still open a Mac: see [What you need](#what-you-need).
 
 1. **Install.** Run that line in a terminal on your Omarchy desktop. Nothing asks for `sudo`. When it is done, Echo's
    icon is in the bar, at the right, and with an NVIDIA GPU this computer is shared.
 2. **iPhone or iPad.** Click the icon in the bar: it shows a code. Scan it with Echo on the device, then press Allow
    on this computer.
-3. **Mac.** With both on the same network the first time, Echo on the Mac has this computer under Nearby Devices. Pair
-   with it, check that both show the same code, and press Allow on this computer.
+3. **Mac.** Echo on the Mac has this computer under Nearby Devices. Pair with it, check that both show the same code,
+   and press Allow on this computer.
 4. **From here to a Mac.** Open Echo from Omarchy's menu (`Super + Space`, Apps), press Pair on the Mac, say the
    codes match, and allow this computer on the Mac. After that a click opens it.
 
-Away from home, [Tailscale](#tailscale) on both devices is what lets them reach each other.
+For 2 and 3 the device has to reach this computer: with [Tailscale](#tailscale) on both, from anywhere, or on the same
+network once [the firewall lets it in](#the-firewall-for-a-network-without-tailscale).
 
 ## What you need
 
@@ -122,7 +123,7 @@ echo-app --quit          # closes it, with the computer it has open
 
 echo-linux host state    # what is shared, who is connected, the devices allowed, where this computer is reached
 echo-linux host code     # the code to scan, in the terminal, until Ctrl-C
-echo-linux host allow    # lets in the device that is asking (deny refuses it)
+echo-linux host allow 3  # lets in the device that is asking, by the number host state gives it (deny refuses it)
 echo-linux host stop     # ends the device's session, and keeps it out for about 3 minutes
 echo-linux host off      # stops sharing this computer (on shares it again, at every login)
 echo-linux list          # the computers this one can open
@@ -181,13 +182,11 @@ Status Color: the colour Echo shows in the bar while a device is connected.
 Every pairing is done once, and is approved by the person at the computer that is shared. Echo never allows a device
 by itself. Allowing a device means it sees and controls this computer, now and whenever it connects.
 
-Echo's apps were made for Macs, so they call this computer a Mac: it is found under Add a Mac and Nearby Macs.
-
 ### iPhone or iPad → this computer
 
 1. Click Echo's icon in the bar. With no device allowed yet, the panel opens on a code. Later it is under Pair iPhone
    or iPad… in the same panel.
-2. In Echo on the iPhone or iPad, add a computer (Add a Mac) and scan the code.
+2. In Echo on the iPhone or iPad, choose Scan Code, or Add a Device where it already has one, and scan the code.
 3. A card comes at the top of this computer's screen, naming the device. Press Allow.
 
 The picture is on the device a moment later. From then on the device opens this computer without asking.
@@ -196,15 +195,15 @@ The device has to be able to reach this computer: Tailscale switched on on both,
 [the firewall opened](#the-firewall-for-a-network-without-tailscale). A new code comes every half minute, and each
 is good for a minute. No code is shown while a device is connected or asking.
 
-Can't scan? Click Can't scan? under the code: it shows the name to type on the device, under Add a Mac › Somewhere
-else. On the iPhone we tried, that field was offered only while Echo's list was empty: with a Mac already in the
-list, adding a computer went straight to the scan.
+Can't scan? Click Can't scan? under the code: it shows the name to type on the device. There, press Type Its Name
+Instead under the camera.
 
 ### Mac → this computer
 
-1. The first time, have the Mac on the same local network as this computer. That is how the Mac finds it.
-2. On the Mac, open Echo and choose Pair a Mac. This computer is under Nearby Macs, by its name. Click Look Again if
-   it isn't there yet.
+1. Have Tailscale on both, or both on the same network with
+   [the firewall opened](#the-firewall-for-a-network-without-tailscale).
+2. On the Mac, open Echo and choose Pair…. This computer is under Nearby Devices, by its name. Click Look Again if it
+   isn't there yet.
 3. Pair with it. The Mac shows a six-digit code, and a card at the top of this computer's screen shows one too.
 4. If the two codes are the same, press Allow in the card.
 
@@ -213,7 +212,7 @@ another network.
 
 ### This computer → Mac
 
-1. On the Mac, open Echo and turn on Share this Mac.
+1. On the Mac, open Echo and turn on Share this Mac, in the list at the left or in its menu.
 2. On this computer, open Echo (`Super + Space`, Apps, Echo). The window lists the computers that share, found on
    your tailnet and on this network. Click Look Again if the Mac isn't there yet.
 3. Press Pair on the Mac. Both computers show a code.
@@ -235,9 +234,10 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
-- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what this computer's clipboard holds, but not what
-  a password manager marks as a password. What you copy on the Mac is on this computer's clipboard when you give the
-  keyboard back.
+- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what you copied last, here or there. What you copy on
+  the Mac is on this computer's clipboard when you give the keyboard back or close the window. Two things stay here:
+  what a password manager marks as a password, and more than 256 KB of text. The first `Super + V` after copying one
+  pastes nothing, and the window says why; the next pastes what the Mac holds.
 - **One computer is open at a time.** Another one chosen from the list is asked about first.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
@@ -315,7 +315,7 @@ both, or put both on the same network and [open the firewall](#the-firewall-for-
 sharing is on here (`echo-linux host state`) and that Avahi runs (`systemctl is-active avahi-daemon`), then click
 Look Again on the Mac.
 
-**Echo's window doesn't list the Mac, or says it is offline.** On the Mac, Echo has to be open with Share this Mac
+**Echo's window doesn't list the Mac, or says it isn't answering.** On the Mac, Echo has to be open with Share this Mac
 on, and the Mac awake. The two need Tailscale on both, or the same network.
 
 **My keys act on Omarchy and not on the Mac.** The window is in Watch: click Control or tap `Right Ctrl`.
@@ -329,6 +329,7 @@ Open This Computer…
 ## Not there yet
 
 - Sharing needs an NVIDIA GPU. Opening a Mac doesn't, but was tried only with one so far.
+- Echo is built for ARM processors, Apple's too, but hasn't been tried on an Omarchy desktop with one yet.
 - No sound and no files.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.

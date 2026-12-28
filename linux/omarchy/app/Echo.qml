@@ -277,7 +277,7 @@ Singleton {
     if (mac.otherKey) return { text: "Not the computer you paired", dot: "waiting", dimmed: false }
     if (mac.sharing === true) return { text: "Sharing", dot: "live", dimmed: false }
     if (mac.sharing !== false && looking) return { text: "Looking…", dot: "", dimmed: false }
-    return { text: "Offline", dot: "", dimmed: true }
+    return { text: "Not answering", dot: "", dimmed: true }
   }
 
   // The same in a page's words.
@@ -287,7 +287,7 @@ Singleton {
     if (mac.otherKey) return "Not the computer you paired"
     if (mac.sharing === true) return mac.route === "network" ? "On this network" : "Reached over Tailscale"
     if (mac.sharing !== false && looking) return "Looking…"
-    return "Offline. Wake it, or check Tailscale on it."
+    return "Not answering. Wake it, and check that Echo is sharing there."
   }
 
   // Whether it is worth asking for: it answered, or hasn't been asked yet.

@@ -1,10 +1,11 @@
+mod aim;
 mod announce;
+mod backlog;
 mod chrome;
 mod clipboard;
 mod copies;
 mod decode;
 mod encode;
-mod files;
 mod found;
 mod freshness;
 mod host;
@@ -37,13 +38,13 @@ use crate::found::Found;
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::inhibit::ShortcutInhibitor;
 use crate::keymap::{
-    CmdKeyMode, is_cmd_v, macos_keycode_for_modifier_bit, resolve_key, to_echo_modifiers,
+    CmdKeyMode, is_cmd_v, macos_keycode_for_modifier_bit, repeats, resolve_key, to_echo_modifiers,
 };
 use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
 use crate::wire::{
-    CLIPBOARD_MAX_BYTES, InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES,
+    InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES,
     modifiers, pointer_buttons,
 };
 
@@ -57,9 +58,12 @@ pub(crate) enum AppEvent {
     Host(Option<serde_json::Value>),
     /// Something asked of this computer's sharing wasn't done: what to say of it.
     HostRefused(&'static str),
+    /// What is copied here, for the password being typed.
+    Pasted(String),
 }
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -69,7 +73,7 @@ use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
-use winit::keyboard::{Key, ModifiersState, NamedKey, PhysicalKey};
+use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{CursorIcon, Fullscreen, Window, WindowAttributes, WindowId};
 
@@ -430,8 +434,11 @@ fn cmd_connect(
     );
 
     let here = viewer_name.clone();
-    run_viewer(&rt, Opened { link, mac_name, here, dial_addr, stable_addr, cmd_mode, grab_shortcuts, events: false })?;
-    Ok(())
+    let opened = Opened { link, mac_name, here, dial_addr, stable_addr, cmd_mode, grab_shortcuts, events: false };
+    let ended = run_viewer(&rt, opened);
+    // A program that doesn't hand over what was copied in it may still be waited for.
+    rt.shutdown_background();
+    ended.map(drop)
 }
 
 /// How a session ended that the person here hadn't ended.
@@ -452,6 +459,10 @@ fn run_viewer(rt: &tokio::runtime::Runtime, opened: Opened) -> Result<Option<End
     let mut app = ViewerApp::new(rt.handle().clone(), proxy, opened);
     event_loop.run_app(&mut app)?;
     let other_account = app.other_account;
+    if let Some(session) = app.session.take() {
+        // The other computer is told, and what was copied there last is brought here.
+        let _ = rt.block_on(async { tokio::time::timeout(LEAVING, session).await });
+    }
     Ok(app.ended_there.take().map(|text| EndedThere { text, other_account }))
 }
 
@@ -617,6 +628,10 @@ fn cmd_connect_events(
 
 /// The key that takes control of the other computer and gives it back, as a keyboard names it.
 const CONTROL_KEY: &str = "Right Ctrl";
+/// The most the end of a visit takes, once its window is gone: what the session itself waits for, and a moment more.
+const LEAVING: Duration = Duration::from_millis(1500);
+/// How far a wheel's step moves the list, in points: three lines of text. Not measured.
+const WHEEL_STEP: f32 = 48.0;
 /// How long the other computer has to unlock before its password counts as missed: as long as a Mac waits.
 const UNLOCK_WAITS: Duration = Duration::from_secs(8);
 /// The window's first size and its least, in points: a Mac's.
@@ -679,10 +694,19 @@ struct ViewerApp {
     frame_slot: Arc<FrameSlot>,
     proxy: EventLoopProxy<AppEvent>,
     cmd_tx: Option<mpsc::UnboundedSender<SessionCommand>>,
+    session: Option<tokio::task::JoinHandle<()>>,
+    /// The picture that came last is larger than the graphics take.
+    too_large: bool,
     modifiers: ModifiersState,
+    /// Whether the key that types a key's third character is down: the window system doesn't count it as Alt.
+    altgr: bool,
     remote_modifiers: u8,
+    /// The keys whose press went to the other computer and whose release hasn't, each with what it went as and the
+    /// modifier it is.
+    down: HashMap<KeyCode, (u16, Option<u8>)>,
     cursor_pos: (f64, f64),
-    buttons_mask: u8,
+    /// The buttons whose press went there and whose release hasn't, as bits by their number.
+    buttons: u32,
     last_click: Option<(Instant, u8, (f64, f64))>,
     click_count: u8,
     focused: bool,
@@ -746,10 +770,14 @@ impl ViewerApp {
             frame_slot: Arc::new(FrameSlot::default()),
             proxy,
             cmd_tx: None,
+            session: None,
+            too_large: false,
             modifiers: ModifiersState::empty(),
+            altgr: false,
             remote_modifiers: 0,
+            down: HashMap::new(),
             cursor_pos: (0.0, 0.0),
-            buttons_mask: 0,
+            buttons: 0,
             last_click: None,
             click_count: 1,
             focused: true,
@@ -1031,6 +1059,8 @@ impl ViewerApp {
             lid_closed: said(|s| s.lid_closed),
             screen_recording_off: said(|s| s.screen_recording_off),
             picture_failed: said(|s| s.picture_failed),
+            cant_decode: self.too_large || said(|s| s.cant_decode),
+            silent: said(|s| s.silent),
             watch_only: said(|s| s.watch_only),
             accessibility_off: said(|s| s.accessibility_off),
             displays: status.map(|s| s.displays.clone()).unwrap_or_default(),
@@ -1063,6 +1093,8 @@ impl ViewerApp {
                 "lid" => (said.lid_closed, said.is_locked) = (true, true),
                 "recording" => said.screen_recording_off = true,
                 "failed" => said.picture_failed = true,
+                "undecoded" => said.cant_decode = true,
+                "silent" => said.silent = true,
                 "watch-only" => said.watch_only = true,
                 "accessibility" => said.accessibility_off = true,
                 "displays" => {
@@ -1121,21 +1153,23 @@ impl ViewerApp {
         .collect()
     }
 
-    /// Tells the chrome what is so, and lets go of the other computer as this one stops holding it.
-    fn refresh(&mut self, now: Instant) {
+    /// Tells the chrome what is so, and lets go of the other computer as this one stops holding it. Whether anything is
+    /// other than it was.
+    fn refresh(&mut self, now: Instant) -> bool {
         // The numbers stand as they were while their card goes.
         if self.stats_shown {
             self.stats = self.count();
         }
         let facts = self.facts();
-        self.chrome.set_facts(facts, now);
+        let changed = self.chrome.set_facts(facts, now);
         // Nothing goes to a picture the list or its question stands over.
         let holds = self.chrome.controls() && self.focused && !self.chrome.covered();
         if holds != self.holding {
             self.holding = holds;
-            if !holds {
+            if holds {
+                self.command(SessionCommand::TakesControl);
+            } else {
                 // Once, as control stops: a visit only watched never lets go.
-                self.buttons_mask = 0;
                 self.send_input(InputMessage::LetGo);
             }
             if let Some(inhibitor) = &mut self.inhibitor {
@@ -1144,6 +1178,7 @@ impl ViewerApp {
             info!("Keys and clicks go to {}", if holds { self.mac_name.as_str() } else { "this computer" });
         }
         self.sync_cursor();
+        changed
     }
 
     /// Whether a point of the window is on the picture as it shows.
@@ -1207,10 +1242,10 @@ impl ViewerApp {
         self.turning.map(|(_, since)| since + TURN_LIMIT)
     }
 
-    /// Takes control of the other computer, or goes back to watching it: where its picture shows and it lets
-    /// itself be controlled.
+    /// Takes control of the other computer where it lets itself be controlled, or goes back to watching it, which it
+    /// needn't answer for.
     fn set_controlling(&mut self, controlling: bool) {
-        if self.chrome.live() && self.chrome.can_control() {
+        if self.chrome.live() && (!controlling || self.chrome.can_control()) {
             self.controlling = controlling;
         }
     }
@@ -1251,7 +1286,10 @@ impl ViewerApp {
                 }
             }
             Action::Unlock(password) => self.unlock_with(password),
-            Action::RetryPicture => self.command(SessionCommand::RetryPicture),
+            Action::RetryPicture => {
+                self.too_large = false;
+                self.command(SessionCommand::RetryPicture);
+            }
         }
         self.draw();
     }
@@ -1316,14 +1354,41 @@ impl ViewerApp {
 
     fn send_input(&mut self, msg: InputMessage) {
         match &msg {
-            InputMessage::Key { modifiers, .. } | InputMessage::Paste { modifiers, .. } => {
-                self.remote_modifiers = *modifiers;
+            InputMessage::Key { modifiers, .. } => self.remote_modifiers = *modifiers,
+            InputMessage::LetGo => {
+                self.remote_modifiers = 0;
+                self.down.clear();
+                self.buttons = 0;
             }
-            InputMessage::LetGo => self.remote_modifiers = 0,
             _ => {}
         }
-        if let Some(tx) = &self.cmd_tx {
-            let _ = tx.send(SessionCommand::Input(msg));
+        self.command(SessionCommand::Input(msg));
+    }
+
+    /// The buttons held there, as a move says them.
+    fn buttons_mask(&self) -> u8 {
+        let held = |buttons: u32, bit: u8| if self.buttons & buttons != 0 { bit } else { 0 };
+        held(1, pointer_buttons::LEFT) | held(2, pointer_buttons::RIGHT) | held(!3, pointer_buttons::OTHER)
+    }
+
+    /// The modifiers held here, as the other computer names them.
+    fn held_modifiers(&self) -> u8 {
+        let altgr = if self.altgr { modifiers::OPTION } else { 0 };
+        to_echo_modifiers(self.modifiers, self.cmd_mode) | altgr
+    }
+
+    /// A key pressed or held here, for the other computer.
+    fn press_key(&mut self, key: KeyCode, code: u16, bit: Option<u8>, repeat: bool) {
+        let modifiers = self.held_modifiers() | bit.unwrap_or(0);
+        if repeat && !(self.down.contains_key(&key) && repeats(code, modifiers)) {
+            return;
+        }
+        self.down.insert(key, (code, bit));
+        if is_cmd_v(code, modifiers) {
+            self.remote_modifiers = modifiers;
+            self.command(SessionCommand::Paste { code, modifiers });
+        } else {
+            self.send_input(InputMessage::Key { code, down: true, modifiers, sent: 0 });
         }
     }
 
@@ -1331,7 +1396,7 @@ impl ViewerApp {
     /// actual `ModifiersState`, so modifiers can never stick across XKB remaps (`altwin:swap_lalt_lwin`,
     /// `ctrl:nocaps`) or compositor-intercepted key releases.
     fn sync_remote_modifiers(&mut self, allow_press: bool) {
-        let mut target = to_echo_modifiers(self.modifiers, self.cmd_mode);
+        let mut target = self.held_modifiers();
         if self.rctrl_tap_candidate {
             target &= !modifiers::CONTROL;
         }
@@ -1447,7 +1512,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
         self.update_control_flow(event_loop);
 
         if let Some(link) = self.pending_link.take() {
-            let tx = spawn_session(
+            let (tx, session) = spawn_session(
                 link,
                 self.mac_name.clone(),
                 self.viewport(),
@@ -1456,6 +1521,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 &self.rt_handle,
             );
             self.cmd_tx = Some(tx);
+            self.session = Some(session);
         }
     }
 
@@ -1496,9 +1562,15 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         if let Some((pic, arrival)) = self.frame_slot.take()
                             && let Some(renderer) = &mut self.renderer
                         {
-                            renderer.upload_picture(&pic);
+                            let taken = renderer.upload_picture(&pic);
+                            if self.too_large == taken {
+                                self.too_large = !taken;
+                                info!("A picture of {} x {}: the graphics take it: {taken}", pic.width, pic.height);
+                            }
                             self.draw();
-                            self.frame_slot.shown(&arrival);
+                            if taken {
+                                self.frame_slot.shown(&arrival, pic.generation);
+                            }
                         }
                     }
                     UiEvent::StatusUpdate(info) => {
@@ -1510,13 +1582,15 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                             self.unlock_due = None;
                         }
                         self.last_status = Some(info);
-                        self.draw();
+                        // It comes once a second with nothing new to show but the numbers.
+                        if self.refresh(Instant::now()) {
+                            self.draw();
+                        }
                     }
                     UiEvent::PointerShape(shape) => {
                         self.remote_cursor = pointer_shape_to_cursor(shape);
                         self.sync_cursor();
                     }
-                    UiEvent::ClipboardSynced(msg) => info!("{msg}"),
                     UiEvent::Note(text) => {
                         self.chrome.show_note(&text, Instant::now());
                         self.draw();
@@ -1553,6 +1627,12 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 if self.turning.is_some_and(|(to, _)| to == self.host.is_some()) {
                     self.turning = None;
                 }
+                self.draw();
+                self.update_control_flow(event_loop);
+            }
+            AppEvent::Pasted(mut text) => {
+                self.chrome.key_text(&text, Instant::now());
+                wipe(&mut text);
                 self.draw();
                 self.update_control_flow(event_loop);
             }
@@ -1613,6 +1693,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             WindowEvent::Focused(focused) => {
                 self.focused = focused;
                 self.rctrl_tap_candidate = false;
+                self.altgr = false;
                 if focused {
                     // Echo's settings may have changed the colour of control meanwhile.
                     self.chrome.reload_tone();
@@ -1631,7 +1712,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 self.cursor_pos = (position.x, position.y);
                 let changed = self.chrome.pointer_moved(position.x, position.y, now);
                 // What the window keeps for itself, a drag begun on the picture aside.
-                let own = self.buttons_mask == 0 && self.chrome.captures(position.x, position.y, now);
+                let own = self.buttons == 0 && self.chrome.captures(position.x, position.y, now);
                 let panned = !own
                     && self
                         .renderer
@@ -1643,20 +1724,19 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 } else {
                     self.sync_cursor();
                 }
-                if self.holding && !own {
+                if self.holding
+                    && !own
+                    && let Some(place) = self.frame_slot.place()
+                {
                     let (x, y) = self.normalized_pointer();
-                    self.send_input(InputMessage::Pointer {
-                        x,
-                        y,
-                        buttons: self.buttons_mask,
-                        sent: 0,
-                        place: 0,
-                    });
+                    self.send_input(InputMessage::Pointer { x, y, buttons: self.buttons_mask(), sent: 0, place });
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let down = state == ElementState::Pressed;
                 let (x, y) = self.cursor_pos;
+                // The key that takes control, held over a click, is the Control it says.
+                self.rctrl_tap_candidate = false;
                 // The window's own parts take the left button, from its press to its release.
                 if button == MouseButton::Left && !down && self.chrome_press {
                     self.chrome_press = false;
@@ -1667,7 +1747,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     self.update_control_flow(event_loop);
                     return;
                 }
-                if self.chrome_press || (self.buttons_mask == 0 && self.chrome.captures(x, y, now)) {
+                if self.chrome_press || (self.buttons == 0 && self.chrome.captures(x, y, now)) {
                     if button == MouseButton::Left && down {
                         self.chrome_press = true;
                         match self.chrome.press(x, y, now) {
@@ -1687,64 +1767,75 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     }
                     return;
                 }
-                let (btn_num, mask) = match button {
-                    MouseButton::Left => (0u8, pointer_buttons::LEFT),
-                    MouseButton::Right => (1u8, pointer_buttons::RIGHT),
-                    MouseButton::Middle => (2u8, pointer_buttons::OTHER),
-                    MouseButton::Back => (3u8, pointer_buttons::OTHER),
-                    MouseButton::Forward => (4u8, pointer_buttons::OTHER),
-                    MouseButton::Other(n) => ((n as u8).min(31), pointer_buttons::OTHER),
+                let button = match button {
+                    MouseButton::Left => 0u8,
+                    MouseButton::Right => 1,
+                    MouseButton::Middle => 2,
+                    MouseButton::Back => 3,
+                    MouseButton::Forward => 4,
+                    MouseButton::Other(n) => n.min(31) as u8,
                 };
+                let place = self.frame_slot.place();
                 if down {
-                    self.buttons_mask |= mask;
+                    // Beside the picture, or on one of a display that is being left, it lands nowhere.
+                    if place.is_none() || !self.over_picture(x, y) {
+                        return;
+                    }
+                    self.buttons |= 1 << button;
                     if let Some((prev_t, prev_btn, (px, py))) = self.last_click
-                        && prev_btn == btn_num
+                        && prev_btn == button
                         && now.duration_since(prev_t) < Duration::from_millis(400)
-                        && (self.cursor_pos.0 - px).hypot(self.cursor_pos.1 - py) < 8.0
+                        && (x - px).hypot(y - py) < 8.0
                     {
                         self.click_count = self.click_count.saturating_add(1).min(3);
                     } else {
                         self.click_count = 1;
                     }
-                    self.last_click = Some((now, btn_num, self.cursor_pos));
+                    self.last_click = Some((now, button, (x, y)));
+                } else if self.buttons & (1 << button) == 0 {
+                    return;
                 } else {
-                    self.buttons_mask &= !mask;
+                    self.buttons &= !(1 << button);
                 }
                 self.sync_remote_modifiers(true);
                 let (x, y) = self.normalized_pointer();
-                self.send_input(InputMessage::Click {
-                    button: btn_num,
-                    down,
-                    count: self.click_count.max(1),
-                    x,
-                    y,
-                    sent: 0,
-                    place: 0,
-                });
+                let count = self.click_count.max(1);
+                // A release is taken wherever it was aimed, so nothing stays down there.
+                let place = place.unwrap_or_default();
+                self.send_input(InputMessage::Click { button, down, count, x, y, sent: 0, place });
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                if !self.holding || self.chrome.captures(self.cursor_pos.0, self.cursor_pos.1, now) {
+                let (x, y) = self.cursor_pos;
+                let scale = self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+                self.rctrl_tap_candidate = false;
+                if self.chrome.captures(x, y, now) {
+                    let down = match delta {
+                        MouseScrollDelta::LineDelta(_, lines) => -lines * WHEEL_STEP,
+                        MouseScrollDelta::PixelDelta(p) => (-p.y / scale) as f32,
+                    };
+                    if self.chrome.scroll(x, y, down, now) {
+                        self.draw();
+                        self.update_control_flow(event_loop);
+                    }
                     return;
                 }
+                let Some(place) = self.frame_slot.place().filter(|_| self.holding && self.over_picture(x, y)) else {
+                    return;
+                };
                 self.sync_remote_modifiers(true);
+                // Hundredths of a wheel's lines, or of points: a trackpad's distances come in this display's pixels.
                 let (dx, dy, lines) = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => {
-                        ((x * 100.0).round() as i32, (y * 100.0).round() as i32, true)
-                    }
-                    MouseScrollDelta::PixelDelta(p) => (
-                        (p.x * 100.0).round() as i32,
-                        (p.y * 100.0).round() as i32,
-                        false,
-                    ),
+                    MouseScrollDelta::LineDelta(x, y) => (f64::from(x), f64::from(y), true),
+                    MouseScrollDelta::PixelDelta(p) => (p.x / scale, p.y / scale, false),
                 };
                 self.send_input(InputMessage::Scroll {
-                    dx,
-                    dy,
+                    dx: (dx * 100.0).round() as i32,
+                    dy: (dy * 100.0).round() as i32,
                     lines,
                     phase: ScrollPhase::None,
                     momentum: ScrollMomentum::None,
                     sent: 0,
-                    place: 0,
+                    place,
                 });
             }
             WindowEvent::KeyboardInput {
@@ -1760,7 +1851,6 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     },
                 ..
             } => {
-                use winit::keyboard::KeyCode;
                 let down = state == ElementState::Pressed;
 
                 // Right Ctrl, tapped alone, takes control and gives it back: it never reaches the other computer.
@@ -1782,9 +1872,18 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 } else if down {
                     self.rctrl_tap_candidate = false;
                 }
+                if logical_key == Key::Named(NamedKey::AltGraph) {
+                    self.altgr = down;
+                }
+                // What was pressed on the other computer comes up there, though a menu may have the keys by now.
+                if !down && let Some((there, bit)) = self.down.remove(&code) {
+                    let modifiers = self.held_modifiers() & !bit.unwrap_or(0);
+                    self.send_input(InputMessage::Key { code: there, down, modifiers, sent: 0 });
+                    return;
+                }
 
                 // The same and a few things more, for a keyboard without that key: Ctrl + Alt + Shift with G for
-                // control, K for the key that is Command there, C for the clipboard.
+                // control, K for the key that is Command there.
                 if down && !repeat && self.modifiers.control_key() && self.modifiers.alt_key() && self.modifiers.shift_key()
                 {
                     let known = match code {
@@ -1796,10 +1895,6 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         }
                         KeyCode::KeyK => {
                             self.toggle_cmd_key();
-                            true
-                        }
-                        KeyCode::KeyC => {
-                            self.command(SessionCommand::SyncClipboard);
                             true
                         }
                         _ => false,
@@ -1825,10 +1920,13 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                                 }
                             }
                             _ if code == KeyCode::KeyV && self.modifiers.control_key() => {
-                                if let Some(mut pasted) = clipboard::read_text() {
-                                    self.chrome.key_text(&pasted, now);
-                                    wipe(&mut pasted);
-                                }
+                                // Read beside the window: the program it was copied in takes its own time.
+                                let proxy = self.proxy.clone();
+                                std::thread::spawn(move || {
+                                    if let Some(text) = clipboard::read_text() {
+                                        let _ = proxy.send_event(AppEvent::Pasted(text));
+                                    }
+                                });
                             }
                             _ => {
                                 if let Some(text) = &text {
@@ -1852,45 +1950,8 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     return;
                 }
 
-                if let Some((mac_code, mod_bit)) =
-                    resolve_key(code, &logical_key, location, self.cmd_mode)
-                {
-                    let mut echo_mods = to_echo_modifiers(self.modifiers, self.cmd_mode);
-                    if let Some(bit) = mod_bit {
-                        if down {
-                            echo_mods |= bit;
-                        } else {
-                            echo_mods &= !bit;
-                        }
-                    }
-
-                    // Send local Linux Wayland clipboard + ⌘V atomically via EchoWire v5 Paste!
-                    if down
-                        && is_cmd_v(mac_code, echo_mods)
-                        && let Some(text) = clipboard::read_shareable_text()
-                        && text.len() <= CLIPBOARD_MAX_BYTES
-                    {
-                        self.send_input(InputMessage::Paste {
-                            text,
-                            code: mac_code,
-                            down: true,
-                            modifiers: echo_mods,
-                            sent: 0,
-                        });
-                    } else {
-                        self.send_input(InputMessage::Key {
-                            code: mac_code,
-                            down,
-                            modifiers: echo_mods,
-                            sent: 0,
-                        });
-                    }
-                }
-            }
-            WindowEvent::DroppedFile(path) => {
-                if self.holding {
-                    let (x, y) = self.normalized_pointer();
-                    self.command(SessionCommand::DropFile { path, x, y });
+                if down && let Some((there, bit)) = resolve_key(code, &logical_key, location, self.cmd_mode) {
+                    self.press_key(code, there, bit, repeat);
                 }
             }
             _ => {}

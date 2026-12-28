@@ -136,7 +136,7 @@ Panel {
     if (mac.otherKey) return { text: "Not the computer you paired", dot: "waiting", dimmed: false }
     if (mac.sharing === true) return { text: "Sharing", dot: "live", dimmed: false }
     if (mac.sharing !== false && looking) return { text: "Looking…", dot: "", dimmed: false }
-    return { text: "Offline", dot: "", dimmed: true }
+    return { text: "Not answering", dot: "", dimmed: true }
   }
 
   Process {

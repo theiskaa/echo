@@ -12,12 +12,13 @@ use crate::screen::{Display, Screens};
 use crate::session::MonoClock;
 use crate::showing::{Showing, Shows, Viewport};
 use crate::transport::{
-    self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_input_known, send_control, send_video,
+    self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_file, recv_input_known, send_control, send_file,
+    send_video,
 };
 use crate::turn::Turn;
 use crate::wire::{
-    ControlMessage, DisplayInfo, InputMessage, InviteSpent, Lane, Notice, SoundAnswer, VideoFrame, ViewerKind,
-    WireError,
+    ControlMessage, DisplayInfo, FileMessage, FileRefusal, InputMessage, InviteSpent, Lane, Notice, SoundAnswer,
+    VideoFrame, ViewerKind, WireError,
 };
 use anyhow::{Context, Result, bail};
 use rand::RngCore;
@@ -297,12 +298,12 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         std::future::pending::<()>().await;
     });
 
-    // A file's stream is refused by resetting it: nothing is taken from a viewer or given to one yet.
+    // Nothing is taken from a viewer or given to one yet, and whoever asks is told so. One only cut off would read
+    // as a lost connection there.
     let streams = connection.clone();
     let files = tokio::spawn(async move {
-        while let Ok((mut send, mut receive)) = streams.accept_bi().await {
-            let _ = send.reset(0u32.into());
-            let _ = receive.stop(0u32.into());
+        while let Ok((send, receive)) = streams.accept_bi().await {
+            tokio::spawn(refuse_files(send, receive));
         }
     });
 
@@ -608,6 +609,17 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
         println!("This computer is no longer shared.");
         Ok(())
     })
+}
+
+// Reads what a stream for files begins with, and says no to it. What follows is read and left, as cutting the stream
+// off could overtake the answer.
+async fn refuse_files(mut send: quinn::SendStream, mut receive: quinn::RecvStream) -> Result<()> {
+    receive.read_exact(&mut [0u8]).await?;
+    recv_file(&mut receive).await?;
+    send_file(&mut send, &FileMessage::Refuse(FileRefusal::CantUseFolder)).await?;
+    send.finish()?;
+    while receive.read_chunk(usize::MAX, false).await?.is_some() {}
+    Ok(())
 }
 
 #[cfg(test)]
