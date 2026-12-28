@@ -1,5 +1,6 @@
 #!/bin/bash
-# The licences of everything that is in the program, on standard output: they ask to be passed on with it.
+# licenses.sh <processor>...: the licences of everything that is in the program for these, on standard output: they ask
+# to be passed on with it.
 set -euo pipefail
 
 title() { printf '\n\n======== %s\n\n' "$1"; }
@@ -16,7 +17,7 @@ echo
 cat /ffmpeg/source/COPYING.LGPLv2.1
 
 title "nv-codec-headers"
-sed -n '1,/\*\//p' /ffmpeg/built/include/ffnvcodec/nvEncodeAPI.h
+sed -n '1,/\*\//p' /ffmpeg/headers/include/ffnvcodec/nvEncodeAPI.h
 
 title "Hyprland's lock notify protocol, https://github.com/hyprwm/hyprland-protocols"
 sed -n '/<copyright>/,/<\/copyright>/p' protocols/hyprland-lock-notify-v1.xml | sed '1d;$d'
@@ -27,7 +28,7 @@ sed 's/<[^>]*>//g' "$rust/COPYRIGHT-library.html" | cat -s
 title "Apache-2.0, for what names it below and has no text of its own"
 cat "$rust/licenses/Apache-2.0.txt"
 
-cargo metadata --locked --format-version 1 --filter-platform x86_64-unknown-linux-gnu \
+cargo metadata --locked --format-version 1 $(printf -- '--filter-platform %s-unknown-linux-gnu ' "$@") \
   | jq -r '.packages[] | select(.source != null) | [.name, .version, .license // "", .manifest_path] | @tsv' \
   | sort \
   | while IFS=$'\t' read -r name version license manifest; do

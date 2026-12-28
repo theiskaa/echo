@@ -54,8 +54,9 @@ done
 [[ $name != *[\"\\%\$]* ]] || fail "a name can't hold \" \\ % or \$"
 [[ $name != -* ]] || fail "a name can't start with -"
 
-if [[ -e $here/echo-linux ]]; then
-  program=$here/echo-linux
+if [[ -e $here/version ]]; then
+  program=$here/echo-linux-$(uname -m)
+  [[ -e $program ]] || fail "Echo isn't made for this computer's processor, $(uname -m)"
   version=$(< "$here/version")
   build() { :; }
 else
