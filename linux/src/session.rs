@@ -279,8 +279,8 @@ async fn all_answered(answers: &mut watch::Receiver<LetGoes>) {
     let _ = tokio::time::timeout(LAST_COPY, answered).await;
 }
 
-/// What a look a ⌘ key waits for finds copied here. What is typed after it waits in `later`, to go after it, but not a let go or the end of
-/// the visit: they drop the look and all that was typed since.
+/// What a look a ⌘ key waits for finds copied here. What is typed after it waits in `later`, to go after it, but not a
+/// let go or the end of the visit: they drop the look and all that was typed since.
 async fn found_here(
     mut look: JoinHandle<Copied>,
     commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
@@ -846,7 +846,10 @@ async fn run_session(
                         if modifiers & modifiers::COMMAND != 0
                             && let Some(look) = ahead.take()
                         {
-                            controlled |= goes_ahead(found_here(look, &mut cmd_rx, &mut later).await);
+                            // No longer than for the last copy: every ⌘ waits here, not only one that pastes.
+                            let look = found_here(look, &mut cmd_rx, &mut later);
+                            let copied = tokio::time::timeout(LAST_COPY, look).await;
+                            controlled |= goes_ahead(copied.ok().flatten());
                         }
                         if unsent.take_if(|unsent| unsent == code).is_some() && !down {
                             continue;
@@ -946,7 +949,8 @@ mod tests {
     async fn a_let_go_drops_the_paste_and_what_was_typed_since() {
         let (say, mut commands) = mpsc::unbounded_channel();
         let key = |down| SessionCommand::Input(InputMessage::Key { code: 5, down, modifiers: 0, sent: 0 });
-        for command in [key(true), SessionCommand::RetryPicture, key(false), SessionCommand::Input(InputMessage::LetGo)] {
+        let let_go = SessionCommand::Input(InputMessage::LetGo);
+        for command in [key(true), SessionCommand::RetryPicture, key(false), let_go] {
             say.send(command).unwrap();
         }
         let mut later = VecDeque::new();

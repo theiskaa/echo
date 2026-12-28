@@ -18,7 +18,7 @@ Once the screen is still, Echo sharpens the picture and stops sending video unti
 | Device | Requirements | What you can do |
 | --- | --- | --- |
 | Mac | Apple silicon and macOS 26 or later | Share this Mac, open another computer, or both |
-| Omarchy | Omarchy 4 and an Intel or AMD processor; an NVIDIA GPU to share it | Share this computer, open a Mac, or both |
+| Omarchy | Omarchy 4 on an Intel, AMD or ARM processor; an NVIDIA GPU to share it | Share this computer, open a Mac, or both |
 | iPhone | iOS 26 or later | Open and control a Mac or an Omarchy computer |
 | iPad | iPadOS 26 or later | Open and control a Mac or an Omarchy computer |
 

@@ -63,7 +63,7 @@ fn summary(name: &str, unit: &str, values: &mut [f64]) {
 
 pub fn run(options: Options) -> Result<()> {
     let viewer_name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
-    let identity = Identity::load_or_create(&viewer_name)?;
+    let identity = Identity::load_or_create()?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     runtime.block_on(async move {
         let dialed = Instant::now();

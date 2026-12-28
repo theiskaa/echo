@@ -5,7 +5,7 @@
 //! a Mac found at three places is one row, opened where it answered, and a place nothing answers at is no row.
 
 use crate::announce::SERVICE;
-use crate::identity::{Identity, KeyHash, PairedMac, PairedStore, default_viewer_name};
+use crate::identity::{Identity, KeyHash, PairedMac, PairedStore};
 use crate::tailscale;
 use crate::transport::EchoLink;
 use anyhow::Result;
@@ -300,7 +300,7 @@ pub async fn look(tell: impl FnMut(&[Found])) -> Result<Vec<Found>> {
 /// window is not asked whether it shares.
 pub async fn look_but(skip: &[String], mut tell: impl FnMut(&[Found])) -> Result<Vec<Found>> {
     let test = std::env::var("ECHO_FIND_SERVICE").ok();
-    let identity = Arc::new(Identity::load_or_create(&default_viewer_name())?);
+    let identity = Arc::new(Identity::load_or_create()?);
     let mut paired: Vec<PairedMac> = PairedStore::load()?.macs.into_values().collect();
     paired.sort_by_key(|mac| mac.name.to_lowercase());
     let mut answers = Answers::new();

@@ -223,12 +223,13 @@ public struct MacDirectory: Equatable, Sendable {
   }
 
   // What a look may ask, each once, in order: the paired Macs' addresses, then the other Macs found and not offline,
-  // those known to be online before those only kept from a list.
+  // those known to be online before those only kept from a list, and this network's few before the tailnet's, which may
+  // be full of servers.
   private func candidates(tailnetHeard: Bool, networkHeard: Bool) -> (paired: [String], others: [String]) {
     let network = networkHeard ? onNetwork : []
-    let everyFound = (tailnetHeard ? onTailnet : []) + network
-    let mine = pairedAsks(in: everyFound, network: network)
-    let present = everyFound.filter { $0.online != false && !Self.has(mine, $0.address) }
+    let tailnet = tailnetHeard ? onTailnet : []
+    let mine = pairedAsks(in: tailnet + network, network: network)
+    let present = (network + tailnet).filter { $0.online != false && !Self.has(mine, $0.address) }
     let others = present.filter { $0.online == true } + present.filter { $0.online == nil }
     var asking = mine
     for mac in others where !Self.has(asking, mac.address) {

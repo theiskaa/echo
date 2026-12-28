@@ -188,7 +188,7 @@ struct MacDirectoryTests {
     #expect(first.count == MacDirectory.othersAsked + 1)
     directory.onNetwork = [FoundMac(name: "mini", address: "mini.local", online: true)]
     #expect(directory.look(besides: Set(first), othersLeft: 0).isEmpty)
-    #expect(directory.look(besides: Set(first), othersLeft: 2) == ["m24.ts.net", "m25.ts.net"])
+    #expect(directory.look(besides: Set(first), othersLeft: 2) == ["mini.local", "m24.ts.net"])
     #expect(directory.asksPaired("air.local"))
     #expect(!directory.asksPaired("m0.ts.net"))
   }

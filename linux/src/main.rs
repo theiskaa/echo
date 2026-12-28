@@ -300,7 +300,7 @@ fn main() -> Result<()> {
 
 fn cmd_identity() -> Result<()> {
     let viewer_name = default_viewer_name();
-    let id = Identity::load_or_create(&viewer_name)?;
+    let id = Identity::load_or_create()?;
     let dir = identity::data_dir()?;
     println!("Viewer name: {viewer_name}");
     println!("Key hash:    {}", id.key_hash.to_hex());
@@ -357,7 +357,7 @@ fn cmd_connect(
     pair_only: bool,
 ) -> Result<()> {
     let viewer_name = name_override.unwrap_or_else(default_viewer_name);
-    let identity = Identity::load_or_create(&viewer_name)?;
+    let identity = Identity::load_or_create()?;
     let store = PairedStore::load()?;
 
     let (dial_addr, stable_addr) = match dial {
@@ -521,7 +521,7 @@ fn cmd_connect_events(
     use tokio::sync::Notify;
 
     let viewer_name = name_override.unwrap_or_else(default_viewer_name);
-    let identity = Identity::load_or_create(&viewer_name)?;
+    let identity = Identity::load_or_create()?;
     let store = PairedStore::load()?;
     let (dial_addr, stable_addr) = match dial {
         Some(dial) => (dial, target.to_owned()),

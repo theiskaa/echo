@@ -38,8 +38,9 @@ can still open a Mac: see [What you need](#what-you-need).
    on this computer.
 3. **Mac.** Echo on the Mac has this computer under Nearby Devices. Pair with it, check that both show the same code,
    and press Allow on this computer.
-4. **From here to a Mac.** Open Echo from Omarchy's menu (`Super + Space`, Apps), press Pair on the Mac, say the
-   codes match, and allow this computer on the Mac. After that a click opens it.
+4. **From here to a Mac.** Turn on Share this Mac in Echo there. Here, open Echo from Omarchy's menu (`Super + Space`,
+   Apps), press Pair beside the Mac's name, say the codes match, and allow this computer on the Mac. After that a click
+   opens it.
 
 For 2 and 3 the device has to reach this computer: with [Tailscale](#tailscale) on both, from anywhere, or on the same
 network once [the firewall lets it in](#the-firewall-for-a-network-without-tailscale).
@@ -215,7 +216,7 @@ another network.
 1. On the Mac, open Echo and turn on Share this Mac, in the list at the left or in its menu.
 2. On this computer, open Echo (`Super + Space`, Apps, Echo). The window lists the computers that share, found on
    your tailnet and on this network. Click Look Again if the Mac isn't there yet.
-3. Press Pair on the Mac. Both computers show a code.
+3. Press Pair beside the Mac's name. Both computers show a code.
 4. If the codes are the same, click They Match here, then Allow on the Mac.
 
 After that a click opens the Mac: from Echo's window, or from Open beside it in the bar's panel.
@@ -234,8 +235,8 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
-- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what you copied last, here or there. What you copy on
-  the Mac is on this computer's clipboard when you give the keyboard back or close the window. Two things stay here:
+- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what you copied last, here or there. What you copy
+  on the Mac is on this computer's clipboard when you give the keyboard back or close the window. Two things stay here:
   what a password manager marks as a password, and more than 256 KB of text. The first `Super + V` after copying one
   pastes nothing, and the window says why; the next pastes what the Mac holds.
 - **One computer is open at a time.** Another one chosen from the list is asked about first.
@@ -309,11 +310,12 @@ first asked for when a device opens this computer, so pairing works and the pict
 both, or put both on the same network and [open the firewall](#the-firewall-for-a-network-without-tailscale).
 `echo-linux host state` says at which names and addresses this computer is reached.
 
-**No card to allow a device.** `echo-linux host state` says who is asking, and `echo-linux host allow` lets it in.
+**No card to allow a device.** `echo-linux host state` says who is asking and the command that lets it in.
 
-**The Mac doesn't list this computer.** The first time, the two have to be on the same local network. Check that
-sharing is on here (`echo-linux host state`) and that Avahi runs (`systemctl is-active avahi-daemon`), then click
-Look Again on the Mac.
+**The Mac doesn't list this computer.** Check that sharing is on here (`echo-linux host state`), and that Tailscale is
+on on both, or both are on the same network with
+[the firewall opened](#the-firewall-for-a-network-without-tailscale) and Avahi runs
+(`systemctl is-active avahi-daemon`). Then click Look Again on the Mac.
 
 **Echo's window doesn't list the Mac, or says it isn't answering.** On the Mac, Echo has to be open with Share this Mac
 on, and the Mac awake. The two need Tailscale on both, or the same network.

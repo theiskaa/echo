@@ -932,13 +932,13 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
 
 pub fn run(options: Options) -> Result<()> {
     let name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
-    let identity = Identity::load_or_create(&name)?;
+    let identity = Identity::load_or_create()?;
     // The second viewer's key is kept in a data directory of its own; nothing else runs yet.
     let second = match &options.second_data {
         Some(data) => {
             let before = std::env::var_os("XDG_DATA_HOME");
             unsafe { std::env::set_var("XDG_DATA_HOME", data) };
-            let made = Identity::load_or_create("Second test viewer");
+            let made = Identity::load_or_create();
             match before {
                 Some(before) => unsafe { std::env::set_var("XDG_DATA_HOME", before) },
                 None => unsafe { std::env::remove_var("XDG_DATA_HOME") },
@@ -959,8 +959,7 @@ pub fn run(options: Options) -> Result<()> {
 /// Looks for each computer as Echo's viewers do: a connection, one stream opened, nothing said. Nothing is asked of
 /// the person there; it only says whether Echo is sharing at that address, and by which key.
 pub fn probe(targets: Vec<String>) -> Result<()> {
-    let name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
-    let identity = Identity::load_or_create(&name)?;
+    let identity = Identity::load_or_create()?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     runtime.block_on(async {
         for target in targets {
@@ -987,7 +986,7 @@ pub fn scan(text: &str, at: Option<String>, wrong: bool) -> Result<()> {
         invite.secret[0] ^= 0xff;
     }
     let name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
-    let identity = Identity::load_or_create(&name)?;
+    let identity = Identity::load_or_create()?;
     let Some(address) = at.or(invite.address()) else {
         bail!("the code says nowhere to dial");
     };

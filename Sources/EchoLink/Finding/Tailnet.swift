@@ -1,7 +1,7 @@
 import EchoWire
 
-/// The person's tailnet: the Macs and Linux computers on it, and what a session hands its viewer of it. A seam: the live one asks Tailscale
-/// once each time, tests give lists.
+/// The person's tailnet: the Macs and Linux computers on it, and what a session hands its viewer of it. A seam: the
+/// live one asks Tailscale once each time, tests give lists.
 public struct Tailnet: Sendable {
   /// The computers that may share, Macs first.
   public var macs: @Sendable () async -> [FoundMac]

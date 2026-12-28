@@ -523,7 +523,7 @@ async fn turn_away(link: &ViewerLink) {
 /// Shares this computer until the person here turns sharing off or the process is stopped.
 pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>) -> Result<()> {
     let name = name.unwrap_or_else(default_viewer_name);
-    let identity = Identity::load_or_create(&name)?;
+    let identity = Identity::load_or_create()?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

@@ -127,7 +127,7 @@ pub fn default_viewer_name() -> String {
 
 impl Identity {
     /// Loads existing P-256 key from `$XDG_DATA_HOME/echo/identity.p8` or creates one with `0600` perms.
-    pub fn load_or_create(common_name: &str) -> Result<Self> {
+    pub fn load_or_create() -> Result<Self> {
         let _held = hold_files()?;
         let dir = data_dir()?;
         let key_path = dir.join("identity.p8");
@@ -139,17 +139,17 @@ impl Identity {
             write_private_file(&key_path, &der)?;
             der
         };
-        Self::from_key(key_pkcs8_der, common_name)
+        Self::from_key(key_pkcs8_der)
     }
 
     /// Who the P-256 key, as PKCS#8, says this computer is.
-    pub fn from_key(key_pkcs8_der: Vec<u8>, common_name: &str) -> Result<Self> {
+    pub fn from_key(key_pkcs8_der: Vec<u8>) -> Result<Self> {
         let random = SystemRandom::new();
         let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &key_pkcs8_der, &random)
             .map_err(|e| anyhow::anyhow!("this computer's key can't be read: {e}"))?;
         let point = key.public_key().as_ref();
         let key_hash = KeyHash::from_x963_point(point);
-        let to_sign = certificate_to_sign(point, key_hash, common_name);
+        let to_sign = certificate_to_sign(point, key_hash);
         let signature = key.sign(&random, &to_sign).map_err(|_| anyhow::anyhow!("this computer's key can't sign"))?;
         let cert_der = der_sequence(&[to_sign, signature_algorithm(), der_bit_string(signature.as_ref())]);
         Ok(Self { key_hash, cert_der, key_pkcs8_der })
@@ -199,14 +199,15 @@ fn signature_algorithm() -> Vec<u8> {
 
 /// What is signed in the certificate: port of `Sources/EchoLink/Identity/SelfSignedCertificate.swift` + `DER.swift`,
 /// the exact X.509 v3 P-256 self-signed shape Apple's Security framework expects.
-fn certificate_to_sign(uncompressed_point: &[u8], hash: KeyHash, common_name: &str) -> Vec<u8> {
+fn certificate_to_sign(uncompressed_point: &[u8], hash: KeyHash) -> Vec<u8> {
     let ec_public_key: &[u64] = &[1, 2, 840, 10_045, 2, 1];
     let prime256v1: &[u64] = &[1, 2, 840, 10_045, 3, 1, 7];
     let oid_cn: &[u64] = &[2, 5, 4, 3];
 
     let subject = der_sequence(&[der_set(&[der_sequence(&[
         der_oid(oid_cn),
-        der_utf8_string(common_name),
+        // Never this computer's name: whoever dials it reads this.
+        der_utf8_string("Echo"),
     ])])]);
 
     let mut serial = hash.0[..16].to_vec();
@@ -437,7 +438,7 @@ mod tests {
 
     #[test]
     fn self_signed_cert_extracts_matching_key_hash() {
-        let id = Identity::from_key(new_key().unwrap(), "test-linux").unwrap();
+        let id = Identity::from_key(new_key().unwrap()).unwrap();
         let parsed = KeyHash::from_x509_der(&id.cert_der).unwrap();
         assert_eq!(parsed, id.key_hash);
     }
