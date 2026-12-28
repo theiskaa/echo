@@ -61,6 +61,9 @@ struct VisitState {
   private(set) var opensControlling = false
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
+  /// The display the Mac always opens on, as found among its displays before the first picture; one the person chose
+  /// stands over it.
+  var keptDisplay: UInt32?
   /// Whether the person took control in this visit: only then does a copy made there come back here.
   var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
@@ -264,8 +267,9 @@ struct VisitState {
   }
 
   /// The key pinned at the Mac's address was forgotten: the visit opens it with no key to expect, under a new serial
-  /// and counting its data from nothing, as a visit opened anew does. Control the person asked for of the Mac before
-  /// is not taken of one paired just now; whether Start in Control takes it is said anew (``startControlled(_:)``).
+  /// and counting its data from nothing, as a visit opened anew does. Control the person asked for of the Mac before is
+  /// not taken of one paired just now, nor is a display they chose on it asked for; whether Start in Control takes it
+  /// is said anew (``startControlled(_:)``).
   ///
   /// - Parameter serial: The visit that asked, which must still be the one shown.
   /// - Returns: Whether it is, and its sessions run again.
@@ -276,6 +280,7 @@ struct VisitState {
     cutOff()
     opened?.key = nil
     opensControlling = false
+    chosenDisplay = nil
     again()
     earlier = []
     runs = true
@@ -384,6 +389,17 @@ struct VisitState {
     }
   }
 
+  /// The person ticked Always Open on This Display: this visit stays on it too, whichever display they chose before,
+  /// unless a switch to another is on its way. One asked for and gone since is no switch.
+  ///
+  /// - Parameter id: The display's id.
+  mutating func stay(on id: UInt32) {
+    let asked = shownOrAsked.flatMap(display)
+    if asked == nil || asked?.id == id {
+      chosenDisplay = id
+    }
+  }
+
   /// Whether the Mac started the picture of the display asked for, drawn or not: a place it names from now is of that
   /// display.
   var startedAsked: Bool {
@@ -446,11 +462,12 @@ struct VisitState {
     return true
   }
 
-  /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
-  /// let in: it shows Connecting at once, with nothing of an ending left, no note from before, and watching, so nothing
-  /// copied there is written here until control is taken again.
+  /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet let
+  /// in: it shows Connecting at once, with nothing of an ending left, no note from before, and watching, so nothing
+  /// copied there is written here until control is taken again. The display the Mac always opens on is looked up again.
   mutating func again() {
     onStage = false
+    keptDisplay = nil
     passingNote = nil
     phase = .connecting
     connectingShown = true

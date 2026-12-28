@@ -100,6 +100,54 @@ struct VisitTests {
     #expect(front.calls.last { $0 == .scale(.actual) || $0 == .display(builtIn.id) } == .scale(.actual))
   }
 
+  @Test("a Mac opens on the display ticked for it, not one only looked at, gone from its list, or since unticked")
+  func opensOnTickedDisplay() async throws {
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let dials = [Result<Link, LinkError>.success(first), .success(second)]
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: dials)
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    visit.send(.showDisplay(studioDisplay.id))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 2, width: 5120, height: 2880)))
+    await eventually { visit.shown?.chrome.shownDisplay == studioDisplay.id }
+    #expect(front.facts.keptDisplays.isEmpty)
+    visit.send(.alwaysOpen(on: studioDisplay.id))
+    #expect(visit.shown?.chrome.opensOnShown == true)
+    visit.send(.alwaysOpen(on: 9))
+    #expect(front.facts.keptDisplays == [studio.choiceID: KeptDisplay(studioDisplay)])
+    visit.disconnect()
+    let before = front.calls.count
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await macAgain.letIn()
+    try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls[before...].contains(.display(studioDisplay.id)) }
+    #expect(!front.calls[before...].contains(.display(builtIn.id)))
+    visit.send(.alwaysOpen(on: nil))
+    #expect(front.facts.keptDisplays.isEmpty)
+    visit.disconnect()
+  }
+
+  @Test("a visit stays on the display ticked in it as the one it opened on is plugged in again")
+  func staysOnTickedDisplay() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
+    front.facts.keptDisplays = [studio.choiceID: KeptDisplay(studioDisplay)]
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 2, width: 64, height: 64)))
+    try await mac.video.send(.picture())
+    await eventually { visit.shown?.onStage == true }
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    let before = front.calls.count
+    visit.send(.alwaysOpen(on: builtIn.id))
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { visit.shown?.chrome.displays.count == 2 }
+    #expect(!front.calls[before...].contains(.display(studioDisplay.id)))
+    visit.disconnect()
+  }
+
   @Test("a visit that can't get in ends its picture, and begins it again as it is opened again or paired again")
   func orderWhenEnded() async throws {
     let front = try await RecordedFront.home(

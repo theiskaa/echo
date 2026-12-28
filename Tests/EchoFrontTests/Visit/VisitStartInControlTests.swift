@@ -221,7 +221,8 @@ struct VisitStartInControlTests {
       here: .mac,
       looks: MacLooks(),
       showsStats: false,
-      shortcut: ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command)
+      shortcut: ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command),
+      keptDisplays: [:]
     )
     let chrome = ViewerPresenter.chrome(state.chromeFacts(facts) { .zero })
     return state.shown(chrome, icon: .laptop)

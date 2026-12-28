@@ -34,10 +34,12 @@ extension VisitState {
 
   /// A session reported where it has got to.
   ///
-  /// - Parameter update: What it reported.
+  /// - Parameters:
+  ///   - update: What it reported.
+  ///   - keptDisplays: The display each Mac always opens on, by the Mac's ``ListedMac/choiceID``.
   /// - Returns: What that asks of the window; nil when nothing changed, as a session connecting again leaves the
   ///   paused picture be, or a session still reporting after its visit ended, which stays ended until opened again.
-  mutating func heard(_ update: ViewerState) -> Heard? {
+  mutating func heard(_ update: ViewerState, keptDisplays: [String: KeptDisplay] = [:]) -> Heard? {
     if case .ended = phase {
       return nil
     }
@@ -62,6 +64,11 @@ extension VisitState {
       gotInto = opened?.key ?? gotInto
       heard.firstPicture = pass(watching)
       let wasOnStage = onStage
+      // A Mac waking up may list its displays one by one, so the kept one is looked for until the visit's first picture
+      // draws. After that it would take the picture from under the person.
+      if !onStage, let mac = opened?.choiceID, let kept = keptDisplays[mac]?.find(in: watching.displays) {
+        keptDisplay = kept.id
+      }
       let (ask, notes) = connected(watching)
       heard.ask = ask
       heard.clipboardUnread = notes.clipboard
@@ -201,15 +208,21 @@ extension VisitState {
     }
   }
 
-  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect. It is chosen by
-  /// its id, as the list it was chosen from may be the paused picture's, which a new session may order otherwise or
-  /// not have listed yet.
+  /// One of the Mac's displays by its id, as the list it was chosen from may be the paused picture's, which a new
+  /// session may order otherwise or not have listed yet.
+  ///
+  /// - Parameter id: The display's id.
+  /// - Returns: The display, or nil when there is no such one.
+  func display(_ id: UInt32) -> DisplayInfo? {
+    watched?.displays.first { $0.id == id } ?? paused?.picture.displays.first { $0.id == id }
+  }
+
+  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect.
   ///
   /// - Parameter id: The display's id.
   /// - Returns: What to ask of the window, or nil when there is no such display.
   mutating func choose(display id: UInt32) -> DisplayAsk? {
-    let listed = watched?.displays.first { $0.id == id } ?? paused?.picture.displays.first { $0.id == id }
-    guard let chosen = listed else {
+    guard let chosen = self.display(id) else {
       return nil
     }
     // Another display than the one showing, or any while a switch is on its way: input waits for a start that answers
@@ -299,11 +312,11 @@ extension VisitState {
   mutating func connected(_ watching: Watching) -> (ask: DisplayAsk?, notes: (clipboard: Bool, files: Bool)) {
     let before = watched
     var ask: DisplayAsk?
-    // The display the person chose, while it is there and not yet shown, or else the one a switch on its way waits for
-    // in its place, while it is there: nothing else is asked for over it meanwhile, such as an earlier choice confirmed
-    // late, or the display of a start the Mac has since gone on from.
+    // The display the person chose, or without it the one the Mac always opens on, while it is there and not yet shown,
+    // or else the one a switch on its way waits for in its place, while it is there: nothing else is asked for over it
+    // meanwhile, such as an earlier choice confirmed late, or the display of a start the Mac has since gone on from.
     let pending = displaySwitch.flatMap { $0.settled(by: watching.stream) ? nil : $0.display }
-    let listed = [chosenDisplay, pending].compactMap { id in watching.displays.first { $0.id == id } }
+    let listed = [chosenDisplay, keptDisplay, pending].compactMap { id in watching.displays.first { $0.id == id } }
     let awaited = listed.first.flatMap { watching.display == $0 ? nil : $0 }
     if let awaited {
       // Asked for once by this session, which starts on the Mac's first; then waited for.

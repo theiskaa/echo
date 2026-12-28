@@ -15,6 +15,8 @@ package struct VisitFront: Sendable {
   package var facts: @MainActor @Sendable () -> VisitFacts
   /// The Mac with this ``ListedMac/choiceID`` was opened now, as its first picture drew.
   package var opened: @MainActor @Sendable (String) -> Void
+  /// Keeps the display the Mac with this ``ListedMac/choiceID`` always opens on, or lets it go with nil.
+  package var keepDisplay: @MainActor @Sendable (String, KeptDisplay?) -> Void
   /// How each link is reached.
   package var dial: ViewerSession.Dial
   /// When a dropped link is tried again.
@@ -60,6 +62,7 @@ package struct VisitFront: Sendable {
   ///   - store: Its paired Macs.
   ///   - facts: Reads its name and the person's choices.
   ///   - opened: Notes when a Mac was opened.
+  ///   - keepDisplay: Keeps the display a Mac always opens on.
   ///   - dial: Reaches a Mac.
   ///   - rule: When a dropped link is tried again.
   ///   - awake: What a visit keeps awake.
@@ -81,6 +84,7 @@ package struct VisitFront: Sendable {
     store: PairedMacsStore,
     facts: @escaping @MainActor @Sendable () -> VisitFacts,
     opened: @escaping @MainActor @Sendable (String) -> Void,
+    keepDisplay: @escaping @MainActor @Sendable (String, KeptDisplay?) -> Void,
     dial: @escaping ViewerSession.Dial,
     rule: ReconnectRule,
     awake: AwakeRule,
@@ -101,6 +105,7 @@ package struct VisitFront: Sendable {
     self.store = store
     self.facts = facts
     self.opened = opened
+    self.keepDisplay = keepDisplay
     self.dial = dial
     self.rule = rule
     self.awake = awake

@@ -11,6 +11,7 @@ struct HeaderMenu: View {
     Menu {
       if state.shownDisplayName != nil {
         DisplayPicker(state: state, titled: true, send: send)
+        Divider()
       }
       ForEach(ControlsMenuItems.scales(state), id: \.value) { item in
         Toggle(

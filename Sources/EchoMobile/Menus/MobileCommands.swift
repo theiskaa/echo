@@ -6,13 +6,13 @@ import SwiftUI
 /// Actions, which opens the command palette with ⌘K, or ⌃⌘K while keys go to the Mac, then Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
 /// Fit, Actual Size and Look Again in View, beside the system's sidebar and full-screen items; and, while a visit is
-/// open, a menu named for the Mac with its displays, Switch Apps, Spotlight and the Mac's commands there, greyed out
-/// under the reason while they can't reach it, and the way out. What Echo has no use for, new windows, saving,
-/// importing, printing, Find and the text styles, is taken away, so none of their keys is the system's while the person
-/// controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so those keys go there too, and
-/// stay a click away; while a shortcut is recorded they are off. Help has Gestures, the gestures on the Mac's picture,
-/// which has no key. While the introduction is over the window it rests, as do Actions, Add a Device, Open, Show Keys
-/// and Look Again. Each item applies only while the window in front says so.
+/// open, a menu named for the Mac with its displays, Always Open on This Display, Switch Apps, Spotlight and the Mac's
+/// commands there, greyed out under the reason while they can't reach it, and the way out. What Echo has no use for,
+/// new windows, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is the
+/// system's while the person controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so those
+/// keys go there too, and stay a click away; while a shortcut is recorded they are off. Help has Gestures, the gestures
+/// on the Mac's picture, which has no key. While the introduction is over the window it rests, as do Actions, Add a
+/// Device, Open, Show Keys and Look Again. Each item applies only while the window in front says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
 
@@ -121,6 +121,14 @@ struct MobileCommands: Commands {
           }
           .pickerStyle(.inline)
           .labelsHidden()
+          Divider()
+          Toggle(
+            mac.alwaysOpenItem,
+            isOn: Binding(
+              get: { mac.opensOnShown },
+              set: { menu?.send(.main(.viewer(.alwaysOpen(on: $0 ? mac.shownDisplay : nil)))) }
+            )
+          )
           Divider()
         }
         MacCommandItems(

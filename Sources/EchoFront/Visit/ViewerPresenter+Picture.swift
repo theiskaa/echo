@@ -8,7 +8,7 @@ extension ViewerPresenter {
   /// Draws a session that was let in: its displays, then why its picture doesn't come, or Connecting until its first
   /// frame, or the picture.
   static func picture(_ state: inout ViewerChromeState, _ watching: Watching, _ facts: ChromeFacts) {
-    nameDisplays(&state, watching)
+    nameDisplays(&state, watching, kept: facts.keptDisplay)
     if let stop = noPicture(watching, facts) {
       say(stop, in: &state)
       return
@@ -74,8 +74,9 @@ extension ViewerPresenter {
     return names
   }
 
-  // The Mac's displays to choose from, once it has more than one, in the order the Mac lists them.
-  private static func nameDisplays(_ state: inout ViewerChromeState, _ watching: Watching) {
+  // The Mac's displays to choose from, once it has more than one, in the order the Mac lists them, and whether the one
+  // shown is the one it always opens on.
+  private static func nameDisplays(_ state: inout ViewerChromeState, _ watching: Watching, kept: KeptDisplay?) {
     guard watching.displays.count > 1 else {
       return
     }
@@ -83,6 +84,7 @@ extension ViewerPresenter {
       .map { DisplayChoice(id: $0.id, name: $1) }
     let shown = state.displays.first { $0.id == watching.display?.id } ?? state.displays.first
     state.shownDisplay = shown?.id
+    state.opensOnShown = kept?.find(in: watching.displays)?.id == shown?.id
   }
 
   // Why the session's picture doesn't come, if something stops it. Only a locked Mac, a closed one, or one without

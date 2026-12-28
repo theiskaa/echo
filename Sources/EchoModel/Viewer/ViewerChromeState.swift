@@ -65,6 +65,10 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var displayMenu = ""
   /// The id of the one of `displays` shown; nil without a choice.
   public var shownDisplay: UInt32?
+  /// "Always Open on This Display", under the list of them.
+  public var alwaysOpenItem = ""
+  /// Whether the Mac always opens on the display shown.
+  public var opensOnShown = false
   /// The shown display's name, when there is a choice.
   public var shownDisplayName: String? {
     displays.first { $0.id == shownDisplay }?.name

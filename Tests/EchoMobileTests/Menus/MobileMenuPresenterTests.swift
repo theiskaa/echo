@@ -44,6 +44,7 @@ struct MobileMenuPresenterTests {
     )
     chrome.displays = Self.displays
     chrome.shownDisplay = 2
+    chrome.opensOnShown = true
     return VisitShown(
       address: "studio",
       choiceID: "studio",
@@ -91,6 +92,8 @@ struct MobileMenuPresenterTests {
     #expect(mac.items.symbol == MacIcon.macStudio.symbol)
     #expect(mac.displays == Self.displays)
     #expect(mac.shownDisplay == 2)
+    #expect(mac.opensOnShown)
+    #expect(mac.alwaysOpenItem == "Always Open on This Display")
     #expect(mac.leave == shown.chrome.trailing)
   }
 

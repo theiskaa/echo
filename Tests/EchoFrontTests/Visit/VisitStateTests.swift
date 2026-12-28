@@ -224,6 +224,108 @@ struct VisitStateTests {
     #expect(state.connected(watching(first)).ask == nil)
   }
 
+  @Test("a kept display listed late, as by a Mac waking up, still comes before the first picture, and never after it")
+  func keptDisplayListedLate() throws {
+    for drawn in [false, true] {
+      var state = VisitState.open()
+      var waking = watching(first, drawn: drawn)
+      waking.displays = [first]
+      #expect(try heard(waking, by: &state).ask?.display == first)
+      #expect(try heard(watching(first, drawn: drawn), by: &state).ask?.display == (drawn ? nil : second))
+    }
+  }
+
+  @Test("another monitor of the kept one's name gives way to the kept one, listed before the first picture")
+  func twinGivesWay() throws {
+    var state = VisitState.open()
+    let twin = DisplayInfo.retina(id: 7, name: second.name, width: 2560, height: 1440)
+    var waking = watching(first, drawn: false)
+    waking.displays = [first, twin]
+    #expect(try heard(waking, by: &state).ask?.display == twin)
+    waking.displays = [first, twin, second]
+    #expect(try heard(waking, by: &state).ask?.display == second)
+  }
+
+  @Test("a visit that learns which paired Mac it is opens on the display kept for that Mac")
+  func keptDisplayByKey() throws {
+    var state = VisitState.open(to: .sample(key: nil))
+    var letIn = watching(first, drawn: false)
+    letIn.key = .sample("work")
+    #expect(try heard(letIn, by: &state).ask?.display == second)
+  }
+
+  @Test("a display chosen in the visit stands over the kept one, also as the Mac is opened again")
+  func chosenOverKept() throws {
+    var state = VisitState.open()
+    #expect(try heard(watching(first, drawn: false), by: &state).ask?.display == second)
+    #expect(state.choose(display: first.id)?.display == first)
+    #expect(try heard(watching(second, drawn: false), by: &state).ask == nil)
+    state.again()
+    state.startSession()
+    #expect(try heard(watching(second, drawn: false), by: &state).ask?.display == first)
+  }
+
+  @Test("a display chosen in the visit and gone since gives way to the kept one as the Mac is opened again")
+  func chosenGoneGivesWay() throws {
+    var state = VisitState.open()
+    let third = DisplayInfo.retina(id: 9, name: "DELL", width: 2560, height: 1440)
+    var all = watching(first, drawn: false)
+    all.displays.append(third)
+    _ = try heard(all, by: &state)
+    #expect(state.choose(display: third.id)?.display == third)
+    state.again()
+    state.startSession()
+    #expect(try heard(watching(first, drawn: false), by: &state).ask?.display == second)
+  }
+
+  @Test("a display ticked stays as the one before it is plugged in again, but not over a switch on its way")
+  func tickedStays() throws {
+    var state = VisitState.open()
+    _ = try heard(watching(second), by: &state)
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    #expect(try heard(unplugged, by: &state).ask?.display == first)
+    state.stay(on: first.id)
+    #expect(try heard(watching(first), by: &state).ask == nil)
+    #expect(state.choose(display: second.id)?.display == second)
+    state.stay(on: first.id)
+    #expect(state.chosenDisplay == second.id)
+  }
+
+  @Test("a display ticked while reconnecting stays, though the one chosen before went meanwhile")
+  func tickedOverPause() throws {
+    var state = VisitState.open()
+    _ = try heard(watching(first), by: &state)
+    #expect(state.choose(display: second.id)?.display == second)
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    _ = try heard(unplugged, by: &state)
+    state.retry(from: unplugged)
+    state.startSession()
+    state.stay(on: first.id)
+    #expect(state.chosenDisplay == first.id)
+  }
+
+  @Test("after Pair Again no display kept for the Mac before, or chosen on it, is asked of the one that answers")
+  func pairedAgainLooksUpDisplay() throws {
+    var state = VisitState.open()
+    _ = try heard(watching(first, drawn: false), by: &state)
+    _ = state.choose(display: second.id)
+    let runs = state.pairAgain(from: state.opened?.serial ?? 0)
+    #expect(runs)
+    state.startSession()
+    var other = watching(first)
+    other.key = .sample("other")
+    #expect(try heard(other, by: &state).ask?.display == first)
+  }
+
+  // What a report brings, with the second display kept for the Mac.
+  private func heard(_ watching: Watching, by state: inout VisitState) throws -> VisitState.Heard {
+    let displays = [VisitOpened.sample().choiceID: KeptDisplay(second)]
+    let heard = state.heard(.connected(watching), keptDisplays: displays)
+    return try #require(heard)
+  }
+
   @Test("a display chosen as a reconnect dials is the new session's first ask, so the window numbers it afresh")
   func chosenWhileReconnecting() {
     var state = VisitState()

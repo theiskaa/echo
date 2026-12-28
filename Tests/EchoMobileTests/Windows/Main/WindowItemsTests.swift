@@ -18,6 +18,8 @@ struct WindowItemsTests {
     ),
     displays: [],
     shownDisplay: nil,
+    alwaysOpenItem: "Always Open on This Display",
+    opensOnShown: false,
     remapped: false,
     leave: "Disconnect"
   )

@@ -17,6 +17,8 @@ package struct VisitFacts {
   package var sentFiles: SentFiles
   /// Whether a visit's first picture comes controlled where the Mac allows it, as Settings' Start in Control says.
   package var startsInControl: Bool
+  /// The display each Mac always opens on, where the person chose one, by the Mac's ``ListedMac/choiceID``.
+  package var keptDisplays: [String: KeptDisplay]
 
   /// Creates the facts.
   ///
@@ -29,6 +31,7 @@ package struct VisitFacts {
   ///   - saving: What the device saves, where it saves; none unless given.
   ///   - sentFiles: Where files sent or pasted go; placed where the person works unless given.
   ///   - startsInControl: Whether a visit's first picture comes controlled; watched unless given.
+  ///   - keptDisplays: The display each Mac always opens on.
   package init(
     name: String,
     here: Here,
@@ -37,7 +40,8 @@ package struct VisitFacts {
     shortcut: ControlShortcut,
     saving: SavingShown? = nil,
     sentFiles: SentFiles = .place,
-    startsInControl: Bool = false
+    startsInControl: Bool = false,
+    keptDisplays: [String: KeptDisplay]
   ) {
     self.name = name
     self.here = here
@@ -47,5 +51,6 @@ package struct VisitFacts {
     self.saving = saving
     self.sentFiles = sentFiles
     self.startsInControl = startsInControl
+    self.keptDisplays = keptDisplays
   }
 }

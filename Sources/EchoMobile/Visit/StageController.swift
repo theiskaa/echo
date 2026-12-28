@@ -132,10 +132,12 @@ final class StageController {
             shortcut: preferences.controlShortcut,
             saving: saving.shown,
             sentFiles: preferences.sentFiles,
-            startsInControl: preferences.startsInControl
+            startsInControl: preferences.startsInControl,
+            keptDisplays: preferences.shared.keptDisplays
           )
         },
         opened: { [preferences, now = seams.now] in preferences.shared.opened($0, at: now()) },
+        keepDisplay: { [preferences] in preferences.shared.keptDisplays[$0] = $1 },
         dial: seams.dial,
         rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quiet.usual),

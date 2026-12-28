@@ -40,6 +40,8 @@
         ].map { StatsLine(label: $0, value: $1) }
       )
       chrome.displayMenu = "Display"
+      chrome.alwaysOpenItem = "Always Open on This Display"
+      chrome.opensOnShown = true
       chrome.statsItem = "Hide Stats"
       return chrome
     }()
