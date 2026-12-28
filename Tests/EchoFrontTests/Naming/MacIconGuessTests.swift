@@ -16,6 +16,13 @@ struct MacIconGuessTests {
     #expect(MacIcon.guess("Office") == .laptop)
   }
 
+  @Test("a name with Omarchy in it is drawn as its mark, also beside a Mac's word, and an iPad's or phone's as before")
+  func omarchy() {
+    #expect(MacIcon.guess("omarchy") == .omarchy)
+    #expect(MacIcon.shown(.mac, named: "Omarchy mini") == .omarchy)
+    #expect(MacIcon.guess("Omarchy iPad") == .iPad)
+  }
+
   @Test("a name with iPad in it is drawn as an iPad")
   func iPad() {
     #expect(MacIcon.guess("Maya’s iPad") == .iPad)

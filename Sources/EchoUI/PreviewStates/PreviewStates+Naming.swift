@@ -48,7 +48,7 @@
 
     private static let iconNames: [MacIcon: String] = [
       .laptop: "Laptop", .macBook: "MacBook", .iMac: "iMac", .macMini: "Mac mini", .macStudio: "Mac Studio",
-      .macPro: "Mac Pro", .display: "Display",
+      .macPro: "Mac Pro", .display: "Display", .omarchy: "Omarchy",
     ]
   }
 #endif

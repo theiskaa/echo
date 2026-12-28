@@ -84,7 +84,7 @@ struct StatusColorPlaces: View {
 
   private var person: some View {
     HStack(spacing: SettingsLayout.placeTileGap) {
-      Image(systemName: places.deviceSymbol)
+      DeviceSymbol(name: places.deviceSymbol)
         .font(Typography.settingsPlaceSymbol)
         .foregroundStyle(color.ink)
         .frame(width: SettingsLayout.placeTile, height: SettingsLayout.placeTile)

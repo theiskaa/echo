@@ -64,6 +64,7 @@ package enum MacEditorWords {
     case .macMini: String(localized: "Mac mini", comment: "Name and icon editor: an icon")
     case .macStudio: String(localized: "Mac Studio", comment: "Name and icon editor: an icon")
     case .macPro: String(localized: "Mac Pro", comment: "Name and icon editor: an icon")
+    case .omarchy: String(localized: "Omarchy", comment: "Name and icon editor: an icon, a Linux system's name")
     case .display: String(localized: "Display", comment: "Name and icon editor: an icon")
     case .iPad: String(localized: "iPad", comment: "An iPad’s icon, which the name and icon editor never offers")
     case .iPhone: String(localized: "iPhone", comment: "An iPhone’s icon, which the name and icon editor never offers")

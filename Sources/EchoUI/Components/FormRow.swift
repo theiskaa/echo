@@ -84,7 +84,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   // symbol on a circle.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if lead == .symbol {
-      Image(systemName: symbol)
+      DeviceSymbol(name: symbol)
         .font(.system(size: ControlLayout.rowSymbol * tileScale))
         .foregroundStyle(Colors.secondaryLabel)
         .frame(width: look.tile * tileScale)

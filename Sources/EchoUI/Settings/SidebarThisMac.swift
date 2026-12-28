@@ -14,7 +14,7 @@ struct SidebarThisMac: View {
       send(.choose(.thisMac))
     } label: {
       HStack(spacing: SettingsLayout.thisMacGap) {
-        Image(systemName: state.symbol)
+        DeviceSymbol(name: state.symbol)
           .font(Typography.sidebarMac)
           .foregroundStyle(state.share.isOn ? HierarchicalShapeStyle.primary : .tertiary)
           .frame(width: SettingsLayout.thisMacIcon)

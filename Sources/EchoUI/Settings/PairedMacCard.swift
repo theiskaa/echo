@@ -13,7 +13,7 @@ struct PairedMacCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.deviceCardPartGap) {
       HStack(spacing: SettingsLayout.deviceCardGap) {
-        Image(systemName: mac.symbol)
+        DeviceSymbol(name: mac.symbol)
           .font(Typography.deviceSymbol)
           .frame(width: SettingsLayout.deviceCardTile, height: SettingsLayout.deviceCardTile)
           .settingsInset()

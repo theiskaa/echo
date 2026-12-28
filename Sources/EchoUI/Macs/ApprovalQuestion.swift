@@ -12,7 +12,7 @@ struct ApprovalQuestion: View {
   var body: some View {
     VStack(spacing: 0) {
       // An outline, as the devices over the sheet's code are.
-      Image(systemName: state.symbol)
+      DeviceSymbol(name: state.symbol)
         .symbolRenderingMode(.monochrome)
         .font(.system(size: ApprovalLayout.glyph, weight: .light))
         .foregroundStyle(Colors.secondaryLabel)

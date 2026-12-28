@@ -11,7 +11,7 @@ struct PaletteSymbol: View {
   @ScaledMetric(relativeTo: .body) private var column = PaletteLayout.symbol
 
   var body: some View {
-    Image(systemName: name)
+    DeviceSymbol(name: name)
       .font(Typography.body)
       .imageScale(.medium)
       .symbolRenderingMode(.monochrome)

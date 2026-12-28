@@ -20,7 +20,7 @@ struct ThisMacHead: View {
           .font(Typography.settingsMacStanding)
           .foregroundStyle(Colors.secondaryLabel)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-          Image(systemName: state.symbol)
+          DeviceSymbol(name: state.symbol)
             .accessibilityHidden(true)
           Text(state.detail)
             .fixedSize(horizontal: false, vertical: true)

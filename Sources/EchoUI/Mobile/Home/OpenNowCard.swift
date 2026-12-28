@@ -77,7 +77,7 @@ struct OpenNowCard<Live: View>: View {
 
   // The Mac's icon on a tile's grey, at the size of the picture of its screen, under the still of that picture.
   private var picture: some View {
-    Image(systemName: card.symbol)
+    DeviceSymbol(name: card.symbol)
       .font(.system(size: HomeLayout.pictureIcon))
       .foregroundStyle(Colors.secondaryLabel)
       .frame(width: size.width, height: size.height)

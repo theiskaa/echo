@@ -43,7 +43,11 @@ struct ViewMenuItems: View {
       Menu {
         MacCommandItems(mac, send: send)
       } label: {
-        Label(mac.name, systemImage: mac.symbol)
+        Label {
+          Text(mac.name)
+        } icon: {
+          DeviceSymbol.menuImage(mac.symbol)
+        }
       }
     }
   }

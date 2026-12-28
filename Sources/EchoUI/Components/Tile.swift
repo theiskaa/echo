@@ -17,7 +17,7 @@ struct Tile: View {
   var foreground = Colors.label
 
   var body: some View {
-    Image(systemName: symbol)
+    DeviceSymbol(name: symbol)
       .font(.system(size: iconSize))
       .foregroundStyle(foreground)
       .frame(width: side, height: side)
