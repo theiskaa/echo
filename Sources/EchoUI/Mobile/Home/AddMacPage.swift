@@ -120,9 +120,8 @@ struct AddMacPage: View {
       } label: {
         FormRow {
           Label(scan.scan, systemImage: "qrcode.viewfinder")
-        } trailing: {
-          RowChevron()
         }
+        .leadingOn()
         .contentShape(.rect)
       }
       .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
@@ -137,44 +136,41 @@ struct AddMacPage: View {
         Button {
           send(.deviceName)
         } label: {
-          valueRow(seenAs.title, value: seenAs.name) {
-            RowChevron()
+          FormRow(title: seenAs.title) {
+            RowValue(value: seenAs.name)
           }
+          .leadingOn()
+          .contentShape(.rect)
         }
         .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
       }
       if let link = page.link {
         ShareLink(item: link) {
-          valueRow(page.getEcho, value: page.site) {
-            Image(systemName: "square.and.arrow.up")
-              .font(Typography.rowValue)
-              .foregroundStyle(.secondary)
-              .accessibilityLabel(page.share)
-          }
+          linkRow(page.site)
         }
         .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
       }
     }
   }
 
-  // A row that does something, with where it stands quietly at its end, on one line, before what marks it. The name
-  // keeps its room and the value is smaller, then shortened, where the row is narrow.
-  private func valueRow<Mark: View>(
-    _ title: String,
-    value: String,
-    @ViewBuilder mark: () -> Mark
-  ) -> some View {
-    FormRow(title: title) {
-      HStack(spacing: Spacing.s) {
-        Text(value)
-          .font(Typography.rowValue)
-          .foregroundStyle(.secondary)
+  // The web address whole, or none where the row is too narrow for it: one made smaller or cut is of no use. VoiceOver
+  // reads it either way.
+  private func linkRow(_ site: String) -> some View {
+    FormRow(title: page.getEcho) {
+      ViewThatFits(in: .horizontal) {
+        Text(site)
           .lineLimit(1)
-          .minimumScaleFactor(Typography.oneLineLeastScale)
-        mark()
+        Color.clear
+          .frame(width: .zero, height: .zero)
       }
+      .font(Typography.rowValue)
+      .foregroundStyle(Colors.secondaryLabel)
       .layoutPriority(-1)
+      .accessibilityRepresentation {
+        Text(site)
+      }
     }
+    .sharing(page.share)
     .contentShape(.rect)
   }
 }

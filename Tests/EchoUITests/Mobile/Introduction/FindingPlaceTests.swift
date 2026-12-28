@@ -15,7 +15,7 @@ struct FindingPlaceTests {
       NearbyMacState(id: $0, name: $0, detail: "", symbol: "", dot: nil, isDimmed: false, canPair: true)
     }
     let look = LookAgainState(title: "Look Again", isLooking: false)
-    return .found(rows, pair: "Pair", takesReturn: false, notHere: "Don't see yours?", look: look)
+    return .found(rows, pair: "Pair", takesReturn: false, notHere: "Don’t see yours?", look: look)
   }
 
   // What each card is to the page as it shows one thing after another; nil is the row that says Echo looks.

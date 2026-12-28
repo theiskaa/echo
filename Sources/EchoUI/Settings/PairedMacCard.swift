@@ -24,7 +24,7 @@ struct PairedMacCard: View {
             .lineLimit(SettingsLayout.deviceNameLines)
           Text(mac.detail)
             .font(Typography.settingsDetail)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)

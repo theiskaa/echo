@@ -26,6 +26,6 @@ extension IntroductionLayout {
   /// How far inside a row that is a button the keyboard's focus ring stands, as the card cuts what reaches past it.
   static let rowRing: CGFloat = Spacing.xs
   /// Between two groups, and between the last and what else helps to add a device.
-  static let groupGap: CGFloat = 18
+  static let groupGap: CGFloat = 20
   static let waysGap: CGFloat = 14
 }

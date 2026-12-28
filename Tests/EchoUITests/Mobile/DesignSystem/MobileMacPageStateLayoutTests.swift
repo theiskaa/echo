@@ -57,17 +57,17 @@ struct MobileMacPageStateLayoutTests {
 
   @Test("the button stands with this device's name until it first pairs, and under the Mac once it has")
   func buttonWithTheName() {
-    #expect(PreviewStates.mobileUnpairedPage.opensBesideName)
-    #expect(!PreviewStates.mobilePage.opensBesideName)
+    #expect(PreviewStates.mobileUnpairedPage.actsInWideColumn)
+    #expect(!PreviewStates.mobilePage.actsInWideColumn)
   }
 
-  @Test("a Mac that may not be the one paired keeps its card under it, whatever name is asked")
-  func otherKeyKeepsItsCard() {
-    var page = PreviewStates.mobileUnpairedPage
+  @Test("the card that warns of a different key stands first in the wide column, whose height a phone's foot leaves")
+  func otherKeyInTheWideColumn() {
+    var page = PreviewStates.mobilePage
     page.otherKey = PreviewStates.otherKeyNote
-    #expect(!page.opensBesideName)
+    #expect(page.actsInWideColumn)
     page.facts = nil
     page.links = nil
-    #expect(!beside(page))
+    #expect(beside(page))
   }
 }

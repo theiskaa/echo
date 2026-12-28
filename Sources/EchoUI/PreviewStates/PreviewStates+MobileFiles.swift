@@ -2,40 +2,43 @@
   import SwiftUI
 
   extension PreviewStates {
-    /// The files card while files go to Studio from a phone or a tablet, two more waiting after them.
+    /// The files card while files go to the Mac from a phone or a tablet, two more waiting after them.
     static let mobileSending = transferInProgress(
       "Sending report.pdf",
       percent: 40,
       detail: "2 more after it"
     )
 
-    /// The files card while files copied on Studio wait for Bring, as they come to a phone or a tablet only when the
+    /// The files card while files copied on the Mac wait for Bring, as they come to a phone or a tablet only when the
     /// person asks.
     static let mobileBring = CornerCardState(
       line: "3 items copied",
-      detail: "18 MB on Studio",
+      detail: "18 MB on Everly’s MacBook Pro",
       action: "Bring",
       cancel: "Cancel",
       mark: .offered
     )
 
-    /// The files card once a picture copied on Studio is on the device's clipboard, in the words of the device the
+    /// The files card once a picture copied on the Mac is on the device's clipboard, in the words of the device the
     /// samples are made for.
     static var mobileCopied: CornerCardState {
-      CornerCardState(line: "Copied from Studio to this \(SampleDevice.current.name)'s clipboard.", mark: .done)
+      CornerCardState(
+        line: "Copied from Everly’s MacBook Pro to this \(SampleDevice.current.name)’s clipboard.",
+        mark: .done
+      )
     }
 
-    /// The files card while three items copied on Studio come, Bring pressed.
-    static let mobileComing = transferInProgress("Getting 3 items from Studio…", percent: 40)
+    /// The files card while three items copied on the Mac come, Bring pressed.
+    static let mobileComing = transferInProgress("Getting 3 items from Everly’s MacBook Pro…", percent: 40)
 
-    /// The files card once three items copied on Studio are saved in its folder in Files, with Share….
+    /// The files card once three items copied on the Mac are saved in its folder in Files, with Share….
     static let mobileSaved = CornerCardState(
-      line: "3 items are in Files › Echo › Studio.",
+      line: "3 items are in Files › Echo › Everly’s MacBook Pro.",
       action: "Share…",
       mark: .done
     )
 
-    /// The files card when the files copied on Studio don't fit on the device, in the words of the device the samples
+    /// The files card when the files copied on the Mac don't fit on the device, in the words of the device the samples
     /// are made for.
     static var mobileNoRoom: CornerCardState {
       CornerCardState(
@@ -45,7 +48,7 @@
       )
     }
 
-    /// Studio's picture, controlled, with the files card in each state it takes on iOS: going, waiting for Bring,
+    /// The Mac's picture, controlled, with the files card in each state it takes on iOS: going, waiting for Bring,
     /// coming, saved with Share…, ended, failed, and failed for no room.
     static var mobileFilesCards: [PreviewSample<MobilePictureState>] {
       [
@@ -59,7 +62,7 @@
       ]
     }
 
-    /// The window over Studio's picture, controlled, with the keys row at its foot, and the files card in each state
+    /// The window over the Mac's picture, controlled, with the keys row at its foot, and the files card in each state
     /// it takes on iOS; then with what else shows with the picture: the stats, a keyboard's lift, and the trackpad with
     /// its corner on either hand, over a display turned upright.
     static var mobileFilesWindows: [PreviewSample<MobileMainState>] {
@@ -107,14 +110,14 @@
       return state
     }
 
-    /// Studio's picture, controlled with the trackpad under it, with files going to Studio.
+    /// The Mac's picture, controlled with the trackpad under it, with files going to the Mac.
     static var mobileFilesOnPad: MobilePictureState {
       var picture = mobileFiles(mobileSending)
       picture.trackpadRoom = true
       return picture
     }
 
-    // Studio's picture, controlled, with `card` showing.
+    // The Mac's picture, controlled, with `card` showing.
     private static func mobileFiles(_ card: CornerCardState, lift: CGFloat = 0) -> MobilePictureState {
       var chrome = mobileControlled
       chrome.transfer = card

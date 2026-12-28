@@ -75,11 +75,11 @@ struct ViewerFetchesTests {
     let offered = try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: 3, bytes: 300, name: "a.mov"))
     for failure in [FileFailure.couldntWrite, .noRoom] {
       let card = Self.card(FetchReport(offered, stage: .ended(.failed(failure))), here: .iPad)
-      #expect(card.line == "This iPad couldn't save all of the files.", "\(failure)")
+      #expect(card.line == "This iPad couldn’t save all of the files.", "\(failure)")
       #expect(card.mark == .problem)
     }
     let one = Self.card(try Self.report(.ended(.failed(.couldntWrite))))
-    #expect(one.line == "This Mac couldn't save a.mov.")
+    #expect(one.line == "This Mac couldn’t save a.mov.")
   }
 
   @Test("a read that failed there among several files names none of them, as the other Mac says only that one failed")
@@ -97,13 +97,13 @@ struct ViewerFetchesTests {
     func ended(_ end: FileEnd) -> CornerCardState {
       Self.card(FetchReport(offered, stage: .ended(end)))
     }
-    #expect(ended(.dropped).line == "The connection dropped. 3 items weren't brought.")
-    #expect(ended(.notOpened).line == "work didn't answer in time. 3 items weren't brought.")
-    #expect(ended(.refused(.cantUseFolder)).line == "This Mac couldn't save 3 items.")
-    #expect(ended(.failed(.badEntry)).line == "3 items couldn't be brought from work. Nothing was kept.")
+    #expect(ended(.dropped).line == "The connection dropped. 3 items weren’t brought.")
+    #expect(ended(.notOpened).line == "work didn’t answer in time. 3 items weren’t brought.")
+    #expect(ended(.refused(.cantUseFolder)).line == "This Mac couldn’t save 3 items.")
+    #expect(ended(.failed(.badEntry)).line == "3 items couldn’t be brought from work. Nothing was kept.")
     let shown = ended(.landed(FileLanding(outcome: .shown, name: "a.mov")))
-    #expect(shown.detail == "You copied something else here, so the 3 items aren't on the clipboard.")
-    #expect(Self.card(try Self.report(.ended(.dropped))).line == "The connection dropped. a.mov wasn't brought.")
+    #expect(shown.detail == "You copied something else here, so the 3 items aren’t on the clipboard.")
+    #expect(Self.card(try Self.report(.ended(.dropped))).line == "The connection dropped. a.mov wasn’t brought.")
   }
 
   @Test("an offer over the limit shows its size and Bring, with Cancel to put it away")
@@ -201,15 +201,15 @@ struct ViewerFetchesTests {
     let onClipboard = FileLanding(outcome: .onClipboard, name: "Picture.png")
     let landed = try Self.report(.ended(.landed(onClipboard)), picture: true)
     #expect(Self.card(landed, here: .mac).line == "Copied from work. Press ⌘V to paste.")
-    #expect(Self.card(landed, here: .iPhone).line == "Copied from work to this iPhone's clipboard.")
-    #expect(Self.card(landed, here: .iPad).line == "Copied from work to this iPad's clipboard.")
+    #expect(Self.card(landed, here: .iPhone).line == "Copied from work to this iPhone’s clipboard.")
+    #expect(Self.card(landed, here: .iPad).line == "Copied from work to this iPad’s clipboard.")
     let shown = try Self.report(.ended(.landed(FileLanding(outcome: .shown, name: "a.mov"))))
     #expect(Self.card(shown, here: .mac).line == "Shown in Finder")
     #expect(Self.card(shown, here: .iPhone).line == "In Files")
     let cancelled = try Self.report(.ended(.failed(.cancelled)))
     #expect(Self.card(cancelled, here: .iPad).line == "Cancelled.")
     let noFolder = try Self.report(.ended(.refused(.cantUseFolder)))
-    #expect(Self.card(noFolder, here: .iPhone).line == "This iPhone couldn't save a.mov.")
+    #expect(Self.card(noFolder, here: .iPhone).line == "This iPhone couldn’t save a.mov.")
     let noRoom = try Self.report(.ended(.refused(.noRoom)))
     #expect(Self.card(noRoom, here: .mac).line == "This Mac has no room for \(Self.size). Nothing was brought.")
   }

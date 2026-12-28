@@ -32,23 +32,25 @@ struct MobileWordsTests {
   @Test("each sentence says the iPad's words exactly, and on a Mac, which never shows them, says the same")
   func iPadWords() {
     let iPad = [
-      "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
-      "This iPad's name",
+      "Echo couldn’t read or make this iPad’s key. Restart this iPad, then open Echo again.",
+      "This iPad’s name",
       "Studio will see this iPad as",
       "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
       "The camera is off on this iPad.",
-      "To open it again, pair again while you're near it. On Studio, remove this iPad too.",
+      "To open it again, pair again while you’re near it. On Studio, remove this iPad too.",
     ]
     #expect(sentences.map { $0(.iPad) } == iPad)
     #expect(sentences.map { $0(.mac) } == iPad)
   }
 
-  @Test("the scan sheet says to share the Mac and where it then shows its code, what to choose there in bold")
+  @Test("the scan sheet says to share the Mac and what to choose there, in bold and never broken across lines")
   func scanAim() throws {
     let aim = MobileWords.scanAim
-    let said = "On the device you want to see, open Echo's menu, turn on Share this Mac and choose Pair iPhone or iPad."
+    let share = "Share this Mac".inSentence
+    let pair = "Pair iPhone or iPad".inSentence
+    let said = "On the device you want to see, open Echo’s menu, turn on \(share) and choose \(pair)."
     #expect(String(aim.characters) == said)
-    for name in ["Echo's menu", "Share this Mac", "Pair iPhone or iPad"] {
+    for name in ["Echo’s menu", share, pair] {
       let place = try #require(aim.range(of: name))
       #expect(aim[place].inlinePresentationIntent == .stronglyEmphasized)
     }

@@ -17,6 +17,7 @@ struct VisitNotePage: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.verticalSizeClass) private var heightClass
   @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.dynamicTypeSize) private var typeSize
   // Kept here, as turning the phone puts the field elsewhere on the page; let go of once the field goes.
   @State private var draft = ""
   // When the note's buttons last became others.
@@ -42,17 +43,28 @@ struct VisitNotePage: View {
     .modifier(MessageEscape(escape: note.escape, send: send))
   }
 
-  // Over its tail, in the room above any fold across it; or, in a short room or across a fold down the middle, beside
-  // what it has under its words: a locked Mac's field, or a code or steps over the buttons.
+  // Over its tail, in the room above any fold across it or past one down it; or, in a short room or across a fold down
+  // the middle, beside what it has under its words: a locked Mac's field, or a code or steps over the buttons.
   @ViewBuilder private func stand(in room: GeometryProxy) -> some View {
     let divisions = room.reserved(divisionsOnly: true)
-    if ViewerLayout.noteBeside(note, compactHeight: heightClass == .compact, divisions: divisions) {
+    let isLow = heightClass == .compact
+    let isBeside = ViewerLayout.noteBeside(
+      note,
+      compactHeight: isLow,
+      oneColumn: widthClass == .compact,
+      width: room.size.width,
+      divisions: divisions
+    )
+    if isBeside {
       beside(room: room.size, divisions: divisions)
     } else {
-      NoteLayout(room: ViewerLayout.noteRoom(room.size.height, clear: divisions)) {
+      let height = ViewerLayout.noteRoom(room.size.height, clear: divisions)
+      let showsFigure = ViewerLayout.noteShowsFigure(note, height: height)
+      NoteLayout(room: height) {
         figure
-          .frame(width: ViewerLayout.noteFigure, height: ViewerLayout.noteFigure)
-          .padding(.bottom, MainLayout.connectingGap)
+          .frame(width: ViewerLayout.noteFigure, height: showsFigure ? ViewerLayout.noteFigure : .zero)
+          .padding(.bottom, showsFigure ? MainLayout.connectingGap : .zero)
+          .opacity(showsFigure ? 1 : 0)
         told
         if hasFoot {
           foot
@@ -60,7 +72,7 @@ struct VisitNotePage: View {
         }
       }
       .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
+      .modifier(PastFold())
     }
   }
 
@@ -69,7 +81,7 @@ struct VisitNotePage: View {
     VStack(spacing: 0) {
       words
         .frame(maxWidth: ViewerLayout.messageWidth)
-        .padding(.horizontal, Spacing.xl)
+        .padding(.horizontal, HomeLayout.inset)
       if !note.steps.isEmpty {
         MacSteps(steps: note.steps, ground: Colors.visitCard)
           .frame(maxWidth: ViewerLayout.noteFootWidth)
@@ -87,9 +99,10 @@ struct VisitNotePage: View {
 
   // The Mac, where the note shows one, with its words beside it at the leading edge, so they take no more height than
   // a phone held sideways has, and what the note has under them beside them; each as wide as the other, so a fold in
-  // the middle falls in the gap between them.
+  // the middle falls in the gap between them, and each in the middle of its half there.
   private func beside(room: CGSize, divisions: [CGRect]) -> some View {
-    HStack(spacing: ViewerLayout.besideGap(clear: divisions)) {
+    let half: CGFloat? = KeyRowParting.fold(divisions, width: room.width) == nil ? nil : .infinity
+    return HStack(spacing: ViewerLayout.besideGap(clear: divisions)) {
       HStack(spacing: Spacing.l) {
         if hasFigure {
           figure
@@ -99,16 +112,20 @@ struct VisitNotePage: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: ViewerLayout.besideColumn, alignment: .leading)
+      .frame(maxWidth: half)
       more
+        .multilineTextAlignment(.center)
         .frame(maxWidth: ViewerLayout.besideColumn)
+        .frame(maxWidth: half)
     }
-    .padding(.horizontal, Spacing.xl)
+    .padding(.horizontal, HomeLayout.inset)
     .frame(maxWidth: .infinity, minHeight: room.height)
   }
 
-  // Whether the note has a figure to draw: Echo's mark while connecting, or the Mac.
+  // Whether a figure stands beside the words, Echo's mark while connecting or the Mac: none where text is so large that
+  // the words need the column.
   private var hasFigure: Bool {
-    note.isBusy || note.device != nil
+    (note.isBusy || note.device != nil) && !typeSize.isAccessibilitySize
   }
 
   // What stands beside the words: a locked Mac's field, or the code or the steps over what goes on from them, each as
@@ -149,7 +166,7 @@ struct VisitNotePage: View {
       .frame(maxWidth: ViewerLayout.noteFootWidth)
       .padding(.horizontal, HomeLayout.inset)
       .padding(.top, Spacing.xl)
-      .padding(.bottom, Spacing.s)
+      .padding(.bottom, ViewerLayout.noteFootBottom)
       .geometryGroup()
   }
 

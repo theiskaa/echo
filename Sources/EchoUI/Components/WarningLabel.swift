@@ -7,7 +7,7 @@ struct WarningLabel: View {
   var body: some View {
     Label {
       Text(text)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
     } icon: {
       Image(systemName: "exclamationmark.triangle.fill")

@@ -45,6 +45,6 @@ struct TypingCircleStyle: ButtonStyle {
     if filled {
       return Colors.onAccent
     }
-    return isEnabled ? Color.primary : Color.secondary
+    return isEnabled ? Color.primary : Colors.secondaryLabel
   }
 }

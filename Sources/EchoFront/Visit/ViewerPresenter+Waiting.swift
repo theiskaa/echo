@@ -17,7 +17,7 @@ extension ViewerPresenter {
   /// own screen does.
   static func pairing(_ facts: ChromeFacts, code: PairingCode?, matched: Bool) -> ViewerMessage {
     if let code, !matched {
-      compare(facts.macs.ownName, code: code, here: facts.here)
+      compare(facts.macs.ownName, device: facts.otherFigure, code: code, here: facts.here)
     } else {
       allowThere(facts.macs.ownName, device: facts.otherFigure, code: code, here: facts.here)
     }
@@ -34,8 +34,10 @@ extension ViewerPresenter {
     )
   }
 
-  private static func compare(_ name: String, code: PairingCode, here: Here) -> ViewerMessage {
+  // An iPad's or iPhone's page has room for the Mac over the words, as its other notes do; a Mac's card has none.
+  private static func compare(_ name: String, device: String, code: PairingCode, here: Here) -> ViewerMessage {
     ViewerMessage(
+      device: here.isTapped ? device : nil,
       title: ViewerWords.checkCode(name),
       body: ViewerWords.checkCodeBody(name, here: here),
       code: code.grouped,

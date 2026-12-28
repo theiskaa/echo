@@ -64,7 +64,7 @@
     static let mainChecking = variant(mainHome) { state in
       state.sidebar.selected = .mac("studio")
       state.header = headerChecking
-      state.header.name = "Studio"
+      state.header.name = "Everly’s MacBook Pro"
       state.stage = .message(compare)
     }
 
@@ -121,7 +121,7 @@
 
     static let mainEnded = variant(mainHome) { state in
       state.sidebar.selected = .mac("studio")
-      state.header.name = "Studio"
+      state.header.name = "Everly’s MacBook Pro"
       state.header.status = "Ended"
       state.header.dot = .resting
       state.stage = .message(ended)
@@ -148,7 +148,7 @@
     static let mainHidden = variant(mainHome) { $0.sidebar.mode = .hidden }
 
     static let mains = [
-      PreviewSample(name: "A Mac's page", state: mainHome),
+      PreviewSample(name: "A Mac’s page", state: mainHome),
       PreviewSample(name: "Offline", state: mainOffline),
       PreviewSample(name: "Pair", state: mainPair),
       PreviewSample(name: "No Macs yet", state: mainNoMacs),

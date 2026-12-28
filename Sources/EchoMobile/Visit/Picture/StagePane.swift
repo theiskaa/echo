@@ -139,6 +139,9 @@ final class StagePane {
   /// the display's shape are known. Told as it changes, so a room that moves the picture without covering more of it,
   /// as a keyboard coming over the trackpad's room past Fit, still lands a zoom under way where the picture now rests.
   private(set) var standing: CGRect?
+  /// The share of the room beside a zoomed picture narrower than the stage that is before it, as at Fit
+  /// (``PictureRoom/lead(display:)``). Told as it changes, as folding the device changes nothing else of a zoomed one.
+  private(set) var lead = PictureRoom.centred
   /// The shown display's size in the Mac's points, which a finger's scroll is scaled to; nil until the Mac says.
   private(set) var points: CGSize?
   /// The Mac's pointer's shape, which Trackpad mode draws: handed to the stage as it changes, outside what the window
@@ -692,6 +695,10 @@ final class StagePane {
     }
     if covered != self.covered {
       self.covered = covered
+    }
+    let lead = room?.lead(display: shape ?? .zero) ?? PictureRoom.centred
+    if lead != self.lead {
+      self.lead = lead
     }
     let standing = stands?.frame
     if standing != self.standing {

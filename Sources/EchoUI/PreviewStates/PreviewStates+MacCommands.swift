@@ -1,6 +1,6 @@
 #if DEBUG
   extension PreviewStates {
-    /// Studio's own items: applying while the person controls it, greyed out under why while they only watch, and
+    /// The Mac's own items: applying while the person controls it, greyed out under why while they only watch, and
     /// with Switch Apps alone greyed out while Tab is held down there.
     static var macCommandItems: [PreviewSample<MacItemsState>] {
       [
@@ -10,10 +10,10 @@
       ]
     }
 
-    /// Studio's own items, applying or greyed out under why.
+    /// The Mac's own items, applying or greyed out under why.
     static func macItems(sends: Bool) -> MacItemsState {
       MacItemsState(
-        name: "Studio",
+        name: "Everly’s MacBook Pro",
         symbol: MacIcon.macStudio.symbol,
         switchApps: "Switch Apps",
         spotlight: "Spotlight",

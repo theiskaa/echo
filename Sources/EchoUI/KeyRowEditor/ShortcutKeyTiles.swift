@@ -48,7 +48,7 @@ struct ShortcutKeyTiles: View {
           .lineLimit(1)
         Image(systemName: "chevron.up.chevron.down")
           .font(Typography.chevron)
-          .foregroundStyle(Color.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       // The colour itself, as a menu's label draws the primary style in its tint.
       .foregroundStyle(Color.primary)

@@ -177,7 +177,7 @@ package enum KeyRowCapPresenter {
       let shortcut = shortcuts.first { $0.id == id }
       return KeyRowCap(
         key: key,
-        face: .word(shortcut.map(RowShortcutRules.keys) ?? ""),
+        face: shortcut.map(RowShortcutRules.shown) ?? .word(""),
         name: shortcut.map(RowShortcutRules.name) ?? "",
         value: shortcut.map { spoken($0.key, with: $0.modifiers) }
       )

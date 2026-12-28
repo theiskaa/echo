@@ -24,23 +24,54 @@ struct ViewerLayoutTests {
     #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: false) == .segments)
   }
 
-  @Test("a note's words stand beside what is under them in a short room or across a fold down the middle, else over")
+  @Test("words stand beside what is under them in a short, wide room or across a fold down the middle, else over")
   func noteBeside() {
-    let down = CGRect(x: 470, y: 0, width: 12, height: 669)
+    let down = CGRect(x: 328, y: 0, width: 12, height: 669)
     let across = CGRect(x: 0, y: 470, width: 669, height: 12)
     let locked = PreviewStates.lockedUnlock
-    #expect(ViewerLayout.noteBeside(locked, compactHeight: true, divisions: []))
-    #expect(ViewerLayout.noteBeside(locked, compactHeight: false, divisions: [down]))
-    #expect(!ViewerLayout.noteBeside(locked, compactHeight: false, divisions: [across]))
-    #expect(!ViewerLayout.noteBeside(locked, compactHeight: false, divisions: []))
+    #expect(stands(locked, low: true, width: 667))
+    #expect(!stands(locked, low: true, width: 550))
+    #expect(stands(locked, low: true, oneColumn: true, width: 568))
+    #expect(stands(locked, low: false, width: 667, divisions: [down]))
+    #expect(!stands(locked, low: false, width: 667, divisions: [across]))
+    #expect(!stands(locked, low: false, width: 667))
+    // The page beside the list on a window folded between them, whose edge the fold's margins reach over.
+    let edge = CGRect(x: -20, y: 0, width: 40, height: 669)
+    #expect(!stands(locked, low: false, width: 475, divisions: [edge]))
+  }
+
+  private func stands(
+    _ note: ViewerMessage,
+    low: Bool,
+    oneColumn: Bool = false,
+    width: CGFloat,
+    divisions: [CGRect] = []
+  ) -> Bool {
+    ViewerLayout.noteBeside(note, compactHeight: low, oneColumn: oneColumn, width: width, divisions: divisions)
+  }
+
+  @Test("a locked Mac's password page leaves its figure out in a short room, and no other note does")
+  func figureLeavesTheField() {
+    let short = ViewerLayout.unlockFigureRoom - 1
+    #expect(!ViewerLayout.noteShowsFigure(PreviewStates.lockedUnlock, height: short))
+    #expect(ViewerLayout.noteShowsFigure(PreviewStates.lockedUnlock, height: short + 1))
+    #expect(ViewerLayout.noteShowsFigure(PreviewStates.cantReach, height: short))
   }
 
   @Test("only a note with a password field, a code or steps under its words stands them beside it")
   func noteBesideNeedsMore() {
-    #expect(ViewerLayout.noteBeside(PreviewStates.mobileCompare, compactHeight: true, divisions: []))
-    #expect(ViewerLayout.noteBeside(PreviewStates.mobileLostPairing, compactHeight: true, divisions: []))
-    #expect(!ViewerLayout.noteBeside(PreviewStates.ended, compactHeight: true, divisions: []))
-    #expect(!ViewerLayout.noteBeside(PreviewStates.connecting, compactHeight: true, divisions: []))
+    #expect(stands(PreviewStates.mobileCompare, low: true, width: 667))
+    #expect(stands(PreviewStates.mobileLostPairing, low: true, width: 667))
+    #expect(!stands(PreviewStates.ended, low: true, width: 667))
+    #expect(!stands(PreviewStates.connecting, low: true, width: 667))
+  }
+
+  @Test("what has no place of its own stands past a fold with the room for it, and in the middle else")
+  func pastFold() {
+    let fold = CGRect(x: 447.5, y: 0, width: 40, height: 600)
+    #expect(ViewerLayout.pastFold([fold], width: 935) == 487.5)
+    #expect(ViewerLayout.pastFold([], width: 935) == .zero)
+    #expect(ViewerLayout.pastFold([CGRect(x: 120, y: 0, width: 40, height: 600)], width: 280) == .zero)
   }
 
   @Test("a note's words and what stands beside them stand clear of a fold wider than their least gap")

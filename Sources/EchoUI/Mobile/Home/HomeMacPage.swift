@@ -28,7 +28,7 @@ struct HomeMacPage: View {
           VStack(alignment: .leading, spacing: Spacing.l) {
             head(.leading, words: .leading)
               .accessibilitySortPriority(2)
-            if !shown.opensBesideName {
+            if !shown.actsInWideColumn {
               action(steps: false)
             }
           }
@@ -36,7 +36,7 @@ struct HomeMacPage: View {
           VStack(spacing: Spacing.l) {
             steps
               .accessibilitySortPriority(1)
-            if shown.opensBesideName {
+            if shown.actsInWideColumn {
               action(steps: false)
             }
             about
@@ -47,8 +47,8 @@ struct HomeMacPage: View {
         // VoiceOver reads the Mac, the steps, the button and then the rest, as it does with one over the other.
         .accessibilityElement(children: .contain)
       } else {
-        VStack(spacing: Spacing.l) {
-          head(.center, words: .center)
+        VStack(spacing: HomeLayout.sectionGap) {
+          head(.center, words: .center, showsBadge: heightClass != .compact)
             .padding(.bottom, Spacing.xs)
           action(steps: true)
           about
@@ -102,6 +102,7 @@ struct HomeMacPage: View {
           Button(away.addByName) { send(.scan(.typeName)) }
             .buttonStyle(.capsule(.quiet, .small))
         }
+        .endingWide()
       }
       .transition(.opacity)
     }
@@ -113,35 +114,39 @@ struct HomeMacPage: View {
     }
   }
 
-  // The Mac, its name and where it stands: centred over the page, and from the leading side beside it.
-  private func head(_ alignment: HorizontalAlignment, words: TextAlignment) -> some View {
+  // The Mac, its name and where it stands: centred over the page, and from the leading side beside it. Over the page on
+  // a phone held sideways the Mac isn't drawn, so what opens it stands in sight.
+  private func head(
+    _ alignment: HorizontalAlignment,
+    words: TextAlignment,
+    showsBadge: Bool = true
+  ) -> some View {
     VStack(alignment: alignment, spacing: Spacing.xs) {
-      DeviceBadge(
-        device: shown.page.symbol,
-        badge: nil,
-        figure: .page,
-        ground: Colors.listGround,
-        faded: shown.page.isDimmed
-      )
-      .padding(.bottom, Spacing.m)
+      if showsBadge {
+        DeviceBadge(
+          device: shown.page.symbol,
+          badge: nil,
+          figure: .page,
+          ground: Colors.listGround,
+          faded: shown.page.isDimmed
+        )
+        .padding(.bottom, Spacing.m)
+      }
       Text(shown.page.name)
         .font(Typography.pageTitle)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
       StateLine(detail: shown.page.line, dot: shown.page.dot?.color)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .contentTransition(.opacity)
     }
     .multilineTextAlignment(words)
   }
 
-  // At an accessibility size Open's words need the width, so taking control has a button of its own under it.
+  // At an accessibility size the button's words need the width, so taking control has a button of its own under it.
   private var showsControl: Bool {
     shown.control != nil && !textSize.isAccessibilitySize
-  }
-
-  private var outline: CapsuleButtonStyle.Outline {
-    showsControl ? .shared : .pill(fills: true)
   }
 
   // What is asked over the button, the button, and the note under it, which come clear of the keyboard together; the
@@ -156,10 +161,13 @@ struct HomeMacPage: View {
         NameField(field: naming, send: send)
       }
       HStack(spacing: Spacing.s) {
-        Button(shown.page.open) {
+        Button {
           send(.main(.open(id: shown.page.id)))
+        } label: {
+          ActionLabel(words: shown.page.open, symbol: shown.openSymbol)
         }
-        .buttonStyle(CapsuleButtonStyle(kind: .primary, size: .page, outline: outline))
+        .buttonStyle(CapsuleButtonStyle(kind: .primary, size: .page, outline: .pill(fills: true)))
+        .accessibilityLabel(shown.openSpoken ?? shown.page.open)
         .disabled(!shown.page.canOpen)
         if showsControl, let control = shown.control {
           ControlCircle(name: control) { send(.openControlling(shown.page.id)) }
@@ -171,9 +179,9 @@ struct HomeMacPage: View {
           .transition(.opacity)
       }
       if let note = shown.page.note {
-        Text(note)
+        EvenWords(note)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .multilineTextAlignment(.center)
           .transition(.opacity)
       }

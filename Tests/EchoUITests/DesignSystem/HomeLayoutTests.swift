@@ -41,9 +41,8 @@ struct HomeLayoutTests {
   func addInBarOnceOutgrown() {
     let floating = HomeLayout.addRoom(side: HomeLayout.addButton)
     let fits = 600 - floating - HomeLayout.listPadding * 2
-    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: floating, list: fits, room: 600))
-    #expect(HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: floating, list: fits + 1, room: 600))
-    #expect(!HomeLayout.addInBar(oneColumn: false, lowRoom: false, floating: floating, list: 900, room: 600))
+    #expect(!HomeLayout.addInBar(lowRoom: false, floating: floating, list: fits, room: 600))
+    #expect(HomeLayout.addInBar(lowRoom: false, floating: floating, list: fits + 1, room: 600))
   }
 
   @Test("the floating scan button takes its glass, 70 points across, its lift and the gap kept above it")
@@ -52,18 +51,11 @@ struct HomeLayoutTests {
     #expect(HomeLayout.addRoom(side: HomeLayout.addButton) == 70 + HomeLayout.addLift + HomeLayout.addGap)
   }
 
-  @Test("a Mac's name keeps to one line where the rows share a card, and may take two in the list beside a page")
-  func nameLines() {
-    #expect(HomeLayout.nameLines(oneColumn: true) == 1)
-    #expect(HomeLayout.nameLines(oneColumn: false) == 2)
-  }
-
   @Test("a button that never floats, and a room not yet measured, leave the bar as it is, but for a low room")
   func addInBarOnlyWhereItFloats() {
-    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: 0, list: 900, room: 600))
-    #expect(!HomeLayout.addInBar(oneColumn: true, lowRoom: false, floating: 76, list: 0, room: 0))
-    #expect(HomeLayout.addInBar(oneColumn: true, lowRoom: true, floating: 0, list: 0, room: 0))
-    #expect(!HomeLayout.addInBar(oneColumn: false, lowRoom: true, floating: 76, list: 900, room: 600))
+    #expect(!HomeLayout.addInBar(lowRoom: false, floating: 0, list: 900, room: 600))
+    #expect(!HomeLayout.addInBar(lowRoom: false, floating: 76, list: 0, room: 0))
+    #expect(HomeLayout.addInBar(lowRoom: true, floating: 0, list: 0, room: 0))
   }
 
   @Test("the home's own buttons in the bar end where the list's column does, however far in, never past the room")
@@ -108,12 +100,30 @@ struct HomeLayoutTests {
     #expect(HomeLayout.addTrailing(side: side, in: room, clear: [far]) == HomeLayout.inset)
   }
 
+  @Test("a fold across the room leaves add a Mac at the trailing side, as no step aside clears it")
+  func addUnderFoldAcross() {
+    let across = CGRect(x: 0, y: 700, width: 400, height: 40)
+    let trailing = HomeLayout.addTrailing(
+      side: HomeLayout.addButton,
+      in: CGSize(width: 400, height: 800),
+      clear: [across]
+    )
+    #expect(trailing == HomeLayout.inset)
+  }
+
   @Test("add a Mac never leaves the list's leading inset, however much the display reserves")
   func addStaysInRoom() {
     let room = CGSize(width: 200, height: 800)
     let side = HomeLayout.addButton
     let wide = CGRect(x: 10, y: 0, width: 190, height: 800)
     #expect(HomeLayout.addTrailing(side: side, in: room, clear: [wide]) == room.width - side - HomeLayout.inset)
+  }
+
+  @Test("folded down its middle the window's list ends at the fold's middle, and is never under its usual width")
+  func listColumn() {
+    #expect(HomeLayout.listColumn(clear: nil) == HomeLayout.listColumn)
+    #expect(HomeLayout.listColumn(clear: 455.5...495.5) == 475.5)
+    #expect(HomeLayout.listColumn(clear: 200...240) == HomeLayout.listColumn)
   }
 
   @Test("the line between two rows starts under their words, as much further in as the tile grew with the text")

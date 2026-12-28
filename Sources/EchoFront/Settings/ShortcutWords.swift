@@ -48,7 +48,7 @@ package enum ShortcutWords {
       )
     case .echoUses:
       String(
-        localized: "Echo's menus use \(keys).",
+        localized: "Echo’s menus use \(keys).",
         comment: "Settings: a control shortcut refused, with the shortcut typed"
       )
     }

@@ -94,12 +94,13 @@ extension PictureRoom {
   }
 
   /// The picture's frame at Fit: at the top of ``fitting`` as ``standsAtTop(display:)`` says, else the top of the block
-  /// it and the row under it make, centred in the room above what a keyboard takes.
+  /// it and the row under it make, centred in the room above what a keyboard takes. Across, it is centred in the room,
+  /// or past a fold down through it where all of it has room there (``pastFold(_:)``).
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
   /// - Returns: The frame, in whole points; all of ``screen`` before the display's shape is known.
   public func fitted(display: CGSize) -> CGRect {
-    var frame = PictureFit.frame(display: display, in: screen, top: true)
+    var frame = pastFold(PictureFit.frame(display: display, in: screen, top: true))
     guard !standsAtTop(display: display), let top = blockTop(height: frame.height) else {
       return frame
     }

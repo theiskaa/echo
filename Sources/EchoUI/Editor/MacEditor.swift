@@ -67,7 +67,7 @@ struct MacEditor: View {
         #endif
         Text(editor.note)
           .font(Typography.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .multilineTextAlignment(EditorLayout.noteAlignment)
           .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
       }

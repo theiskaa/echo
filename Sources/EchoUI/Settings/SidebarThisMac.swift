@@ -31,7 +31,7 @@ struct SidebarThisMac: View {
             if let standing = state.share.detail {
               Text(standing)
                 .font(Typography.settingsStanding)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Colors.secondaryLabel)
                 .lineLimit(1)
             }
           }

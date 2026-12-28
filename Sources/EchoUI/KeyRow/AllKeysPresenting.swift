@@ -17,15 +17,18 @@ struct AllKeysPresenting: ViewModifier {
     content
       .backgroundPreferenceValue(AllKeysPlace.self) { place in
         GeometryReader { page in
+          let divisions = page.reserved(divisionsOnly: true)
+          let key = place.map { page[$0] } ?? .zero
+          let most = AllKeysLayout.most(over: key, in: page.size, clear: divisions)
           Color.clear
             .popover(
               isPresented: Binding(get: { list != nil }, set: { if !$0 { send(.closeAllKeys) } }),
-              attachmentAnchor: .rect(.rect(place.map { page[$0] } ?? .zero))
+              attachmentAnchor: .rect(.rect(key))
             ) {
               if let list {
                 AllKeysList(state: list, send: send)
                   .modifier(BarOnTop())
-                  .frame(idealWidth: width, idealHeight: height)
+                  .frame(idealWidth: min(width, most.width), idealHeight: min(height, most.height))
                   .presentationBackground(Colors.page)
                   .presentationCompactAdaptation(.sheet)
                   .presentationDetents([.medium, .large])

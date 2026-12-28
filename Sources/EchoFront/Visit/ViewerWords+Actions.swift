@@ -15,19 +15,19 @@ extension ViewerWords {
     switch action {
     case .apps:
       String(
-        localized: "Apps didn't open on \(name). Try again, or open it from the Dock on \(name).",
+        localized: "Apps didn’t open on \(name). Try again, or open it from the Dock on \(name).",
         comment: "Viewer: Apps, asked for from the keys row, didn't open on the other Mac; the name is the Mac's"
       )
     case .showDesktop:
-      shortcutOff(String(localized: "Show Desktop", comment: "Viewer: the Mac's Show Desktop, in a sentence"), on: name)
+      shortcutOff(String(localized: "Show Desktop", comment: "Viewer: the Mac’s Show Desktop, in a sentence"), on: name)
     case .notificationCenter:
       shortcutOff(
-        String(localized: "Notification Center", comment: "Viewer: the Mac's Notification Center, in a sentence"),
+        String(localized: "Notification Center", comment: "Viewer: the Mac’s Notification Center, in a sentence"),
         on: name
       )
     case .lookUp:
       shortcutOff(
-        String(localized: "Look Up", comment: "Viewer: the Mac's Look Up, which defines a word, in a sentence"),
+        String(localized: "Look Up", comment: "Viewer: the Mac’s Look Up, which defines a word, in a sentence"),
         on: name
       )
     case .missionControl, .appWindows, .desktopRight, .desktopLeft:
@@ -39,7 +39,7 @@ extension ViewerWords {
   private static func shortcutOff(_ action: String, on name: String) -> String {
     String(
       localized: """
-        The shortcut for \(action) is off on \(name). Turn it on in Keyboard Shortcuts, in \(name)'s System \
+        The shortcut for \(action) is off on \(name). Turn it on in Keyboard Shortcuts, in \(name)’s System \
         Settings.
         """,
       comment: "Viewer: a gesture or key asked the other Mac for an action whose shortcut is off there; then its name"

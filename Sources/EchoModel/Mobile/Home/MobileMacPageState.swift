@@ -7,6 +7,10 @@ import Foundation
 public struct MobileMacPageState: Equatable, Sendable {
   /// The page.
   public var page: MacPageState
+  /// The symbol before the words of the button that opens the Mac; nil where they stand alone.
+  public var openSymbol: String?
+  /// That button's name for VoiceOver, with the Mac's; nil where its words say enough.
+  public var openSpoken: String?
   /// What to do on a Mac that isn't sharing, a step each, with the names of what to choose there in bold; none
   /// otherwise.
   public var steps: [AttributedString]
@@ -28,6 +32,8 @@ public struct MobileMacPageState: Equatable, Sendable {
   /// Creates the page.
   public init(
     page: MacPageState,
+    openSymbol: String? = nil,
+    openSpoken: String? = nil,
     steps: [AttributedString] = [],
     control: String? = nil,
     otherKey: OtherKeyNoteState? = nil,
@@ -38,6 +44,8 @@ public struct MobileMacPageState: Equatable, Sendable {
     links: MacLinksState? = nil
   ) {
     self.page = page
+    self.openSymbol = openSymbol
+    self.openSpoken = openSpoken
     self.steps = steps
     self.control = control
     self.otherKey = otherKey

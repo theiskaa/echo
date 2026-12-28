@@ -34,7 +34,7 @@ enum BannerWords {
 
   static func cantSeeScreen(_ name: String) -> String {
     String(
-      localized: "\(name) can't see this screen",
+      localized: "\(name) can’t see this screen",
       comment: "Banner: a Mac is connected, but Screen Recording is off for Echo here"
     )
   }

@@ -22,7 +22,7 @@ struct ApprovalControllerTests {
     name: "studio",
     code: PairingCode(
       host: KeyHash.sample("host key"),
-      viewer: KeyHash.sample("another viewer's key"),
+      viewer: KeyHash.sample("another viewer’s key"),
       hostValue: PairingBytes(InlineArray { UInt8($0) }),
       viewerValue: PairingBytes(InlineArray { UInt8($0) })
     ),

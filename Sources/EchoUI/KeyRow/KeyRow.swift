@@ -25,22 +25,31 @@ struct KeyRow<Strip: View>: View {
   let strip: Strip?
   /// Whether it may take two lines, in the height it is given then, as in its place under a picture.
   var stacks = false
-  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
+  /// How far over it a fold it stands right under reaches, which the panel and the tip clear.
+  var crease: CGFloat = 0
+  /// The tallest its keys stand, where a fold down through it holds them shorter
+  /// (``KeyRowFit/mostKey(_:width:cards:clear:)``).
+  var mostKey: CGFloat = .infinity
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var grown = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // The most the strip and the panel may take under a fold, which their own room over the row holds shorter still.
+  @Environment(\.typingRoom) private var typingRoom
   // The strip's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
+      let fold = KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width)
       row(
-        layout(room.size.width),
+        layout(room.size.width, clear: fold),
         width: room.size.width,
         above: room.frame(in: KeyRowLayout.room).minY,
-        fold: KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width)
+        fold: fold
       )
       .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: stacks ? nil : KeyRowFit.height(key: scaled))
+    .environment(\.keyFaceScale, KeyRowFit.key(scaled) / KeyRowFit.key(grown))
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
@@ -54,16 +63,34 @@ struct KeyRow<Strip: View>: View {
     strip == nil ? .zero : stripHeight + KeyRowLayout.lift
   }
 
-  private func layout(_ width: CGFloat) -> KeyRowFit.Layout {
+  // The panel's room over the row and the strip: over a fold right over the row, or with the row far enough under one,
+  // what is under it (``KeyRowLayout/panelRoom(_:underFold:crease:)``).
+  private func panelRoom(_ above: CGFloat) -> CGFloat {
+    KeyRowLayout.panelRoom(
+      above - KeyRowLayout.lift - KeyRowLayout.panelMargin - stripRoom,
+      underFold: typingRoom - stripRoom,
+      crease: overCrease
+    )
+  }
+
+  // What the panel and the tip rise by to clear a fold right over the row, past the lift they have anywhere.
+  private var overCrease: CGFloat {
+    max(.zero, crease - KeyRowLayout.lift)
+  }
+
+  private func layout(_ width: CGFloat, clear fold: ClosedRange<CGFloat>?) -> KeyRowFit.Layout {
     KeyRowFit.layout(
       width: width,
       key: scaled,
-      left: state.left,
-      middle: state.middle,
-      right: state.right,
-      shortcuts: state.shortcuts,
-      stacks: stacks
+      cards: KeyRowCards(left: state.left, middle: state.middle, right: state.right, shortcuts: state.shortcuts),
+      stacks: stacks,
+      clear: fold
     )
+  }
+
+  // A key's height at the person's text size.
+  private var scaled: CGFloat {
+    min(grown, mostKey)
   }
 
   // The row's cards; the tip, the panel of the Mac's commands and the strip above it while they show, the panel no
@@ -86,27 +113,35 @@ struct KeyRow<Strip: View>: View {
             VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
               Group {
                 if let tip = state.rowTip {
+                  let side = KeyRowParting.tip(layout, in: width, fold: fold)
                   NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
+                    .padding(.leading, side.lowerBound)
+                    .padding(.trailing, width - side.upperBound)
                     .transition(AnyTransition(OpacityTransition()))
                 }
                 if let panel = state.panel {
+                  let side = KeyRowParting.panel(layout, in: width, fold: fold)
                   CommandPanelView(
                     state: panel,
-                    width: width,
+                    width: side.upperBound - side.lowerBound,
                     key: scaled,
-                    room: above - KeyRowLayout.lift - KeyRowLayout.panelMargin - stripRoom,
+                    room: panelRoom(above),
                     send: send
                   )
                   .frame(maxWidth: .infinity)
+                  .padding(.leading, side.lowerBound)
+                  .padding(.trailing, width - side.upperBound)
                   .transition(panelMotion)
                 }
               }
+              .padding(.bottom, overCrease)
               .disabled(!state.isEnabled)
               .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
-                // Across the row's cards, edge to edge, where they stand.
-                let span = KeyRowParting.span(layout, in: width, fold: fold)
+                // Across the row's cards, edge to edge, where they stand, on one side of a fold.
+                let span = KeyRowParting.strip(layout, in: width, fold: fold)
                 strip
+                  .environment(\.typingRoom, min(typingRoom, above - KeyRowLayout.lift - KeyRowLayout.panelMargin))
                   .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
                   } action: { height in

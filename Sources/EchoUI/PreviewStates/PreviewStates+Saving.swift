@@ -23,15 +23,15 @@
       )
     }
 
-    static let savingCapLine = "Studio's picture shows up to 30 frames a second."
+    static let savingCapLine = "Everly’s MacBook Pro’s picture shows up to 30 frames a second."
     static var savingScreenLine: String {
-      "This \(SampleDevice.current.name)'s screen may sleep sooner while Studio's screen is\u{00A0}still."
+      "This \(SampleDevice.current.name)’s screen may sleep sooner while Everly’s MacBook Pro’s screen is\u{00A0}still."
     }
     static var savingHotNote: String {
-      "This \(SampleDevice.current.name) is hot. Studio's picture is slower until it cools."
+      "This \(SampleDevice.current.name) is hot. Everly’s MacBook Pro’s picture is slower until it cools."
     }
     static var savingWarmNote: String {
-      "This \(SampleDevice.current.name) is warm. Studio's picture is slower until it cools."
+      "This \(SampleDevice.current.name) is warm. Everly’s MacBook Pro’s picture is slower until it cools."
     }
 
     /// The card as the mark `mark` opens it, with `lines` for its steps, and the switch where heat isn't the reason.
@@ -55,10 +55,16 @@
       lines: [savingCapLine]
     )
     static var savingWarm: SavingCardState {
-      savingCard(savingMarks[1].state, lines: ["Studio's picture shows up to 30 frames a second until it cools."])
+      savingCard(
+        savingMarks[1].state,
+        lines: ["Everly’s MacBook Pro’s picture shows up to 30 frames a second until it cools."]
+      )
     }
     static var savingHot: SavingCardState {
-      savingCard(savingMarks[2].state, lines: ["Studio's picture shows up to 15 frames a second until it cools."])
+      savingCard(
+        savingMarks[2].state,
+        lines: ["Everly’s MacBook Pro’s picture shows up to 15 frames a second until it cools."]
+      )
     }
 
     /// The card for each reason.
@@ -77,7 +83,7 @@
         .state ?? savingLowPower
     }
 
-    /// Studio's picture while the device saves: `mark` beside the bar's state, `note` at the picture's foot, and the
+    /// The Mac's picture while the device saves: `mark` beside the bar's state, `note` at the picture's foot, and the
     /// mark's card open when `card` is given.
     static func mobileSaving(
       _ mark: SavingMarkState,
@@ -92,7 +98,7 @@
       return state
     }
 
-    /// Studio's picture with the stats over it, their last lines saying why the device saves and how much data the
+    /// The Mac's picture with the stats over it, their last lines saying why the device saves and how much data the
     /// visit has used.
     static var mobileSavingStats: MobileMainState {
       var chrome = mobileWatched

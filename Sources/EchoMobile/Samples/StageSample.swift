@@ -7,16 +7,16 @@
   import UIKit
 
   /// A debug build's live stage over a sample's stand-in picture, launched with `-stage touch` or `-stage trackpad`:
-  /// its pane controls a Studio that isn't there, its layer showing a grid in Studio's shape, so a zoom and a pan show
-  /// on it, and fingers on it point as asked. The Mac's answers to what the stage asks of it come from a stand-in
+  /// its pane controls a Mac that isn't there, its layer showing a grid in the Mac's shape, so a zoom and a pan
+  /// show on it, and fingers on it point as asked. The Mac's answers to what the stage asks of it come from a stand-in
   /// stream (``SampleStream``). What kind of message it would send, never what it carries, and the scale a pinch would
-  /// pick go to the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer
-  /// and the loupe can then be looked at on a device or a simulator with no Mac to open. Switching, Studio has a second
-  /// display of the same size, whose grid is teal, and the stage shows each in turn as a visit would on the person's
-  /// pick, each kept at 100% about a middle of its own.
+  /// pick go to the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer and the loupe
+  /// can then be looked at on a device or a simulator with no Mac to open. Switching, the Mac has a second display of
+  /// the same size, whose grid is teal, and the stage shows each in turn as a visit would on the person's pick, each
+  /// kept at 100% about a middle of its own.
   @MainActor
   enum StageSample {
-    // Studio's display, as the samples' stand-in picture has its shape.
+    // The Mac's display, as the samples' stand-in picture has its shape.
     private static let studio = CGSize(width: 2880, height: 1800)
     // How long the stage shows each display before switching to the other, while it switches.
     private static let switchEvery = Duration.seconds(3)
@@ -26,15 +26,15 @@
       2: KeptZoom(zoom: 1, middle: CGPoint(x: 0.75, y: 0.7)),
     ]
     /// The Mac's name.
-    static let mac = "Studio"
+    static let mac = "Everly’s MacBook Pro"
 
-    /// The pane, controlling Studio.
+    /// The pane, controlling the Mac.
     ///
     /// - Parameters:
     ///   - pointing: How fingers point on it; nil for as its room says.
-    ///   - shape: The size in pixels of Studio's display; nil for the samples' own.
+    ///   - shape: The size in pixels of the Mac's display; nil for the samples' own.
     ///   - device: The kind of device it runs on.
-    ///   - watching: Whether it only watches Studio rather than controls it.
+    ///   - watching: Whether it only watches the Mac rather than controls it.
     ///   - caret: Whether focus goes into a stand-in text field whose caret moves as the person types.
     ///   - switching: Whether the stage switches between two displays of one size every few seconds.
     ///   - slow: Whether the stand-in Mac answers three times slower.
@@ -109,7 +109,7 @@
       return pane
     }
 
-    // One of Studio's displays, of the size given in pixels, at two pixels a point.
+    // One of the Mac's displays, of the size given in pixels, at two pixels a point.
     private static func display(_ id: UInt32, pixels: CGSize) -> DisplayInfo {
       DisplayInfo(
         id: id,
@@ -200,7 +200,7 @@
       return image.cgImage
     }
 
-    // Studio's visit from this device once its picture has drawn, watching or controlling.
+    // The Mac's visit from this device once its picture has drawn, watching or controlling.
     private static func chrome(
       showing display: DisplayInfo,
       device: DeviceKind,

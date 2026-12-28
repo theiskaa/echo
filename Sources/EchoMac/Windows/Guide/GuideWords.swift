@@ -24,7 +24,7 @@ enum GuideWords {
     localized: "Drag Echo into the top list in System Settings",
     comment: "Permission guide: Screen Recording's drag step as VoiceOver reads it; its page has a second list"
   )
-  static let iconName = String(localized: "Echo", comment: "Permission guide: Echo's icon, as VoiceOver names it")
+  static let iconName = String(localized: "Echo", comment: "Permission guide: Echo’s icon, as VoiceOver names it")
   static let stepDrag = String(
     localized: "Drag this into the list",
     comment: "Permission guide: a step, over Echo's icon; the list is in System Settings"
@@ -38,10 +38,10 @@ enum GuideWords {
     comment: "Permission guide: under Echo's icon in the drag step, the other way; + is under the list"
   )
   static let stepSwitchAccessibility = String(
-    localized: "Make sure Echo's switch is on",
+    localized: "Make sure Echo’s switch is on",
     comment: "Permission guide: a step, for Accessibility, which macOS turns on as Echo is added"
   )
-  static let stepSwitch = String(localized: "Turn on Echo's switch", comment: "Permission guide: a step")
+  static let stepSwitch = String(localized: "Turn on Echo’s switch", comment: "Permission guide: a step")
   static let password = String(
     localized: "macOS may ask for your password.",
     comment: "Permission guide: under the switch step"

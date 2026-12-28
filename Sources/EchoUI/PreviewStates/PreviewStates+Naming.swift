@@ -6,7 +6,7 @@
     static let editorNamed = editor(
       .mac("studio"),
       name: "Studio",
-      own: "Kaan's Mac",
+      own: "Kaan’s Mac",
       icon: .macStudio,
       note: otherNote
     )

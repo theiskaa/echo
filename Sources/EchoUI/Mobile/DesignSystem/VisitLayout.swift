@@ -23,13 +23,17 @@ struct VisitLayout: Equatable, Sendable {
   let rowStacks: Bool
   /// The height of the keys row's place as it stands now, on its one line or its two.
   let slotHeight: CGFloat
+  /// The tallest the row's keys stand: at the person's text size, or shorter at larger text where a fold runs down
+  /// through the row (``KeyRowFit/mostKey(_:width:cards:clear:)``).
+  let mostKey: CGFloat
   /// The picture's room and what stands at its foot, as they lay out: what the window tells of them.
   let room: PictureRoom
   /// Whether the picture rests at Fit (``MobilePictureState/restsAtFit``); the row's place goes to the room's foot, or
   /// back under the picture, on the settle's own spring.
   let restsAtFit: Bool
   /// Where the strip stands across the room with no keys row under it: over Take Control as over the row's cards, which
-  /// come there, so taking control moves nothing of it; with nothing under it, in its own column.
+  /// come there, so taking control moves nothing of it, and as over the row beside a fold down the room; with nothing
+  /// under it, in its own column.
   let loneStripSpan: ClosedRange<CGFloat>
   /// How far above the foot of the picture's room that strip stands before it rises: over Echo's keyboard, and over
   /// Take Control where that is in the row's place, as far as it stands above the row.
@@ -37,6 +41,9 @@ struct VisitLayout: Equatable, Sendable {
   /// How far that strip rises at Fit: as the row's empty place rises, or to stand a gap under the picture where no
   /// place stands.
   let stripRise: CGFloat
+  /// The most the strip stands tall under a fold across the room, over what it stands on, so its own height never takes
+  /// it over the fold and back; without end with no fold, or no room under it.
+  let stripMost: CGFloat
   /// Where the files card stands on the page's ground, beside or under the keys row's place (``GroundCardPlace``); nil
   /// where the pad holds it or the ground has no room for it, and while no picture shows.
   let filesPlace: GroundCardPlace?
@@ -104,10 +111,12 @@ struct VisitLayout: Equatable, Sendable {
     cardInsets = Self.cardInsets(stand, page: page, insets: insets)
 
     // By the person's cards alone, so the place is as tall with the row, the watching bar or nothing in it.
+    let cards = picture?.rowCards ?? KeyRowCards(left: [], middle: [], right: [])
+    let rowKey = KeyRowFit.mostKey(key, width: whole.width, cards: cards, clear: foldDown)
     func row(stacks: Bool) -> KeyRowFit.Layout {
-      let cards = picture?.rowCards ?? KeyRowCards(left: [], middle: [], right: [])
-      return KeyRowFit.layout(width: whole.width, key: key, cards: cards, stacks: stacks)
+      KeyRowFit.layout(width: whole.width, key: rowKey, cards: cards, stacks: stacks, clear: foldDown)
     }
+    mostKey = rowKey
     rowStacks = stand == nil && keyboard == .zero
     let rowNow = row(stacks: rowStacks)
     let rowAtRest = row(stacks: stand == nil).height
@@ -133,24 +142,41 @@ struct VisitLayout: Equatable, Sendable {
 
     // How far up from the foot of the picture's room Echo's keyboard reaches, with the gap the row keeps over a full
     // one.
-    let reach = max(.zero, keyboard - cardInsets.bottom) + MainLayout.rowGap(over: keyboard, row: slot.stands)
+    let rests = max(.zero, keyboard - cardInsets.bottom) + MainLayout.rowGap(over: keyboard, row: slot.stands)
     // The strip takes room over the row while it shows, with the lift under it: none in the row's empty place, which it
     // stands in, but where a fold runs across the room, as the strip takes that place down to the room's foot, where it
     // has the room to grow clear of the crease.
     let stripTakesRoom = state.strip != nil && (slot.stripOver || foldAcross != nil)
+    let stripTakes = stripTakesRoom ? strip() + KeyRowLayout.lift : .zero
+    let stripFoot = whole.height - rests - (slot.stands ? slotHeight : .zero) - KeyRowLayout.lift
+    let underFold = foldAcross.map { stripFoot - KeyRowLayout.panelMargin - $0.upperBound } ?? .zero
+    stripMost = underFold > .zero ? underFold : .infinity
+    let reach = PictureRoom.reach(
+      rests,
+      under: (slot.stands ? slotHeight : .zero) + stripTakes,
+      in: whole.height,
+      clear: foldAcross
+    )
     room = PictureRoom(
       whole: whole,
       row: slot.stands ? slotHeight : nil,
       rowAtRest: rowAtRest,
       keyboard: reach,
-      strip: stripTakesRoom ? strip() + KeyRowLayout.lift : .zero,
+      strip: stripTakes,
       rail: stand?.side,
       deck: picture?.trackpadRoom ?? false,
-      fold: foldAcross
+      fold: foldAcross,
+      foldDown: foldDown
     )
 
-    let cardsSpan = KeyRowParting.span(rowNow, in: whole.width, fold: foldDown)
-    loneStripSpan = slot.take == .slot ? cardsSpan : TypingRowLayout.column(in: whole.width)
+    // Parted at a fold, the files card stands past it, before the row's last cards.
+    let laneEnd = KeyRowParting.laneEnd(rowNow, in: whole.width, fold: foldDown)
+    let stripSpan = KeyRowParting.strip(rowNow, in: whole.width, fold: foldDown)
+    let cardsSpan = laneEnd == nil ? KeyRowParting.span(rowNow, in: whole.width, fold: foldDown) : stripSpan
+    loneStripSpan =
+      slot.take == .slot || foldDown != nil
+      ? stripSpan
+      : TypingRowLayout.column(in: whole.width)
     loneStripFoot = reach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift
     stripRise = restsAtFit || room.rowTop != nil ? room.rowRise(display: picture?.shape ?? .zero) : .zero
 
@@ -174,8 +200,9 @@ struct VisitLayout: Equatable, Sendable {
         rests: restsAtFit,
         keys: hasCards ? cardsSpan : state.strip == nil ? nil : loneStripSpan,
         fold: foldDown,
+        laneEnd: hasCards ? laneEnd : nil,
         at: typeSize,
-        key: key,
+        key: rowKey,
         margin: cardInsets.bottom
       )
       : nil

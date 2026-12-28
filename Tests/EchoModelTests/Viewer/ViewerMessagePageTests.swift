@@ -28,7 +28,7 @@ struct ViewerMessagePageTests {
 
   @Test("two answers with no Close among them both stay, and the bar gets none")
   func answersStay() {
-    let differ = ViewerAction(title: "They Don't Match", event: .codesDiffer)
+    let differ = ViewerAction(title: "They Don’t Match", event: .codesDiffer)
     let match = ViewerAction(title: "They Match", event: .codesMatch, isDefault: true)
     let message = ViewerMessage(title: "Check the code", body: "Look.", secondary: differ, action: match)
     #expect(message.asPage.message == message)

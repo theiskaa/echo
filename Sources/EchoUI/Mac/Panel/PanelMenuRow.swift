@@ -18,7 +18,7 @@ struct PanelMenuRow: View {
         Text(keys)
           .font(Typography.small)
           .tracking(PanelLayout.shortcutTracking)
-          .foregroundStyle(.tertiary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .padding(.horizontal, PanelLayout.rowPadding)
       .frame(height: PanelLayout.menuRow)

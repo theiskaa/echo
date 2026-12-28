@@ -73,8 +73,8 @@ struct GestureListPresenterTests {
         "Look Up a Word: Tap with three fingers",
         "Switch Desktops: Three fingers sideways",
         "Mission Control: Three fingers up",
-        "App's Windows: Three fingers down",
-        "Notification Center: Two fingers from the picture's right edge",
+        "App’s Windows: Three fingers down",
+        "Notification Center: Two fingers from the picture’s right edge",
       ]
     )
   }

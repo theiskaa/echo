@@ -8,9 +8,12 @@ import SwiftUI
 enum TypingRowLayout {
   /// The widest the row stands with no keys row under it, centred in its room, so on a wide one its words and its
   /// buttons stay near each other rather than at the room's two ends. Over the keys row it takes the row's span
-  /// (``KeyRowParting/span(_:in:fold:)``), so the switch's leading edge is the first card's and the field's trailing
-  /// edge the last card's.
+  /// (``KeyRowParting/strip(_:in:fold:)``), so the switch's leading edge is the first card's and the field's trailing
+  /// edge the last card's, or the fold's where one runs down through the row.
   static let column: CGFloat = 600
+  /// The least it takes beside a fold before it takes that whole side: the narrowest iPhone's width, which it is laid
+  /// out for. Not measured.
+  static let leastBesideFold: CGFloat = 320
   /// Between the row's pieces: the switch and the field, Discard, the words and the circles, and the two circles;
   /// the gap between the keys row's cards, and between the row and the keys row.
   static let gap = KeyRowLayout.cardGap
@@ -24,13 +27,30 @@ enum TypingRowLayout {
   /// The most the lines kept apart over the field take before they scroll: a heading and three lines at the usual text
   /// size, which leaves the picture in sight over a small phone's keyboard.
   static let mostKept: CGFloat = 160
+  /// The least they keep at the usual text size, a line and a half, so it shows that they scroll. Not measured.
+  static let leastKept: CGFloat = 66
+
+  /// The most the lines kept apart take: ``mostKept`` as it grows with the text, but no more than leaves the field and
+  /// the glass round them whole under the window's bar.
+  ///
+  /// - Parameters:
+  ///   - most: ``mostKept`` at the person's text size.
+  ///   - room: The room over what the strip stands on.
+  ///   - under: What stands under them: the field, and the note.
+  /// - Returns: The height.
+  static func kept(_ most: CGFloat, in room: CGFloat, over under: CGFloat) -> CGFloat {
+    let glass = KeyRowLayout.stripPadding.top + KeyRowLayout.stripPadding.bottom
+    let least = leastKept * most / mostKept
+    return max(least, min(most, room - under - KeyRowLayout.lift - glass))
+  }
   /// The hidden ruler's words in the field (``TypingWordsLayout``): the most lines, empty, which set in the words' type
   /// measure the most the words stand tall.
   static let ruler = String(repeating: "\n", count: mostLines - 1)
   /// The caret's width.
   static let caret: CGFloat = 2
 
-  /// Where the row stands with no keys row under it: centred, as wide as ``column`` or the room.
+  /// Where the row stands with no keys row under it: centred, as wide as ``column`` or the room. With a fold down
+  /// through the room it stands where it does over the row (``KeyRowParting/strip(_:in:fold:)``).
   ///
   /// - Parameter width: The room's width.
   /// - Returns: The span.

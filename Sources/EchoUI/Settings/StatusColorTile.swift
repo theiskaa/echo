@@ -29,7 +29,7 @@ struct StatusColorTile: View {
           }
         Text(choice.name)
           .font(isChosen ? Typography.settingsCaptionChosen : Typography.settingsCaption)
-          .foregroundStyle(isChosen ? HierarchicalShapeStyle.primary : .secondary)
+          .foregroundStyle(isChosen ? Colors.label : Colors.secondaryLabel)
           .lineLimit(1)
           .minimumScaleFactor(SettingsLayout.thisMacLeastScale)
       }

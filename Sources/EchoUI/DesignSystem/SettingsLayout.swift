@@ -16,7 +16,7 @@ public enum SettingsLayout {
   /// room under the row.
   static let thisMacHeight: CGFloat = 52
   static let thisMacRoom: CGFloat = 8
-  static let thisMacRadius: CGFloat = 11
+  static let thisMacRadius: CGFloat = Radius.group
   static let thisMacInset: CGFloat = 10
   static let thisMacIcon: CGFloat = 32
   static let thisMacGap: CGFloat = 6
@@ -27,7 +27,7 @@ public enum SettingsLayout {
   /// A section's row in the sidebar: its height, corner and inset, its icon and the gap after it, the gap between two
   /// rows, and between two groups of them.
   static let sectionHeight: CGFloat = 30
-  static let sectionRadius: CGFloat = 7
+  static let sectionRadius: CGFloat = Radius.tile
   static let sectionInset: CGFloat = 10
   static let sectionIcon: CGFloat = 20
   static let sectionGap: CGFloat = 8
@@ -44,8 +44,8 @@ public enum SettingsLayout {
   static let pageInset = EdgeInsets(top: Spacing.m, leading: Spacing.xl, bottom: Spacing.xl, trailing: Spacing.xl)
   static let groupGap: CGFloat = 28
   /// A group there: its corner, and the gap between it and its title or its footnote.
-  static let groupRadius: CGFloat = 11
-  static let titleGap: CGFloat = 9
+  static let groupRadius: CGFloat = Radius.group
+  static let titleGap: CGFloat = 8
   /// A row in a group there: its inset, its least height, and the gap before its control.
   static let rowInset = EdgeInsets(top: 8, leading: Spacing.m, bottom: 8, trailing: Spacing.m)
   static let rowHeight: CGFloat = 40
@@ -54,7 +54,7 @@ public enum SettingsLayout {
   static let problemInset = EdgeInsets(top: Spacing.s, leading: Spacing.m, bottom: Spacing.s, trailing: Spacing.m)
   /// The first row of General: its icon, the gap after it, and the row's height.
   static let headIcon: CGFloat = 34
-  static let headGap: CGFloat = 11
+  static let headGap: CGFloat = 12
   static let headHeight: CGFloat = 58
   /// A card of its own on a page, as one of two side by side: its inset, the gap between two, and between its parts.
   static let cardInset: CGFloat = 14
@@ -70,7 +70,7 @@ public enum SettingsLayout {
   static let macGap: CGFloat = 20
   static let macLineGap: CGFloat = 6
   static let macEditLift: CGFloat = 4
-  static let macInset = EdgeInsets(top: 20, leading: 22, bottom: 20, trailing: 22)
+  static let macInset = EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 20)
   /// The card that pairs an iPhone or iPad: the code's ghost, how much of its own size that is, and the gap after it.
   static let pairGhost: CGFloat = 92
   static let pairGhostScale = pairGhost / PairCodeLayout.shown
@@ -79,12 +79,12 @@ public enum SettingsLayout {
   static let choiceHeight: CGFloat = 78
   static let choiceGap: CGFloat = 6
   /// Where the status colour shows, drawn small: the room over and under the four, and between each and its caption.
-  static let placesInset: CGFloat = 18
-  static let placeGap: CGFloat = 7
+  static let placesInset: CGFloat = 20
+  static let placeGap: CGFloat = 8
   /// The menu bar there: its height, corner and inset, the gap between what stands in it, the lines that stand for
   /// menus, each this wide, their height, and the dots that stand for other items.
   static let barHeight: CGFloat = 26
-  static let barRadius: CGFloat = 7
+  static let barRadius: CGFloat = 8
   static let barInset: CGFloat = 10
   static let barGap: CGFloat = 8
   static let barMenus: [CGFloat] = [18, 26, 14]
@@ -92,7 +92,7 @@ public enum SettingsLayout {
   static let barDot: CGFloat = 6
   /// The picture with the colour round it there: its size and corner.
   static let placePicture = CGSize(width: 108, height: 62)
-  static let placePictureRadius: CGFloat = 7
+  static let placePictureRadius: CGFloat = 8
   /// The switch between Watch and Control there: a segment's height and inset.
   static let placeSegment: CGFloat = 24
   static let placeSegmentInset: CGFloat = 10
@@ -103,11 +103,11 @@ public enum SettingsLayout {
   static let placeRowInset: CGFloat = 8
   static let placeTile: CGFloat = 24
   static let placeTileRadius: CGFloat = 6
-  static let placeTileGap: CGFloat = 7
+  static let placeTileGap: CGFloat = 8
   /// A colour to choose: its tile with its corner, Echo's mark on it, the room between the tile and the outline round
   /// the chosen one, and the gap over its name.
   static let colorTile: CGFloat = 44
-  static let colorTileRadius: CGFloat = 11
+  static let colorTileRadius: CGFloat = 12
   static let colorMark: CGFloat = 15
   static let colorRoom: CGFloat = 4
   static let colorGap: CGFloat = 6
@@ -115,17 +115,15 @@ public enum SettingsLayout {
   static let deviceColumns = 2
   /// A paired device's card on Devices: its symbol's tile, the gap after it, and between its lines and its chips.
   static let deviceCardTile: CGFloat = 44
-  static let deviceCardGap: CGFloat = 11
+  static let deviceCardGap: CGFloat = 12
   static let deviceCardPartGap: CGFloat = 14
   /// A chip of what a device may do: its height and inset, the gap after its symbol, and between two chips.
   static let chipHeight: CGFloat = 24
   /// A chip's corner. Under half its height, as a capsule's outline at this size draws a tick at each end (macOS 27.0).
   static let chipRadius: CGFloat = 8
-  static let chipInset: CGFloat = 9
-  static let chipSymbolGap: CGFloat = 5
+  static let chipInset: CGFloat = 8
+  static let chipSymbolGap: CGFloat = 6
   static let chipGap: CGFloat = 6
-  /// How strongly a chip that is off is drawn, of one that is on.
-  static let chipOff = 0.55
   /// The room a paired device's symbol takes in a row, on the main window's card.
   static let deviceTile: CGFloat = 26
   /// The most lines a device's name takes there, and this Mac's in the sidebar: two, so devices named alike but for
@@ -137,7 +135,7 @@ public enum SettingsLayout {
   /// in the group, and how strongly they are drawn while the switch is off.
   static let statsRoom: CGFloat = 34
   static let statsInset: CGFloat = 12
-  static let statsOff = 0.55
+  static let statsOff = ControlLayout.disabled
   /// How many columns those stats stand in.
   static let statsColumns = 2
   /// The frames a second beside Save Energy's switch: the badge's height and inset, and the gap round its arrow.
@@ -150,8 +148,8 @@ public enum SettingsLayout {
   /// A key there: its height, its least width, its words' inset, its corner, and the edge under it.
   static let grandKeyHeight: CGFloat = 60
   static let grandKeyLeast: CGFloat = 60
-  static let grandKeyInset: CGFloat = 18
-  static let grandKeyRadius: CGFloat = 11
+  static let grandKeyInset: CGFloat = 16
+  static let grandKeyRadius: CGFloat = 12
   static let grandKeyEdge: CGFloat = 3
   /// The drawing over a switch on a card of Keyboard: its height, and the gap between two shortcuts in it.
   static let cardPicture: CGFloat = 104
@@ -160,7 +158,7 @@ public enum SettingsLayout {
   /// round the arrow, and the word typed large on its ground, with that ground's height, inset and corner.
   static let zoomLines: [CGFloat] = [34, 26, 30]
   static let zoomLine: CGFloat = 2.5
-  static let zoomLineGap: CGFloat = 3
+  static let zoomLineGap: CGFloat = 4
   static let zoomGap: CGFloat = 12
   static let zoomWord: CGFloat = 46
   static let zoomWordInset: CGFloat = 12
@@ -180,13 +178,13 @@ public enum SettingsLayout {
   static let stepsInset: CGFloat = 20
   static let stepsGap: CGFloat = 14
   static let stepNumber: CGFloat = 28
-  static let stepGap: CGFloat = 9
+  static let stepGap: CGFloat = 8
   static let stepLift: CGFloat = 4.5
   /// The room over and under the words that stand in the list's place while nothing is paired.
-  static let emptyInset: CGFloat = 26
+  static let emptyInset: CGFloat = 24
   /// The one column of a sheet's page on iOS: its widest, and its inset, the same from every side.
   static let column: CGFloat = 624
-  static let columnInset = Spacing.xl
+  static let columnInset = Platform.pick(mac: Spacing.xl, mobile: HomeLayout.inset)
   /// The most the line at the foot of Settings on iOS takes across, so its sentences stand in two lines of like
   /// length under the app's name on an iPhone, and never run the width of an iPad's sheet.
   static let footWidth: CGFloat = 260
@@ -199,10 +197,8 @@ public enum SettingsLayout {
   static let cardRowTile: CGFloat = 20
   static let cardRowGap: CGFloat = 10
   static let cardDeviceTile: CGFloat = 26
-  /// A panel of its own on a sheet's page, as the shortcut's: its corner.
-  static let panelRadius: CGFloat = 14
   /// The shortcut's panel: its inset and the gap between its parts.
-  static let keysInset = EdgeInsets(top: 22, leading: 18, bottom: 22, trailing: 18)
+  static let keysInset = EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 20)
   static let keysGap: CGFloat = 10
   /// A key drawn large, as the shortcut's: its height, its least width, its words' inset, its corner, the edge under
   /// it, and the gap between keys.
@@ -214,6 +210,6 @@ public enum SettingsLayout {
   static let keyGap: CGFloat = 6
   /// The same key in a row of the Mac's Settings.
   static let smallKeySide: CGFloat = 24
-  static let smallKeyInset: CGFloat = 5
+  static let smallKeyInset: CGFloat = 6
   static let smallKeyGap = Spacing.xs
 }

@@ -14,7 +14,7 @@ struct PairCodeWays: View {
     Button(title) { isShown = true }
       .buttonStyle(.plain)
       .font(Typography.small)
-      .foregroundStyle(Colors.acting)
+      .foregroundStyle(Colors.accentInk)
       .frame(height: ControlLayout.largeButton)
       .popover(isPresented: $isShown) {
         Text(ways)

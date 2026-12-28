@@ -6,7 +6,7 @@
       id: "macbook-air",
       symbol: "laptopcomputer",
       badge: ViewerBadge(symbol: "checkmark", tone: .ready),
-      name: "MacBook Air",
+      name: "Alexander’s MacBook Pro",
       line: "Reached over Tailscale",
       open: "Open",
       canOpen: true,
@@ -32,17 +32,17 @@
 
     /// A Mac with a name as long as a Mac's own can be, which keeps one line, cut at its end where the card is narrow.
     static let longNamePage = variant(sharingPage) { page in
-      page.name = "Maya's MacBook Pro in the upstairs studio by the north window"
+      page.name = "Maya’s MacBook Pro in the upstairs studio by the north window"
     }
 
-    /// When MacBook Air was last opened and where it is reached; and a Mac reached at a long name, shortened in its
+    /// When the Mac was last opened and where it is reached; and a Mac reached at a long name, shortened in its
     /// middle.
     static let macPageFacts = [
       "macbook-air.example.ts.net", "macbook-air-in-the-back-room-upstairs.local",
     ].map { MacPageFactsState(lastOpened: "Last opened", opened: "Today at 20:47", address: "Address", reachedAt: $0) }
 
-    /// Forget… for MacBook Air.
-    static let macForget = forgetting("MacBook Air", id: "macbook-air")
+    /// Forget… for the Mac.
+    static let macForget = forgetting("Alexander’s MacBook Pro", id: "macbook-air")
 
     /// Forget… for a Mac opened from here.
     static func forgetting(_ name: String, id: String) -> MacForgetState {
@@ -51,7 +51,7 @@
         question: "Forget \(name)?",
         detail: """
           \(name) may still let this Mac open it. To end that too, go to Settings › Devices on \(name) and choose \
-          Don't Let It Open This Mac.
+          Don’t Let It Open This Mac.
           """,
         confirm: "Forget",
         event: .forgetOpened(id)
@@ -85,7 +85,7 @@
 
     static let cantReachPage = variant(sharingPage) { page in
       page.badge = ViewerBadge(symbol: "minus", tone: .ended)
-      page.line = "Can't reach"
+      page.line = "Can’t reach"
     }
 
     static let notSharingPage = MacPageState(
@@ -110,7 +110,7 @@
       $0.look = nil
     }
 
-    /// MacBook Air's page while its name and icon are being changed from it.
+    /// The Mac's page while its name and icon are being changed from it.
     static let editingPage = variant(sharingPage) { page in
       page.name = editorNamed.name
       page.symbol = editorNamed.icon.symbol
@@ -127,20 +127,20 @@
     /// Connecting, in the card.
     static let connecting = ViewerMessage(
       isBusy: true,
-      title: "Connecting to MacBook Air",
+      title: "Connecting to Alexander’s MacBook Pro",
       body: "This takes a moment the first time."
     )
 
     /// Connecting that has lasted, saying what to check.
     static let stillConnecting = ViewerMessage(
       isBusy: true,
-      title: "Still connecting to MacBook Air",
-      body: "Make sure MacBook Air is awake and online."
+      title: "Still connecting to Alexander’s MacBook Pro",
+      body: "Make sure Alexander’s MacBook Pro is awake and online."
     )
 
     static let switchPrompt = SwitchPromptState(
-      title: "Leave Studio for MacBook Air?",
-      line: "One device at a time: Studio is told you left.",
+      title: "Leave Everly’s MacBook Pro for Alexander’s MacBook Pro?",
+      line: "One device at a time: Everly’s MacBook Pro is told you left.",
       stay: "Stay",
       confirm: "Switch"
     )
@@ -151,7 +151,7 @@
     static let noHeader = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
 
     static let headerHome = HeaderState(
-      name: "MacBook Air",
+      name: "Alexander’s MacBook Pro",
       status: "Sharing",
       dot: .live,
       controls: nil,
@@ -169,9 +169,9 @@
       header.status = "Waiting for approval"
     }
 
-    /// Studio on the stage, controlled.
+    /// The Mac on the stage, controlled.
     static let headerOnStage = variant(headerHome) { header in
-      header.name = "Studio"
+      header.name = "Everly’s MacBook Pro"
       header.status = "Controlling"
       header.dot = .acting
       header.controls = controlling

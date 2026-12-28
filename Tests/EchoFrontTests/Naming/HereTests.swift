@@ -54,14 +54,14 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.notAllowed("Studio", here: $0) },
-      "Studio didn't allow this iPad",
-      iPhone: "Studio didn't allow this iPhone",
-      onMac: "Studio didn't allow this Mac"
+      "Studio didn’t allow this iPad",
+      iPhone: "Studio didn’t allow this iPhone",
+      onMac: "Studio didn’t allow this Mac"
     ),
     Said(
       { ViewerWords.scannedCantReach("Studio", here: $0) },
-      "Make sure this iPad is on Studio's network, or that Tailscale is on here and on Studio.",
-      iPhone: "Make sure this iPhone is on Studio's network, or that Tailscale is on here and on Studio."
+      "Make sure this iPad is on Studio’s network, or that Tailscale is on here and on Studio.",
+      iPhone: "Make sure this iPhone is on Studio’s network, or that Tailscale is on here and on Studio."
     ),
     Said(
       { ViewerWords.newerThereBody("Studio", here: $0) },
@@ -89,9 +89,9 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.cantDecode("Studio", here: $0) },
-      "This iPad can't show Studio's picture",
-      iPhone: "This iPhone can't show Studio's picture",
-      onMac: "This Mac can't show Studio's picture"
+      "This iPad can’t show Studio’s picture",
+      iPhone: "This iPhone can’t show Studio’s picture",
+      onMac: "This Mac can’t show Studio’s picture"
     ),
     Said(
       { ViewerWords.cantDecodeHelp($0) },
@@ -101,9 +101,9 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.cantDrawTitle($0) },
-      "This iPad can't draw other screens",
-      iPhone: "This iPhone can't draw other screens",
-      onMac: "This Mac can't draw other screens"
+      "This iPad can’t draw other screens",
+      iPhone: "This iPhone can’t draw other screens",
+      onMac: "This Mac can’t draw other screens"
     ),
     Said(
       { ViewerWords.checkCodeBody("Studio", here: $0) },
@@ -113,10 +113,10 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.codesDifferBody("Studio", here: $0) },
-      "The codes didn't match, so this iPad didn't connect. That device may not be Studio.",
-      iPhone: "The codes didn't match, so this iPhone didn't connect. That device may not be Studio.",
+      "The codes didn’t match, so this iPad didn’t connect. That device may not be Studio.",
+      iPhone: "The codes didn’t match, so this iPhone didn’t connect. That device may not be Studio.",
       onMac:
-        "The codes didn't match, so this Mac didn't connect. If they differ again, the device at that address may not be Studio."
+        "The codes didn’t match, so this Mac didn’t connect. If they differ again, the device at that address may not be Studio."
     ),
     Said(
       { ViewerWords.noPictureBody("Studio", here: $0) },
@@ -140,7 +140,7 @@ struct HereTests {
       { ViewerWords.pictureStoppedBody("Studio", here: $0) },
       "Something went wrong on Studio.",
       iPhone: "Something went wrong on Studio.",
-      onMac: "Something went wrong on Studio's side."
+      onMac: "Something went wrong on Studio’s side."
     ),
     Said(
       { ViewerWords.pictureStoppedHelp("Studio", here: $0) },
@@ -168,21 +168,21 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.savingScreen("Studio", here: $0) },
-      "This iPad's screen may sleep sooner while Studio's screen is\u{00A0}still.",
-      iPhone: "This iPhone's screen may sleep sooner while Studio's screen is\u{00A0}still.",
-      onMac: "This Mac's screen may sleep sooner while Studio's screen is\u{00A0}still."
+      "This iPad’s screen may sleep sooner while Studio’s screen is\u{00A0}still.",
+      iPhone: "This iPhone’s screen may sleep sooner while Studio’s screen is\u{00A0}still.",
+      onMac: "This Mac’s screen may sleep sooner while Studio’s screen is\u{00A0}still."
     ),
     Said(
       { ViewerWords.savingNote(.warm, name: "Studio", here: $0) },
-      "This iPad is warm. Studio's picture is slower until it cools.",
-      iPhone: "This iPhone is warm. Studio's picture is slower until it cools.",
-      onMac: "This Mac is warm. Studio's picture is slower until it cools."
+      "This iPad is warm. Studio’s picture is slower until it cools.",
+      iPhone: "This iPhone is warm. Studio’s picture is slower until it cools.",
+      onMac: "This Mac is warm. Studio’s picture is slower until it cools."
     ),
     Said(
       { ViewerWords.savingNote(.hot, name: "Studio", here: $0) },
-      "This iPad is hot. Studio's picture is slower until it cools.",
-      iPhone: "This iPhone is hot. Studio's picture is slower until it cools.",
-      onMac: "This Mac is hot. Studio's picture is slower until it cools."
+      "This iPad is hot. Studio’s picture is slower until it cools.",
+      iPhone: "This iPhone is hot. Studio’s picture is slower until it cools.",
+      onMac: "This Mac is hot. Studio’s picture is slower until it cools."
     ),
   ]
 
@@ -212,8 +212,8 @@ struct HereTests {
     ),
     Said(
       { ShortcutWords.refused(.echoUses, keys: "⌘,", here: $0) },
-      "Echo's menus use ⌘,.",
-      iPhone: "Echo's menus use ⌘,."
+      "Echo’s menus use ⌘,.",
+      iPhone: "Echo’s menus use ⌘,."
     ),
   ]
 

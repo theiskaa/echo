@@ -57,6 +57,8 @@ struct GroundCardPlace: Equatable {
   ///   - rests: Whether the picture rests at Fit.
   ///   - keys: What stands in the row's place, from its leading to its trailing edge; nil while nothing does.
   ///   - fold: The span a fold down through the room takes of its width; nil for none.
+  ///   - laneEnd: Where the room past that fold ends, before the row's last cards (``KeyRowParting``); nil for the
+  ///     room's own end.
   ///   - size: The text's size.
   ///   - key: A key's height at the text's size, which the least room the card takes beside the keys, and its height
   ///     in a row's place of two lines, go by.
@@ -68,6 +70,7 @@ struct GroundCardPlace: Equatable {
     rests: Bool,
     keys: ClosedRange<CGFloat>?,
     fold: ClosedRange<CGFloat>? = nil,
+    laneEnd: CGFloat? = nil,
     at size: DynamicTypeSize,
     key: CGFloat = KeyRowLayout.key,
     margin: CGFloat = .zero
@@ -77,9 +80,10 @@ struct GroundCardPlace: Equatable {
     }
     let width = room.whole.width
     let top = room.rowStand(display: display, rests: rests)
-    let ends = rests ? room.fitted(display: display).maxX : width
+    let across = laneEnd ?? width
+    let ends = min(across, rests ? room.fitted(display: display).maxX : width)
     let least = CornerCardLayout.lineWidth * key / KeyRowLayout.key
-    if !size.isAccessibilitySize, let line = line(beside: keys, ends: ends, in: width, least: least, fold: fold) {
+    if !size.isAccessibilitySize, let line = line(beside: keys, ends: ends, in: across, least: least, fold: fold) {
       let frame = CGRect(
         x: line.span.lowerBound,
         y: top,
@@ -93,9 +97,10 @@ struct GroundCardPlace: Equatable {
     guard !room.hasDeck(display: display), left >= CornerCardLayout.leastUnder(at: size) else {
       return nil
     }
-    let across = keys.map { $0.upperBound - $0.lowerBound } ?? .zero
-    let span = centred(min(max(across, CornerCardLayout.width), CornerCardLayout.widthUnder), in: width, fold: fold)
-    let down = left + max(.zero, margin - edge)
+    let cards = keys.map { $0.upperBound - $0.lowerBound } ?? .zero
+    let span = centred(min(max(cards, CornerCardLayout.width), CornerCardLayout.widthUnder), in: width, fold: fold)
+    // Under a keyboard, or on a fold, there is no such margin to take.
+    let down = left + (room.keyboard == .zero ? max(.zero, margin - edge) : .zero)
     let frame = CGRect(x: span.lowerBound, y: under, width: span.upperBound - span.lowerBound, height: down)
     return GroundCardPlace(inLine: false, frame: frame)
   }

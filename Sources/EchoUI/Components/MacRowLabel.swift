@@ -22,7 +22,7 @@ struct MacRowLabel<Name: View>: View {
           .truncationMode(.middle)
         StateLine(detail: detail, dot: dot, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
           .font(Typography.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .contentTransition(.opacity)
       }
       .lineLimit(1)
@@ -36,7 +36,7 @@ extension MacRowLabel where Name == Text {
     self.init(symbol: symbol, detail: detail, dot: dot, isDimmed: isDimmed) {
       Text(name)
         .font(Typography.name)
-        .foregroundStyle(isDimmed ? .secondary : .primary)
+        .foregroundStyle(isDimmed ? Colors.secondaryLabel : Colors.label)
     }
   }
 }

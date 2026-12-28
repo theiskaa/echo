@@ -20,7 +20,7 @@ struct PermissionEnd: View {
       case .next(let next):
         Text(next)
           .font(Typography.headline)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .transition(Motion.introductionSwap)
       case .present, .passed:
         EmptyView()

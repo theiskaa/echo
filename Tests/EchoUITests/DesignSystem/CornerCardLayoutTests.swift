@@ -36,6 +36,7 @@ struct CornerCardLayoutTests {
     #expect(!onPad(nil))
     #expect(!onPad(least, lesson: true))
     #expect(!onPad(least, at: .accessibility1))
+    #expect(onPad(least + 118, at: .accessibility1))
     #expect(onPad(least + 74, taken: 74))
     #expect(!onPad(least + 73, taken: 74))
   }

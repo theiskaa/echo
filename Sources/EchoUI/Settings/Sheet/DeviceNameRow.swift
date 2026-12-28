@@ -43,7 +43,7 @@ struct DeviceNameRow: View {
         } label: {
           Image(systemName: "xmark.circle.fill")
             .font(Typography.body)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(Colors.secondaryLabel)
             .frame(width: look.rowHeight, height: look.rowHeight, alignment: .trailing)
             .contentShape(Rectangle())
         }

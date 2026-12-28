@@ -118,14 +118,14 @@ struct UnlockField: View {
     oneLineWhereItFits(
       Text("\(Image(systemName: "lock.fill")) \(entry.footnote)")
         .font(Typography.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
     )
   }
 
   private func noteLine(_ note: String) -> some View {
     Text("\(Image(systemName: "exclamationmark.circle.fill")) \(note)")
       .font(Typography.small)
-      .foregroundStyle(Colors.destructive)
+      .foregroundStyle(Colors.destructiveInk)
   }
 
   // On one line where the message leaves it room, wider than the field as the lock screen's own lines under its field
@@ -135,8 +135,15 @@ struct UnlockField: View {
       line
         .lineLimit(1)
         .fixedSize()
-      line
-        .fixedSize(horizontal: false, vertical: true)
+      if ControlLayout.growsWithText {
+        EvenRows {
+          line
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      } else {
+        line
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
   }
 

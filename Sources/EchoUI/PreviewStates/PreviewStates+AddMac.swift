@@ -4,20 +4,20 @@
   extension PreviewStates {
     static var nameField: NameFieldState {
       let device = SampleDevice.current.name
-      return NameFieldState(label: "This \(device)'s name", text: "", placeholder: device)
+      return NameFieldState(label: "This \(device)’s name", text: "", placeholder: device)
     }
 
     static var nameFieldTyped: NameFieldState {
       var field = nameField
-      field.label = "Office will see this \(SampleDevice.current.name) as"
-      field.text = "Maya's \(SampleDevice.current.name)"
+      field.label = "Alexander’s MacBook Pro will see this \(SampleDevice.current.name) as"
+      field.text = "Maya’s \(SampleDevice.current.name)"
       return field
     }
 
     /// What Macs will see this device as, until it first pairs.
     static var seenAs: SeenAsState {
       let device = SampleDevice.current.name
-      return SeenAsState(title: "This \(device)'s name", name: device)
+      return SeenAsState(title: "This \(device)’s name", name: device)
     }
 
     /// The page with a Mac found on this network, on a device that can't scan.
@@ -63,7 +63,7 @@
     }
 
     static let localNetworkOff = LocalNetworkNoteState(
-      text: "Local Network is off for Echo, so it can't find devices on this network.",
+      text: "Local Network is off for Echo, so it can’t find devices on this network.",
       openSettings: "Open Settings"
     )
 
@@ -106,7 +106,7 @@
     /// The page once the person said no to the camera, which Settings turns on again.
     static var addMacScanDenied: AddMacPageState {
       var page = addMacScan
-      page.scan?.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
+      page.scan?.note = "Echo can’t use the camera. Turn on Camera for Echo in Settings."
       page.scan?.openSettings = "Open Settings"
       return page
     }
@@ -121,7 +121,7 @@
     /// The page once the camera, though allowed, couldn't scan.
     static var addMacScanUnavailable: AddMacPageState {
       var page = addMacScan
-      page.scan?.note = "The camera can't scan right now."
+      page.scan?.note = "The camera can’t scan right now."
       return page
     }
 

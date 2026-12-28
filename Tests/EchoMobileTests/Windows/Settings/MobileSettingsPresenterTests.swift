@@ -26,7 +26,7 @@ struct MobileSettingsPresenterTests {
     #expect(own.clear == "Clear")
     #expect(own.footnote == "Your other devices see this name. Clear it to go back to iPad.")
     #expect(!own.isEditing)
-    #expect(settings(name: "Maya's iPad").device.name == "Maya's iPad")
+    #expect(settings(name: "Maya’s iPad").device.name == "Maya’s iPad")
   }
 
   @Test("this iPad's name being changed shows as typed, empty too, and opens no Mac's editor")
@@ -103,7 +103,7 @@ struct MobileSettingsPresenterTests {
     let iPad = settings(pointing: nil, here: .iPad).touch
     #expect(
       iPad.pointingLine
-        == "Uses Trackpad on this iPad, or Touch when it's upright and the picture leaves no room for the trackpad."
+        == "Uses Trackpad on this iPad, or Touch when it’s upright and the picture leaves no room for the trackpad."
     )
     #expect(iPad.pointingFootnote == "A device can have its own way of pointing, on its page.")
   }
@@ -114,10 +114,10 @@ struct MobileSettingsPresenterTests {
     let work = MacPointing(choiceID: "other", id: "Work.local", name: "Work", way: .trackpad, isOpen: true)
     let one = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio], here: .iPhone)
     #expect(one.macs == [MacPointingState(id: "key", page: "Studio.local", name: "Studio", way: "Touch")])
-    #expect(one.pointingFootnote == "Studio has its own way of pointing, so the choice above doesn't change it.")
+    #expect(one.pointingFootnote == "Studio has its own way of pointing, so the choice above doesn’t change it.")
     let both = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio, work], here: .iPhone)
     #expect(
-      both.pointingFootnote == "These devices have their own way of pointing, so the choice above doesn't change them."
+      both.pointingFootnote == "These devices have their own way of pointing, so the choice above doesn’t change them."
     )
     let menu = try #require(both.macs.last?.menu)
     #expect(menu == MenuRowState(title: "Work", choices: ["Default", "Trackpad", "Touch"], chosen: 1))
@@ -179,7 +179,7 @@ struct MobileSettingsPresenterTests {
   func files() {
     let state = settings()
     #expect(state.files.title == "Files")
-    #expect(state.files.choices == ["Place where I'm working", "Save to Downloads/Echo"])
+    #expect(state.files.choices == ["Place where I’m working", "Save to Downloads/Echo"])
     #expect(state.files.chosen == 0)
     #expect(settings(sentFiles: .save).files.chosen == 1)
     #expect([0, 1, 2].map(MobileSettingsPresenter.sentFiles) == [.place, .save, .place])
@@ -263,8 +263,8 @@ struct MobileSettingsPresenterTests {
     #expect(control.swipeKey.choices == ["With ⌃", "With ⌥", "Off"])
     #expect(control.swipeKey.chosen == 0)
     let line = """
-      Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as three \
-      fingers do on a Mac. A Magic Mouse's scroll with ⌃ held swipes too, as the two can't be told apart.
+      Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app’s windows and your desktops, as three \
+      fingers do on a Mac. A Magic Mouse’s scroll with ⌃ held swipes too, as the two can’t be told apart.
       """
     #expect(control.hardwareFootnote == line)
     let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(swipeKey: .off))).keyboard

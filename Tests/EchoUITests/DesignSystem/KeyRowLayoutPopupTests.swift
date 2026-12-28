@@ -5,6 +5,23 @@ import Testing
 @testable import EchoUI
 
 struct KeyRowLayoutPopupTests {
+  @Test("the panel of commands keeps to the room under a fold, unless it stands over it or has too little there")
+  func panelUnderFold() {
+    #expect(KeyRowLayout.panelRoom(700, underFold: 300, crease: .zero) == 300)
+    #expect(KeyRowLayout.panelRoom(400, underFold: 20, crease: 40) == 360)
+    #expect(KeyRowLayout.panelRoom(700, underFold: 20, crease: .zero) == 700)
+    #expect(KeyRowLayout.panelRoom(700, underFold: .infinity, crease: .zero) == 700)
+  }
+
+  @Test("over a row right under a fold the arrows' dial stands over the fold too")
+  func dialOverFold() {
+    let key = CGRect(x: 180, y: 0, width: 48, height: 48)
+    let flat = KeyRowLayout.dialPlace(over: key, row: 400, above: 420)
+    let folded = KeyRowLayout.dialPlace(over: key, row: 400, above: 420, crease: 48)
+    #expect(folded.point.y == flat.point.y - 48)
+    #expect(folded.side == flat.side)
+  }
+
   private func key(at x: CGFloat) -> CGRect {
     CGRect(x: x, y: 0, width: 40, height: 40)
   }

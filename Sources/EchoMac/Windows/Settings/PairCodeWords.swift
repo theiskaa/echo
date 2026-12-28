@@ -24,11 +24,11 @@ enum PairCodeWords {
     comment: "Pairing sheet: until the code shows, in one line"
   )
   static let cantScanTitle = String(
-    localized: "Can't scan?",
+    localized: "Can’t scan?",
     comment: "Pairing sheet: the link that opens the ways to pair without a camera"
   )
   static let cantScan = String(
-    localized: "Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
+    localized: "Pair from Echo’s list on your iPhone or iPad, or type this Mac’s Tailscale name.",
     comment: "Pairing sheet: the ways to pair without a camera"
   )
   static let close = String(localized: "Close", comment: "Pairing sheet: closes it")

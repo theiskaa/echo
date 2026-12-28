@@ -12,7 +12,7 @@ struct CardWords: View {
       if let detail {
         Text(detail)
           .font(Typography.settingsDetail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
     }
     .fixedSize(horizontal: false, vertical: true)

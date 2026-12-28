@@ -28,7 +28,7 @@ public enum CornerCardLayout {
   /// - Parameter size: The text's size.
   /// - Returns: The height.
   static func leastUnder(at size: DynamicTypeSize) -> CGFloat {
-    size.isAccessibilitySize ? stacked * 2 : padRoom
+    padRoom(at: size)
   }
 
   /// Its distance from the pad's top and sides, where it stands on the pad under the picture.
@@ -46,6 +46,18 @@ public enum CornerCardLayout {
   static let leastHeight: CGFloat = 44
   /// The largest text a card shortened to fit a small room shows, past which its words would leave no room again.
   static let shortLargestText = DynamicTypeSize.xxxLarge
+
+  /// The largest text any other shows: past it a card on a phone's pad leaves a finger no room.
+  static let largestText = ControlLayout.noteLargestText
+
+  /// What it takes of the pad, the gap to the next card included: ``padRoom``, or with its buttons under its words at
+  /// an accessibility size, as at ``largestText``.
+  ///
+  /// - Parameter size: The text's size.
+  /// - Returns: The room.
+  static func padRoom(at size: DynamicTypeSize) -> CGFloat {
+    size.isAccessibilitySize ? stacked * 2 : padRoom
+  }
 
   /// How the card fits a room so wide with its text at a size: its buttons beside its words, or under them where the
   /// room is too narrow for both or the text is at an accessibility size, so the words have the card's whole width.
@@ -66,14 +78,13 @@ public enum CornerCardLayout {
   ///   - pad: The pad as it is drawn; nil while none is.
   ///   - taken: What the stats' numbers over the card take of it, while they stand there.
   ///   - lesson: Whether the trackpad's lesson runs.
-  ///   - size: The text's size: at an accessibility size the card, its buttons under its words, leaves a pad too
-  ///     little.
+  ///   - size: The text's size.
   /// - Returns: Whether it does.
   static func onPad(_ pad: CGRect?, taken: CGFloat, lesson: Bool, at size: DynamicTypeSize) -> Bool {
-    guard let pad, !lesson, !size.isAccessibilitySize else {
+    guard let pad, !lesson else {
       return false
     }
-    return pad.height - taken - padRoom >= PadRoom.least(across: pad.width)
+    return pad.height - taken - padRoom(at: size) >= PadRoom.least(across: pad.width)
   }
 
   /// How far in from the pad's top the pad's own note stands: under the cards there, the stats and the files card.

@@ -10,8 +10,9 @@ struct ValueWayRow: View {
   var body: some View {
     Button(action: action) {
       FormRow(title: title) {
-        RowWay(value: value)
+        RowValue(value: value)
       }
+      .leadingOn()
       .contentShape(Rectangle())
     }
     .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))

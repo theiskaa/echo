@@ -10,7 +10,7 @@ struct MobilePictureStateTests {
   private let watched = ViewerChromeState(
     name: "Studio",
     status: "Watching",
-    screenLabel: "Studio's screen",
+    screenLabel: "Studio’s screen",
     dot: .live,
     hasPicture: true,
     mode: .watching,

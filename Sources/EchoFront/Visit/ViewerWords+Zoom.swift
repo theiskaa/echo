@@ -45,8 +45,8 @@ extension ViewerWords {
     return String(
       localized: "\(chrome.status), \(said), showing \(across)% across, \(down)% down",
       comment: """
-        VoiceOver: the zoomed picture's value: where the visit stands, how large it shows, and where the middle of \
-        what shows stands on the Mac's display, in percents from its left and its top
+        VoiceOver: the zoomed picture’s value: where the visit stands, how large it shows, and where the middle of \
+        what shows stands on the Mac’s display, in percents from its left and its top
         """
     )
   }

@@ -144,21 +144,20 @@ enum MobilePresenter {
         nameField(MobileWords.seesAs(row.name, here: facts.here), text: $0, placeholder: ownName)
       }
       let availability = MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id)
-      var shown = MobileMacPageState(
-        page: page(
-          mac,
-          row: row,
-          facts: facts,
-          opening: opening,
-          visiting: visiting,
-          editor: editor
-        ),
-        steps: availability == .notSharing ? HomeWords.turnOnSharing(row.name) : [],
-        control: controllable.contains(mac.id) ? HomeWords.openControlling : nil,
-        // It stays while the Mac is asked once more, so the page doesn't change under the finger for a moment.
-        otherKey: mac.otherKey && visiting != mac.id ? otherKeyNote : nil,
-        naming: field
+      var shown = page(
+        mac,
+        row: row,
+        facts: facts,
+        opening: opening,
+        visiting: visiting,
+        controls: preferences.startsInControl,
+        editor: editor
       )
+      shown.steps = availability == .notSharing ? HomeWords.turnOnSharing(row.name) : []
+      shown.control = controllable.contains(mac.id) ? HomeWords.openControlling : nil
+      // It stays while the Mac is asked once more, so the page doesn't change under the finger for a moment.
+      shown.otherKey = mac.otherKey && visiting != mac.id ? otherKeyNote : nil
+      shown.naming = field
       if mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
         shown.localNetwork = localNetwork
       }
@@ -380,8 +379,9 @@ enum MobilePresenter {
     facts: PageFacts,
     opening: String?,
     visiting: String?,
+    controls: Bool,
     editor: MacEditorState?
-  ) -> MacPageState {
+  ) -> MobileMacPageState {
     let route = row.dot == .live ? facts.routes[mac.id] : nil
     var page = MacPagePresenter.page(
       mac,
@@ -395,9 +395,9 @@ enum MobilePresenter {
     )
     // While another Mac is open here, opening this one leaves it, as its row says. One never paired pairs, as its row
     // on the home says.
-    let name = row.name.inSentence
     let pairs = mac.pairedKey == nil && visiting != mac.id
-    let opens = pairs ? MobileWords.pairWith(name) : visiting == nil ? MobileWords.open(name) : row.open
+    let opens = HomeWords.opens(row.name, controls: controls)
+    var (symbol, spoken): (String?, String?) = (nil, nil)
     let tryAgain = visiting == nil ? HomeWords.tryAgain : row.open
     switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
     case .offline:
@@ -410,9 +410,15 @@ enum MobilePresenter {
     case .otherKey:
       page.line = MobileWords.mayNotBePaired
     case .opening, .visiting, .sharing, .unknown:
-      page.open = opens
+      if pairs {
+        (page.open, spoken) = (MobileWords.pair, MobileWords.pairWith(row.name.inSentence))
+      } else if visiting == nil {
+        (page.open, spoken, symbol) = (opens.words, opens.spoken, opens.symbol)
+      } else {
+        page.open = row.open
+      }
     }
-    return page
+    return MobileMacPageState(page: page, openSymbol: symbol, openSpoken: spoken)
   }
 
   // What the page of a Mac that answered with another key says in its button's place.

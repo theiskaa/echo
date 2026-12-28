@@ -35,10 +35,14 @@ struct MobileBarLayout: Equatable {
     leaveApart = controls
   }
 
-  /// Whether the Mac's name stands over its state rather than beside it: beside Watch and Control as one button, and
-  /// on a bar of the middle width, so the state is never cut, but beside the display's button too on a bar under
-  /// 390 points (``ViewerLayout/modeSwitch(width:oneColumn:)``).
+  /// Whether the Mac's name stands over its state rather than beside it: on every bar one column wide, and on one of
+  /// the middle width, so neither takes the other's room.
   var stacked: Bool {
-    modeSwitch == .button || middle
+    isNarrow || middle
+  }
+
+  /// Whether the bar is one column wide, where the name's line is the name's alone (``HeaderTitle/keepsNameLine``).
+  var isNarrow: Bool {
+    modeSwitch.displaysInMenu
   }
 }

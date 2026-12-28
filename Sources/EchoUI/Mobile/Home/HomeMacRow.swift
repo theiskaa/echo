@@ -14,8 +14,6 @@ struct HomeMacRow: View {
   let mac: HomeMacState
   /// Whether it is the row chosen, its page beside the list.
   let isChosen: Bool
-  /// The most lines its name takes (``HomeLayout/nameLines(oneColumn:)``).
-  var nameLines = 1
   /// The corner of what lights under it as it is pressed or chosen.
   let corner: CGFloat
   let tap: () -> Void
@@ -31,7 +29,7 @@ struct HomeMacRow: View {
       row
         .padding(.leading, HomeLayout.cardInset)
         .padding(.trailing, mac.action.endsInSlot ? HomeLayout.infoInset : HomeLayout.cardInset)
-        .padding(.vertical, Spacing.s)
+        .padding(.vertical, HomeLayout.rowRise)
         .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
     // Under the info button, which these words would otherwise be said for too.
@@ -50,7 +48,7 @@ struct HomeMacRow: View {
         .buttonStyle(.borderless)
         .padding(.trailing, HomeLayout.infoInset)
         // Beside the tile where the words stand under it, as the slot it stands over is.
-        .padding(.top, wordsUnder ? Spacing.s + max(.zero, tileSide - infoSide) / 2 : .zero)
+        .padding(.top, wordsUnder ? HomeLayout.rowRise + max(.zero, tileSide - infoSide) / 2 : .zero)
         .accessibilityLabel(mac.info)
         .transition(.opacity)
       }
@@ -61,10 +59,10 @@ struct HomeMacRow: View {
     .geometryGroup()
   }
 
-  // The tile and the words, then the row's end; where text is at an accessibility size the word for pairing goes
-  // under them where the two don't fit side by side, and the info button's room stands beside the tile, the words
-  // under both at the row's whole width, so the name and the line wrap between whole words and none is cut or broken.
-  // The words stay one view whatever the end, so a change of where the Mac stands changes them in place.
+  // The tile and the words, then the row's end; where text is at an accessibility size the word for pairing goes under
+  // them where the two don't fit side by side, and the info button's room stands beside the tile, the words under both
+  // at the row's whole width, and Switch under those, so the name and the line wrap between whole words and none is cut
+  // or broken. The words stay one view whatever the end, so a change of where the Mac stands changes them in place.
   @ViewBuilder private var row: some View {
     if !mac.action.endsInSlot && ControlLayout.controlMayGoUnder(at: textSize) {
       BesideOrUnderLayout(gap: HomeLayout.gap, spacing: Spacing.s) {
@@ -76,14 +74,17 @@ struct HomeMacRow: View {
         HStack(spacing: HomeLayout.gap) {
           tile
           Spacer(minLength: 0)
-          end
+          slot
         }
         words
+        if case .switchTo(let word) = mac.action {
+          switchWord(word)
+        }
       }
     } else {
       HStack(spacing: HomeLayout.gap) {
         lead
-        Spacer(minLength: 0)
+          .frame(maxWidth: .infinity, alignment: .leading)
         end
       }
     }
@@ -101,7 +102,7 @@ struct HomeMacRow: View {
         .font(isChosen ? Typography.headline : Typography.name)
         // A long name is cut after the lines it may take; where text is at an accessibility size, when the words stand
         // under the tile, it is never cut, as the name says which Mac the row is.
-        .lineLimit(textSize.isAccessibilitySize ? nil : nameLines)
+        .lineLimit(textSize.isAccessibilitySize ? nil : HomeLayout.nameLines)
         .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
       HomeLine(line: mac.summary.line, status: mac.summary.status, dot: mac.summary.dot?.color)
         .font(Typography.caption)
@@ -156,22 +157,26 @@ struct HomeMacRow: View {
       } else {
         Text(word)
           .font(Typography.body)
-          .foregroundStyle(.tint)
+          .foregroundStyle(Colors.accentInk)
           .accessibilityHidden(true)
           .transition(.opacity)
       }
     case .switchTo(let word):
       HStack(spacing: .zero) {
-        Text(word)
-          .font(Typography.body)
-          .foregroundStyle(.tint)
-          .accessibilityHidden(true)
+        switchWord(word)
         slot
       }
       .transition(.opacity)
     case .busy, .open, .page:
       slot
     }
+  }
+
+  private func switchWord(_ word: String) -> some View {
+    Text(word)
+      .font(Typography.body)
+      .foregroundStyle(Colors.accentInk)
+      .accessibilityHidden(true)
   }
 
   // The info button's room, where a spinner turns while the Mac opens.

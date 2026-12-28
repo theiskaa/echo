@@ -74,34 +74,43 @@ struct MessageTail: View {
       }
     }
     .font(Typography.small)
-    .foregroundStyle(.secondary)
+    .foregroundStyle(Colors.secondaryLabel)
     .accessibilityElement(children: .combine)
   }
 
-  // A path stands beside its lead where both fit on one line, else on a line of its own, and only one too long for
-  // that is broken.
+  // A path stands beside its lead where both fit on one line, else on a line of its own, and one too long
+  // for that is broken, on iOS on lines of like length under its lead.
   @ViewBuilder private func helpLine(_ lead: String, path: String?) -> some View {
     // Secondary, not tertiary: tertiary is under 2.3:1 on the stage in either appearance.
     if let path {
       let lead = Text(lead)
         .font(Typography.help)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
       let strong = Text(path)
         .font(Typography.helpStrong)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(ViewerLayout.helpPath)
       ViewThatFits(in: .horizontal) {
         Text("\(lead) \(strong)")
         VStack(spacing: 0) {
           lead
           strong
         }
-        Text("\(lead) \(strong)")
+        if ControlLayout.growsWithText {
+          VStack(spacing: 0) {
+            lead
+            EvenWords(path)
+              .font(Typography.helpStrong)
+              .foregroundStyle(ViewerLayout.helpPath)
+          }
+        } else {
+          Text("\(lead) \(strong)")
+        }
       }
       .accessibilityElement(children: .combine)
     } else {
       EvenWords(lead)
         .font(Typography.help)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
     }
   }
 }

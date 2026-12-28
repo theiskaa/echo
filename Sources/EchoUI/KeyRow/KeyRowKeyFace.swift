@@ -40,6 +40,7 @@ struct KeyRowKeyFace: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.keyInk) private var keyInk
+  @Environment(\.keyFaceScale) private var faceScale
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.keysSettle) private var settles
   @Environment(\.keyRowSlideFeed) private var device
@@ -80,7 +81,7 @@ struct KeyRowKeyFace: View {
     switch cap.face {
     case .more: Label(cap.name, systemImage: KeyRowSymbols.more)
     case .pageArrow(let up): Label(cap.name, systemImage: up ? KeyRowSymbols.up : KeyRowSymbols.down)
-    case .word, .symbol, .arrows: KeyRowGlyph(face: cap.face)
+    case .word, .shortcut, .symbol, .arrows: KeyRowGlyph(face: cap.face)
     }
   }
 
@@ -190,8 +191,8 @@ struct KeyRowKeyFace: View {
   // Where the face's ink stands in its line; a symbol's is drawn centred already.
   private var ink: KeyInk {
     switch cap.face {
-    case .word(let word): keyInk(word, wordSize)
-    case .symbol, .pageArrow, .arrows, .more: KeyInk(offset: .zero, height: glyphSize)
+    case .word(let word): keyInk(word, wordSize * faceScale)
+    case .shortcut, .symbol, .pageArrow, .arrows, .more: KeyInk(offset: .zero, height: glyphSize * faceScale)
     }
   }
 

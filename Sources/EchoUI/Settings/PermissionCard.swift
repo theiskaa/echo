@@ -21,11 +21,11 @@ struct PermissionCard: View {
         .accessibilityAddTraits(.isHeader)
       Text(row.detail)
         .font(Typography.settingsDetail)
-        .foregroundStyle(row.isWarning ? HierarchicalShapeStyle.primary : .secondary)
+        .foregroundStyle(row.isWarning ? Colors.label : Colors.secondaryLabel)
       if let hint = row.hint {
         Text(hint)
           .font(Typography.settingsDetail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
     }
     .fixedSize(horizontal: false, vertical: true)

@@ -16,7 +16,7 @@ struct KeyRowCallout: View {
       if let keys = cap.keys {
         Text(keys)
           .font(Typography.rowCallout)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
     }
     .lineLimit(1)

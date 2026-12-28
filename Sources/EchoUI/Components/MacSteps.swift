@@ -10,9 +10,10 @@ struct MacSteps: View {
   var share = ""
   /// What they stand on; nil for a list's card.
   var ground: Color?
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
-    FormGroup(look: .page, rowsLead: .icon, ground: ground) {
+    FormGroup(look: .page, rowsLead: textSize.isAccessibilitySize ? .nothing : .icon, ground: ground) {
       ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
         MacStep(number: index + 1, text: step, link: index == .zero ? link : nil, share: share)
       }

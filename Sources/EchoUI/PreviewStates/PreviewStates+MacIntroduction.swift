@@ -6,7 +6,7 @@
     /// The middle of a page in its box.
     static let introductionBox = introductionRooms[2].middle(showsPicture: true)
 
-    static let finishing = IntroductionLine(title: "Finish setting up", detail: "This Mac isn't shared yet")
+    static let finishing = IntroductionLine(title: "Finish setting up", detail: "This Mac isn’t shared yet")
 
     /// The permissions in every state they go through.
     static let introductionPermissions = [
@@ -19,7 +19,7 @@
       PreviewSample(
         name: "Both on, one refused until Echo reopens",
         state: variant(permissions(.on("Allowed"), .present)) { rows in
-          rows[1].detail = "Others can't see this Mac. Reopen Echo to fix it."
+          rows[1].detail = "Others can’t see this Mac. Reopen Echo to fix it."
           rows[1].ask = nil
         }
       ),
@@ -116,7 +116,7 @@
       devices.notice = MacDevicesState.Notice(
         symbol: "wifi.exclamationmark",
         line: IntroductionLine(
-          title: "Echo can't look around",
+          title: "Echo can’t look around",
           detail: "Turn on Echo in System Settings, Privacy & Security, Local Network."
         ),
         isLooking: false
@@ -149,7 +149,7 @@
     static let introductionPaired = variant(introductionFound) { devices in
       devices.macs[0].end = .paired
       (devices.macs[0].mac.detail, devices.macs[0].mac.dot) = ("Opens from this Mac, and this Mac from it.", nil)
-      devices.phone?.joined = "Anna's iPhone is paired"
+      devices.phone?.joined = "Anna’s iPhone is paired"
     }
 
     /// On a Mac used only to see others.
@@ -185,12 +185,12 @@
       PreviewSample(name: "Allow, one to go", state: macOneToGo),
       PreviewSample(name: "Allow, the second asked first", state: macPassed),
       PreviewSample(name: "Allow, both on", state: macAllowed),
-      PreviewSample(name: "Allow, sharing couldn't start", state: macAllowedProblem),
+      PreviewSample(name: "Allow, sharing couldn’t start", state: macAllowedProblem),
       PreviewSample(name: "Allow, only seeing", state: macShortcuts),
       PreviewSample(name: "Add, looking", state: macAdd),
       PreviewSample(name: "Add, found", state: macFound),
       PreviewSample(name: "Add, paired", state: macPaired),
-      PreviewSample(name: "Add, sharing couldn't start", state: macProblem),
+      PreviewSample(name: "Add, sharing couldn’t start", state: macProblem),
       PreviewSample(name: "Add, only seeing", state: macOnlyMacs),
       PreviewSample(name: "Connecting", state: macConnecting),
       PreviewSample(name: "Check the code", state: macChecking),
@@ -263,7 +263,7 @@
       frame: variant(introductionPage) { frame in
         (frame.step, frame.place) = (.add, 3)
         frame.title = "Add your other devices"
-        frame.line = "Pair one now, or later from Echo's window."
+        frame.line = "Pair one now, or later from Echo’s window."
         frame.main?.title = "Done"
         frame.steps = introductionSteps(at: 3)
       },
@@ -273,7 +273,7 @@
     static let macFound = variant(macAdd) { $0.body = .devices(introductionFound) }
 
     static let macPaired = variant(macAdd) { state in
-      state.frame.line = "Paired. Add another, or you're done."
+      state.frame.line = "Paired. Add another, or you’re done."
       state.body = .devices(introductionPaired)
     }
 

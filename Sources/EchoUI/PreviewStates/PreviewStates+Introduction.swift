@@ -35,7 +35,7 @@
       ($0.step, $0.place) = (.add, 3)
       $0.title = "Let your devices in"
       $0.line = "The system asks you to turn these on yourself. Echo waits here."
-      $0.note = "While it is locked, only devices you let unlock it can use it. While it's asleep, none can."
+      $0.note = "While it is locked, only devices you let unlock it can use it. While it’s asleep, none can."
       $0.main = IntroductionButton(title: "Not Now", event: .introduction(.next))
       $0.steps = introductionSteps(at: 2)
     }

@@ -2,7 +2,7 @@
   import SwiftUI
 
   extension PreviewStates {
-    /// The window over Studio's picture while another app drags files over it: controlled, its edge lit with the note
+    /// The window over the Mac's picture while another app drags files over it: controlled, its edge lit with the note
     /// to drop at its foot, over the keys row; and only watched, no edge, the note saying to take control first.
     static var mobileDropWindows: [PreviewSample<MobileMainState>] {
       [
@@ -15,7 +15,7 @@
       let controlled = variant(mobileControlled) {
         $0.status = "Controlling"
         $0.dropping = true
-        $0.note = "Drop to send to Studio"
+        $0.note = "Drop to send to Everly’s MacBook Pro"
       }
       return variant(mobileShowing(MobilePictureState(shape: displayShape, chrome: controlled))) {
         $0.keys = keyRow

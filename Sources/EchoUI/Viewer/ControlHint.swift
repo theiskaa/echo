@@ -15,8 +15,9 @@ struct ControlHint: View {
       }
       Text(hint.words)
         .font(Typography.small)
-        .lineLimit(ControlLayout.growsWithText ? 1 : nil)
-        .minimumScaleFactor(ControlLayout.growsWithText ? Typography.oneLineLeastScale : 1)
+        .multilineTextAlignment(.center)
+        .lineLimit(ControlLayout.growsWithText ? 2 : nil)
+        .padding(.vertical, ControlLayout.wrappedButtonPadding)
     }
     .foregroundStyle(Colors.inkOnStage)
     .padding(.horizontal, MainLayout.hintPadding)

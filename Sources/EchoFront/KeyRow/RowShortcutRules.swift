@@ -51,6 +51,19 @@ package enum RowShortcutRules {
     KeyCharacters.symbols(shortcut.modifiers) + face(shortcut.key)
   }
 
+  // The most characters a key on the row shows on one line. Not measured.
+  private static let longestLine = 3
+
+  /// What a shortcut's key on the row shows: its keys on one line, or, of more than three characters, its modifiers
+  /// over its key, as on one line those shrink until nobody can read them.
+  ///
+  /// - Returns: The face.
+  package static func shown(_ shortcut: RowShortcut) -> KeyRowFace {
+    let (modifiers, key) = (KeyCharacters.symbols(shortcut.modifiers), face(shortcut.key))
+    let isLong = modifiers.count + key.count > longestLine
+    return isLong && !modifiers.isEmpty ? .shortcut(modifiers: modifiers, key: key) : .word(modifiers + key)
+  }
+
   /// A key as a shortcut writes it.
   ///
   /// - Returns: Its symbol or name.

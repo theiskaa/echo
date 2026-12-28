@@ -35,7 +35,7 @@ struct NewDevicesCard: View {
           .lineLimit(2)
           .multilineTextAlignment(.center)
       }
-      .foregroundStyle(control == row.control ? HierarchicalShapeStyle.primary : .secondary)
+      .foregroundStyle(control == row.control ? Colors.label : Colors.secondaryLabel)
       .padding(.horizontal, Spacing.xs)
       .frame(maxWidth: .infinity, minHeight: SettingsLayout.choiceHeight)
       .settingsInset()

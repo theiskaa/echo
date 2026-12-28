@@ -5,7 +5,7 @@ import SwiftUI
 /// Mac's sound; and a menu named for the Mac with its own, where the page has them nowhere else.
 struct ViewMenuItems: View {
   let state: WindowItemsState
-  /// The Mac's sound, heard or muted from here as from its mark after the Mac's name; nil for none.
+  /// The Mac's sound, heard or muted from here as from its mark in the bar; nil for none.
   var sound: SoundButtonState?
   let send: (MobileEvent) -> Void
 

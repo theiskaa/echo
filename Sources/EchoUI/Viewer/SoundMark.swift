@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// The other Mac's sound after its name, in the bar over a visit on iOS: a quiet symbol that says whether it plays here
-/// and, tapped, plays it or mutes it, so nothing stands over the picture; held sideways a phone has no bar, and the
-/// speaker stands on the picture instead (``SoundButton``). It pulses while sound is asked for and not
-/// yet playing.
+/// The other Mac's sound beside its name and where it stands, in the bar over a visit on iOS: a quiet symbol that says
+/// whether it plays here and, tapped, plays it or mutes it, so nothing stands over the picture; held sideways a phone
+/// has no bar, and the speaker stands on the picture instead (``SoundButton``). It pulses while sound is asked for and
+/// not yet playing.
 struct SoundMark: View {
   let state: SoundButtonState
+  /// How far a tap reaches past the symbol.
+  var reach = ViewerLayout.markReach(beside: nil)
   /// Asks to hear the sound (true), or mutes it (false), as the mark drawn offers.
   let press: (Bool) -> Void
 
@@ -15,14 +17,14 @@ struct SoundMark: View {
     } label: {
       Image(systemName: state.symbol)
         .font(Typography.soundMark)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .opacity(state.isDimmed ? ViewerLayout.soundDimmed : 1)
         .contentTransition(.symbolEffect(.replace))
         .symbolEffect(.pulse, isActive: state.look == .starting)
         // Reached a touch's width round it, though laid out at the size it draws.
-        .padding(ViewerLayout.soundMarkReach)
+        .padding(reach)
         .contentShape(Rectangle())
-        .padding(-ViewerLayout.soundMarkReach)
+        .padding(reach.negated)
     }
     .buttonStyle(.plain)
     .fixedSize()

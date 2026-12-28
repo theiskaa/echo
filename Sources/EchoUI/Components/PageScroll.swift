@@ -9,8 +9,6 @@ import SwiftUI
 struct PageScroll<Page: View>: View {
   /// Where a page shorter than its room stands in it.
   var alignment = Alignment.center
-  /// Its inset at the room's sides.
-  var inset = Spacing.xl
   /// The space over it, from the room's height; none unless it starts at the top.
   var top: (CGFloat) -> CGFloat = { _ in .zero }
   @ViewBuilder let page: Page
@@ -21,7 +19,7 @@ struct PageScroll<Page: View>: View {
       ScrollViewReader { scroller in
         ScrollView {
           page
-            .padding(.horizontal, inset)
+            .padding(.horizontal, HomeLayout.inset)
             .padding(.top, top(room.size.height))
             .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: alignment)
         }

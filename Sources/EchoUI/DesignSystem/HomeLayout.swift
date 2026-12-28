@@ -11,13 +11,15 @@ enum HomeLayout {
   static let headingGap = Spacing.s
   /// From the open card's and a row's sides to what they hold, and from a section's sides to its heading, so the
   /// headings, the tiles under them and Echo's mark over them start on one edge.
-  static let cardInset = Spacing.m
+  static let cardInset = Spacing.l
   /// Above and below what the open card holds.
   static let cardRise: CGFloat = 10
   /// Between a tile or the picture, the words, and what stands at the end.
   static let gap = Spacing.m
   /// The least a row takes down.
   static let row: CGFloat = 68
+  /// The least above and below what a row holds.
+  static let rowRise = Spacing.m
   /// How far a touch may move on a row and still tap it: past the 10 points from which iOS scrolls, so a scroll takes
   /// its touch first, and past what a finger wanders in a tap.
   static let tapReach: CGFloat = 24
@@ -25,14 +27,20 @@ enum HomeLayout {
   static let tile: CGFloat = 44
   static let tileCorner: CGFloat = 12
   static let tileIcon: CGFloat = 22
+  /// The most lines a Mac's name takes in its row, where text isn't at an accessibility size: enough to tell two long
+  /// names apart beside Switch on the narrowest phone.
+  static let nameLines = 2
   /// The corner of a row that stands alone, each chosen by itself, with room for the list and the page.
-  static let rowCorner: CGFloat = 18
+  static let rowCorner: CGFloat = 20
   /// The picture's place in the open card, in a card at least ``wideCard`` wide and in a narrower one.
   static let picture = CGSize(width: 96, height: 60)
   static let pictureNarrow = CGSize(width: 84, height: 52)
   static let wideCard: CGFloat = 340
   /// The Mac's symbol in the picture's place.
   static let pictureIcon: CGFloat = 26
+  /// The sign on the picture's corner that a tap shows the visit large, a dark circle, and from it to the corner.
+  static let pictureSign: CGFloat = 22
+  static let pictureSignInset = Spacing.xs
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
@@ -47,18 +55,28 @@ enum HomeLayout {
   /// at 26 pt, which the bar's row holds, so it is never cut.
   static let lockupLargest = DynamicTypeSize.xxLarge
   /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row
-  /// holds the window's controls and the lockup at its leading end, and Settings and the sidebar's button at its
-  /// trailing end.
+  /// holds the window's controls and the lockup at its leading end, and the scan button, where the list outgrows its
+  /// room, Settings and the sidebar's button at its trailing end.
   static let listColumn: CGFloat = 344
+
+  /// How wide the list's column stands beside the page now: ``listColumn``, or with the window folded down its middle,
+  /// up to the middle of the fold, so the list has one half and the page the other.
+  ///
+  /// - Parameter fold: The span a fold takes of the window's width, or nil for none.
+  /// - Returns: The width.
+  static func listColumn(clear fold: ClosedRange<CGFloat>?) -> CGFloat {
+    fold.map { max(listColumn, ($0.lowerBound + $0.upperBound) / 2) } ?? listColumn
+  }
+
   /// Add a Device, floating at the foot of the list's room at its trailing side: its side at the default text size.
   static let addButton: CGFloat = 56
   /// The card of the Mac opened last: its padding above and below, in from its sides as a row's content is
-  /// (``cardInset``), its corner, its tile, the tile's corner and symbol, and the button at its corner that opens the
-  /// Mac's menu.
+  /// (``cardInset``), its corner, its tile, the tile's corner, which runs parallel to the card's, and symbol, and the
+  /// button at its corner that opens the Mac's menu.
   static let cardPadding = Spacing.l
   static let cardCorner: CGFloat = 28
   static let cardTile: CGFloat = 60
-  static let cardTileCorner: CGFloat = 16
+  static let cardTileCorner = cardCorner - cardPadding
   static let cardTileIcon: CGFloat = 32
   static let cardMore: CGFloat = 32
   /// What to check on a Mac that didn't answer, on that card: the column its symbols are centred in, the widest of them
@@ -73,7 +91,7 @@ enum HomeLayout {
   static let leaveMargin = (info - cardMore) / 2
   static let leaveInset = cardInset - leaveMargin
   /// The least a card's button's words shrink to, of their size, where text is at an accessibility size and the card
-  /// is as narrow as the sidebar: enough for Watch and a long name on one line.
+  /// is as narrow as the sidebar: enough for Try Again on one line.
   static let buttonLeastScale: CGFloat = 0.5
   /// The widest a card's button stands as wide as the card; past it the button is as wide as its words.
   static let watchFillsBelow: CGFloat = 500
@@ -88,6 +106,11 @@ enum HomeLayout {
   static let addGap = Spacing.m
   /// The least gap kept between Add a Device and a fold or a camera the display reserves.
   static let reservedGap = Spacing.m
+  /// In from the home's column to the words of the home with no Mac, so a line of them never touches its sides.
+  static let introInset = Spacing.xxl
+  /// Above and below the buttons at the foot of the home with no Mac.
+  static let footTop = Spacing.m
+  static let footBottom = Spacing.l
   /// Above and below the home's sections.
   static let listPadding = Spacing.s
   /// The home with no Mac stands its words and buttons beside its steps in a room wider than tall and lower than
@@ -164,10 +187,9 @@ enum HomeLayout {
   }
 
   /// The home's own round buttons in the bar, where a low room or a long list puts the scan button beside Settings:
-  /// the side of
-  /// what each holds, which the system's glass stands 7 pt around, so it is as large as the bar's own 44 pt button
-  /// (measured on iOS 27.2); how far apart they stand, as the bar stands two of its own; and the text size they keep,
-  /// as the bar's own buttons keep theirs.
+  /// the side of what each holds, which the system's glass stands 7 pt around, so it is as large as the bar's own 44 pt
+  /// button (measured on iOS 27.2); how far apart they stand, as the bar stands two of its own; and the text size they
+  /// keep, as the bar's own buttons keep theirs.
   static let barButton: CGFloat = 30
   static let barGap = Spacing.m
   static let barText = DynamicTypeSize.large
@@ -209,40 +231,26 @@ enum HomeLayout {
     side + glassAround * 2 + addLift + addGap
   }
 
-  /// How many lines a Mac's name may take in its row: one where the rows share a card, one column wide, so every row
-  /// is one height and a long name is cut at its end; two in the list beside a page, which is too narrow to keep
-  /// what tells two long names apart on one.
-  ///
-  /// - Parameter oneColumn: Whether the window is one column wide.
-  /// - Returns: The most lines.
-  static func nameLines(oneColumn: Bool) -> Int {
-    oneColumn ? 1 : 2
-  }
-
-  /// Whether the scan button stands in the bar beside Settings rather than floating at the list's foot: where the
-  /// list is one column wide, in a low room, as on a phone held sideways, and in one the list outgrows, as a long list
-  /// does on a small screen, since floating it there would stand over a Mac's row and its info button. Where the list
-  /// ends above the floating button it floats, under the thumb.
+  /// Whether the scan button stands in the bar beside Settings rather than floating at the list's foot: in a
+  /// low room, as on a phone held sideways, and where the list outgrows its room, as a long one does on a small screen
+  /// or beside a page on a Duo, since floating it there would stand over a Mac's row and its info button. Where the
+  /// list ends above the floating button it floats, under the thumb.
   ///
   /// - Parameters:
-  ///   - oneColumn: Whether the window is one column wide.
   ///   - lowRoom: Whether the room is low, as a phone's held sideways is.
   ///   - floating: The height the floating button takes of the room, with the gap kept above it; zero where it
   ///     never floats.
   ///   - list: The list's height, without its padding.
   ///   - room: The room's height; zero until it is measured.
   /// - Returns: Whether it stands in the bar.
-  static func addInBar(oneColumn: Bool, lowRoom: Bool, floating: CGFloat, list: CGFloat, room: CGFloat) -> Bool {
-    guard oneColumn else {
-      return false
-    }
+  static func addInBar(lowRoom: Bool, floating: CGFloat, list: CGFloat, room: CGFloat) -> Bool {
     let outgrown = floating > .zero && room > .zero && list + listPadding * 2 > room - floating
     return lowRoom || outgrown
   }
 
   /// How far Add a Device stands in from the trailing side of the list's room: the list's inset, or further, so it
   /// keeps ``reservedGap`` clear of each place the display reserves, as the fold of a device partly open, that its
-  /// place at the room's foot would come near.
+  /// place at the room's foot would come near; but for a fold across the room, which no step aside clears.
   ///
   /// - Parameters:
   ///   - side: The button's side.
@@ -258,7 +266,7 @@ enum HomeLayout {
       moved = false
       let place = CGRect(x: room.width - trailing - side, y: room.height - addLift - side, width: side, height: side)
         .insetBy(dx: -reservedGap, dy: -reservedGap)
-      for region in reserved where region.intersects(place) {
+      for region in reserved where region.height >= region.width && region.intersects(place) {
         let clear = room.width - region.minX + reservedGap
         if clear > trailing {
           trailing = clear

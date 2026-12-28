@@ -23,7 +23,7 @@ struct PairRow: View {
         Text(title)
           .font(Typography.name)
       }
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
     }
   }
 }

@@ -38,15 +38,15 @@ struct HomeLine: View {
 #if DEBUG
   #Preview("Whole in a wide row, its first half in a narrow one") {
     VStack(alignment: .leading, spacing: Spacing.m) {
-      HomeLine(line: "Can't reach · opened Wednesday", status: "Can't reach")
+      HomeLine(line: "Can’t reach · opened Wednesday", status: "Can’t reach")
         .frame(width: PreviewStates.phoneWidth, alignment: .leading)
-      HomeLine(line: "Can't reach · opened Wednesday", status: "Can't reach")
+      HomeLine(line: "Can’t reach · opened Wednesday", status: "Can’t reach")
         .frame(width: HomeLayout.row * 2, alignment: .leading)
       HomeLine(line: "Sharing · this network", status: "Sharing", dot: Colors.live)
         .frame(width: HomeLayout.row * 2, alignment: .leading)
     }
     .font(Typography.caption)
-    .foregroundStyle(.secondary)
+    .foregroundStyle(Colors.secondaryLabel)
     .padding()
   }
 #endif

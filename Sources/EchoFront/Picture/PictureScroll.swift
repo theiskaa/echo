@@ -8,15 +8,19 @@ package struct PictureScroll: Equatable {
   package let size: CGSize
   /// The room on each side of the picture while it is smaller than what shows, across and down, in points.
   package let margin: CGSize
+  /// The room after the picture across, where that isn't as much as before it.
+  package let trailing: CGFloat
 
   /// Creates the scroll.
   ///
   /// - Parameters:
   ///   - size: The picture's size, in points.
   ///   - margin: The room on each side of the picture while it is smaller than what shows, across and down, in points.
-  package init(size: CGSize, margin: CGSize) {
+  ///   - trailing: The room after it across; as much as before it unless said.
+  package init(size: CGSize, margin: CGSize, trailing: CGFloat? = nil) {
     self.size = size
     self.margin = margin
+    self.trailing = trailing ?? margin.width
   }
 
   /// The scroll offset nearest to `wanted` that keeps the picture in what shows: zoomed no farther than its edges, with
@@ -29,7 +33,7 @@ package struct PictureScroll: Equatable {
   package func offset(_ wanted: CGPoint, room: CGSize) -> CGPoint {
     let low = CGPoint(x: -margin.width, y: -margin.height)
     let high = CGPoint(
-      x: max(low.x, size.width - room.width + margin.width),
+      x: max(low.x, size.width - room.width + trailing),
       y: max(low.y, size.height - room.height + margin.height)
     )
     return CGPoint(x: min(max(wanted.x, low.x), high.x), y: min(max(wanted.y, low.y), high.y))

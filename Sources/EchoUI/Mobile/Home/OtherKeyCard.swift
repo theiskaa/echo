@@ -13,7 +13,7 @@ struct OtherKeyCard: View {
         .accessibilityAddTraits(.isHeader)
       Text(note.detail)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
       Button(note.pairAgain, action: pairAgain)
         .buttonStyle(.capsule(.quiet, .large, fills: true))
         .padding(.top, Spacing.s)

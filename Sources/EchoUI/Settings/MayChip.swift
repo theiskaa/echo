@@ -1,11 +1,9 @@
 import SwiftUI
 
 /// One thing a paired device may do on this Mac, as a chip on its card: its symbol and its word, filled while it may,
-/// and only outlined while it may not, fainter unless the person asked macOS for more contrast. It shows and can't be
-/// pressed; the device's menu changes it.
+/// and only outlined, in quiet ink, while it may not. It shows and can't be pressed; the device's menu changes it.
 struct MayChip: View {
   let chip: PairedMacState.Chip
-  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     HStack(spacing: SettingsLayout.chipSymbolGap) {
@@ -16,8 +14,7 @@ struct MayChip: View {
         .font(Typography.settingsChip)
         .lineLimit(1)
     }
-    .foregroundStyle(chip.isOn ? HierarchicalShapeStyle.primary : .secondary)
-    .opacity(chip.isOn || contrast == .increased ? 1 : SettingsLayout.chipOff)
+    .foregroundStyle(chip.isOn ? Colors.label : Colors.secondaryLabel)
     .padding(.horizontal, SettingsLayout.chipInset)
     .frame(height: SettingsLayout.chipHeight)
     .background(chip.isOn ? Colors.fill : .clear, in: shape)

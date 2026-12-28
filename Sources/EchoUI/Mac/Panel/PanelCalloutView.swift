@@ -19,7 +19,7 @@ struct PanelCalloutView: View {
         Text(callout.detail)
           .font(Typography.caption)
           .lineSpacing(Typography.captionLeading)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
         if !callout.actions.isEmpty {
           HStack(spacing: Spacing.xs + Spacing.xxs) {

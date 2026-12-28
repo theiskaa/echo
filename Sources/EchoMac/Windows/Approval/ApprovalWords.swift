@@ -52,7 +52,7 @@ enum ApprovalWords {
     localized: "You can change this in Settings › Devices.",
     comment: "Pairing sheet: under Let it hear this Mac alone, for a device that will only watch"
   )
-  static let deny = String(localized: "Don't Allow", comment: "Approval prompt and the pairing sheet: button")
+  static let deny = String(localized: "Don’t Allow", comment: "Approval prompt and the pairing sheet: button")
   static let allow = String(localized: "Allow", comment: "Approval prompt and the pairing sheet: button")
   static let noAnswerInTime = String(
     localized: "No answer in time",
@@ -92,7 +92,7 @@ enum ApprovalWords {
 
   static func wasntLetIn(_ name: String) -> String {
     String(
-      localized: "\(name) wasn't let in. It can ask again.",
+      localized: "\(name) wasn’t let in. It can ask again.",
       comment: "Approval prompt, held a moment after nobody answered: what happened to the Mac that asked"
     )
   }
@@ -108,7 +108,7 @@ enum ApprovalWords {
     String(
       localized: "let “\(name)” hear this Mac",
       comment:
-        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow on sound was pressed other than by a click"
+        "macOS’s Touch ID or password dialog, after 'Echo is trying to': Allow on sound was pressed other than by a click"
     )
   }
 
@@ -116,7 +116,7 @@ enum ApprovalWords {
     String(
       localized: "let “\(name)” unlock this Mac",
       comment:
-        "macOS's Touch ID or password dialog, after 'Echo is trying to': Unlock was turned on other than by a click"
+        "macOS’s Touch ID or password dialog, after 'Echo is trying to': Unlock was turned on other than by a click"
     )
   }
 
@@ -124,7 +124,7 @@ enum ApprovalWords {
     String(
       localized: "allow “\(name)” to use and unlock this Mac",
       comment:
-        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow, with Unlock chosen, not all by a click"
+        "macOS’s Touch ID or password dialog, after 'Echo is trying to': Allow, with Unlock chosen, not all by a click"
     )
   }
 
@@ -132,7 +132,7 @@ enum ApprovalWords {
     String(
       localized: "allow “\(name)” to use and hear this Mac",
       comment:
-        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow, with Sound chosen, not all by a click"
+        "macOS’s Touch ID or password dialog, after 'Echo is trying to': Allow, with Sound chosen, not all by a click"
     )
   }
 
@@ -140,7 +140,7 @@ enum ApprovalWords {
     String(
       localized: "allow “\(name)” to use, hear and unlock this Mac",
       comment:
-        "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow, with Sound and Unlock, not by a click"
+        "macOS’s Touch ID or password dialog, after 'Echo is trying to': Allow, with Sound and Unlock, not by a click"
     )
   }
 

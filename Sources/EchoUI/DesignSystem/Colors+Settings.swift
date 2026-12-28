@@ -26,9 +26,6 @@ extension Colors {
   static let settingsKey = adaptive(light: .white, dark: PlatformColor(hex: 0x24282E))
   /// The capsule Back and Forward stand in.
   static let settingsSteps = adaptive(light: PlatformColor(hex: 0xF3F4F6), dark: PlatformColor(hex: 0x24272C))
-  /// A panel of its own in Settings on iOS, as the control shortcut's: a step off the sheet's white in light, and the
-  /// window's group in dark.
-  static let panel = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: .white.withAlphaComponent(0.05))
   /// A code's modules and the mark in its middle: the app icon's ink, in light and in dark, as a scanner reads them.
   static let codeDark = AppIconLayout.ink
   /// The tile under a code's modules: white in light and in dark.

@@ -15,18 +15,19 @@ struct MacFacts: View {
         value(facts.opened)
       }
       FormRow(title: facts.address) {
-        value(textSize.isAccessibilitySize ? facts.reachedAt.breakingAtDots : facts.reachedAt)
+        value(facts.reachedAt.breakingAtDots, lines: 2)
           .truncationMode(.middle)
       }
+      .endingWide()
       MenuRow(row: facts.pointing) { send(.macPointing(facts.id, $0)) }
     }
   }
 
-  private func value(_ words: String) -> some View {
+  private func value(_ words: String, lines: Int = 1) -> some View {
     Text(words)
       .font(Typography.rowValue)
-      .foregroundStyle(.secondary)
-      .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+      .foregroundStyle(Colors.secondaryLabel)
+      .lineLimit(textSize.isAccessibilitySize ? nil : lines)
   }
 }
 

@@ -24,7 +24,7 @@ public struct BannerView: View {
             .contentTransition(.opacity)
           Text(state.detail)
             .font(Typography.small)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .contentTransition(.opacity)
         }
         Spacer(minLength: 0)
@@ -54,11 +54,11 @@ public struct BannerView: View {
       HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
         Image(systemName: "speaker.wave.2.fill")
           .font(.system(size: ControlLayout.warningSymbol))
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .accessibilityHidden(true)
         Text(ask.line)
           .font(Typography.help)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
       }
       HStack(spacing: Spacing.s) {
@@ -86,7 +86,7 @@ public struct BannerView: View {
         .accessibilityHidden(true)
       Text(fix.line)
         .font(Typography.help)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
         .contentTransition(.opacity)
       Spacer(minLength: 0)

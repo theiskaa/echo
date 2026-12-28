@@ -20,11 +20,21 @@ struct GroundCardPlaceTests {
     rests: Bool = true,
     keys: ClosedRange<CGFloat>?,
     fold: ClosedRange<CGFloat>? = nil,
+    laneEnd: CGFloat? = nil,
     at size: DynamicTypeSize = .large,
     key: CGFloat = KeyRowLayout.key
   ) -> GroundCardPlace? {
     let room = PictureRoom(whole: whole, row: row, keyboard: keyboard)
-    return .place(in: room, display: display, rests: rests, keys: keys, fold: fold, at: size, key: key)
+    return .place(
+      in: room,
+      display: display,
+      rests: rests,
+      keys: keys,
+      fold: fold,
+      laneEnd: laneEnd,
+      at: size,
+      key: key
+    )
   }
 
   private func picture(in whole: CGSize) -> CGRect {
@@ -42,6 +52,15 @@ struct GroundCardPlaceTests {
     #expect(place.frame.maxX <= sideways.width)
     #expect(place.frame.minY == picture.maxY + PictureRoom.gap)
     #expect(place.frame.height == row)
+  }
+
+  @Test("where the row parts at a fold the card stands from the fold to a gap before the row's last cards")
+  func parted() throws {
+    let duo = CGSize(width: 935, height: 553)
+    let place = try #require(place(duo, keys: 64...447.5, fold: 447.5...487.5, laneEnd: 777.5))
+    #expect(place.inLine)
+    #expect(place.frame.minX == 487.5)
+    #expect(place.frame.maxX == 777.5)
   }
 
   @Test("under an upright iPhone's keys the ground holds the tip where it has the room for the files card under it too")
@@ -74,6 +93,19 @@ struct GroundCardPlaceTests {
       #expect(under.holdsTip(at: .large))
       #expect(under.frame.maxY == whole.height + 34 - GroundCardPlace.edge)
     }
+  }
+
+  @Test("in the keys' empty place on a keyboard the card ends over it, taking none of the margin under the room")
+  func overAKeyboard() throws {
+    let place = GroundCardPlace.place(
+      in: PictureRoom(whole: CGSize(width: 653, height: 835), row: 300, keyboard: 400),
+      display: display,
+      rests: true,
+      keys: nil,
+      at: .accessibility1,
+      margin: 34
+    )
+    #expect(try #require(place).frame.maxY == 435)
   }
 
   @Test("a card taller than the keys' line grows up from its foot, and one under the keys grows down")

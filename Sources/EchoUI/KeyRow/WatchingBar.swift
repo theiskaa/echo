@@ -12,19 +12,28 @@ struct WatchingBar: View {
   let bar: WatchingBarState
   /// Whether the row may take two lines, as ``KeyRow/stacks`` says.
   var stacks = false
+  /// The tallest a key of the row stands, as ``KeyRow/mostKey`` says.
+  var mostKey: CGFloat = .infinity
   let take: () -> Void
   /// Opens the command palette, as Actions on the row does.
   let actions: () -> Void
-  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var grown = KeyRowLayout.key
 
   var body: some View {
     // Laid out as the row lays out its cards, so the two stand in one place.
     GeometryReader { room in
-      let layout = KeyRowFit.layout(width: room.size.width, key: scaled, cards: bar.cards, stacks: stacks)
+      let fold = KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width)
+      let layout = KeyRowFit.layout(
+        width: room.size.width,
+        key: scaled,
+        cards: bar.cards,
+        stacks: stacks,
+        clear: fold
+      )
       let stand = KeyRowParting.watching(
         layout,
         in: room.size.width,
-        fold: KeyRowParting.fold(room.reserved(divisionsOnly: true), width: room.size.width),
+        fold: fold,
         actions: height
       )
       KeyRowCardsLayout(stacked: layout.stacked, gap: stand.gap) {
@@ -56,6 +65,7 @@ struct WatchingBar: View {
   private var actionsButton: some View {
     Button(action: actions) {
       KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
+        .environment(\.keyFaceScale, KeyRowFit.key(scaled) / KeyRowFit.key(grown))
         .frame(width: height, height: height)
         .contentShape(Circle())
         .modifier(PointerLight(outline: .circle))
@@ -69,7 +79,12 @@ struct WatchingBar: View {
     }
   }
 
-  // The row's height at the person's text size, which the bar takes.
+  // A key's height at the person's text size, or shorter where a fold holds the row's keys so.
+  private var scaled: CGFloat {
+    min(grown, mostKey)
+  }
+
+  // The row's height, which the bar takes.
   private var height: CGFloat {
     KeyRowFit.height(key: scaled)
   }

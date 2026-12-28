@@ -17,6 +17,13 @@ struct PadStatsLayoutTests {
     }
   }
 
+  @Test("the stats' values are tried at the person's text size first, then smaller, and never past the card's largest")
+  func sizes() {
+    #expect(PadStatsLayout.sizes(at: .large).first == .large)
+    #expect(PadStatsLayout.sizes(at: .accessibility5).first == PadStatsLayout.largestText)
+    #expect(PadStatsLayout.sizes(at: .large).last == .xSmall)
+  }
+
   @Test("while the person watches, room is kept under the stats for the pad's words, and more for Take Control")
   func below() {
     #expect(PadStatsLayout.below(watching: false, take: false) == .zero)

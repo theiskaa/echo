@@ -57,7 +57,7 @@ struct SavingCard: View {
           ForEach(state.lines, id: \.self) { line in
             Text(line)
               .font(Typography.small)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
           }
         }
       }

@@ -150,7 +150,7 @@ struct SettingsPresenterTests {
         default:
           false
         }
-      #expect(isItsPage, "\(section) shows another section's page")
+      #expect(isItsPage, "\(section) shows another section’s page")
     }
   }
 
@@ -222,7 +222,7 @@ struct SettingsPresenterTests {
     #expect(steps(turnedDown).count == 3)
     #expect(
       steps(facts(permissions: [.screenRecording: true, .accessibility: false])) == [
-        "Click Allow… on its card", "Drag Echo into the list in System Settings", "Make sure Echo's switch is on",
+        "Click Allow… on its card", "Drag Echo into the list in System Settings", "Make sure Echo’s switch is on",
       ]
     )
   }
@@ -369,7 +369,7 @@ struct SettingsPresenterTests {
       keyboard().zoomToType
         == SwitchRowState(
           title: "Zoom to Type",
-          detail: "Typing zooms in where the other device's text is too small to read.",
+          detail: "Typing zooms in where the other device’s text is too small to read.",
           isOn: false
         )
     )

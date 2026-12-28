@@ -58,8 +58,11 @@ public struct KeyRowCap: Equatable, Sendable {
 
   /// The name its callout shows beside its face: none where the face already says it, as "F5".
   package var calloutName: String? {
-    guard case .word(let word) = face else {
-      return name
+    let word: String
+    switch face {
+    case .word(let shown): word = shown
+    case .shortcut(let modifiers, let key): word = modifiers + key
+    case .symbol, .pageArrow, .arrows, .more: return name
     }
     return name.lowercased() == word.lowercased() ? nil : name
   }

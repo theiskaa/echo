@@ -32,11 +32,11 @@ struct SaveEnergyRow: View {
       Text(state.usualFrames)
       Image(systemName: "arrow.right")
         .font(Typography.settingsFramesArrow)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(Colors.tertiaryLabel)
       Text(state.savedFrames)
     }
     .font(Typography.settingsFrames)
-    .foregroundStyle(.secondary)
+    .foregroundStyle(Colors.secondaryLabel)
     .lineLimit(1)
     .fixedSize()
     .padding(.horizontal, SettingsLayout.framesInset)

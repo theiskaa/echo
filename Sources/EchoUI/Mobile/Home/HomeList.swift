@@ -7,8 +7,8 @@ import SwiftUI
 /// "Nearby"; and the scan button floating at the foot of the list at its trailing side, clear of any fold or camera the
 /// display reserves there, the list scrolling under it and ending above it, or, where text is at an accessibility size,
 /// at the list's end; with no Mac what there is to do stands across that foot, or on the page beside the list, which
-/// then only says what it will hold. In a low room one column wide, as on a phone held sideways, and in one the list
-/// outgrows, the scan button stands in the bar beside Settings instead, where it is over no Mac, and the two end where
+/// then only says what it will hold. In a low room, as on a phone held sideways, and in any the list outgrows, the
+/// scan button stands in the bar beside Settings instead, where it is over no Mac, and the two end where
 /// the cards do. In a wide list the card takes the leading half and the other Macs the trailing half. A tap on a row
 /// does what its end shows, at any width, and a paired Mac's info button shows its page. One column wide the rows share
 /// a card and the home stands on the ground of a page of lists; with room for the list and the page each row stands
@@ -98,7 +98,7 @@ struct HomeList<Live: View>: View {
             }
             .frame(minHeight: home.nearby.isEmpty ? emptyHeight(in: room.size) : 0)
           }
-          if !beside(in: room.size), besideActions(in: room.size) == nil {
+          if !beside(in: room.size), home.empty == nil {
             nearby
           }
           if let add = home.add, !home.addLabelled, addEndsList {
@@ -348,13 +348,19 @@ struct HomeList<Live: View>: View {
         firstActions
           .frame(maxWidth: SheetLayout.column)
           .padding(.horizontal, HomeLayout.inset)
+          .padding(.top, HomeLayout.footTop)
+          .padding(.bottom, HomeLayout.footBottom)
           .frame(maxWidth: .infinity)
           .background(oneColumn ? Colors.listGround : .clear)
       }
     } else if let add = home.add, addFloats {
+      // A keyboard would bring it up onto the row whose name is typed.
+      let covered = room.size.height + 1 < roomHeight
       addButton(add)
         .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: room.reserved()))
         .padding(.bottom, HomeLayout.addLift)
+        .opacity(covered ? 0 : 1)
+        .accessibilityHidden(covered)
     }
   }
 
@@ -372,11 +378,10 @@ struct HomeList<Live: View>: View {
       ? .zero : max(addSide + HomeLayout.addLift, footHeight) + HomeLayout.addGap
   }
 
-  // Whether the scan button stands in the bar, beside Settings: in a low room one column wide, as on a phone held
-  // sideways, and in one the list outgrows, where floating it would stand over the Macs.
+  // Whether the scan button stands in the bar, beside Settings: in a low room, as on a phone held sideways, and
+  // in one the list outgrows, where floating it would stand over the Macs.
   private var addInBar: Bool {
     HomeLayout.addInBar(
-      oneColumn: oneColumn,
       lowRoom: verticalSizeClass == .compact,
       floating: floatingRoom,
       list: listHeight,
@@ -392,8 +397,10 @@ struct HomeList<Live: View>: View {
   }
 
   // From where the list's column ends to where the window does, which the bar's place for the home's buttons ends in.
+  // None beside a page, where the sidebar's button ends that place before the column does, and the room would push the
+  // two into the bar's More menu.
   private var barRoom: CGFloat {
-    HomeLayout.barRoom(column: columnTrailing, window: windowTrailing)
+    oneColumn ? HomeLayout.barRoom(column: columnTrailing, window: windowTrailing) : .zero
   }
 
   // Whether the round button floats at the foot of the list's room. Where text is at an accessibility size it stands at
@@ -414,8 +421,8 @@ struct HomeList<Live: View>: View {
     return HomeFirstActions(add: add, other: home.empty?.other, send: send)
   }
 
-  // The buttons under the words of the home with no Mac, where the words stand beside its steps and the Macs found
-  // nearby lead them; nil where the foot has the buttons and the Macs found follow the steps.
+  // The buttons under the words of the home with no Mac, where the words stand beside its steps; nil where the foot
+  // has the buttons.
   private func besideActions(in room: CGSize) -> HomeFirstActions? {
     emptyBeside(in: room) ? firstActions : nil
   }

@@ -131,12 +131,12 @@ struct BannerPresenterTests {
         nil, 0
       ),
       (
-        .using(controls: false, noPicture: true), MacLooks(), "work can't see this screen", "Connected · since \(time)",
+        .using(controls: false, noPicture: true), MacLooks(), "work can’t see this screen", "Connected · since \(time)",
         screenRecording, 0
       ),
       (
         .using(controls: true, noPicture: true, noControl: true, hears: true, transferred: dropped), HostState.renamed,
-        "Desk can't see this screen", "Connected · since \(time)", screenRecording, 0
+        "Desk can’t see this screen", "Connected · since \(time)", screenRecording, 0
       ),
       (
         .using(controls: true, hears: true, transferred: dropped), HostState.renamed, "Desk is connected",

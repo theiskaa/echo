@@ -39,7 +39,7 @@ struct ConnectingMark: View {
           .opacity(Motion.breatheStill)
       }
     }
-    .foregroundStyle(.secondary)
+    .foregroundStyle(Colors.secondaryLabel)
     .frame(width: side, height: side)
     .accessibilityHidden(true)
   }

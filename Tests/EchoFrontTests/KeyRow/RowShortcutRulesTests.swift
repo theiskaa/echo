@@ -5,6 +5,16 @@ import Testing
 @testable import EchoFront
 
 struct RowShortcutRulesTests {
+  @Test("a shortcut of more than three characters stands on two lines of its key, its modifiers over its key")
+  func longShortcuts() {
+    let shown = [
+      RowShortcut(id: "a", name: "", modifiers: [.command, .shift], key: .character("4")),
+      RowShortcut(id: "b", name: "", modifiers: [.command, .shift, .option, .control], key: .function(12)),
+      RowShortcut(id: "c", name: "", modifiers: [.command, .shift], key: .function(5)),
+    ].map(RowShortcutRules.shown)
+    #expect(shown == [.word("⇧⌘4"), .shortcut(modifiers: "⌃⌥⇧⌘", key: "F12"), .shortcut(modifiers: "⇧⌘", key: "F5")])
+  }
+
   @Test("a shortcut's keys read as macOS writes them, the modifiers in its order")
   func keys() {
     let trash = RowShortcut(id: "a", name: "", modifiers: [.command, .shift, .option], key: .delete)
