@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use std::io::{BufRead, BufReader};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::mpsc::UnboundedSender;
@@ -35,14 +36,15 @@ pub struct Copies {
 }
 
 impl Copies {
-    /// Starts looking. With `watches` the device is sent each copy as it is made, not only as it lets go.
-    pub fn start(say: UnboundedSender<ControlMessage>, watches: bool) -> Result<Self> {
+    /// Starts looking. With `watches` the device is sent each copy as it is made, not only as it lets go. Nothing is
+    /// sent while this computer is `locked`.
+    pub fn start(say: UnboundedSender<ControlMessage>, watches: bool, locked: Arc<AtomicBool>) -> Result<Self> {
         let (looks, asked) = channel();
         let known = Arc::new(Mutex::new(Known::default()));
         let reads = known.clone();
         std::thread::Builder::new()
             .name("echo-clipboard".into())
-            .spawn(move || run(&asked, &reads, &say, clipboard::read_shareable_text))
+            .spawn(move || run(&asked, &reads, &say, clipboard::read_shareable_text, &locked))
             .context("starting the clipboard's thread")?;
         let watcher = if watches { watch(looks.clone()) } else { None };
         Ok(Self { looks, known, watcher })
@@ -114,6 +116,7 @@ fn run(
     known: &Mutex<Known>,
     say: &UnboundedSender<ControlMessage>,
     read: impl Fn() -> Option<String>,
+    locked: &AtomicBool,
 ) {
     // What was copied here before the device came stays here.
     let before = read();
@@ -127,7 +130,7 @@ fn run(
     let mut heard = 0u32;
     for look in asked {
         let given = lock(known).given;
-        let now = read();
+        let now = read().filter(|_| !locked.load(Ordering::Relaxed));
         if let Look::LetGo = look {
             heard = heard.wrapping_add(1);
         }
@@ -149,36 +152,50 @@ mod tests {
 
     // What is said of these looks, the clipboard holding each of `held` in turn as it is read, the first of them
     // before the device came. `meanwhile` runs during each read.
-    fn said(looks: Vec<Look>, held: &[Option<&str>], meanwhile: impl Fn(&Mutex<Known>)) -> Vec<ControlMessage> {
+    fn said(
+        looks: Vec<Look>,
+        held: &[Option<&str>],
+        meanwhile: impl Fn(&Mutex<Known>, &AtomicBool),
+    ) -> Vec<ControlMessage> {
         let (asks, asked) = channel();
         looks.into_iter().for_each(|look| asks.send(look).unwrap());
         drop(asks);
         let (say, mut heard) = unbounded_channel();
         let known = Mutex::new(Known::default());
-        let held = RefCell::new(held.iter());
-        run(&asked, &known, &say, || {
-            meanwhile(&known);
+        let (held, locked) = (RefCell::new(held.iter()), AtomicBool::new(false));
+        let read = || {
+            meanwhile(&known, &locked);
             held.borrow_mut().next().copied().flatten().map(str::to_owned)
-        });
+        };
+        run(&asked, &known, &say, read, &locked);
         std::iter::from_fn(|| heard.try_recv().ok()).collect()
     }
 
     #[test]
     fn a_copy_is_sent_once_and_never_one_from_before_the_device_came() {
         let looks = vec![Look::Changed, Look::Changed, Look::Changed, Look::LetGo];
-        let said = said(looks, &[Some("old"), Some("old"), Some("new"), Some("new"), Some("new")], |_| {});
+        let said = said(looks, &[Some("old"), Some("old"), Some("new"), Some("new"), Some("new")], |_, _| {});
         assert_eq!(said, [ControlMessage::Clipboard("new".to_owned()), ControlMessage::NothingCopied { heard: 1 }]);
     }
 
     #[test]
     fn a_copy_that_cant_be_read_is_answered_as_nothing_copied() {
-        let said = said(vec![Look::LetGo], &[Some("old"), None], |_| {});
+        let said = said(vec![Look::LetGo], &[Some("old"), None], |_, _| {});
         assert_eq!(said, [ControlMessage::NothingCopied { heard: 1 }]);
     }
 
     #[test]
+    fn a_locked_computer_sends_no_copy() {
+        let locks = |_: &Mutex<Known>, locked: &AtomicBool| locked.store(true, Ordering::Relaxed);
+        assert_eq!(
+            said(vec![Look::Changed, Look::LetGo], &[None, Some("new"), Some("new")], locks),
+            [ControlMessage::NothingCopied { heard: 1 }]
+        );
+    }
+
+    #[test]
     fn what_was_read_as_the_device_gave_its_own_copy_isnt_sent() {
-        let given = |known: &Mutex<Known>| lock(known).given += 1;
+        let given = |known: &Mutex<Known>, _: &AtomicBool| lock(known).given += 1;
         assert_eq!(said(vec![Look::Changed], &[None, Some("from before")], given), []);
     }
 }

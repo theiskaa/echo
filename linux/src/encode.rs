@@ -90,6 +90,11 @@ impl HevcEncoder {
         Ok(Self { raw, source, order })
     }
 
+    /// How many bytes a pixel of what it is handed takes.
+    pub fn pixel_bytes(&self) -> usize {
+        self.order.bytes()
+    }
+
     /// Encodes the part of a picture of `rows` rows that is the source's size and starts `origin` pixels across and
     /// down from the picture's top left, as the picture is seen. `stride` is the bytes from one row to the next, and
     /// `flipped` says the rows are stored bottom up. Nothing comes back when the encoder gave no picture.

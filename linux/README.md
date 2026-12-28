@@ -23,8 +23,10 @@ sudo pacman -S --needed ffmpeg wl-clipboard wayland-protocols rust
   `wayland-protocols` there, the build takes in the shim that keeps the compositor's shortcuts off while a Mac is
   controlled; without it, Super shortcuts stay with the desktop.
 - **Sharing**: an NVIDIA GPU with `hevc_nvenc` in FFmpeg, and a compositor with `wlr-screencopy` version 3,
-  `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). `wl-clipboard` carries copied
-  text, and Avahi (`avahi-publish-service`) is what a Mac finds this computer by.
+  `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). Only Hyprland says when it is
+  locked (`hyprland_lock_notifier_v1`); on another compositor Echo doesn't know, and goes on posting input and sending
+  what is copied. `wl-clipboard` carries copied text, and Avahi (`avahi-publish-service`) is what a Mac finds this
+  computer by.
 - **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan.
 - **Reaching each other**: UDP port 7678, fixed. Tailscale on both for anywhere; without it, the same network with
   that port open.
@@ -107,9 +109,11 @@ harness/panel.sh check     # the bar's panel, view by view
 
 - **Wire**: `src/wire.rs` is Echo's wire at version 5, tested against Echo's own fixtures in
   `../Tests/EchoWireTests/Fixtures/v5/`.
-- **Sharing**: `picture.rs` copies the screen (`wlr-screencopy`), `encode.rs` with `csrc/hevc_encode.c` encodes HEVC
-  4:4:4 through `hevc_nvenc`, `inject.rs` is the virtual pointer and keyboard, `share.rs` and `host.rs` are admission,
-  the session and the devices allowed, `announce.rs` and `invite.rs` are how a Mac and an iPhone find this computer.
+- **Sharing**: `screen.rs` follows the displays and the lock, `showing.rs` decides which display a device is shown,
+  `picture.rs` copies it (`wlr-screencopy`), `upright.rs` turns the picture of a rotated or mirrored one, `encode.rs`
+  with `csrc/hevc_encode.c` encodes HEVC 4:4:4 through `hevc_nvenc`, `inject.rs` is the virtual pointer and keyboard,
+  `share.rs` and `host.rs` are admission, the session and the devices allowed, `announce.rs` and `invite.rs` are how a
+  Mac and an iPhone find this computer.
 - **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
   through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
 

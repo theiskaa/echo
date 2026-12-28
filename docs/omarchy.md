@@ -259,7 +259,8 @@ screen, and Disconnect.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
 and its keys, clicks, typing and pasted text arrive here. The bar's icon shows that a device is connected, and its
-panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes.
+panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes. While a
+device is connected, this computer's display stays on and it doesn't lock itself. You can still lock it.
 
 On that device, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a letter none of
 Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z` would stop the
@@ -360,7 +361,9 @@ Open This Computer…
 ## Not there yet
 
 - Sharing needs an NVIDIA GPU. Opening a Mac doesn't, but was tried only with one so far.
-- No sound, no files, and no unlocking this computer from a device.
+- No sound and no files.
+- A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
+  there arrives until somebody unlocks it here.
 - This computer's name is set by the installer. Its settings show it and can't change it.
 - The window and the panel have a dark look only.
 - What a device types or clicks here while the link stalls for more than a second is dropped, and has to be done

@@ -5,9 +5,11 @@
 //! so it is always the newest, and a slow link lowers the frame rate instead of building a lag.
 
 use crate::encode::{HevcEncoder, PixelOrder};
+use crate::screen;
 use crate::session::MonoClock;
 use crate::turn::Turn;
-use crate::wire::{ControlMessage, Region, VideoFrame, frame_flags};
+use crate::upright::{Stored, seen};
+use crate::wire::{ControlMessage, Notice, Region, VideoFrame, frame_flags};
 use anyhow::{Context, Result, bail};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 use std::sync::Arc;
@@ -27,15 +29,17 @@ const QP: u8 = 22;
 const OVERDUE: Duration = Duration::from_secs(1);
 // How soon a capture the compositor refused is tried again, as while the display is off.
 const RETRY: Duration = Duration::from_millis(200);
+// How long the viewer waits for the picture it asked for before it is told there is none. Not measured: a display that
+// was off takes a second or two to come on.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 // The most new pictures a second, until the viewer asks for fewer.
 const CAP: u8 = 60;
 
 /// What the session asks of the picture.
 pub enum Ask {
-    /// The viewer shows this display, or this part of it, at this size in its own pixels; zeros for a size it
-    /// doesn't know. The start that answers names the viewport's number and the display's place.
-    Show { display: u32, width: u32, height: u32, region: Option<Region>, ask: u32, place: u32 },
+    /// The viewer shows this. The start that answers names the viewport's number and the display's place.
+    Show { shown: Shown, ask: u32, place: u32 },
     /// The next frame of this generation must decode alone.
     KeyFrame(u32),
     /// The most new pictures a second the viewer asks for.
@@ -53,8 +57,9 @@ pub struct Picture {
 
 impl Picture {
     /// Starts the picture's thread. Frames go to `frames` and each new stream's announcement to `say`; nothing is
-    /// captured until the session says what the viewer shows. The thread begins at the session's `turn`, and
-    /// holds it until it ends.
+    /// captured until the session says what the viewer shows. A picture that stops is said to have failed, and is
+    /// started again as the viewer next asks for one. The thread begins at the session's `turn`, and holds it until
+    /// it ends.
     pub fn start(
         clock: MonoClock,
         frames: mpsc::Sender<VideoFrame>,
@@ -72,10 +77,13 @@ impl Picture {
             .name("echo-picture".into())
             .spawn(move || {
                 turn.wait();
-                let failed = say.clone();
-                if let Err(error) = run(asked, &woken, clock, frames, say) {
+                let mut run = Run::new();
+                while let Err(error) = follow(&asked, &woken, &clock, &frames, &say, &mut run) {
                     warn!("The picture stopped: {error:#}");
-                    let _ = failed.send(ControlMessage::Notice(crate::wire::Notice::PictureFailed));
+                    let _ = say.send(ControlMessage::Notice(Notice::PictureFailed));
+                    if !run.waits_to_be_asked(&asked) {
+                        break;
+                    }
                 }
             })
             .context("starting the picture's thread")?;
@@ -129,12 +137,14 @@ fn part(region: Option<Region>, whole: (u32, u32)) -> (u32, u32, u32, u32) {
     (x, y, even(along(region.width, whole.0), whole.0 - x), even(along(region.height, whole.1), whole.1 - y))
 }
 
-/// What the viewer shows: the display, the part of it, and its size there.
+/// What the viewer shows: the display, how its panel is turned, the part of it, and its size there in the viewer's own
+/// pixels, zeros for a size it doesn't know.
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Shown {
-    display: u32,
-    viewport: (u32, u32),
-    region: Option<Region>,
+pub struct Shown {
+    pub display: u32,
+    pub transform: wl_output::Transform,
+    pub viewport: (u32, u32),
+    pub region: Option<Region>,
 }
 
 /// What the compositor says a capture's buffer must be.
@@ -268,21 +278,76 @@ struct Stream {
     generation: u32,
     display: u32,
     source: BufferSpec,
-    // The part of the source encoded: its left, top, width and height.
+    transform: wl_output::Transform,
+    // The part of the display encoded, as a person sees it: its left, top, width and height.
     part: (u32, u32, u32, u32),
     size: (u32, u32),
 }
 
-/// What changes from one frame to the next.
+/// What changes from one frame to the next, and stays when the picture is started again.
 struct Run {
     shown: Option<Shown>,
     // The newest viewport's number and its display's place, said with each start.
     answers: (u32, u32),
     // A viewport waits for its start.
     announce: bool,
+    // Since when the viewer waits for a picture it asked for, until it is told that none comes.
+    waits_since: Option<Instant>,
     generation: u32,
     next_id: u32,
     key_next: bool,
+    // The time from one picture to the next, at the most a second the viewer asked for.
+    gap: Duration,
+    // A picture turned upright, where the panel isn't.
+    upright: Vec<u8>,
+}
+
+impl Run {
+    fn new() -> Self {
+        Self {
+            shown: None,
+            answers: (0, 0),
+            announce: false,
+            waits_since: None,
+            generation: 0,
+            next_id: 1,
+            key_next: true,
+            gap: Duration::from_secs(1) / u32::from(CAP),
+            upright: Vec::new(),
+        }
+    }
+
+    fn show(&mut self, next: Shown, answers: (u32, u32)) {
+        // The very same viewport told again asks for the same picture again, whole.
+        if self.shown == Some(next) {
+            self.key_next = true;
+        }
+        self.shown = Some(next);
+        self.answers = answers;
+        self.announce = true;
+        // A viewer still waiting asks again meanwhile, which doesn't begin its wait anew.
+        self.waits_since.get_or_insert_with(Instant::now);
+    }
+
+    fn cap(&mut self, cap: u8) {
+        self.gap = Duration::from_secs(1) / u32::from(cap.clamp(1, CAP));
+    }
+
+    // Waits for the viewer to ask for a picture again after one stopped. False once the session is over.
+    fn waits_to_be_asked(&mut self, asked: &Receiver<Ask>) -> bool {
+        self.waits_since = None;
+        loop {
+            match asked.recv() {
+                Ok(Ask::Show { shown, ask, place }) => {
+                    self.show(shown, (ask, place));
+                    return true;
+                }
+                Ok(Ask::Cap(cap)) => self.cap(cap),
+                Ok(Ask::KeyFrame(_) | Ask::Acknowledged(_)) => {}
+                Ok(Ask::Stop) | Err(_) => return false,
+            }
+        }
+    }
 }
 
 // Waits until the compositor has something to read, the session asks something, or the time runs out.
@@ -300,12 +365,14 @@ fn wait(compositor: BorrowedFd<'_>, wake: BorrowedFd<'_>, limit: Option<Duration
     fds[0].revents & (libc::POLLIN | libc::POLLERR | libc::POLLHUP) != 0
 }
 
-fn run(
-    asked: Receiver<Ask>,
+// Sends the picture until the session is over.
+fn follow(
+    asked: &Receiver<Ask>,
     wake: &OwnedFd,
-    clock: MonoClock,
-    frames: mpsc::Sender<VideoFrame>,
-    say: mpsc::UnboundedSender<ControlMessage>,
+    clock: &MonoClock,
+    frames: &mpsc::Sender<VideoFrame>,
+    say: &mpsc::UnboundedSender<ControlMessage>,
+    run: &mut Run,
 ) -> Result<()> {
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
     let (globals, mut queue) = registry_queue_init::<Capture>(&connection).context("reading the compositor's globals")?;
@@ -315,40 +382,23 @@ fn run(
     let manager: zwlr_screencopy_manager_v1::ZwlrScreencopyManagerV1 = globals
         .bind(&handle, 3..=3, ())
         .context("the compositor doesn't let a program copy the screen (wlr-screencopy version 3)")?;
-    let outputs: Vec<(u32, wl_output::WlOutput)> = globals.contents().with_list(|list| {
-        list.iter()
-            .filter(|global| global.interface == "wl_output")
-            .map(|global| (global.name, globals.registry().bind(global.name, global.version.min(4), &handle, ())))
-            .collect()
-    });
-    if outputs.is_empty() {
-        bail!("the compositor lists no display");
-    }
 
+    let mut output: Option<(u32, wl_output::WlOutput)> = None;
     let mut capture = Capture::default();
     let mut pending: Option<zwlr_screencopy_frame_v1::ZwlrScreencopyFrameV1> = None;
     let mut copying = false;
     let mut shared: Option<Shared> = None;
     let mut stream: Option<Stream> = None;
-    let mut run = Run { shown: None, answers: (0, 0), announce: false, generation: 0, next_id: 1, key_next: true };
     let mut in_flight: Option<(u32, Instant)> = None;
     let mut retry_at: Option<Instant> = None;
     // No picture is taken before this, so no more are made a second than the viewer asked for.
     let mut paced_at: Option<Instant> = None;
-    let mut gap = Duration::from_secs(1) / u32::from(CAP);
 
     loop {
         loop {
             match asked.try_recv() {
-                Ok(Ask::Show { display, width, height, region, ask, place }) => {
-                    let next = Some(Shown { display, viewport: (width, height), region });
-                    // The very same viewport told again asks for the same picture again, whole.
-                    if next == run.shown {
-                        run.key_next = true;
-                    }
-                    run.shown = next;
-                    run.answers = (ask, place);
-                    run.announce = true;
+                Ok(Ask::Show { shown, ask, place }) => {
+                    run.show(shown, (ask, place));
                     // Its start goes with a picture taken now, which a still screen wouldn't bring.
                     if let Some(frame) = pending.take() {
                         frame.destroy();
@@ -370,7 +420,7 @@ fn run(
                         in_flight = None;
                     }
                 }
-                Ok(Ask::Cap(cap)) => gap = Duration::from_secs(1) / u32::from(cap.clamp(1, CAP)),
+                Ok(Ask::Cap(cap)) => run.cap(cap),
                 Ok(Ask::Acknowledged(id)) => {
                     if in_flight.is_some_and(|(out, _)| out <= id) {
                         in_flight = None;
@@ -392,12 +442,25 @@ fn run(
             paced_at = None;
         }
         if let (Some(shown), None, None, None, None) = (run.shown, &pending, in_flight, retry_at, paced_at) {
-            let output = outputs.iter().find(|(id, _)| *id == shown.display).unwrap_or(&outputs[0]);
-            // Without the pointer: a viewer that controls draws its own.
-            pending = Some(manager.capture_output(0, &output.1, &handle, ()));
-            capture = Capture::default();
-            copying = false;
-            paced_at = Some(now + gap);
+            if output.as_ref().is_none_or(|(id, _)| *id != shown.display) {
+                let found = screen::output(&globals, shown.display, &mut queue, &mut capture)?;
+                output = found.map(|output| (shown.display, output));
+            }
+            if let Some((_, output)) = &output {
+                // Without the pointer: a viewer that controls draws its own.
+                pending = Some(manager.capture_output(0, output, &handle, ()));
+                capture = Capture::default();
+                copying = false;
+                paced_at = Some(now + run.gap);
+            } else {
+                retry_at = Some(now + RETRY);
+            }
+        }
+
+        if run.waits_since.is_some_and(|since| now.duration_since(since) >= PATIENCE) {
+            run.waits_since = None;
+            warn!("No picture came in {} s, as when the display is off", PATIENCE.as_secs());
+            let _ = say.send(ControlMessage::Notice(Notice::PictureFailed));
         }
 
         if let Some(frame) = &pending {
@@ -406,11 +469,14 @@ fn run(
                 pending = None;
                 retry_at = Some(now + RETRY);
             } else if capture.ready {
-                let made = send(&capture, shared.as_ref(), &mut stream, &mut run, &clock, &frames, &say)?;
+                let made = send(&capture, shared.as_ref(), &mut stream, run, clock, frames, say)?;
                 frame.destroy();
                 pending = None;
                 match made {
-                    Sent::Frame(id) => in_flight = Some((id, Instant::now())),
+                    Sent::Frame(id) => {
+                        in_flight = Some((id, Instant::now()));
+                        run.waits_since = None;
+                    }
                     Sent::Nothing => {}
                     Sent::Closed => return Ok(()),
                 }
@@ -435,7 +501,8 @@ fn run(
         }
 
         queue.flush().context("writing to the compositor")?;
-        let limit = [in_flight.map(|(_, sent)| sent + OVERDUE), retry_at, paced_at]
+        let patience = run.waits_since.map(|since| since + PATIENCE);
+        let limit = [in_flight.map(|(_, sent)| sent + OVERDUE), retry_at, paced_at, patience]
             .into_iter()
             .flatten()
             .min()
@@ -471,10 +538,14 @@ fn send(
     };
     let captured_at = clock.now_ns();
     let spec = shared.spec;
-    let part = part(shown.region, (spec.width, spec.height));
+    let part = part(shown.region, seen((spec.width, spec.height), shown.transform));
     let size = stream_size((part.2, part.3), shown.viewport);
     let goes_on = stream.as_ref().is_some_and(|stream| {
-        stream.display == shown.display && stream.source == spec && stream.part == part && stream.size == size
+        stream.display == shown.display
+            && stream.source == spec
+            && stream.transform == shown.transform
+            && stream.part == part
+            && stream.size == size
     });
     if !goes_on {
         let order = match spec.format {
@@ -494,6 +565,7 @@ fn send(
             generation: run.generation,
             display: shown.display,
             source: spec,
+            transform: shown.transform,
             part,
             size,
         });
@@ -529,15 +601,29 @@ fn send(
     let Some(stream) = stream.as_mut() else {
         return Ok(Sent::Nothing);
     };
-    let Some(encoded) = stream.encoder.encode_part(
-        shared.pixels(),
-        spec.stride as usize,
-        spec.height as usize,
-        (part.0 as usize, part.1 as usize),
-        capture.flipped,
-        run.key_next,
-    )?
-    else {
+    let encoded = if shown.transform == wl_output::Transform::Normal {
+        stream.encoder.encode_part(
+            shared.pixels(),
+            spec.stride as usize,
+            spec.height as usize,
+            (part.0 as usize, part.1 as usize),
+            capture.flipped,
+            run.key_next,
+        )?
+    } else {
+        let stored = Stored {
+            pixels: shared.pixels(),
+            each: stream.encoder.pixel_bytes(),
+            stride: spec.stride as usize,
+            size: (spec.width, spec.height),
+            flipped: capture.flipped,
+            transform: shown.transform,
+        };
+        stored.upright(part, &mut run.upright);
+        let stride = part.2 as usize * stored.each;
+        stream.encoder.encode_part(&run.upright, stride, part.3 as usize, (0, 0), false, run.key_next)?
+    };
+    let Some(encoded) = encoded else {
         return Ok(Sent::Nothing);
     };
     run.key_next = false;
@@ -567,8 +653,38 @@ fn send(
 
 #[cfg(test)]
 mod tests {
-    use super::{part, stream_size};
+    use super::{Ask, Run, Shown, part, stream_size};
     use crate::wire::Region;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+    use wayland_client::protocol::wl_output::Transform;
+
+    #[test]
+    fn a_stopped_picture_starts_again_only_when_the_viewer_asks_for_one() {
+        let shown = Shown { display: 1, transform: Transform::Normal, viewport: (0, 0), region: None };
+        let (asks, asked) = channel();
+        for ask in [Ask::KeyFrame(1), Ask::Cap(30), Ask::Acknowledged(1), Ask::Show { shown, ask: 2, place: 1 }] {
+            asks.send(ask).unwrap();
+        }
+        let mut run = Run::new();
+        assert!(run.waits_to_be_asked(&asked));
+        assert!(run.shown == Some(shown) && run.announce);
+        assert_eq!(run.gap, Duration::from_secs(1) / 30, "a cap asked for meanwhile is kept");
+        for ask in [Ask::KeyFrame(1), Ask::Stop] {
+            asks.send(ask).unwrap();
+        }
+        assert!(!run.waits_to_be_asked(&asked));
+    }
+
+    #[test]
+    fn a_viewer_that_asks_again_doesnt_begin_its_wait_anew() {
+        let shown = Shown { display: 1, transform: Transform::Normal, viewport: (0, 0), region: None };
+        let mut run = Run::new();
+        run.show(shown, (1, 1));
+        let since = run.waits_since;
+        run.show(shown, (2, 1));
+        assert_eq!(run.waits_since, since);
+    }
 
     #[test]
     fn a_region_is_its_part_of_the_display_in_even_pixels_cut_to_the_display() {

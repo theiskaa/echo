@@ -7,9 +7,10 @@ use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
 use crate::inject::Injector;
-use crate::picture::{Ask, Picture};
-use crate::screen;
+use crate::picture::{Ask, Picture, Shown};
+use crate::screen::{Display, Screens};
 use crate::session::MonoClock;
+use crate::showing::{Showing, Shows, Viewport};
 use crate::transport::{
     self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_input_known, send_control, send_video,
 };
@@ -22,7 +23,7 @@ use anyhow::{Context, Result, bail};
 use rand::RngCore;
 use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::signal::unix::{SignalKind, signal};
@@ -225,23 +226,14 @@ async fn scanned(link: &mut ViewerLink, viewer: &str, kind: ViewerKind, proof: &
     Ok(Asked::Allowed)
 }
 
-fn display_infos() -> Vec<DisplayInfo> {
-    match screen::displays() {
-        Ok(displays) => displays
-            .into_iter()
-            .map(|display| DisplayInfo {
-                id: display.id,
-                name: display.name,
-                pixel_width: display.pixels.0,
-                pixel_height: display.pixels.1,
-                point_width: display.points.0,
-                point_height: display.points.1,
-            })
-            .collect(),
-        Err(error) => {
-            warn!("The displays couldn't be listed: {error:#}");
-            Vec::new()
-        }
+fn info(display: Display) -> DisplayInfo {
+    DisplayInfo {
+        id: display.id,
+        name: display.name,
+        pixel_width: display.pixels.0,
+        pixel_height: display.pixels.1,
+        point_width: display.points.0,
+        point_height: display.points.1,
     }
 }
 
@@ -261,10 +253,12 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     let (say, mut said) = mpsc::unbounded_channel::<ControlMessage>();
     // One frame waits here at most: the picture makes the next only once the viewer has the last.
     let (frames, mut encoded) = mpsc::channel::<VideoFrame>(1);
+    let screens = tokio::task::spawn_blocking(Screens::open).await?;
+    let locked = Arc::new(AtomicBool::new(screens.as_ref().is_ok_and(Screens::is_locked)));
     let picture = Arc::new(Picture::start(clock.clone(), frames, say.clone(), turn.clone())?);
     // An iPhone or iPad has no moment it lets go of this computer as a Mac's window does, so it is sent what is
     // copied here as it is made.
-    let injector = Arc::new(Injector::start(say.clone(), viewer.kind != ViewerKind::Mac, turn)?);
+    let injector = Arc::new(Injector::start(say.clone(), viewer.kind != ViewerKind::Mac, turn, locked.clone())?);
     let viewer = viewer.name;
 
     let writer = tokio::spawn(async move {
@@ -274,13 +268,20 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         Ok::<(), anyhow::Error>(())
     });
 
-    let displays = tokio::task::spawn_blocking(display_infos).await.unwrap_or_default();
-    let listed: Vec<(u32, String)> = displays.iter().map(|display| (display.id, display.name.clone())).collect();
-    if displays.is_empty() {
-        let _ = say.send(ControlMessage::Notice(Notice::PictureFailed));
-    } else {
-        let _ = say.send(ControlMessage::Displays(displays));
-    }
+    let stage = Arc::new(Stage {
+        showing: Mutex::default(),
+        picture: picture.clone(),
+        injector: injector.clone(),
+        host: host.clone(),
+        session,
+    });
+    let (shows, tells) = (stage.clone(), say.clone());
+    let screens = tokio::spawn(async move {
+        if let Err(error) = follow(screens, &locked, &shows, &tells).await {
+            warn!("The displays can't be followed: {error:#}");
+            let _ = tells.send(ControlMessage::Notice(Notice::PictureFailed));
+        }
+    });
 
     // Asked of Tailscale once the viewer is let in, and said once; what the viewer asks of the tailnet is answered
     // only after.
@@ -320,9 +321,6 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     let (shows, posts) = (picture.clone(), injector.clone());
     let mut control = tokio::spawn(async move {
         let clock = control_clock;
-        // The display last shown and its place: a number that changes with the display, which the pointer's
-        // messages name, so one sent for a display shown before lands nowhere.
-        let (mut placed, mut place) = (None, 0u32);
         loop {
             match recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await? {
                 // Answered at once, whatever the picture is doing: it is how the viewer knows this computer is there.
@@ -332,20 +330,9 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                     let reply = ControlMessage::ClockReply { id, sent, received, replied: clock.now_ns() };
                     let _ = control_say.send(reply);
                 }
-                ControlMessage::Viewport { display: asked, width, height, region, ask } => {
-                    // A display this computer doesn't have is its first.
-                    let Some((shown, named)) = listed.iter().find(|(id, _)| *id == asked).or(listed.first()) else {
-                        continue;
-                    };
-                    let shown = *shown;
-                    host.showing(session, named, width, height);
-                    if placed != Some(shown) {
-                        placed = Some(shown);
-                        place = place.wrapping_add(1);
-                    }
-                    info!("The viewer shows display {shown} at {width}x{height}, {region:?} of it (viewport {ask})");
-                    posts.show(shown, place);
-                    shows.ask(Ask::Show { display: shown, width, height, region, ask, place });
+                ControlMessage::Viewport { display, width, height, region, ask } => {
+                    let viewport = Viewport { display, width, height, region, ask };
+                    stage.show(|showing| showing.viewport(viewport));
                 }
                 ControlMessage::KeyFrameRequest { generation } => shows.ask(Ask::KeyFrame(generation)),
                 ControlMessage::FrameCap(cap) => shows.ask(Ask::Cap(cap)),
@@ -445,13 +432,71 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     for task in [&writer, &control, &input] {
         task.abort();
     }
-    for task in [&routes, &files, &quiet] {
+    for task in [&routes, &files, &quiet, &screens] {
         task.abort();
     }
     sender.abort();
     connection.close(0u32.into(), b"session ended");
     info!("The session with \"{viewer}\" is over: {why}");
     Ok(())
+}
+
+/// What the viewer shows, and all that is told of it.
+struct Stage {
+    showing: Mutex<Showing>,
+    picture: Arc<Picture>,
+    injector: Arc<Injector>,
+    host: Arc<Host>,
+    session: u64,
+}
+
+impl Stage {
+    // Decided and told while it is held, so what two tasks show is told in the order it was decided.
+    fn show(&self, decide: impl FnOnce(&mut Showing) -> Option<Shows>) {
+        let mut showing = self.showing.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some((Viewport { width, height, region, ask, .. }, display, place)) = decide(&mut showing) else {
+            return;
+        };
+        let id = display.id;
+        info!("The viewer shows display {id} at {width}x{height}, {region:?} of it (viewport {ask})");
+        self.host.showing(self.session, &display.name, width, height);
+        self.injector.show(id, place);
+        let shown = Shown { display: id, transform: display.transform, viewport: (width, height), region };
+        self.picture.ask(Ask::Show { shown, ask, place });
+    }
+}
+
+// Tells the viewer which displays there are and whether this computer is locked, at once and as either changes.
+async fn follow(
+    screens: Result<Screens>,
+    locked: &AtomicBool,
+    stage: &Stage,
+    say: &mpsc::UnboundedSender<ControlMessage>,
+) -> Result<()> {
+    let mut screens = screens?;
+    let (mut displays, mut was_locked) = (None, false);
+    loop {
+        if screens.is_locked() != was_locked {
+            was_locked = screens.is_locked();
+            locked.store(was_locked, Ordering::Relaxed);
+            if was_locked {
+                stage.injector.release();
+            }
+            let _ = say.send(ControlMessage::Notice(if was_locked { Notice::Locked } else { Notice::Unlocked }));
+        }
+        let now = screens.displays();
+        if displays.as_ref() != Some(&now) {
+            displays = Some(now.clone());
+            let told = if now.is_empty() {
+                ControlMessage::Notice(Notice::PictureFailed)
+            } else {
+                ControlMessage::Displays(now.iter().cloned().map(info).collect())
+            };
+            let _ = say.send(told);
+            stage.show(|showing| showing.displays(now));
+        }
+        screens.changed().await?;
+    }
 }
 
 // The longest of the two limits this silence has passed; zero before the first.

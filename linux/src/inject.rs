@@ -7,6 +7,7 @@
 //! clipboard by this thread too, so a paste, a copy and a let go keep their order.
 
 use crate::copies::Copies;
+use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
 use crate::wire::{ControlMessage, InputMessage, Notice, SystemAction, modifiers};
@@ -16,7 +17,8 @@ use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::FileExt;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 use tracing::warn;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
@@ -62,6 +64,9 @@ const SPACE: u32 = 57;
 // The most characters the typing layout holds, each of its groups filling the character keys once; a text that
 // needs more starts it over.
 const LAYOUT_ROOM: usize = CHARACTER_KEYS.len() * 4;
+// How often this computer is told that somebody is here, while a device is. Not measured: Omarchy locks itself after
+// two and a half minutes with nobody at it, and a person may make that shorter.
+const AWAKE: Duration = Duration::from_secs(30);
 // How long a key of the typing layout is held, and rested after, so the change of layout it comes with has reached
 // the program typed into before the next.
 const KEY_REST: Duration = Duration::from_millis(2);
@@ -301,7 +306,6 @@ fn linux_key(code: u16) -> Option<u32> {
 enum Order {
     Post(InputMessage),
     Show(u32, u32),
-    Copy(String),
     ReleaseKeys,
     Release,
     Stop,
@@ -315,18 +319,19 @@ pub struct Injector {
 impl Injector {
     /// Starts the injector's thread; a viewer whose input can't be posted here is told it can only watch. One that
     /// `watches_copies`, an iPhone or iPad, is sent what is copied here as it is made, not only as it lets go. The
-    /// thread holds the session's `turn` until it ends.
+    /// thread holds the session's `turn` until it ends, and posts nothing while this computer is `locked`.
     pub fn start(
         say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
         watches_copies: bool,
         turn: Arc<Turn>,
+        locked: Arc<AtomicBool>,
     ) -> Result<Self> {
         let (orders, ordered) = channel();
         std::thread::Builder::new()
             .name("echo-input".into())
             .spawn(move || {
                 turn.wait();
-                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone()) {
+                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone(), locked) {
                     warn!("Input can't be posted here: {error:#}");
                     let _ = say.send(ControlMessage::Notice(Notice::WatchOnly));
                 }
@@ -348,7 +353,7 @@ impl Injector {
 
     /// What the viewer copied becomes what is copied here.
     pub fn copy(&self, text: String) {
-        let _ = self.orders.send(Order::Copy(text));
+        self.post(InputMessage::Clipboard(text));
     }
 
     /// Lets go of the keys held but the modifiers, for a viewer that has gone quiet and can't.
@@ -379,7 +384,7 @@ impl Drop for Injector {
 pub fn type_as_iphone(text: &str, gap: Duration, layouts: Option<&str>, whole: bool) -> Result<()> {
     let _keyboard = layouts.map(seat_keyboard).transpose()?;
     let (say, _said) = tokio::sync::mpsc::unbounded_channel();
-    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1))?;
+    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1), Arc::default())?;
     let tap = |code: u16| {
         for down in [true, false] {
             injector.post(InputMessage::Key { code, down, modifiers: 0, sent: 0 });
@@ -516,6 +521,7 @@ struct Typist {
     // The group the compositor was last told the keyboard is in.
     group: u32,
     turn: Arc<Turn>,
+    locked: Arc<AtomicBool>,
 }
 
 impl Typist {
@@ -579,7 +585,7 @@ impl Typist {
             }
             for character in &characters[at..end] {
                 // A long text takes seconds.
-                if self.turn.is_stopped() {
+                if self.turn.is_stopped() || self.locked.load(Ordering::Relaxed) {
                     return Ok(());
                 }
                 if let Some(place) = self.characters.iter().position(|known| known == character) {
@@ -596,6 +602,8 @@ impl Typist {
 struct Held {
     keyboard: zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
     pointer: zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
+    // On no display, for `stay_awake`: one on the display shown would be drawn to it from another on sway.
+    presence: zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
     keys: BTreeSet<u32>,
     buttons: BTreeSet<u32>,
     // Whether Caps Lock is on at the viewer.
@@ -616,6 +624,7 @@ struct Held {
     say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     copies: Copies,
     turn: Arc<Turn>,
+    locked: Arc<AtomicBool>,
 }
 
 impl Held {
@@ -746,12 +755,15 @@ impl Held {
     }
 
     fn let_go(&mut self) {
-        for key in self.keys.clone() {
-            self.release(key);
+        // Not told where nothing was held: it counts as input here, and would light a locked computer's display.
+        if !self.keys.is_empty() || self.is_caps || self.as_control.is_some() {
+            for key in self.keys.clone() {
+                self.release(key);
+            }
+            self.is_caps = false;
+            self.as_control = None;
+            self.tell();
         }
-        self.is_caps = false;
-        self.as_control = None;
-        self.tell();
         for button in self.buttons.clone() {
             let number = BUTTONS.iter().position(|known| *known == button).unwrap_or(0);
             self.button(number as u8, false);
@@ -809,6 +821,10 @@ impl Held {
             if !others.is_empty() {
                 self.settle(&mut told, &mut shifted, held);
                 self.type_others(&std::mem::take(&mut others));
+                // It takes seconds for a long text, and stops where either happens.
+                if self.turn.is_stopped() || self.is_locked() {
+                    break;
+                }
             }
             let time = self.time();
             if presses_shift && stroke.shift != shifted {
@@ -853,6 +869,7 @@ impl Held {
                 characters: Vec::new(),
                 group: 0,
                 turn: self.turn.clone(),
+                locked: self.locked.clone(),
             });
         }
         if let Some(typist) = self.typist.as_mut() {
@@ -883,7 +900,25 @@ impl Held {
         }
     }
 
+    // Moves the pointer by nothing. It counts as input here, which keeps the display on, and brings back one that is
+    // off; a word from the keyboard would too, but changes the layout under a person typing here. A locked computer's
+    // display is left to go off.
+    fn stay_awake(&self) {
+        if !self.is_locked() {
+            self.presence.motion(self.time(), 0.0, 0.0);
+            self.presence.frame();
+        }
+    }
+
+    fn is_locked(&self) -> bool {
+        self.locked.load(Ordering::Relaxed)
+    }
+
     fn post(&mut self, message: InputMessage) {
+        // Nothing reaches a locked computer. A let go is still answered: the device waits to hear what was copied here.
+        if self.is_locked() && !matches!(message, InputMessage::LetGo) {
+            return;
+        }
         match message {
             InputMessage::Key { code, down, modifiers, .. } => self.typed(code, down, modifiers),
             InputMessage::Pointer { x, y, place, .. } => {
@@ -909,7 +944,9 @@ impl Held {
             InputMessage::Paste { text, code, down, modifiers, .. } => {
                 self.copies.give(&text);
                 std::thread::sleep(COPY_SETTLES);
-                self.typed(code, down, modifiers);
+                if !self.is_locked() {
+                    self.typed(code, down, modifiers);
+                }
             }
             InputMessage::Clipboard(text) => self.copies.give(&text),
             InputMessage::SystemAction { action, .. } => self.act(action),
@@ -941,6 +978,7 @@ fn run(
     say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     watches_copies: bool,
     turn: Arc<Turn>,
+    locked: Arc<AtomicBool>,
 ) -> Result<()> {
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
     let (globals, mut queue) = registry_queue_init::<Seat>(&connection).context("reading the compositor's globals")?;
@@ -952,12 +990,6 @@ fn run(
     let keyboards: zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1 = globals
         .bind(&handle, 1..=1, ())
         .context("the compositor takes no virtual keyboard (virtual-keyboard-unstable-v1)")?;
-    let outputs: Vec<(u32, wl_output::WlOutput)> = globals.contents().with_list(|list| {
-        list.iter()
-            .filter(|global| global.interface == "wl_output")
-            .map(|global| (global.name, globals.registry().bind(global.name, global.version.min(4), &handle, ())))
-            .collect()
-    });
 
     // The layout comes from the seat's own keyboard, so a key here types what the same key types at this computer.
     // A computer with no keyboard plugged in has no layout to give, and is typed on in the US one.
@@ -981,10 +1013,11 @@ fn run(
         warn!("This computer's keyboard layout couldn't be read; text is typed on a layout made for it");
     }
 
-    let copies = Copies::start(say.clone(), watches_copies)?;
+    let copies = Copies::start(say.clone(), watches_copies, locked.clone())?;
     let mut held = Held {
         keyboard,
-        pointer: pointers.create_virtual_pointer_with_output(Some(&seat), outputs.first().map(|(_, output)| output), &handle, ()),
+        pointer: pointers.create_virtual_pointer(Some(&seat), &handle, ()),
+        presence: pointers.create_virtual_pointer(Some(&seat), &handle, ()),
         keys: BTreeSet::new(),
         buttons: BTreeSet::new(),
         is_caps: false,
@@ -999,11 +1032,24 @@ fn run(
         say,
         copies,
         turn,
+        locked,
     };
-    let mut shown = outputs.first().map(|(id, _)| *id);
+    held.stay_awake();
+    let mut said_awake = Instant::now();
     drain(&mut queue, &mut state)?;
 
-    for order in ordered {
+    loop {
+        // Counted from the last time, not from the last order, as many orders are no input here.
+        let order = match ordered.recv_timeout(AWAKE.saturating_sub(said_awake.elapsed())) {
+            Ok(order) => order,
+            Err(RecvTimeoutError::Timeout) => {
+                held.stay_awake();
+                said_awake = Instant::now();
+                drain(&mut queue, &mut state)?;
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
         // Stopped here: what still waits to be posted isn't.
         if held.turn.is_stopped() {
             break;
@@ -1011,16 +1057,15 @@ fn run(
         match order {
             Order::Post(message) => held.post(message),
             Order::Show(display, place) => {
-                held.place = place;
-                let output = outputs.iter().find(|(id, _)| *id == display);
-                if let (true, Some((_, output))) = (shown != Some(display), output) {
+                if held.place != place {
+                    held.place = place;
                     held.let_go();
+                    let output = screen::output(&globals, display, &mut queue, &mut state)?;
                     held.pointer.destroy();
-                    held.pointer = pointers.create_virtual_pointer_with_output(Some(&seat), Some(output), &handle, ());
-                    shown = Some(display);
+                    held.pointer =
+                        pointers.create_virtual_pointer_with_output(Some(&seat), output.as_ref(), &handle, ());
                 }
             }
-            Order::Copy(text) => held.copies.give(&text),
             Order::ReleaseKeys => held.let_keys_go(),
             Order::Release => held.let_go(),
             Order::Stop => break,
