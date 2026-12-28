@@ -390,13 +390,13 @@ fn cmd_connect(
                 let grouped = format!("{} {}", &code[..3], &code[3..]);
                 println!("\n=== Pair with {mac_name} ===");
                 println!("Code:  {grouped}");
-                println!("Confirm this code matches on {mac_name} and click Allow there.");
+                println!("Check that {mac_name} shows the same code. Both sides have to say yes: press Allow there, and Return here.");
                 if auto_yes {
                     println!("(--yes set: confirmed locally, waiting for {mac_name}...)");
                     return true;
                 }
                 tokio::task::spawn_blocking(move || {
-                    print!("Does the code match? [Y/n]: ");
+                    print!("Same code? Press Return, or type n if it differs: ");
                     let _ = io::stdout().flush();
                     let mut line = String::new();
                     if io::stdin().read_line(&mut line).is_err() {
