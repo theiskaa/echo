@@ -249,20 +249,20 @@ public struct PanelView: View {
     samplePanel(PreviewStates.panelOpening)
   }
 
-  #Preview("No other Macs yet") {
+  #Preview("No devices to open yet") {
     samplePanel(PreviewStates.panelEmpty)
   }
 
-  #Preview("No other Macs yet, dark") {
+  #Preview("No devices to open yet, dark") {
     samplePanel(PreviewStates.panelEmpty)
       .preferredColorScheme(.dark)
   }
 
-  #Preview("Looking for your Macs") {
+  #Preview("Looking for your devices") {
     samplePanel(PreviewStates.panelLooking)
   }
 
-  #Preview("Looking for your Macs, dark") {
+  #Preview("Looking for your devices, dark") {
     samplePanel(PreviewStates.panelLooking)
       .preferredColorScheme(.dark)
   }
@@ -280,11 +280,11 @@ public struct PanelView: View {
       .preferredColorScheme(.dark)
   }
 
-  #Preview("Pair your Macs again") {
+  #Preview("Pair your devices again") {
     samplePanel(PreviewStates.panelPairAgain)
   }
 
-  #Preview("Pair your Macs again, dark") {
+  #Preview("Pair your devices again, dark") {
     samplePanel(PreviewStates.panelPairAgain)
       .preferredColorScheme(.dark)
   }

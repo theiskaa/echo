@@ -2,7 +2,7 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The introduction's last page on the Mac: the person's other Macs, and a code for an iPhone or iPad.
+/// The introduction's last page on the Mac: the person's other devices, and a code for an iPhone or iPad.
 extension MacIntroductionPresenter {
   /// The page.
   ///
@@ -16,7 +16,7 @@ extension MacIntroductionPresenter {
     return MacIntroductionState(
       frame: IntroductionPresenter.page(
         .add,
-        title: facts.shares ? MacIntroductionWords.addDevices : MacIntroductionWords.addMacs,
+        title: MacIntroductionWords.addDevices,
         line: isPaired && !isHeld(facts) ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOne,
         main: IntroductionPresenter.onward(IntroductionWords.done, ready: !isHeld(facts))
       ),

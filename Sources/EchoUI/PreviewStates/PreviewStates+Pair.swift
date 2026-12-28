@@ -16,7 +16,7 @@
 
     /// The Macs the sidebar lists as nearby: one that can be paired now, and one being opened.
     static let nearbyMacs = NearbyMacsState(
-      heading: "Nearby Macs",
+      heading: "Nearby Devices",
       pair: "Pair",
       macs: sidebarNearbyMacs.map(nearby)
     )
@@ -46,8 +46,8 @@
 
     /// The page of a new Mac: none listed, and this one not shared.
     static let pairPageFirst = PairPageState(
-      title: "Pair your first Mac",
-      line: "On your other Mac, open Echo and turn on Share this Mac. Then click Look Again.",
+      title: "Pair a device to open",
+      line: "On the device you want to see, open Echo and turn on Share this Mac. Then click Look Again.",
       look: lookAgainMain,
       also: pairAlso
     )
@@ -58,14 +58,14 @@
     /// The same while Local Network is off for Echo.
     static let pairPageLocalNetworkOff = variant(pairPageFirst) { page in
       page.line = """
-        Local Network is off for Echo, so it can't find Macs on this network. Turn it on in System Settings, under \
+        Local Network is off for Echo, so it can't find devices on this network. Turn it on in System Settings, under \
         Privacy & Security.
         """
     }
 
     /// The page for "Pair…", with two Macs nearby.
     static let pairPage = variant(pairPageFirst) { page in
-      page.title = "Pair a Mac"
+      page.title = "Pair a Device"
       page.look = lookAgain
       page.nearby = nearbyMacs
       page.also = pairAlsoShared
@@ -73,7 +73,7 @@
 
     /// The page with no key to look with.
     static let pairPageNoKey = PairPageState(
-      title: "Echo can't look for Macs",
+      title: "Echo can't look for devices",
       line:
         "Echo couldn't read or make this Mac's key in the Keychain. Restart this Mac and log in, then open Echo again."
     )

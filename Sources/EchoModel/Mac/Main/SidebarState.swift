@@ -13,7 +13,7 @@ public struct SidebarState: Equatable, Sendable {
   public var topBand: CGFloat
   /// This Mac.
   public var thisMac: ThisMacState
-  /// "Your Macs".
+  /// "Your Devices".
   public var macsHeading: String
   /// The other Macs, in the panel's words, but for those in ``nearby``.
   public var macs: [PanelMac]
@@ -25,7 +25,7 @@ public struct SidebarState: Equatable, Sendable {
   public var selected: SidebarItem?
   /// Whether no Mac is listed yet while a look is under way.
   public var isLooking: Bool
-  /// "Looking for your Macs…".
+  /// "Looking for your devices…".
   public var lookingTitle: String
   /// "Pair…".
   public var pair: String

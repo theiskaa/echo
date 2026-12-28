@@ -350,7 +350,7 @@ struct MobileControllerScanTests {
     let (controller, _) = try await window(camera: .test(.notAsked))
     controller.send(.scan(.otherWays))
     #expect(controller.state.scan?.showsOtherWays == true)
-    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.scan?.title == "Add a Device")
     #expect(controller.state.front == .list)
     #expect(controller.state.stage == .welcome)
     controller.send(.scan(.cancel))
@@ -363,7 +363,7 @@ struct MobileControllerScanTests {
     controller.send(.main(.select(.mac("studio.local"))))
     controller.send(.scan(.typeName))
     #expect(controller.state.scan?.showsName == true)
-    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.scan?.title == "Add a Device")
     #expect(controller.state.selected == .mac("studio.local"))
   }
 

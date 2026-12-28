@@ -12,18 +12,18 @@ import SwiftUI
 /// visits, and Settings, with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its
 /// page does; a Forget that fails shows the Mac's page, which says why. The choice is kept in the preferences, so it
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
-/// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Mac or another Mac's page chosen while
-/// a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from the
-/// home's card, which holds a small still of its picture, made only while ``HomeLive`` wants one; only another Mac's
-/// Open lets it go, disconnecting it as that Mac opens. Where the window stands through all of it, and where leaving a
-/// visit lands, is ``MobileNavigation``'s. The list of Macs, a page chosen over a visit's picture, or Settings over it
-/// covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does Help › Gestures.
-/// A tap on the picture under the list puts the list away. The card of the bar's saving mark opens over the picture,
-/// which goes on showing under it, and closes by itself once the device saves nothing; while it is open nothing goes to
-/// the Mac either, no key among it, and the keys row stays in its place, dimmed. Adding a Mac opens the sheet for
-/// adding one (``ScanController``), and a code it takes opens its Mac carrying the code, where the person scanned.
-/// Nothing of a code is logged. While a new person is on the introduction, its page is all the window shows, and Echo
-/// looks only as its last page says (``MobileController/followIntroduction()``).
+/// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Device or another Mac's page chosen
+/// while a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from
+/// the home's card, which holds a small still of its picture, made only while ``HomeLive`` wants one; only another
+/// Mac's Open lets it go, disconnecting it as that Mac opens. Where the window stands through all of it, and where
+/// leaving a visit lands, is ``MobileNavigation``'s. The list of Macs, a page chosen over a visit's picture, or
+/// Settings over it covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does
+/// Help › Gestures. A tap on the picture under the list puts the list away. The card of the bar's saving mark opens
+/// over the picture, which goes on showing under it, and closes by itself once the device saves nothing; while it is
+/// open nothing goes to the Mac either, no key among it, and the keys row stays in its place, dimmed. Adding a Mac
+/// opens the sheet for adding one (``ScanController``), and a code it takes opens its Mac carrying the code, where the
+/// person scanned. Nothing of a code is logged. While a new person is on the introduction, its page is all the window
+/// shows, and Echo looks only as its last page says (``MobileController/followIntroduction()``).
 @Observable
 final class MobileController {
   /// The longest a pull's spinner waits for its look. A look hears this network for 1.5 s and gives each Mac it asks

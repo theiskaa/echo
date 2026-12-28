@@ -104,7 +104,7 @@
 
     static let notPairedPage = variant(notSharingPage) {
       $0.badge = ViewerBadge(symbol: "exclamationmark", tone: .waiting)
-      $0.line = "Not the Mac you paired"
+      $0.line = "Not the device you paired"
       $0.open = "Check…"
       $0.canOpen = true
       $0.look = nil
@@ -140,7 +140,7 @@
 
     static let switchPrompt = SwitchPromptState(
       title: "Leave Studio for MacBook Air?",
-      line: "One Mac at a time: Studio is told you left.",
+      line: "One device at a time: Studio is told you left.",
       stay: "Stay",
       confirm: "Switch"
     )

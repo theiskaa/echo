@@ -14,7 +14,7 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures and Settings › Touch: plays the trackpad's short hands-on lesson again"
   )
   static let lessonFootnote = String(
-    localized: "It plays on the trackpad the next time you control a Mac with it.",
+    localized: "It plays on the trackpad the next time you control a device with it.",
     comment: "Help › Gestures and Settings › Touch: when the trackpad's lesson asked for again plays"
   )
   static let trackpadWay = String(
@@ -120,7 +120,7 @@ nonisolated enum GestureWords {
     case .mac, .iPad:
       String(
         localized: """
-          Held sideways, the Mac's picture works like the pad too. Upright, a touch on the picture puts the pointer \
+          Held sideways, the picture works like the pad too. Upright, a touch on the picture puts the pointer \
           there.
           """,
         comment: """
@@ -130,7 +130,7 @@ nonisolated enum GestureWords {
       )
     case .iPhone:
       String(
-        localized: "The Mac's picture works like the pad too.",
+        localized: "The picture works like the pad too.",
         comment: "Help › Gestures on an iPhone, Trackpad: the picture is part of the pad"
       )
     }
@@ -171,15 +171,15 @@ nonisolated enum GestureWords {
   static func keys(_ shortcut: String) -> String {
     String(
       localized: """
-        On a keyboard, \(shortcut) takes control and gives it back. While you control the Mac, every other key goes \
-        to it. The menu named for the Mac, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q \
-        and ⌘H.
+        On a keyboard, \(shortcut) takes control and gives it back. While you're in control, every other key goes to \
+        the other device. The menu named for it, or All Keys in the keys row, sends the keys this device keeps, like \
+        ⌘Q and ⌘H.
         """,
       comment: "Help › Gestures: where keys go, the control shortcut first, and what sends the keys iOS keeps"
     )
   }
   static let switchApps = String(
-    localized: "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
+    localized: "On a keyboard, ⌥Tab switches apps on the other device and ⌥Space opens Spotlight.",
     comment: "Help › Gestures: the keys that stand in for ⌘Tab and ⌘Space, which this device keeps for itself"
   )
 

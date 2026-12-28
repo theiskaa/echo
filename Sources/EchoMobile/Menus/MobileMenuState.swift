@@ -23,8 +23,8 @@ nonisolated struct MobileMenuState: Equatable {
   /// Whether Customize Keys applies: as Settings, but not while the person makes a shortcut of their own, which going
   /// there would drop.
   var customizesKeys = false
-  /// Whether Add a Mac applies: not while its sheet is up already, a picker is, the introduction is over the window, or
-  /// the person records a shortcut or makes one of their own.
+  /// Whether Add a Device applies: not while its sheet is up already, a picker is, the introduction is over the window,
+  /// or the person records a shortcut or makes one of their own.
   var addsMac = false
   /// What Open does: opens the Mac whose page is in front, or opens it again where its visit ended; nil, for greyed,
   /// with no such page, one whose Mac can't be opened, something over it, or a Mac open.
@@ -36,9 +36,9 @@ nonisolated struct MobileMenuState: Equatable {
   var statsOn = false
   /// Whether Fit, Actual Size and the zoom's items apply: as the stats item, with nothing over the window.
   var scaleOn = false
-  /// Whether Echo's own items with keys, as Settings, Add a Mac, the stats item, Fit and Actual Size, show their keys:
-  /// not while the person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being
-  /// recorded. They stay a click away.
+  /// Whether Echo's own items with keys, as Settings, Add a Device, the stats item, Fit and Actual Size, show their
+  /// keys: not while the person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is
+  /// being recorded. They stay a click away.
   var showsKeys = false
   /// "Show Keys", or "Hide Keys" while the person's choice shows the keys row.
   var keysTitle = MobileMenuWords.showKeys

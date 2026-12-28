@@ -20,7 +20,7 @@ struct SidebarStateTests {
         callouts: [],
         problemLine: nil
       ),
-      macsHeading: "Your Macs",
+      macsHeading: "Your Devices",
       macs: [],
       nearbyHeading: "",
       nearby: [],

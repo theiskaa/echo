@@ -13,7 +13,7 @@ public struct DeviceNameState: Equatable, Sendable {
   public var isEditing: Bool
   /// "Clear", which VoiceOver reads for the button that empties the field.
   public var clear: String
-  /// Under it: "Your Macs see this name. Clear it to go back to iPhone."
+  /// Under it: "Your other devices see this name. Clear it to go back to iPhone."
   public var footnote: String
 
   /// Whether the button that empties the field shows: while the name is changed and has something in it.

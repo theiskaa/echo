@@ -47,7 +47,7 @@ struct PanelCalloutView: View {
     }
   }
 
-  #Preview("Pair your Macs again, dark") {
+  #Preview("Pair your devices again, dark") {
     if let callout = PreviewStates.panelPairAgain.callout {
       PanelCalloutView(callout: callout) { _ in }
         .samplePanelRow()

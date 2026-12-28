@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The two rows at the foot of a paired Mac's page on iOS, in a group of their own: Rename, which opens the Mac's own
-/// editor of its name and icon, a sheet on a phone, and Forget This Mac in red, which asks first, as its row's menu
+/// editor of its name and icon, a sheet on a phone, and Forget This Device in red, which asks first, as its row's menu
 /// does. Why a Forget failed stands under them.
 struct MacPageLinks: View {
   let links: MacLinksState
@@ -11,7 +11,7 @@ struct MacPageLinks: View {
   let editor: MacEditorState?
   let send: (MobileEvent) -> Void
   @Environment(\.horizontalSizeClass) private var widthClass
-  // Forget This Mac once tapped, while its question is up.
+  // Forget This Device once tapped, while its question is up.
   @State private var forgetting: MacForgetState?
 
   var body: some View {
@@ -35,7 +35,7 @@ struct MacPageLinks: View {
 }
 
 #if DEBUG
-  #Preview("Rename and Forget This Mac, light and dark") {
+  #Preview("Rename and Forget This Device, light and dark") {
     LightAndDark {
       MacPageLinks(links: PreviewStates.macLinks, id: "Office", editor: nil) { _ in }
         .padding()

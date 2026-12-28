@@ -296,7 +296,7 @@ struct PanelPresenterTests {
     #expect(state.problemLine == nil)
   }
 
-  @Test("the Macs to pair again, for a new key or a lost list, are a callout with why, Show Macs and Done")
+  @Test("the Macs to pair again, for a new key or a lost list, are a callout with why, Show Devices and Done")
   func pairAgain() {
     let reasons = [(Problem.pairAgain, MenuWords.pairAgainDetail), (.listLost, MenuWords.listLostDetail)]
     for (problem, why) in reasons {

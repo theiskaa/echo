@@ -14,7 +14,7 @@ enum HomeWords {
     comment: "Home: the heading over the card of the Mac opened last"
   )
   static let otherMacs = String(
-    localized: "Other Macs",
+    localized: "Other Devices",
     comment: "Home: the heading over the paired Macs under the card"
   )
   static let nearby = String(
@@ -73,7 +73,7 @@ enum HomeWords {
   /// - Returns: The step, the address in bold.
   static func getEcho(_ site: String) -> AttributedString {
     AttributedString(
-      localized: "Get Echo on your Mac, at **\(site)**.",
+      localized: "On the device you want to see, get Echo at **\(site)**.",
       comment: "Home, while this device knows no Mac: the first step; the web address between ** is bold"
     )
   }
@@ -131,11 +131,11 @@ enum HomeWords {
   }
 
   static let macsShowHere = String(
-    localized: "Your Macs show here once you pair one.",
+    localized: "Your devices show here once you pair one.",
     comment: "Home with no Mac yet, beside the page that says how to add one: what the list will hold"
   )
   static let otherWays = String(
-    localized: "Other Ways to Add a Mac",
+    localized: "Other Ways to Add a Device",
     comment: "Under Scan Code on the home with no Mac; opens the page to add a Mac"
   )
   static let showsDetails = String(
@@ -152,12 +152,12 @@ enum HomeWords {
     case .mac, .iPad:
       String(
         localized: "Pair once, then see and use it from this iPad.",
-        comment: "iPad: the home, under Add your first Mac"
+        comment: "iPad: the home, under Add your first device"
       )
     case .iPhone:
       String(
         localized: "Pair once, then see and use it from this iPhone.",
-        comment: "iPhone: the home, under Add your first Mac"
+        comment: "iPhone: the home, under Add your first device"
       )
     }
   }
@@ -175,7 +175,7 @@ enum HomeWords {
       )
     } else {
       AttributedString(
-        localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name.",
+        localized: "Back here, pair it from the devices Echo finds, or type its Tailscale name.",
         comment: "Home, while this device can't scan and knows no Mac: the second step, done on this device"
       )
     }

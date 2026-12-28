@@ -10,7 +10,7 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"
   )
   static let remapsDetail = String(
-    localized: "Sent to your Mac as ⌘Tab and ⌘Space",
+    localized: "Sent on as ⌘Tab and ⌘Space",
     comment: "Settings › Keyboard: under the switch for ⌥Tab and ⌥Space, what it does"
   )
   static let keys = String(localized: "Keys", comment: "Settings › Keyboard: the group over the keys row's choices")
@@ -55,7 +55,7 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: under the keys row's choices, how a modifier on the keys row is held"
   )
   static let keyboardFromView = String(
-    localized: "While you control a Mac, show or hide the keyboard from Keys in the ⋯ menu.",
+    localized: "While you control a device, show or hide the keyboard from Keys in the ⋯ menu.",
     comment: """
       Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar; ⋯ is the menu \
       by the Mac's picture, and Keys a menu in it
@@ -139,7 +139,7 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: under Pointing's choices while Trackpad is chosen, what it does"
   )
   static let pointingForOneMac = String(
-    localized: "A Mac can have its own way of pointing, on its page.",
+    localized: "A device can have its own way of pointing, on its page.",
     comment: "Settings › Touch: under Pointing's group, where the way to point is set for one Mac"
   )
 
@@ -150,7 +150,7 @@ enum MobileSettingsWords {
   static func pointingOwn(_ macs: [String]) -> String {
     guard macs.count == 1, let name = macs.first?.inSentence else {
       return String(
-        localized: "These Macs have their own way of pointing, so the choice above doesn't change them.",
+        localized: "These devices have their own way of pointing, so the choice above doesn't change them.",
         comment: "Settings › Touch: under the rows of two Macs or more whose way to point the person set"
       )
     }
@@ -167,7 +167,7 @@ enum MobileSettingsWords {
     case .mac, .iPad:
       String(
         localized: """
-          Uses Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the \
+          Uses Trackpad on this iPad, or Touch when it's upright and the picture leaves no room for the \
           trackpad.
           """,
         comment: """
@@ -240,7 +240,7 @@ enum MobileSettingsWords {
     comment: "Settings › Files: files are saved in the Echo folder in the Mac's Downloads, and put nowhere"
   )
   static let sentFilesFootnote = String(
-    localized: "Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.",
+    localized: "Where files you send or paste to a device go. Files you drag onto its screen land where you drop them.",
     comment: "Settings: under Files; what it is for, and that files dragged onto the Mac's picture aren't"
   )
   static let gestures = String(
@@ -252,7 +252,7 @@ enum MobileSettingsWords {
     comment: "Settings: under Save Energy's switch, what it does"
   )
   static let aboutNote = String(
-    localized: "Your Mac's screen comes straight to you. No account, no servers.",
+    localized: "The screen you open comes straight to you. No account, no servers.",
     comment: "Settings: at the foot of its first page, under the app's name and version"
   )
 
@@ -278,7 +278,7 @@ enum MobileSettingsWords {
   /// - Returns: The line.
   static func nameFootnote(_ own: String) -> String {
     String(
-      localized: "Your Macs see this name. Clear it to go back to \(own).",
+      localized: "Your other devices see this name. Clear it to go back to \(own).",
       comment: "Settings: under the field of this device's name, with the device's own name, iPhone or iPad"
     )
   }

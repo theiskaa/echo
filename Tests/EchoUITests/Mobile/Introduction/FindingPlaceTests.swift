@@ -6,7 +6,7 @@ struct FindingPlaceTests {
   private typealias Shown = MobileIntroductionState.Body
 
   private let looking = Shown.looking(
-    IntroductionLine(title: "Looking for your Mac…", detail: "On this network"),
+    IntroductionLine(title: "Looking for your devices…", detail: "On this network"),
     help: nil
   )
 

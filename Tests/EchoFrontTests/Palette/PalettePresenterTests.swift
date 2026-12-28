@@ -280,7 +280,7 @@ struct PalettePresenterTests {
     #expect(listed == [[], held, held])
   }
 
-  @Test("Add a Mac… is listed on every device with ⌘N, and Look Again only with no Mac open, greyed while a look runs")
+  @Test("Add a Device… is listed everywhere with ⌘N, and Look Again only with no Mac open, greyed while a look runs")
   func addingAndLooking() {
     for here in [Here.mac, .iPad, .iPhone] {
       var facts = Self.facts(Self.visit(.controlling))

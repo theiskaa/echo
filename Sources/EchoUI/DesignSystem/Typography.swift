@@ -40,7 +40,7 @@ enum Typography {
     mac: Font.system(size: 11.5, weight: .semibold),
     mobile: Font.footnote.weight(.semibold)
   )
-  /// A section label such as "Your Macs".
+  /// A section label such as "Your Devices".
   static let section = Platform.pick(
     mac: Font.system(size: 11, weight: .semibold),
     mobile: Font.footnote.weight(.semibold)
@@ -120,7 +120,7 @@ enum Typography {
   /// Echo's name beside its mark, the title at the leading end of the home's bar on iOS (``HomeLockup``): larger
   /// than the bar's own title, at its weight.
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
-  /// The symbol of Add a Mac, floating at the foot of the home on iOS (``HomeAddButton``).
+  /// The symbol of Add a Device, floating at the foot of the home on iOS (``HomeAddButton``).
   static let homeAdd = Font.title.weight(.medium)
   /// The symbol on one of the home's own round buttons in the bar, as large as the system draws the gear on the
   /// bar's own round button there (measured on iOS 27.2 at the default text size), larger than ``barGlyph``.

@@ -145,7 +145,7 @@ enum SettingsWords {
     comment: "Settings › General: under a small drawing of Echo's icon in the menu bar, on the status color"
   )
   static let controlledMac = String(
-    localized: "A Mac you control",
+    localized: "A device you control",
     comment: "Settings › General: under a small drawing of a Mac's picture with the status color round it"
   )
   static let watchOrControl = String(
@@ -161,7 +161,7 @@ enum SettingsWords {
     comment: "Settings › General: the device in the small drawing of who is using this Mac"
   )
   static let statusColorSpoken = String(
-    localized: "Shows in the menu bar, round a Mac you control, on Control, and behind who is using this Mac.",
+    localized: "Shows in the menu bar, round a device you control, on Control, and behind who is using this Mac.",
     comment: "Settings › General: what VoiceOver reads for the four small drawings of where the status color shows"
   )
 
@@ -206,7 +206,7 @@ enum SettingsWords {
   )
   static let noMacs = String(localized: "No devices yet", comment: "Settings › Devices: nothing is paired")
   static let noMacsDetail = String(
-    localized: "Pair an iPhone or iPad here, or a Mac in Echo's main window.",
+    localized: "Pair an iPhone or iPad here, or another device in Echo's main window.",
     comment: "Settings › Devices: under No devices yet"
   )
 
@@ -433,11 +433,11 @@ enum SettingsWords {
   )
   static let systemShortcuts = String(localized: "Send system shortcuts", comment: "Settings switch")
   static let systemShortcutsDetail = String(
-    localized: "⌘Space, ⌘Tab and Mission Control go to the other Mac.",
+    localized: "⌘Space, ⌘Tab and Mission Control go to the other device.",
     comment: "Settings: under Send system shortcuts"
   )
   static let zoomToTypeDetail = String(
-    localized: "Typing zooms in where the other Mac's text is too small to read.",
+    localized: "Typing zooms in where the other device's text is too small to read.",
     comment: "Settings: under Zoom to Type"
   )
   /// The shortcuts that go to the other Mac, as keys: ⌘ Space, ⌘ Tab, and ⌃ ↑, which opens Mission Control.

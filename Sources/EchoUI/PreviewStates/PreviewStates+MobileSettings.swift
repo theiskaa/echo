@@ -24,7 +24,7 @@
           label: "Name",
           isEditing: false,
           clear: "Clear",
-          footnote: "Your Macs see this name. Clear it to go back to \(SampleDevice.current.name)."
+          footnote: "Your other devices see this name. Clear it to go back to \(SampleDevice.current.name)."
         ),
         files: MenuRowState(
           title: "Files",
@@ -34,7 +34,7 @@
           tint: .blue
         ),
         filesFootnote: """
-          Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
+          Where files you send or paste to a device go. Files you drag onto its screen land where you drop them.
           """,
         haptics: SwitchRowState(
           title: "Haptics",
@@ -58,7 +58,7 @@
           symbol: SettingsRowSymbols.control,
           tint: .blue
         ),
-        startInControlNote: "Take control as soon as a Mac opens, when it lets you.",
+        startInControlNote: "Take control as soon as a device opens, when it lets you.",
         keyboard: MobileKeyboardSettingsState(
           keys: "Keys",
           customize: "Customize Keys",
@@ -84,7 +84,7 @@
           shortcutPage: "Control Shortcut",
           remaps: SwitchRowState(
             title: "⌥Tab and ⌥Space",
-            detail: "Sent to your Mac as ⌘Tab and ⌘Space",
+            detail: "Sent on as ⌘Tab and ⌘Space",
             isOn: true
           ),
           periodEscapes: SwitchRowState(title: "⌘. as Esc", detail: "For a keyboard with no Esc key", isOn: true),
@@ -123,7 +123,7 @@
         ),
         gestures: gestures,
         aboutTitle: "Echo 0.1.0",
-        aboutNote: "Your Mac's screen comes straight to you. No account, no servers."
+        aboutNote: "The screen you open comes straight to you. No account, no servers."
       )
     }
 

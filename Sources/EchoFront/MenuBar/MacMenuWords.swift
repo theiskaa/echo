@@ -17,11 +17,11 @@ package enum MacMenuWords {
     comment: "Menu named for the Mac: why its commands are greyed out while watching"
   )
   package static let watchOnly = String(
-    localized: "The Mac lets you only watch",
+    localized: "The other device lets you only watch",
     comment: "Menu named for the Mac: why its commands are greyed out where it lets this device only watch"
   )
   package static let needsAccessibility = String(
-    localized: "Turn on Accessibility for Echo on the Mac",
+    localized: "Turn on Accessibility for Echo on the other device",
     comment: "Menu named for the Mac: why its commands are greyed out until Accessibility is on for Echo there"
   )
   package static let paused = String(

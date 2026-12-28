@@ -124,7 +124,7 @@ struct MobileControllerIntroductionTests {
     #expect(controller.lookWait == nil)
   }
 
-  @Test("Other Ways to Add a Mac on the last page opens the home's sheet with every way, and it turns to the camera")
+  @Test("Other Ways to Add a Device on the last page opens the home's sheet with every way, and it turns to the camera")
   func otherWays() async throws {
     let asked = Recorder<Int>()
     var camera = ScanCamera.test(.notAsked)

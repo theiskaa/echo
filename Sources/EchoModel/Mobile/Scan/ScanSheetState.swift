@@ -4,7 +4,7 @@ import Foundation
 /// other way to add a Mac, as the page for adding one has them, and, after a read or a pairing begun in it, the wait on
 /// that Mac.
 public struct ScanSheetState: Equatable, Sendable {
-  /// "Scan the Code" while the camera shows alone, else "Add a Mac".
+  /// "Scan the Code" while the camera shows alone, else "Add a Device".
   public var title: String
   /// "Close", what VoiceOver calls the round button that closes it.
   public var close: String

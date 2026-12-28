@@ -62,7 +62,7 @@
     static var mobileCodesDiffer: ViewerMessage {
       var message = codesDiffer
       message.body = """
-        The codes didn't match, so this \(SampleDevice.current.name) didn't connect. That Mac may not be Studio.
+        The codes didn't match, so this \(SampleDevice.current.name) didn't connect. That device may not be Studio.
         """
       return message
     }

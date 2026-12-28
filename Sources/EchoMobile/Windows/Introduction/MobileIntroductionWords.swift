@@ -6,21 +6,21 @@ import Foundation
 enum MobileIntroductionWords {
   static func welcomeLine(_ here: Here) -> String {
     String(
-      localized: "See and use your Mac from \(here.inHand.named).",
+      localized: "See and use your other devices from \(here.inHand.named).",
       comment: "The introduction on iOS: under Welcome to Echo; the device is named as \"this iPhone\""
     )
   }
 
   static let findTitle = String(
-    localized: "Find your Mac",
+    localized: "Find your devices",
     comment: "The introduction on iOS: the title until a look found a Mac"
   )
   static let findLine = String(
-    localized: "Keep Echo open on your Mac. It shows up here by itself.",
-    comment: "The introduction on iOS: under Find your Mac"
+    localized: "Keep Echo open on the device you want to see. It shows up here by itself.",
+    comment: "The introduction on iOS: under Find your devices"
   )
   static let looking = String(
-    localized: "Looking for your Mac…",
+    localized: "Looking for your devices…",
     comment: "The introduction on iOS: the row where the first Mac found will be"
   )
 
@@ -32,7 +32,7 @@ enum MobileIntroductionWords {
     ),
     steps: [
       AttributedString(
-        localized: "Open **Echo** on your Mac.",
+        localized: "Open **Echo** on the device you want to see.",
         comment: "The introduction on iOS: the first step on the Mac; the word in ** is bold"
       ),
       AttributedString(
@@ -41,13 +41,13 @@ enum MobileIntroductionWords {
       ),
     ],
     get: String(
-      localized: "No Echo on your Mac yet? It's\u{00A0}at\u{00A0}echotail.net.",
+      localized: "No Echo there yet? It's\u{00A0}at\u{00A0}echotail.net.",
       comment: "The introduction on iOS: under the steps on the Mac, where to get Echo for it"
     )
   )
 
   static let offLine = String(
-    localized: "Turn on Local Network, or add your Mac another way.",
+    localized: "Turn on Local Network, or add a device another way.",
     comment: "The introduction on iOS: under Echo can't look around, over the card that says Local Network is off"
   )
   /// Why Echo can't look, once a look found Local Network off for it.
@@ -55,10 +55,10 @@ enum MobileIntroductionWords {
     symbol: "wifi.exclamationmark",
     title: String(
       localized: "Local Network is off",
-      comment: "The introduction on iOS: on a card, why Echo can't look for Macs; Open Settings is under it"
+      comment: "The introduction on iOS: on a card, why Echo can't look for devices; Open Settings is under it"
     ),
     detail: String(
-      localized: "Echo needs it to find Macs on this network.",
+      localized: "Echo needs it to find devices on this network.",
       comment: "The introduction on iOS: under Local Network is off"
     ),
     openSettings: MobileWords.openSettings
@@ -70,13 +70,16 @@ enum MobileIntroductionWords {
   /// - Returns: The title.
   static func found(_ count: Int) -> String {
     count == 1
-      ? String(localized: "Found a Mac", comment: "The introduction on iOS: the title once a look found one Mac")
-      : String(localized: "Found \(count) Macs", comment: "The introduction on iOS: the title once a look found more")
+      ? String(localized: "Found a device", comment: "The introduction on iOS: the title once a look found one Mac")
+      : String(
+        localized: "Found \(count) devices",
+        comment: "The introduction on iOS: the title once a look found more"
+      )
   }
 
   static let foundLine = String(
     localized: "Pair with yours once. After that it's remembered.",
-    comment: "The introduction on iOS: under Found a Mac, over the Macs found, as one may be someone else's"
+    comment: "The introduction on iOS: under Found a device, over the Macs found, as one may be someone else's"
   )
   static let notHere = String(
     localized: "Don't see yours?",

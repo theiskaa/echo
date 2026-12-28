@@ -353,7 +353,7 @@ struct SettingsPresenterTests {
       keyboard().startInControl
         == SwitchRowState(
           title: "Start in Control",
-          detail: "Take control as soon as a Mac opens, when it lets you.",
+          detail: "Take control as soon as a device opens, when it lets you.",
           isOn: false
         )
     )
@@ -369,7 +369,7 @@ struct SettingsPresenterTests {
       keyboard().zoomToType
         == SwitchRowState(
           title: "Zoom to Type",
-          detail: "Typing zooms in where the other Mac's text is too small to read.",
+          detail: "Typing zooms in where the other device's text is too small to read.",
           isOn: false
         )
     )

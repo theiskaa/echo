@@ -3,7 +3,7 @@ import SwiftUI
 /// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title at its leading end, in
 /// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
 /// is open to under "Open now", or else of the Mac opened last, with Watch; under it that Local Network is off for
-/// Echo, where that may keep a Mac away; the other paired Macs under "Other Macs"; the Macs found nearby under
+/// Echo, where that may keep a Mac away; the other paired Macs under "Other Devices"; the Macs found nearby under
 /// "Nearby"; and the scan button floating at the foot of the list at its trailing side, clear of any fold or camera the
 /// display reserves there, the list scrolling under it and ending above it, or, where text is at an accessibility size,
 /// at the list's end; with no Mac what there is to do stands across that foot, or on the page beside the list, which
@@ -37,7 +37,7 @@ struct HomeList<Live: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.verticalSizeClass) private var verticalSizeClass
   @Environment(\.splashLandings) private var landings
-  // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
+  // Add a Device's side, as it grows with text, for keeping it clear of what the display reserves.
   @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
   @ScaledMetric(relativeTo: .body) private var waitsWidth = HomeLayout.waitsWidth
   // Forget once tapped in a Mac's menu, while its question is up.

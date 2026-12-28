@@ -56,12 +56,12 @@
         doing: "Controlling",
         stop: "Stop"
       ),
-      section: "Your Macs",
+      section: "Your Devices",
       macs: macs,
       isLooking: false,
-      lookingTitle: "Looking for your Macs…",
-      emptyTitle: "No other Macs yet",
-      emptyDetail: "On your other Mac, open Echo and turn on Share this Mac.",
+      lookingTitle: "Looking for your devices…",
+      emptyTitle: "No devices to open yet",
+      emptyDetail: "On the device you want to see, open Echo and turn on Share this Mac.",
       addMac: "Pair…",
       openEcho: "Open Echo",
       settings: "Settings…",
@@ -140,9 +140,9 @@
       state.shareDetail = "On. Approved devices can open it."
       state.isSharing = true
       state.callout = PanelCallout(
-        title: "Pair your Macs again",
+        title: "Pair your devices again",
         detail: "Echo keeps this Mac's key safer now, so earlier pairings ended.",
-        actions: [.init(title: "Show Macs", event: .openEcho), .init(title: "Done", event: .pairAgainSeen)]
+        actions: [.init(title: "Show Devices", event: .openEcho), .init(title: "Done", event: .pairAgainSeen)]
       )
     }
 
@@ -162,7 +162,7 @@
       state.macs[1].detail = "Open here"
       state.macs[1].dot = .open
       state.macs[1].open = "Show"
-      state.macs[2].detail = "Not the Mac you paired"
+      state.macs[2].detail = "Not the device you paired"
       state.macs[2].dot = .caution
       state.macs[2].hint = nil
       state.macs[2].reach = .open

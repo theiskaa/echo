@@ -295,11 +295,11 @@ struct MobilePresenterTests {
     #expect(shown.home.macs.isEmpty)
   }
 
-  @Test("the home with no Mac says Scan Code while the camera can scan, and Add a Mac once it can't, both the sheet")
+  @Test("the home with no Mac says Scan Code while the camera can scan, and Add a Device once it can't, both the sheet")
   func emptyHomeScans() {
     let cameras: [(CameraAccess?, String)] = [
-      (.notAsked, "Scan Code"), (.allowed, "Scan Code"), (.denied, "Add a Mac"), (.restricted, "Add a Mac"),
-      (.unavailable, "Add a Mac"), (nil, "Add a Mac"),
+      (.notAsked, "Scan Code"), (.allowed, "Scan Code"), (.denied, "Add a Device"), (.restricted, "Add a Device"),
+      (.unavailable, "Add a Device"), (nil, "Add a Device"),
     ]
     for (camera, title) in cameras {
       let add = state([], scan: ScanFacts(camera: camera)).home.add
@@ -313,7 +313,7 @@ struct MobilePresenterTests {
     #expect(state([studio]).home.title == "Echo")
   }
 
-  @Test("a Mac's page says why its Forget failed under Forget This Mac, and says nothing of another Mac's")
+  @Test("a Mac's page says why its Forget failed under Forget This Device, and says nothing of another Mac's")
   func forgetFailed() throws {
     let (paired, known) = pairedStudio
     let chosen = Chosen.mac(choiceID: paired.choiceID)
@@ -348,7 +348,7 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([paired], paired: [known], chosen: chosen, looks: looks, editing: edit)))
     #expect(shown.page.edit == nil)
     #expect(shown.links?.rename == "Rename")
-    #expect(shown.links?.forget.title == "Forget This Mac")
+    #expect(shown.links?.forget.title == "Forget This Device")
     #expect(shown.links?.forget.confirm == "Forget")
     #expect(shown.links?.forget.event == .forgetOpened(paired.choiceID))
     #expect(shown.page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
@@ -367,7 +367,7 @@ struct MobilePresenterTests {
     var other = paired
     other.otherKey = true
     let caution = try #require(page(state([other], paired: [known], chosen: chosen)))
-    #expect(caution.page.line == "May not be the Mac you paired")
+    #expect(caution.page.line == "May not be the device you paired")
     #expect(caution.page.dot == .caution)
     #expect(caution.otherKey?.title == "It answered with a different key")
     #expect(caution.otherKey?.pairAgain == "Pair Again…")
@@ -393,7 +393,7 @@ struct MobilePresenterTests {
     }
     #expect(
       pages.map(\.line) == [
-        "Sharing · over Tailscale", "May not be the Mac you paired", "Offline. Wake it, or check Tailscale.",
+        "Sharing · over Tailscale", "May not be the device you paired", "Offline. Wake it, or check Tailscale.",
         "Sharing is off",
         MacWords.looking,
       ]
@@ -564,7 +564,7 @@ struct MobilePresenterTests {
     let shown = state([], looking: true)
     #expect(shown.selected == nil)
     #expect(shown.stage == .welcome)
-    #expect(shown.home.empty?.waits == "Your Macs show here once you pair one.")
+    #expect(shown.home.empty?.waits == "Your devices show here once you pair one.")
   }
 
   @Test("before the first pairing a Mac found nearby is in the welcome, and shows its page once the person chose it")
@@ -870,7 +870,7 @@ struct MobilePresenterTests {
     #expect(page.elsewhere == "Somewhere else")
     #expect(page.tailscale == "Its Tailscale name")
     #expect(page.before == "Before you pair")
-    #expect(page.getEcho == "Get Echo for your Mac")
+    #expect(page.getEcho == "Get Echo for a device")
     #expect(page.site == "echotail.net")
     #expect(page.link?.host() == page.site)
   }
@@ -957,7 +957,7 @@ struct MobilePresenterTests {
       ScanFacts(camera: .allowed, isUp: true),
       ScanFacts(camera: .allowed, isUp: true, showsCamera: true, nameAsks: 1),
     ]
-    #expect(others.map { state([], scan: $0).scan?.title } == others.map { _ in "Add a Mac" })
+    #expect(others.map { state([], scan: $0).scan?.title } == others.map { _ in "Add a Device" })
   }
 
   @Test("the way to type a Mac's name keeps its room through the wait a read began, and has none with no camera")
@@ -1203,7 +1203,7 @@ struct MobilePresenterTests {
     #expect(next.columns == .page)
   }
 
-  @Test("Add a Mac chosen over a visit's picture shows the page for adding a Mac, with the list beside it")
+  @Test("Add a Device chosen over a visit's picture shows the page for adding a Mac, with the list beside it")
   func addOverVisitShowsAddPage() {
     let picture = visit(.connected(watching))
     let onStage = state([studio], chosen: chosen, visit: picture)

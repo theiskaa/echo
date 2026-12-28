@@ -34,7 +34,7 @@ package enum PaletteWords {
     comment: "Command palette: shows the gestures on the Mac's picture, as Help › Gestures does"
   )
   package static let openAnother = String(
-    localized: "Open Another Mac…",
+    localized: "Open Another Device…",
     comment: "Command palette: shows the list of Macs, to open another"
   )
   package static func noMatch(_ query: String) -> String {
@@ -99,15 +99,15 @@ package enum PaletteWords {
   }
 
   package static let openToSendFiles = String(
-    localized: "Open a Mac to send files",
+    localized: "Open a device to send files",
     comment: "Command palette: why Send Files… can't run with no Mac open"
   )
   package static let openToSendPhotos = String(
-    localized: "Open a Mac to send photos",
+    localized: "Open a device to send photos",
     comment: "Command palette: why Send Photos… can't run with no Mac open"
   )
   package static let openToUseFiles = String(
-    localized: "Open a Mac to send files or photos",
+    localized: "Open a device to send files or photos",
     comment: "Command palette: under Files, once, why none of its rows can run with no Mac open"
   )
 

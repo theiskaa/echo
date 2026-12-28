@@ -3,23 +3,26 @@
 
   /// The introduction's pages on iOS, with the words the app has for them.
   extension PreviewStates {
-    static let introductionLookingRow = IntroductionLine(title: "Looking for your Mac…", detail: "On this network")
+    static let introductionLookingRow = IntroductionLine(
+      title: "Looking for your devices…",
+      detail: "On this network"
+    )
 
     static let introductionHelp = FindingHelpState(
       title: "Not showing up?",
       steps: [
-        AttributedString(localized: "Open **Echo** on your Mac."),
+        AttributedString(localized: "Open **Echo** on the device you want to see."),
         AttributedString(
           localized: "Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".unbroken)**."
         ),
       ],
-      get: "No Echo on your Mac yet? It's\u{00A0}at\u{00A0}echotail.net."
+      get: "No Echo there yet? It's\u{00A0}at\u{00A0}echotail.net."
     )
 
     static let introductionOff = FindingOffState(
       symbol: "wifi.exclamationmark",
       title: "Local Network is off",
-      detail: "Echo needs it to find Macs on this network.",
+      detail: "Echo needs it to find devices on this network.",
       openSettings: "Open Settings"
     )
 
@@ -95,7 +98,7 @@
     private static var introductionHello: MobileIntroductionState {
       MobileIntroductionState(
         frame: variant(introductionWelcome) {
-          $0.line = "See and use your Mac from this \(SampleDevice.current.name)."
+          $0.line = "See and use your other devices from this \(SampleDevice.current.name)."
         }
       )
     }
@@ -112,7 +115,7 @@
       MobileIntroductionState(
         frame: variant(introductionFinding) {
           $0.title = "Echo can't look around"
-          $0.line = "Turn on Local Network, or add your Mac another way."
+          $0.line = "Turn on Local Network, or add a device another way."
         },
         body: .off(introductionOff)
       )
@@ -121,7 +124,7 @@
     private static func introductionFound(_ macs: [NearbyMacState]) -> MobileIntroductionState {
       MobileIntroductionState(
         frame: variant(introductionFinding) {
-          $0.title = macs.count == 1 ? "Found a Mac" : "Found \(macs.count) Macs"
+          $0.title = macs.count == 1 ? "Found a device" : "Found \(macs.count) devices"
           $0.line = "Pair with yours once. After that it's remembered."
         },
         body: .found(

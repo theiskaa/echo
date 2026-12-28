@@ -84,7 +84,7 @@
       "work",
       "Work MacBook",
       "laptopcomputer",
-      line: "Not the Mac you paired",
+      line: "Not the device you paired",
       dot: .caution
     )
 
@@ -145,7 +145,7 @@
     }
 
     /// `home` with `macs` as the home lays them out: the Mac open here, or else the first, opened last, in the card,
-    /// and the others under "Other Macs" after it.
+    /// and the others under "Other Devices" after it.
     static func arranged(_ home: HomeState, macs: [HomeMacState]) -> HomeState {
       var home = home
       if let open = home.openNow {
@@ -156,7 +156,7 @@
         home.last = macs.first.map { last($0) }
         home.macs = Array(macs.dropFirst())
       }
-      home.heading = home.macs.isEmpty ? nil : "Other Macs"
+      home.heading = home.macs.isEmpty ? nil : "Other Devices"
       return home
     }
 
@@ -182,12 +182,12 @@
       return (card.map { [$0] } ?? []) + home.macs
     }
 
-    /// The home with `macs`, none open: the first in the card, opened last, the others under "Other Macs".
+    /// The home with `macs`, none open: the first in the card, opened last, the others under "Other Devices".
     static func home(_ macs: [HomeMacState]) -> HomeState {
       arranged(
         HomeState(
           title: "Echo",
-          add: HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: .scan(.open)),
+          add: HomeAction(title: "Add a Device", symbol: "qrcode.viewfinder", event: .scan(.open)),
           settings: "Settings",
           openNow: nil,
           heading: nil,
@@ -234,7 +234,7 @@
       )
     }
 
-    /// `home` with Studio open here: its card first, the others under "Other Macs".
+    /// `home` with Studio open here: its card first, the others under "Other Devices".
     static func home(_ home: HomeState, open card: OpenNowState) -> HomeState {
       let macs = allMacs(home)
       var home = home
@@ -283,7 +283,7 @@
         "work",
         "Work MacBook that answers with another key",
         "laptopcomputer",
-        line: "Not the Mac you paired",
+        line: "Not the device you paired",
         dot: .caution
       ),
       homeMac("lab", "Lab Mac mini 2", "macmini", line: "Ready · opened 28 Nov", dot: .live),
@@ -296,12 +296,12 @@
 
     static var homeEmpty: HomeEmptyState {
       HomeEmptyState(
-        title: "Add your first Mac",
+        title: "Add your first device",
         detail: "Pair once, then see and use it from this \(SampleDevice.current.name).",
         link: URL(string: "https://echotail.net"),
         share: "Share",
         steps: [
-          AttributedString(localized: "Get Echo on your Mac, at **echotail.net**."),
+          AttributedString(localized: "On the device you want to see, get Echo at **echotail.net**."),
           AttributedString(
             localized: """
               Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
@@ -309,8 +309,8 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        other: HomeAction(title: "Other Ways to Add a Mac", symbol: nil, event: .scan(.otherWays)),
-        waits: "Your Macs show here once you pair one."
+        other: HomeAction(title: "Other Ways to Add a Device", symbol: nil, event: .scan(.otherWays)),
+        waits: "Your devices show here once you pair one."
       )
     }
 
@@ -321,12 +321,12 @@
       return empty
     }
 
-    /// The home with no Mac once the person said no to the camera: Add a Mac alone, and over it why, with Open
+    /// The home with no Mac once the person said no to the camera: Add a Device alone, and over it why, with Open
     /// Settings.
     static var homeEmptyCameraDenied: HomeEmptyState {
       var empty = homeEmpty
       empty.steps[2] = AttributedString(
-        localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
+        localized: "Back here, pair it from the devices Echo finds, or type its Tailscale name."
       )
       empty.other = nil
       empty.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
@@ -339,7 +339,7 @@
       variant(homeEmptyCameraDenied) { $0.localNetwork = localNetworkOff }
     }
 
-    /// The home with Studio open and watched, and three Macs under "Other Macs".
+    /// The home with Studio open and watched, and three Macs under "Other Devices".
     static var homeOpen: HomeState {
       home(home([homeWork, homeStudio, homeDesk, homeAir]), open: openNow("Watching · this network"))
     }
@@ -356,7 +356,7 @@
       return state
     }
 
-    /// The home before the Macs this device knows are read: its title, Settings, and Add a Mac at its foot.
+    /// The home before the Macs this device knows are read: its title, Settings, and Add a Device at its foot.
     static var mobileHomeReading: MobileMainState {
       atHome(mobileOpening)
     }
@@ -367,18 +367,18 @@
       var state = atHome(mobileAdd(addMacNone))
       state.selected = nil
       state.stage = .welcome
-      state.home.looking = looking ? "Looking for your Macs…" : nil
+      state.home.looking = looking ? "Looking for your devices…" : nil
       return state
     }
 
-    /// The home with no Mac once the person said no to the camera: why, with Open Settings, and Add a Mac at its foot,
-    /// which opens the sheet with the other ways.
+    /// The home with no Mac once the person said no to the camera: why, with Open Settings, and Add a Device at its
+    /// foot, which opens the sheet with the other ways.
     static var mobileHomeNoneCameraDenied: MobileMainState {
       var state = atHome(mobileAdd(addMacNone))
       state.selected = nil
       state.stage = .welcome
       state.home.empty = homeEmptyCameraDenied
-      state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .scan(.open))
+      state.home.add = HomeAction(title: "Add a Device", symbol: nil, event: .scan(.open))
       return state
     }
 

@@ -113,10 +113,10 @@ struct HereTests {
     ),
     Said(
       { ViewerWords.codesDifferBody("Studio", here: $0) },
-      "The codes didn't match, so this iPad didn't connect. That Mac may not be Studio.",
-      iPhone: "The codes didn't match, so this iPhone didn't connect. That Mac may not be Studio.",
+      "The codes didn't match, so this iPad didn't connect. That device may not be Studio.",
+      iPhone: "The codes didn't match, so this iPhone didn't connect. That device may not be Studio.",
       onMac:
-        "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be Studio."
+        "The codes didn't match, so this Mac didn't connect. If they differ again, the device at that address may not be Studio."
     ),
     Said(
       { ViewerWords.noPictureBody("Studio", here: $0) },
@@ -207,8 +207,8 @@ struct HereTests {
     ),
     Said(
       { ShortcutWords.refused(.needsModifier, keys: "A", here: $0) },
-      "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac.",
-      iPhone: "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac."
+      "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other device.",
+      iPhone: "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other device."
     ),
     Said(
       { ShortcutWords.refused(.echoUses, keys: "⌘,", here: $0) },

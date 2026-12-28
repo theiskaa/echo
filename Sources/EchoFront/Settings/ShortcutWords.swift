@@ -38,7 +38,7 @@ package enum ShortcutWords {
     switch refusal {
     case .needsModifier:
       String(
-        localized: "\(keys) needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac.",
+        localized: "\(keys) needs ⌘, ⌃ or ⌥, so every other key still goes to the other device.",
         comment: "Settings: a control shortcut refused, with the shortcut typed"
       )
     case .systemKeeps:

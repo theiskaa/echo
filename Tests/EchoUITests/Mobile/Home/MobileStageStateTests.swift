@@ -3,7 +3,7 @@ import Testing
 @testable import EchoUI
 
 struct MobileStageStateTests {
-  @Test("the welcome, a Mac's page and Add a Mac are pages of lists, and a visit is not")
+  @Test("the welcome, a Mac's page and Add a Device are pages of lists, and a visit is not")
   func listPages() {
     #expect(MobileStageState.welcome.isListPage)
     #expect(MobileStageState.mac(PreviewStates.mobilePage).isListPage)

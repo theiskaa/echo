@@ -16,16 +16,17 @@ import Foundation
 /// device can scan, or why Echo can't use the camera in its place, says over the camera how to scan or what was wrong
 /// with the last read, then waits on the Mac just scanned. A visit's picture takes the shown display's shape, under
 /// what the Mac's window draws over its own, and has the whole window from its first picture until the visit ends, also
-/// while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Add a Mac
-/// or another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes on behind, its
-/// picture kept and its card still first on the home, until the person shows it again. Over the picture, as on a Mac,
-/// the control note shows as control first begins, and a line at its foot says the control shortcut as the picture
-/// first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the
-/// person last worked: to a finger they say to tap Control or Watch, with no key; and once ever, just after the note,
-/// the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only
-/// while the picture does, and the picture rises clear of a keyboard as the stage says. With no tunnel up a route kept
-/// leads nowhere, so the page of a Mac with one says that Local Network is off too. While the introduction shows
-/// (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs there.
+/// while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Add a
+/// Device or another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes on
+/// behind, its picture kept and its card still first on the home, until the person shows it again. Over the picture, as
+/// on a Mac, the control note shows as control first begins, and a line at its foot says the control shortcut as the
+/// picture first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as
+/// the person last worked: to a finger they say to tap Control or Watch, with no key; and once ever, just after the
+/// note, the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's
+/// room only while the picture does, and the picture rises clear of a keyboard as the stage says. With no tunnel up a
+/// route kept leads nowhere, so the page of a Mac with one says that Local Network is off too. While the introduction
+/// shows (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs
+/// there.
 enum MobilePresenter {
   static let download = URL(string: "https://echotail.net")
 

@@ -17,9 +17,9 @@ enum MenuWords {
     localized: "Off. No other device can see it.",
     comment: "Panel: what sharing means while off"
   )
-  static let noMacsTitle = String(localized: "No other Macs yet", comment: "Panel: the Mac list is empty")
+  static let noMacsTitle = String(localized: "No devices to open yet", comment: "Panel: the Mac list is empty")
   static let noMacsDetail = String(
-    localized: "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac.unbroken).",
+    localized: "On the device you want to see, open Echo and turn on \(SettingLabelWords.shareThisMac.unbroken).",
     comment: "Panel: what to do when the Mac list is empty"
   )
   static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")
@@ -37,7 +37,7 @@ enum MenuWords {
   )
   static let tryAgain = String(localized: "Try Again", comment: "Panel: starts sharing again after it couldn't start")
   static let pairAgainTitle = String(
-    localized: "Pair your Macs again",
+    localized: "Pair your devices again",
     comment: "Panel: the title of the problem when the Macs paired before must pair again"
   )
   static let pairAgainDetail = String(
@@ -45,13 +45,13 @@ enum MenuWords {
     comment: "Panel: why the Macs paired before must pair again"
   )
   static let listLostDetail = String(
-    localized: "This Mac's list of paired Macs was lost, so earlier pairings ended.",
+    localized: "This Mac's list of paired devices was lost, so earlier pairings ended.",
     comment: "Panel: why the Macs paired before must pair again, when the saved list was gone or couldn't be trusted"
   )
   static let listLost = String(
     localized: """
-      This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, remove \
-      this Mac with the ⋯ menu beside it in Settings › Devices, then pair again.
+      This Mac's list of paired devices was lost, so Echo started a new one. On each computer that lists this Mac, \
+      remove this Mac with the ⋯ menu beside it in Settings › Devices, then pair again.
       """,
     comment: "Settings and the introduction: the saved list of paired Macs was gone or couldn't be trusted at launch"
   )
@@ -60,7 +60,7 @@ enum MenuWords {
     comment: "Panel and Settings: macOS didn't give back the saved choices, so some may read as new"
   )
   static let showMacs = String(
-    localized: "Show Macs",
+    localized: "Show Devices",
     comment: "Panel: opens Echo's window, which lists the Macs nearby to pair with"
   )
   static let done = String(localized: "Done", comment: "Panel: puts away that the Macs must pair again")
@@ -103,7 +103,7 @@ enum MenuWords {
     )
   }
   static let visiting = String(
-    localized: "Connected to another Mac",
+    localized: "Showing another device",
     comment: "Menu bar item, spoken: this Mac shows another one"
   )
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")

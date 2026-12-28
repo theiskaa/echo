@@ -12,7 +12,7 @@ package enum MacWords {
   package static let looking = String(localized: "Looking…", comment: "A Mac's row: a Mac not yet checked")
   package static let connecting = String(localized: "Connecting…", comment: "A Mac's row: the Mac being opened")
   package static let otherKey = String(
-    localized: "Not the Mac you paired",
+    localized: "Not the device you paired",
     comment: "A Mac's row: a paired Mac answering with another key"
   )
   package static let offlineHint = String(
@@ -61,27 +61,27 @@ package enum MacWords {
   )
 
   package static let yourMacs = String(
-    localized: "Your Macs",
+    localized: "Your Devices",
     comment: "The list of the person's Macs: its title in the sidebar and the panel"
   )
   package static let lookingForMacs = String(
-    localized: "Looking for your Macs…",
+    localized: "Looking for your devices…",
     comment: "The list of Macs, and the page for adding a Mac: while a look finds none yet"
   )
-  package static let addMacTitle = String(localized: "Add a Mac", comment: "On iOS: the page for adding a Mac")
+  package static let addMacTitle = String(localized: "Add a Device", comment: "On iOS: the page for adding a Mac")
   package static let addMac = String(
-    localized: "Add a Mac…",
+    localized: "Add a Device…",
     comment: "Menu bar on iOS: File, ⌘N, and Actions there: opens the sheet for adding a Mac"
   )
   package static let pair = String(
     localized: "Pair…",
     comment: """
-      On the Mac: the sidebar's row after Your Macs, the panel's button under an empty list, File's item, ⌘N, and \
+      On the Mac: the sidebar's row after Your Devices, the panel's button under an empty list, File's item, ⌘N, and \
       Actions: opens the pair page
       """
   )
   package static let addFirstMac = String(
-    localized: "Add your first Mac",
+    localized: "Add your first device",
     comment: "The home on iOS: the title while this device knows no Mac"
   )
   package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")

@@ -59,8 +59,8 @@
           ),
           PaletteSection(
             title: "Files",
-            rows: sendRows(reason: "Open a Mac"),
-            reason: "Open a Mac to send files or photos"
+            rows: sendRows(reason: "Open a device"),
+            reason: "Open a device to send files or photos"
           ),
           PaletteSection(
             title: "Echo",
@@ -152,7 +152,7 @@
       let echo = [
         PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
         PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: keys ? "⌘," : nil),
-        PaletteRow(action: .openAnotherMac, title: "Open Another Mac…", symbol: "laptopcomputer"),
+        PaletteRow(action: .openAnotherMac, title: "Open Another Device…", symbol: "laptopcomputer"),
       ]
       let all = files + visit + echo
       let lately = recent.compactMap { action in all.first { $0.action == action } }

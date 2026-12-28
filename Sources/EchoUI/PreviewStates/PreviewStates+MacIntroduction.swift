@@ -66,13 +66,13 @@
         symbol: "macbook.and.iphone",
         line: IntroductionLine(
           title: "Share this Mac",
-          detail: "See and use it from your other devices, and open your other Macs from here."
+          detail: "See and use it from your other devices, and open others from here."
         )
       ),
       MacUseState(
         symbol: "eye",
         line: IntroductionLine(
-          title: "Only see other Macs",
+          title: "Only see other devices",
           detail: "Open them from here. Nothing on this Mac is shared."
         )
       ),
@@ -80,7 +80,7 @@
 
     /// The last page's middle with nothing found yet.
     static let introductionDevices = MacDevicesState(
-      heading: "Nearby Macs",
+      heading: "Nearby Devices",
       macs: [],
       pair: "Pair",
       paired: "Paired",
@@ -88,8 +88,8 @@
       notice: MacDevicesState.Notice(
         symbol: "wifi.exclamationmark",
         line: IntroductionLine(
-          title: "Looking for your Macs",
-          detail: "On the other Mac, open Echo and turn on Share this Mac."
+          title: "Looking for your devices",
+          detail: "On the device you want to see, open Echo and turn on Share this Mac."
         ),
         isLooking: true
       ),
@@ -197,7 +197,7 @@
     ]
 
     static let macWelcome = MacIntroductionState(
-      frame: variant(introductionWelcome) { $0.line = "See and use your Macs from wherever you are." }
+      frame: variant(introductionWelcome) { $0.line = "See and use your devices from wherever you are." }
     )
 
     static let macUse = MacIntroductionState(
@@ -255,7 +255,7 @@
       state.frame.line = "macOS asks you to turn this on yourself. Echo waits here."
       state.frame.note = "You can turn this on later in Settings."
       state.body = .permissions(
-        [variant(introductionPermissions[0].state[0]) { $0.detail = "So ⌘Space and ⌘Tab go to your other Macs." }]
+        [variant(introductionPermissions[0].state[0]) { $0.detail = "So ⌘Space and ⌘Tab go to your other devices." }]
       )
     }
 
@@ -284,7 +284,7 @@
     }
 
     private static let macOnlyMacs = variant(macAdd) { state in
-      state.frame.title = "Add your other Macs"
+      state.frame.title = "Add your other devices"
       state.body = .devices(introductionOnlyMacs)
     }
 
