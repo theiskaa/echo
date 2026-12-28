@@ -27,7 +27,7 @@ sudo pacman -S --needed ffmpeg wl-clipboard wayland-protocols rust
   locked (`hyprland_lock_notifier_v1`); on another compositor Echo doesn't know, and goes on posting input and sending
   what is copied. `wl-clipboard` carries copied text, and Avahi (`avahi-publish-service`) is what a Mac finds this
   computer by.
-- **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan.
+- **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan, or OpenGL where there is no Vulkan.
 - **Reaching each other**: UDP port 7678, fixed. Tailscale on both for anywhere; without it, the same network with
   that port open.
 

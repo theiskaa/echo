@@ -7,7 +7,7 @@ All notable changes to **Echo** are documented here. The format follows [Keep a 
 The first Echo for Omarchy 4. It has versions of its own from here on.
 
 - **Open your Mac from Omarchy**: Echo's window lists your devices, on your network and over Tailscale. Pair once, and a click opens one. Watch it or control it, choose which of its displays you see, and copy text from one to the other.
-- **Open this computer from another device (beta)**: a Mac, or the iPhone and iPad beta, can see and control an Omarchy computer once you allow it there. It needs an NVIDIA GPU. Without Tailscale, Omarchy's firewall keeps the devices on your network out: `sudo ufw allow 7678/udp` lets them in. It has been tried on few computers so far, so tell us how it goes.
+- **Open this computer from another device (beta)**: a Mac, or the iPhone and iPad beta, can see and control an Omarchy computer once you allow it there. It needs an NVIDIA GPU with NVIDIA's driver. Without Tailscale, Omarchy's firewall keeps the devices on your network out: `sudo ufw allow 7678/udp` lets them in. It has been tried on few computers so far, so tell us how it goes.
 - **In Omarchy's bar**: Echo's icon shows who is connected, and its panel has the code a phone scans, the switch that shares this computer, and Stop.
 - **Passwords stay where they are**: what a password manager marks as a password is never sent to the other device.
 - **Install and updates**: one command, `curl --proto '=https' -fsSL https://echotail.net/install.sh | sh`, on Intel, AMD and ARM computers. Nothing is built and nothing asks for `sudo`. Run it again to update.
@@ -15,7 +15,7 @@ The first Echo for Omarchy 4. It has versions of its own from here on.
 
 ## Mac [0.6.0] - 2026-12-29
 
-- **Echo runs on Omarchy too**: open an Omarchy computer from your Mac, or your Mac from it. It's listed beside your Macs, on your network and over Tailscale, and has an icon of its own.
+- **Echo runs on Omarchy too**: open an Omarchy computer from your Mac, or your Mac from it. Opening an Omarchy computer is in beta and needs an NVIDIA GPU there. It's listed beside your Macs, on your network and over Tailscale, and has an icon of its own.
 - **Your devices**: Echo says device where the other computer may not be a Mac. **This Mac** is still this Mac.
 - **Choose the display a Mac opens on**: a Mac with several displays always opened on its main one. Pick another in the display menu and turn on **Always Open on This Display**. Displays that share a name are numbered.
 - **Sharing follows the account in front**: with two accounts on a Mac, Echo now shares the one in front, tells a connected device when that changes, and shares again once its own account is back.

@@ -1,5 +1,5 @@
 name: Bug report
-description: Tell us what went wrong on a Mac, iPhone, iPad or Omarchy.
+description: Tell us what went wrong on a Mac, an iPhone, an iPad or an Omarchy computer.
 body:
   - type: markdown
     attributes:

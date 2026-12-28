@@ -75,7 +75,7 @@ Echo's apps open only a computer whose Echo works with theirs. If the Mac or the
 needs an update, that is what differs: update Echo there, or [here](#update-and-uninstall).
 
 Sharing was tried on Omarchy 4.6 with Hyprland 0.57 and an NVIDIA GPU. Opening a Mac was tried there, and on Omarchy 4
-for ARM in a virtual machine, without one.
+for ARM in a virtual machine without an NVIDIA GPU.
 
 ## Install
 

@@ -609,7 +609,7 @@ fn cmd_connect_events(
         Step::Failed(kind, name, text) => {
             warn!("Didn't open {stable_addr}: {text}");
             say(json!({"event": "failed", "kind": kind, "name": name, "text": text}));
-            rt.shutdown_background();
+            shut_down(rt);
             return Ok(());
         }
         Step::Stopped => {
