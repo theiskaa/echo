@@ -1124,6 +1124,21 @@ struct MobileControllerTests {
     #expect(input.typing)
   }
 
+  @Test("Hide Keyboard run from the palette on a phone keeps the on-screen keyboard away as the palette goes")
+  func paletteHidesTheKeyboard() async throws {
+    let (controller, input, close) = try await controlledInput(kind: .iPhone)
+    defer { close() }
+    controller.keyboard(attached: false)
+    controller.send(.toggleKeys)
+    input.toggleKeyboard()
+    showPalette(controller)
+    let row = controller.state.palette?.rows.first { $0.action == .toggleKeyboard }
+    #expect(row?.title == KeyRowKeyWords.hideKeyboard)
+    controller.send(.palette(.run(.toggleKeyboard)))
+    controller.send(.palette(.dismissed))
+    #expect(!input.typing)
+  }
+
   @Test("Give Back Control run as the palette leaves doesn't take control again once control was given back meanwhile")
   func paletteToggleKeepsItsAim() async throws {
     let (controller, input, close) = try await controlledInput()

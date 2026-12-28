@@ -658,7 +658,7 @@ final class StageController {
     guard let shown = visit.shown, visit.pause() != nil else {
       return
     }
-    preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: now())
+    preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.ownScale, at: now())
     takeTime()
   }
 

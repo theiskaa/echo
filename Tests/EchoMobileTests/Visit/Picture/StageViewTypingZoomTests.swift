@@ -302,6 +302,26 @@
       }
     }
 
+    @Test("a look elsewhere leaves the zoom to type, never as the person's own, and one pinched to Fit stays there")
+    func keptOverALook() throws {
+      try typing { stage, pane in
+        refresh(stage, in: 10)
+        let zoom = pane.zoom
+        #expect(zoom != .fit)
+        pane.input.activeChanged(false)
+        #expect(pane.zoom == zoom)
+        #expect(pane.ownScale == .fit)
+        pane.input.activeChanged(true)
+        let fit = try #require(pane.fit)
+        pane.movedByHand(to: fit)
+        pane.take(.fit, middle: nil)
+        pane.input.activeChanged(false)
+        pane.input.activeChanged(true)
+        #expect(pane.input.typing)
+        #expect(pane.zoom == .fit)
+      }
+    }
+
     @Test("with Zoom to Type off, Echo's keyboard coming up leaves the picture at Fit")
     func offStaysAtFit() throws {
       try controlled.run { stage, pane in

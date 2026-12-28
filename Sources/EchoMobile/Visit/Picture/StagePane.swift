@@ -76,7 +76,8 @@ final class StagePane {
   @ObservationIgnored var caretFollow = CaretFollow()
   /// The caret, as shares of the display, as the Mac last told it; nil where the app won't say.
   @ObservationIgnored var caret: CGRect?
-  /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
+  /// Whether Echo's keyboard is up over the picture, or comes back by itself, as last seen, so each change is told
+  /// once.
   @ObservationIgnored var keyboardUp = false
   /// How long Echo's keyboard last took to come or go, in seconds, as it told; nil before it has. The zoom to type
   /// moves on the spring it rises on (``Motion/typingSettle(keyboard:)``).

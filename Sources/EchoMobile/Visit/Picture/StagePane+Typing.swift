@@ -14,7 +14,7 @@ extension StagePane {
       return
     }
     let kept = typingZoom.zoom
-    typingZoom.personMoved(to: value, fit: fit, typing: keyboardUp, caret: caretHeight)
+    typingZoom.personMoved(to: value, fit: fit, typing: input.typing, caret: caretHeight)
     if typingZoom.zoom != kept {
       events.keepTypingZoom(typingZoom.zoom)
     }
@@ -27,6 +27,11 @@ extension StagePane {
     if let back = typingZoom.keyboardWent(byPerson: true) {
       take(back.zoom, middle: back.middle)
     }
+  }
+
+  /// The scale the visit is left at: the person's own, from before a zoom to type they haven't moved since.
+  var ownScale: ViewerScale {
+    typingZoom.moved ? scale : typingZoom.before?.zoom.scale ?? scale
   }
 
   /// Zoom to Type was turned off: a zoom to type that holds ends as if the keyboard were put away, back to the zoom and
@@ -162,13 +167,14 @@ extension StagePane {
   }
 
   // Echo's keyboard came over the picture while controlling, and the zoom to type begins unless Zoom to Type is off,
-  // or went by the person. A pause control comes back from leaves both, as the keyboard stays up over it.
+  // or went by the person. A pause control comes back from leaves both, as the keyboard stays up over it, and so does a
+  // look elsewhere, which it comes back from.
   private func keyboardChanged() {
-    guard input.typing, input.controlling || input.controlReturns else {
+    guard input.keyboardAsked else {
       keyboardWent(byPerson: true)
       return
     }
-    guard !keyboardUp else {
+    guard !keyboardUp, input.typing else {
       return
     }
     keyboardUp = true
