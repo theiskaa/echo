@@ -10,8 +10,7 @@ struct ViewerWordsTests {
   func words() {
     #expect(ViewerWords.waitingTitle("Studio") == "Waiting for Studio")
     #expect(ViewerWords.connecting("Studio") == "Connecting to Studio")
-    let share = "Share this Mac".unbroken
-    #expect(ViewerWords.cantReachBody("Studio") == "Make sure Studio is awake, with Echo open and \(share) on.")
+    #expect(ViewerWords.cantReachBody("Studio") == "Make sure Studio is awake, with Echo open and sharing on.")
   }
 
   @Test("the picture's value says the zoom as the hint does, and past Fit where the middle of what shows stands")

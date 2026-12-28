@@ -49,7 +49,7 @@
         camera: true,
         aim: AttributedString(
           localized: """
-            On the device you want to see, open **Echo's menu**, turn on **Share this Mac** and choose **Pair iPhone or iPad**.
+            On the device you want to see, open **Echo's menu**, turn on **sharing** and choose **Pair iPhone or iPad**.
             """
         ),
         typeName: "Type Its Name Instead",

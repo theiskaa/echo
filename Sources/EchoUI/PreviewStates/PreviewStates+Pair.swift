@@ -47,7 +47,7 @@
     /// The page of a new Mac: none listed, and this one not shared.
     static let pairPageFirst = PairPageState(
       title: "Pair a device to open",
-      line: "On the device you want to see, open Echo and turn on Share this Mac. Then click Look Again.",
+      line: "On the device you want to see, open Echo and turn on sharing. Then click Look Again.",
       look: lookAgainMain,
       also: pairAlso
     )

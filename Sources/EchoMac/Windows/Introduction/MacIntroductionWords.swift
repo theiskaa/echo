@@ -168,7 +168,7 @@ enum MacIntroductionWords {
     comment: "The introduction on the Mac: while no Mac is found yet, beside a spinner"
   )
   static let lookingDetail = String(
-    localized: "On the device you want to see, open Echo and turn on \(SettingLabelWords.shareThisMac).",
+    localized: "On the device you want to see, open Echo and turn on sharing.",
     comment: "The introduction on the Mac: under Looking for your devices"
   )
   static let cantLookDetail = String(

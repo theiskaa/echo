@@ -19,7 +19,7 @@ enum MenuWords {
   )
   static let noMacsTitle = String(localized: "No devices to open yet", comment: "Panel: the Mac list is empty")
   static let noMacsDetail = String(
-    localized: "On the device you want to see, open Echo and turn on \(SettingLabelWords.shareThisMac.unbroken).",
+    localized: "On the device you want to see, open Echo and turn on sharing.",
     comment: "Panel: what to do when the Mac list is empty"
   )
   static let openEcho = String(localized: "Open Echo", comment: "Panel: brings Echo's window forward")

@@ -6,7 +6,7 @@ import Foundation
 public struct TailnetAnswer: Equatable, Sendable {
   /// This Mac's own routes: its MagicDNS name, then its addresses.
   public var routes: [TailnetRoute]
-  /// The Macs of this Mac's own Tailscale user, never this one, online first.
+  /// The Macs and Linux computers of this Mac's own Tailscale user, never this Mac, Macs first.
   public var macs: [TailnetMac]
 
   /// Creates an answer.

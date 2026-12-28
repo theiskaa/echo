@@ -3,6 +3,6 @@
 public enum HomeTroubleState: Equatable, Sendable {
   /// What to check on a Mac that didn't answer, a line each, under "Check these on Studio".
   case check(heading: String, [HomeCheckState])
-  /// The one thing to do: "On Studio, turn on Share this Mac in Echo's menu, then try again."
+  /// The one thing to do: "On Studio, turn on sharing in Echo's menu, then try again."
   case tell(String)
 }

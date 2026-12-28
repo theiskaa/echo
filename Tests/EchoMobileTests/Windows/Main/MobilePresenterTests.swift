@@ -443,7 +443,7 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([off], paired: [known], chosen: chosen)))
     #expect(
       shown.steps.map { String($0.characters) } == [
-        "On Studio, open Echo's menu in the menu bar.", "Turn on \("Share this Mac".inSentence).",
+        "On Studio, open Echo's menu in the menu bar.", "Turn on sharing.",
       ]
     )
     var offline = off

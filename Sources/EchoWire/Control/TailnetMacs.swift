@@ -1,6 +1,6 @@
-/// The Macs on the shared Mac's tailnet that its own Tailscale user has, never itself, online first: sent once, to a
-/// viewer that asked with ``TailnetWanted`` after it was let in, so a device that can't read Tailscale itself still
-/// finds them. None says Tailscale answered with no such Mac.
+/// The Macs and Linux computers on the shared Mac's tailnet that its own Tailscale user has, never itself, Macs
+/// first: sent once, to a viewer that asked with ``TailnetWanted`` after it was let in, so a device that can't read
+/// Tailscale itself still finds them. None says Tailscale answered with no such computer.
 public struct TailnetMacs: WireMessage {
   static let kind: UInt8 = 28
   /// The most Macs a message holds: more than a person has, few enough to ask in seconds.

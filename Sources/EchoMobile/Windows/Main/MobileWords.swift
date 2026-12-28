@@ -111,7 +111,7 @@ enum MobileWords {
   )
   static let scanAim = AttributedString(
     localized: """
-      On the device you want to see, open **Echo's menu**, turn on **\(SettingLabelWords.shareThisMac)** and choose \
+      On the device you want to see, open **Echo's menu**, turn on **sharing** and choose \
       **\(SettingLabelWords.pairIPhoneOrIPad)**.
       """,
     comment: """

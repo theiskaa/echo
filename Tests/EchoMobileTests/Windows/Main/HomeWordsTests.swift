@@ -54,20 +54,19 @@ struct HomeWordsTests {
     }
   }
 
-  @Test("the home quotes the Mac's labels exactly, the bold ones bold")
+  @Test("the home says to turn on sharing, and where, with what to look for in bold")
   func sharedWords() {
-    let share = "Share this Mac".inSentence
-    #expect(HomeWords.checkSharing == "Share this Mac is on")
-    #expect(HomeWords.turnSharingOn("Studio") == "On Studio, turn on Share this Mac in Echo's menu, then try again.")
+    #expect(HomeWords.checkSharing == "Sharing is on")
+    #expect(HomeWords.turnSharingOn("Studio") == "On Studio, turn on sharing in Echo's menu, then try again.")
     #expect(
       HomeWords.turnOnSharing
         == AttributedString(
-          localized: "Open **Echo's menu** in the menu bar and turn on **\(share)**."
+          localized: "Open **Echo's menu** in the menu bar and turn on **sharing**."
         )
     )
     #expect(
       String(HomeWords.turnOnSharing.characters)
-        == "Open Echo's menu in the menu bar and turn on \(share)."
+        == "Open Echo's menu in the menu bar and turn on sharing."
     )
     #expect(
       HomeWords.getEcho("echotail.net")
