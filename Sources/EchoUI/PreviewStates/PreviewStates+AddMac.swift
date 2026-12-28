@@ -4,7 +4,7 @@
   extension PreviewStates {
     static var nameField: NameFieldState {
       let device = SampleDevice.current.name
-      return NameFieldState(label: "Your Mac will see this \(device) as", text: "", placeholder: device)
+      return NameFieldState(label: "This \(device)'s name", text: "", placeholder: device)
     }
 
     static var nameFieldTyped: NameFieldState {
@@ -23,7 +23,7 @@
     /// The page with a Mac found on this network, on a device that can't scan.
     static var addMacFound: AddMacPageState {
       AddMacPageState(
-        title: "Add a Mac",
+        title: "Add a Device",
         scan: nil,
         seenAs: seenAs,
         groups: [AddMacGroupState(title: "On this network", macs: [toPair(sidebarMacs[1])])],
@@ -35,7 +35,7 @@
         canPairTyped: false,
         typeHelp: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
         before: "Before you pair",
-        getEcho: "Get Echo for your Mac",
+        getEcho: "Get Echo for a device",
         site: "echotail.net",
         share: "Share",
         link: URL(string: "https://echotail.net")
@@ -63,7 +63,7 @@
     }
 
     static let localNetworkOff = LocalNetworkNoteState(
-      text: "Local Network is off for Echo, so it can't find Macs on this network.",
+      text: "Local Network is off for Echo, so it can't find devices on this network.",
       openSettings: "Open Settings"
     )
 

@@ -79,9 +79,9 @@ struct UpdateWarningTests {
     let names = Array(1...30)
       .map { "Studio \($0) of the design team upstairs" }
     let many = UpdateWarningWords.named(names)
-    #expect(many.hasPrefix("\(names[0]) and 29 other Macs need this update too"))
+    #expect(many.hasPrefix("\(names[0]) and 29 other devices need this update too"))
     #expect(!many.contains(names[1]))
     let three = UpdateWarningWords.named(Array(names.prefix(3)))
-    #expect(three.hasPrefix("\(names[0]) and 2 other Macs"))
+    #expect(three.hasPrefix("\(names[0]) and 2 other devices"))
   }
 }

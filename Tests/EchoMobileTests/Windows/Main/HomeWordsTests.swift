@@ -70,7 +70,8 @@ struct HomeWordsTests {
         == "Open Echo's menu in the menu bar and turn on \(share)."
     )
     #expect(
-      HomeWords.getEcho("echotail.net") == AttributedString(localized: "Get Echo on your Mac, at **echotail.net**.")
+      HomeWords.getEcho("echotail.net")
+        == AttributedString(localized: "On the device you want to see, get Echo at **echotail.net**.")
     )
     #expect(
       HomeWords.pair(scans: true)

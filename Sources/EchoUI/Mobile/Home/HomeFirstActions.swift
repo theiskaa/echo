@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the home with no Mac offers to do: the one thing to do, "Scan Code" or "Add a Mac", blue and as wide as its
+/// What the home with no Mac offers to do: the one thing to do, "Scan Code" or "Add a Device", blue and as wide as its
 /// room, quiet while a Mac found nearby is the one thing to do, and under it in ink the way to the page for adding a
 /// Mac, where there is one. Upright they stand at the window's foot, where the thumb is; in a low, wide room under the
 /// home's words; and on the page beside the list under the steps. They grow with the person's text size as far as the

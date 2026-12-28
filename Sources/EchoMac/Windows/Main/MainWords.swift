@@ -49,21 +49,21 @@ enum MainWords {
     comment: "Main window and panel, under Accessibility is off"
   )
   static let pairTitle = String(
-    localized: "Pair a Mac",
+    localized: "Pair a Device",
     comment: "Main window, pair page: its title, as the sidebar's Pair… opens it"
   )
   static let pairFirstTitle = String(
-    localized: "Pair your first Mac",
+    localized: "Pair a device to open",
     comment: "Main window, pair page: its title while this Mac knows no other"
   )
   static let addMacLine = String(
     localized:
-      "On your other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac). Then click \(MacWords.lookAgain).",
+      "On the device you want to see, open Echo and turn on \(SettingLabelWords.shareThisMac). Then click \(MacWords.lookAgain).",
     comment: "Main window, pair page: under its title, how another Mac shows up; the button Look Again is under it"
   )
   static let localNetworkOff = String(
     localized: """
-      Local Network is off for Echo, so it can't find Macs on this network. Turn it on in System Settings, under \
+      Local Network is off for Echo, so it can't find devices on this network. Turn it on in System Settings, under \
       Privacy & Security.
       """,
     comment: """
@@ -72,7 +72,7 @@ enum MainWords {
       """
   )
   static let cantLook = String(
-    localized: "Echo can't look for Macs",
+    localized: "Echo can't look for devices",
     comment: "Main window, pair page: its title while this Mac's key can't be read; under it, what to do"
   )
   static let youCanAlso = String(
@@ -92,7 +92,7 @@ enum MainWords {
     comment: "Main window: the sidebar's heading over the Macs found that this one isn't paired with"
   )
   static let nearbyMacs = String(
-    localized: "Nearby Macs",
+    localized: "Nearby Devices",
     comment: "Main window, pair page: heading over the Macs found"
   )
   static let pairMac = String(
@@ -121,14 +121,14 @@ enum MainWords {
 
   static func leaveToPair(_ open: String) -> String {
     String(
-      localized: "Leave \(open) to pair another Mac?",
+      localized: "Leave \(open) to pair another device?",
       comment: "Main window: the switch prompt's question once Pair… is chosen; the name is the Mac open"
     )
   }
 
   static func oneAtATime(_ open: String) -> String {
     String(
-      localized: "One Mac at a time: \(open) is told you left.",
+      localized: "One device at a time: \(open) is told you left.",
       comment: "Main window: the switch prompt's line; the name is the Mac open"
     )
   }

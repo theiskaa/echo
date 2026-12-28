@@ -25,7 +25,7 @@
       menuBar: true,
       trackpad: false,
       padPicture: """
-        Held sideways, the Mac's picture works like the pad too. Upright, a touch on the picture puts the pointer there.
+        Held sideways, the picture works like the pad too. Upright, a touch on the picture puts the pointer there.
         """
     )
     /// An iPhone.
@@ -35,7 +35,7 @@
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
       trackpad: true,
-      padPicture: "The Mac's picture works like the pad too."
+      padPicture: "The picture works like the pad too."
     )
 
     /// The device with fingers pointing as asked, as a sample launched to show one way of pointing has it.

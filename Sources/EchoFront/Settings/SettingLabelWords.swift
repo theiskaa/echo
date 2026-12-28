@@ -20,7 +20,7 @@ package enum SettingLabelWords {
     comment: "Settings: the switch that takes control of a Mac as it opens, where the Mac allows it"
   )
   package static let startInControlDetail = String(
-    localized: "Take control as soon as a Mac opens, when it lets you.",
+    localized: "Take control as soon as a device opens, when it lets you.",
     comment: "Settings: under Start in Control, what it does; a Mac that only lets this device watch is watched"
   )
   package static let shareThisMac = String(

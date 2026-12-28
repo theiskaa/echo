@@ -24,7 +24,7 @@ struct MobileSettingsPresenterTests {
     #expect(own.symbol == MacIcon.iPad.symbol)
     #expect(own.label == "Name")
     #expect(own.clear == "Clear")
-    #expect(own.footnote == "Your Macs see this name. Clear it to go back to iPad.")
+    #expect(own.footnote == "Your other devices see this name. Clear it to go back to iPad.")
     #expect(!own.isEditing)
     #expect(settings(name: "Maya's iPad").device.name == "Maya's iPad")
   }
@@ -103,9 +103,9 @@ struct MobileSettingsPresenterTests {
     let iPad = settings(pointing: nil, here: .iPad).touch
     #expect(
       iPad.pointingLine
-        == "Uses Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad."
+        == "Uses Trackpad on this iPad, or Touch when it's upright and the picture leaves no room for the trackpad."
     )
-    #expect(iPad.pointingFootnote == "A Mac can have its own way of pointing, on its page.")
+    #expect(iPad.pointingFootnote == "A device can have its own way of pointing, on its page.")
   }
 
   @Test("a Mac with its own way of pointing has a row that opens its page, and the Mac open now its page's menu")
@@ -117,7 +117,7 @@ struct MobileSettingsPresenterTests {
     #expect(one.pointingFootnote == "Studio has its own way of pointing, so the choice above doesn't change it.")
     let both = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio, work], here: .iPhone)
     #expect(
-      both.pointingFootnote == "These Macs have their own way of pointing, so the choice above doesn't change them."
+      both.pointingFootnote == "These devices have their own way of pointing, so the choice above doesn't change them."
     )
     let menu = try #require(both.macs.last?.menu)
     #expect(menu == MenuRowState(title: "Work", choices: ["Default", "Trackpad", "Touch"], chosen: 1))
@@ -172,7 +172,7 @@ struct MobileSettingsPresenterTests {
   func about() {
     let state = settings()
     #expect(state.aboutTitle == "Echo 1.0")
-    #expect(state.aboutNote == "Your Mac's screen comes straight to you. No account, no servers.")
+    #expect(state.aboutNote == "The screen you open comes straight to you. No account, no servers.")
   }
 
   @Test("Files, on the first page, offers placing before saving, shows the choice made, and reads a place back")
@@ -185,7 +185,7 @@ struct MobileSettingsPresenterTests {
     #expect([0, 1, 2].map(MobileSettingsPresenter.sentFiles) == [.place, .save, .place])
     #expect(
       state.filesFootnote
-        == "Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them."
+        == "Where files you send or paste to a device go. Files you drag onto its screen land where you drop them."
     )
   }
 
@@ -242,7 +242,7 @@ struct MobileSettingsPresenterTests {
     let on = settings().keyboard
     #expect(on.remaps.isOn)
     #expect(on.remaps.title == "⌥Tab and ⌥Space")
-    #expect(on.remaps.detail == "Sent to your Mac as ⌘Tab and ⌘Space")
+    #expect(on.remaps.detail == "Sent on as ⌘Tab and ⌘Space")
     let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(remaps: false))).keyboard
     #expect(!off.remaps.isOn)
   }
@@ -293,7 +293,7 @@ struct MobileSettingsPresenterTests {
     #expect(settings().keyboard.keysFootnote == held)
     #expect(settings(MobileKeysChoice(showKeys: .always), menuBar: false).keyboard.keysFootnote == held)
     let phone = settings(never, menuBar: false).keyboard
-    #expect(phone.keysFootnote == "While you control a Mac, show or hide the keyboard from Keys in the ⋯ menu.")
+    #expect(phone.keysFootnote == "While you control a device, show or hide the keyboard from Keys in the ⋯ menu.")
     #expect(settings(never, menuBar: true).keyboard.keysFootnote == nil)
   }
 
@@ -301,7 +301,7 @@ struct MobileSettingsPresenterTests {
   func iPhone() {
     let state = settings(kind: .iPhone, here: .iPhone)
     #expect(state.device.symbol == MacIcon.iPhone.symbol)
-    #expect(state.device.footnote == "Your Macs see this name. Clear it to go back to iPhone.")
+    #expect(state.device.footnote == "Your other devices see this name. Clear it to go back to iPhone.")
   }
 
   @Test("the haptics switch shows only where the device plays haptics")
@@ -341,7 +341,7 @@ struct MobileSettingsPresenterTests {
     #expect(off.startInControl.symbol == SettingsRowSymbols.control)
     #expect(off.startInControl.tint == .blue)
     #expect(!off.startInControl.isOn)
-    #expect(off.startInControlNote == "Take control as soon as a Mac opens, when it lets you.")
+    #expect(off.startInControlNote == "Take control as soon as a device opens, when it lets you.")
     #expect(settings(startsInControl: true).startInControl.isOn)
   }
 

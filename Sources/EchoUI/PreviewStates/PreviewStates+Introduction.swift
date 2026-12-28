@@ -8,7 +8,7 @@
     static let introductionWelcome = IntroductionFrameState(
       step: .welcome,
       title: "Welcome to Echo",
-      line: "See and use your other Macs from this one, and this one from your iPhone, iPad and other Macs.",
+      line: "See and use your other devices from this one, and this one from them.",
       main: IntroductionButton(
         title: "Get Started",
         event: .introduction(.next),
@@ -42,16 +42,16 @@
 
     /// Looking for a Mac, with nothing to press but the two ways round it.
     static let introductionLooking = variant(introductionNoted) {
-      $0.title = "Find your Mac"
-      $0.line = "Keep Echo open on your Mac. It shows up here by itself."
+      $0.title = "Find your devices"
+      $0.line = "Keep Echo open on the device you want to see. It shows up here by itself."
       $0.note = nil
-      $0.main = IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.otherWays))
+      $0.main = IntroductionButton(title: "Other Ways to Add a Device", event: .introduction(.otherWays))
       $0.quiet = IntroductionButton(title: "Not Now", event: .introduction(.skip))
     }
 
     static let introductionCards = [
-      IntroductionLine(title: "Share it", detail: "Your other devices can see and use it, and it can open your Macs."),
-      IntroductionLine(title: "Only see other Macs", detail: "Open them from here. Nothing on it is shared."),
+      IntroductionLine(title: "Share it", detail: "Your other devices can see and use it, and it can open others."),
+      IntroductionLine(title: "Only see other devices", detail: "Open them from here. Nothing on it is shared."),
     ]
 
     static let introductionConnecting = introductionFrame(for: connecting)

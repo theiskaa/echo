@@ -159,7 +159,7 @@ package enum KeyRowEditorWords {
     comment: "The shortcut's form: Delete's question, the button"
   )
   package static let theMac = String(
-    localized: "the Mac",
+    localized: "the other device",
     comment: "The shortcut's form: the Mac a warning names, with no visit open"
   )
 

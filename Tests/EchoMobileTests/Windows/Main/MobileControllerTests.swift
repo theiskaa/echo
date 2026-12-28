@@ -407,7 +407,7 @@ struct MobileControllerTests {
   @Test("every way into adding a Mac opens its sheet over the window and looks exactly once")
   func everyWayIntoAdd() async throws {
     let ways: [(String, (MobileController) -> Void)] = [
-      ("Add a Mac", { $0.send(.main(.select(.add))) }),
+      ("Add a Device", { $0.send(.main(.select(.add))) }),
       ("an outside request", { $0.take(.add, counting: FirstPicture()) }),
       ("the home's button", { $0.send(.scan(.open)) }),
       ("other ways", { $0.send(.scan(.otherWays)) }),
@@ -689,12 +689,12 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
-  @Test("choosing Add a Mac opens its sheet, and what is chosen and in front stays")
+  @Test("choosing Add a Device opens its sheet, and what is chosen and in front stays")
   func choosingAddOpensItsSheet() async throws {
     let controller = try await twoPaired()
     let (front, selected) = (controller.state.front, controller.state.selected)
     controller.send(.main(.select(.add)))
-    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.scan?.title == "Add a Device")
     #expect(controller.state.front == front)
     #expect(controller.state.selected == selected)
   }
@@ -2118,7 +2118,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "Add a Mac chosen from the list during a visit opens its sheet over it, and the Mac's row brings the visit back"
+    "Add a Device chosen from the list during a visit opens its sheet over it, and the Mac's row brings the visit back"
   )
   func addDuringVisit() async throws {
     let (controller, close) = try await controlling()

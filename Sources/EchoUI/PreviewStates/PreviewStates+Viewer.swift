@@ -240,7 +240,7 @@
       badge: ViewerBadge(symbol: "xmark", tone: .ended),
       title: "Nothing was shared",
       body:
-        "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be "
+        "The codes didn't match, so this Mac didn't connect. If they differ again, the device at that address may not be "
         + "Studio.",
       secondary: ViewerAction(title: "Try Again", event: .again),
       action: ViewerAction(title: "Close", event: .close, isDefault: true),

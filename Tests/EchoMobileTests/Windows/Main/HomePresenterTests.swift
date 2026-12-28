@@ -219,7 +219,7 @@ struct HomePresenterTests {
     #expect(
       shown.macs.map(\.summary.line) == [
         "Ready · opened 2\u{00A0}h ago", "Can't reach · opened Tuesday", "Offline · opened Tuesday", "Sharing is off",
-        "Not the Mac you paired",
+        "Not the device you paired",
       ]
     )
     #expect(shown.macs.map(\.summary.dot) == [.live, nil, nil, nil, .caution])
@@ -310,7 +310,7 @@ struct HomePresenterTests {
     var away = work
     away.sharing = false
     let said = home([studio, away], localNetworkOff: true).localNetwork
-    #expect(said?.text == "Local Network is off for Echo, so it can't find Macs on this network.")
+    #expect(said?.text == "Local Network is off for Echo, so it can't find devices on this network.")
     #expect(said?.openSettings == "Open Settings")
     #expect(home([studio, away]).localNetwork == nil)
     #expect(home([studio, work], localNetworkOff: true).localNetwork == nil)
@@ -352,10 +352,10 @@ struct HomePresenterTests {
     #expect(shown.heading == nil)
   }
 
-  @Test("Other Macs has its heading only after a card")
+  @Test("Other Devices has its heading only after a card")
   func otherMacsUnderCard() {
-    #expect(home([work, studio], visit: visit(.connected(.studio))).heading == "Other Macs")
-    #expect(home([work, studio]).heading == "Other Macs")
+    #expect(home([work, studio], visit: visit(.connected(.studio))).heading == "Other Devices")
+    #expect(home([work, studio]).heading == "Other Devices")
     #expect(home([studio], visit: visit(.connected(.studio))).heading == nil)
   }
 
@@ -369,15 +369,15 @@ struct HomePresenterTests {
     #expect(shown.empty == nil)
   }
 
-  @Test("with no Macs and the list read, the home says what to do on the Mac, then Scan Code with Add a Mac under it")
+  @Test("with no Macs and the list read, the home says what to do there, then Scan Code with Add a Device under it")
   func noMacs() throws {
     let shown = home([], hasPaired: false)
     let empty = try #require(shown.empty)
-    #expect(empty.title == "Add your first Mac")
+    #expect(empty.title == "Add your first device")
     #expect(empty.detail == "Pair once, then see and use it from this iPhone.")
     #expect(
       empty.steps.map { String($0.characters) } == [
-        "Get Echo on your Mac, at echotail.net.",
+        "On the device you want to see, get Echo at echotail.net.",
         "Open Echo's menu in the menu bar and turn on \("Share this Mac".inSentence).",
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
@@ -385,7 +385,7 @@ struct HomePresenterTests {
     #expect(shown.add == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
     #expect(shown.addLabelled)
     #expect(empty.link == URL(string: "https://echotail.net"))
-    #expect(empty.other?.title == "Other Ways to Add a Mac")
+    #expect(empty.other?.title == "Other Ways to Add a Device")
     #expect(empty.other?.event == .scan(.otherWays))
     #expect(shown.looking == nil)
   }
@@ -395,14 +395,14 @@ struct HomePresenterTests {
   )
   func noMacsByCamera() throws {
     let scan = "Choose Pair iPhone or iPad, then scan the code it shows."
-    let here = "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
+    let here = "Back here, pair it from the devices Echo finds, or type its Tailscale name."
     let cameras: [(CameraAccess?, String, String, String?)] = [
-      (.notAsked, scan, "Scan Code", "Other Ways to Add a Mac"),
-      (.allowed, scan, "Scan Code", "Other Ways to Add a Mac"),
-      (.denied, here, "Add a Mac", nil),
-      (.restricted, here, "Add a Mac", nil),
-      (.unavailable, here, "Add a Mac", nil),
-      (nil, here, "Add a Mac", nil),
+      (.notAsked, scan, "Scan Code", "Other Ways to Add a Device"),
+      (.allowed, scan, "Scan Code", "Other Ways to Add a Device"),
+      (.denied, here, "Add a Device", nil),
+      (.restricted, here, "Add a Device", nil),
+      (.unavailable, here, "Add a Device", nil),
+      (nil, here, "Add a Device", nil),
     ]
     for (camera, step, title, other) in cameras {
       let shown = home([], hasPaired: false, camera: camera)
@@ -420,7 +420,7 @@ struct HomePresenterTests {
     for camera: CameraAccess? in [.notAsked, .allowed, .denied, .restricted, .unavailable, nil] {
       let shown = home([studio], camera: camera)
       let add = try #require(shown.add)
-      #expect(add == HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: .scan(.open)))
+      #expect(add == HomeAction(title: "Add a Device", symbol: "qrcode.viewfinder", event: .scan(.open)))
       #expect(!shown.addLabelled)
     }
     #expect(home([], looking: true).add != nil)
@@ -480,7 +480,7 @@ struct HomePresenterTests {
   func looking() {
     let shown = home([], hasPaired: false, looking: true)
     let ended = home([], hasPaired: false, looking: false)
-    #expect(shown.looking == "Looking for your Macs…")
+    #expect(shown.looking == "Looking for your devices…")
     #expect(shown.empty != nil)
     #expect(shown.empty == ended.empty)
     #expect(shown.addLabelled == ended.addLabelled)
@@ -554,7 +554,7 @@ struct HomePresenterTests {
     #expect(card.id == "Studio.local")
     #expect(card.name == "Studio")
     #expect(shown.macs.map(\.id) == [work.id])
-    #expect(shown.heading == "Other Macs")
+    #expect(shown.heading == "Other Devices")
   }
 
   @Test("a Mac's line says nothing of how it is reached, which its page says")

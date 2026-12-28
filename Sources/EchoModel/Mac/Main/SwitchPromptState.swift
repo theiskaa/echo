@@ -1,8 +1,8 @@
 /// The question asked before leaving the Mac shown for another, or for the pair page.
 public struct SwitchPromptState: Equatable, Sendable {
-  /// "Leave Studio for Office?", or "Leave Studio to pair another Mac?".
+  /// "Leave Studio for Office?", or "Leave Studio to pair another device?".
   public var title: String
-  /// "One Mac at a time: Studio is told you left.".
+  /// "One device at a time: Studio is told you left.".
   public var line: String
   /// "Stay", which Esc answers.
   public var stay: String

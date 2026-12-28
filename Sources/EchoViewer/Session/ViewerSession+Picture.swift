@@ -165,7 +165,7 @@ extension ViewerSession {
   }
 
   private static func hold(_ options: ProcessInfo.ActivityOptions) -> any NSObjectProtocol {
-    ProcessInfo.processInfo.beginActivity(options: options, reason: "Showing another Mac")
+    ProcessInfo.processInfo.beginActivity(options: options, reason: "Showing another device")
   }
 
   // What a picture the sink took tells: the session's picture is drawn, on the session. Only a picture the window's

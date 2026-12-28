@@ -130,14 +130,14 @@
       title: "Status Color",
       places: StatusColorPlacesState(
         menuBar: "Menu bar",
-        controlled: "A Mac you control",
+        controlled: "A device you control",
         watch: "Watch",
         control: "Control",
         mode: "Watch or control",
         device: "iPhone",
         deviceSymbol: "iphone",
         inUse: "Who is using this Mac",
-        spoken: "Shows in the menu bar, round a Mac you control, on Control, and behind who is using this Mac."
+        spoken: "Shows in the menu bar, round a device you control, on Control, and behind who is using this Mac."
       ),
       choices: StatusColor.allCases.map { color in
         .init(
@@ -257,7 +257,7 @@
         """,
       empty: NoDevicesState(
         title: "No devices yet",
-        detail: "Pair an iPhone or iPad here, or a Mac in Echo's main window.",
+        detail: "Pair an iPhone or iPad here, or another device in Echo's main window.",
         pair: "Pair iPhone or iPad…",
         isEnabled: true
       )
@@ -337,7 +337,7 @@
     static let settingsKeyboard = KeyboardPageState(
       startInControl: SwitchRowState(
         title: "Start in Control",
-        detail: "Take control as soon as a Mac opens, when it lets you.",
+        detail: "Take control as soon as a device opens, when it lets you.",
         isOn: false
       ),
       shortcutTitle: "Shortcut",
@@ -354,14 +354,14 @@
       title: "While You Control",
       systemShortcuts: SwitchRowState(
         title: "Send system shortcuts",
-        detail: "⌘Space, ⌘Tab and Mission Control go to the other Mac.",
+        detail: "⌘Space, ⌘Tab and Mission Control go to the other device.",
         isOn: true
       ),
       systemShortcutKeys: [["⌘", "Space"], ["⌘", "Tab"], ["⌃", "↑"]],
       systemShortcutsProblem: nil,
       zoomToType: SwitchRowState(
         title: "Zoom to Type",
-        detail: "Typing zooms in where the other Mac's text is too small to read.",
+        detail: "Typing zooms in where the other device's text is too small to read.",
         isOn: false
       ),
       zoomSample: "Hello"

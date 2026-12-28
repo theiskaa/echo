@@ -2,6 +2,6 @@
 package enum Chosen: Equatable {
   /// A Mac, by its ``ListedMac/choiceID``.
   case mac(choiceID: String)
-  /// Add a Mac.
+  /// Add a Device.
   case add
 }

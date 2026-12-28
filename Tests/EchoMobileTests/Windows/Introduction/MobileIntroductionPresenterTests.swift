@@ -38,7 +38,7 @@ struct MobileIntroductionPresenterTests {
       Issue.record("the page doesn't look")
       return nil
     }
-    #expect(row == IntroductionLine(title: "Looking for your Mac…", detail: "On this network"))
+    #expect(row == IntroductionLine(title: "Looking for your devices…", detail: "On this network"))
     return help
   }
 
@@ -46,16 +46,16 @@ struct MobileIntroductionPresenterTests {
   func namesTheDevice() throws {
     let phone = try page(MobileIntroductionFacts(step: .welcome, here: .iPhone))
     let pad = try page(MobileIntroductionFacts(step: .welcome, here: .iPad))
-    #expect(phone.frame.line == "See and use your Mac from this iPhone.")
-    #expect(pad.frame.line == "See and use your Mac from this iPad.")
+    #expect(phone.frame.line == "See and use your other devices from this iPhone.")
+    #expect(pad.frame.line == "See and use your other devices from this iPad.")
   }
 
   @Test("a Mac found shows whatever the last look says, then Local Network off, and else the page looks")
   func order() throws {
-    #expect(try page(finding([mac("Studio")], last: .refused)).frame.title == "Found a Mac")
+    #expect(try page(finding([mac("Studio")], last: .refused)).frame.title == "Found a device")
     #expect(try page(finding(last: .refused)).frame.title == "Echo can't look around")
     for last in [heard, .failed("no network"), .held, nil] {
-      #expect(try page(finding(last: last)).frame.title == "Find your Mac")
+      #expect(try page(finding(last: last)).frame.title == "Find your devices")
     }
   }
 
@@ -73,11 +73,11 @@ struct MobileIntroductionPresenterTests {
     #expect(help.title == "Not showing up?")
     #expect(
       help.steps.map { String($0.characters) } == [
-        "Open Echo on your Mac.",
+        "Open Echo on the device you want to see.",
         "Open Echo's menu in the menu bar and turn on \("Share this Mac".unbroken).",
       ]
     )
-    #expect(help.get == "No Echo on your Mac yet? It's\u{00A0}at\u{00A0}echotail.net.")
+    #expect(help.get == "No Echo there yet? It's\u{00A0}at\u{00A0}echotail.net.")
   }
 
   @Test("once a look found none, a later one leaves the page as it is")
@@ -91,7 +91,7 @@ struct MobileIntroductionPresenterTests {
   @Test("the title counts the Macs found that aren't paired")
   func countsTheMacs() throws {
     let macs = ["Studio", "Desk", "Office"].map(mac)
-    for (count, title) in [1: "Found a Mac", 2: "Found 2 Macs", 3: "Found 3 Macs"] {
+    for (count, title) in [1: "Found a device", 2: "Found 2 devices", 3: "Found 3 devices"] {
       #expect(try page(finding(Array(macs.prefix(count)), last: heard)).frame.title == title)
     }
   }
@@ -99,7 +99,7 @@ struct MobileIntroductionPresenterTests {
   @Test("the foot and Back are the same while the page looks, once none or one is found, and with Local Network off")
   func sameFoot() throws {
     let looking = try page(finding(last: nil)).frame
-    #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Mac", event: .introduction(.otherWays)))
+    #expect(looking.main == IntroductionButton(title: "Other Ways to Add a Device", event: .introduction(.otherWays)))
     #expect(looking.quiet == IntroductionButton(title: "Not Now", event: .introduction(.next)))
     #expect(looking.back?.event == .introduction(.back))
     for facts in [finding(last: heard), finding([mac("Studio")], last: heard), finding(last: .refused)] {
@@ -147,8 +147,8 @@ struct MobileIntroductionPresenterTests {
     }
     #expect(macs.map(\.name) == ["Studio", "Desk"])
     #expect(!takesReturn)
-    #expect(shown.frame.title == "Found 2 Macs")
-    #expect(try page(finding([paired], last: heard)).frame.title == "Find your Mac")
+    #expect(shown.frame.title == "Found 2 devices")
+    #expect(try page(finding([paired], last: heard)).frame.title == "Find your devices")
   }
 
   @Test("just after Pair that Mac's row says Connecting…, and no Pair can be pressed or answers Return")

@@ -3,7 +3,7 @@ import SwiftUI
 extension Typography {
   /// A Mac's name on its page.
   static let pageTitle = Platform.pick(mac: Font.system(size: 26, weight: .semibold), mobile: Font.title.bold())
-  /// The title a page opens with while it has no Mac to show, such as "Add a Mac".
+  /// The title a page opens with while it has no Mac to show, such as "Add a Device".
   static let introTitle = Platform.pick(mac: Font.system(size: 20, weight: .semibold), mobile: Font.title.bold())
   /// The title a page of groups opens with at its leading edge, as a list's large title on iOS.
   static let listTitle = Font.largeTitle.bold()

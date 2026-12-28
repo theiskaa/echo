@@ -11,7 +11,7 @@ public enum IntroductionEvent: Equatable, Sendable {
   /// Picks what this Mac is for: shared, or only for seeing others. It takes effect on Continue.
   case share(Bool)
   /// On iOS: opens the sheet for adding a Mac with every way in it, scanning its code one of them, as the home's Other
-  /// Ways to Add a Mac does.
+  /// Ways to Add a Device does.
   case otherWays
   /// On iOS: opens Echo's page in the system's settings, as Local Network is off.
   case openSystemSettings

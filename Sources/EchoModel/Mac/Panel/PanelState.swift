@@ -19,7 +19,7 @@ public struct PanelState: Equatable, Sendable {
   public var problemLine: String?
   /// The Mac using this one, if any.
   public var person: PanelPerson?
-  /// "Your Macs".
+  /// "Your Devices".
   public var section: String
   /// The other Macs listed.
   public var macs: [PanelMac]
@@ -27,9 +27,9 @@ public struct PanelState: Equatable, Sendable {
   public var more: String?
   /// Whether the list is empty while a look is under way, so it says it is looking.
   public var isLooking: Bool
-  /// "Looking for your Macs…".
+  /// "Looking for your devices…".
   public var lookingTitle: String
-  /// "No other Macs yet".
+  /// "No devices to open yet".
   public var emptyTitle: String
   /// What to do on the other Mac, or why Echo can't look for one.
   public var emptyDetail: String

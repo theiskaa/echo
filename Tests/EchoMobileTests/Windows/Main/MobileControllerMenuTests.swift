@@ -65,7 +65,7 @@ struct MobileControllerMenuTests {
     for (name, event) in over {
       let controller = try await window()
       controller.send(event)
-      #expect(controller.menu.addsMac, "Add a Mac is off over \(name)")
+      #expect(controller.menu.addsMac, "Add a Device is off over \(name)")
       controller.send(.main(.select(.add)))
       let state = controller.state
       #expect(state.settings == nil && state.gestures == nil && state.palette == nil, "\(name) stayed up")

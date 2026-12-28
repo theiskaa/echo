@@ -30,13 +30,13 @@ struct PanelEmpty: View {
 }
 
 #if DEBUG
-  #Preview("No other Macs yet") {
+  #Preview("No devices to open yet") {
     let panel = PreviewStates.panelEmpty
     PanelEmpty(title: panel.emptyTitle, detail: panel.emptyDetail, addMac: panel.addMac) {}
       .frame(width: PanelLayout.width)
   }
 
-  #Preview("No other Macs yet, dark") {
+  #Preview("No devices to open yet, dark") {
     let panel = PreviewStates.panelEmpty
     PanelEmpty(title: panel.emptyTitle, detail: panel.emptyDetail, addMac: panel.addMac) {}
       .frame(width: PanelLayout.width)

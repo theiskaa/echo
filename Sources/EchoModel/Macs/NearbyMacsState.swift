@@ -1,6 +1,6 @@
 /// The Macs found nearby that this one isn't paired with, on the pair page, each with Pair.
 public struct NearbyMacsState: Equatable, Sendable {
-  /// "Nearby Macs".
+  /// "Nearby Devices".
   public var heading: String
   /// "Pair", on each row.
   public var pair: String

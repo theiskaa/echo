@@ -49,7 +49,7 @@
         camera: true,
         aim: AttributedString(
           localized: """
-            On your Mac, open **Echo's menu**, turn on **Share this Mac** and choose **Pair iPhone or iPad**.
+            On the device you want to see, open **Echo's menu**, turn on **Share this Mac** and choose **Pair iPhone or iPad**.
             """
         ),
         typeName: "Type Its Name Instead",
@@ -60,7 +60,7 @@
     /// The sheet once the person said no to the camera: why, with Open Settings, over the other ways.
     static var scanSheetDenied: ScanSheetState {
       var sheet = scanSheet
-      sheet.title = "Add a Mac"
+      sheet.title = "Add a Device"
       sheet.camera = false
       sheet.typeName = nil
       sheet.page = addMacScanDenied
@@ -157,7 +157,7 @@
       let message = ViewerMessage(
         device: "macstudio",
         badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
-        title: "This code is for a different Mac",
+        title: "This code is for a different device",
         body: """
           It isn't the Studio paired at that address, so nothing was opened. If Studio was replaced or Echo was \
           installed on it again, forget it first, then scan again.
@@ -165,7 +165,7 @@
         action: ViewerAction(title: "Close", event: .close, isDefault: true),
         escape: .close
       )
-      return mobileEnded(message, "Not the paired Mac", dot: .waiting)
+      return mobileEnded(message, "Not the paired device", dot: .waiting)
     }
 
     static var mobileScanEndings: [PreviewSample<MobileMainState>] {
@@ -201,8 +201,8 @@
         ),
         scanEnding(
           "scan-another-mac",
-          title: "Another Mac answered",
-          body: "A Mac other than the one you scanned answered at Studio's address. Scan its code again.",
+          title: "Another device answered",
+          body: "A device other than the one you scanned answered at Studio's address. Scan its code again.",
           status: "Can't reach",
           symbol: "exclamationmark"
         ),

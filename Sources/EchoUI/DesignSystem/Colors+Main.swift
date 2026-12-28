@@ -8,7 +8,7 @@ extension Colors {
   /// A page's ground: the card on the Mac, and on iOS the window's own ground, which a page stands on with no card.
   static let page = Platform.pick(mac: card, mobile: groundRecessed)
   #if os(iOS)
-    /// The ground of a page of lists on iOS, the home, a Mac's page, Add a Mac and Settings: the system's grouped
+    /// The ground of a page of lists on iOS, the home, a Mac's page, Add a Device and Settings: the system's grouped
     /// background. A visit keeps ``page``.
     static let listGround = Color(uiColor: .systemGroupedBackground)
     /// A group of rows or a card on ``listGround``: the system's second grouped level.

@@ -33,7 +33,7 @@
     <string>_echo-mac._udp</string>
   </array>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Echo finds your other Macs on this network, and lets them find this one while it is shared.</string>
+  <string>Echo finds your other devices on this network, and lets them find this one while it is shared.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

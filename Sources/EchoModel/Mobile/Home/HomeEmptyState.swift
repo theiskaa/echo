@@ -7,7 +7,7 @@ import Foundation
 /// found nearby is (``HomeMacState/isPrimary``). Where the window has room for the list and the page, the page says all
 /// this and the list what it will hold.
 public struct HomeEmptyState: Equatable, Sendable {
-  /// "Add your first Mac".
+  /// "Add your first device".
   public var title: String
   /// "Pair once, then see and use it from this iPhone."
   public var detail: String
@@ -28,7 +28,7 @@ public struct HomeEmptyState: Equatable, Sendable {
   public var note: String?
   /// "Open Settings", under ``note``; nil where the person can't turn the camera on for Echo.
   public var openSettings: String?
-  /// "Your Macs show here once you pair one.", all the list says while the page beside it says the rest.
+  /// "Your devices show here once you pair one.", all the list says while the page beside it says the rest.
   public var waits: String
 
   /// Creates the words.

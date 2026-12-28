@@ -155,7 +155,7 @@
         PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
         PreviewSample(name: "not-allowed", state: mobileEnded(mobileNotAllowed, "Not allowed")),
         PreviewSample(name: "lost-pairing", state: mobileEnded(mobileLostPairing, "Not paired")),
-        PreviewSample(name: "other-key", state: mobileEnded(otherKey, "Not the paired Mac", dot: .waiting)),
+        PreviewSample(name: "other-key", state: mobileEnded(otherKey, "Not the paired device", dot: .waiting)),
         PreviewSample(name: "codes-differ", state: mobileEnded(mobileCodesDiffer, "Codes didn't match")),
         PreviewSample(name: "newer", state: mobileNewer),
         PreviewSample(name: "older", state: mobileEnded(mobileOlder, "Other version")),

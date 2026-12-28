@@ -2,7 +2,7 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Add a Mac and Open in File;
+/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Add a Device and Open in File;
 /// Actions, which opens the command palette with ⌘K, or ⌃⌘K while keys go to the Mac, then Take Control, Show Keys or
 /// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
 /// Fit, Actual Size and Look Again in View, beside the system's sidebar and full-screen items; and, while a visit is
@@ -11,8 +11,8 @@ import SwiftUI
 /// importing, printing, Find and the text styles, is taken away, so none of their keys is the system's while the person
 /// controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so those keys go there too, and
 /// stay a click away; while a shortcut is recorded they are off. Help has Gestures, the gestures on the Mac's picture,
-/// which has no key. While the introduction is over the window it rests, as do Actions, Add a Mac, Open, Show Keys and
-/// Look Again. Each item applies only while the window in front says so.
+/// which has no key. While the introduction is over the window it rests, as do Actions, Add a Device, Open, Show Keys
+/// and Look Again. Each item applies only while the window in front says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
 

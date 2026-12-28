@@ -7,7 +7,7 @@ import Foundation
 /// to scan a Mac's code; and under "Before you pair" what Macs will see this device as, until it first pairs, and where
 /// to get Echo for the Mac.
 public struct AddMacPageState: Equatable, Sendable {
-  /// "Add a Mac".
+  /// "Add a Device".
   public var title: String
   /// How the page offers to scan a Mac's code, under the field; nil where the device can't scan.
   public var scan: AddMacScanState?
@@ -33,7 +33,7 @@ public struct AddMacPageState: Equatable, Sendable {
   public var needsTypeHelp: Bool
   /// "Before you pair", over this device's name and where to get Echo.
   public var before: String
-  /// "Get Echo for your Mac", the row that shares ``link``.
+  /// "Get Echo for a device", the row that shares ``link``.
   public var getEcho: String
   /// "echotail.net", at that row's end: where ``link`` leads.
   public var site: String

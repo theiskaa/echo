@@ -2,7 +2,7 @@
 public struct StatusColorPlacesState: Equatable, Sendable {
   /// "Menu bar", under Echo's mark on the colour.
   public var menuBar: String
-  /// "A Mac you control", under a picture with the colour round it.
+  /// "A device you control", under a picture with the colour round it.
   public var controlled: String
   /// "Watch", in the switch between watching and controlling.
   public var watch: String

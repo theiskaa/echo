@@ -67,7 +67,7 @@ struct ViewerMessageView: View {
       .preferredColorScheme(.dark)
   }
 
-  #Preview("Not the paired Mac") {
+  #Preview("Not the paired device") {
     sampleMessage(PreviewStates.otherKey)
   }
 

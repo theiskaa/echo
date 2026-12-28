@@ -80,7 +80,7 @@ enum ApprovalWords {
       )
     case .mac:
       String(
-        localized: "It scanned the code on this Mac. Allow it only if the other Mac says Click Allow.",
+        localized: "It scanned the code on this Mac. Allow it only if the other device says Click Allow.",
         comment: "Pairing sheet, after a Mac took the code: under the title, which names that Mac"
       )
     }

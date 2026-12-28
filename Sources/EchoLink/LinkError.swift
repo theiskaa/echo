@@ -54,8 +54,9 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
     case .keyMoved:
       String(
         localized: """
-          Echo now keeps this Mac's key where only Echo can reach it, so it started a new list of paired Macs. On each \
-          Mac paired with this one, remove this Mac with the ⋯ menu beside it in Settings › Devices, then pair again.
+          Echo now keeps this Mac's key where only Echo can reach it, so it started a new list of paired devices. On \
+          each computer that lists this Mac, remove this Mac with the ⋯ menu beside it in Settings › Devices, then \
+          pair again.
           """,
         comment: "This Mac's key moved to the data protection keychain"
       )
@@ -70,7 +71,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
     case .cantListen:
       String(
         localized:
-          "Echo couldn't listen for other Macs. Quit any other copy of Echo, in other accounts too, then turn sharing on again.",
+          "Echo couldn't listen for other devices. Quit any other copy of Echo, in other accounts too, then turn sharing on again.",
         comment: "Sharing can't start"
       )
     case .overfull:
@@ -80,7 +81,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
         comment: "Sharing stopped after a flood of connections"
       )
     case .notOpened:
-      String(localized: "The other Mac didn't answer in time. Try again.", comment: "A transfer couldn't start")
+      String(localized: "The other device didn't answer in time. Try again.", comment: "A transfer couldn't start")
     case .unreachable, .tailscaleOff, .otherKey, .refused, .forgotten, .declined, .inviteSpent, .otherMacPaired,
       .otherVersion, .closed, .garbled:
       String(localized: "The connection ended.", comment: "A connection ended")

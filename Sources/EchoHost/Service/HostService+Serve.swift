@@ -286,7 +286,7 @@ extension HostService {
     // While a Mac watches, this one stays awake with its display on, or the picture would stop as it idled.
     let awake = ProcessInfo.processInfo.beginActivity(
       options: [.idleSystemSleepDisabled, .idleDisplaySleepDisabled],
-      reason: "Another Mac is watching this one"
+      reason: "Another device is watching this Mac"
     )
     defer { ProcessInfo.processInfo.endActivity(awake) }
     var session = HostSession(

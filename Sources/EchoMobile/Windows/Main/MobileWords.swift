@@ -12,28 +12,28 @@ enum MobileWords {
       "iPad: in a paired Mac's menu on the home; opens the editor of its name and icon"
   )
   static let getEcho = String(
-    localized: "Get Echo for your Mac",
-    comment: "Add a Mac: the row that shares where Echo for the Mac is downloaded"
+    localized: "Get Echo for a device",
+    comment: "Add a Device: the row that shares where Echo for the Mac is downloaded"
   )
   static let somewhereElse = String(
     localized: "Somewhere else",
-    comment: "Add a Mac: the heading over the field for a Mac's Tailscale name and the way to scan its code"
+    comment: "Add a Device: the heading over the field for a Mac's Tailscale name and the way to scan its code"
   )
   static let beforeYouPair = String(
     localized: "Before you pair",
-    comment: "Add a Mac: the heading over this device's name and where to get Echo for the Mac"
+    comment: "Add a Device: the heading over this device's name and where to get Echo for the Mac"
   )
   static let scanItsCode = String(
     localized: "Scan its code",
-    comment: "Add a Mac: the row under the field for a Mac's name, which opens the camera to scan a Mac's code"
+    comment: "Add a Device: the row under the field for a Mac's name, which opens the camera to scan a Mac's code"
   )
   static let share = String(
     localized: "Share",
-    comment: "Add a Mac: what VoiceOver reads for the symbol on the row that shares where Echo is downloaded"
+    comment: "Add a Device: what VoiceOver reads for the symbol on the row that shares where Echo is downloaded"
   )
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
   static let localNetworkOff = String(
-    localized: "Local Network is off for Echo, so it can't find Macs on this network.",
+    localized: "Local Network is off for Echo, so it can't find devices on this network.",
     comment: """
       Over Open Settings while Local Network is off for Echo: on the home, on the page of a Mac out of reach, under \
       Can't reach Studio and when adding a Mac
@@ -48,15 +48,15 @@ enum MobileWords {
   )
   static let onTailscale = String(
     localized: "On Tailscale",
-    comment: "Add a Mac: the heading over the Macs found on the person's tailnet"
+    comment: "Add a Device: the heading over the Macs found on the person's tailnet"
   )
   static let tailscaleName = String(
     localized: "Its Tailscale name",
-    comment: "Add a Mac: in the field for a Mac's Tailscale name while nothing is typed"
+    comment: "Add a Device: in the field for a Mac's Tailscale name while nothing is typed"
   )
   static let typeHelp = String(
     localized: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
-    comment: "Add a Mac: under the field for a Mac's Tailscale name, while what is typed can't be a name or an address"
+    comment: "Add a Device: under the field for a Mac's Tailscale name, while what's typed can't be a name or address"
   )
   static let typeName = String(
     localized: "Type Its Name Instead",
@@ -68,19 +68,19 @@ enum MobileWords {
   )
   static let cameraDenied = String(
     localized: "Echo can't use the camera. Turn on Camera for Echo in Settings.",
-    comment: "Add a Mac: in the place of the row that scans once the person said no to the camera, above Open Settings"
+    comment: "Add a Device: in the scanning row's place once the person said no to the camera, above Open Settings"
   )
 
   static let cameraUnavailable = String(
     localized: "The camera can't scan right now.",
-    comment: "Add a Mac: in the scanning row's place when the camera is allowed but the scanner can't run"
+    comment: "Add a Device: in the scanning row's place when the camera is allowed but the scanner can't run"
   )
 
   static func cameraRestricted(_ here: Here) -> String {
     String(
       localized: "The camera is off on \(here.inHand.named).",
       comment: """
-        Add a Mac: in the scanning row's place where the device doesn't let its camera be used; named as "this iPad"
+        Add a Device: in the scanning row's place where the device doesn't let its camera be used; named as "this iPad"
         """
     )
   }
@@ -111,7 +111,7 @@ enum MobileWords {
   )
   static let scanAim = AttributedString(
     localized: """
-      On your Mac, open **Echo's menu**, turn on **\(SettingLabelWords.shareThisMac)** and choose \
+      On the device you want to see, open **Echo's menu**, turn on **\(SettingLabelWords.shareThisMac)** and choose \
       **\(SettingLabelWords.pairIPhoneOrIPad)**.
       """,
     comment: """
@@ -133,7 +133,7 @@ enum MobileWords {
     comment: "The scan sheet: over the camera, on an iPad, while another app is on the screen beside Echo"
   )
   static let yourMac = String(
-    localized: "your Mac",
+    localized: "your other device",
     comment: "What a Mac just scanned is called, in a sentence, when its code gave no name"
   )
 
@@ -164,7 +164,7 @@ enum MobileWords {
     comment: "A paired Mac's page on iOS: the row that opens the editor of its name and icon"
   )
   static let forgetMac = String(
-    localized: "Forget This Mac",
+    localized: "Forget This Device",
     comment: "A paired Mac's page on iOS: forgets the Mac, after asking"
   )
 
@@ -206,7 +206,7 @@ enum MobileWords {
     comment: "A paired Mac's page on iOS: under Away from home?; Tailscale on the Mac and on this device"
   )
   static let mayNotBePaired = String(
-    localized: "May not be the Mac you paired",
+    localized: "May not be the device you paired",
     comment: "A paired Mac's page on iOS: under its name, once something answered at its address with another key"
   )
   static let otherKeyTitle = String(
@@ -215,8 +215,8 @@ enum MobileWords {
   )
   static let otherKeyDetail = String(
     localized: """
-      That happens when another account is in front there, when Echo is installed again, or when another Mac has its \
-      address. Pair again only if you know Echo was installed again.
+      That happens when another account is in front there, when Echo is installed again, or when another device has \
+      its address. Pair again only if you know Echo was installed again.
       """,
     comment: "A paired Mac's page on iOS: under It answered with a different key, over Pair Again…"
   )
@@ -319,7 +319,7 @@ enum MobileWords {
     String(
       localized: "\(here.inHand.namedFirst)'s name",
       comment: """
-        Add a Mac, until this device first pairs: the row that says what Macs will see it as; it is named as "This \
+        Add a Device, until this device first pairs: the row that says what Macs will see it as; it is named as "This \
         iPad"
         """
     )

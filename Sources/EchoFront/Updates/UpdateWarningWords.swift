@@ -5,13 +5,13 @@ import Foundation
 package enum UpdateWarningWords {
   /// When Echo knows of no Mac still on the version this one speaks.
   package static let everyMac = String(
-    localized: "The Macs you open from here need this update too.",
+    localized: "The devices you open from here need this update too.",
     comment: "Before an update that changes how Echo devices talk to each other: no Mac is known to be behind"
   )
 
   /// When Echo can't say yet which Macs this one opens.
   package static let pairedMay = String(
-    localized: "Macs paired with this one may need this update too.",
+    localized: "Devices you open from here may need this update too.",
     comment: "Before an update that changes how Echo devices talk to each other: the paired Macs aren't read yet"
   )
 
@@ -34,7 +34,7 @@ package enum UpdateWarningWords {
       let others = names.count - 1
       return String(
         localized: """
-          \(first) and \(others) other Macs need this update too, or you won't be able to open them from \
+          \(first) and \(others) other devices need this update too, or you won't be able to open them from \
           here.
           """,
         comment: "Before an update that changes how Echo devices talk to each other: one Mac behind, and how many more"

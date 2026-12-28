@@ -11,7 +11,7 @@ struct HomeStateBesideTests {
     let pages: [MobileStageState] = [.welcome, .connecting(PreviewStates.connecting), .message(PreviewStates.ended)]
     for page in pages {
       let home = found.beside(page, adding: false)
-      #expect(home.waits == "Your Macs show here once you pair one.")
+      #expect(home.waits == "Your devices show here once you pair one.")
       #expect(home.empty == nil)
       #expect(home.nearby.isEmpty && home.nearbyHeading == nil)
       #expect(home.add == nil && !home.addLabelled)

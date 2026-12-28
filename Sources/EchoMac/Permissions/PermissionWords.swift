@@ -11,7 +11,7 @@ enum PermissionWords {
     comment: "Settings, the introduction and the permission guide, under Screen Recording: what it is for"
   )
   static let shortcutsGo = String(
-    localized: "So ⌘Space and ⌘Tab go to your other Macs.",
+    localized: "So ⌘Space and ⌘Tab go to your other devices.",
     comment: "The introduction and the permission guide: what Accessibility is for on a Mac that isn't shared"
   )
 }

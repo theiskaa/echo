@@ -7,8 +7,9 @@ public struct HomeState: Equatable, Sendable {
   public var title: String
   /// The button at the list's foot, or in the bar in a low room or over a long list: it scans a Mac's code where the
   /// device can scan, and opens the page for adding a Mac where it can't. On the home with no Mac it shows its words,
-  /// "Scan Code" or "Add a Mac", as the one thing to do unless a Mac found nearby is; with a Mac it is its symbol
-  /// alone, read as "Add a Mac". Nil before the Macs are read, and beside a page that has it (``beside(_:adding:)``).
+  /// "Scan Code" or "Add a Device", as the one thing to do unless a Mac found nearby is; with a Mac it is its symbol
+  /// alone, read as "Add a Device". Nil before the Macs are read, and beside a page that has it
+  /// (``beside(_:adding:)``).
   public var add: HomeAction?
   /// Whether the button stands across the foot with its words: on the home with no Mac.
   public var addLabelled: Bool
@@ -21,7 +22,7 @@ public struct HomeState: Equatable, Sendable {
   /// That Local Network is off for Echo, while a paired Mac is away that only this network reaches; nil otherwise, and
   /// with no Mac, where ``empty`` says it.
   public var localNetwork: LocalNetworkNoteState?
-  /// "Other Macs", over the paired Macs after a card; nil with no card, where they have no heading.
+  /// "Other Devices", over the paired Macs after a card; nil with no card, where they have no heading.
   public var heading: String?
   /// The other paired Macs, the one opened last first.
   public var macs: [HomeMacState]
@@ -29,7 +30,8 @@ public struct HomeState: Equatable, Sendable {
   public var nearbyHeading: String?
   /// The Macs found nearby and never paired, in the order they were found.
   public var nearby: [HomeMacState]
-  /// "Looking for your Macs…", while no Mac is listed yet and a look is under way, said under what to do on the Mac.
+  /// "Looking for your devices…", while no Mac is listed yet and a look is under way, said under what to do on the
+  /// Mac.
   public var looking: String?
   /// What it says with no paired Mac, also while a look is under way; nil until the paired Macs are read,
   /// and beside a page that says it (``beside(_:adding:)``).

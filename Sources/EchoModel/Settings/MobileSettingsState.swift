@@ -29,7 +29,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var saveEnergyNote: String
   /// Start in Control's switch, on the first page.
   public var startInControl: SwitchRowState
-  /// Under it, what it does: "Take control as soon as a Mac opens, when it lets you."
+  /// Under it, what it does: "Take control as soon as a device opens, when it lets you."
   public var startInControlNote: String
   /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
@@ -39,7 +39,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var gestures: GestureListState
   /// At the first page's foot, the app's name and version: "Echo 0.1.0".
   public var aboutTitle: String
-  /// Under them: "Your Mac's screen comes straight to you. No account, no servers."
+  /// Under them: "The screen you open comes straight to you. No account, no servers."
   public var aboutNote: String
 
   /// Creates Settings.

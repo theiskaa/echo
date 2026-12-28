@@ -6,10 +6,10 @@ import EchoUI
 /// device in, has the card at the top, also when no look lists it; with none open the card is the paired Mac opened
 /// last here. The other paired Macs follow, the one opened last first, those never opened after in the order they are
 /// listed, so the order changes only as a Mac is opened, never as one's state does; Macs found nearby and never paired
-/// go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach, Offline, Not the Mac
-/// you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or away, when it was last opened
-/// here. Away Macs are drawn faded, and while Local Network is off for Echo the home says so under the card, for an
-/// away Mac that Tailscale leads no way to now, in the place of what to check on a Mac it hid. Until the paired Macs
+/// go under Nearby. A Mac says where it stands in plain words: Ready, Sharing is off, Can't reach, Offline, Not the
+/// device you paired, and after a tap it didn't answer, Didn't answer; then, for a Mac ready or away, when it was last
+/// opened here. Away Macs are drawn faded, and while Local Network is off for Echo the home says so under the card, for
+/// an away Mac that Tailscale leads no way to now, in the place of what to check on a Mac it hid. Until the paired Macs
 /// are read the home says nothing: neither that it is looking nor that there are no Macs. With no paired Mac it says
 /// what to do on the Mac, over the Macs found nearby, or while a look finds none yet over that it is looking, and the
 /// button at its foot says Scan Code where the device can scan. A Mac found nearby is then the one thing to do, its
@@ -131,7 +131,7 @@ enum HomePresenter {
   }
 
   // What the home says with no Mac: what to do on the Mac in three steps, then the other ways to add a Mac, in its
-  // sheet, the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why
+  // sheet, the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Device, why
   // the camera can't where it has one, with Open Settings where the person said no and can say yes there.
   private static func empty(
     here: Here,

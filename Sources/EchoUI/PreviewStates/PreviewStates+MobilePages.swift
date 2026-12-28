@@ -61,13 +61,13 @@
       )
     }
 
-    /// Rename and Forget This Mac for Office.
+    /// Rename and Forget This Device for Office.
     static var macLinks: MacLinksState {
       links(for: "Office")
     }
 
     private static func links(for name: String) -> MacLinksState {
-      MacLinksState(rename: "Rename", forget: mobileForget(name, title: "Forget This Mac"))
+      MacLinksState(rename: "Rename", forget: mobileForget(name, title: "Forget This Device"))
     }
 
     /// Office's page: sharing, reached over Tailscale.
@@ -210,16 +210,15 @@
     }
 
     static var mobileOtherKeyPage: MobileMacPageState {
-      variant(mobileMacPage(notPairedPage, line: "May not be the Mac you paired", dot: .caution)) {
+      variant(mobileMacPage(notPairedPage, line: "May not be the device you paired", dot: .caution)) {
         $0.otherKey = otherKeyNote
       }
     }
 
     static let otherKeyNote = OtherKeyNoteState(
       title: "It answered with a different key",
-      detail: "That happens when another account is in front there, when Echo is installed again, or when another Mac "
-        + "has its address. "
-        + "Pair again only if you know Echo was installed again.",
+      detail: "That happens when another account is in front there, when Echo is installed again, or when another "
+        + "device has its address. Pair again only if you know Echo was installed again.",
       pairAgain: "Pair Again…"
     )
 
@@ -317,7 +316,7 @@
       return state
     }
 
-    /// Office's page after a Forget that failed, which says why under Forget This Mac.
+    /// Office's page after a Forget that failed, which says why under Forget This Device.
     static var mobileForgetFailed: MobileMainState {
       var state = mobileHome
       if case .mac(var shown) = state.stage {

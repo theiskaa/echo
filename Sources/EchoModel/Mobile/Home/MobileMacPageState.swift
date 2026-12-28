@@ -22,7 +22,7 @@ public struct MobileMacPageState: Equatable, Sendable {
   public var localNetwork: LocalNetworkNoteState?
   /// When a paired Mac was last opened, its address and how fingers point on it.
   public var facts: MacFactsState?
-  /// Rename and Forget This Mac, for a paired Mac.
+  /// Rename and Forget This Device, for a paired Mac.
   public var links: MacLinksState?
 
   /// Creates the page.

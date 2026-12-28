@@ -345,12 +345,10 @@ struct MacIntroductionPresenterTests {
     #expect(told.map(\.frame.main?.isProminent) == [true, true])
   }
 
-  @Test("on the last page a shared Mac asks for devices, and one that only sees others for Macs, with no code to show")
-  func macsOrDevices() throws {
-    #expect(state(.add).frame.title == MacIntroductionWords.addDevices)
+  @Test("on the last page a shared Mac shows a code for a phone, and one that only sees others shows none")
+  func codeOnlyWhereShared() throws {
     #expect(try devices(state(.add)).phone != nil)
     let seeing = state(.add, shares: false)
-    #expect(seeing.frame.title == MacIntroductionWords.addMacs)
     #expect(try devices(seeing).getEcho == IntroductionWords.getEcho)
     #expect(try devices(seeing).phone == nil)
   }

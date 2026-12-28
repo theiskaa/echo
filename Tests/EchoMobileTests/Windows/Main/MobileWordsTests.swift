@@ -46,7 +46,7 @@ struct MobileWordsTests {
   @Test("the scan sheet says to share the Mac and where it then shows its code, what to choose there in bold")
   func scanAim() throws {
     let aim = MobileWords.scanAim
-    let said = "On your Mac, open Echo's menu, turn on Share this Mac and choose Pair iPhone or iPad."
+    let said = "On the device you want to see, open Echo's menu, turn on Share this Mac and choose Pair iPhone or iPad."
     #expect(String(aim.characters) == said)
     for name in ["Echo's menu", "Share this Mac", "Pair iPhone or iPad"] {
       let place = try #require(aim.range(of: name))

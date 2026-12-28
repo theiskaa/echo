@@ -72,17 +72,17 @@
       """,
       "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
       """
-      On a keyboard, ⌘/ takes control and gives it back. While you control the Mac, every other key goes to it. The \
-      menu named for the Mac, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q and ⌘H.
+      On a keyboard, ⌘/ takes control and gives it back. While you're in control, every other key goes to the other \
+      device. The menu named for it, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q and ⌘H.
       """,
       "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
-      "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
+      "On a keyboard, ⌥Tab switches apps on the other device and ⌥Space opens Spotlight.",
     ]
 
     /// The way to the trackpad's lesson again, in the words iOS shows in English.
     static let lessonAgain = LessonAgainState(
       again: "Play the Trackpad Lesson",
-      footnote: "It plays on the trackpad the next time you control a Mac with it."
+      footnote: "It plays on the trackpad the next time you control a device with it."
     )
 
     /// Studio's picture while controlling, with Help › Gestures over it.

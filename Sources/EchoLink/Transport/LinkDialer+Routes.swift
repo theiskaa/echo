@@ -4,8 +4,8 @@ extension LinkDialer {
   // to a .local name, over a cable's network link: 57 and 32 ms), and a first address gone stale costs this, once.
   static let headStart = Duration.milliseconds(250)
   // How much longer the other addresses are given once one answered with another key, rather than the rest of the
-  // limit, so "Not the Mac you paired" isn't held back by a route this device can't reach. Long enough for a handshake
-  // over the tailnet. Not measured: a guess.
+  // limit, so "Not the device you paired" isn't held back by a route this device can't reach. Long enough for a
+  // handshake over the tailnet. Not measured: a guess.
   static let afterOtherKey = Duration.seconds(1)
 
   /// Dials each address, the first at once and each next ``headStart`` after the one before, the earlier still

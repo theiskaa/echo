@@ -4,7 +4,7 @@ import Foundation
 /// The introduction's words that only the Mac says.
 enum MacIntroductionWords {
   static let welcomeLine = String(
-    localized: "See and use your Macs from wherever you are.",
+    localized: "See and use your devices from wherever you are.",
     comment: "The introduction on the Mac: under Welcome to Echo"
   )
 
@@ -17,23 +17,23 @@ enum MacIntroductionWords {
 
   static let useTitle = String(
     localized: "How will you use this Mac?",
-    comment: "The introduction on the Mac: the title over two choices, Share this Mac and Only see other Macs"
+    comment: "The introduction on the Mac: the title over two choices, Share this Mac and Only see other devices"
   )
   static let useLine = String(
     localized: "You can change this any time in Settings.",
     comment: "The introduction on the Mac: under How will you use this Mac?"
   )
   static let shareDetail = String(
-    localized: "See and use it from your other devices, and open your other Macs from here.",
+    localized: "See and use it from your other devices, and open others from here.",
     comment: "The introduction on the Mac: under the choice Share this Mac"
   )
   static let see = String(
-    localized: "Only see other Macs",
+    localized: "Only see other devices",
     comment: "The introduction on the Mac: the other choice, under Share this Mac"
   )
   static let seeDetail = String(
     localized: "Open them from here. Nothing on this Mac is shared.",
-    comment: "The introduction on the Mac: under the choice Only see other Macs"
+    comment: "The introduction on the Mac: under the choice Only see other devices"
   )
 
   static let allowTitle = String(
@@ -106,7 +106,7 @@ enum MacIntroductionWords {
     comment: "The introduction on a Mac that isn't shared: under Send your shortcuts along; this is one permission"
   )
   static let shortcutsOn = String(
-    localized: "It's on. Your shortcuts go to your other Macs.",
+    localized: "It's on. Your shortcuts go to your other devices.",
     comment: "The introduction on a Mac that isn't shared: under Send your shortcuts along, once Accessibility is on"
   )
   static let laterInSettings = String(
@@ -116,11 +116,7 @@ enum MacIntroductionWords {
 
   static let addDevices = String(
     localized: "Add your other devices",
-    comment: "The introduction on a shared Mac: the last page's title"
-  )
-  static let addMacs = String(
-    localized: "Add your other Macs",
-    comment: "The introduction on a Mac that isn't shared: the last page's title"
+    comment: "The introduction on the Mac: the last page's title"
   )
   static let pairOne = String(
     localized: "Pair one now, or later from Echo's window.",
@@ -131,7 +127,7 @@ enum MacIntroductionWords {
     comment: "The introduction on the Mac: under the last page's title, once a device is paired"
   )
   static let heading = String(
-    localized: "Nearby Macs",
+    localized: "Nearby Devices",
     comment: "The introduction on the Mac: over the Macs on its last page; Looking… or Look Again is beside it"
   )
   static let phone = String(
@@ -168,12 +164,12 @@ enum MacIntroductionWords {
     comment: "The introduction on a shared Mac: under the name of a Mac this one opens, which can open this one too"
   )
   static let looking = String(
-    localized: "Looking for your Macs",
+    localized: "Looking for your devices",
     comment: "The introduction on the Mac: while no Mac is found yet, beside a spinner"
   )
   static let lookingDetail = String(
-    localized: "On the other Mac, open Echo and turn on \(SettingLabelWords.shareThisMac).",
-    comment: "The introduction on the Mac: under Looking for your Macs"
+    localized: "On the device you want to see, open Echo and turn on \(SettingLabelWords.shareThisMac).",
+    comment: "The introduction on the Mac: under Looking for your devices"
   )
   static let cantLookDetail = String(
     localized: "Turn on Echo in System Settings, Privacy & Security, Local Network.",
@@ -185,7 +181,7 @@ enum MacIntroductionWords {
   )
   static let cantLookHereDetail = String(
     localized:
-      "Turn on Echo in System Settings, Privacy & Security, Local Network. Macs on Tailscale still show here.",
+      "Turn on Echo in System Settings, Privacy & Security, Local Network. Devices on Tailscale still show here.",
     comment: "The introduction on the Mac: under Echo can't look on this network"
   )
   static let otherWays = String(

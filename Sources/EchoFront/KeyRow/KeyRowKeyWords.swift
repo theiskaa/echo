@@ -227,7 +227,7 @@ package enum KeyRowKeyWords {
       )
     case .command:
       String(
-        localized: "Hold to show the Mac's commands",
+        localized: "Hold to show the other device's commands",
         comment: "Keys row, VoiceOver: the hint of Command, which shows the Mac's commands while held"
       )
     case .switchApps:
@@ -237,7 +237,7 @@ package enum KeyRowKeyWords {
       )
     case .paste:
       String(
-        localized: "Pastes what you copied on this device, never the Mac's own copy",
+        localized: "Pastes what you copied on this device, never what was copied on the other one",
         comment: "Keys row, VoiceOver: the hint of Paste, which sends this device's copy and pastes it on the Mac"
       )
     case .arrows:

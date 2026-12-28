@@ -15,7 +15,7 @@ struct PanelRouterTests {
       checkUpdates: { opened.append("updates") },
       open: { opened.append($0) },
       openSettings: { _ in opened.append("Settings") },
-      addMac: { opened.append("Add a Mac") },
+      addMac: { opened.append("Add a Device") },
       openEcho: { opened.append("Echo") },
       openPairCode: { opened.append("a code") },
       settings: { _ in opened.append("a permission") }

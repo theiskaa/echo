@@ -21,7 +21,9 @@ Four things decide every change, in this order when they conflict:
 - No comments unless the code can't say it: a reason, a measured number with its unit, a workaround.
   Never restate the code, never section dividers.
 - Plain words in everything a person reads: what happened and what to do next. Never "host", "peer",
-  "stream", "QUIC", "TCC" or "daemon" in user-facing text. The two Macs are "this Mac" and its name.
+  "stream", "QUIC", "TCC" or "daemon" in user-facing text. The other computer goes by its name, or "device" where Echo
+  has no name for it; "Mac" only for what only a Mac has. "This Mac" is the Mac the person is at, but in the name of a
+  switch or a menu item on the other one, such as Share this Mac.
 - No package from outside the repository. `Package.swift` files hold no `.package(url:)`. Asking for one
   is a decision for the person, with the Apple API it replaces and why that API can't do it.
 - Every constant that tunes speed or quality has its measurement in a comment, or says there that it isn't measured and

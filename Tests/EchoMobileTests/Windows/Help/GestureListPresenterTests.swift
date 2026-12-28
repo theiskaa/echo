@@ -96,9 +96,9 @@ struct GestureListPresenterTests {
 
   @Test("Trackpad's gestures say the picture is the pad too on an iPhone, and on an iPad only held sideways")
   func pictureByDevice() {
-    #expect(list().trackpad.notes.first == "The Mac's picture works like the pad too.")
+    #expect(list().trackpad.notes.first == "The picture works like the pad too.")
     let iPad = list(here: .iPad)
-    let sideways = "Held sideways, the Mac's picture works like the pad too."
+    let sideways = "Held sideways, the picture works like the pad too."
     #expect(iPad.trackpad.notes.first == "\(sideways) Upright, a touch on the picture puts the pointer there.")
     #expect(!iPad.touch.notes.contains(GestureWords.padPicture(.iPad)))
   }

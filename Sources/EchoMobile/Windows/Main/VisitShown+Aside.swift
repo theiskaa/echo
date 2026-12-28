@@ -2,7 +2,7 @@ import EchoFront
 import EchoLink
 
 nonisolated extension VisitShown {
-  /// Whether the person stepped aside from this visit: they chose Add a Mac or another Mac's page while it was under
+  /// Whether the person stepped aside from this visit: they chose Add a Device or another Mac's page while it was under
   /// way, so that page shows in its place and the visit goes on behind it, its picture kept, its row still saying it
   /// is open. Only while its Mac has a row to come back by, and the choice is still not that row.
   ///

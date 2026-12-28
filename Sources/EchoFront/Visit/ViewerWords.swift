@@ -72,7 +72,7 @@ package enum ViewerWords {
   static let notAllowedState = String(localized: "Not allowed", comment: "Viewer state: the other Mac said no")
   static let lostPairingState = String(localized: "Not paired", comment: "Viewer state: this Mac lost its pairing")
   static let otherKeyState = String(
-    localized: "Not the paired Mac",
+    localized: "Not the paired device",
     comment: "Viewer state: the Mac at that address answered with another key"
   )
   static let needsUpdateState = String(
@@ -229,7 +229,7 @@ package enum ViewerWords {
   static func unsavedBody(_ name: String, here: Here) -> String {
     String(
       localized:
-        "\(name) answered, but \(here.named) couldn't save it with its paired Macs. Check there's free space, then try again.",
+        "\(name) answered, but \(here.named) couldn't save it with its paired devices. Check there's free space, then try again.",
       comment: "Viewer: under Couldn't save; the second name is this device's, as \"this Mac\""
     )
   }
@@ -306,14 +306,14 @@ package enum ViewerWords {
   }
 
   static let anotherMacAnswered = String(
-    localized: "Another Mac answered",
+    localized: "Another device answered",
     comment: "Viewer: a Mac other than the one whose code was scanned answered where the code said"
   )
 
   static func anotherMacBody(_ name: String) -> String {
     String(
-      localized: "A Mac other than the one you scanned answered at \(name)'s address. Scan its code again.",
-      comment: "Viewer: under Another Mac answered"
+      localized: "A device other than the one you scanned answered at \(name)'s address. Scan its code again.",
+      comment: "Viewer: under Another device answered"
     )
   }
 
@@ -328,7 +328,7 @@ package enum ViewerWords {
   }
 
   static let codeForAnotherMac = String(
-    localized: "This code is for a different Mac",
+    localized: "This code is for a different device",
     comment: "Viewer: the code scanned has another key than the Mac paired where the code says its Mac is"
   )
 
@@ -338,7 +338,7 @@ package enum ViewerWords {
         It isn't the \(name) paired at that address, so nothing was opened. If \(name) was replaced or Echo was \
         installed on it again, forget it first, then scan again.
         """,
-      comment: "Viewer: under This code is for a different Mac; the name is the paired Mac's"
+      comment: "Viewer: under This code is for a different device; the name is the paired Mac's"
     )
   }
 
@@ -643,13 +643,13 @@ package enum ViewerWords {
   static func codesDifferBody(_ name: String, here: Here) -> String {
     guard !here.isTapped else {
       return String(
-        localized: "The codes didn't match, so \(here.named) didn't connect. That Mac may not be \(name).",
+        localized: "The codes didn't match, so \(here.named) didn't connect. That device may not be \(name).",
         comment: "Viewer on an iPad or iPhone: under Nothing was shared; the first name is this device"
       )
     }
     return String(
       localized: """
-        The codes didn't match, so \(here.named) didn't connect. If they differ again, the Mac at that address may \
+        The codes didn't match, so \(here.named) didn't connect. If they differ again, the device at that address may \
         not be \(name).
         """,
       comment: "Viewer: under Nothing was shared; the first name is this device, as \"this Mac\""
@@ -717,7 +717,7 @@ package enum ViewerWords {
   static func lidClosedBody(_ name: String) -> String {
     String(
       localized: """
-        Open it to see \(name) again. A Mac with its lid closed goes to sleep unless a display and power are \
+        Open the lid to see \(name) again. With it closed, \(name) goes to sleep unless a display and power are \
         plugged in.
         """,
       comment: "Viewer: under the other Mac's lid is closed"

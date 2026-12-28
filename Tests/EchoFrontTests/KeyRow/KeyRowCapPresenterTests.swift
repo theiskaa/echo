@@ -45,7 +45,8 @@ struct KeyRowCapPresenterTests {
     let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     #expect(try cap(.paste, in: state).face == .symbol(KeyRowSymbols.paste))
     #expect(try cap(.paste, in: state).name == "Paste")
-    #expect(try cap(.paste, in: state).hint == "Pastes what you copied on this device, never the Mac's own copy")
+    let hint = "Pastes what you copied on this device, never what was copied on the other one"
+    #expect(try cap(.paste, in: state).hint == hint)
   }
 
   @Test("every key Apple draws a symbol for shows it, with words only for the F-keys")
