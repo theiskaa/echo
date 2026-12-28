@@ -2,20 +2,23 @@
 name = "echo-linux"
 version = "0.1.0"
 edition = "2024"
-description = "Native Linux viewer client for Echo (Mac screen sharing over Tailscale/QUIC)"
+description = "Echo for Linux: shares this computer with Echo on a Mac, an iPhone or an iPad, and opens a Mac that shares"
 license = "MIT"
 
 [dependencies]
 ab_glyph = "0.2"
 aes = "0.8"
 anyhow = "1.0"
+base64 = "0.22"
 bytes = "1.10"
 clap = { version = "4.5", features = ["derive"] }
+hmac = "0.12"
 libc = "0.2"
 md-5 = "0.10"
 num-bigint = "0.4"
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 pollster = "0.4"
+qrcode = { version = "0.15", default-features = false }
 quinn = "0.11"
 rand = "0.8"
 raw-window-handle = "0.6"
@@ -23,12 +26,18 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
-tokio = { version = "1.44", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "process", "fs"] }
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+tokio = { version = "1.44", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "process", "fs", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wgpu = "24.0"
 winit = "0.30"
 x509-parser = "0.17"
+xkbcommon = { version = "0.9.0", default-features = false }
 
 [build-dependencies]
 cc = "1.2"

@@ -38,10 +38,6 @@ impl ShortcutInhibitor {
         self.active = rc != 0;
         self.active
     }
-
-    pub fn is_active(&self) -> bool {
-        self.active
-    }
 }
 
 impl Drop for ShortcutInhibitor {

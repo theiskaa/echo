@@ -5,10 +5,11 @@
 
 use crate::canvas::{Canvas, Fonts, MacKind};
 use crate::clipboard;
+use crate::found::{self, Found, Route};
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::keyring;
 use crate::render::Renderer;
-use crate::tailscale::{self, TailscaleMac};
+use crate::tailscale::TailscaleMac;
 use crate::transport::EchoLink;
 use crate::unlock::{self, UnlockHold, UnlockSignal};
 use anyhow::Result;
@@ -34,6 +35,33 @@ struct MacRow {
     mac: TailscaleMac,
     paired: bool,
     saved_user: Option<String>,
+    // What the row says under the name: where the Mac answers, or that it doesn't.
+    now: &'static str,
+}
+
+impl MacRow {
+    // The Mac as the rest of the launcher knows one: remembered by its address, dialled where it answered.
+    fn of(found: Found) -> Self {
+        let now = match (found.sharing, found.other_key, found.route) {
+            (_, true, _) => "Answers with another key",
+            (Some(true), _, Some(Route::Network)) => "On this network",
+            (Some(true), _, _) => "On your tailnet",
+            (None, _, _) => "Looking…",
+            (Some(false), _, _) => "Away",
+        };
+        Self {
+            saved_user: keyring::saved_username(&found.address),
+            paired: found.paired,
+            now,
+            mac: TailscaleMac {
+                host_name: found.name.clone(),
+                name: found.name,
+                dns_name: found.address,
+                tailscale_ip: found.dial,
+                online: found.sharing == Some(true),
+            },
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -111,6 +139,11 @@ enum Screen {
 }
 
 pub enum LauncherEvent {
+    /// The Macs found so far, and whether the looking is over.
+    Found {
+        list: Vec<Found>,
+        done: bool,
+    },
     Stage(String),
     NeedLogin {
         mac: TailscaleMac,
@@ -139,6 +172,8 @@ pub struct LauncherController {
     proxy: EventLoopProxy<crate::AppEvent>,
     fonts: Fonts,
     rows: Vec<MacRow>,
+    // The look for Macs going on now, if one is.
+    looking: Option<tokio::task::AbortHandle>,
     screen: Screen,
     hits: Vec<HitRect>,
     hovered: Option<HitTarget>,
@@ -152,11 +187,12 @@ impl LauncherController {
         rt_handle: tokio::runtime::Handle,
         proxy: EventLoopProxy<crate::AppEvent>,
     ) -> Self {
-        Self {
+        let mut launcher = Self {
             rt_handle,
             proxy,
             fonts: Fonts::load(),
-            rows: load_mac_rows(),
+            rows: Vec::new(),
+            looking: None,
             screen: Screen::List {
                 selected: 0,
                 status_note: None,
@@ -166,7 +202,9 @@ impl LauncherController {
             cursor: (0.0, 0.0),
             modifiers: ModifiersState::empty(),
             caret_epoch: Instant::now(),
-        }
+        };
+        launcher.refresh_rows();
+        launcher
     }
 
     pub fn cancel_inflight(&mut self) {
@@ -182,6 +220,16 @@ impl LauncherController {
 
     pub fn on_event(&mut self, event: LauncherEvent) -> Option<ConnectedMac> {
         match event {
+            LauncherEvent::Found { list, done } => {
+                self.rows = list.into_iter().map(MacRow::of).collect();
+                if done {
+                    self.looking = None;
+                }
+                if let Screen::List { selected, .. } = &mut self.screen {
+                    *selected = (*selected).min(self.rows.len().saturating_sub(1));
+                }
+                None
+            }
             LauncherEvent::Stage(stage) => {
                 if let Screen::Connecting { stage: s, .. } = &mut self.screen {
                     *s = stage;
@@ -368,6 +416,7 @@ impl LauncherController {
                     &self.fonts,
                     scale,
                     &self.rows,
+                    self.looking.is_some(),
                     *selected,
                     self.hovered,
                     note,
@@ -451,13 +500,20 @@ impl LauncherController {
         }
     }
 
+    // Looks for Macs again, off the window's thread: the rows shown stay until the first answer.
     fn refresh_rows(&mut self) {
-        self.rows = load_mac_rows();
-        if let Screen::List { selected, .. } = &mut self.screen
-            && !self.rows.is_empty()
-        {
-            *selected = (*selected).min(self.rows.len() - 1);
+        if let Some(before) = self.looking.take() {
+            before.abort();
         }
+        let proxy = self.proxy.clone();
+        let look = self.rt_handle.spawn(async move {
+            let said = |list: &[Found], done| {
+                let _ = proxy.send_event(crate::AppEvent::Launcher(LauncherEvent::Found { list: list.to_vec(), done }));
+            };
+            let list = found::look(|list| said(list, false)).await.unwrap_or_default();
+            said(&list, true);
+        });
+        self.looking = Some(look.abort_handle());
     }
 
     fn open_login_sheet(&mut self, mac: TailscaleMac, connect_after: bool, error: Option<String>) {
@@ -587,7 +643,7 @@ impl LauncherController {
                 self.refresh_rows();
                 if let Screen::List { status_note, .. } = &mut self.screen {
                     *status_note = Some((
-                        "Refreshed tailnet list".to_owned(),
+                        "Looking for Macs…".to_owned(),
                         Instant::now() + Duration::from_secs(2),
                     ));
                 }
@@ -842,27 +898,6 @@ impl LauncherController {
     }
 }
 
-fn load_mac_rows() -> Vec<MacRow> {
-    let store = PairedStore::load().unwrap_or_default();
-    let macs = tailscale::discover_macs().unwrap_or_default();
-    macs.into_iter()
-        .map(|mac| {
-            let paired = store.key_for_address(&mac.dns_name).is_some()
-                || mac
-                    .tailscale_ip
-                    .as_deref()
-                    .and_then(|ip| store.key_for_address(ip))
-                    .is_some();
-            let saved_user = keyring::saved_username(&mac.dns_name);
-            MacRow {
-                mac,
-                paired,
-                saved_user,
-            }
-        })
-        .collect()
-}
-
 /// Runs the async probe -> optional ARD unlock -> Echo QUIC connect/pair pipeline for the GUI.
 async fn connect_flow(
     mac: TailscaleMac,
@@ -1034,6 +1069,7 @@ fn draw_list_screen(
     fonts: &Fonts,
     s: f32,
     rows: &[MacRow],
+    looking: bool,
     selected: usize,
     hovered: Option<HitTarget>,
     note: Option<&str>,
@@ -1150,7 +1186,7 @@ fn draw_list_screen(
             15.0 * s,
             w / 2,
             list_y + (68.0 * s).round() as i32,
-            "No Macs found on your tailnet",
+            if looking { "Looking for Macs…" } else { "No Mac is sharing" },
             FG_PRIMARY,
         );
         c.draw_text_centered(
@@ -1158,7 +1194,7 @@ fn draw_list_screen(
             13.0 * s,
             w / 2,
             list_y + (96.0 * s).round() as i32,
-            "Make sure Tailscale is running and Echo is open on your Mac.",
+            if looking { "On your tailnet and on this network." } else { "Open Echo on your Mac and turn sharing on." },
             FG_SECONDARY,
         );
     } else {
@@ -1258,8 +1294,8 @@ fn draw_list_screen(
             );
 
             let mut meta = Vec::new();
-            meta.push(if row.mac.online { "Online" } else { "Offline" });
-            meta.push(if row.paired { "Paired" } else { "New" });
+            meta.push(row.now);
+            meta.push(if row.paired { "Paired" } else { "Not paired" });
             if row.saved_user.is_some() {
                 meta.push("Auto-unlock");
             }

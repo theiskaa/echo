@@ -10,7 +10,8 @@ use quinn::{ClientConfig, Connection, Endpoint, RecvStream, SendStream, Transpor
 use rand::RngCore;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
-use rustls::{DigitallySignedStruct, Error as TlsError, SignatureScheme};
+use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
+use rustls::{DigitallySignedStruct, DistinguishedName, Error as TlsError, SignatureScheme};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -110,7 +111,32 @@ impl EchoLink {
         expected_key: Option<KeyHash>,
         timeout: Duration,
     ) -> Result<Self> {
-        let remote_addr = resolve_sockaddr(dial_host, ECHO_PORT)?;
+        let (connection, peer_key) = Self::connect(dial_host, identity, expected_key, timeout).await?;
+        let (control_tx, control_rx) = open_lane(&connection, Lane::Control).await?;
+        let (input_tx, input_rx) = open_lane(&connection, Lane::Input).await?;
+        let (video_tx, video_rx) = open_lane(&connection, Lane::Video).await?;
+        Ok(Self {
+            connection,
+            local_key: identity.key_hash,
+            peer_key,
+            control_tx,
+            control_rx,
+            input_tx,
+            _input_rx: input_rx,
+            _video_tx: video_tx,
+            video_rx,
+        })
+    }
+
+    /// Connects to `host:7678` over QUIC/mTLS and opens no lane: all a viewer does to see a sharing computer is there.
+    pub async fn connect(
+        dial_host: &str,
+        identity: &Identity,
+        expected_key: Option<KeyHash>,
+        timeout: Duration,
+    ) -> Result<(Connection, KeyHash)> {
+        let port = std::env::var("ECHO_DIAL_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(ECHO_PORT);
+        let remote_addr = resolve_sockaddr(dial_host, port)?;
 
         #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -163,27 +189,12 @@ impl EchoLink {
             .with_context(|| format!("timed out connecting to {dial_host}:{ECHO_PORT} (is Echo running and sharing on that Mac?)"))?
             .with_context(|| format!("QUIC handshake with {dial_host}:{ECHO_PORT} failed"))?;
 
-        let (control_tx, control_rx) = open_lane(&connection, Lane::Control).await?;
-        let (input_tx, input_rx) = open_lane(&connection, Lane::Input).await?;
-        let (video_tx, video_rx) = open_lane(&connection, Lane::Video).await?;
-
         let peer_key = observed_key
             .lock()
             .ok()
             .and_then(|g| *g)
             .context("peer did not present a valid P-256 certificate")?;
-
-        Ok(Self {
-            connection,
-            local_key: identity.key_hash,
-            peer_key,
-            control_tx,
-            control_rx,
-            input_tx,
-            _input_rx: input_rx,
-            _video_tx: video_tx,
-            video_rx,
-        })
+        Ok((connection, peer_key))
     }
 
     #[allow(dead_code)]
@@ -207,7 +218,12 @@ impl EchoLink {
             &mut self.control_tx,
             &ControlMessage::Hello {
                 name: viewer_name.to_owned(),
-                device: ViewerKind::Mac,
+                // Scratch switch: say what an iPhone or iPad says, to see how a sharing computer treats one.
+                device: match std::env::var("ECHO_VIEWER_KIND").as_deref() {
+                    Ok("iphone") => ViewerKind::IPhone,
+                    Ok("ipad") => ViewerKind::IPad,
+                    _ => ViewerKind::Mac,
+                },
             },
         )
         .await?;
@@ -288,13 +304,38 @@ impl EchoLink {
 
         let local_fut = confirm_pairing(mac_name.clone(), code);
 
-        let (local_ok, remote_res) = tokio::join!(local_fut, remote_fut);
-        if !local_ok {
-            self.connection.close(0u32.into(), b"pairing cancelled");
-            bail!("pairing cancelled locally");
-        }
-        if !remote_res? {
-            bail!("{mac_name} declined pairing");
+        // Both have to say yes, in whichever order; a no from either ends it at once, not when the other has
+        // answered too.
+        let allowed = {
+            tokio::pin!(local_fut, remote_fut);
+            let (mut here, mut there) = (false, None);
+            loop {
+                tokio::select! {
+                    matched = &mut local_fut, if !here => {
+                        if !matched {
+                            break None;
+                        }
+                        here = true;
+                    }
+                    allowed = &mut remote_fut, if there.is_none() => there = Some(allowed),
+                }
+                match &there {
+                    Some(Ok(true)) if !here => {}
+                    Some(_) => break there,
+                    None => {}
+                }
+            }
+        };
+        match allowed {
+            None => {
+                self.connection.close(0u32.into(), b"pairing cancelled");
+                bail!("pairing cancelled locally");
+            }
+            Some(allowed) => {
+                if !allowed? {
+                    bail!("{mac_name} declined pairing");
+                }
+            }
         }
 
         Ok(mac_name)
@@ -380,4 +421,167 @@ async fn read_framed(rx: &mut RecvStream, max_len: usize) -> Result<(u8, Vec<u8>
         rx.read_exact(&mut body).await.context("reading message body")?;
     }
     Ok((kind, body))
+}
+
+// ============================================================================
+// The sharing side: this computer listens, and a viewer opens the lanes.
+// ============================================================================
+
+/// How long a connection has to open its three lanes, as `LinkParameters.laneLimit` gives a Mac.
+const LANE_LIMIT: Duration = Duration::from_secs(5);
+
+/// Takes any viewer's self-signed P-256 certificate and checks its handshake signature. Whether that key may come in
+/// is decided after the handshake, on the control lane: a key the person here allowed is welcomed, another pairs.
+#[derive(Debug)]
+struct AnyViewerCertVerifier {
+    provider: Arc<rustls::crypto::CryptoProvider>,
+}
+
+impl ClientCertVerifier for AnyViewerCertVerifier {
+    fn root_hint_subjects(&self) -> &[DistinguishedName] {
+        &[]
+    }
+
+    fn verify_client_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _now: UnixTime,
+    ) -> std::result::Result<ClientCertVerified, TlsError> {
+        KeyHash::from_x509_der(end_entity.as_ref())
+            .map_err(|_| TlsError::InvalidCertificate(rustls::CertificateError::BadEncoding))?;
+        Ok(ClientCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, TlsError> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, TlsError> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// One viewer's connection to this computer: who it is, as its handshake proved, and its three lanes.
+pub struct ViewerLink {
+    pub connection: Connection,
+    pub local_key: KeyHash,
+    pub peer_key: KeyHash,
+    pub control_tx: SendStream,
+    pub control_rx: RecvStream,
+    pub input_rx: RecvStream,
+    pub video_tx: SendStream,
+}
+
+/// Listens on Echo's port, on every interface, with this computer's certificate.
+pub fn listen(identity: &Identity, port: u16) -> Result<Endpoint> {
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let verifier = Arc::new(AnyViewerCertVerifier {
+        provider: provider.clone(),
+    });
+    let cert_chain = vec![CertificateDer::from(identity.cert_der.clone())];
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_pkcs8_der.clone()));
+
+    let mut tls = rustls::ServerConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .context("configuring TLS 1.3")?
+        .with_client_cert_verifier(verifier)
+        .with_single_cert(cert_chain, key)
+        .context("configuring this computer's P-256 certificate")?;
+    tls.alpn_protocols = vec![ECHO_ALPN.to_vec()];
+
+    let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(tls).context("building QUIC TLS config")?;
+    let mut config = quinn::ServerConfig::with_crypto(Arc::new(crypto));
+    let mut transport = TransportConfig::default();
+    transport.max_concurrent_bidi_streams(VarInt::from_u32(16));
+    transport.keep_alive_interval(Some(Duration::from_secs(5)));
+    transport.max_idle_timeout(Some(Duration::from_secs(30).try_into()?));
+    config.transport_config(Arc::new(transport));
+
+    let address = SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), port);
+    Endpoint::server(config, address).with_context(|| format!("listening on UDP port {port}"))
+}
+
+/// Finishes a viewer's handshake and takes its three lanes, each named by its first byte.
+pub async fn accept(incoming: quinn::Incoming, local_key: KeyHash) -> Result<ViewerLink> {
+    let connection = incoming.await.context("QUIC handshake with a viewer failed")?;
+    let peer_key = connection
+        .peer_identity()
+        .and_then(|identity| identity.downcast::<Vec<CertificateDer<'static>>>().ok())
+        .and_then(|chain| chain.first().and_then(|cert| KeyHash::from_x509_der(cert.as_ref()).ok()))
+        .context("the viewer presented no P-256 certificate")?;
+
+    let (mut control, mut input, mut video) = (None, None, None);
+    let lanes = async {
+        while control.is_none() || input.is_none() || video.is_none() {
+            let (tx, mut rx) = connection.accept_bi().await.context("the viewer left before opening its lanes")?;
+            let mut first = [0u8; 1];
+            rx.read_exact(&mut first).await.context("reading a lane's first byte")?;
+            match Lane::from_byte(first[0]) {
+                Ok(Lane::Control) if control.is_none() => control = Some((tx, rx)),
+                Ok(Lane::Input) if input.is_none() => input = Some((tx, rx)),
+                Ok(Lane::Video) if video.is_none() => video = Some((tx, rx)),
+                _ => bail!("the viewer opened lane {} before its session", first[0]),
+            }
+        }
+        Ok(())
+    };
+    tokio::time::timeout(LANE_LIMIT, lanes)
+        .await
+        .context("the viewer connected and opened no lanes")??;
+
+    let (Some((control_tx, control_rx)), Some((_, input_rx)), Some((video_tx, _))) = (control, input, video) else {
+        bail!("a lane is missing");
+    };
+    Ok(ViewerLink {
+        connection,
+        local_key,
+        peer_key,
+        control_tx,
+        control_rx,
+        input_rx,
+        video_tx,
+    })
+}
+
+/// The next input message of a kind this version knows.
+pub async fn recv_input_known(rx: &mut RecvStream) -> Result<InputMessage> {
+    loop {
+        let (kind, body) = read_framed(rx, Lane::Input.max_body_len()).await?;
+        match InputMessage::decode(kind, &body) {
+            Err(WireError::UnknownKind(_)) => continue,
+            other => return other.context("decoding input message"),
+        }
+    }
+}
+
+pub async fn send_video(tx: &mut SendStream, frame: &VideoFrame) -> Result<()> {
+    tx.write_all(&frame.encode()).await.context("sending video frame")
 }

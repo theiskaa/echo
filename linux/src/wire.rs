@@ -20,6 +20,10 @@ pub const TAILNET_MACS_MAX: usize = 24;
 pub const SOUND_COOKIE_MAX: usize = 256;
 pub const WIRE_PATH_MAX: usize = 32;
 pub const WIRE_TEXT_MAX: usize = 255;
+pub const INVITE_VERSION: u8 = 1;
+pub const INVITE_SECRET_SIZE: usize = 16;
+// At level Q, a QR code of version 13 in byte mode, 69 modules a side.
+pub const INVITE_TEXT_MAX: usize = 213;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -585,6 +589,130 @@ pub struct TailnetRoute {
     pub bytes: Vec<u8>,
 }
 
+/// What the code a sharing computer shows carries, for a viewer that reads it with its camera: the computer's key
+/// hash, a secret good once for a minute, its name, and where to dial it. Drawn and read, never sent on a lane.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invite {
+    pub key: [u8; 32],
+    pub secret: [u8; INVITE_SECRET_SIZE],
+    pub name: String,
+    pub host: Option<String>,
+    pub route: Option<TailnetRoute>,
+}
+
+impl Invite {
+    const PREFIX: &'static str = "ECHO ";
+    // What the line leaves for the invite: base64url writes three bytes as four characters.
+    const LONGEST: usize = (INVITE_TEXT_MAX - Self::PREFIX.len()) / 4 * 3;
+    // The version, the key, the secret, and the bytes that count the name, the host and the routes.
+    const FIXED: usize = 1 + 32 + INVITE_SECRET_SIZE + 3;
+
+    /// None for a host that isn't one label and `.local`, or a route that is a name. The name is cut at a
+    /// character boundary so the code's line fits; nothing else is.
+    pub fn new(
+        key: [u8; 32],
+        secret: [u8; INVITE_SECRET_SIZE],
+        name: &str,
+        host: Option<&str>,
+        route: Option<TailnetRoute>,
+    ) -> Option<Self> {
+        if !host.is_none_or(Self::is_local)
+            || route.as_ref().is_some_and(|route| route.kind == TailnetRouteKind::Name)
+        {
+            return None;
+        }
+        let room = Self::LONGEST
+            - Self::FIXED
+            - host.map_or(0, str::len)
+            - route.as_ref().map_or(0, |route| 1 + route.bytes.len());
+        let mut fitted = fit_wire_text(name);
+        while fitted.len() > room {
+            fitted.pop();
+        }
+        Some(Self {
+            key,
+            secret,
+            name: fitted,
+            host: host.map(str::to_owned),
+            route,
+        })
+    }
+
+    // One DNS label, then `.local`: a name only this network answers, so a code can't send a viewer anywhere else.
+    fn is_local(host: &str) -> bool {
+        let Some(label) = host.as_bytes().strip_suffix(b".local") else {
+            return false;
+        };
+        (1..=63).contains(&label.len())
+            && label[0] != b'-'
+            && label[label.len() - 1] != b'-'
+            && label.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'-')
+    }
+
+    /// Where a viewer dials: the `.local` host, or the address in the tailnet.
+    pub fn address(&self) -> Option<String> {
+        self.host.clone().or_else(|| match self.route.as_ref()?.bytes.as_slice() {
+            [a, b, c, d] => Some(std::net::Ipv4Addr::new(*a, *b, *c, *d).to_string()),
+            bytes => Some(std::net::Ipv6Addr::from(<[u8; 16]>::try_from(bytes).ok()?).to_string()),
+        })
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        let mut w = Writer::new(0, Self::LONGEST);
+        w.u8(INVITE_VERSION);
+        w.bytes(&self.key);
+        w.bytes(&self.secret);
+        w.text(&self.name);
+        w.text(self.host.as_deref().unwrap_or(""));
+        w.flag(self.route.is_some());
+        if let Some(route) = &self.route {
+            w.tailnet_route(route);
+        }
+        w.finish().split_off(HEADER_SIZE)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, WireError> {
+        let mut r = Reader::new(bytes);
+        let version = r.u8()?;
+        if version != INVITE_VERSION {
+            return Err(WireError::OtherVersion(version as u16));
+        }
+        let key = r.bytes32()?;
+        let mut secret = [0u8; INVITE_SECRET_SIZE];
+        secret.copy_from_slice(r.bytes(INVITE_SECRET_SIZE)?);
+        let name = r.text()?;
+        let host = r.text()?;
+        let route = match r.u8()? {
+            0 => None,
+            1 => Some(r.tailnet_route()?),
+            _ => return Err(WireError::UnknownValue),
+        };
+        r.finish()?;
+        let host = (!host.is_empty()).then_some(host.as_str());
+        Self::new(key, secret, &name, host, route).ok_or(WireError::UnknownValue)
+    }
+
+    /// The one line the code holds: `ECHO`, a space, and the invite in base64url with no padding.
+    pub fn text(&self) -> String {
+        use base64::Engine;
+        let base64 = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.encode());
+        format!("{}{base64}", Self::PREFIX)
+    }
+
+    /// Reads the line a code holds.
+    pub fn from_text(text: &str) -> Result<Self, WireError> {
+        use base64::Engine;
+        let base64 = match text.strip_prefix(Self::PREFIX) {
+            Some(base64) if text.len() <= INVITE_TEXT_MAX => base64,
+            _ => return Err(WireError::NotEcho),
+        };
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(base64)
+            .map_err(|_| WireError::NotEcho)?;
+        Self::decode(&bytes)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TailnetMac {
     pub name: String,
@@ -778,6 +906,7 @@ pub enum ControlMessage {
     MayUnlock(bool),
     Lid(bool),
     TypesLate,
+    OtherAccount,
 }
 
 impl ControlMessage {
@@ -1045,6 +1174,7 @@ impl ControlMessage {
                 w.finish()
             }
             Self::TypesLate => Writer::new(40, 0).finish(),
+            Self::OtherAccount => Writer::new(41, 0).finish(),
         }
     }
 
@@ -1294,6 +1424,7 @@ impl ControlMessage {
             38 => Self::MayUnlock(r.flag()?),
             39 => Self::Lid(r.flag()?),
             40 => Self::TypesLate,
+            41 => Self::OtherAccount,
             other => return Err(WireError::UnknownKind(other)),
         };
         r.finish()?;
@@ -2392,6 +2523,82 @@ mod tests {
             .unwrap_or_else(|e| panic!("failed decoding {name} (kind {kind}): {e}"));
         assert_eq!(msg.encode(), bytes, "re-encode mismatch in {name}");
         msg
+    }
+
+    fn fixture_invite() -> Invite {
+        let route = TailnetRoute {
+            kind: TailnetRouteKind::Ipv4,
+            bytes: vec![100, 101, 102, 103],
+        };
+        let key: [u8; 32] = std::array::from_fn(|i| i as u8);
+        let secret: [u8; INVITE_SECRET_SIZE] = std::array::from_fn(|i| 0x20 + i as u8);
+        Invite::new(key, secret, "Studio", Some("studio.local"), Some(route)).unwrap()
+    }
+
+    #[test]
+    fn invite_fixtures_roundtrip() {
+        for name in ["invite", "invite-bare", "invite-longest"] {
+            let bytes = fixture_in("invite", &format!("{name}.bin"));
+            let text = String::from_utf8(fixture_in("invite", &format!("{name}.txt"))).unwrap();
+            let invite = Invite::decode(&bytes).unwrap_or_else(|e| panic!("decoding {name}: {e}"));
+            assert_eq!(invite.encode(), bytes, "{name}");
+            assert_eq!(invite.text(), text, "{name}");
+            assert_eq!(Invite::from_text(&text).as_ref(), Ok(&invite), "{name}");
+        }
+        assert_eq!(fixture_invite().encode(), fixture_in("invite", "invite.bin"));
+        assert_eq!(fixture_invite().address().as_deref(), Some("studio.local"));
+
+        let bare = Invite::decode(&fixture_in("invite", "invite-bare.bin")).unwrap();
+        assert_eq!((bare.host.as_deref(), bare.route.as_ref(), bare.address()), (None, None, None));
+
+        let longest = Invite::decode(&fixture_in("invite", "invite-longest.bin")).unwrap();
+        assert_eq!(longest.text().len(), INVITE_TEXT_MAX);
+    }
+
+    #[test]
+    fn invite_name_is_cut_to_what_the_code_holds() {
+        let fixture = fixture_invite();
+        let long = "é".repeat(200);
+        let invite = Invite::new(fixture.key, fixture.secret, &long, fixture.host.as_deref(), fixture.route).unwrap();
+        assert!(invite.text().len() <= INVITE_TEXT_MAX);
+        assert_eq!(invite.encode().len(), 155);
+        assert!(invite.name.chars().all(|c| c == 'é'));
+        assert_eq!(Invite::from_text(&invite.text()), Ok(invite));
+    }
+
+    #[test]
+    fn invite_takes_a_local_host_and_an_address_only() {
+        let fixture = fixture_invite();
+        let make = |host: Option<&str>, route: Option<TailnetRoute>| {
+            Invite::new(fixture.key, fixture.secret, "Studio", host, route)
+        };
+        for host in ["studio", "studio.lan", "a.studio.local", "-studio.local", "studio-.local", ".local", "stu_dio.local"] {
+            assert_eq!(make(Some(host), None), None, "{host}");
+        }
+        let named = TailnetRoute {
+            kind: TailnetRouteKind::Name,
+            bytes: b"studio.tail.ts.net".to_vec(),
+        };
+        assert_eq!(make(None, Some(named)), None);
+        assert!(make(Some("Studio-2.local"), None).is_some());
+    }
+
+    #[test]
+    fn invite_text_that_is_not_a_codes_line_is_not_echo() {
+        let text = fixture_invite().text();
+        let padded = format!("{text}=");
+        let other = text.replacen("ECHO ", "echo ", 1);
+        let plus = text.replacen('A', "+", 1);
+        let long = format!("{text}{}", "A".repeat(INVITE_TEXT_MAX));
+        for line in [padded.as_str(), other.as_str(), plus.as_str(), long.as_str(), "https://example.com"] {
+            assert_eq!(Invite::from_text(line), Err(WireError::NotEcho), "{line}");
+        }
+        let mut later = fixture_invite().encode();
+        later[0] = 2;
+        assert_eq!(Invite::decode(&later), Err(WireError::OtherVersion(2)));
+        let mut more = fixture_invite().encode();
+        more.push(0);
+        assert_eq!(Invite::decode(&more), Err(WireError::Leftover(1)));
     }
 
     #[test]

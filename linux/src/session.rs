@@ -3,10 +3,11 @@
 use crate::clipboard;
 use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files;
+use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::unlock::UnlockHold;
 use crate::wire::{
-    ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame,
+    ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame, frame_flags,
 };
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -35,13 +36,26 @@ impl MonoClock {
     }
 }
 
+impl Default for MonoClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// How far apart the clock probes go, as every visit starts on a Mac: they keep the clocks aligned and time the link.
+const PROBE_EVERY: Duration = Duration::from_millis(50);
+/// The numbers of the visit are worked out once a second.
+const PROBES_A_SECOND: u32 = 20;
+
 /// Commands sent from the winit UI thread into the async QUIC session.
 pub enum SessionCommand {
     Input(InputMessage),
     /// Requests a viewport size (`0, 0` requests full native Mac display pixels for 1:1 mode).
     Resize { width: u32, height: u32 },
-    /// Cycles to the next display on a multi-monitor Mac.
-    NextDisplay,
+    /// Shows the display with this id.
+    ShowDisplay(u32),
+    /// Asks for the picture again after it stopped.
+    RetryPicture,
     /// Smart bidirectional clipboard sync (pushes new Linux clipboard or pulls Mac clipboard).
     SyncClipboard,
     DropFile { path: PathBuf, x: u16, y: u16 },
@@ -54,11 +68,15 @@ pub enum UiEvent {
     StatusUpdate(StatusInfo),
     PointerShape(PointerShape),
     ClipboardSynced(String),
+    /// Something to say over the picture for a moment.
+    Note(String),
     UnlockFinished {
         unlocked: bool,
         hold: Option<UnlockHold>,
         error: Option<String>,
     },
+    /// Another account came in front on the other computer, which ends the session next.
+    OtherAccount,
     Disconnected(String),
 }
 
@@ -69,30 +87,90 @@ pub struct StatusInfo {
     pub display_index: usize,
     pub display_count: usize,
     pub display_name: Option<String>,
+    /// The link's round trip now.
     pub rtt_ms: Option<f64>,
-    pub decode_ms: Option<f64>,
-    pub fps: f32,
     pub notice: Option<String>,
     pub is_locked: bool,
     pub may_unlock: bool,
     pub lid_closed: bool,
+    /// The other computer's displays as its viewer names them, and the one shown.
+    pub displays: Vec<(u32, String)>,
+    pub display_id: Option<u32>,
+    /// It lets this viewer watch, not control: by its person's choice, or for want of Accessibility there.
+    pub watch_only: bool,
+    pub accessibility_off: bool,
+    /// Why it can't show its picture, until a picture starts.
+    pub screen_recording_off: bool,
+    pub picture_failed: bool,
+    /// The picture was asked for again, until it starts or fails again.
+    pub retrying: bool,
+    /// All the data of the visit, both ways.
+    pub total_bytes: u64,
+    /// The pictures shown lately and where their time went, or none when none was shown in the last five seconds.
+    pub shown: Option<Summary>,
 }
 
-/// Latest-frame-wins slot shared between the decode thread and the wgpu UI renderer.
+/// The names a viewer shows for the other computer's displays: each its own, a nameless one numbered by its place,
+/// and those that share a name numbered apart in the order of their ids.
+pub fn display_names(displays: &[DisplayInfo]) -> Vec<String> {
+    let own: Vec<String> = displays
+        .iter()
+        .enumerate()
+        .map(|(index, display)| {
+            if display.name.is_empty() {
+                format!("Display {}", index + 1)
+            } else {
+                display.name.clone()
+            }
+        })
+        .collect();
+    let mut names = own.clone();
+    let mut order: Vec<usize> = (0..displays.len()).collect();
+    order.sort_by_key(|index| displays[*index].id);
+    for index in order {
+        let name = &own[index];
+        if own.iter().filter(|other| *other == name).count() < 2 {
+            continue;
+        }
+        let mut number = 1;
+        let numbered = loop {
+            let numbered = format!("{name} {number}");
+            if !own.contains(&numbered) && !names.contains(&numbered) {
+                break numbered;
+            }
+            number += 1;
+        };
+        names[index] = numbered;
+    }
+    names
+}
+
+/// Latest-frame-wins slot shared between the decode thread and the wgpu UI renderer, with the clock the visit's times
+/// are read by and the times of the pictures that reached the screen.
 #[derive(Default)]
 pub struct FrameSlot {
-    pub latest: Mutex<Option<DecodedPicture>>,
+    latest: Mutex<Option<(DecodedPicture, Arrival)>>,
+    clock: MonoClock,
+    timing: Mutex<Timing>,
 }
 
 impl FrameSlot {
-    pub fn store(&self, pic: DecodedPicture) {
+    pub fn store(&self, pic: DecodedPicture, arrival: Arrival) {
         if let Ok(mut g) = self.latest.lock() {
-            *g = Some(pic);
+            *g = Some((pic, arrival));
         }
     }
 
-    pub fn take(&self) -> Option<DecodedPicture> {
+    pub fn take(&self) -> Option<(DecodedPicture, Arrival)> {
         self.latest.lock().ok().and_then(|mut g| g.take())
+    }
+
+    /// The picture taken is on the screen now.
+    pub fn shown(&self, arrival: &Arrival) {
+        let presented = self.clock.now_ns();
+        if let Ok(mut timing) = self.timing.lock() {
+            timing.shown(arrival, presented);
+        }
     }
 }
 
@@ -164,14 +242,17 @@ async fn run_session(
     event_proxy: winit::event_loop::EventLoopProxy<crate::AppEvent>,
     mut cmd_rx: mpsc::UnboundedReceiver<SessionCommand>,
 ) {
-    let clock = MonoClock::new();
+    let clock = frame_slot.clock.clone();
     let outbox = Arc::new(InputOutbox::new());
     let (ctrl_tx_ch, mut ctrl_tx_rx) = mpsc::unbounded_channel::<ControlMessage>();
-    let (decode_tx, mut decode_rx) = mpsc::unbounded_channel::<(VideoFrame, Instant)>();
+    // Each picture goes to the decoder with when it was received, by the visit's clock.
+    let (decode_tx, mut decode_rx) = mpsc::unbounded_channel::<(VideoFrame, u64)>();
     let backlog = Arc::new(AtomicUsize::new(0));
-    let rtt_ns = Arc::new(AtomicU64::new(0));
-    let decode_us = Arc::new(AtomicU64::new(0));
-    let frames_in_sec = Arc::new(AtomicU64::new(0));
+    // The bytes of every picture that has arrived so far, shown or not.
+    let bytes_arrived = Arc::new(AtomicU64::new(0));
+    if let Ok(mut timing) = frame_slot.timing.lock() {
+        timing.begin(clock.now_ns(), 0);
+    }
     let status_state = Arc::new(Mutex::new(StatusInfo {
         mac_name: mac_name.clone(),
         display_size: None,
@@ -179,12 +260,19 @@ async fn run_session(
         display_count: 1,
         display_name: None,
         rtt_ms: None,
-        decode_ms: None,
-        fps: 0.0,
         notice: None,
         is_locked: false,
         may_unlock: false,
         lid_closed: false,
+        displays: Vec::new(),
+        display_id: None,
+        watch_only: false,
+        accessibility_off: false,
+        screen_recording_off: false,
+        picture_failed: false,
+        retrying: false,
+        total_bytes: 0,
+        shown: None,
     }));
 
     let EchoLink {
@@ -201,8 +289,7 @@ async fn run_session(
     let decode_proxy = event_proxy.clone();
     let decode_ctrl = ctrl_tx_ch.clone();
     let decode_backlog = backlog.clone();
-    let decode_us_metric = decode_us.clone();
-    let decode_fps_metric = frames_in_sec.clone();
+    let decode_clock = clock.clone();
     let decode_thread = std::thread::Builder::new()
         .name("echo-hevc-decode".into())
         .spawn(move || {
@@ -215,16 +302,20 @@ async fn run_session(
             };
             let mut last_kf_req = Instant::now() - Duration::from_secs(10);
 
-            while let Some((frame, _arrived)) = decode_rx.blocking_recv() {
+            while let Some((frame, received)) = decode_rx.blocking_recv() {
                 let remaining = decode_backlog.fetch_sub(1, Ordering::AcqRel) - 1;
                 let is_newest = remaining == 0;
-                let t0 = Instant::now();
                 match decoder.decode(&frame, is_newest) {
                     Ok(Some(pic)) => {
-                        let dt_us = t0.elapsed().as_micros() as u64;
-                        decode_us_metric.store(dt_us, Ordering::Relaxed);
-                        decode_fps_metric.fetch_add(1, Ordering::Relaxed);
-                        decode_slot.store(pic);
+                        let arrival = Arrival {
+                            captured_at: frame.captured_at,
+                            encoded_at: frame.encoded_at,
+                            received,
+                            decoded: decode_clock.now_ns(),
+                            qp: frame.qp,
+                            sharpening: frame.flags & frame_flags::SHARPENING != 0,
+                        };
+                        decode_slot.store(pic, arrival);
                         let _ = decode_proxy.send_event(crate::AppEvent::Ui(UiEvent::PictureReady));
                     }
                     Ok(None) => {
@@ -271,16 +362,19 @@ async fn run_session(
     let vid_outbox = outbox.clone();
     let vid_clock = clock.clone();
     let vid_backlog = backlog.clone();
+    let vid_bytes = bytes_arrived.clone();
     let video_reader = tokio::spawn(async move {
         loop {
             let frame = recv_video(&mut video_rx).await?;
             let received = vid_clock.now_ns();
+            let size = frame.units.len() + frame.parameter_sets.iter().map(Vec::len).sum::<usize>();
+            vid_bytes.fetch_add(size as u64, Ordering::Relaxed);
             vid_outbox.push(InputMessage::FrameAck {
                 id: frame.id,
                 received,
             });
             vid_backlog.fetch_add(1, Ordering::AcqRel);
-            if decode_tx.send((frame, Instant::now())).is_err() {
+            if decode_tx.send((frame, received)).is_err() {
                 break;
             }
         }
@@ -297,7 +391,7 @@ async fn run_session(
     let last_pushed_clip = Arc::new(Mutex::new(None::<String>));
     let ctrl_clock = clock.clone();
     let ctrl_tx_for_reader = ctrl_tx_ch.clone();
-    let ctrl_rtt = rtt_ns.clone();
+    let ctrl_slot = frame_slot.clone();
     let ctrl_status = status_state.clone();
     let ctrl_proxy = event_proxy.clone();
     let ctrl_displays = displays_state.clone();
@@ -331,6 +425,8 @@ async fn run_session(
                             s.display_index = chosen_idx;
                             s.display_count = list.len();
                             s.display_name = Some(chosen.name.clone());
+                            s.displays = list.iter().map(|d| d.id).zip(display_names(&list)).collect();
+                            s.display_id = Some(chosen.id);
                             let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                         }
                         set_display_and_send_viewport(
@@ -356,6 +452,13 @@ async fn run_session(
                     );
                     if let Ok(mut s) = ctrl_status.lock() {
                         s.display_size = Some((width, height));
+                        // A picture started: whatever stopped it before is over.
+                        s.screen_recording_off = false;
+                        s.picture_failed = false;
+                        s.retrying = false;
+                        if s.displays.iter().any(|(id, _)| *id == display_id) {
+                            s.display_id = Some(display_id);
+                        }
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
                 }
@@ -378,11 +481,9 @@ async fn run_session(
                     replied,
                     ..
                 } => {
-                    let now = ctrl_clock.now_ns();
-                    let held = replied.saturating_sub(received);
-                    let total = now.saturating_sub(sent);
-                    if total >= held {
-                        ctrl_rtt.store(total - held, Ordering::Relaxed);
+                    let back = ctrl_clock.now_ns();
+                    if let Ok(mut timing) = ctrl_slot.timing.lock() {
+                        timing.replied(ClockSample { sent, received, replied, back });
                     }
                 }
                 ControlMessage::Clipboard(text) => {
@@ -425,7 +526,42 @@ async fn run_session(
                                 s.is_locked = false;
                                 s.may_unlock = false;
                             }
-                            _ => {}
+                            Notice::ScreenRecordingOff => {
+                                s.screen_recording_off = true;
+                                s.picture_failed = false;
+                                s.retrying = false;
+                            }
+                            Notice::PictureFailed => {
+                                s.picture_failed = true;
+                                s.screen_recording_off = false;
+                                s.retrying = false;
+                            }
+                            Notice::AccessibilityOff => {
+                                s.accessibility_off = true;
+                                s.watch_only = false;
+                            }
+                            Notice::WatchOnly => {
+                                s.watch_only = true;
+                                s.accessibility_off = false;
+                            }
+                            Notice::ControlBack => {
+                                s.watch_only = false;
+                                s.accessibility_off = false;
+                            }
+                            Notice::ClipboardNotAllowed => {
+                                let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(format!(
+                                    "To copy from {}, set Echo to Allow in Paste from Other Apps there.",
+                                    s.mac_name
+                                ))));
+                            }
+                            Notice::FilesUnreadable => {
+                                let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(format!(
+                                    "{} couldn't read the files copied there. Check Files & Folders for Echo \
+                                     there, in Privacy & Security.",
+                                    s.mac_name
+                                ))));
+                            }
+                            Notice::Ended => {}
                         }
                         s.notice = if s.lid_closed {
                             Some("Mac lid is closed".to_owned())
@@ -458,6 +594,10 @@ async fn run_session(
                         let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                     }
                 }
+                ControlMessage::OtherAccount => {
+                    info!("Another account came in front on the Mac");
+                    let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::OtherAccount));
+                }
                 ControlMessage::FilesOffered { name, items, .. } => {
                     info!("Mac offered {items} copied file(s): {name}");
                 }
@@ -476,15 +616,15 @@ async fn run_session(
     // 6) Periodic ClockProbe + 1s stats publisher
     let probe_tx = ctrl_tx_ch.clone();
     let probe_clock = clock.clone();
-    let probe_rtt = rtt_ns.clone();
-    let probe_dec = decode_us.clone();
-    let probe_fps = frames_in_sec.clone();
+    let probe_slot = frame_slot.clone();
     let probe_status = status_state.clone();
     let probe_proxy = event_proxy.clone();
+    let probe_bytes = bytes_arrived.clone();
+    let probe_conn = connection.clone();
     let probe_task = tokio::spawn(async move {
         let mut id = 0u32;
         let mut ticks = 0u32;
-        let mut interval = tokio::time::interval(Duration::from_millis(200));
+        let mut interval = tokio::time::interval(PROBE_EVERY);
         loop {
             interval.tick().await;
             id = id.wrapping_add(1);
@@ -498,22 +638,17 @@ async fn run_session(
                 break;
             }
             ticks += 1;
-            if ticks.is_multiple_of(5) {
-                let fps = probe_fps.swap(0, Ordering::Relaxed) as f32;
-                let rtt = probe_rtt.load(Ordering::Relaxed);
-                let dec = probe_dec.load(Ordering::Relaxed);
+            if ticks.is_multiple_of(PROBES_A_SECOND) {
+                let arrived = probe_bytes.load(Ordering::Relaxed);
+                let (shown, round_trip) = match probe_slot.timing.lock() {
+                    Ok(mut timing) => (timing.summary(probe_clock.now_ns(), arrived), timing.round_trip()),
+                    Err(_) => (None, None),
+                };
+                let carried = probe_conn.stats();
                 if let Ok(mut s) = probe_status.lock() {
-                    s.fps = fps;
-                    s.rtt_ms = if rtt > 0 {
-                        Some(rtt as f64 / 1_000_000.0)
-                    } else {
-                        None
-                    };
-                    s.decode_ms = if dec > 0 {
-                        Some(dec as f64 / 1_000.0)
-                    } else {
-                        None
-                    };
+                    s.shown = shown;
+                    s.rtt_ms = round_trip.map(|ns| ns as f64 / 1_000_000.0);
+                    s.total_bytes = carried.udp_tx.bytes + carried.udp_rx.bytes;
                     let _ = probe_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                 }
             }
@@ -564,36 +699,39 @@ async fn run_session(
                         });
                     }
                 }
-                SessionCommand::NextDisplay => {
+                SessionCommand::ShowDisplay(id) => {
                     let list = cmd_displays.lock().ok().map(|g| g.clone()).unwrap_or_default();
-                    if list.len() > 1 {
-                        let current_id = cmd_display.lock().ok().and_then(|g| *g);
-                        let cur_idx = current_id
-                            .and_then(|id| list.iter().position(|d| d.id == id))
-                            .unwrap_or(0);
-                        let next_idx = (cur_idx + 1) % list.len();
-                        let next = &list[next_idx];
-                        info!(
-                            "Switching to display {}/{}: '{}' ({}x{} px)",
-                            next_idx + 1,
-                            list.len(),
-                            next.name,
-                            next.pixel_width,
-                            next.pixel_height
-                        );
+                    if let Some(index) = list.iter().position(|d| d.id == id) {
+                        let shown = &list[index];
+                        info!("Showing display {}/{}: '{}'", index + 1, list.len(), shown.name);
                         if let Ok(mut s) = cmd_status.lock() {
-                            s.display_index = next_idx;
+                            s.display_index = index;
                             s.display_count = list.len();
-                            s.display_name = Some(next.name.clone());
+                            s.display_name = Some(shown.name.clone());
+                            s.display_id = Some(shown.id);
                             let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
                         }
-                        set_display_and_send_viewport(
-                            next,
-                            &cmd_display,
-                            &cmd_winsize,
-                            &cmd_ask,
-                            &cmd_ctrl,
-                        );
+                        set_display_and_send_viewport(shown, &cmd_display, &cmd_winsize, &cmd_ask, &cmd_ctrl);
+                    }
+                }
+                SessionCommand::RetryPicture => {
+                    // The same picture asked for again: the other computer answers with its start, or with the
+                    // failure again.
+                    if let Ok(mut s) = cmd_status.lock() {
+                        s.picture_failed = false;
+                        s.retrying = true;
+                        let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
+                    }
+                    let size = cmd_winsize.lock().map(|g| *g).ok();
+                    if let (Some((width, height)), Ok(Some(display))) = (size, cmd_display.lock().map(|g| *g)) {
+                        let ask = cmd_ask.fetch_add(1, Ordering::Relaxed) + 1;
+                        let _ = cmd_ctrl.send(ControlMessage::Viewport {
+                            display,
+                            width,
+                            height,
+                            region: None,
+                            ask,
+                        });
                     }
                 }
                 SessionCommand::SyncClipboard => {
@@ -696,7 +834,7 @@ fn format_exit(
 ) -> String {
     match res {
         Ok(Ok(())) => format!("{name} closed"),
-        Ok(Err(e)) => format!("{name}: {e}"),
+        Ok(Err(e)) => format!("{name}: {e:#}"),
         Err(e) => format!("{name} panicked: {e}"),
     }
 }

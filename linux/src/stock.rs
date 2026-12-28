@@ -1,0 +1,1032 @@
+//! Scratch test tool: a viewer with no window that does what Echo's own viewers do, in their order, and says which
+//! of the things they count on the sharing computer did. Each check prints PASS, FAIL or SKIP.
+
+use crate::decode::HevcDecoder;
+use crate::identity::{Identity, default_viewer_name};
+use crate::session::MonoClock;
+use crate::transport::{EchoLink, recv_control, recv_control_known, recv_video, send_control, send_input};
+use crate::wire::{
+    ControlMessage, InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction,
+    TailnetRouteKind, ViewerKind,
+};
+use anyhow::{Result, bail};
+use std::fmt::Display;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
+
+/// The desktop the sharing computer runs on, when it is this one: how the test sees what its input did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Desk {
+    None,
+    Sway,
+    Hyprland,
+}
+
+pub struct Options {
+    pub target: String,
+    pub desk: Desk,
+    /// The file a window of class `sink_class` writes what is typed into it.
+    pub sink: Option<PathBuf>,
+    pub sink_class: String,
+    pub other_class: String,
+    /// Where the desk's shortcuts leave a file as they fire.
+    pub fired: Option<PathBuf>,
+    /// The data directory of a second viewer, which takes the first one's place.
+    pub second_data: Option<PathBuf>,
+    pub cap: bool,
+    pub copies: bool,
+    pub quiet: bool,
+}
+
+// What a viewer gives a sharing computer to start a stream before it asks again.
+const STREAM_LIMIT: Duration = Duration::from_millis(1500);
+const ANSWER_LIMIT: Duration = Duration::from_secs(2);
+const SETTLE: Duration = Duration::from_millis(250);
+
+enum Event {
+    Control(ControlMessage),
+    Frame { generation: u32, key: bool, size: Option<(u32, u32)>, bytes: usize, qp: u8 },
+    Ended(String),
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Started {
+    generation: u32,
+    width: u32,
+    height: u32,
+    region: Option<Region>,
+    place: u32,
+}
+
+#[derive(Default)]
+struct Report {
+    passed: u32,
+    failed: u32,
+    skipped: u32,
+}
+
+impl Report {
+    fn check(&mut self, what: &str, ok: bool, detail: impl Display) {
+        if ok {
+            self.passed += 1;
+        } else {
+            self.failed += 1;
+        }
+        println!("{} {what}: {detail}", if ok { "PASS" } else { "FAIL" });
+        std::io::stdout().flush().ok();
+    }
+
+    fn skip(&mut self, what: &str, why: impl Display) {
+        self.skipped += 1;
+        println!("SKIP {what}: {why}");
+    }
+}
+
+struct Session {
+    connection: quinn::Connection,
+    log: Arc<Mutex<Vec<(Instant, Event)>>>,
+    control: mpsc::UnboundedSender<ControlMessage>,
+    input: mpsc::UnboundedSender<InputMessage>,
+    clock: MonoClock,
+    asks_time: Arc<AtomicBool>,
+    asked: Arc<AtomicU32>,
+    replies: Arc<Mutex<Vec<Instant>>>,
+    host: String,
+}
+
+impl Session {
+    async fn open(target: &str, identity: &Identity, name: &str) -> Result<Self> {
+        let mut link = EchoLink::dial(target, identity, None, Duration::from_secs(5)).await?;
+        let host = link
+            .admit(name, true, |host, code| async move {
+                println!("VIEWER CODE for {host}: {code}");
+                std::io::stdout().flush().ok();
+                true
+            })
+            .await?;
+        let EchoLink { connection, mut control_tx, mut control_rx, mut input_tx, mut video_rx, .. } = link;
+        let clock = MonoClock::new();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let replies = Arc::new(Mutex::new(Vec::new()));
+        let (control, mut control_said) = mpsc::unbounded_channel::<ControlMessage>();
+        let (input, mut input_said) = mpsc::unbounded_channel::<InputMessage>();
+
+        tokio::spawn(async move {
+            while let Some(message) = control_said.recv().await {
+                if send_control(&mut control_tx, &message).await.is_err() {
+                    break;
+                }
+            }
+        });
+        tokio::spawn(async move {
+            while let Some(message) = input_said.recv().await {
+                if send_input(&mut input_tx, &message).await.is_err() {
+                    break;
+                }
+            }
+        });
+
+        let (heard, heard_replies) = (log.clone(), replies.clone());
+        tokio::spawn(async move {
+            loop {
+                match recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await {
+                    Ok(ControlMessage::ClockReply { .. }) => heard_replies.lock().unwrap().push(Instant::now()),
+                    Ok(message) => heard.lock().unwrap().push((Instant::now(), Event::Control(message))),
+                    Err(error) => {
+                        heard.lock().unwrap().push((Instant::now(), Event::Ended(format!("{error:#}"))));
+                        break;
+                    }
+                }
+            }
+        });
+
+        let (seen, acks, frame_clock) = (log.clone(), input.clone(), clock.clone());
+        tokio::spawn(async move {
+            let Ok(mut decoder) = HevcDecoder::new(4) else { return };
+            while let Ok(frame) = recv_video(&mut video_rx).await {
+                let _ = acks.send(InputMessage::FrameAck { id: frame.id, received: frame_clock.now_ns() });
+                let size = decoder.decode(&frame, true).ok().flatten().map(|picture| (picture.width, picture.height));
+                let bytes = frame.units.len() + frame.parameter_sets.iter().map(Vec::len).sum::<usize>();
+                let event =
+                    Event::Frame { generation: frame.generation, key: frame.is_key_frame(), size, bytes, qp: frame.qp };
+                seen.lock().unwrap().push((Instant::now(), event));
+            }
+        });
+
+        // A viewer asks the time twenty times a second; the answers are all that tell it the computer is there.
+        let asks_time = Arc::new(AtomicBool::new(true));
+        let asked = Arc::new(AtomicU32::new(0));
+        let (asks, count, probes, probe_clock) = (asks_time.clone(), asked.clone(), control.clone(), clock.clone());
+        tokio::spawn(async move {
+            let mut every = tokio::time::interval(Duration::from_millis(50));
+            loop {
+                every.tick().await;
+                if asks.load(Ordering::Relaxed) {
+                    let id = count.fetch_add(1, Ordering::Relaxed) + 1;
+                    if probes.send(ControlMessage::ClockProbe { id, sent: probe_clock.now_ns() }).is_err() {
+                        break;
+                    }
+                }
+            }
+        });
+
+        Ok(Self { connection, log, control, input, clock, asks_time, asked, replies, host })
+    }
+
+    fn mark(&self) -> usize {
+        self.log.lock().unwrap().len()
+    }
+
+    fn say(&self, message: ControlMessage) {
+        let _ = self.control.send(message);
+    }
+
+    fn post(&self, message: InputMessage) {
+        let _ = self.input.send(message);
+    }
+
+    fn now(&self) -> u64 {
+        self.clock.now_ns()
+    }
+
+    /// The first event from `from` on that `find` takes, with its place in the log and when it came.
+    async fn wait<T>(
+        &self,
+        from: usize,
+        limit: Duration,
+        find: impl Fn(&Event) -> Option<T>,
+    ) -> Option<(T, usize, Instant)> {
+        let until = Instant::now() + limit;
+        let mut at = from;
+        loop {
+            {
+                let log = self.log.lock().unwrap();
+                while at < log.len() {
+                    if let Some(found) = find(&log[at].1) {
+                        return Some((found, at, log[at].0));
+                    }
+                    at += 1;
+                }
+            }
+            if Instant::now() >= until {
+                return None;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
+    async fn control_within<T>(
+        &self,
+        from: usize,
+        limit: Duration,
+        find: impl Fn(&ControlMessage) -> Option<T>,
+    ) -> Option<(T, usize, Instant)> {
+        self.wait(from, limit, |event| match event {
+            Event::Control(message) => find(message),
+            _ => None,
+        })
+        .await
+    }
+
+    fn frames_since(&self, from: usize) -> usize {
+        self.log.lock().unwrap()[from..].iter().filter(|(_, event)| matches!(event, Event::Frame { .. })).count()
+    }
+
+    fn close(&self) {
+        self.connection.close(0u32.into(), b"done");
+    }
+}
+
+fn tree() -> Option<serde_json::Value> {
+    let out = Command::new("swaymsg").args(["-t", "get_tree"]).output().ok()?;
+    serde_json::from_slice(&out.stdout).ok()
+}
+
+fn each_window(node: &serde_json::Value, found: &mut Vec<serde_json::Value>) {
+    if node["app_id"].is_string() {
+        found.push(node.clone());
+    }
+    for children in ["nodes", "floating_nodes"] {
+        for child in node[children].as_array().into_iter().flatten() {
+            each_window(child, found);
+        }
+    }
+}
+
+/// The class of the window that has the keyboard.
+fn focused(desk: Desk) -> Option<String> {
+    match desk {
+        Desk::Sway => {
+            let mut windows = Vec::new();
+            each_window(&tree()?, &mut windows);
+            let window = windows.into_iter().find(|window| window["focused"].as_bool() == Some(true))?;
+            window["app_id"].as_str().map(str::to_owned)
+        }
+        Desk::Hyprland => {
+            let out = Command::new("hyprctl").args(["activewindow", "-j"]).output().ok()?;
+            let window: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+            window["class"].as_str().map(str::to_owned)
+        }
+        Desk::None => None,
+    }
+}
+
+/// The middle of the window of this class, in 65,535ths of the display.
+fn middle(class: &str) -> Option<(u16, u16)> {
+    let tree = tree()?;
+    let (width, height) = (tree["rect"]["width"].as_f64()?, tree["rect"]["height"].as_f64()?);
+    let mut windows = Vec::new();
+    each_window(&tree, &mut windows);
+    let window = windows.into_iter().find(|window| window["app_id"].as_str() == Some(class))?;
+    let rect = &window["rect"];
+    let x = (rect["x"].as_f64()? + rect["width"].as_f64()? / 2.0) / width;
+    let y = (rect["y"].as_f64()? + rect["height"].as_f64()? / 2.0) / height;
+    Some(((x * 65535.0).round() as u16, (y * 65535.0).round() as u16))
+}
+
+fn cursor() -> Option<(f64, f64)> {
+    let out = Command::new("hyprctl").arg("cursorpos").output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (x, y) = text.trim().split_once(',')?;
+    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+}
+
+// The first monitor's place and size in the layout, in the units `hyprctl cursorpos` reports.
+fn monitor() -> Option<(f64, f64, f64, f64)> {
+    let out = Command::new("hyprctl").args(["monitors", "-j"]).output().ok()?;
+    let all: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    let first = all.get(0)?;
+    let scale = first.get("scale")?.as_f64()?;
+    Some((
+        first.get("x")?.as_f64()?,
+        first.get("y")?.as_f64()?,
+        first.get("width")?.as_f64()? / scale,
+        first.get("height")?.as_f64()? / scale,
+    ))
+}
+
+fn copied() -> Option<String> {
+    let out = Command::new("wl-paste").args(["--no-newline", "--type", "text/plain;charset=utf-8"]).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn copy(text: &str) {
+    let _ = Command::new("wl-copy").args(["--type", "text/plain;charset=utf-8", "--", text]).status();
+}
+
+fn even(n: u32) -> u32 {
+    (n / 2 * 2).max(2)
+}
+
+fn key(session: &Session, code: u16, down: bool, modifiers: u8) {
+    session.post(InputMessage::Key { code, down, modifiers, sent: session.now() });
+}
+
+fn text(session: &Session, text: &str) {
+    session.post(InputMessage::TypedText { text: text.to_owned(), sent: session.now() });
+}
+
+/// Shows a viewport and waits for what a viewer does: the stream's start that answers it, then a key frame of it.
+async fn show(
+    session: &Session,
+    report: &mut Report,
+    what: &str,
+    display: u32,
+    size: (u32, u32),
+    region: Option<Region>,
+    ask: u32,
+) -> Option<Started> {
+    let from = session.mark();
+    let sent = Instant::now();
+    session.say(ControlMessage::Viewport { display, width: size.0, height: size.1, region, ask });
+    let started = session
+        .control_within(from, STREAM_LIMIT, |message| match message {
+            ControlMessage::StreamStarted { generation, width, height, region, answers, place, .. }
+                if *answers == ask =>
+            {
+                Some(Started { generation: *generation, width: *width, height: *height, region: *region, place: *place })
+            }
+            _ => None,
+        })
+        .await;
+    let Some((started, at, started_at)) = started else {
+        report.check(what, false, format!("no StreamStarted answered viewport {ask} in {STREAM_LIMIT:?}"));
+        return None;
+    };
+    let left = STREAM_LIMIT.saturating_sub(sent.elapsed());
+    let key = session
+        .wait(at, left, |event| match event {
+            Event::Frame { generation, key: true, size, bytes, qp } if *generation == started.generation => {
+                Some((*size, *bytes, *qp))
+            }
+            _ => None,
+        })
+        .await;
+    let Some(((decoded, bytes, qp), _, key_at)) = key else {
+        report.check(what, false, format!("{started:?} but no key frame of it within {STREAM_LIMIT:?}"));
+        return None;
+    };
+    let sized = decoded == Some((started.width, started.height));
+    report.check(
+        what,
+        sized,
+        format!(
+            "StreamStarted after {:.0} ms (generation {}, {}x{}, place {}), key frame after {:.0} ms ({bytes} bytes, qp {qp}, decodes to {decoded:?})",
+            started_at.duration_since(sent).as_secs_f64() * 1e3,
+            started.generation,
+            started.width,
+            started.height,
+            started.place,
+            key_at.duration_since(sent).as_secs_f64() * 1e3,
+        ),
+    );
+    Some(started)
+}
+
+async fn settle() {
+    tokio::time::sleep(SETTLE).await;
+}
+
+async fn picture(session: &Session, report: &mut Report, options: &Options) -> Result<(u32, Started)> {
+    let displays = session
+        .control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Displays(displays) => Some(displays.clone()),
+            _ => None,
+        })
+        .await;
+    let Some((displays, ..)) = displays else {
+        report.check("displays", false, "none came unasked");
+        bail!("no displays");
+    };
+    report.check("displays", !displays.is_empty(), format!("{displays:?}"));
+    let Some(first) = displays.first() else { bail!("no display") };
+    let (display, whole) = (first.id, (first.pixel_width, first.pixel_height));
+
+    let Some(one) = show(session, report, "first viewport", display, (0, 0), None, 1).await else {
+        bail!("no stream");
+    };
+    report.check(
+        "first stream",
+        one.place == 1 && (one.width, one.height) == (even(whole.0), even(whole.1)) && one.region.is_none(),
+        format!("place {} (1 wanted), {}x{} ({}x{} wanted)", one.place, one.width, one.height, even(whole.0), even(whole.1)),
+    );
+
+    if let Some(again) = show(session, report, "same viewport again", display, (0, 0), None, 2).await {
+        report.check(
+            "same viewport keeps its stream",
+            again.generation == one.generation && again.place == one.place,
+            format!("generation {} then {}, place {}", one.generation, again.generation, again.place),
+        );
+    }
+
+    let half = (even(whole.0 / 2), even(whole.1 / 2));
+    let smaller = show(session, report, "smaller viewport", display, half, None, 3).await;
+    if let Some(smaller) = smaller {
+        report.check(
+            "smaller viewport is a new stream at its size",
+            smaller.generation != one.generation && (smaller.width, smaller.height) == half && smaller.place == 1,
+            format!("generation {}, {}x{} ({}x{} wanted)", smaller.generation, smaller.width, smaller.height, half.0, half.1),
+        );
+    }
+
+    let middle = Region { x: 16384, y: 16384, width: 32768, height: 32768 };
+    let zoomed = show(session, report, "region viewport", display, (0, 0), Some(middle), 4).await;
+    if let Some(zoomed) = zoomed {
+        let near = |a: u32, b: u32| a.abs_diff(b) <= 2;
+        report.check(
+            "region is echoed and is its part of the display",
+            zoomed.region == Some(middle) && near(zoomed.width, whole.0 / 2) && near(zoomed.height, whole.1 / 2),
+            format!("region {:?}, {}x{} (about {}x{} wanted)", zoomed.region, zoomed.width, zoomed.height, whole.0 / 2, whole.1 / 2),
+        );
+        if let Some(smaller) = smaller {
+            report.check(
+                "region is a new stream",
+                zoomed.generation != smaller.generation,
+                format!("generation {} then {}", smaller.generation, zoomed.generation),
+            );
+        }
+
+        settle().await;
+        let from = session.mark();
+        session.say(ControlMessage::KeyFrameRequest { generation: zoomed.generation });
+        let key = session
+            .wait(from, STREAM_LIMIT, |event| match event {
+                Event::Frame { generation, key: true, .. } if *generation == zoomed.generation => Some(()),
+                _ => None,
+            })
+            .await;
+        report.check(
+            "key frame when asked for this stream",
+            key.is_some(),
+            key.map_or("none came".to_owned(), |(_, _, at)| format!("came after {:?}", at.elapsed())),
+        );
+        settle().await;
+        let from = session.mark();
+        session.say(ControlMessage::KeyFrameRequest { generation: one.generation });
+        let key = session
+            .wait(from, Duration::from_millis(700), |event| match event {
+                Event::Frame { key: true, .. } => Some(()),
+                _ => None,
+            })
+            .await;
+        report.check("no key frame when asked for a stream that is over", key.is_none(), "700 ms watched");
+    }
+
+    let Some(whole_again) = show(session, report, "whole display again", display, (0, 0), None, 5).await else {
+        bail!("no stream");
+    };
+
+    if options.cap {
+        session.say(ControlMessage::FrameCap(15));
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let from = session.mark();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let capped = session.frames_since(from) as f64 / 2.0;
+        session.say(ControlMessage::FrameCap(60));
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let from = session.mark();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let free = session.frames_since(from) as f64;
+        report.check(
+            "frame cap",
+            (11.0..=16.0).contains(&capped) && free > 20.0,
+            format!("{capped:.1} frames a second capped at 15, {free:.0} at 60"),
+        );
+    } else {
+        report.skip("frame cap", "run with --cap on a host that copies every frame");
+    }
+    Ok((display, whole_again))
+}
+
+async fn asks(session: &Session, report: &mut Report) {
+    let from = 0;
+    session.say(ControlMessage::KeyRepeatWanted);
+    session.say(ControlMessage::TailnetWanted);
+    session.say(ControlMessage::KeepsSentFilesWanted);
+    let pace = session
+        .control_within(from, ANSWER_LIMIT, |message| match message {
+            ControlMessage::KeyRepeatPace { delay_us, interval_us } => Some((*delay_us, *interval_us)),
+            _ => None,
+        })
+        .await;
+    report.check(
+        "key repeat is the computer's own",
+        matches!(pace, Some(((0, 0), ..))),
+        format!("KeyRepeatPace {:?} (0, 0 wanted: the viewer then repeats no key itself)", pace.map(|found| found.0)),
+    );
+    let routes = session
+        .control_within(from, Duration::from_secs(4), |message| match message {
+            ControlMessage::Routes(routes) => Some(
+                routes
+                    .iter()
+                    .map(|route| match (route.kind, route.bytes.as_slice()) {
+                        (TailnetRouteKind::Name, bytes) => String::from_utf8_lossy(bytes).into_owned(),
+                        (TailnetRouteKind::Ipv4, [a, b, c, d]) => format!("{a}.{b}.{c}.{d}"),
+                        (_, bytes) => <[u8; 16]>::try_from(bytes)
+                            .map(|bytes| std::net::Ipv6Addr::from(bytes).to_string())
+                            .unwrap_or_else(|_| format!("{bytes:?}")),
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+        .await;
+    match &routes {
+        Some((routes, ..)) => report.check("tailnet routes", !routes.is_empty(), format!("{routes:?}")),
+        None => report.skip("tailnet routes", "none came (no Tailscale on the sharing computer?)"),
+    }
+    let macs = session
+        .control_within(from, Duration::from_secs(4), |message| match message {
+            ControlMessage::TailnetMacs(macs) => Some(macs.len()),
+            _ => None,
+        })
+        .await;
+    let after = match (&routes, &macs) {
+        (Some((_, routes_at, _)), Some((_, macs_at, _))) => routes_at < macs_at,
+        _ => true,
+    };
+    report.check(
+        "tailnet's Macs answered, after the routes",
+        macs.is_some() && after,
+        format!("TailnetMacs with {:?} names", macs.map(|found| found.0)),
+    );
+    let keeps = session
+        .control_within(from, Duration::from_millis(400), |message| {
+            matches!(message, ControlMessage::KeepsSentFiles).then_some(())
+        })
+        .await;
+    report.check("says nothing of keeping sent files", keeps.is_none(), "which is how a computer that takes none says so");
+
+    for (request, profile, wanted) in
+        [(1, Some(SoundProfile::Local), SoundAnswer::Unavailable), (2, None, SoundAnswer::Off)]
+    {
+        let from = session.mark();
+        session.say(ControlMessage::SoundWanted { request, profile });
+        let state = session
+            .control_within(from, ANSWER_LIMIT, |message| match message {
+                ControlMessage::SoundState { request: answered, answer } if *answered == request => Some(answer.clone()),
+                _ => None,
+            })
+            .await;
+        report.check(
+            "sound asked for is answered",
+            state.as_ref().is_some_and(|(answer, ..)| *answer == wanted),
+            format!("request {request}: {:?} ({wanted:?} wanted)", state.map(|found| found.0)),
+        );
+    }
+}
+
+async fn pointer(session: &Session, report: &mut Report, options: &Options, place: u32) {
+    let at = |x: u16, y: u16, place: u32| {
+        session.post(InputMessage::Pointer { x, y, buttons: 0, sent: session.now(), place });
+    };
+    match options.desk {
+        Desk::Sway => {
+            let (Some(sink), Some(other)) = (middle(&options.sink_class), middle(&options.other_class)) else {
+                return report.skip("pointer", "the two test windows aren't open");
+            };
+            at(other.0, other.1, place);
+            settle().await;
+            let first = focused(options.desk);
+            at(sink.0, sink.1, place.wrapping_add(7));
+            settle().await;
+            let stale = focused(options.desk);
+            at(sink.0, sink.1, place);
+            settle().await;
+            let moved = focused(options.desk);
+            report.check(
+                "pointer goes where it is put",
+                first.as_deref() == Some(&options.other_class) && moved.as_deref() == Some(&options.sink_class),
+                format!("the keyboard followed it to {first:?}, then {moved:?}"),
+            );
+            report.check(
+                "pointer for a display shown before lands nowhere",
+                stale == first,
+                format!("the keyboard stayed with {stale:?}"),
+            );
+        }
+        Desk::Hyprland => {
+            let (Some((cx, cy)), Some((mx, my, mw, mh))) = (cursor(), monitor()) else {
+                return report.skip("pointer", "couldn't read the cursor or monitor");
+            };
+            let to = |x: f64, y: f64| {
+                (
+                    (((x - mx) / mw).clamp(0.0, 1.0) * 65535.0).round() as u16,
+                    (((y - my) / mh).clamp(0.0, 1.0) * 65535.0).round() as u16,
+                )
+            };
+            let dx = if cx - mx + 60.0 < mw { 60.0 } else { -60.0 };
+            let (x, y) = to(cx + dx, cy);
+            at(x, y, place.wrapping_add(7));
+            settle().await;
+            let stale = cursor();
+            at(x, y, place);
+            settle().await;
+            let moved = cursor();
+            let (x, y) = to(cx, cy);
+            at(x, y, place);
+            settle().await;
+            let back = cursor();
+            let near = |found: Option<(f64, f64)>, x: f64, y: f64| {
+                found.is_some_and(|(fx, fy)| (fx - x).abs() <= 2.0 && (fy - y).abs() <= 2.0)
+            };
+            report.check(
+                "pointer goes where it is put",
+                near(moved, cx + dx, cy) && near(back, cx, cy),
+                format!("was ({cx}, {cy}), put at ({}, {cy}): went to {moved:?}, then back at {back:?}", cx + dx),
+            );
+            report.check(
+                "pointer for a display shown before lands nowhere",
+                near(stale, cx, cy),
+                format!("stayed at {stale:?}"),
+            );
+        }
+        Desk::None => report.skip("pointer", "no desk to see it on"),
+    }
+}
+
+async fn typing(session: &Session, report: &mut Report, options: &Options) {
+    let Some(sink) = &options.sink else {
+        return report.skip("typing", "no sink window to type into");
+    };
+    let has = focused(options.desk);
+    if has.as_deref() != Some(&options.sink_class) {
+        return report.skip("typing", format!("the keyboard is with {has:?}, not the sink window"));
+    }
+    // A Mac's keys, by where they are: h, i, Shift and 1, Return.
+    for code in [4, 34] {
+        key(session, code, true, 0);
+        key(session, code, false, 0);
+    }
+    key(session, 56, true, 1);
+    key(session, 18, true, 1);
+    key(session, 18, false, 1);
+    key(session, 56, false, 0);
+    key(session, 36, true, 0);
+    key(session, 36, false, 0);
+    // An iPhone's keyboard: text, then one character while Control is held, which is a shortcut (it empties the
+    // line), then more text.
+    text(session, "junk");
+    key(session, 59, true, 2);
+    text(session, "u");
+    key(session, 59, false, 0);
+    // Return is never in typed text: a viewer sends it as its key, between the texts.
+    let enter = |session: &Session| {
+        key(session, 36, true, 0);
+        key(session, 36, false, 0);
+    };
+    text(session, "kept");
+    enter(session);
+    let any = "ქართული Привет naïve — 👍 👨\u{200D}👩\u{200D}👧 {[~|]}";
+    text(session, any);
+    enter(session);
+    let mut wanted = vec!["hi!".to_owned(), "kept".to_owned(), any.to_owned()];
+    let pasted = "pasted from the viewer ✓ 12:34";
+    if options.copies {
+        // What a viewer sends for Command-V: Command, the paste carrying the text and the V, then both let go.
+        key(session, 55, true, 8);
+        session.post(InputMessage::Paste { text: pasted.to_owned(), code: 9, down: true, modifiers: 8, sent: session.now() });
+        key(session, 9, false, 8);
+        key(session, 55, false, 0);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        enter(session);
+        wanted.push(pasted.to_owned());
+    }
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let typed = std::fs::read_to_string(sink).unwrap_or_default();
+    let lines: Vec<&str> = typed.lines().collect();
+    for (at, (what, wanted)) in
+        ["keys by their place", "a shortcut typed as text", "text in any script", "paste"].iter().zip(&wanted).enumerate()
+    {
+        let got = lines.get(at).copied();
+        report.check(what, got == Some(wanted.as_str()), format!("typed {got:?} ({wanted:?} wanted)"));
+    }
+    if options.copies {
+        let now = copied();
+        report.check("paste leaves its text copied here", now.as_deref() == Some(pasted), format!("{now:?}"));
+    }
+}
+
+async fn copies(session: &Session, report: &mut Report, options: &Options) {
+    if !options.copies {
+        return report.skip("clipboard", "run with --copies where the clipboard may be written");
+    }
+    let let_go = async |wanted: &str| {
+        let from = session.mark();
+        session.post(InputMessage::LetGo);
+        let answer = session
+            .control_within(from, ANSWER_LIMIT, |message| match message {
+                ControlMessage::Clipboard(text) => Some(format!("Clipboard({text:?})")),
+                ControlMessage::NothingCopied { heard } => Some(format!("NothingCopied({heard})")),
+                _ => None,
+            })
+            .await
+            .map(|found| found.0);
+        (answer.as_deref() == Some(wanted), format!("{answer:?} ({wanted} wanted)"))
+    };
+    let (ok, detail) = let_go("NothingCopied(1)").await;
+    report.check("let go with nothing copied here says so", ok, detail);
+
+    let made = format!("copied on the host {}", std::process::id());
+    let from = session.mark();
+    copy(&made);
+    let as_made = session
+        .control_within(from, Duration::from_millis(1600), |message| match message {
+            ControlMessage::Clipboard(text) => Some(text.clone()),
+            _ => None,
+        })
+        .await
+        .map(|found| found.0);
+    let phone = matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"));
+    if phone {
+        report.check("a copy here reaches an iPhone as it is made", as_made.as_ref() == Some(&made), format!("{as_made:?}"));
+        let (ok, detail) = let_go("NothingCopied(2)").await;
+        report.check("and isn't sent twice", ok, detail);
+    } else {
+        report.check("a copy here waits for a Mac to let go", as_made.is_none(), format!("{as_made:?} came unasked"));
+        let (ok, detail) = let_go(&format!("Clipboard({made:?})")).await;
+        report.check("let go brings what was copied here", ok, detail);
+    }
+
+    let given = "copied on the viewer ✓";
+    session.say(ControlMessage::Clipboard(given.to_owned()));
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let now = copied();
+    report.check("the viewer's copy becomes the copy here", now.as_deref() == Some(given), format!("{now:?}"));
+    let (ok, detail) = let_go("NothingCopied(3)").await;
+    report.check("and isn't sent back", ok, detail);
+}
+
+async fn actions(session: &Session, report: &mut Report, options: &Options) {
+    let act = |action: SystemAction| session.post(InputMessage::SystemAction { action, sent: session.now() });
+    let from = session.mark();
+    act(SystemAction::MissionControl);
+    let off = session
+        .control_within(from, ANSWER_LIMIT, |message| match message {
+            ControlMessage::ActionOff(action) => Some(*action),
+            _ => None,
+        })
+        .await
+        .map(|found| found.0);
+    report.check(
+        "an action this desk has no shortcut for is said to be off",
+        off == Some(SystemAction::MissionControl),
+        format!("ActionOff({off:?})"),
+    );
+    let Some(fired) = &options.fired else {
+        return report.skip("actions that are shortcuts here", "no desk whose shortcuts leave a file");
+    };
+    for (action, file) in [
+        (SystemAction::Apps, "apps"),
+        (SystemAction::NotificationCenter, "notifications"),
+        (SystemAction::DesktopRight, "desktop-right"),
+        (SystemAction::DesktopLeft, "desktop-left"),
+    ] {
+        let from = session.mark();
+        act(action);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let did = fired.join(file).exists();
+        let refused = session.log.lock().unwrap()[from..]
+            .iter()
+            .any(|(_, event)| matches!(event, Event::Control(ControlMessage::ActionOff(_))));
+        report.check("an action is its shortcut here", did && !refused, format!("{action:?} fired {file}: {did}"));
+    }
+}
+
+async fn files(session: &Session, report: &mut Report) {
+    let Ok((mut send, mut receive)) = session.connection.open_bi().await else {
+        return report.check("a file's stream is refused", false, "couldn't open one");
+    };
+    let _ = send.write_all(&[Lane::File as u8, 9, 0, 0, 0, 1]).await;
+    let mut byte = [0u8; 1];
+    let read = tokio::time::timeout(ANSWER_LIMIT, receive.read(&mut byte)).await;
+    let refused = matches!(read, Ok(Err(_)));
+    let stopped = tokio::time::timeout(Duration::from_millis(300), send.stopped()).await;
+    report.check(
+        "a file's stream is refused",
+        refused || matches!(stopped, Ok(Ok(Some(_)))),
+        format!("read: {read:?}, send side: {stopped:?}"),
+    );
+}
+
+fn clock_check(session: &Session, report: &mut Report) {
+    let asked = session.asked.load(Ordering::Relaxed);
+    let replies = session.replies.lock().unwrap();
+    let longest = replies.windows(2).map(|pair| pair[1].duration_since(pair[0])).max().unwrap_or_default();
+    report.check(
+        "the clock is answered throughout",
+        replies.len() as u32 + 2 >= asked && longest < Duration::from_millis(250),
+        format!("{} of {asked} asks answered, longest gap {longest:?} (a viewer pauses the picture after 1 s)", replies.len()),
+    );
+}
+
+async fn scenario(options: Options, name: String, identity: Identity, second: Option<Identity>) -> Result<Report> {
+    let mut report = Report::default();
+
+    // What a viewer does to see whether a computer is there: connect, open one stream, say nothing, leave.
+    let began = Instant::now();
+    match EchoLink::connect(&options.target, &identity, None, Duration::from_secs(2)).await {
+        Ok((connection, key)) => {
+            let stream = connection.open_bi().await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            connection.close(0u32.into(), b"");
+            report.check("looked for", stream.is_ok(), format!("answered in {:?}, key {}", began.elapsed(), &key.to_hex()[..16]));
+        }
+        Err(error) => report.check("looked for", false, format!("{error:#}")),
+    }
+
+    // The second viewer pairs now, so that it is let straight in when it comes to take the first one's place.
+    if let Some(second) = &second {
+        let other = Session::open(&options.target, second, "Second test viewer").await?;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        other.close();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+
+    let session = Session::open(&options.target, &identity, &name).await?;
+    report.check("let in", true, format!("by \"{}\" {:?} after the first connection", session.host, began.elapsed()));
+    let again = session
+        .control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Welcome { paired, .. } => Some(*paired),
+            _ => None,
+        })
+        .await;
+    report.check(
+        "welcomed again once let in",
+        matches!(again, Some((true, ..))),
+        "the welcome inside the session is what starts a viewer's own asks",
+    );
+
+    asks(&session, &mut report).await;
+    let (display, shown) = picture(&session, &mut report, &options).await?;
+    pointer(&session, &mut report, &options, shown.place).await;
+    typing(&session, &mut report, &options).await;
+    copies(&session, &mut report, &options).await;
+    actions(&session, &mut report, &options).await;
+    files(&session, &mut report).await;
+    clock_check(&session, &mut report);
+
+    if options.quiet {
+        // A viewer whose link stalls while it holds a key: here the key would go on repeating.
+        key(&session, 56, true, 1);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        session.asks_time.store(false, Ordering::Relaxed);
+        tokio::time::sleep(Duration::from_millis(1700)).await;
+        session.asks_time.store(true, Ordering::Relaxed);
+        key(&session, 56, false, 0);
+        println!("NOTE the viewer went quiet for 1.7 s holding Shift: the host's log says whether it let go");
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+
+    // The same viewer on a new connection, as one comes when its link stalls: the old link just closes.
+    let from = session.mark();
+    let next = Session::open(&options.target, &identity, &name).await?;
+    let ended = session
+        .wait(from, ANSWER_LIMIT, |event| match event {
+            Event::Ended(why) => Some(why.clone()),
+            _ => None,
+        })
+        .await;
+    let told = session.log.lock().unwrap().iter().any(|(_, event)| {
+        matches!(event, Event::Control(ControlMessage::Notice(Notice::Ended)))
+    });
+    report.check(
+        "the same viewer's new connection takes over quietly",
+        ended.is_some() && !told,
+        format!("old link: {:?}; told the session ended: {told}", ended.map(|found| found.0)),
+    );
+    if let Some(started) = show(&next, &mut report, "picture on the new connection", display, (0, 0), None, 1).await {
+        report.check("its first stream is place 1 again", started.place == 1, format!("place {}", started.place));
+    }
+
+    // Another viewer takes the place: this one is told its session ended.
+    if let Some(second) = &second {
+        let from = next.mark();
+        let other = Session::open(&options.target, second, "Second test viewer").await?;
+        let told = next
+            .control_within(from, ANSWER_LIMIT, |message| {
+                matches!(message, ControlMessage::Notice(Notice::Ended)).then_some(())
+            })
+            .await;
+        report.check("another viewer takes the place, and this one is told", told.is_some(), "Notice(Ended)");
+        let displays = other
+            .control_within(0, ANSWER_LIMIT, |message| matches!(message, ControlMessage::Displays(_)).then_some(()))
+            .await;
+        report.check("the other viewer is served", displays.is_some(), "it was sent the displays");
+        other.post(InputMessage::LetGo);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        other.close();
+    } else {
+        report.skip("another viewer takes the place", "run with --second-data");
+        next.post(InputMessage::LetGo);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    next.close();
+    session.close();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    Ok(report)
+}
+
+pub fn run(options: Options) -> Result<()> {
+    let name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
+    let identity = Identity::load_or_create(&name)?;
+    // The second viewer's key is kept in a data directory of its own; nothing else runs yet.
+    let second = match &options.second_data {
+        Some(data) => {
+            let before = std::env::var_os("XDG_DATA_HOME");
+            unsafe { std::env::set_var("XDG_DATA_HOME", data) };
+            let made = Identity::load_or_create("Second test viewer");
+            match before {
+                Some(before) => unsafe { std::env::set_var("XDG_DATA_HOME", before) },
+                None => unsafe { std::env::remove_var("XDG_DATA_HOME") },
+            }
+            Some(made?)
+        }
+        None => None,
+    };
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    let report = runtime.block_on(scenario(options, name, identity, second))?;
+    println!("\n{} passed, {} failed, {} skipped", report.passed, report.failed, report.skipped);
+    if report.failed > 0 {
+        bail!("{} checks failed", report.failed);
+    }
+    Ok(())
+}
+
+/// Looks for each computer as Echo's viewers do: a connection, one stream opened, nothing said. Nothing is asked of
+/// the person there; it only says whether Echo is sharing at that address, and by which key.
+pub fn probe(targets: Vec<String>) -> Result<()> {
+    let name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
+    let identity = Identity::load_or_create(&name)?;
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    runtime.block_on(async {
+        for target in targets {
+            let began = Instant::now();
+            match EchoLink::connect(&target, &identity, None, Duration::from_secs(3)).await {
+                Ok((connection, key)) => {
+                    let stream = connection.open_bi().await.is_ok();
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    connection.close(0u32.into(), b"");
+                    println!("{target}: Echo is sharing there (key {}, answered in {:?}, stream {stream})", key.to_hex(), began.elapsed());
+                }
+                Err(error) => println!("{target}: no Echo there: {error:#}"),
+            }
+        }
+    });
+    Ok(())
+}
+
+/// Pairs with a sharing computer by the code it shows, as an iPhone that scanned it does, and says how it answered:
+/// `PAIRED`, `KNOWN` for a viewer it had already allowed, `REFUSED`, `USED` or `RAN OUT`.
+pub fn scan(text: &str, at: Option<String>, wrong: bool) -> Result<()> {
+    let mut invite = Invite::from_text(text.trim())?;
+    if wrong {
+        invite.secret[0] ^= 0xff;
+    }
+    let name = std::env::var("ECHO_VIEWER_NAME").unwrap_or_else(|_| default_viewer_name());
+    let identity = Identity::load_or_create(&name)?;
+    let Some(address) = at.or(invite.address()) else {
+        bail!("the code says nowhere to dial");
+    };
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    runtime.block_on(async {
+        // The computer that answers must be the one the code names.
+        let key = crate::identity::KeyHash(invite.key);
+        let mut link = EchoLink::dial(&address, &identity, Some(key), Duration::from_secs(5)).await?;
+        let hello = ControlMessage::Hello { name: name.clone(), device: ViewerKind::IPhone };
+        send_control(&mut link.control_tx, &hello).await?;
+        let mut next = async |limit: u64| {
+            let heard = recv_control(&mut link.control_rx, Lane::Control.max_body_len());
+            tokio::time::timeout(Duration::from_secs(limit), heard).await?
+        };
+        let ControlMessage::Welcome { name: host, paired } = next(10).await? else {
+            bail!("expected a welcome");
+        };
+        if paired {
+            println!("KNOWN to \"{host}\"");
+        } else {
+            let proof = crate::invite::proof(&invite.secret, link.peer_key, link.local_key);
+            send_control(&mut link.control_tx, &ControlMessage::PairInvite { proof }).await?;
+            // As long as a viewer waits for the person at the computer.
+            match next(65).await? {
+                ControlMessage::PairResult { allowed: true } => match next(5).await? {
+                    ControlMessage::Welcome { paired: true, .. } => println!("PAIRED with \"{host}\""),
+                    other => bail!("allowed, then not welcomed: {other:?}"),
+                },
+                ControlMessage::PairResult { allowed: false } => println!("REFUSED by \"{host}\""),
+                ControlMessage::InviteSpent(InviteSpent::Used) => println!("USED"),
+                ControlMessage::InviteSpent(InviteSpent::RanOut) => println!("RAN OUT"),
+                other => bail!("expected an answer to the code, received {other:?}"),
+            }
+        }
+        // Said before this ends, so the computer hears that it left and doesn't hold its place until it times out.
+        link.connection.close(0u32.into(), b"");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        Ok(())
+    })
+}

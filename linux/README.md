@@ -1,121 +1,143 @@
-# Echo Linux / Omarchy Viewer (`echo-linux`)
+# `echo-linux`: Echo's program for Linux
 
-Native Linux viewer for [Echo](https://echotail.net/) — low-latency HEVC 4:4:4 Mac screen sharing over Tailscale or LAN via QUIC/mTLS.
+One program for both sides of [Echo](https://echotail.net/) on Linux, speaking the wire of unmodified Echo on a Mac,
+an iPhone and an iPad (wire version 5):
 
-Works directly with **unmodified stock Echo** on macOS 26+ (Apple Silicon).
+- **the host**: shares this computer, so that Echo on an iPhone, an iPad or a Mac opens it (`echo-linux share`);
+- **the viewer**: opens a Mac that shares, in a window with the Mac app's controls (`echo-linux connect`).
 
-## Requirements (Omarchy / Arch Linux)
+The viewer began as the crate of [#1](https://github.com/theiskaa/echo/pull/1); the host and the Mac app's window
+round the picture were added to it.
 
-```sh
-sudo pacman -S --needed ffmpeg wl-clipboard libsecret wayland-protocols tailscale rust
-```
+**On Omarchy, people install and use this through the app in [`omarchy/`](omarchy), and the guide for that is
+[`../docs/omarchy.md`](../docs/omarchy.md):** what it needs, installing, running, setting up, connecting each device.
+This page is for working on the program itself.
 
-(`gum` is optional and only used if you launch the fallback terminal picker with `echo-linux launch --tui`.)
-
-## Install (Omarchy)
-
-```sh
-./linux/install-omarchy.sh
-```
-
-This builds `echo-linux` in release mode, installs `~/.local/bin/echo-linux`, extracts Echo's native 256×256 icon from `Apps/Mac/AppIcon.icns`, and installs `~/.local/share/applications/Echo.desktop` so **Echo** appears in your app launcher (`SUPER + SPACE`).
-
-## Native Launcher Window
-
-Press **`SUPER + SPACE`** and launch **Echo** (or run `echo-linux` with no arguments):
-
-- Opens a standalone Wayland window listing every macOS peer on your tailnet with live `Online / Offline`, `Paired / New`, and `Auto-unlock` status.
-- **Navigation:**
-  - `↑` / `↓` and `Enter` (or click a row) — connect and transition directly into the live 4:4:4 viewer in the same window
-  - `L` (or click the **key icon** on a row) — save, update, or clear that Mac's unlock login in your Linux system keyring
-  - `R` (or click **Refresh**) — refresh Tailscale peers
-  - `Esc` — back / close
-- **In-window pairing:** First-time pairing displays the 6-digit commit-reveal code right inside the window to match against Echo's macOS approval prompt.
-- **In-window unlock prompt:** Selecting a locked Mac without a saved login opens a masked login sheet with an option to save credentials in your system keyring.
-
-## Top-Edge Hover Bar
-
-While viewing a Mac, move your mouse to the very top edge near the center of the window to fade in the floating control pill (positioned so macOS's left app menus and right status icons stay unobstructed):
-
-| Control | What it does |
-|---|---|
-| **`● <Mac>`** | Live status indicator (green when active, amber with notice text when Locked or Watch-only) |
-| **`Keys -> Mac [RCtrl]`** | Click (or tap **`Right Ctrl`** / **`Ctrl+Alt+Shift+G`**) to toggle Wayland shortcut grab |
-| **`Display 1/N`** | Shown automatically on multi-display Macs; click to cycle displays live |
-| **`Fit` / `1:1`** | Toggle between window-fit scaling and native 1:1 Retina pixels (smooth cursor-follow pan when larger than your window) |
-| **`Sync Clip`** | Smart one-click clipboard sync (pushes new Linux clipboard text to Mac, or pulls Mac clipboard into Linux) |
-| **`Cmd: Super` / `Alt`** | Swap which Linux modifier sends macOS `⌘` Command on the fly |
-| **`60fps  4.2ms`** | Live stats chip; click to toggle detailed readout including HEVC decode time |
-| **`Fullscreen` / `Windowed`** | Toggle native Wayland borderless fullscreen |
-| **`Close`** | Cleanly disconnects Echo and drops any active VNC unlock hold |
-
-The pill also briefly flashes for ~2 seconds on connect and whenever you toggle keyboard grab, so you always have clear feedback even in borderless/tiled Hyprland windows.
-
-## Keyboard Shortcuts, Clipboard & Drag-and-Drop
-
-- **Wayland Shortcut Grab (`zwp_keyboard_shortcuts_inhibit_v1`):** Active automatically while the viewer window is focused, so `Super+C`, `Super+V`, `Super+W`, `Super+Space`, `Super+Tab`, `Super+Q`, etc. go straight to the Mac as `⌘` shortcuts instead of triggering Omarchy/Hyprland bindings.
-- **Release / Re-grab:** Tap **`Right Ctrl`** (or press **`Ctrl + Alt + Shift + G`**) to hand shortcuts back to Hyprland/Omarchy. Moving focus away from the Echo window releases grab automatically.
-- **Clipboard Sync:** Pressing `⌘V` automatically pushes your local Wayland clipboard (`wl-paste`) to the Mac right before the keystroke. Unfocusing the Echo window sends `LetGo`, which releases any held keys and pulls text copied on the Mac into your Linux clipboard (`wl-copy`).
-- **Drag-and-Drop Files:** Drop a local file or folder onto the Echo window to transfer it to the Mac at the drop coordinates over Echo's side file lane (`Lane 5`) with `FileCredit` flow control.
-
-## Unlocking a Locked Mac & Keyring Persistence
-
-Echo intentionally blocks remote input while a Mac is locked (and macOS blocks third-party user-space apps on the Lock Screen). `echo-linux` solves this cleanly using Apple's built-in Screen Sharing daemon:
-
-1. Enable **Screen Sharing** (or **Remote Management**) on the Mac in *System Settings → General → Sharing*.
-2. Save your macOS login once via the launcher's **key icon** (`L`) or `echo-linux auth set <mac>`. Credentials are stored encrypted in your Linux system keyring (`gnome-keyring` via `secret-tool`), never in plain text.
-3. When opening a Mac:
-   - `echo-linux` probes Echo over QUIC first — if the Mac is **already unlocked**, VNC is skipped completely.
-   - If the Mac is **locked** (or at the LoginWindow after a reboot), `echo-linux` authenticates over Apple Screen Sharing (**RFB 3.8 + ARD type 30**, port `5900`), wakes and unlocks the screen, and waits for Echo's live `Notice::Unlocked`.
-   - Because macOS `screensharingd` automatically re-locks a Mac when the VNC session that unlocked it disconnects, `echo-linux` holds an idle **zero-video-traffic** VNC connection in the background while you work in Echo (all video and input still flow 100% over Echo's 4:4:4 QUIC session). When you close Echo, the hold drops and macOS automatically locks the Mac back up.
-
-## CLI Reference
+## Needs
 
 ```sh
-# Open the native Wayland Echo launcher window
-echo-linux
-echo-linux launch
-
-# Open the terminal TUI picker instead
-echo-linux launch --tui
-
-# List macOS peers on your tailnet with pairing & saved keyring login status
-echo-linux list
-
-# Connect directly to a Mac (pairs automatically if new)
-echo-linux connect <mac-name>
-
-# Connect and auto-unlock via Apple Screen Sharing if locked
-echo-linux connect <mac-name> --unlock
-echo-linux unlock <mac-name>
-
-# Unlock only without opening the viewer window
-echo-linux unlock <mac-name> --no-connect
-
-# Start without grabbing Wayland/Hyprland shortcuts (optional: map Alt -> Command)
-echo-linux connect <mac-name> --no-grab --cmd-key alt
-
-# Manage saved macOS unlock logins in GNOME Keyring
-echo-linux auth set <mac-name> [--user <macos-username>]
-echo-linux auth clear <mac-name>
-
-# Forget a paired Mac locally or inspect this machine's P-256 identity
-echo-linux forget <mac-name>
-echo-linux identity
+sudo pacman -S --needed ffmpeg wl-clipboard libsecret wayland-protocols rust
 ```
 
-## Local Files
+- **Building**: Rust, a C compiler, `pkgconf`, and FFmpeg's `libavcodec`, `libavutil` and `libswscale`. With
+  `wayland-protocols` there, the build takes in the shim that keeps the compositor's shortcuts off while a Mac is
+  controlled; without it, Super shortcuts stay with the desktop.
+- **Sharing**: an NVIDIA GPU with `hevc_nvenc` in FFmpeg, and a compositor with `wlr-screencopy` version 3,
+  `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). `wl-clipboard` carries copied
+  text, and Avahi (`avahi-publish-service`) is what a Mac finds this computer by.
+- **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan. `libsecret` (`secret-tool`) is only
+  for a saved unlock login, and `gum` only for `echo-linux launch --tui`.
+- **Reaching each other**: UDP port 7678, fixed. Tailscale on both for anywhere; without it, the same network with
+  that port open.
 
-- `~/.local/share/echo/identity.p8` (`0600`) — this machine's ECDSA P-256 identity key
-- `~/.local/share/echo/paired.json` (`0600`) — pinned Mac public-key hashes and addresses
-- `~/.local/state/echo/echo.log` — detached launcher logs (when using `--tui`)
-- **System Keyring** (`org.freedesktop.secrets`) — optional encrypted macOS unlock credentials
-
-## Architecture & Testing
-
-- **Wire compatibility:** `src/wire.rs` implements EchoWire v5 and unit-tests round-trip encoding/decoding directly against the golden binary fixtures in `../Tests/EchoWireTests/Fixtures/v5/`.
-- **Low-latency decode & render:** `csrc/hevc_decode.c` configures FFmpeg `libavcodec` with `AV_CODEC_FLAG_LOW_DELAY` and `FF_THREAD_SLICE` (zero frame-queue buffering) and `src/render.rs` uploads Y/U/V planes directly to Vulkan via `wgpu` using Echo's exact BT.709 video-range matrix (`PictureShader.swift`).
+## Install
 
 ```sh
-cd linux && cargo test
+omarchy/install.sh --name "Studio"    # the program, its service, the bar item, the window
+omarchy/install.sh --program          # only this program, into ~/.local/bin/echo-linux; nothing is stopped
 ```
+
+## Commands
+
+```sh
+# Sharing this computer
+echo-linux share [--name NAME]      # shares it, in the foreground; the service runs this
+echo-linux host state               # what is shared, who is connected, the devices allowed, where it is reached
+echo-linux host code                # a code for an iPhone or iPad to scan, in the terminal, until Ctrl-C
+echo-linux host allow               # lets in the device that is asking (deny refuses it)
+echo-linux host stop                # ends the session of the device using this computer
+echo-linux host forget <key>        # forgets an allowed device, by its key as `state` lists it
+echo-linux host on                  # shares from now on, at every login (off stops sharing)
+echo-linux host watch               # JSON lines for each change, taking what a panel asks on stdin
+
+# Opening a Mac
+echo-linux list [--json]            # the Macs this computer can open: paired, on the tailnet, on this network
+echo-linux connect <mac>            # opens one, pairing by a code the first time
+echo-linux connect <mac> --no-grab --cmd-key alt    # shortcuts stay with the desktop; Alt is the Mac's Command
+echo-linux connect <mac> --events   # says each step as a JSON line, for Echo's window
+echo-linux rename <key> <name>      # calls a paired Mac by another name here
+echo-linux forget <mac>             # forgets a paired Mac here
+echo-linux identity                 # this computer's key hash and data folder
+
+# The launcher and the unlock of #1
+echo-linux                          # its launcher window (the same as `echo-linux launch`; `--tui` for a terminal)
+echo-linux unlock <mac>             # unlocks a locked Mac over Apple Screen Sharing, then opens it
+echo-linux connect <mac> --unlock
+echo-linux auth set <mac> [--user <macos-user>]     # keeps a Mac's login in the system keyring (clear drops it)
+```
+
+`<mac>` is a Tailscale short name, a DNS name or an address. The commands marked `(scratch)` in `--help` (`watch`,
+`probe`, `scan`, `type`, `stock`) are test tools.
+
+Pairing is approved by the person at the computer that is shared: `host allow` here, Allow on the Mac. Nothing in
+the program allows a device by itself.
+
+## The window of a Mac that is open
+
+It has the Mac app's bar over the picture: the list of computers, the Mac's name and what you are doing there, its
+displays, Watch and Control, Fit and 100%, the numbers of the link, full screen, and Disconnect.
+
+- It opens in **Watch**. **Control** (the button, a tap of `Right Ctrl`, or `Ctrl + Alt + Shift + G`) sends keys and
+  clicks to the Mac and holds the compositor's shortcuts off (`zwp_keyboard_shortcuts_inhibit_v1`), so `Super + C`,
+  `Super + Space` or `Super + Tab` reach the Mac as Command shortcuts. The same tap gives the keyboard back.
+- `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt), `C` in its place syncs the clipboard,
+  and `U` unlocks with a saved login.
+- **Clipboard**: Command + V sends this computer's clipboard text (`wl-paste`) with the key. As control stops, the
+  window sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`).
+- **Files**: a file dropped on the window while controlling is sent to the Mac at that place (the code of #1; not
+  tried on a real Mac since).
+
+## Unlocking a locked Mac
+
+Echo takes no input for a locked Mac. Two ways round that are in the program:
+
+- **In the window.** For a Mac that lets this computer unlock it (on the Mac: Echo Settings › Devices › this
+  computer › Unlock), the window asks for the Mac's password, types it there once and doesn't keep it.
+- **Over Apple Screen Sharing**, the way of #1, not tried since. With Screen Sharing or Remote Management on
+  in the Mac's System Settings and a login saved with `echo-linux auth set <mac>` (kept in the system keyring through
+  `secret-tool`, never in a file), `echo-linux unlock <mac>` or `connect --unlock` signs in over port 5900, unlocks
+  the screen and waits for Echo to say so. It keeps that connection open and idle while Echo is used, since macOS
+  locks the Mac again when it closes.
+
+## Files it keeps
+
+- `~/.local/share/echo/identity.p8` (`0600`): this computer's P-256 key
+- `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer
+- `~/.local/share/echo/paired.json` (`0600`): the Macs paired, by key hash, with their addresses
+- `$XDG_RUNTIME_DIR/echo/host.sock`: where `echo-linux host` and the bar's panel reach the copy that shares
+- `~/.local/state/echo/echo.log`: the launcher's log, with `--tui`
+- the system keyring (`org.freedesktop.secrets`): a Mac's unlock login, if one was saved
+
+## Build and test
+
+```sh
+cargo build --release
+cargo test --release
+harness/loopback.sh        # the host against scripted viewers that behave like Echo's own apps
+harness/panel.sh check     # the bar's panel, view by view
+```
+
+- **Wire**: `src/wire.rs` is Echo's wire at version 5, tested against Echo's own fixtures in
+  `../Tests/EchoWireTests/Fixtures/v5/`.
+- **Sharing**: `picture.rs` copies the screen (`wlr-screencopy`), `encode.rs` with `csrc/hevc_encode.c` encodes HEVC
+  4:4:4 through `hevc_nvenc`, `inject.rs` is the virtual pointer and keyboard, `share.rs` and `host.rs` are admission,
+  the session and the devices allowed, `announce.rs` and `invite.rs` are how a Mac and an iPhone find this computer.
+- **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
+  through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
+
+Both scripts run in a headless sway of their own, with a scratch identity and a port of their own, so neither
+touches the desktop or the service that shares it.
+
+What the tests set, and nothing else needs: `ECHO_FIND_SERVICE` names another Bonjour service than Echo's to look
+for, `ECHO_SETTINGS` another settings file, `ECHO_APP_DIR` another copy of the window's files for `echo-app`, and
+`ECHO_START=settings` opens the settings alone. For the window of a computer that is open: `ECHO_HOST_PORT` is the
+port of this computer's own sharing, which its list shows and switches (a test names a scratch host's, or the switch
+reaches the real service); `ECHO_APP` is the launcher it hands over to when it runs without Echo's window (empty for
+none); `ECHO_PRETEND` (`locked`, `unlock`, `lid`, `recording`, `failed`, `waiting`, `watch-only`, `accessibility`,
+`displays`) makes it show what a Mac in that state would have it show.
+
+`connect --events` says each step as a JSON line (`connecting`, `code`, `waiting`, `open`, `ended`, `failed`,
+`stopped`), and `ask` for what the person asked for in that window and Echo's own window does: `{"event":"ask",
+"what":"open","id":…}` as it leaves for another computer, `"what":"pair"`, and `"what":"settings"`. An `ended` that
+the other computer caused says `"by":"there"`, with `"why":"other-account"` where another account came in front on
+it.

@@ -4,6 +4,7 @@ use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=csrc/hevc_decode.c");
+    println!("cargo:rerun-if-changed=csrc/hevc_encode.c");
     println!("cargo:rerun-if-changed=csrc/wayland_inhibit.c");
 
     // 1. FFmpeg HEVC 4:4:4 low-latency decoder shim
@@ -14,12 +15,18 @@ fn main() {
         .probe("libavutil")
         .expect("libavutil (ffmpeg) development headers not found via pkg-config");
 
+    let swscale = pkg_config::Config::new()
+        .probe("libswscale")
+        .expect("libswscale (ffmpeg) development headers not found via pkg-config");
+
     let mut dec_build = cc::Build::new();
     dec_build.file("csrc/hevc_decode.c");
+    // The sharing side's encoder shim: libswscale for the colour conversion, libavcodec's hevc_nvenc for the GPU.
+    dec_build.file("csrc/hevc_encode.c");
     dec_build.flag_if_supported("-O3");
     dec_build.flag_if_supported("-Wall");
     dec_build.flag_if_supported("-Wextra");
-    for path in avcodec.include_paths.iter().chain(avutil.include_paths.iter()) {
+    for path in avcodec.include_paths.iter().chain(avutil.include_paths.iter()).chain(swscale.include_paths.iter()) {
         dec_build.include(path);
     }
     dec_build.compile("echo_hevc_decode");

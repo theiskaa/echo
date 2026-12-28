@@ -167,7 +167,7 @@ impl Identity {
     }
 }
 
-fn write_private_file(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write_private_file(path: &Path, data: &[u8]) -> Result<()> {
     fs::write(path, data)?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
     Ok(())
@@ -314,6 +314,12 @@ pub struct PairedMac {
     pub name: String,
     pub address: String,
     pub key_hash: String,
+    /// When it was last opened from here, in seconds since 1970; none for a Mac paired before this was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened: Option<u64>,
+    /// Whether its name was given here, and so stays whatever the Mac calls itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub renamed: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -361,15 +367,34 @@ impl PairedStore {
 
     pub fn remember(&mut self, name: String, address: String, key: KeyHash) -> Result<()> {
         let hex = key.to_hex();
+        let given = self.macs.get(&hex).filter(|mac| mac.renamed).map(|mac| mac.name.clone());
         self.macs.insert(
             hex.clone(),
             PairedMac {
-                name,
+                renamed: given.is_some(),
+                name: given.unwrap_or(name),
                 address,
                 key_hash: hex,
+                opened: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|since| since.as_secs()),
             },
         );
         self.save()
+    }
+
+    /// Calls the Mac paired with the key that starts with `key` by `name` from here on. Whether there was one.
+    pub fn rename(&mut self, key: &str, name: &str) -> Result<bool> {
+        let key = key.to_ascii_lowercase();
+        let name = name.trim();
+        if key.len() < 8 || name.is_empty() {
+            return Ok(false);
+        }
+        let Some(mac) = self.macs.iter_mut().find(|(hex, _)| hex.starts_with(&key)).map(|(_, mac)| mac) else {
+            return Ok(false);
+        };
+        mac.name = name.to_owned();
+        mac.renamed = true;
+        self.save()?;
+        Ok(true)
     }
 
     pub fn forget(&mut self, query: &str) -> Result<usize> {
