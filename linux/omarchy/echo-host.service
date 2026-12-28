@@ -1,0 +1,12 @@
+[Unit]
+Description=Echo: this computer, shared with your iPhone, iPad or Mac
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/echo-linux share
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

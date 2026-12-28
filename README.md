@@ -70,6 +70,21 @@ iPad, updates come through Apple.
 Read [how Echo checks devices and updates](docs/architecture.md#pairing-and-updates) or see
 [what stays on your devices](https://echotail.net/privacy). Please [report security concerns privately](SECURITY.md).
 
+## Omarchy
+
+Echo also runs on [Omarchy](https://omarchy.org). Your iPhone, iPad or Mac opens the computer, and
+the computer opens your Mac. Echo sits in Omarchy's bar and among its apps, and shares the computer
+from login on. It's built on the computer itself, and sharing it needs an NVIDIA GPU.
+
+```sh
+git clone https://github.com/theiskaa/echo.git
+cd echo
+linux/omarchy/install.sh
+```
+
+[Echo on Omarchy](docs/omarchy.md) says what it needs, how to set it up and how to connect each
+device. The program is in [`linux/`](linux/README.md).
+
 ## Contribution
 
 A [bug report](SUPPORT.md#ask-a-question-or-report-a-bug) with steps we can follow is a big help.
