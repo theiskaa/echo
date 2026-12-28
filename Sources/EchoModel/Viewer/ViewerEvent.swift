@@ -12,6 +12,8 @@ public enum ViewerEvent: Equatable, Sendable {
   case scale(ViewerScale)
   /// Shows the display with this id, as the list it was chosen from names it.
   case showDisplay(UInt32)
+  /// Always Open on This Display: from now on the Mac opens on the display with this id, or on its main one with nil.
+  case alwaysOpen(on: UInt32?)
   /// Disconnect, Cancel or Close.
   case leave
   /// Opens the same Mac again after the visit ended: Open Again, Try Again, Ask Again.

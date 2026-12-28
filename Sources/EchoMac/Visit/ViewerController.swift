@@ -80,10 +80,12 @@ final class ViewerController {
             showsStats: preferences.showStats,
             shortcut: preferences.controlShortcut,
             saving: Self.shown(saving.shown),
-            startsInControl: preferences.startsInControl
+            startsInControl: preferences.startsInControl,
+            keptDisplays: preferences.shared.keptDisplays
           )
         },
         opened: { [preferences] in preferences.shared.opened($0, at: now()) },
+        keepDisplay: { [preferences] in preferences.shared.keptDisplays[$0] = $1 },
         dial: dialling,
         rule: ReconnectRule(),
         awake: .activities,

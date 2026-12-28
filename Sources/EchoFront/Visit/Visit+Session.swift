@@ -339,7 +339,8 @@ extension Visit {
 
   // The visit takes in where a session has got to, and the front end hears what that brought.
   private func apply(_ update: ViewerState) {
-    guard let heard = state.heard(update) else {
+    let facts = front.facts()
+    guard let heard = state.heard(update, keptDisplays: facts.keptDisplays) else {
       return
     }
     if let picture = heard.firstPicture {
@@ -360,7 +361,7 @@ extension Visit {
     if state.knowsShownDisplay {
       files?.transfers.displayKnown()
     }
-    let name = state.macs(front.facts()).name.inSentence
+    let name = state.macs(facts).name.inSentence
     // The Mac saying it couldn't read what was copied answers a bring as a copy does, so what it offers after was not
     // asked for.
     if heard.clipboardUnread || heard.filesUnread {

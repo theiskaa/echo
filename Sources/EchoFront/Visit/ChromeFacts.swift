@@ -29,6 +29,8 @@ package struct ChromeFacts {
   package var unlockTry = UnlockTry.ready
   /// Whether it isn't known yet if the other Mac lets this device unlock it, as while reconnecting.
   package var unlockUnknown = false
+  /// The display the other Mac always opens on, if the person chose one.
+  package var keptDisplay: KeptDisplay?
   /// Why Pair Again… couldn't forget the Mac at that address, if it couldn't.
   package var pairAgainFailed: String?
   /// Whether the other Mac has a route into the tailnet stored, so a dial that found nobody was also tried there.

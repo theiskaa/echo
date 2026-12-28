@@ -203,7 +203,8 @@ struct ViewerPresenterSavingTests {
       here: .mac,
       looks: MacLooks(),
       showsStats: true,
-      shortcut: ControlShortcut(keyCode: 53, character: "⎋", modifiers: .command)
+      shortcut: ControlShortcut(keyCode: 53, character: "⎋", modifiers: .command),
+      keptDisplays: [:]
     )
     var iPad = mac
     (iPad.here, iPad.saving) = (.iPad, saving(.lowDataMode))

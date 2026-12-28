@@ -7,15 +7,15 @@ import Observation
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the scene
 /// went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab and
 /// ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys row
-/// shows, whether Echo plays haptics, whether ⌘. goes as Esc, the key that makes a trackpad's swipe the Mac's, how
-/// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
-/// with no pick, whether Live and Line show over the keyboard, whether the tip about the Mac trackpad's gestures has
-/// shown, whether Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the
-/// keys row as the person arranged it with their own shortcuts, whether its middle has shown that it scrolls, the zoom
-/// each Mac's displays were last left at, the zoom the picture zooms to as the keyboard comes over text too small to
-/// type into and whether it does, how fast Trackpad mode's pointer goes, the places on Trackpad mode's pad as the
-/// person has them, the Macs each paired Mac said its tailnet has, the actions last run from the command palette, and
-/// where files sent or pasted go on the Macs.
+/// shows, whether Echo plays haptics, whether ⌘. goes as Esc, the key that makes a trackpad's swipe the Mac's, how many
+/// times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac with
+/// no pick, whether Live and Line show over the keyboard, whether the tip about the Mac trackpad's gestures has shown,
+/// whether Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row
+/// as the person arranged it with their own shortcuts, whether its middle has shown that it scrolls, the zoom each
+/// Mac's displays were last left at, the display each Mac always opens on, the zoom the picture zooms to as the
+/// keyboard comes over text too small to type into and whether it does, how fast Trackpad mode's pointer goes, the
+/// places on Trackpad mode's pad as the person has them, the Macs each paired Mac said its tailnet has, the actions
+/// last run from the command palette, and where files sent or pasted go on the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {

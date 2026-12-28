@@ -91,7 +91,8 @@ final class RecordedFront {
     here: .mac,
     looks: MacLooks(),
     showsStats: false,
-    shortcut: ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command)
+    shortcut: ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command),
+    keptDisplays: [:]
   )
 
   private let identity: Identity
@@ -160,6 +161,7 @@ final class RecordedFront {
         return facts
       },
       opened: { [self] in record(.opened($0)) },
+      keepDisplay: { [self] in facts.keptDisplays[$0] = $1 },
       dial: dialling ?? inTurn,
       rule: ReconnectRule(),
       awake: awake,

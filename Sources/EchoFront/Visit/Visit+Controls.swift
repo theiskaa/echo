@@ -69,6 +69,8 @@ extension Visit {
       if let ask = state.choose(display: id) {
         show(ask)
       }
+    case .alwaysOpen(let id):
+      alwaysOpen(on: id)
     case .leave, .close:
       disconnect()
     case .codesMatch:
@@ -270,6 +272,20 @@ extension Visit {
     Task { [session] in
       await session?.pictureNeverDrew()
     }
+  }
+
+  // The Mac opens on this display from the next visit on, or on its main one with nil; the picture stays where it is. A
+  // display gone since the menu opened changes nothing.
+  private func alwaysOpen(on id: UInt32?) {
+    let display = id.flatMap(state.display)
+    guard let mac = state.opened?.choiceID, id == nil || display != nil else {
+      return
+    }
+    if let id {
+      state.stay(on: id)
+    }
+    front.keepDisplay(mac, display.map(KeptDisplay.init))
+    redraw()
   }
 
   /// Hears the other Mac's sound, or mutes it, as a press of the speaker over the picture does now; nothing while no

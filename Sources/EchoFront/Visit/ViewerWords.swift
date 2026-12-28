@@ -9,6 +9,10 @@ package enum ViewerWords {
     localized: "Display",
     comment: "Viewer: names the list of the other Mac's displays, as its own menu or as a heading over them"
   )
+  static let alwaysOpenItem = String(
+    localized: "Always Open on This Display",
+    comment: "Viewer: under the list of the other Mac's displays, ticked while the Mac opens on the one shown"
+  )
   static let stats = String(localized: "Stats", comment: "Viewer: shows the stats")
   static let fit = String(localized: "Fit", comment: "Viewer: the whole screen in the window")
   static let actual = String(localized: "100%", comment: "Viewer: one pixel there per pixel here")

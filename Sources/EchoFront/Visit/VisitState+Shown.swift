@@ -96,6 +96,7 @@ extension VisitState {
     )
     made.between = zoom.between
     made.unlockTry = unlockTry
+    made.keptDisplay = opened.flatMap { facts.keptDisplays[$0.choiceID] }
     return made
   }
 

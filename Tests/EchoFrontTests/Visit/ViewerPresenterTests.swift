@@ -166,6 +166,19 @@ struct ViewerPresenterTests {
     #expect(Self.names(unnamed) == ["Built-in Retina Display", ViewerWords.display(2)])
   }
 
+  @Test("Always Open on This Display is ticked only while the shown display is the one the Mac opens on")
+  func opensOnShown() {
+    let studio = DisplayInfo.retina(id: 2, name: "Studio", width: 2560, height: 1440)
+    var watching = Watching.sample()
+    watching.displays = [.builtIn, studio]
+    watching.display = studio
+    var facts = ChromeFacts.sample(.connected(watching))
+    for (kept, ticked) in [(nil, false), (DisplayInfo.builtIn, false), (studio, true)] {
+      facts.keptDisplay = kept.map(KeptDisplay.init)
+      #expect(ViewerPresenter.chrome(facts).opensOnShown == ticked)
+    }
+  }
+
   @Test("displays that share a name keep their numbers whichever is the main one, and take no other display's name")
   func sameNames() {
     var watching = Watching.sample()

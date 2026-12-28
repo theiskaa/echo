@@ -10,6 +10,10 @@ nonisolated struct MobileMacMenu: Equatable {
   var displays: [DisplayChoice]
   /// The id of the one of `displays` shown; nil without a choice.
   var shownDisplay: UInt32?
+  /// "Always Open on This Display", under them.
+  var alwaysOpenItem: String
+  /// Whether the Mac always opens on the display shown.
+  var opensOnShown: Bool
   /// Whether Switch Apps and Spotlight take ⌥Tab and ⌥Space as their keys, as while those are remapped.
   var remapped: Bool
   /// "Disconnect", or "Cancel" before the Mac let this device in.

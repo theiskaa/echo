@@ -95,10 +95,12 @@ struct SharedPreferencesTests {
     let store = PreferenceStore.live(suite.defaults)
     let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: true)
     let preferences = SharedPreferences(store, defaults: Self.firsts)
+    let display = KeptDisplay(.builtIn)
     for id in [work.choiceID, "work.local", "mini.local"] {
       preferences.opened(id, at: Date(timeIntervalSince1970: 1))
       preferences.macLooks.keep(MacLook(name: "Desk"), for: id)
       preferences.zooms[id] = ["1": KeptZoom(zoom: 2, middle: .zero)]
+      preferences.keptDisplays[id] = display
     }
     preferences.forget(work)
     let again = SharedPreferences(store, defaults: Self.firsts)
@@ -108,6 +110,7 @@ struct SharedPreferencesTests {
       #expect(Array(kept.lastOpened.keys) == ["mini.local"])
       #expect(Array(kept.wireVersions.keys) == ["mini.local"])
       #expect(Array(kept.zooms.keys) == ["mini.local"])
+      #expect(kept.keptDisplays == ["mini.local": display])
       #expect(kept.macLooks == looks)
     }
   }
@@ -191,10 +194,11 @@ struct SharedPreferencesTests {
     let another = SharedPreferences(store, defaults: Self.firsts)
     another.opened("desk", at: Date(timeIntervalSinceReferenceDate: 786_000_000))
     another.zooms["desk"] = ["1": KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5))]
+    another.keptDisplays["desk"] = KeptDisplay(.builtIn)
     another.macLooks.keep(MacLook(name: "Desk"), for: "desk")
     func isTaken() -> Bool {
       copy.lastOpened == another.lastOpened && copy.wireVersions == another.wireVersions
-        && copy.zooms == another.zooms && copy.macLooks == another.macLooks
+        && copy.zooms == another.zooms && copy.keptDisplays == another.keptDisplays && copy.macLooks == another.macLooks
     }
     #expect(!isTaken())
     copy.readListsAgain()
