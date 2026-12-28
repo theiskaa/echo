@@ -1,22 +1,26 @@
 mod announce;
 mod chrome;
 mod clipboard;
+mod copies;
 mod decode;
 mod encode;
 mod files;
 mod found;
+mod freshness;
 mod host;
 mod identity;
 mod inhibit;
 mod inject;
 mod invite;
 mod keymap;
+mod output;
 mod paint;
 mod picture;
 mod render;
 mod screen;
 mod session;
 mod share;
+mod shortcuts;
 mod stock;
 mod tailscale;
 mod timing;
@@ -1860,7 +1864,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     // Send local Linux Wayland clipboard + ⌘V atomically via EchoWire v5 Paste!
                     if down
                         && is_cmd_v(mac_code, echo_mods)
-                        && let Some(text) = clipboard::read_text()
+                        && let Some(text) = clipboard::read_shareable_text()
                         && text.len() <= CLIPBOARD_MAX_BYTES
                     {
                         self.send_input(InputMessage::Paste {

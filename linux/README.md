@@ -75,8 +75,9 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   `Super + Space` or `Super + Tab` reach the Mac as Command shortcuts. The same tap gives the keyboard back.
 - `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt), and `C` in its place syncs the
   clipboard.
-- **Clipboard**: Command + V sends this computer's clipboard text (`wl-paste`) with the key. As control stops, the
-  window sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`).
+- **Clipboard**: Command + V sends this computer's clipboard text (`wl-paste`) with the key, but not what a password
+  manager marks as a password. As control stops, the window sends `LetGo` and what was copied on the Mac comes to this
+  clipboard (`wl-copy`).
 - **Files**: a file dropped on the window while controlling is sent to the Mac at that place (the code of #1; not
   tried on a real Mac since).
 

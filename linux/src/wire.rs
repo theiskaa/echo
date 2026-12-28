@@ -1579,6 +1579,32 @@ pub enum InputMessage {
 }
 
 impl InputMessage {
+    /// When the viewer queued it, on the viewer's clock.
+    pub fn sent(&self) -> Option<u64> {
+        match self {
+            Self::Key { sent, .. }
+            | Self::Pointer { sent, .. }
+            | Self::Click { sent, .. }
+            | Self::Scroll { sent, .. }
+            | Self::TypedText { sent, .. }
+            | Self::SystemAction { sent, .. }
+            | Self::Paste { sent, .. }
+            | Self::Unlock { sent, .. } => Some(*sent),
+            Self::FrameAck { .. } | Self::LetGo | Self::DraggedOut | Self::Clipboard(_) => None,
+        }
+    }
+
+    /// Whether it lets go of something held, or ends a scroll.
+    pub fn releases(&self) -> bool {
+        match self {
+            Self::Key { down, .. } | Self::Click { down, .. } => !down,
+            Self::Scroll { phase, momentum, .. } => {
+                matches!(phase, ScrollPhase::Ended | ScrollPhase::Cancelled) || *momentum == ScrollMomentum::Ended
+            }
+            _ => false,
+        }
+    }
+
     pub fn stamp(self, now: u64) -> Self {
         match self {
             Self::Key {

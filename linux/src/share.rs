@@ -3,6 +3,7 @@
 //! are the shared Mac's, in `Sources/EchoLink/Trust/Admission+SharedMac.swift` and `Sources/EchoHost`.
 
 use crate::announce::{self, Announce};
+use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
 use crate::inject::Injector;
@@ -34,9 +35,11 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(5);
 const UNPAIRED_LONGEST: usize = 512;
 // How long a viewer is given to close after it is told the session ended, so the notice isn't cut off.
 const GOODBYE: Duration = Duration::from_millis(500);
-// A viewer asks the time twenty times a second; one not heard for this long can't let go of what it holds, so it
-// is let go for it, and a key held doesn't go on repeating here.
-const QUIET: Duration = Duration::from_secs(1);
+// A viewer asks the time twenty times a second; one not heard for this long can't let go of what it holds, so it is let
+// go for it: keys first, as one held repeats here, where a viewer that is heard would have stopped it. Then the
+// modifiers and the buttons, as `HostSession` does, after as long as a viewer waits before it gives a link up.
+const QUIET_KEYS: Duration = Duration::from_secs(1);
+const QUIET: Duration = Duration::from_secs(5);
 
 // The most connections waiting to be let in at once, from one address and from all. Not measured: a device looking for
 // this computer and one opening it come a handful at a time (`DoorPace` counts them), so eight is room for two such
@@ -381,25 +384,38 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
 
     let (quiet_clock, releases) = (clock.clone(), injector.clone());
     let quiet = tokio::spawn(async move {
-        let mut released = false;
+        // The limit this silence has already been let go for; zero while the viewer is heard.
+        let mut released = Duration::ZERO;
         loop {
-            tokio::time::sleep(QUIET / 4).await;
+            tokio::time::sleep(QUIET_KEYS / 4).await;
             let last = heard.load(Ordering::Relaxed);
-            let is_quiet = last != 0 && quiet_clock.now_ns().saturating_sub(last) > QUIET.as_nanos() as u64;
-            if is_quiet && !released {
-                warn!("The viewer has gone quiet: what it held is let go");
-                releases.release();
+            let silence = Duration::from_nanos(if last == 0 { 0 } else { quiet_clock.now_ns().saturating_sub(last) });
+            let reached = passed(silence);
+            if reached > released {
+                if reached == QUIET {
+                    warn!("The viewer has been quiet for {} s: all it held is let go", QUIET.as_secs());
+                    releases.release();
+                } else {
+                    warn!("The viewer has been quiet for {} s: the keys it held are let go", QUIET_KEYS.as_secs());
+                    releases.release_keys();
+                }
             }
-            released = is_quiet;
+            released = reached;
         }
     });
 
     let (acknowledged, posts) = (picture.clone(), injector.clone());
     let mut input = tokio::spawn(async move {
+        let mut freshness = Freshness::default();
         loop {
-            match recv_input_known(&mut input_rx).await? {
+            let message = recv_input_known(&mut input_rx).await?;
+            let is_fresh = freshness.admits(&message, clock.now_ns());
+            match message {
                 InputMessage::FrameAck { id, .. } => acknowledged.ask(Ask::Acknowledged(id)),
-                message => posts.post(message),
+                // Its key would be late, but its text is what the person copied last.
+                InputMessage::Paste { text, .. } if !is_fresh => posts.copy(text),
+                message if is_fresh => posts.post(message),
+                _ => {}
             }
         }
         #[allow(unreachable_code)]
@@ -436,6 +452,11 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     connection.close(0u32.into(), b"session ended");
     info!("The session with \"{viewer}\" is over: {why}");
     Ok(())
+}
+
+// The longest of the two limits this silence has passed; zero before the first.
+fn passed(silence: Duration) -> Duration {
+    [QUIET, QUIET_KEYS].into_iter().find(|limit| silence > *limit).unwrap_or_default()
 }
 
 // Why the session's task ended: what went wrong, or the words for one that only finished.
@@ -557,6 +578,13 @@ mod tests {
         assert!(door.enter(phone).is_some());
         held.pop();
         assert!(door.enter(crowd).is_some(), "one that leaves gives its place back");
+    }
+
+    #[test]
+    fn a_silent_viewers_keys_go_after_a_second_and_the_rest_after_five() {
+        assert_eq!(passed(Duration::from_millis(900)), Duration::ZERO);
+        assert_eq!(passed(Duration::from_millis(1100)), QUIET_KEYS);
+        assert_eq!(passed(Duration::from_millis(5100)), QUIET);
     }
 
     #[test]

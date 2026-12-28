@@ -872,14 +872,14 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
     clock_check(&session, &mut report);
 
     if options.quiet {
-        // A viewer whose link stalls while it holds a key: here the key would go on repeating.
+        // A viewer whose link stalls while it holds Shift: here it would stay held.
         key(&session, 56, true, 1);
         tokio::time::sleep(Duration::from_millis(100)).await;
         session.asks_time.store(false, Ordering::Relaxed);
-        tokio::time::sleep(Duration::from_millis(1700)).await;
+        tokio::time::sleep(Duration::from_millis(6500)).await;
         session.asks_time.store(true, Ordering::Relaxed);
         key(&session, 56, false, 0);
-        println!("NOTE the viewer went quiet for 1.7 s holding Shift: the host's log says whether it let go");
+        println!("NOTE the viewer went quiet for 6.5 s holding Shift: the host's log says whether it let go");
         tokio::time::sleep(Duration::from_millis(300)).await;
     }
 

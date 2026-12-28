@@ -252,13 +252,18 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
-- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what this computer's clipboard holds, and what
-  you copy on the Mac is on this computer's clipboard when you give the keyboard back.
+- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what this computer's clipboard holds, but not what
+  a password manager marks as a password. What you copy on the Mac is on this computer's clipboard when you give the
+  keyboard back.
 - **One computer is open at a time.** Another one chosen from the list is asked about first.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
 and its keys, clicks, typing and pasted text arrive here. The bar's icon shows that a device is connected, and its
 panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes.
+
+On that device, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a letter none of
+Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z` would stop the
+program there. Text copied on this computer goes to the device, but not what a password manager marks as a password.
 
 ## Update and uninstall
 
@@ -358,6 +363,6 @@ Open This Computer…
 - No sound, no files, and no unlocking this computer from a device.
 - This computer's name is set by the installer. Its settings show it and can't change it.
 - The window and the panel have a dark look only.
-- Typing that waited out a stall of the link is typed when it arrives. An iPhone holds back what is typed over a
-  stall of more than a second.
+- What a device types or clicks here while the link stalls for more than a second is dropped, and has to be done
+  again.
 - The first-run introduction of the Mac app isn't here.

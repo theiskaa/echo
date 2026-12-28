@@ -729,7 +729,7 @@ async fn run_session(
                     }
                 }
                 SessionCommand::SyncClipboard => {
-                    let local_text = tokio::task::spawn_blocking(clipboard::read_text)
+                    let local_text = tokio::task::spawn_blocking(clipboard::read_shareable_text)
                         .await
                         .ok()
                         .flatten();
