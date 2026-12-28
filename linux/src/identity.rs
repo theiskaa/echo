@@ -2,9 +2,8 @@
 //! pairing code derivation, and persistent paired-Mac store under XDG data dir.
 
 use anyhow::{Context, Result, bail};
-use p256::ecdsa::{DerSignature, SigningKey, signature::Signer};
-use p256::pkcs8::{DecodePrivateKey, EncodePrivateKey};
-use rand::rngs::OsRng;
+use ring::rand::SystemRandom;
+use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -133,40 +132,35 @@ impl Identity {
         let dir = data_dir()?;
         let key_path = dir.join("identity.p8");
 
-        let signing_key = if key_path.exists() {
-            let der = fs::read(&key_path)
-                .with_context(|| format!("reading identity key {}", key_path.display()))?;
-            SigningKey::from_pkcs8_der(&der).context("parsing stored PKCS#8 P-256 key")?
+        let key_pkcs8_der = if key_path.exists() {
+            fs::read(&key_path).with_context(|| format!("reading identity key {}", key_path.display()))?
         } else {
-            let key = SigningKey::random(&mut OsRng);
-            let der = key
-                .to_pkcs8_der()
-                .context("encoding PKCS#8 P-256 key")?;
-            write_private_file(&key_path, der.as_bytes())?;
-            key
+            let der = new_key()?;
+            write_private_file(&key_path, &der)?;
+            der
         };
-
-        Self::from_signing_key(&signing_key, common_name)
+        Self::from_key(key_pkcs8_der, common_name)
     }
 
-    pub fn from_signing_key(signing_key: &SigningKey, common_name: &str) -> Result<Self> {
-        let verifying = signing_key.verifying_key();
-        let point = verifying.to_encoded_point(false);
-        let point_bytes = point.as_bytes();
-        let key_hash = KeyHash::from_x963_point(point_bytes);
-        let cert_der = build_self_signed_cert(signing_key, point_bytes, key_hash, common_name);
-        let key_pkcs8_der = signing_key
-            .to_pkcs8_der()
-            .context("encoding PKCS#8 P-256 key")?
-            .as_bytes()
-            .to_vec();
-
-        Ok(Self {
-            key_hash,
-            cert_der,
-            key_pkcs8_der,
-        })
+    /// Who the P-256 key, as PKCS#8, says this computer is.
+    pub fn from_key(key_pkcs8_der: Vec<u8>, common_name: &str) -> Result<Self> {
+        let random = SystemRandom::new();
+        let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &key_pkcs8_der, &random)
+            .map_err(|e| anyhow::anyhow!("this computer's key can't be read: {e}"))?;
+        let point = key.public_key().as_ref();
+        let key_hash = KeyHash::from_x963_point(point);
+        let to_sign = certificate_to_sign(point, key_hash, common_name);
+        let signature = key.sign(&random, &to_sign).map_err(|_| anyhow::anyhow!("this computer's key can't sign"))?;
+        let cert_der = der_sequence(&[to_sign, signature_algorithm(), der_bit_string(signature.as_ref())]);
+        Ok(Self { key_hash, cert_der, key_pkcs8_der })
     }
+}
+
+/// A new P-256 key, as PKCS#8.
+pub(crate) fn new_key() -> Result<Vec<u8>> {
+    EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
+        .map(|key| key.as_ref().to_vec())
+        .map_err(|_| anyhow::anyhow!("a key for this computer can't be made"))
 }
 
 /// Writes a file only this user can read, whole or not at all: a crash or a full disk leaves the one before it.
@@ -198,20 +192,18 @@ fn hold_files() -> Result<fs::File> {
     Ok(held)
 }
 
-/// Port of `Sources/EchoLink/Identity/SelfSignedCertificate.swift` + `DER.swift`.
-/// Produces the exact X.509 v3 P-256 self-signed cert shape Apple Security.framework expects.
-fn build_self_signed_cert(
-    signing_key: &SigningKey,
-    uncompressed_point: &[u8],
-    hash: KeyHash,
-    common_name: &str,
-) -> Vec<u8> {
-    let ecdsa_with_sha256: &[u64] = &[1, 2, 840, 10_045, 4, 3, 2];
+fn signature_algorithm() -> Vec<u8> {
+    let ecdsa_with_sha256 = &[1, 2, 840, 10_045, 4, 3, 2];
+    der_sequence(&[der_oid(ecdsa_with_sha256)])
+}
+
+/// What is signed in the certificate: port of `Sources/EchoLink/Identity/SelfSignedCertificate.swift` + `DER.swift`,
+/// the exact X.509 v3 P-256 self-signed shape Apple's Security framework expects.
+fn certificate_to_sign(uncompressed_point: &[u8], hash: KeyHash, common_name: &str) -> Vec<u8> {
     let ec_public_key: &[u64] = &[1, 2, 840, 10_045, 2, 1];
     let prime256v1: &[u64] = &[1, 2, 840, 10_045, 3, 1, 7];
     let oid_cn: &[u64] = &[2, 5, 4, 3];
 
-    let algorithm = der_sequence(&[der_oid(ecdsa_with_sha256)]);
     let subject = der_sequence(&[der_set(&[der_sequence(&[
         der_oid(oid_cn),
         der_utf8_string(common_name),
@@ -220,10 +212,10 @@ fn build_self_signed_cert(
     let mut serial = hash.0[..16].to_vec();
     serial[0] &= 0x7F;
 
-    let tbs = der_sequence(&[
+    der_sequence(&[
         der_explicit(0, &der_integer(&[2])), // v3
         der_integer(&serial),
-        algorithm.clone(),
+        signature_algorithm(),
         subject.clone(),
         der_sequence(&[
             der_utc_time("250101000000Z"),
@@ -234,10 +226,7 @@ fn build_self_signed_cert(
             der_sequence(&[der_oid(ec_public_key), der_oid(prime256v1)]),
             der_bit_string(uncompressed_point),
         ]),
-    ]);
-
-    let sig: DerSignature = signing_key.sign(&tbs);
-    der_sequence(&[tbs, algorithm, der_bit_string(sig.as_bytes())])
+    ])
 }
 
 fn der_element(tag: u8, content: &[u8]) -> Vec<u8> {
@@ -448,8 +437,7 @@ mod tests {
 
     #[test]
     fn self_signed_cert_extracts_matching_key_hash() {
-        let key = SigningKey::random(&mut OsRng);
-        let id = Identity::from_signing_key(&key, "test-linux").unwrap();
+        let id = Identity::from_key(new_key().unwrap(), "test-linux").unwrap();
         let parsed = KeyHash::from_x509_der(&id.cert_der).unwrap();
         assert_eq!(parsed, id.key_hash);
     }
