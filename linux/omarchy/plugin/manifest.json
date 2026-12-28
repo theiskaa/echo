@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "tgomareli.echo",
+  "name": "Echo",
+  "version": "0.1.0",
+  "author": "tgomareli",
+  "description": "Share this computer with Echo on an iPhone, iPad or Mac: a code to scan, who is connected, and which devices you allowed.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Echo",
+    "description": "Share this computer with Echo",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "command": "",
+      "port": 7678
+    }
+  }
+}

@@ -1,0 +1,50 @@
+#!/bin/bash
+# Takes Echo out of this Omarchy: its place in the bar, its window among your apps, its service, and the program.
+#
+#   uninstall.sh [--forget]    with --forget, what Echo keeps in ~/.local/share/echo goes too: this computer's key,
+#                              the devices allowed, and the Macs it was paired with. Each has to be paired again.
+#                              What its settings keep, in ~/.config/echo-linux, goes with them.
+set -euo pipefail
+
+bin=$HOME/.local/bin/echo-linux
+unit=$HOME/.config/systemd/user/echo-host.service
+plugin=$HOME/.config/omarchy/plugins/tgomareli.echo
+lib=$HOME/.local/lib/echo-linux
+launcher=$HOME/.local/bin/echo-app
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+kept=${XDG_CONFIG_HOME:-$HOME/.config}/echo-linux
+id=tgomareli.echo
+
+forget=0
+case "${1:-}" in
+  "") ;;
+  --forget) forget=1 ;;
+  -h | --help) sed -n '2,6p' "$0" | cut -c3-; exit 0 ;;
+  *) echo "uninstall: unknown option: $1" >&2; exit 1 ;;
+esac
+
+export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+
+systemctl --user disable --now echo-host.service 2> /dev/null || true
+rm -f "$unit"
+systemctl --user daemon-reload
+
+# Out of the bar first, so the shell doesn't keep a place for a plugin that is gone.
+omarchy-shell -q shell setPluginEnabled $id false
+rm -rf "$plugin"
+omarchy-shell -q shell rescanPlugins
+
+# Its window, closed first if it is open.
+[[ -x $launcher ]] && "$launcher" --quit
+rm -rf "$lib"
+rm -f "$launcher" "$data/applications/echo-linux.desktop"
+rm -f "$data"/icons/hicolor/{256x256,512x512}/apps/echo-linux.png
+command -v update-desktop-database > /dev/null && update-desktop-database -q "$data/applications" || true
+rm -f "$bin"
+
+if (( forget )); then
+  rm -rf "$data/echo" "$kept"
+  echo "Echo is out, with its key, the devices it allowed, the Macs it was paired with, and its settings."
+else
+  echo "Echo is out. Its key and the devices allowed are kept, in $data/echo, and its settings, in $kept."
+fi
