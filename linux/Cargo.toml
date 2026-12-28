@@ -1,6 +1,6 @@
 [package]
 name = "echo-linux"
-version = "0.5.0"
+version = "0.1.0"
 edition = "2024"
 description = "Echo for Linux: shares this computer with Echo on a Mac, an iPhone or an iPad, and opens a Mac that shares"
 license = "MIT"
