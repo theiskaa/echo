@@ -540,11 +540,12 @@ struct StageInputLineTests {
     #expect(input.typed.waiting.isEmpty)
     #expect(input.typed.composing.isEmpty)
     #expect(!input.lineWaits)
-    // Control stopping puts the keyboard away and the stage stops taking the keys; then Line and the password field
-    // each end. The stage is told of each.
+    // Control stopping puts the keyboard away for a moment and the stage stops taking the keys; then the keyboard, Line
+    // and the password field each end. The stage is told of each.
     #expect(
       told.all == [
-        "false true true true true", "false true true true true", "false false true false true",
+        "false true true true true", "false true true true true", "false true true true true",
+        "false false true false true",
         "false false false false false",
       ]
     )

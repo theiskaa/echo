@@ -4,18 +4,19 @@ import EchoWire
 
 extension StageInput {
   /// The keys row's Keyboard key: the on-screen keyboard comes while controlling, or while paused with control to come
-  /// back, or goes.
+  /// back, or goes; one that would have come back by itself stays away.
   func toggleKeyboard() {
     fieldKeyboard.personChose()
-    typing = !typing && (controlling || controlReturns)
+    typing = !keyboardAsked && (controlling || controlReturns)
   }
 
   /// The on-screen keyboard went by its own key, or its text input stopped taking the keys: the person's own hide
-  /// only while it was still asked for.
+  /// only while it was still up.
   func keyboardHidden() {
-    if typing {
-      fieldKeyboard.personChose()
+    guard typing else {
+      return
     }
+    fieldKeyboard.personChose()
     typing = false
   }
 

@@ -38,17 +38,16 @@ final class StageInput {
   private(set) var lessonEnded = false
   // What of the fingers' input reaches the Mac while the lesson is practised.
   @ObservationIgnored private(set) var practice = PracticeGate()
-  /// Whether the on-screen keyboard is up while controlling, and over a pause control comes back from: asked for with
-  /// the keys row's Keyboard key, or brought as focus on the Mac entered a field. Its going lets everything held come
-  /// up, a held Delete first.
-  var typing = false {
+  // Where the on-screen keyboard stands: asked for with the keys row's Keyboard key, or brought as focus on the Mac
+  // entered a field. Its going lets everything held come up, a held Delete first.
+  private var keyboard = OnScreenKeyboard.away {
     didSet {
-      guard typing != oldValue else {
+      guard keyboard != oldValue else {
         return
       }
-      if !typing {
+      if oldValue == .up {
         keyboardWent()
-      } else if words.isEmpty {
+      } else if typing, words.isEmpty {
         line = events.lineKept()
       }
       showTyped()
@@ -56,6 +55,19 @@ final class StageInput {
         follower.keysChanged()
       }
     }
+  }
+  /// Whether the on-screen keyboard is up.
+  var typing: Bool {
+    get {
+      keyboard == .up
+    }
+    set {
+      keyboard = newValue ? .up : .away
+    }
+  }
+  /// Whether the on-screen keyboard is up, or comes back by itself.
+  var keyboardAsked: Bool {
+    keyboard != .away
   }
   /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
   /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert. Held text's
@@ -107,9 +119,9 @@ final class StageInput {
   }
   /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus:
   /// as GameController or Echo's own keyboard tells, or as a key comes from one.
-  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless Line owns the
-  /// edits, an empty line too, which the keyboard's keys go on writing, and the keys row gives way at once, as after a
-  /// key typed on it.
+  /// One newly attached is what the person is about to type on: the on-screen keyboard goes for good, unless it writes
+  /// a line in Line, or will as it comes back, an empty line too, which the keyboard's keys go on writing. The keys row
+  /// gives way at once, as after a key typed on it.
   /// With none attached, the row shows by itself, and whatever the last one held comes up on the Mac, as its ups may
   /// never come.
   var hardwareKeyboard: Bool {
@@ -118,7 +130,9 @@ final class StageInput {
         return
       }
       if hardwareKeyboard {
-        typing = lineEdits
+        if !line || secret {
+          typing = false
+        }
         note(.keyOrClick)
       } else {
         lineKeys = []
@@ -577,9 +591,9 @@ final class StageInput {
   }
 
   /// Everything under way here stops, as control stopped: keys, repeats, remaps, buttons, a coast, and whatever those
-  /// following the input have under way, as the views' gestures and glides. The on-screen keyboard goes too, but for a
-  /// pause control comes back from, through which what is typed waits. The let go that frees what is held on the Mac
-  /// follows at once, as the device stops holding it (``tellHold()``).
+  /// following the input have under way, as the views' gestures and glides. What is still being dictated is dropped
+  /// too, but for a pause control comes back from, through which what is typed waits. The let go that frees what is
+  /// held on the Mac follows at once, as the device stops holding it (``tellHold()``).
   func letGo() {
     // With ⌘ or ⌃ down the next key was to be a command's: typed over the pause that let them go, it is no text.
     if commands {
@@ -629,10 +643,9 @@ final class StageInput {
     fence = DisplayFence()
   }
 
-  // Control won't come back by itself: the on-screen keyboard goes, where what waits goes may have changed by the time
-  // control is taken again, and what is still being dictated is dropped.
+  // Control stopped, and not for a pause it comes back from. What waits stays here, as where it goes may have changed
+  // by the time control is taken again, and what is still being dictated is dropped.
   private func typingEnds() {
-    typing = false
     typedMayMove()
     words.dropDictation()
   }
@@ -811,8 +824,9 @@ final class StageInput {
       }
       trackpadRoomChanged()
     }
+    keyboardFollows(focus, taking: taking)
     // A pause that stopped control and now won't give it back, as the person chose to watch meanwhile, stops it for
-    // good: the on-screen keyboard goes, what waited on its return is dropped, and the let go goes.
+    // good: what waited on its return is dropped, and the let go goes.
     if !controlling, !controlReturns {
       typingEnds()
       if visit?.owesLetGo == true, visit?.controlStopped() == true {
@@ -831,6 +845,19 @@ final class StageInput {
       }
     }
     askForFocus()
+  }
+
+  // The on-screen keyboard goes for good as control does, and for a moment while the person looks elsewhere or has
+  // something over the picture. It comes back only to a live picture, as a password typed before one is dropped. A
+  // visit carried on after a pause has no chrome until it is drawn, so nothing says yet whether control went.
+  private func keyboardFollows(_ focus: WindowFocus, taking: Bool) {
+    if let chrome, InputRoute.stopsForGood(focus, chrome) {
+      keyboard = .away
+    } else if typing, !taking {
+      keyboard = .returns
+    } else if controlling, keyboard == .returns {
+      keyboard = .up
+    }
   }
 
   // Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while

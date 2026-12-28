@@ -9,10 +9,10 @@ public struct WindowItemsState: Equatable, Sendable {
   public var keys: String
   /// "Customize Keys…".
   public var customize: String
-  /// "Show Keyboard", or "Hide Keyboard" while Echo's keyboard is up; nil while the keys row's own key does it, a
-  /// hardware keyboard is attached, or the menu bar holds it.
+  /// "Show Keyboard", or "Hide Keyboard" while Echo's keyboard is up or comes back by itself; nil while the keys
+  /// row's own key does it, a hardware keyboard is attached, or the menu bar holds it.
   public var keyboard: String?
-  /// Whether Echo's keyboard is up, which Hide Keyboard puts away.
+  /// Whether Echo's keyboard is up, or comes back by itself, which Hide Keyboard puts away.
   public var keyboardUp: Bool
   /// How fingers point on this Mac from now on, while controlling; nil otherwise.
   public var pointing: PointingItemState?

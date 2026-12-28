@@ -1378,6 +1378,83 @@ struct StageInputTypingTests {
     #expect(!input.typing)
   }
 
+  @Test("the on-screen keyboard, if it was up, comes back after a look elsewhere or something over the picture")
+  func keyboardComesBack() {
+    let (input, _) = StageInput.controlling()
+    input.toggleKeyboard()
+    input.activeChanged(false)
+    #expect(!input.typing)
+    input.activeChanged(true)
+    #expect(input.typing)
+    input.cover(true)
+    input.activeChanged(false)
+    input.activeChanged(true)
+    #expect(!input.typing)
+    input.cover(false)
+    #expect(input.typing)
+    input.keyboardHidden()
+    input.draw(.studio(.controlling))
+    #expect(!input.typing)
+    input.activeChanged(false)
+    input.activeChanged(true)
+    #expect(!input.typing)
+  }
+
+  @Test("back from another app the on-screen keyboard waits for the live picture, so nothing typed goes astray")
+  func keyboardWaitsForThePicture() throws {
+    let (input, _) = StageInput.controlling()
+    input.toggleKeyboard()
+    input.activeChanged(false)
+    // The visit carried on, not drawn yet.
+    try input.begin(#require(input.visit))
+    input.draw(paused)
+    input.activeChanged(true)
+    #expect(!input.typing)
+    input.draw(.studio(.controlling))
+    #expect(input.typing)
+  }
+
+  @Test("the stage giving up the keys under a cover isn't the person hiding the on-screen keyboard, which comes back")
+  func keyboardComesBackUncovered() {
+    let (input, _) = StageInput.controlling()
+    input.toggleKeyboard()
+    input.cover(true)
+    input.keyboardHidden()
+    input.cover(false)
+    #expect(input.typing)
+  }
+
+  @Test("an on-screen keyboard gone for a moment stays away once control ends, it is hidden, or a hardware one comes")
+  func keyboardStaysAway() {
+    let acts: [(StageInput) -> Void] = [
+      { $0.draw(.studio(.watching)) },
+      { $0.end() },
+      { $0.toggleKeyboard() },
+      { $0.hardwareKeyboard = true },
+    ]
+    for act in acts {
+      let (input, _) = StageInput.controlling()
+      input.toggleKeyboard()
+      input.cover(true)
+      act(input)
+      #expect(!input.keyboardAsked)
+      input.cover(false)
+      #expect(!input.typing)
+    }
+  }
+
+  @Test("a hardware keyboard attached during a look elsewhere goes on writing Line's half-written line")
+  func lineKeepsAttachedKeyboard() {
+    let (input, _) = StageInput.controlling()
+    input.toggleKeyboard()
+    input.line = true
+    input.type("half a li")
+    input.activeChanged(false)
+    input.hardwareKeyboard = true
+    input.activeChanged(true)
+    #expect(input.lineEdits)
+  }
+
   @Test("the stage is told once each time the on-screen keyboard is asked for or goes, and not when it stays")
   func typingChangesAreTold() {
     let (input, _) = StageInput.controlling()

@@ -1359,7 +1359,7 @@ final class MobileController {
     return WindowItems.state(
       keys: menu.keysTitle,
       keyboard: keyboardItem(covered: covered),
-      keyboardUp: stage?.pane.input.typing == true,
+      keyboardUp: stage?.pane.input.keyboardAsked == true,
       pointing: menu.pointing,
       mac: menu.mac,
       menuBar: kind.menuBar
@@ -1377,7 +1377,7 @@ final class MobileController {
       covered: covered,
       rowShows: preferences.showKeys.shows(helping: rowHelps),
       hardwareKeyboard: input.hardwareKeyboard,
-      up: input.typing
+      up: input.keyboardAsked
     )
   }
 
