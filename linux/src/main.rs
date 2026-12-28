@@ -243,6 +243,12 @@ enum Commands {
 }
 
 fn main() -> Result<()> {
+    // On OpenGL a picture is otherwise handed over only as the screen shows it: with the window out of sight, on
+    // another workspace, that never comes, and nothing here answers until it is back.
+    if std::env::var_os("vblank_mode").is_none() {
+        // Safe: nothing else runs yet that could read the environment meanwhile.
+        unsafe { std::env::set_var("vblank_mode", "0") };
+    }
     let cli = Cli::parse();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
@@ -417,7 +423,7 @@ fn cmd_connect(
         Ok(admitted) => admitted,
         Err(error) => {
             // The question about the code may still wait at the keyboard, and nothing waits for it now.
-            rt.shutdown_background();
+            shut_down(rt);
             return Err(error);
         }
     };
@@ -439,6 +445,13 @@ fn cmd_connect(
     // A program that doesn't hand over what was copied in it may still be waited for.
     rt.shutdown_background();
     ended.map(drop)
+}
+
+// Ends what still runs, after a moment for the other computer to hear that this one left: without it, it goes on asking
+// about this one until the connection times out.
+fn shut_down(rt: tokio::runtime::Runtime) {
+    rt.block_on(async { tokio::time::sleep(Duration::from_millis(100)).await });
+    rt.shutdown_background();
 }
 
 /// How a session ended that the person here hadn't ended.
@@ -601,7 +614,7 @@ fn cmd_connect_events(
         }
         Step::Stopped => {
             say(json!({"event": "stopped"}));
-            rt.shutdown_background();
+            shut_down(rt);
             return Ok(());
         }
     };
@@ -622,7 +635,7 @@ fn cmd_connect_events(
         Ok(ended) => ended,
         Err(error) => {
             say(json!({"event": "failed", "kind": "failed", "name": mac_name, "text": format!("{error:#}")}));
-            rt.shutdown_background();
+            shut_down(rt);
             return Ok(());
         }
     };
