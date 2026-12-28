@@ -26,20 +26,17 @@ you allowed that device here, once.
 ## In short
 
 ```sh
-git clone https://github.com/theiskaa/echo.git
-cd echo
-linux/omarchy/install.sh
+curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-It needs Omarchy 4, Rust and `wayland-protocols` to build with, and an NVIDIA GPU to share this computer: see
+It needs Omarchy 4 on a computer with an Intel or AMD processor, and an NVIDIA GPU to share this computer: see
 [What you need](#what-you-need).
 
-1. **Install.** Run the three lines in a terminal on your Omarchy desktop. Echo is built there, which takes a while
-   the first time, and nothing asks for `sudo`. When it is done, Echo's icon is in the bar, at the right, and this
-   computer is shared.
+1. **Install.** Run that line in a terminal on your Omarchy desktop. Nothing asks for `sudo`. When it is done, Echo's
+   icon is in the bar, at the right, and with an NVIDIA GPU this computer is shared.
 2. **iPhone or iPad.** Click the icon in the bar: it shows a code. Scan it with Echo on the device, then press Allow
    on this computer.
-3. **Mac.** With both on the same network the first time, Echo on the Mac has this computer under Nearby Macs. Pair
+3. **Mac.** With both on the same network the first time, Echo on the Mac has this computer under Nearby Devices. Pair
    with it, check that both show the same code, and press Allow on this computer.
 4. **From here to a Mac.** Open Echo from Omarchy's menu (`Super + Space`, Apps), press Pair on the Mac, say the
    codes match, and allow this computer on the Mac. After that a click opens it.
@@ -53,10 +50,8 @@ On this computer:
 | What | What for | On Omarchy 4 |
 | --- | --- | --- |
 | Omarchy 4 with its shell (Hyprland, Quickshell) | the bar item, the window, the settings | there |
-| An NVIDIA GPU with `hevc_nvenc` in FFmpeg | sharing this computer: its screen is encoded on the GPU | check below |
-| `ffmpeg`, `wl-clipboard`, `jq`, `avahi` | picture, copy and paste, the bar item, being found by a Mac | there |
-| `wayland-protocols` | has to be there when Echo is built, or Super shortcuts won't reach the Mac you control | `sudo pacman -S --needed wayland-protocols` |
-| Rust (`cargo`) | building Echo | Omarchy menu › Install › Development › Rust |
+| An NVIDIA GPU, with NVIDIA's driver 530 or later | sharing this computer: its screen is encoded on the GPU | check below |
+| `wl-clipboard`, `jq`, `avahi` | copy and paste, the bar item, being found by a Mac | there |
 | Tailscale | reaching your devices away from your own network | Omarchy menu › Install › Service › Tailscale |
 
 To see whether the GPU can share:
@@ -67,7 +62,8 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30 -f
 ```
 
 It encodes five test frames the way Echo does and keeps nothing. If it ends in an error, this computer can't be
-shared. Opening a Mac from it doesn't need that encoder, though it was tried only with an NVIDIA GPU so far.
+shared, but it can still open a Mac, though that was tried only with an NVIDIA GPU so far. Without NVIDIA's driver the
+installer leaves sharing off and says so.
 
 On the other device:
 
@@ -75,47 +71,34 @@ On the other device:
 - **iPhone or iPad**: Echo for iPhone and iPad.
 
 Echo's apps open only a computer whose Echo works with theirs. If the Mac or the iPhone says that one of the two
-needs an update, that is what differs: update Echo there, or `git pull` and install again here.
+needs an update, that is what differs: update Echo there, or [here](#update-and-uninstall).
 
 Tried on Omarchy 4.6 with Hyprland 0.57 and an NVIDIA GPU.
 
 ## Install
 
-First what Omarchy doesn't bring by itself: Rust, from Omarchy's menu (Install › Development › Rust), and
-
 ```sh
-sudo pacman -S --needed wayland-protocols
+curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-Then Echo:
+Your other devices see this computer under its hostname. To choose another name, which can't hold `"`, `\`, `%` or `$`,
+or start with `-`:
 
 ```sh
-git clone https://github.com/theiskaa/echo.git
-cd echo
-linux/omarchy/install.sh --name "Studio"
+curl --proto '=https' -fsSL https://echotail.net/install.sh | sh -s -- --name "Studio"
 ```
-
-`--name` is what your other devices call this computer. Without it, that is the hostname. A name can't hold `"`,
-`\`, `%` or `$`.
 
 Run it in a terminal on the desktop, not over SSH: the installer talks to Omarchy's shell. It
 
-1. builds the program (`cargo build --release`),
-2. puts it in `~/.local/bin/echo-linux`,
-3. starts `echo-host.service`, which shares this computer from every login on,
+1. downloads Echo, ready to run, and checks that the download is the one we published,
+2. puts the program in `~/.local/bin/echo-linux`,
+3. with an NVIDIA GPU, starts `echo-host.service`, which shares this computer from every login on,
 4. puts Echo's icon in the bar, at the right,
 5. puts Echo among your apps, with its window and its settings.
 
 Everything it installs goes under your home folder, and the installer never asks for `sudo`. At the end it says what
-is shared and how this computer is reached.
-
-| Command | What it does |
-| --- | --- |
-| `linux/omarchy/install.sh [--name NAME]` | Everything. A device connected at that moment is cut off. |
-| `linux/omarchy/install.sh --program` | Only the program. Nothing that runs is stopped. |
-| `linux/omarchy/install.sh --app` | Only the window and the bar item. |
-| `linux/omarchy/install.sh --bar` | Only the bar item. |
-| `linux/omarchy/uninstall.sh [--forget]` | Takes Echo out. See [Update and uninstall](#update-and-uninstall). |
+is shared and how this computer is reached. To build Echo yourself instead, see
+[the program's own page](../linux/README.md#install-what-you-built).
 
 ## Run
 
@@ -154,11 +137,11 @@ To open the bar's panel with a key, bind one to `omarchy-shell shell toggle insa
 The name is the installer's `--name`. To change it, run the installer again with the new one:
 
 ```sh
-linux/omarchy/install.sh --name "Office"
+curl --proto '=https' -fsSL https://echotail.net/install.sh | sh -s -- --name "Office"
 ```
 
-That restarts sharing, so a device connected at that moment is cut off. The devices you allowed stay allowed. Run
-without `--name`, the installer goes back to the hostname.
+That restarts sharing, so a device connected at that moment is cut off. The devices you allowed stay allowed. An
+update keeps the name; `--name "$(cat /etc/hostname)"` goes back to the hostname.
 
 ### Tailscale
 
@@ -268,32 +251,27 @@ program there. Text copied on this computer goes to the device, but not what a p
 
 ## Update and uninstall
 
-To update without cutting anyone off:
+To update, run the same line again:
 
 ```sh
-git pull
-linux/omarchy/install.sh --program    # the new program; what runs now keeps the old one
-linux/omarchy/install.sh --app        # the new window and bar item
-systemctl --user restart echo-host.service    # sharing takes the new program; a connected device is cut off
+curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-Or everything at once, which cuts off a connected device. Give the name again, or it goes back to the hostname:
-
-```sh
-git pull
-linux/omarchy/install.sh --name "Studio"
-```
-
-`--program` keeps the program it replaced in `~/.local/lib/echo-linux/previous/`, to go back to.
+A device connected at that moment is cut off, and can connect again right after. This computer keeps its name, the
+devices allowed and the computers paired, and sharing stays off if you turned it off. Echo doesn't look for updates by
+itself on Omarchy yet: each version is on [Echo's releases page](https://github.com/theiskaa/echo/releases).
 
 To take Echo out:
 
 ```sh
-linux/omarchy/uninstall.sh             # the bar item, the window, the service and the program
-linux/omarchy/uninstall.sh --forget    # and this computer's key, the devices allowed, the Macs paired, the settings
+~/.local/lib/echo-linux/uninstall.sh             # the bar item, the window, the service and the program
+~/.local/lib/echo-linux/uninstall.sh --forget    # and the key, the devices allowed, the computers paired, the settings
 ```
 
-Without `--forget`, a later install finds the same devices allowed and the same Macs paired.
+Without `--forget`, a later install finds the same devices allowed and the same computers paired.
+
+If you [opened the firewall](#the-firewall-for-a-network-without-tailscale), close it again with the same command and
+`delete` after `ufw`: `sudo ufw delete allow 7678/udp`.
 
 ## Where things are kept
 
@@ -301,7 +279,7 @@ Without `--forget`, a later install finds the same devices allowed and the same 
 | --- | --- |
 | `~/.local/bin/echo-linux` | the program: it shares this computer and opens another |
 | `~/.local/bin/echo-app` | what opens Echo's window and settings |
-| `~/.local/lib/echo-linux/` | the window's files, and the program before the last `--program` |
+| `~/.local/lib/echo-linux/` | the window's files, `uninstall.sh`, and the licences of what Echo is built with |
 | `~/.config/systemd/user/echo-host.service` | the service that shares this computer |
 | `~/.config/omarchy/plugins/insanearts.echo/` | the bar item |
 | `~/.local/share/applications/echo-linux.desktop` | Echo among your apps |
@@ -310,9 +288,8 @@ Without `--forget`, a later install finds the same devices allowed and the same 
 
 ## If something doesn't work
 
-**The installer stops.** It says what is missing: install that and run it again. "cargo is needed" straight after
-installing Rust goes away in a new terminal. "The Omarchy shell isn't answering" means it was run away from the
-desktop, over SSH for one.
+**The installer stops.** It says why. "Run this command in a terminal on your Omarchy desktop" means it was run away
+from the desktop, over SSH for one.
 
 **The panel says "Sharing couldn't start".** Look at what the service says:
 
@@ -325,8 +302,8 @@ The usual cause is another copy of Echo already holding UDP port 7678, such as o
 `echo-linux share`.
 
 **A device connects and gets no picture.** The same two commands say why. "The GPU's HEVC 4:4:4 encoder couldn't
-start" means the GPU has no `hevc_nvenc` (see [What you need](#what-you-need)): the encoder is first asked for when a
-device opens this computer, so pairing works and the picture doesn't.
+start" means the GPU or its driver can't encode the screen (see [What you need](#what-you-need)): the encoder is
+first asked for when a device opens this computer, so pairing works and the picture doesn't.
 
 **The iPhone scanned the code and nothing came.** The device doesn't reach this computer. Switch Tailscale on on
 both, or put both on the same network and [open the firewall](#the-firewall-for-a-network-without-tailscale).
@@ -341,16 +318,7 @@ Look Again on the Mac.
 **Echo's window doesn't list the Mac, or says it is offline.** On the Mac, Echo has to be open with Share this Mac
 on, and the Mac awake. The two need Tailscale on both, or the same network.
 
-**My keys act on Omarchy and not on the Mac.** The window is in Watch: click Control or tap `Right Ctrl`. If only the
-Super shortcuts stay here, Echo was built without `wayland-protocols`. Install it, then make the build take it in:
-
-```sh
-sudo pacman -S --needed wayland-protocols
-touch linux/csrc/wayland_inhibit.c
-linux/omarchy/install.sh --program
-```
-
-The Mac you open after that has the shortcuts.
+**My keys act on Omarchy and not on the Mac.** The window is in Watch: click Control or tap `Right Ctrl`.
 
 **Echo's window is a tile.** It should float in the middle of the screen. Hyprland forgets that when its settings are
 reloaded. Close Echo and open it again.

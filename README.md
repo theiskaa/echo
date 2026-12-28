@@ -17,20 +17,21 @@ Once the screen is still, Echo sharpens the picture and stops sending video unti
 
 | Device | Requirements | What you can do |
 | --- | --- | --- |
-| Mac | Apple silicon and macOS 26 or later | Share this Mac, open another Mac, or both |
-| iPhone | iOS 26 or later | Open and control a Mac |
-| iPad | iPadOS 26 or later | Open and control a Mac |
+| Mac | Apple silicon and macOS 26 or later | Share this Mac, open another computer, or both |
+| Omarchy | Omarchy 4 and an Intel or AMD processor; an NVIDIA GPU to share it | Share this computer, open a Mac, or both |
+| iPhone | iOS 26 or later | Open and control a Mac or an Omarchy computer |
+| iPad | iPadOS 26 or later | Open and control a Mac or an Omarchy computer |
 
 On each Mac, [download Echo](https://echotail.net), open the disk image and drag Echo into
-Applications. If you prefer Terminal, you can [read the install script](https://echotail.net/install.sh)
-and run it with this command.
+Applications. If you prefer Terminal, or have [Omarchy](docs/omarchy.md), you can
+[read the install script](https://echotail.net/install.sh) and run it with this command.
 
 ```sh
 curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-The script checks the download's checksum, Echo's signature and Apple's notarization before
-moving the app into Applications. It doesn't need `sudo`.
+The script checks the download's checksum, and on a Mac Echo's signature and Apple's notarization,
+before it installs anything. It doesn't need `sudo`.
 
 We're planning a public TestFlight beta for iPhone and iPad. If you already have a build,
 [here's how to pair it with your Mac](docs/using-echo.md#from-an-iphone-or-ipad). You can tap
@@ -74,13 +75,8 @@ Read [how Echo checks devices and updates](docs/architecture.md#pairing-and-upda
 
 Echo also runs on [Omarchy](https://omarchy.org). Your iPhone, iPad or Mac opens the computer, and
 the computer opens your Mac. Echo sits in Omarchy's bar and among its apps, and shares the computer
-from login on. It's built on the computer itself, and sharing it needs an NVIDIA GPU.
-
-```sh
-git clone https://github.com/theiskaa/echo.git
-cd echo
-linux/omarchy/install.sh
-```
+from login on. Sharing it needs an NVIDIA GPU. [One command](#install) installs it, and the same
+command updates it.
 
 [Echo on Omarchy](docs/omarchy.md) says what it needs, how to set it up and how to connect each
 device. The program is in [`linux/`](linux/README.md).

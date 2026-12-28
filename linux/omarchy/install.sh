@@ -1,9 +1,10 @@
 #!/bin/bash
 # Puts Echo on this Omarchy: the program, the service that shares this computer from login on, its place in the bar,
-# and Echo among your apps, whose window opens another computer from here. Run again after a change to put the new
-# copy in.
+# and Echo among your apps, whose window opens another computer from here. In a release the program is beside this
+# script, ready to run, and https://echotail.net/install.sh gets it and runs this; in Echo's source it is built first.
+# Run again it puts the new copy in: this computer keeps its name, and sharing stays off where it was turned off.
 #
-#   install.sh [--name NAME]    NAME is what a device calls this computer; without it, the hostname.
+#   install.sh [--name NAME]    NAME is what a device calls this computer; without it, the name it has, or the hostname.
 #   install.sh --app            only its window and its place in the bar: the program and its service stay as they are.
 #   install.sh --bar            only its place in the bar.
 #   install.sh --program        only the program, and nothing that runs is stopped: the copy sharing now and a computer
@@ -23,6 +24,7 @@ plugin=$HOME/.config/omarchy/plugins/insanearts.echo
 app=$HOME/.local/lib/echo-linux/app
 launcher=$HOME/.local/bin/echo-app
 previous=$HOME/.local/lib/echo-linux/previous/echo-linux
+uninstall=$HOME/.local/lib/echo-linux/uninstall.sh
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 entry=$data/applications/echo-linux.desktop
 icons=$data/icons/hicolor
@@ -44,22 +46,50 @@ while (( $# > 0 )); do
     --bar) bar_only=1; shift ;;
     --app) app_only=1; shift ;;
     --program) program_only=1; shift ;;
-    -h | --help) sed -n '2,15p' "$0" | cut -c3-; exit 0 ;;
+    -h | --help) sed -n '2,16p' "$0" | cut -c3-; exit 0 ;;
     *) fail "unknown option: $1" ;;
   esac
 done
 # The name goes into the service's command line, where these would mean something else.
 [[ $name != *[\"\\%\$]* ]] || fail "a name can't hold \" \\ % or \$"
+[[ $name != -* ]] || fail "a name can't start with -"
+
+if [[ -e $here/echo-linux ]]; then
+  program=$here/echo-linux
+  version=$(< "$here/version")
+  build() { :; }
+else
+  program=$source/target/release/echo-linux
+  version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$source/Cargo.toml" | head -1)
+  command -v cargo > /dev/null || fail "cargo is needed, and isn't installed"
+  build() {
+    echo "== building"
+    (cd "$source" && cargo build --locked --release)
+  }
+fi
+
+# Sharing stays as it was left. The first time it is turned on, but where nothing could encode the screen.
+shares=1
+first=0
+can_encode=1
+[[ -e /proc/driver/nvidia/version ]] || can_encode=0
+if [[ -e $unit ]]; then
+  systemctl --user -q is-enabled echo-host.service || shares=0
+  [[ -n $name ]] || name=$(sed -n 's/^ExecStart=.* --name "\(.*\)"$/\1/p' "$unit")
+else
+  first=1
+  shares=$can_encode
+fi
 
 holder() { ss -H -ulpn "sport = :$port" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
 
 stop_sharing() {
-  echo "== stopping the copy sharing now"
+  echo "== stopping any copy sharing now"
   local pid
   systemctl --user stop echo-host.service 2> /dev/null || true
   if pid=$(holder) && [[ -n $pid ]]; then
     [[ $(cat /proc/$pid/comm) == echo-linux ]] || fail "UDP port $port is held by $(cat /proc/$pid/comm) (pid $pid), not by Echo"
-    echo "a copy run by hand (pid $pid) is stopped; the service shares from here on"
+    echo "a copy run by hand (pid $pid) is stopped"
     kill $pid
     for _ in $(seq 1 50); do [[ -z $(holder) ]] && break; sleep 0.1; done
     [[ -z $(holder) ]] || fail "pid $pid still holds UDP port $port"
@@ -69,16 +99,26 @@ stop_sharing() {
 put_program() {
   echo "== the program and its service"
   local line
-  install -Dm755 "$source/target/release/echo-linux" "$bin"
+  mv -f "$bin.new" "$bin"
+  install -Dm755 "$here/uninstall.sh" "$uninstall"
+  [[ ! -e $here/LICENSES.txt ]] || install -m644 "$here/LICENSES.txt" "$(dirname "$uninstall")/"
   mkdir -p "$(dirname "$unit")"
+  # Cut short here, a first install would look like one whose sharing was turned off.
+  (( ! first )) || trap 'rm -f "$unit"' EXIT
   while IFS= read -r line; do
     [[ $line == ExecStart=* && -n $name ]] && line="$line --name \"$name\""
     printf '%s\n' "$line"
-  done < "$here/echo-host.service" > "$unit"
+  done < "$here/echo-host.service" > "$unit.new"
+  mv -f "$unit.new" "$unit"
   systemctl --user daemon-reload
+  if (( ! shares )); then
+    trap - EXIT
+    return
+  fi
   systemctl --user enable --now echo-host.service
+  trap - EXIT
   for _ in $(seq 1 50); do "$bin" host state > /dev/null 2>&1 && break; sleep 0.1; done
-  "$bin" host state > /dev/null || { systemctl --user status echo-host.service --no-pager | tail -15; fail "Echo didn't start"; }
+  "$bin" host state > /dev/null || { systemctl --user status echo-host.service --no-pager | tail -15 || true; fail "Echo didn't start"; }
 }
 
 # Echo among the apps, under Echo's own icon. Its windows say they are `echo-linux`, which is how the entry is named.
@@ -92,7 +132,7 @@ put_among_apps() {
   # The parts it has in common with the bar are links here, and files there.
   cp -L "$here"/app/*.qml "$app/"
   # Echo's number, which its settings say.
-  sed -n 's/^version = "\(.*\)"$/\1/p' "$source/Cargo.toml" | head -1 > "$app/version"
+  printf '%s\n' "$version" > "$app/version"
   # What its settings keep. The bar reads it too, and is sure to see a change only to a file that was there to watch.
   if [[ ! -e $kept ]]; then
     mkdir -p "$(dirname "$kept")"
@@ -130,7 +170,8 @@ put_in_bar() {
   stamp=$(cat "$here"/plugin/*.qml "$here/plugin/qmldir" | sha256sum | cut -c1-12)
   mkdir -p "$plugin/$stamp"
   install -m644 "$here"/plugin/*.qml "$here/plugin/qmldir" "$plugin/$stamp/"
-  jq --arg entry "$stamp/Panel.qml" '.entryPoints.barWidget = $entry' "$here/plugin/manifest.json" > "$plugin/$stamp/manifest.json"
+  jq --arg entry "$stamp/Panel.qml" --arg version "$version" \
+    '.entryPoints.barWidget = $entry | .version = $version' "$here/plugin/manifest.json" > "$plugin/$stamp/manifest.json"
   mv "$plugin/$stamp/manifest.json" "$plugin/manifest.json"
   # The copies before this one.
   find "$plugin" -mindepth 1 -maxdepth 1 ! -name manifest.json ! -name "$stamp" -exec rm -rf {} +
@@ -151,18 +192,16 @@ put_in_bar() {
 
 if (( program_only )); then
   (( ! bar_only && ! app_only )) && [[ -z $name ]] || fail "--program goes alone"
-  command -v cargo > /dev/null || fail "cargo is needed, and isn't installed"
-  echo "== building"
-  (cd "$source" && cargo build --release)
+  build
   echo "== the program"
   # The one it takes the place of is kept, to go back to.
   kept_old=0
-  if [[ -x $bin ]] && ! cmp -s "$source/target/release/echo-linux" "$bin"; then
+  if [[ -x $bin ]] && ! cmp -s "$program" "$bin"; then
     install -Dm755 "$bin" "$previous"
     kept_old=1
   fi
   # A new file under the old name: what runs now keeps the one it started with.
-  install -Dm755 "$source/target/release/echo-linux" "$bin"
+  install -Dm755 "$program" "$bin"
   echo
   echo "The new program is in $bin. A computer open now and the copy sharing this one keep the old program:"
   echo "the next computer opened has the new one, and the service once it is restarted:"
@@ -172,7 +211,7 @@ if (( program_only )); then
 fi
 
 export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
-for needed in cargo jq ss systemctl quickshell omarchy-shell omarchy-plugin-validate; do
+for needed in jq ss systemctl quickshell omarchy-shell omarchy-plugin-validate; do
   command -v $needed > /dev/null || fail "$needed is needed, and isn't installed"
 done
 [[ $(omarchy-shell shell ping 2> /dev/null) ]] || fail "the Omarchy shell isn't answering; run this from the desktop"
@@ -187,8 +226,11 @@ for part in "$here"/plugin/*.qml; do
 done
 
 if (( ! bar_only && ! app_only )); then
-  echo "== building"
-  (cd "$source" && cargo build --release)
+  build
+  # Before anything that runs is stopped.
+  "$program" --help > /dev/null || fail "Echo's program doesn't run on this computer. Nothing was changed."
+  # Put beside the old one first: with the disk full, that one stays.
+  install -Dm755 "$program" "$bin.new" || { rm -f "$bin.new"; fail "Echo couldn't be copied. Nothing was changed."; }
   stop_sharing
   put_program
 fi
@@ -196,14 +238,23 @@ fi
 put_in_bar
 
 echo
-"$bin" host state
+if systemctl --user -q is-active echo-host.service; then
+  "$bin" host state || true
+  cat <<SHARED
+
+To let in an iPhone or iPad, click Echo in the bar and scan the code with Echo there. Once a device is allowed, the code
+is under Pair iPhone or iPad… in the same place. Echo on a Mac lists this computer by itself, under Nearby Devices.
+A device that asks to come in is asked about at the top of the screen.
+SHARED
+elif (( ! can_encode )); then
+  echo "Sharing is off: it needs an NVIDIA GPU with NVIDIA's driver. This computer can still open your Mac."
+else
+  echo "Sharing is off. Turn it on in Echo's panel, in the bar."
+fi
 cat <<DONE
 
-Echo is in the bar, at the right. Click it for a code to scan with Echo on your iPhone or iPad; once a device is
-allowed, the same click shows who is connected and which devices you allowed. Echo on a Mac lists this computer
-by itself, under Nearby Macs. A device that asks to come in is asked about at the top of the screen.
-Echo is among your apps too: its window lists the computers that share, pairs with one, and opens it, and its
-settings say which devices open this computer.
+Echo $version is in the bar and among your apps. Its window lists the computers that share, pairs with one
+and opens it, and its settings say which devices open this computer.
 To open the bar's panel with a key, bind one to:  omarchy-shell shell toggle $id ''
-To take all of this out again:                    $here/uninstall.sh
+To take all of this out again:                    $uninstall
 DONE

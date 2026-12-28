@@ -45,7 +45,7 @@ rm -rf "$lib"
 rm -f "$launcher" "$data/applications/echo-linux.desktop"
 rm -f "$data"/icons/hicolor/{256x256,512x512}/apps/echo-linux.png
 command -v update-desktop-database > /dev/null && update-desktop-database -q "$data/applications" || true
-rm -f "$bin"
+rm -f "$bin" "$bin.new"
 
 if (( forget )); then
   rm -rf "$data/echo" "$kept"

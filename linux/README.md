@@ -31,12 +31,26 @@ sudo pacman -S --needed ffmpeg wl-clipboard wayland-protocols rust
 - **Reaching each other**: UDP port 7678, fixed. Tailscale on both for anywhere; without it, the same network with
   that port open.
 
-## Install
+## Install what you built
 
 ```sh
-omarchy/install.sh --name "Studio"    # the program, its service, the bar item, the window
+omarchy/install.sh --name "Studio"    # everything: the program, its service, the bar item, the window
 omarchy/install.sh --program          # only this program, into ~/.local/bin/echo-linux; nothing is stopped
+omarchy/install.sh --app              # only the window and the bar item
+omarchy/install.sh --bar              # only the bar item
+omarchy/uninstall.sh                  # takes Echo out; --forget also drops the key, the devices and the settings
 ```
+
+`--program` keeps the program it replaced in `~/.local/lib/echo-linux/previous/`, to go back to. What runs keeps the old
+one; `systemctl --user restart echo-host.service` shares with the new one, and cuts off a connected device.
+
+## The download
+
+People don't build Echo: `release/build.sh` makes what they install, `dist/Echo-<version>-omarchy-x86_64.tar.gz`, on any
+computer with Docker, a Mac included. The download has the program, everything in `omarchy/` and the licences of what is
+built in, and `omarchy/install.sh` there puts the program in place instead of building it. FFmpeg is linked in, with
+only the decoder and the encoder Echo uses, so an Omarchy update can't take it away. The version is `Cargo.toml`'s, the
+same as Echo for Mac's.
 
 ## Commands
 

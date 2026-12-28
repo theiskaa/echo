@@ -8,16 +8,7 @@ fn main() {
     println!("cargo:rerun-if-changed=csrc/wayland_inhibit.c");
 
     // 1. FFmpeg HEVC 4:4:4 low-latency decoder shim
-    let avcodec = pkg_config::Config::new()
-        .probe("libavcodec")
-        .expect("libavcodec (ffmpeg) development headers not found via pkg-config");
-    let avutil = pkg_config::Config::new()
-        .probe("libavutil")
-        .expect("libavutil (ffmpeg) development headers not found via pkg-config");
-
-    let swscale = pkg_config::Config::new()
-        .probe("libswscale")
-        .expect("libswscale (ffmpeg) development headers not found via pkg-config");
+    let ffmpeg = ["libavcodec", "libswscale", "libavutil"];
 
     let mut dec_build = cc::Build::new();
     dec_build.file("csrc/hevc_decode.c");
@@ -26,10 +17,16 @@ fn main() {
     dec_build.flag_if_supported("-O3");
     dec_build.flag_if_supported("-Wall");
     dec_build.flag_if_supported("-Wextra");
-    for path in avcodec.include_paths.iter().chain(avutil.include_paths.iter()).chain(swscale.include_paths.iter()) {
-        dec_build.include(path);
+    for library in ffmpeg {
+        let headers = pkg_config::Config::new().cargo_metadata(false).probe(library);
+        dec_build.includes(headers.expect("FFmpeg's development headers not found via pkg-config").include_paths);
     }
     dec_build.compile("echo_hevc_decode");
+    // These come after the code that needs them: from a library linked in, the linker takes only what was asked for
+    // before it.
+    for library in ffmpeg {
+        pkg_config::probe_library(library).expect("found a moment ago");
+    }
 
     // 2. Wayland keyboard-shortcuts-inhibit-unstable-v1 shim (so Hyprland/Sway/GNOME
     //    pass Super+C / Super+V / Super+W / Super+Space / Super+Tab straight to the Mac)
@@ -45,7 +42,7 @@ fn main() {
     wl_build.flag_if_supported("-Wextra");
 
     if xml.exists()
-        && let Ok(wl_client) = pkg_config::Config::new().probe("wayland-client")
+        && let Ok(wl_client) = pkg_config::Config::new().cargo_metadata(false).probe("wayland-client")
     {
         let proto_h = out_dir.join("keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h");
         let proto_c = out_dir.join("keyboard-shortcuts-inhibit-unstable-v1-client-protocol.c");
@@ -70,4 +67,6 @@ fn main() {
     }
 
     wl_build.compile("echo_wayland_inhibit");
+    // After the code that needs it, as above.
+    _ = pkg_config::probe_library("wayland-client");
 }
