@@ -217,7 +217,7 @@ nonisolated struct KeyRowPresses {
   /// turns to another.
   ///
   /// - Parameters:
-  ///   - translation: How far it is from where it landed.
+  ///   - translation: How far it is from the stick's middle.
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func slide(_ translation: CGSize, held: Modifiers) -> [Key] {
@@ -614,7 +614,7 @@ nonisolated struct KeyRowPresses {
     switcher?.strokeEnded()
   }
 
-  /// The command chosen on the panel since this was last asked, to go now (``run(_:held:)``).
+  /// The command chosen on the panel since this was last asked, to go now (``StageInput/run(_:)``).
   ///
   /// - Returns: The command; nil for none.
   mutating func takeCommand() -> MacCommand? {

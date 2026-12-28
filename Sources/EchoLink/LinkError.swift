@@ -55,18 +55,22 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       String(
         localized: """
           Echo now keeps this Mac's key where only Echo can reach it, so it started a new list of paired Macs. On each \
-          Mac paired with this one, remove this Mac with the ⋯ menu on its card in Settings › Macs, then pair again.
+          Mac paired with this one, remove this Mac with the ⋯ menu beside it in Settings › Devices, then pair again.
           """,
         comment: "This Mac's key moved to the data protection keychain"
       )
     case .pairedMacsUnsaved:
       String(
-        localized: "Echo couldn't save the paired Mac. Check there's free space and try again.",
-        comment: "The paired list can't be saved"
+        localized: """
+          Echo couldn't change its list of paired devices, so it stays as it was. Try again in a moment. If it still \
+          fails, restart this device.
+          """,
+        comment: "Pairing, forgetting a device or changing what it may do couldn't be saved"
       )
     case .cantListen:
       String(
-        localized: "Echo couldn't listen for other Macs. Quit any other copy of Echo, then turn sharing on again.",
+        localized:
+          "Echo couldn't listen for other Macs. Quit any other copy of Echo, in other accounts too, then turn sharing on again.",
         comment: "Sharing can't start"
       )
     case .overfull:

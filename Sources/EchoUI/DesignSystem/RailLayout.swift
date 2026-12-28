@@ -25,6 +25,27 @@ enum RailLayout {
   /// each large instead.
   static let largestText = DynamicTypeSize.xxxLarge
 
+  /// How long nothing on the rails is used before they rest (``RailRest``). Unmeasured.
+  static let restsAfter = Duration.seconds(4)
+  /// The rails' ink while they rest: out of the picture's way, and clearly more than a key that is off
+  /// (``ControlLayout/disabled``), as every key on them still works at the first touch.
+  static let restingInk = 0.65
+
+  /// Whether the rails may rest: only with keys on them that send, and not while a finger holds one, a modifier is
+  /// down, or the panel of the Mac's commands, the list of every key or a tip is up.
+  ///
+  /// - Parameters:
+  ///   - keys: The keys on them; nil while there are none, as while the person watches or types.
+  ///   - held: Whether a finger holds one.
+  /// - Returns: Whether they may.
+  static func mayRest(keys: KeyRowState?, held: Bool) -> Bool {
+    guard let keys, keys.isEnabled, !held else {
+      return false
+    }
+    let open = keys.panel != nil || keys.allKeys != nil || keys.tip != nil
+    return !open && keys.caps.allSatisfy { ($0.latch ?? .off) == .off }
+  }
+
   /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands at the text's usual
   /// size, and up to the whole of it in larger text, whose words take room as the square of their size where the
   /// picture grows no taller, so on a small iPhone it stands under a files card at the picture's top, its ✕ in reach
@@ -51,6 +72,24 @@ enum RailLayout {
   /// - Returns: The distance.
   static func tipRaise(card: CGFloat, files: CGFloat?) -> CGFloat {
     files.map { max(.zero, card - $0) } ?? .zero
+  }
+
+  /// Whether the display's button stands on the tools' rail, between the menu and Watch · Control: only where the keys'
+  /// tools under it keep lines a finger finds, no shorter than a key's cell narrows to
+  /// (``KeyRowLayout/cellLeast``), as they don't on a zoomed phone or in the largest text; else the displays are in
+  /// the menu.
+  ///
+  /// - Parameters:
+  ///   - height: How tall the rail is.
+  ///   - width: How wide it is, and so its round button.
+  ///   - leaves: Whether that button, Disconnect, stands over them.
+  ///   - tools: How many tools stand under them.
+  /// - Returns: Whether it does.
+  static func holdsDisplay(height: CGFloat, width: CGFloat, leaves: Bool, tools: Int) -> Bool {
+    let controls = ViewerLayout.barButton * 2 + width
+    let room = height - (leaves ? width + spacing : .zero) - controls - spacing
+    let line = KeyRowFit.tools(height: room, key: width - KeyRowLayout.padding * 2, lines: tools)
+    return line >= KeyRowLayout.cellLeast
   }
 
   /// A rail's width at the person's text size: a key's cell and its card's padding. Two of them and their gaps take

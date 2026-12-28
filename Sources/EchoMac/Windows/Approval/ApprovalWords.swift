@@ -41,15 +41,15 @@ enum ApprovalWords {
     comment: "Approval prompt and the pairing sheet: under Let it unlock this Mac, once on"
   )
   static let changeSomeLater = String(
-    localized: "You can change sound and unlock in Settings › Macs.",
+    localized: "Change sound and unlock in Settings › Devices.",
     comment: "Approval prompt: under its four switches, of which only Sound and Unlock change there"
   )
   static let changeLater = String(
-    localized: "You can change these in Settings › Macs.",
+    localized: "You can change these in Settings › Devices.",
     comment: "Pairing sheet: under Let it hear this Mac and Let it unlock this Mac"
   )
   static let changeThisLater = String(
-    localized: "You can change this in Settings › Macs.",
+    localized: "You can change this in Settings › Devices.",
     comment: "Pairing sheet: under Let it hear this Mac alone, for a device that will only watch"
   )
   static let deny = String(localized: "Don't Allow", comment: "Approval prompt and the pairing sheet: button")

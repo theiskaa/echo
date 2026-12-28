@@ -33,9 +33,9 @@ enum PairCodeRule {
   /// keep a good code on screen for hours.
   static let most = 10
 
-  /// What asking for the code does. From the panel or Sharing's row, a sheet already up is left as it is: only its
-  /// own button starts it over, and only once it stopped or couldn't show a code, so asking again never makes a
-  /// code beside the one showing.
+  /// What asking for the code does. From the panel or Settings, a sheet already up is left as it is:
+  /// only its own button starts it over, and only once it stopped or couldn't show a code, so asking again never makes
+  /// a code beside the one showing.
   ///
   /// - Parameters:
   ///   - session: What the sheet keeps while it is up or going away; nil when there is none.

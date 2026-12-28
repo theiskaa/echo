@@ -8,10 +8,11 @@ struct KeyRowPressing: ViewModifier {
   let feed: KeyRowPressFeed?
   // The key it presses: a cell that changes key in place tells the feed again, so its changes reach the new key.
   let cap: KeyRowCap
-  /// Whether a finger that slides off the key takes its press back.
-  let takesBack: Bool
+  /// How far past the key a finger may slide before it takes its press back; nil where it never does.
+  let slack: CGFloat?
   let tell: (KeyRowPressChange) -> Void
   @Environment(\.keysHome) private var home
+  @Environment(\.keyReach) private var reach
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.keysSettle) private var settles
   @Environment(\.isEnabled) private var isEnabled
@@ -31,7 +32,10 @@ struct KeyRowPressing: ViewModifier {
         .onChange(of: cap) {
           update(on: feed)
         }
-        .onChange(of: takesBack) {
+        .onChange(of: slack) {
+          update(on: feed)
+        }
+        .onChange(of: reach) {
           update(on: feed)
         }
         .onDisappear { feed.hide(id) }
@@ -49,7 +53,7 @@ struct KeyRowPressing: ViewModifier {
       feed.hide(id)
       return
     }
-    feed.show(id, in: home, at: place.inWindow, takesBack: takesBack) { change in
+    feed.show(id, in: home, at: reach.room(place.inWindow), slack: slack) { change in
       switch change {
       case .landed(let point): tell(.landed(place.row(point)))
       case .moved(let point, let translation): tell(.moved(place.row(point), translation))

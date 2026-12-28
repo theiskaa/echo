@@ -148,7 +148,7 @@ extension PicturePaneZoomTests {
     #expect(pane.zooms.laidOut == 1)
   }
 
-  @Test("Actual Size where Fit is above 100% is told as 100%, and stays at 100% as the room grows")
+  @Test("Actual Size where Fit is above 100% is told and said as 100%, and stays at 100% as the room grows")
   func actualUnderFitTold() throws {
     let pane = pane(showing: small)
     defer { pane.end() }
@@ -157,6 +157,10 @@ extension PicturePaneZoomTests {
     pane.show(scale: .actual)
     #expect(standings.last?.scale == .actual)
     #expect(standings.last?.between == false)
+    #expect(pane.hint.words == ViewerWords.actualSizeHint)
+    let chrome = PreviewStates.controlling
+    pane.apply(chrome)
+    #expect(pane.picture.accessibilityValue() as? String == "\(chrome.status), \(ViewerWords.actualSizeHint)")
     pane.frame = NSRect(x: 0, y: 0, width: 1512, height: 950)
     pane.layoutSubtreeIfNeeded()
     #expect(pane.zooms.laidOut == 1)
@@ -368,8 +372,12 @@ extension PicturePaneZoomTests {
   }
 
   // A pane opened at the zoom kept for its display, 2x, whose first picture, of a part, shows.
-  func reopenedShowingCrop(reduceMotion: Bool, width: Int = 8) async throws -> PicturePane {
-    kept[display.id] = KeptZoom(zoom: 2, middle: PaneZooming.centre)
+  func reopenedShowingCrop(
+    reduceMotion: Bool,
+    width: Int = 8,
+    about middle: CGPoint = PaneZooming.centre
+  ) async throws -> PicturePane {
+    kept[display.id] = KeptZoom(zoom: 2, middle: middle)
     let pane = pane(reduceMotion: reduceMotion)
     let crop = try #require(told.last?.region)
     let first = StreamStarted(generation: 1, display: display.id, width: 900, height: 600, region: crop)
@@ -434,6 +442,23 @@ extension PicturePaneZoomTests {
     #expect(told.count == before + 1)
     pane.picture.onGlide(false)
     #expect(told.count == before + 2)
+  }
+
+  @Test("a room that grows a point at a time keeps the middle of a zoomed picture where the person left it")
+  func roomKeepsMiddle() throws {
+    let pane = pane()
+    defer { pane.end() }
+    pane.show(scale: .actual)
+    let place = CGPoint(x: 0.6, y: 0.45)
+    pane.map.dragged(place)
+    pane.map.lifted()
+    for width in 1085...1512 {
+      pane.frame = NSRect(x: 0, y: 0, width: width, height: 664)
+      pane.layoutSubtreeIfNeeded()
+    }
+    let middle = try #require(pane.shownPart?.middle)
+    #expect(abs(middle.x - place.x) < 0.001)
+    #expect(abs(middle.y - place.y) < 0.001)
   }
 
   @Test("a zoom the room's Fit grows past comes to Fit, and the visit is told")

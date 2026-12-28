@@ -64,27 +64,27 @@ struct StageInputHapticsTests {
     #expect(heard.played == [.light, .light, .medium, .light])
   }
 
-  @Test("the joystick's landing plays nothing, its first arrow ticks, and the rim plays once however the finger rests")
+  @Test("the joystick's landing plays nothing, each arrow ticks once, and the rim nothing more")
   func joystick() {
     let input = controlling()
     row(.press(.arrows), on: input)
     #expect(heard.played.isEmpty)
-    #expect(heard.prepared.contains(.rigid))
-    row(.slide(CGSize(width: 8, height: 0)), on: input)
+    #expect(!heard.prepared.contains(.rigid))
+    row(.slide(CGSize(width: 14, height: 0)), on: input)
     #expect(heard.played == [.selection])
-    let reach = KeyRowLayout.knobReach
+    let reach = KeyRowLayout.stickReach
     for width in [reach, reach - 1, reach + 1, reach - 1, reach + 2] {
       clock.advance(by: .milliseconds(150))
       row(.slide(CGSize(width: width, height: 0)), on: input)
     }
-    #expect(heard.played == [.selection, .rigid])
+    #expect(heard.played == [.selection])
     row(.slide(CGSize(width: 0, height: reach + 4)), on: input)
-    #expect(heard.played == [.selection, .rigid, .selection, .rigid])
+    #expect(heard.played == [.selection, .selection])
     row(.lift(.arrows), on: input)
     clock.advance(by: .seconds(1))
     row(.press(.arrows), on: input)
     row(.slide(CGSize(width: reach + 1, height: 0)), on: input)
-    #expect(heard.played == [.selection, .rigid, .selection, .rigid, .selection, .rigid])
+    #expect(heard.played == [.selection, .selection, .selection])
   }
 
   @Test("a tap to click at Trackpad mode's pointer plays a light tap, a tap in Touch mode nothing")

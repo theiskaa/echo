@@ -84,7 +84,7 @@ struct GuideStepRow<DragIcon: View>: View {
       }
       .padding(Spacing.l)
       .frame(width: GuideLayout.width)
-      .background(Colors.window)
+      .background(PreviewStates.windowGround)
     }
   }
 #endif

@@ -8,9 +8,6 @@ struct ModifierSidesTests {
   func leftsInOrder() {
     #expect(ModifierSides.lefts.map(\.code) == [59, 58, 56, 55])
     #expect(ModifierSides.lefts.map(\.modifier) == [.control, .option, .shift, .command])
-    #expect(ModifierSides.left(.shift) == KeyCode.leftShift)
-    #expect(ModifierSides.left(.capsLock) == nil)
-    #expect(ModifierSides.left([.shift, .command]) == nil)
   }
 
   @Test("both sides of a pair hold its modifier, and Caps Lock, Fn and other keys hold none")

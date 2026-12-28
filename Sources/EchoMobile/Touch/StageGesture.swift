@@ -26,7 +26,7 @@ nonisolated enum StageGesture: CaseIterable {
   case twoFingerHold
   /// Two fingers scrolling the Mac in Trackpad mode, and in either mode their swipe in from the right edge.
   case twoFingerScroll
-  /// A pinch of fingers or of a trackpad, switching the picture between Fit and 100%.
+  /// A pinch of fingers or of a trackpad, zooming the picture to any size.
   case pinch
   /// Three fingers' tap: Look Up.
   case threeFingerTap

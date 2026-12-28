@@ -32,8 +32,7 @@ struct HeaderMenu: View {
     .buttonStyle(.plain)
     .controlFace(in: .circle)
     .fixedSize()
-    .help(state.controlsMenu)
-    .accessibilityLabel(state.controlsMenu)
+    .named(state.controlsMenu)
   }
 }
 

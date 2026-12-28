@@ -78,6 +78,7 @@ public struct PanelView: View {
       focused = true
     }
     .topOfWindow()
+    .environment(\.statusColor, state.statusColor)
   }
 
   // Sharing and its switch, then what stands under them while there is something to say: a callout, a problem's line
@@ -116,6 +117,7 @@ public struct PanelView: View {
       .padding(
         EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
       )
+      .accessibilityAddTraits(.isHeader)
     if state.isLooking {
       LookingRow(title: state.lookingTitle, moves: isOpen)
         .transition(.opacity)

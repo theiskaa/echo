@@ -3,7 +3,8 @@ import SwiftUI
 /// A Mac's row on the home on iOS: one button, a tap on which opens the Mac, tries it again, pairs it or shows its
 /// page, the same at any width; its icon on a tile, faded for a Mac away, its name, and where it stands in one line
 /// that keeps to its first half where the row is narrow (``HomeLine``). At its end a paired Mac has the info button, a
-/// quiet button of its own that shows the Mac's page; a Mac found nearby has "Pair" in blue, a sign, not a second
+/// quiet button of its own that shows the Mac's page, after "Switch" in blue where a tap leaves the Mac open here for
+/// it; a Mac found nearby has "Pair" in blue, a sign, not a second
 /// button, drawn as the blue capsule where pairing it is the one thing to do on the home; and a Mac being opened a
 /// spinner, in the info button's place, so the one gives way to the other there and the words stay where they are.
 /// Beside the page it is drawn chosen while its page shows. Where text is at an accessibility size the words stand
@@ -33,6 +34,10 @@ struct HomeMacRow: View {
         .padding(.vertical, Spacing.s)
         .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
+    // Under the info button, which these words would otherwise be said for too.
+    .accessibilityLabel(mac.summary.spoken)
+    .accessibilityHint(mac.hint)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
     .overlay(alignment: wordsUnder ? .topTrailing : .trailing) {
       if mac.action.hasInfo {
         Button(action: info) {
@@ -54,9 +59,6 @@ struct HomeMacRow: View {
     // The list moves the row as one: a change in it, on a move of its own, would carry its words out of step with its
     // card.
     .geometryGroup()
-    .accessibilityLabel(mac.summary.spoken)
-    .accessibilityHint(mac.hint)
-    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   // The tile and the words, then the row's end; where text is at an accessibility size the word for pairing goes
@@ -158,14 +160,28 @@ struct HomeMacRow: View {
           .accessibilityHidden(true)
           .transition(.opacity)
       }
-    case .busy, .open, .page:
-      StateSlot(value: mac.action == .busy) { busy in
-        if busy {
-          ProgressView()
-        }
+    case .switchTo(let word):
+      HStack(spacing: .zero) {
+        Text(word)
+          .font(Typography.body)
+          .foregroundStyle(.tint)
+          .accessibilityHidden(true)
+        slot
       }
-      .frame(width: infoSide, height: infoSide)
+      .transition(.opacity)
+    case .busy, .open, .page:
+      slot
     }
+  }
+
+  // The info button's room, where a spinner turns while the Mac opens.
+  private var slot: some View {
+    StateSlot(value: mac.action == .busy) { busy in
+      if busy {
+        ProgressView()
+      }
+    }
+    .frame(width: infoSide, height: infoSide)
   }
 }
 

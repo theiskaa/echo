@@ -5,15 +5,15 @@ import Foundation
 enum PairCodeWords {
   static let menu = String(
     localized: "\(SettingLabelWords.pairIPhoneOrIPad)…",
-    comment: "Menu bar panel: opens the pairing sheet; the sheet's title, then an ellipsis"
+    comment: "Menu bar panel and empty Settings › Devices: opens the pairing sheet; its title, then an ellipsis"
   )
   static let rowDetail = String(
     localized: "Scan a code with Echo on your iPhone or iPad.",
-    comment: "Settings, Sharing, and the main window's pair page: under Pair iPhone or iPad"
+    comment: "Settings, This Mac, and the main window's pair page: under Pair iPhone or iPad"
   )
   static let showCode = String(
     localized: "Show Code",
-    comment: "Settings, Sharing, the introduction and the main window's pair page: opens the pairing sheet"
+    comment: "Settings, This Mac, the introduction and the main window's pair page: opens the pairing sheet"
   )
   static let scan = String(
     localized: "Scan this code with Echo on your iPhone or iPad.",

@@ -46,8 +46,7 @@ struct Sidebar: View {
         Image(systemName: "gearshape")
       }
       .buttonStyle(GlyphButtonStyle())
-      .help(state.settings)
-      .accessibilityLabel(state.settings)
+      .named(state.settings)
       .padding(MainLayout.footInset)
     }
     .padding(.top, state.topBand)

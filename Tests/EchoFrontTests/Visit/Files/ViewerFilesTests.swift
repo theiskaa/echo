@@ -124,7 +124,7 @@ struct ViewerFilesTests {
   func notSentOnAMac() {
     #expect(!Here.mac.sendsAgain)
     let card = failed(.dropped, here: .mac)
-    #expect(card.line == ViewerWords.linkDropped("report.pdf"))
+    #expect(card.line == ViewerWords.linkDropped("report.pdf", count: 1))
     #expect(card.detail == nil)
     #expect(card.action == nil)
   }
@@ -246,7 +246,7 @@ struct ViewerFilesTests {
     #expect(ended(.failed(.cancelled)) == "Cancelled.")
     #expect(ended(.refused(.locked)) == ViewerWords.lockedThere("work"))
     #expect(ended(.refused(.noRoom), bytes: 12_000_000_000) == ViewerWords.noRoom("work", for: "12 GB"))
-    #expect(ended(.dropped) == ViewerWords.linkDropped("report.pdf"))
+    #expect(ended(.dropped) == ViewerWords.linkDropped("report.pdf", count: 1))
     #expect(ended(.failed(.couldntRead)) == ViewerWords.couldntRead("report.pdf"))
     #expect(ended(.refused(.tooManyItems)) == ViewerWords.tooMany)
     let refused = ViewerPresenter.transfer(
@@ -311,5 +311,19 @@ struct ViewerFilesTests {
       purpose: .pastedPicture
     )
     #expect(ViewerPresenter.transfer(picture, to: "work", control: .allowed).line == ViewerWords.pictureTooBig("work"))
+  }
+
+  @Test("of several files that didn't go, the card says how many, never only the first one's name")
+  func severalNotSent() {
+    func ended(_ end: FileEnd, count: Int = 3) -> String {
+      failed(end, count: count, here: .mac).line
+    }
+    #expect(ended(.dropped) == "The connection dropped. 3 items weren't sent.")
+    #expect(ended(.cut) == "The connection dropped. 3 items weren't sent.")
+    #expect(ended(.notOpened) == "work didn't answer in time. 3 items weren't sent.")
+    #expect(ended(.unanswered) == "work didn't say what became of 3 items. They may be there.")
+    #expect(ended(.displayChanged) == "Another display came on screen, so 3 items weren't sent. Send them again.")
+    #expect(ended(.failed(.badEntry)) == "3 items couldn't be sent to work. Nothing was left there.")
+    #expect(ended(.dropped, count: 1) == "The connection dropped. report.pdf wasn't sent.")
   }
 }

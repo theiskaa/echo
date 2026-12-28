@@ -3,7 +3,7 @@
 
   extension StageTyping: UITextInput {
     private var buffer: TypingBuffer {
-      pane?.input.buffer ?? TypingBuffer()
+      pane?.input.words.buffer ?? TypingBuffer()
     }
 
     var hasText: Bool {

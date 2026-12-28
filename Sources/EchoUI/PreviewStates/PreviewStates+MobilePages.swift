@@ -43,6 +43,7 @@
       page.open = "Open \(page.name)"
       return MobileMacPageState(
         page: page,
+        control: paired && page.canOpen && dot == .live ? "Take Control" : nil,
         facts: paired ? macFacts(page.name, at: "\(page.id).example.ts.net") : nil,
         links: paired ? links(for: page.name) : nil
       )
@@ -117,6 +118,7 @@
       let note = "It will ask someone there to allow this \(SampleDevice.current.name)."
       var page = mobileMacPage(sharingPage, line: line, dot: .live, note: note, paired: false)
       page.naming = nameFieldTyped
+      page.page.open = "Pair with \(page.page.name)"
       return page
     }
 
@@ -215,7 +217,8 @@
 
     static let otherKeyNote = OtherKeyNoteState(
       title: "It answered with a different key",
-      detail: "That happens when Echo is installed again, or when another Mac has its address. "
+      detail: "That happens when another account is in front there, when Echo is installed again, or when another Mac "
+        + "has its address. "
         + "Pair again only if you know Echo was installed again.",
       pairAgain: "Pair Again…"
     )
@@ -318,7 +321,10 @@
     static var mobileForgetFailed: MobileMainState {
       var state = mobileHome
       if case .mac(var shown) = state.stage {
-        shown.links?.failure = "Echo couldn't save the paired Mac. Check there's free space and try again."
+        shown.links?.failure = """
+          Echo couldn't change its list of paired devices, so it stays as it was. Try again in a moment. If it still \
+          fails, restart this device.
+          """
         state.stage = .mac(shown)
       }
       return state

@@ -10,10 +10,10 @@ struct SelfSignedCertificateTests {
     return try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
   }
 
-  @Test("the certificate parses, carries the key that signed it, and verifies with that key")
+  @Test("the certificate parses, carries the key that signed it and no device's name, and verifies with that key")
   func parses() throws {
     let key = try Self.key()
-    let certificate = try #require(SelfSignedCertificate.make(privateKey: key, name: "Echo"))
+    let certificate = try #require(SelfSignedCertificate.make(privateKey: key))
     let publicKey = try #require(SecKeyCopyPublicKey(key))
     #expect(KeyHash(of: certificate) == KeyHash(of: publicKey))
     #expect(SecCertificateCopySubjectSummary(certificate) as String? == "Echo")
@@ -27,7 +27,7 @@ struct SelfSignedCertificateTests {
   @Test("a key and its certificate make a TLS identity without touching the Keychain")
   func identity() throws {
     let key = try Self.key()
-    let certificate = try #require(SelfSignedCertificate.make(privateKey: key, name: "Echo"))
+    let certificate = try #require(SelfSignedCertificate.make(privateKey: key))
     #expect(SecIdentityCreate(nil, certificate, key) != nil)
   }
 }

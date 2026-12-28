@@ -54,6 +54,7 @@ final class PaletteController {
     hosting = NSHostingView(rootView: PaletteOverlay(state: nil) { _ in })
     hosting.sizingOptions = []
     window = PaletteWindow(content: hosting)
+    window.setAccessibilityTitle(PaletteWords.title)
     window.resigned = { [weak self] in
       self?.answer(.close)
     }
@@ -135,13 +136,13 @@ final class PaletteController {
   private func facts(query: String) -> PaletteFacts {
     PaletteFacts(
       here: .mac,
-      visit: visit,
+      visit: echo.viewer?.visit.paletteVisit,
       items: nil,
       looking: echo.canLook ? echo.isLooking : nil,
       addsMac: !actions.pairingShows(),
       shortcut: preferences.controlShortcut,
       showsKeys: showsKeys,
-      recents: preferences.paletteRecents,
+      recents: preferences.shared.paletteRecents,
       query: query,
       chosen: session.chosen,
       typing: session.typing,
@@ -153,26 +154,6 @@ final class PaletteController {
   // menu following it hears each change.
   private var showsKeys: Bool {
     !InputRoute.keysAreTheirs(echo.viewer?.visit.shown?.chrome, covered: covered())
-  }
-
-  // The visit under the palette, while one is under way.
-  private var visit: PaletteVisit? {
-    guard let visit = echo.viewer?.visit, let shown = visit.shown, !shown.ended,
-      let standing = visit.paletteStanding, let leave = visit.leaveTitle
-    else {
-      return nil
-    }
-    let menu = visit.menu
-    return PaletteVisit(
-      name: shown.chrome.name,
-      standing: standing,
-      viewer: menu,
-      between: menu.zoom.between,
-      displays: shown.chrome.displays,
-      displayIDs: shown.chrome.displayIDs,
-      shownDisplay: shown.chrome.shownDisplay,
-      leave: leave
-    )
   }
 
   // The window over the main one, in its look, taking the keys; drawn as the visit changes until it is gone. It
@@ -252,7 +233,7 @@ final class PaletteController {
     guard run.runs(among: rows) else {
       return
     }
-    preferences.paletteRecents = PaletteRecents.noting(run.action, in: preferences.paletteRecents)
+    preferences.shared.paletteRecents = PaletteRecents.noting(run.action, in: preferences.shared.paletteRecents)
     if case .showDisplay(let id) = run.action {
       showDisplay(id)
     } else {

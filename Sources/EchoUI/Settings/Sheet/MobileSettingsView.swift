@@ -27,15 +27,15 @@ struct MobileSettingsView<Recorder: View>: View {
     }
   }
 
-  // A page opened over the first. The Mac's own sections never open here, nor Picture and About, which stand on the
-  // first page, nor Macs, as each Mac has its page on the home.
+  // A page opened over the first. The Mac's own sections never open here, nor Picture, which stands on the first page,
+  // nor Devices, as each Mac has its page on the home.
   @ViewBuilder private func destination(_ page: MobileSettingsPage) -> some View {
     switch page {
     case .section(.keyboard):
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send)
     case .section(.touch):
       MobileTouchPage(state: state.touch, title: state.title(of: .touch), send: send)
-    case .section(.sharing), .section(.macs), .section(.picture), .section(.about):
+    case .section(.thisMac), .section(.general), .section(.macs), .section(.picture), .section(.permissions):
       EmptyView()
     case .gestures:
       GestureList(state: state.gestures, again: { send(.showLesson) }, close: nil)
@@ -59,7 +59,7 @@ struct MobileSettingsView<Recorder: View>: View {
     } recorder: {
       EmptyView()
     }
-    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+    .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
   }
 
   #Preview("Keyboard, dark") {
@@ -67,7 +67,7 @@ struct MobileSettingsView<Recorder: View>: View {
     } recorder: {
       EmptyView()
     }
-    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+    .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
     .preferredColorScheme(.dark)
   }
 #endif

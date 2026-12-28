@@ -31,6 +31,11 @@ final class AwayWatch: NSObject {
     away.isAway
   }
 
+  /// Whether another user's session is in front.
+  var isBehind: Bool {
+    away.isBehind
+  }
+
   /// Starts watching.
   ///
   /// - Parameter now: How this Mac stands as watching begins; at its screen unless given.

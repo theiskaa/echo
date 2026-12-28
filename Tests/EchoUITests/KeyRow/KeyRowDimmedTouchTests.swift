@@ -59,10 +59,9 @@ struct KeyRowDimmedTouchTests {
         side: .leading,
         panelWidth: Self.size.width,
         filesTop: Self.size.height,
-        arrowsHeld: false,
         send: send
       )
-    case .tools: RailTools(state: state, arrowsHeld: false, send: send)
+    case .tools: RailTools(state: state, send: send)
     }
   }
 }

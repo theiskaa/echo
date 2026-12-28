@@ -21,52 +21,46 @@ struct SettingsSessionTests {
     #expect(session.turn(to: .macs) == SettingsSession.Effects(stopsRecording: true))
   }
 
-  @Test("the section shown turned to again, previous at the first and next at the last change nothing and end nothing")
+  @Test("the section shown turned to again changes nothing and ends nothing")
   func nowhereToGo() {
     var session = SettingsSession()
     session.editing = Self.draft
-    let first = session
-    #expect(session.turn(to: .sharing) == SettingsSession.Effects())
-    #expect(session.step(next: false) == SettingsSession.Effects())
-    #expect(session == first)
-    session.section = .about
-    let last = session
-    #expect(session.step(next: true) == SettingsSession.Effects())
-    #expect(session == last)
+    let before = session
+    #expect(session.turn(to: .thisMac) == SettingsSession.Effects())
+    #expect(session == before)
   }
 
-  @Test("previous and next turn to the section above and below in the sidebar's order, wherever it was turned from")
-  func neighbours() {
-    let sections = SettingsPresenter.sections
-    for (index, section) in sections.enumerated() {
-      var session = SettingsSession()
-      session.section = section
-      #expect(session.previous == (index > 0 ? sections[index - 1] : nil))
-      #expect(session.next == (index < sections.count - 1 ? sections[index + 1] : nil))
-      _ = session.step(next: false)
-      #expect(session.section == sections[max(index - 1, 0)])
-      session.section = section
-      _ = session.step(next: true)
-      #expect(session.section == sections[min(index + 1, sections.count - 1)])
-    }
-    var visited = SettingsSession()
-    _ = visited.turn(to: .about)
-    _ = visited.turn(to: .macs)
-    _ = visited.step(next: false)
-    #expect(visited.section == .sharing)
-  }
-
-  @Test("previous and next leave the section shown as turning does")
-  func stepLeaves() {
+  @Test("Back returns through the sections seen, Forward goes on to those it left, and turning anew forgets these")
+  func history() {
     var session = SettingsSession()
-    _ = session.turn(to: .picture)
-    session.editing = Self.draft
-    let previous = session.step(next: false)
-    #expect(previous.keep == Self.draft)
-    #expect(previous.stopsRecording)
+    #expect(session.goBack() == SettingsSession.Effects())
+    #expect(session.goForward() == SettingsSession.Effects())
+    #expect(session.section == .thisMac)
+    _ = session.turn(to: .macs)
+    _ = session.turn(to: .keyboard)
+    #expect(session.goBack().stopsRecording)
     #expect(session.section == .macs)
-    #expect(session.step(next: true) == SettingsSession.Effects(stopsRecording: true))
-    #expect(session.section == .picture)
+    _ = session.goBack()
+    #expect(session.section == .thisMac)
+    #expect(!session.canGoBack)
+    _ = session.goForward()
+    #expect(session.section == .macs)
+    #expect(session.canGoForward)
+    _ = session.turn(to: .general)
+    #expect(!session.canGoForward)
+    _ = session.goBack()
+    #expect(session.section == .macs)
+  }
+
+  @Test("going back keeps the name being changed, once, as turning does")
+  func backKeeps() {
+    var session = SettingsSession()
+    _ = session.turn(to: .macs)
+    _ = session.turn(to: .thisMac)
+    session.editing = Self.draft
+    _ = session.edit(.name("Desk"))
+    #expect(session.goBack().keep?.name == "Desk")
+    #expect(session.editing == nil)
   }
 
   @Test("Save in the editor gives the draft back to keep once, Cancel keeps nothing, and the rest change the draft")
@@ -81,14 +75,5 @@ struct SettingsSessionTests {
     session.editing = Self.draft
     #expect(session.edit(.cancel) == SettingsSession.Effects())
     #expect(session.editing == nil)
-  }
-
-  @Test("the sidebar hides and shows again")
-  func sidebar() {
-    var session = SettingsSession()
-    session.toggleSidebar()
-    #expect(session.sidebar == .hidden)
-    session.toggleSidebar()
-    #expect(session.sidebar == .shown)
   }
 }

@@ -77,8 +77,8 @@
       )
       pane.events.picked = { pointing }
       pane.events.resized = { stream.asked($0) }
-      pane.events.scale = { scale in
-        Log.stage.notice("Would show the picture at \(String(describing: scale), privacy: .public)")
+      pane.events.zoomed = { standing in
+        Log.stage.notice("Would show the picture at \(String(describing: standing.scale), privacy: .public)")
       }
       let typing = SampleCaret(pane: pane) { stream.mark = $0 }
       pane.begin(

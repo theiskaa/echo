@@ -13,7 +13,8 @@ enum UpdatePreparation {
   ///   - build: The installed app's build.
   ///   - show: Shows each phase as it begins, and the download's progress.
   /// - Returns: The staged copy.
-  /// - Throws: ``UpdateFailure/location`` before anything is fetched when Echo can't update where it is, else why it
+  /// - Throws: Before anything is fetched, ``UpdateFailure/location`` when Echo can't update where it is, and
+  ///   ``UpdateFailure/unfinishedElsewhere`` when an install another account began is still pending; else why it
   ///   couldn't be downloaded, verified or staged; nothing is left behind.
   static func prepare(
     _ release: UpdateRelease,
@@ -24,6 +25,7 @@ enum UpdatePreparation {
     show: @escaping (UpdatePhase) -> Void
   ) async throws(UpdateFailure) -> StagedUpdate {
     guard StagedUpdate.canInstall(at: installed) else { throw .location }
+    guard !UpdateTransaction.isAnothers(at: installed) else { throw .unfinishedElsewhere }
     let image = try await source.download(release, through: transport) { received in
       guard !Task.isCancelled else { return }
       show(.downloading(release, received))
@@ -36,10 +38,9 @@ enum UpdatePreparation {
     show(.preparing)
     return try await StagedUpdate.prepare(
       image: image,
-      release: release,
       installed: installed,
-      source: source,
-      previousBuild: build
+      previousBuild: build,
+      with: .live(release: release, source: source)
     )
   }
 }

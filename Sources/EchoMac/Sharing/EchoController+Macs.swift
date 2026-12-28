@@ -1,4 +1,5 @@
 import EchoFront
+import EchoHost
 import EchoLink
 
 extension EchoController {
@@ -37,26 +38,11 @@ extension EchoController {
   ///   - key: Its key's hash.
   ///   - allows: Whether it may.
   func letHear(_ key: KeyHash, _ allows: Bool) {
-    guard let thisMac else {
-      return
-    }
-    let service = service
-    let before = hearSaves
-    // Unstructured: a click hands the service, or the store when not sharing, one short change, after the answers
-    // given before it, so a later answer is always the one kept.
-    hearSaves = Task {
-      await before?.value
-      do throws(LinkError) {
-        if let service {
-          try await service.letHear(key, allows)
-        } else {
-          try await thisMac.store.letHear(key, allows)
-        }
-      } catch {
-        linkFailed(error)
-      }
-      await refreshMacs()
-    }
+    saveLeave(
+      closing: allows ? nil : { await $0.closeHearing(key) },
+      with: { service throws(LinkError) in try await service.letHear(key, allows) },
+      or: { store throws(LinkError) in try await store.letHear(key, allows) }
+    )
   }
 
   /// Keeps the person's choice of whether a paired device may unlock this Mac from its lock screen, telling its
@@ -66,25 +52,41 @@ extension EchoController {
   ///   - key: Its key's hash.
   ///   - allows: Whether it may.
   func letUnlock(_ key: KeyHash, _ allows: Bool) {
+    saveLeave(
+      closing: allows ? nil : { await $0.closeUnlock(key) },
+      with: { service throws(LinkError) in try await service.letUnlock(key, allows) },
+      or: { store throws(LinkError) in try await store.letUnlock(key, allows) }
+    )
+  }
+
+  // Saves an answer with the service, or with the store when not sharing; a no is told to the service at once, by
+  // `closing`.
+  private func saveLeave(
+    closing: ((HostService) async -> Void)?,
+    with save: @escaping (HostService) async throws(LinkError) -> Void,
+    or keep: @escaping (PairedMacsStore) async throws(LinkError) -> Void
+  ) {
     guard let thisMac else {
       return
     }
-    // Unstructured: a no closes the lock screen to that Mac now, not after the saves queued before it, which may be
-    // for another Mac and wait on storage; its save waits for it, so the service always hears the no first.
-    let closing = allows ? nil : service.map { service in Task { await service.closeUnlock(key) } }
-    let before = unlockSaves
-    // Unstructured: a click hands the service, or the store when not sharing, one short change, after the choices
-    // made before it, so a later choice is always the one kept. The service is the one sharing as its turn comes, so
+    let before = leaveSaves
+    var closed: Task<Void, Never>?
+    if let closing, let service {
+      // Unstructured: a no holds for that Mac's session now, not after the saves queued before it, which may be for
+      // another Mac and wait on storage; its save waits for it, so the service always hears the no first.
+      closed = Task { await closing(service) }
+    }
+    // Unstructured: a click hands the service, or the store when not sharing, one short change, after the answers
+    // given before it, so a later answer is always the one kept. The service is the one sharing as its turn comes, so
     // one that took over meanwhile is the one told.
-    unlockSaves = Task {
-      await closing?.value
+    leaveSaves = Task { [closed] in
+      await closed?.value
       await before?.value
-      let service = service
       do throws(LinkError) {
         if let service {
-          try await service.letUnlock(key, allows)
+          try await save(service)
         } else {
-          try await thisMac.store.letUnlock(key, allows)
+          try await keep(thisMac.store)
         }
       } catch {
         linkFailed(error)
@@ -152,16 +154,11 @@ extension EchoController {
     preferences.looks.keep(look, for: id)
   }
 
-  // A Mac no longer paired either way is forgotten, and so are the name and icon chosen for it and the zooms kept for
-  // its displays, also as kept at its address before it was paired: a Mac keeps nothing else for another.
+  // A Mac no longer paired either way is forgotten with all that is kept for it: a Mac keeps nothing for another but
+  // what every front end does.
   private func forgetLook(of mac: PairedMac) {
-    guard ForgetRule.isGone(mac, from: macs) else {
-      return
-    }
-    let rule = ForgetRule(extras: [.zooms])
-    rule.forget(mac, in: &preferences.looks)
-    for cleared in rule.cleared(mac) where cleared.extra == .zooms {
-      preferences.zooms[cleared.key] = nil
+    if ForgetRule.isGone(mac, from: macs) {
+      preferences.shared.forget(mac)
     }
   }
 
@@ -206,8 +203,6 @@ extension EchoController {
     guard let thisMac else {
       return
     }
-    // Taken now, as a visit that ends during the read is gone after it; one begun during it is taken after.
-    let before = viewer?.visit
     let known = await thisMac.store.knownMacs
     macsKnown = known != nil
     let paired = known ?? []
@@ -218,7 +213,7 @@ extension EchoController {
     if let looks = search.read(paired: paired, looks: preferences.looks) {
       preferences.looks = looks
     }
-    if let visit = before ?? viewer?.visit {
+    if let visit = viewer?.visit {
       search.reached(by: visit)
     }
     // Only the first time: each set writes the user defaults.
@@ -229,7 +224,8 @@ extension EchoController {
     }
     if isFirst, !paired.isEmpty, preferences.shareThisMac, !preferences.hasShared {
       // Shared before by an Echo that didn't keep that it was, so no page of the introduction holds it up.
-      startSharing()
+      preferences.hasShared = true
+      resumeSharing()
     }
     let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
     // Set only when it changes: each set writes the user defaults.

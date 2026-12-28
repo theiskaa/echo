@@ -3,47 +3,41 @@ import EchoLink
 import EchoUI
 
 extension SettingsPresenter {
-  /// Macs: every paired Mac on one card, in the name and icon chosen for it.
+  /// Devices: every paired device as a card, in the name and icon chosen for it, or how one gets there.
   ///
-  /// - Parameters:
-  ///   - macs: The paired Macs.
-  ///   - openHere: The one open from here, by its row, if any.
-  ///   - looks: The names and icons shown.
+  /// - Parameter facts: What Settings draws from.
   /// - Returns: The page.
-  static func macsPage(macs: [PairedMac], openHere: String?, looks: MacLooks) -> MacsPageState {
-    let cards = macs.map { card($0, isOpen: $0.rowID == openHere, looks: looks) }
-    let hasSound = cards.contains { $0.sound != nil }
-    let hasUnlock = cards.contains { $0.unlock != nil }
+  static func macsPage(_ facts: SettingsFacts) -> MacsPageState {
+    let rows = facts.macs.map { row($0, isOpen: $0.rowID == facts.openHere, looks: facts.looks) }
+    let hasSound = rows.contains { $0.sound != nil }
     return MacsPageState(
-      macs: cards,
-      empty: SettingsWords.noMacs,
-      footnote: hasSound ? SettingsWords.switchesNote(unlock: hasUnlock) : nil
+      title: SettingsWords.pairedDevices,
+      pair: canPair(facts) ? PairCodeWords.menu : nil,
+      macs: rows,
+      footnote: hasSound ? SettingsWords.menuNote(unlock: rows.contains { $0.unlock != nil }) : nil,
+      empty: NoDevicesState(
+        title: SettingsWords.noMacs,
+        detail: SettingsWords.noMacsDetail,
+        pair: PairCodeWords.menu,
+        isEnabled: canPair(facts)
+      )
     )
   }
 
-  private static func card(_ mac: PairedMac, isOpen: Bool, looks: MacLooks) -> MacCardState {
+  private static func row(_ mac: PairedMac, isOpen: Bool, looks: MacLooks) -> PairedMacState {
     let look = looks.look(of: mac)
     let name = look.shownName(own: mac.name)
-    let sound = MacCardState.Switch(
-      title: SettingsWords.sound,
-      shown: mac.mayHear == true ? SettingsWords.soundOn : SettingsWords.soundOff,
-      symbol: SettingsRowSymbols.sound,
-      label: SettingsWords.letHear(name),
-      isOn: mac.mayHear == true
-    )
-    let unlock = MacCardState.Switch(
-      title: SettingsWords.unlock,
-      shown: mac.mayUnlock ? SettingsWords.unlockOn : SettingsWords.unlockOff,
-      symbol: SettingsRowSymbols.unlock,
-      label: SettingsWords.letUnlock(name),
-      isOn: mac.mayUnlock
-    )
-    return MacCardState(
+    let sound = PairedMacState.Tick(title: SettingsWords.sound, isOn: mac.mayHear == true)
+    let unlock = PairedMacState.Tick(title: SettingsWords.unlock, isOn: mac.mayUnlock)
+    return PairedMacState(
       id: mac.rowID,
       name: name,
       symbol: look.shownIcon(own: mac.name, device: mac.device)
         .symbol,
-      detail: mayDo(mac),
+      detail: mac.mayConnectHere ? SettingsWords.opensWithoutAsking : SettingsWords.hasToAsk,
+      chips: chips(mac),
+      may: mac.mayConnectHere
+        ? SettingsWords.mayDo(controls: mac.mayControl, unlocks: mac.mayUnlock, hears: mac.mayHear == true) : nil,
       opened: opened(mac),
       menuLabel: SettingsWords.more(name),
       forgets: forgets(mac, isOpen: isOpen, named: name),
@@ -52,14 +46,30 @@ extension SettingsPresenter {
     )
   }
 
-  private static func mayDo(_ mac: PairedMac) -> String {
-    guard mac.mayConnectHere else {
-      return SettingsWords.hasToAsk
-    }
-    return mac.mayControl ? SettingsWords.canControl : SettingsWords.canWatch
+  // What it may do here, each on or off: control, or watch for one let in only to watch, then hear, then unlock, which
+  // only one that may control can. All are off for a device that has to ask.
+  private static func chips(_ mac: PairedMac) -> [PairedMacState.Chip] {
+    let letIn = mac.mayConnectHere
+    return [
+      PairedMacState.Chip(
+        symbol: mac.mayControl ? SettingsRowSymbols.control : SettingsRowSymbols.watch,
+        title: mac.mayControl ? SettingsWords.control : SettingsWords.watch,
+        isOn: letIn
+      ),
+      PairedMacState.Chip(
+        symbol: SettingsRowSymbols.sound,
+        title: SettingsWords.sound,
+        isOn: letIn && mac.mayHear == true
+      ),
+      PairedMacState.Chip(
+        symbol: SettingsRowSymbols.unlock,
+        title: SettingsWords.unlock,
+        isOn: letIn && mac.mayControl && mac.mayUnlock
+      ),
+    ]
   }
 
-  // Whether this Mac opens it, and where. An iPhone or iPad only views Macs, so its card doesn't say it isn't opened.
+  // Whether this Mac opens it, and where. An iPhone or iPad only views Macs, so its menu doesn't say it isn't opened.
   private static func opened(_ mac: PairedMac) -> String? {
     if let address = mac.address {
       return mac.mayConnectHere ? SettingsWords.opensToo(address) : SettingsWords.opens(address)

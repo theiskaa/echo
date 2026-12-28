@@ -157,17 +157,16 @@ package enum PalettePresenter {
         reason: visit.standing == .controlling ? nil : reason(visit, needsControl: true)
       )
     ]
-    rows += zip(visit.displays.indices, visit.displayIDs)
-      .filter { index, _ in index != visit.shownDisplay }
-      .map { index, id in
+    rows += visit.displays.filter { $0.id != visit.shownDisplay }
+      .map { display in
         PaletteRow(
-          action: .showDisplay(id),
-          title: PaletteWords.show(visit.displays[index]),
+          action: .showDisplay(display.id),
+          title: PaletteWords.show(display.name),
           symbol: PaletteSymbols.display,
           reason: picture
         )
       }
-    if viewer.scale != .fit || visit.between {
+    if viewer.scale != .fit || viewer.zoom.between {
       rows.append(
         PaletteRow(
           action: .fit,
@@ -178,7 +177,7 @@ package enum PalettePresenter {
         )
       )
     }
-    if viewer.scale != .actual || visit.between {
+    if viewer.scale != .actual || viewer.zoom.between {
       rows.append(
         PaletteRow(
           action: .actualSize,
@@ -268,12 +267,13 @@ package enum PalettePresenter {
     return rows.compactMap(\.self)
   }
 
-  // Why a row can't run where the visit stands: before the Mac let this device in, and, for a row that needs control,
-  // while the link is tried again, the Mac is locked or it doesn't let this device control it; nil while it can. The
-  // picture's own rows run on a picture a reconnect paused, as its bar's controls do.
+  // Why a row can't run where the visit stands: before the Mac let this device in or sent its picture, and, for a row
+  // that needs control, while the link is tried again, the Mac is locked or it doesn't let this device control it; nil
+  // while it can. The picture's own rows run on a picture a reconnect paused, as its bar's controls do.
   private static func reason(_ visit: PaletteVisit, needsControl: Bool) -> String? {
     switch visit.standing {
     case .opening: PaletteWords.lettingIn(visit.name)
+    case .noPicture: MacMenuWords.paused
     case .reconnecting: needsControl ? PaletteWords.reconnects(visit.name) : nil
     case .controlling, .watching: nil
     case .locked: needsControl ? ViewerWords.locked(visit.name) : nil

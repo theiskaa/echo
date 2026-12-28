@@ -27,9 +27,10 @@ package struct HomeLive: Equatable {
     case gone
   }
 
-  /// How long passes between two stills. A starting value, not measured on a device. On an M5 Pro Mac, scaling a 5K
-  /// picture to a phone's tile took 2.3 ms at the median and 3.0 ms at the 95th percentile over 60 runs, off the main
-  /// actor, and handing the picture over held the render queue's lock for 42 ns at the median.
+  /// How long passes between two stills. A starting value, not measured on a device, where what tells is the time a
+  /// still takes and the power it adds with the home in sight. On an M5 Pro Mac, scaling a 5K picture to a phone's tile
+  /// took 2.3 ms at the median and 3.0 ms at the 95th percentile over 60 runs, off the main actor, and handing the
+  /// picture over held the render queue's lock for 42 ns at the median.
   package static let beat = Duration.seconds(1)
   /// How long passes between two while the device saves energy: a third of the stills. A starting value, not
   /// measured on a device.

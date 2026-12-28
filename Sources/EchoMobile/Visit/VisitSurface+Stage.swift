@@ -13,9 +13,7 @@ extension VisitSurface {
   static func stage(_ pane: StagePane) -> VisitSurface {
     VisitSurface(
       renderer: {
-        var renderer = PictureRenderer(layer: pane.metalLayer)
-        renderer?.drew = { [drawn = pane.drawn] in drawn.drew($0, $1) }
-        return renderer
+        await PictureRenderer(layer: pane.metalLayer) { [drawn = pane.drawn] in drawn.drew($0, $1) }
       },
       begin: { pane.begin($0) },
       end: { pane.end() },

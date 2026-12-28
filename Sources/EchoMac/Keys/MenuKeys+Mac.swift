@@ -8,18 +8,19 @@ extension MenuKeys {
   static let cut = MenuChord("x")
   /// Zoom In as a US keyboard types ⌘+, recorded by its key: ⇧⌘=.
   static let zoomInTyped = MenuChord("=", [.shift, .command])
-  /// Settings' sections in its sidebar's order, ⌘1 to ⌘N, and the section above and below the one shown, ⌘[ and ⌘].
-  /// They answer while Settings is key.
+  /// Settings' sections in its sidebar's order, ⌘1 to ⌘N, and Back and Forward through the pages seen, ⌘[ and ⌘]. They
+  /// answer while Settings is key.
   static let settingsSections = SettingsPresenter.sections.indices.prefix(9)
     .map { MenuChord(Character("\($0 + 1)")) }
-  static let settingsPrevious = MenuChord("[")
-  static let settingsNext = MenuChord("]")
-  /// Every key of Settings' items in the View menu.
-  static let settingsChords = Set(settingsSections + [settingsPrevious, settingsNext])
+  static let settingsBack = MenuChord("[")
+  static let settingsForward = MenuChord("]")
   /// Every key of the Mac's menus, Zoom In as its key types it included, and the palette's two, none of which the
   /// control shortcut takes.
   static let macChords = chords.union(
-    settingsChords.union([undo, redo, cut, zoomInTyped, PaletteShortcut.menu, PaletteShortcut.menuControlling])
+    settingsSections + [
+      settingsBack, settingsForward, undo, redo, cut, zoomInTyped, PaletteShortcut.menu,
+      PaletteShortcut.menuControlling,
+    ]
   )
 
   /// Whether a key is Zoom In or Zoom Out, as the View menu matches them: by the character it types, Shift or not.

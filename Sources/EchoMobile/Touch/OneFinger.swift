@@ -96,11 +96,6 @@ nonisolated struct OneFinger {
     rest.wobble
   }
 
-  /// Whether a stroke is under way.
-  var isActive: Bool {
-    stage != .over
-  }
-
   /// When the stroke needs telling the time with no sample of its own: as a finger past the slack must move, a rest
   /// prepares, or a hold presses. Nil when nothing waits.
   var deadline: Duration? {

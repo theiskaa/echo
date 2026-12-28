@@ -6,7 +6,7 @@ extension HomeRowAction {
   /// - Returns: The event.
   func event(for id: String) -> MainEvent {
     switch self {
-    case .open, .pair(_, opens: true): .open(id: id)
+    case .open, .switchTo, .pair(_, opens: true): .open(id: id)
     case .page, .busy, .pair(_, opens: false): .select(.mac(id))
     }
   }

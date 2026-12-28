@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoFront
+import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
@@ -87,13 +88,23 @@ final class StagePane {
   @ObservationIgnored var mapAsked = false
   /// Where Echo's keyboard floats over the window, in its coordinates; nil while it is docked or down.
   @ObservationIgnored var floating: CGRect?
-  // The longest a new generation waits for its first picture, then for the pictures that sharpen its key frame.
-  @ObservationIgnored var swapTimer: Task<Void, Never>?
-  // Counts each generation placed and each display switched to or resized, so what a wait for pictures tells, or a
-  // timer set for it, acts only while what it was for is still the latest.
-  @ObservationIgnored var placings = 0
-  // The placing a wait for a display's start counts from, while one runs.
-  @ObservationIgnored var startAwaited: Int?
+  /// The waits for the Mac's pictures: for a display switched to to start, then for a generation's first picture and
+  /// the ones that sharpen it.
+  @ObservationIgnored private(set) lazy var waits = PictureWaits(
+    drawn: drawn,
+    clock: clock,
+    first: Motion.firstPictureWait,
+    sharper: Motion.sharpenWait,
+    isHeld: { [weak self] in self?.report.isHeld ?? true },
+    ask: { [weak self] in self?.askForPicture() },
+    answered: { [weak self] in
+      guard let self else {
+        return
+      }
+      askTime.answered(at: elapsed())
+    },
+    lost: { [weak self] in self?.events.noPicture() }
+  )
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
   // stands where its own generation of its own session showed it, and only over its own display.
   @ObservationIgnored var parts = PictureParts()
@@ -230,7 +241,7 @@ final class StagePane {
     self.refreshTime = refreshTime
     self.drawn = drawn
     still = LiveStill(of: drawn, clock: clock)
-    elapsed = Self.stopwatch(clock)
+    elapsed = clock.elapsed()
     input = StageInput(
       clipboard: clipboard,
       choice: choice,
@@ -253,7 +264,7 @@ final class StagePane {
     foldTimer?.cancel()
     focusTimer?.cancel()
     restTimer?.cancel()
-    swapTimer?.cancel()
+    pinchPause?.cancel()
   }
 
   /// The picture scrolled: what shows has its middle there now.
@@ -333,9 +344,8 @@ final class StagePane {
     _ = endReshaping()
     _ = endSettling()
     newVisit()
-    placings &+= 1
-    swapTimer?.cancel()
-    input.fence = DisplayFence()
+    waits.end()
+    input.forgetDisplay()
     forgetPictures()
     ask.forget()
     moving = MoveAsk()
@@ -371,7 +381,7 @@ final class StagePane {
   /// try, so one that ran out against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
-    waitAfresh(forStart: false)
+    waits.startOver()
     input.forgetPlaces()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
@@ -418,7 +428,7 @@ final class StagePane {
   /// with every still the stage stands of it. What moved the view, the waits for the Mac's focus and for a
   /// generation's pictures, and the caret of the display before all stop. Switched from a display shown, the layer
   /// hides until the new display's first picture is drawn, and what lands at a place waits until then
-  /// (``DisplayFence``), asking the Mac again while it starts none (``awaitStart(tries:)``). A new size of the display
+  /// (``DisplayFence``), asking the Mac again while it starts none (``PictureWaits``). A new size of the display
   /// shown lets go of the stills of its old size, which would stretch over the new, and hides the layer, and what lands
   /// at a place waits, until a new picture of the generation placed is drawn, not the one before drawn again, which
   /// the Mac is asked for afresh: the stage may ask the same size of it, which it would otherwise never tell again, and
@@ -443,8 +453,8 @@ final class StagePane {
       if switches {
         stills.blank(over: metalLayer)
         input.displaySwitched()
-        input.fence.awaitDisplay()
-        awaitStart()
+        input.awaitDisplay()
+        waits.awaitStart()
       } else {
         stills.forget(over: metalLayer)
       }
@@ -455,14 +465,14 @@ final class StagePane {
       let stale = placed.flatMap(drawn.lastFrame(of:))
       forgetPictures()
       stills.blank(over: metalLayer)
-      input.fence.awaitDisplay()
+      input.awaitDisplay()
       input.forgetPlaces()
-      // A reveal of a frame drawn before, still on its way to the main actor, no longer counts.
-      placings &+= 1
       if let placed {
         // The Mac may go on with the same generation, which the home's still is made of again.
         still.shows(placed)
         awaitPictures(of: placed, after: stale)
+      } else {
+        waits.supersede()
       }
       report.ask()
     }
@@ -483,7 +493,12 @@ final class StagePane {
     if other {
       let kept = events.keptZoom(display.id)
       let zoom = kept.map { kept in fit.map { PictureZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
+      let stood = self.zoom
       take(zoom ?? .fit, middle: kept?.middle)
+      // Said also where nothing moved: a visit opened again after it ended remembers the zoom it ended at.
+      if self.zoom == stood {
+        events.zoomed(zoomStanding)
+      }
       // The part shown on the new display is known only once the stage lays out there, so only that is asked for.
       if stage.switched(), !reshaping {
         reshaping = true
@@ -504,9 +519,8 @@ final class StagePane {
   // What was under way for the display before stops: the wait for its focus to settle, for its pictures to sharpen
   // and for a finger to rest, and its caret goes.
   private func stopWaits() {
-    placings &+= 1
+    waits.end()
     focusTimer?.cancel()
-    swapTimer?.cancel()
     restTimer?.cancel()
     restTimer = nil
     caret = nil
@@ -633,21 +647,7 @@ final class StagePane {
 
   // After `wait` on the pane's clock, `then` acts on the pane, unless the wait is cancelled first or the pane is gone.
   func after(_ wait: Duration, then: @escaping @MainActor (StagePane) -> Void) -> Task<Void, Never> {
-    // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
-    Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
-        return
-      }
-      then(self)
-    }
-  }
-
-  // A stopwatch on `clock`, started now.
-  private static func stopwatch<Kept: Clock<Duration>>(_ clock: Kept) -> () -> Duration {
-    let start = clock.now
-    return {
-      start.duration(to: clock.now)
-    }
+    clock.after(wait, on: self, then: then)
   }
 
   /// How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
@@ -707,17 +707,14 @@ final class StagePane {
     display = nil
   }
 
-  // Takes a zoom about a middle, telling the visit Fit or 100% where that changes what the window draws.
+  // Takes a zoom about a middle, telling the visit where it stands where that changes.
   func take(_ zoom: PictureZoom, middle: CGPoint?) {
     self.middle = middle
     guard zoom != self.zoom else {
       return
     }
-    let scale = self.zoom.scale
     self.zoom = zoom
     restand()
-    if zoom.scale != scale {
-      events.scale(zoom.scale)
-    }
+    events.zoomed(zoomStanding)
   }
 }

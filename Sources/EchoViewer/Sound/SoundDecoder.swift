@@ -59,7 +59,9 @@ final class SoundDecoder {
       mReserved: 0
     )
     var made: AudioConverterRef?
-    guard unsafe AudioConverterNew(&source, &target, &made) == noErr, let made = unsafe made else {
+    let status = unsafe AudioConverterNew(&source, &target, &made)
+    guard status == noErr, let made = unsafe made else {
+      Log.sound.error("The sound decoder couldn't be made: \(status, privacy: .public)")
       return nil
     }
     var cookie = [UInt8](setup.cookie)
@@ -70,6 +72,7 @@ final class SoundDecoder {
       &cookie
     )
     guard set == noErr else {
+      Log.sound.error("The sound decoder refused its cookie: \(set, privacy: .public)")
       unsafe AudioConverterDispose(made)
       return nil
     }

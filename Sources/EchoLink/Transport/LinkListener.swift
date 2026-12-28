@@ -23,22 +23,6 @@ public struct LinkListener: Sendable {
   ///   - paired: Whether a key is paired here, so its connections never wait at the door; none unless said.
   public init(identity: Identity, advert: Advert?, paired: @escaping @Sendable (KeyHash) async -> Bool = { _ in false })
   {
-    self.init(identity: identity, advert: advert, paired: paired, clock: ContinuousClock())
-  }
-
-  /// Creates a listener on Echo's port.
-  ///
-  /// - Parameters:
-  ///   - identity: This Mac's certificate.
-  ///   - advert: How it shows itself on the local network, if at all.
-  ///   - paired: Whether a key is paired here, so its connections never wait at the door; none unless said.
-  ///   - clock: The clock a connection's time to open its lanes, and the door's pace, are counted on.
-  public init(
-    identity: Identity,
-    advert: Advert?,
-    paired: @escaping @Sendable (KeyHash) async -> Bool = { _ in false },
-    clock: some Clock<Duration>
-  ) {
     self.init(
       identity: identity,
       advert: advert,
@@ -46,12 +30,12 @@ public struct LinkListener: Sendable {
       paired: paired,
       pace: DoorPace(),
       kept: EndedConnections.kept,
-      clock: clock
+      clock: ContinuousClock()
     )
   }
 
-  // The same, on another port, as a test listens beside a running Echo, with the door's pace and the keeping it asks
-  // for.
+  // The same, on another port, as a test listens beside a running Echo, with the door's pace, the keeping and the
+  // clock it asks for.
   init(
     identity: Identity,
     advert: Advert?,

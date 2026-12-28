@@ -35,12 +35,10 @@ struct FileOpeningTests {
   @Test("a resume goes on from a place the walk has, and the shared mac's answers end it only as its way allows")
   func resume() throws {
     let digest = try #require(FilePrefix.digest(of: .bytes(Data()), count: 0))
-    let drop = FileSending.Opening.resume(
-      FileResume(offer: try #require(FileOffer(purpose: .dropped, items: 1, bytes: 3, name: "a")))
-    )
-    let copy = FileSending.Opening.resume(
-      FileResume(offer: try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 3, name: "a")))
-    )
+    let dropOffer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 3, name: "a"))
+    let drop = FileSending.Opening.resume(try #require(FileResume(offer: dropOffer)))
+    let copyOffer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 3, name: "a"))
+    let copy = FileSending.Opening.resume(try #require(FileResume(offer: copyOffer)))
     let landing = FileLanding(outcome: .saved, name: "a")
     let held = FileHeld(item: 0, offset: 0, digest: digest)
     let start = try #require(FileMaking.Start(held, in: Self.walk))
@@ -68,7 +66,7 @@ struct FileOpeningTests {
   func limits() throws {
     let offer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 1_000_000_000, name: "a"))
     #expect(FileSending.Opening.offer(offer).limit == FileSending.quietLimit)
-    let resume = FileSending.Opening.resume(FileResume(offer: offer))
+    let resume = FileSending.Opening.resume(try #require(FileResume(offer: offer)))
     #expect(resume.limit == ComeBack.tries + FileSending.quietLimit + .seconds(10))
   }
 }

@@ -1,43 +1,28 @@
 import SwiftUI
 
-/// A section's page in its column: the line saying what it is for, quietly, in line with its rows' words, and its
-/// groups the same apart on every page, in the Mac's Settings' look (``FormLook/card``). The title band names the
-/// section; the page doesn't again.
+/// A section's page in the Mac's Settings, as wide as the window leaves it.
 struct SettingsPageView: View {
-  let page: SettingsPage
+  let page: SettingsContent
   let send: (SettingsEvent) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: SettingsLayout.leadGap) {
-      if let lead = page.lead {
-        Text(lead)
-          .font(Typography.settingsLead)
-          .lineSpacing(Typography.settingsLeading)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, SettingsLayout.wordsInset)
-      }
-      VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-        content
+    Group {
+      switch page {
+      case .thisMac(let thisMac):
+        ThisMacPage(state: thisMac, send: send)
+      case .general(let general):
+        GeneralPage(state: general, send: send)
+      case .macs(let macs):
+        MacsPage(state: macs, send: send)
+      case .picture(let picture):
+        PicturePage(state: picture) { send(.picture($0)) }
+      case .keyboard(let keyboard):
+        KeyboardPage(state: keyboard, send: send)
+      case .permissions(let permissions):
+        SettingsPermissionsPage(state: permissions, send: send)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .environment(\.formLook, .card)
-  }
-
-  @ViewBuilder private var content: some View {
-    switch page.content {
-    case .sharing(let sharing):
-      SharingPage(state: sharing, send: send)
-    case .macs(let macs):
-      MacsPage(state: macs, send: send)
-    case .picture(let picture):
-      PicturePage(state: picture) { send(.picture($0)) }
-    case .keyboard(let keyboard):
-      KeyboardPage(state: keyboard, send: send)
-    case .about(let about):
-      AboutPage(state: about, send: send)
-    }
   }
 }
 
@@ -45,13 +30,12 @@ struct SettingsPageView: View {
   #Preview("Every section's page") {
     ScrollView {
       VStack(spacing: Spacing.xxxl) {
-        ForEach(PreviewStates.settingsHome.pages, id: \.section) { page in
-          SettingsPageView(page: page) { _ in }
+        ForEach(PreviewStates.settingsSections, id: \.name) { sample in
+          SettingsPageView(page: sample.state.page) { _ in }
         }
       }
-      .padding(SettingsLayout.columnInset)
     }
-    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-    .background(Colors.card)
+    .sampleSettings()
+    .frame(height: SettingsLayout.window.height)
   }
 #endif

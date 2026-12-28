@@ -80,6 +80,14 @@ struct PalettePresenterTests {
     #expect(Self.reason(.toggleControl, state) == PaletteWords.lettingIn("Studio"))
   }
 
+  @Test("let in with no picture yet, every visit row says it waits for the picture")
+  func noPicture() {
+    let state = PalettePresenter.state(Self.facts(Self.visit(.noPicture)))
+    for action in [PaletteAction.sendFiles, .actualSize, .toggleControl] {
+      #expect(Self.reason(action, state) == "Waiting for the picture")
+    }
+  }
+
   @Test("a greyed row stays in its place rather than hiding or moving")
   func greyedRowsKeepTheirPlace() {
     let controlling = PalettePresenter.state(Self.facts(Self.visit(.controlling)))
@@ -90,14 +98,16 @@ struct PalettePresenterTests {
   @Test("a Show row names its display by its id, so the row lit stays on that display as the Mac's list reorders")
   func showRowsByID() {
     var visit = Self.visit(.controlling)
-    visit.displays = ["Built-in", "Studio Display", "LG"]
-    visit.displayIDs = [1, 4, 7]
+    let builtIn = DisplayChoice(id: 1, name: "Built-in")
+    let studio = DisplayChoice(id: 4, name: "Studio Display")
+    let other = DisplayChoice(id: 7, name: "LG")
+    visit.displays = [builtIn, studio, other]
+    visit.shownDisplay = 1
     var facts = Self.facts(visit)
     facts.typing = true
     facts.chosen = .showDisplay(4)
     #expect(Self.row(.showDisplay(4), PalettePresenter.state(facts))?.title == PaletteWords.show("Studio Display"))
-    visit.displays = ["Built-in", "LG", "Studio Display"]
-    visit.displayIDs = [1, 7, 4]
+    visit.displays = [builtIn, other, studio]
     facts.visit = visit
     let state = PalettePresenter.state(facts)
     #expect(state.lit == .showDisplay(4))
@@ -240,8 +250,8 @@ struct PalettePresenterTests {
   @Test("on a Mac only what its menus and window do are listed, with their keys: no Files, Gestures or other Mac")
   func mac() {
     var visit = Self.visit(.watching)
-    visit.displays = ["Built-in", "LG"]
-    visit.displayIDs = [1, 2]
+    visit.displays = [DisplayChoice(id: 1, name: "Built-in"), DisplayChoice(id: 2, name: "LG")]
+    visit.shownDisplay = 1
     var facts = PaletteFacts(here: .mac, visit: visit, items: nil, shortcut: Self.shortcut, showsKeys: true)
     facts.recents = [.sendFiles, .gestures, .toggleStats]
     let state = PalettePresenter.state(facts)

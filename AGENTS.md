@@ -9,8 +9,10 @@ Four things decide every change, in this order when they conflict:
 1. **Fast.** Latency first, then frame rate. A change on the frame or input path comes with numbers.
 2. **Sharp.** Full Retina pixels, 4:4:4 colour, and a still screen always ends sharp.
 3. **Light.** No dependency outside this repository. No timer, socket or polling while nothing is
-   shared or connected, but for one: while the last page of the introduction is open and in front, Echo looks for
-   Macs again 3 s after each look, until one is found (`IntroductionLook`). No video bytes while the screen is still.
+   shared or connected, but for two: while the last page of the introduction is open and in front, Echo looks for
+   Macs again 3 s after each look, until one is found (`IntroductionLook`); and while the permission guide is open, it
+   looks for System Settings' window 8 times a second, and 60 while a mouse button is down (`GuideDock`). No video
+   bytes while the screen is still.
 4. **Clean.** The smallest design that does it well. Add a file, type, setting or message only when the
    work needs it, and say in the change what you left out.
 
@@ -22,8 +24,8 @@ Four things decide every change, in this order when they conflict:
   "stream", "QUIC", "TCC" or "daemon" in user-facing text. The two Macs are "this Mac" and its name.
 - No package from outside the repository. `Package.swift` files hold no `.package(url:)`. Asking for one
   is a decision for the person, with the Apple API it replaces and why that API can't do it.
-- Every constant that tunes speed or quality has its measurement in a comment and a test named after
-  the rule it serves. It is never changed to hide a regression.
+- Every constant that tunes speed or quality has its measurement in a comment, or says there that it isn't measured and
+  why it is what it is, and a test named after the rule it serves. It is never changed to hide a regression.
 
 ## Structure
 
@@ -63,6 +65,10 @@ Four things decide every change, in this order when they conflict:
 
 - Swift 6 language mode, macOS 26. Each front end defaults to `MainActor` and marks what leaves it `nonisolated`.
   Every level below them defaults to nonisolated and writes its isolation out.
+- `EchoUI` alone builds without Swift's check, as the app runs, that main-actor code is on the main thread: on iOS 26
+  SwiftUI runs views' closures on its render thread too, and the check stopped the app there. So a closure SwiftUI
+  draws with only turns values into views; what changes anything shared goes in an action or a `task`, or checks for
+  itself with `MainActor.preconditionIsolated()`, as `TileGlyph` does.
 - `EchoWire`, `EchoModel`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26.
   What only a Mac has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own
   version in the change that first needs it.
@@ -114,7 +120,8 @@ Four things decide every change, in this order when they conflict:
   flags a keyboard's arrow does, and one character typed while a modifier is held goes as the key that types it on the
   shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only, but for the
   password at the lock screen below.
-  Everything held is let go when the window stops being key, the session ends, or the Mac locks.
+  Everything held is let go when the window stops being key, the session ends, the Mac locks, or the viewer falls
+  silent for 5 s.
 - A locked Mac takes nothing from a viewer but one message: the password, from a device the person there allowed to
   unlock it, typed at that account's own lock screen with Return in one turn, through the HID event tap, the only one
   the lock screen takes (measured on macOS 27.0.1). Each key it presses goes only while that lock screen is still in
@@ -163,13 +170,14 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   number but 0, 1 or 2 in a view; a scanner that fails to read what it checks fails the step;
 - `internal/scripts/model-alone.sh`, EchoModel typechecked alone, with no other Echo module, for the Mac and for iOS;
 - the measure script's own test;
-- `swift test` and a release build, warnings as errors, whose binary holds the stats it logs and none of a debug
-  build's diagnostics;
+- `swift test`, the loopback tests, which open real connections on this Mac, and a release build, warnings as errors,
+  whose binary holds the stats it logs and none of a debug build's diagnostics;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
 - the shell's app built in Release for iOS, which holds no `MobileGallery`, `SampleRoot` or `SampleLaunch` symbol;
 - `EchoMobile`'s, `EchoUI`'s and `EchoModel`'s tests again in an iOS simulator the step makes and deletes, where what
   is fenced for iOS is run and not only built, warnings as errors; the step fails unless each of the three bundles
-  passed tests, skipped ones not counted;
+  passed tests, skipped ones not counted; then the suites that make a real window again on an iPhone made and deleted
+  the same way, once the iPad is gone;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
@@ -179,6 +187,7 @@ Without `internal/`, run the same checks but the rules:
 
 ```sh
 swift test
+ECHO_LOOPBACK_TESTS=1 swift test --no-parallel --filter Loopback
 swift build -c release -Xswiftc -warnings-as-errors
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
 swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
@@ -189,10 +198,15 @@ xcodebuild build -project Apps/Mobile/Echo.xcodeproj -scheme Mobile -configurati
   -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-release CODE_SIGNING_ALLOWED=NO -quiet
 ! nm .build/xcode-release/Build/Products/Release-iphoneos/Echo.app/Echo \
   | grep -E 'MobileGallery|SampleRoot|SampleLaunch'
-sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPad-A16)
-xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
-  -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
-xcrun simctl delete "$sim"
+! nm -u .build/xcode-release/Build/Products/Release-iphoneos/EchoUI.o | grep swift_task_isCurrentExecutor
+for device in iPad-A16 iPhone-17; do (
+  set -e
+  sim=$(xcrun simctl create "Echo check" "com.apple.CoreSimulator.SimDeviceType.$device")
+  trap 'xcrun simctl delete "$sim"' EXIT
+  xcrun simctl bootstatus "$sim" -b
+  xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
+    -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+); done
 swift format lint --strict -rs Sources Tests Package.swift Apps
 ```
 

@@ -6,11 +6,13 @@ import SwiftUI
 struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
   /// Whether it is the one chosen.
   var isSelected = false
+  /// What fills the one chosen where it lies flat; nil for the raised capsule's look (``PillSelection``).
+  var chosen: Color?
   /// The shape the highlight takes.
   var outline: Outline
 
   func makeBody(configuration: Configuration) -> some View {
-    PillRowBody(configuration: configuration, isSelected: isSelected, outline: outline)
+    PillRowBody(configuration: configuration, isSelected: isSelected, chosen: chosen, outline: outline)
   }
 }
 

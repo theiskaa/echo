@@ -3,14 +3,16 @@ import SwiftUI
 /// The two rails a sideways picture stands between (``StageStand``), in place of the system's bar and the keys row, a
 /// thumb each. On the keys' rail, top to bottom: the way back to the list, round on glass, and the keys (``KeyRail``).
 /// On the tools' rail across the picture: Disconnect, round on glass; the menu of the bar's controls and, under the
-/// Mac's name, the window's items, the way to point and the Mac's sound among them, with Watch · Control under it in
-/// one capsule; and at the foot the keys' tools (``RailTools``), Actions, More, the arrows and the keyboard's key.
-/// While the person watches a Mac they may control the rails go quiet: the ways out, the menu, which stays where it
-/// stood, and at the thumb, where the keys will stand, Take Control, round, with its words under it, and Actions above
-/// it, as the watching bar is in the keys row's place under a picture held upright (``WatchingBar``), so nothing stands
-/// over the Mac's picture; while the link is tried again Take Control fades out in place and Actions stays. The keys
-/// and their tools rise a little as they fade in, and go the same way. While Echo's keyboard is up, the keys leave the
-/// rails for the row on the keyboard, and each keeps its top.
+/// Mac's name, the window's items, the way to point and the Mac's sound among them, with the display, while the Mac has
+/// more than one, and Watch · Control under it in one capsule; and at the foot the keys' tools (``RailTools``),
+/// Actions, More, the arrows and the keyboard's key. While the person watches a Mac they may control the rails go
+/// quiet: the ways out, the menu and the display, which stay where they stood, and at the thumb, where the keys will
+/// stand, Take Control, round, with its words under it, and Actions above it, as the watching bar is in the keys row's
+/// place under a picture held upright (``WatchingBar``), so nothing stands over the Mac's picture but the speaker at
+/// its top right (``SoundButton``); while the link is tried again Take Control fades out in place and Actions stays.
+/// The keys and their tools rise a little as they fade in, and go the same way. Left alone for a while they fade back,
+/// so the picture leads (``RailRest``). While Echo's keyboard is up, the keys leave the rails for the row on the
+/// keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -34,44 +36,75 @@ struct StageRail: View {
   let filesTop: CGFloat?
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  // Whether a finger holds the arrows' joystick, as it says.
-  @State private var arrowsHeld = false
+  // The keys fingers hold and what was used on the rails, which their rest alone reads.
+  @State private var touches = RailUse()
 
   var body: some View {
     HStack(alignment: .top, spacing: .zero) {
       switch side {
       case .leading:
         keysRail
+          .modifier(rest)
         Spacer(minLength: .zero)
         toolsRail
+          .modifier(rest)
       case .trailing:
         toolsRail
+          .modifier(rest)
         Spacer(minLength: .zero)
         keysRail
+          .modifier(rest)
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
-    .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .modifier(KeysSettle(watching: watching != nil))
     .environment(\.keysHome, .rail)
     // Over both rails and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
-    .modifier(KeyRowPopupLayer())
+    .modifier(KeyRowPopupLayer(onRail: true))
     .dynamicTypeSize(...KeyRowLayout.largestText)
+  }
+
+  // The rails gone quiet once nothing on them is used for a while.
+  private var rest: RailRest {
+    RailRest(controls: watching == nil, keys: keys, use: touches)
+  }
+
+  // Something on the rails was used, which brings them back: sent first, so nothing here is ahead of a key.
+  private func use(_ event: MobileEvent) {
+    send(event)
+    touches.uses += 1
+  }
+
+  // A key was used: held from its landing to its lift, which keeps the rails up and starts their wait anew, as a
+  // press by Switch Control or a keyboard does, and not each move of a finger on it.
+  private func used(_ event: KeyRowEvent) {
+    switch event {
+    case .press(let key), .landed(let key):
+      send(.keys(event))
+      touches.held.insert(key)
+    case .lift(let key), .cancel(let key):
+      send(.keys(event))
+      touches.held.remove(key)
+    case .activate, .showCommands:
+      use(.keys(event))
+    default:
+      send(.keys(event))
+    }
   }
 
   // The way back, then the keys, or at the thumb what a person who watches may do.
   private var keysRail: some View {
     VStack(spacing: RailLayout.spacing) {
       if let back = items?.back {
-        round(back, symbol: Self.backSymbol) { send(.goBack) }
+        round(back, symbol: Self.backSymbol) { use(.goBack) }
       }
       if let watching {
         Spacer(minLength: .zero)
         watchingFoot(watching)
       } else if let keys {
         // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
-        KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop, arrowsHeld: arrowsHeld) {
-          send(.keys($0))
+        KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop) {
+          used($0)
         }
         .transition(entrance)
       }
@@ -84,11 +117,11 @@ struct StageRail: View {
   private var toolsRail: some View {
     VStack(spacing: RailLayout.spacing) {
       if let leave = bar.leave {
-        round(leave, symbol: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
+        round(leave, symbol: MobileBarLayout.leaveSymbol) { use(.main(.viewer(.leave))) }
       }
       controls
       if watching == nil, let keys {
-        RailTools(state: keys, keysRoom: height - keysTop, arrowsHeld: arrowsHeld) { send(.keys($0)) }
+        RailTools(state: keys, keysRoom: height - keysTop) { used($0) }
           .transition(entrance)
       }
     }
@@ -110,8 +143,7 @@ struct StageRail: View {
     }
     .buttonStyle(.plain)
     .glassEffect(.regular.interactive(), in: .circle)
-    .help(name)
-    .accessibilityLabel(name)
+    .named(name)
     .accessibilityShowsLargeContentViewer()
     .dynamicTypeSize(...RailLayout.largestText)
   }
@@ -121,13 +153,21 @@ struct StageRail: View {
     RowEntrance(travel: reduceMotion ? .zero : Motion.keysSwapRise)
   }
 
-  // The menu over Watch · Control, in one capsule; the menu alone, round, while Take Control stands at the thumb. The
-  // menu is first, so it stands in one place either way, and a second tap where Watch was opens nothing.
+  // The menu, the display while the Mac has more than one, and Watch · Control, in one capsule; without the last while
+  // Take Control stands at the thumb. The menu is first, so it stands in one place either way, and a second tap where
+  // Watch was opens nothing. The display's button takes its height from the keys' tools under it, whose lines are then
+  // 42.5 points on a page 390 tall and 38.75 on one 375 tall, rather than 44; where they would be too short for a
+  // finger, the displays are in the menu.
   private var controls: some View {
     VStack(spacing: .zero) {
       menu
+      if holdsDisplay, let controls = bar.controls, let shown = controls.shownDisplayName {
+        DisplayButton(state: controls, shown: shown, look: .grouped) { use(.main($0)) }
+          .buttonStyle(.plain)
+          .modifier(PointerLight(outline: .circle))
+      }
       if watching == nil, let controls = bar.controls {
-        ModeButton(state: controls, pulse: bar.pulse) { send(.main($0)) }
+        ModeButton(state: controls, pulse: bar.pulse) { use(.main($0)) }
       }
     }
     .padding(.vertical, (width - ViewerLayout.barButton) / 2)
@@ -136,21 +176,36 @@ struct StageRail: View {
     .dynamicTypeSize(...RailLayout.largestText)
   }
 
+  // Whether the display has its own button on the rail.
+  private var holdsDisplay: Bool {
+    RailLayout.holdsDisplay(height: height, width: width, leaves: bar.leave != nil, tools: toolCount)
+  }
+
+  // How many of the keys' tools stand on the rail: none while watching, as the keys don't show.
+  private var toolCount: Int {
+    guard watching == nil, let keys else {
+      return .zero
+    }
+    let cards = RailKeys.cards(left: keys.left, middle: keys.middle, shortcuts: keys.shortcuts, right: keys.right)
+    return cards.tools.count
+  }
+
   // The bar's controls, then under the Mac's name the window's items, the way to point and the Mac's sound among
   // them. The name heads those, as the system draws no heading over the row of controls the menu starts with.
   private var menu: some View {
     ViewMenu(title: bar.controls?.controlsMenu ?? bar.name, grouped: true) {
-      PaletteMenuItem(title: items?.menuPalette) { send(.openPalette) }
+      PaletteMenuItem(title: items?.menuPalette) { use(.openPalette) }
       if let controls = bar.controls {
-        ControlsMenuItems(state: controls, modes: false) { send(.main($0)) }
+        ControlsMenuItems(state: controls, modes: false, displays: !holdsDisplay) { use(.main($0)) }
       }
       if let items {
         Section(bar.name) {
-          ViewMenuItems(state: items, sound: bar.controls?.sound, send: send)
+          ViewMenuItems(state: items, sound: bar.controls?.sound, send: use)
         }
       }
     }
     .buttonStyle(.plain)
+    .modifier(PointerLight(outline: .circle))
     .accessibilityShowsLargeContentViewer()
   }
 
@@ -158,14 +213,13 @@ struct StageRail: View {
   private func watchingFoot(_ watching: WatchingBarState) -> some View {
     VStack(spacing: WatchingBarLayout.railGap) {
       Button {
-        send(.openPalette)
+        use(.openPalette)
       } label: {
         Image(systemName: KeyRowSymbols.palette)
           .font(Typography.pageButton)
       }
       .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
-      .help(watching.actions)
-      .accessibilityLabel(watching.actions)
+      .named(watching.actions)
       .accessibilityShowsLargeContentViewer {
         Label(watching.actions, systemImage: KeyRowSymbols.palette)
       }
@@ -181,13 +235,14 @@ struct StageRail: View {
   private func take(_ watching: WatchingBarState) -> some View {
     VStack(spacing: WatchingBarLayout.railGap) {
       Button {
-        send(.main(.viewer(.control)))
+        use(.main(.viewer(.control)))
       } label: {
         Image(systemName: Self.takeSymbol)
           .font(Typography.pageButton)
       }
       .buttonStyle(.circle(.primary, WatchingBarLayout.railButton))
       .accessibilityLabel(watching.take)
+      .accessibilityHint(watching.note)
       Text(watching.take)
         .font(Typography.railWords)
         .multilineTextAlignment(.center)
@@ -197,7 +252,7 @@ struct StageRail: View {
     }
     .opacity(watching.reconnecting ? 0 : 1)
     .disabled(watching.reconnecting)
-    .accessibilityHidden(watching.reconnecting)
+    .accessibilityHidden(while: watching.reconnecting)
   }
 
   private static let backSymbol = "chevron.backward"

@@ -5,11 +5,12 @@ import Foundation
 
 /// Settings on iOS, which are about Echo on this device, as each Mac has its page on the home: this device's name at
 /// the top of the first page, changed where it stands; a row for Keyboard (``keyboard(_:shortcut:menuBar:)``), with
-/// the control shortcut drawn as the Mac's Settings draws it, and for Touch (``touch(_:)``), how fingers point on a
-/// Mac with no pick, and the gestures; Files, where files sent or pasted go on every Mac (``sentFilesMenu(_:)``);
-/// Save Energy's switch with what it does under it; and the app's name, version and a line on it at the foot. The
-/// pages open over the first stay as the person left them. Esc closes Settings unless the control shortcut is being
-/// recorded or a name changed, which Esc ends instead. Pure.
+/// the control shortcut drawn as the Mac's Settings draws it, and for Touch
+/// (``touch(_:tracking:leftHanded:dragLock:macs:here:)``), how fingers point on a Mac with no pick, and the gestures;
+/// Files, where files sent or pasted go on every Mac (``sentFilesMenu(_:)``); the switch for Echo's haptics, where the
+/// device plays them; Save Energy's switch with what it does under it; Start in Control's, the same; and the app's
+/// name, version and a line on it at the foot. The pages open over the first stay as the person left them. Esc closes
+/// Settings unless the control shortcut is being recorded or a name changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The sections the first page has a row for, in order.
   static let sections: [SettingsSection] = [.keyboard, .touch]
@@ -40,6 +41,7 @@ enum MobileSettingsPresenter {
       device: device(facts.look, ownName: facts.ownName, editing: editing, here: here),
       files: sentFilesMenu(facts.sentFiles),
       filesFootnote: MobileSettingsWords.sentFilesFootnote,
+      haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       saveEnergy: SwitchRowState(
         title: SettingLabelWords.saveEnergy,
         detail: nil,
@@ -48,12 +50,21 @@ enum MobileSettingsPresenter {
         tint: .green
       ),
       saveEnergyNote: MobileSettingsWords.saveEnergyNote,
+      startInControl: SwitchRowState(
+        title: SettingLabelWords.startInControl,
+        detail: nil,
+        isOn: facts.startsInControl,
+        symbol: SettingsRowSymbols.control,
+        tint: .blue
+      ),
+      startInControlNote: SettingLabelWords.startInControlDetail,
       keyboard: keyboard,
       touch: touch(
         facts.pointing,
         tracking: facts.tracking,
         leftHanded: facts.leftHanded,
         dragLock: facts.dragLock,
+        macs: facts.macs,
         here: here
       ),
       gestures: GestureListPresenter.state(
@@ -62,8 +73,19 @@ enum MobileSettingsPresenter {
         dragLock: facts.dragLock,
         here: here
       ),
-      aboutTitle: MobileSettingsWords.aboutTitle(facts.version, facts.build),
+      aboutTitle: MobileSettingsWords.aboutTitle(facts.version),
       aboutNote: MobileSettingsWords.aboutNote
+    )
+  }
+
+  // The switch for Echo's haptics.
+  private static func haptics(_ isOn: Bool) -> SwitchRowState {
+    SwitchRowState(
+      title: MobileSettingsWords.haptics,
+      detail: MobileSettingsWords.hapticsDetail,
+      isOn: isOn,
+      symbol: SettingsRowSymbols.haptics,
+      tint: .pink
     )
   }
 
@@ -73,7 +95,7 @@ enum MobileSettingsPresenter {
     switch section {
     case .touch:
       SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
-    case .keyboard, .macs, .picture, .about, .sharing:
+    case .keyboard, .macs, .picture, .thisMac, .general, .permissions:
       SettingsSectionRow(section: section, title: section.title)
     }
   }

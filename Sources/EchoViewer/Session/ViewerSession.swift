@@ -47,6 +47,8 @@ public actor ViewerSession {
   let clock: any Clock<Duration>
   // Time since the session was made, on its clock: when the last clock reply came, and so silence, are told by it.
   let elapsed: @Sendable () -> Duration
+  // Host time, which every time on the wire and in the stats is on.
+  let now: @Sendable () -> UInt64
   let playback: Playback
   // Every frame that arrived since the session was made, which the silence watch reads.
   let framesArrived = Atomic<Int>(0)
@@ -123,6 +125,8 @@ public actor ViewerSession {
   ///   - store: The paired Macs, where the Mac is remembered once in.
   ///   - clock: What every wait of the session sleeps on, and what its silence is told by; the continuous clock unless
   ///     said.
+  ///   - now: Host time, which what it sends is stamped with and each clock reply's round trip is told by; this
+  ///     device's own unless said.
   ///   - copied: Called with text copied on the shared Mac, on no particular thread.
   ///   - nothingCopied: Called with the shared Mac's word that a let go sent nothing copied there, on no particular
   ///     thread, for ``answersNewest(_:)`` to judge where it is acted on.
@@ -153,6 +157,7 @@ public actor ViewerSession {
     device: ViewerKind,
     store: PairedMacsStore,
     clock: any Clock<Duration> = ContinuousClock(),
+    now: @escaping @Sendable () -> UInt64 = HostTime.now,
     copied: @escaping @Sendable (ClipboardText) -> Void,
     nothingCopied: @escaping @Sendable (NothingCopied) -> Void = { _ in },
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
@@ -175,9 +180,10 @@ public actor ViewerSession {
     self.store = store
     self.clock = clock
     elapsed = clock.elapsed()
+    self.now = now
     outbox = InputOutbox(clock: clock)
     self.soundOutput = soundOutput
-    playback = Playback(clock: clock, now: HostTime.now)
+    playback = Playback(clock: clock, now: now)
     calls = SessionCalls(
       report: report,
       copied: copied,

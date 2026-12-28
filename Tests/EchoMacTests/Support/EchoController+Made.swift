@@ -40,7 +40,8 @@ extension EchoController {
     serving: Serving = .live,
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
-    handingOver: Bool = false
+    handingOver: Bool = false,
+    isBehind: Bool = false
   ) -> EchoController {
     let thisMac = ThisMac(name: "home", identity: identity, store: store, keyMoved: keyMoved)
     return make(
@@ -49,14 +50,16 @@ extension EchoController {
       serving: serving,
       dial: dial,
       pause: pause,
-      handingOver: handingOver
+      handingOver: handingOver,
+      isBehind: isBehind
     )
   }
 
   static func sharing(
     _ held: HeldServing,
     choices: PreferenceStore = .inMemory(),
-    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never
+    pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
+    isBehind: Bool = false
   ) -> EchoController {
     let preferences = Preferences(choices)
     preferences.shareThisMac = true
@@ -64,7 +67,8 @@ extension EchoController {
       PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make()),
       preferences: preferences,
       serving: held.serving,
-      pause: pause
+      pause: pause,
+      isBehind: isBehind
     )
   }
 
@@ -92,10 +96,10 @@ extension EchoController {
     serving: Serving = .live,
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
-    handingOver: Bool = false
+    handingOver: Bool = false,
+    isBehind: Bool = false
   ) -> EchoController {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    return EchoController(
+    EchoController(
       thisMac: thisMac,
       tailnet: Tailnet { [] },
       nearby: Nearby { [] },
@@ -112,16 +116,13 @@ extension EchoController {
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      folders: DropFolders(
-        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
-        sent: folder.appending(path: "Sent", directoryHint: .isDirectory)
-      ),
+      folders: .nowhere,
       now: now,
       elapsed: elapsed,
       serving: serving,
       pause: pause,
-      handingOver: handingOver
+      handingOver: handingOver,
+      isBehind: isBehind
     )
   }
 }

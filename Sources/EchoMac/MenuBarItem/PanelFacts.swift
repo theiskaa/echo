@@ -1,6 +1,7 @@
 import EchoFront
 import EchoHost
 import EchoLink
+import EchoUI
 import Foundation
 
 /// What the menu bar panel draws from, read as it draws.
@@ -39,6 +40,8 @@ struct PanelFacts {
   var asked: Set<Permission> = []
   /// Whether Echo is about to open again: reopening, or closed for an update.
   var reopening = false
+  /// The status colour.
+  var statusColor = StatusColor.system
   /// This Mac's macOS, which names the permissions; as before macOS 27 unless given.
   var macOS = OperatingSystemVersion()
 }

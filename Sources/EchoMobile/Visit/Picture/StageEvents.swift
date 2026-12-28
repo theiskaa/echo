@@ -4,7 +4,7 @@ import EchoLink
 import EchoUI
 import EchoWire
 
-/// What the stage tells whoever runs its visits: the viewport to ask the picture at, the scale a pinch asks for, the
+/// What the stage tells whoever runs its visits: the viewport to ask the picture at, where the zoom stands, the
 /// control shortcut, a click while only watching, a press while something covers the picture, typing that would have
 /// cut the person off, a ⌘V that pasted nothing, whether the Mac's focus is wanted, whether the stage is in front, a
 /// picture that never drew, files another app drags over the picture and lets go there, and the palette's key while
@@ -13,8 +13,8 @@ import EchoWire
 struct StageEvents {
   /// The picture's viewport, whenever the stage's size for it changes.
   var resized: (Viewport) -> Void
-  /// Fit or 100%, as a pinch asks.
-  var scale: (ViewerScale) -> Void
+  /// The zoom stands here now, as the person, a kept zoom or typing moved it.
+  var zoomed: (ZoomStanding) -> Void
   /// Takes control or gives it back, as the control shortcut does.
   var toggle: () -> Void
   /// A click on the picture while only watching, so Control bounces.
@@ -64,7 +64,7 @@ struct StageEvents {
   /// Nothing to tell and nothing kept, before a visit's runner is attached.
   static let none = StageEvents(
     resized: { _ in },
-    scale: { _ in },
+    zoomed: { _ in },
     toggle: {},
     watchingInput: {},
     watchingPaste: {},

@@ -20,9 +20,15 @@ package enum MacMenuWords {
     localized: "The Mac lets you only watch",
     comment: "Menu named for the Mac: why its commands are greyed out where it lets this device only watch"
   )
+  package static let needsAccessibility = String(
+    localized: "Turn on Accessibility for Echo on the Mac",
+    comment: "Menu named for the Mac: why its commands are greyed out until Accessibility is on for Echo there"
+  )
   package static let paused = String(
     localized: "Waiting for the picture",
-    comment: "Menu named for the Mac: why its commands are greyed out while the picture is paused or not yet shown"
+    comment: """
+      Menu named for the Mac, and Actions: why its commands are greyed out while the picture is paused or not yet shown
+      """
   )
   package static let covered = String(
     localized: "Go back to the picture to use these",

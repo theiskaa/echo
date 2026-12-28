@@ -37,11 +37,9 @@ extension HostSession {
     async let settled: Void = settlePicture(closing, wires)
     await releaseInput(wires)
     // What other tasks send after it, the viewer ignores: it leaves on the notice.
-    await Self.within(Self.goodbye, pause: waits.pause) {
-      try? await link.control.send(.notice(.ended))
-    }
+    await within(Self.goodbye, pause: waits.pause) { [closing] in await Self.tell(closing, on: link) }
     await settled
-    if closing == .goodbye {
+    if closing != .handOver {
       await Self.awaitClose(of: link, within: Self.goodbye, pause: waits.pause)
     }
     throw .closed
@@ -70,7 +68,14 @@ extension HostSession {
     if !wires.pictureSettled.withLock({ $0 }) {
       await ties.retire(capturing)
     }
-    files.landing.folder.clear()
+    await Self.clear(files.landing.folder)
+  }
+
+  // Off the service's actor, which a Stop or a viewer coming back waits for: a clear also sizes every kept file, 34 ms
+  // at 16,000 of them on an M5 Pro.
+  @concurrent
+  private static func clear(_ folder: ArrivalFolder) async {
+    folder.clear()
   }
 
   // Every key still queued is dropped at once, once: cut while the claim is held, so an end from here and the
@@ -113,37 +118,28 @@ extension HostSession {
     }
   }
 
-  /// Runs `work` for at most `limit`, then goes on without it: `work` must stop when cancelled, as a send and a wait
-  /// on a stream do.
-  ///
-  /// - Parameters:
-  ///   - limit: How long it is given.
-  ///   - pause: The clock's sleep.
-  ///   - work: The work.
-  static func within(
-    _ limit: Duration,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    _ work: @escaping @Sendable () async -> Void
-  ) async {
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { await work() }
-      group.addTask { try? await pause(limit) }
-      await group.next()
-      group.cancelAll()
-    }
-  }
-
   /// Tells a viewer the session ended, then gives it a moment to close: for one turned away before any session.
   ///
   /// - Parameters:
+  ///   - closing: How it ended.
   ///   - link: The viewer's link.
   ///   - pause: The clock's sleep.
-  static func sayGoodbye(on link: Link, pause: @escaping @Sendable (Duration) async throws -> Void) async {
+  static func sayGoodbye(
+    _ closing: Closing,
+    on link: Link,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async {
     // A send the viewer never takes is given up too, so a Mac turned away can't hold up the end of sharing.
-    await within(goodbye, pause: pause) {
-      try? await link.control.send(.notice(.ended))
-    }
+    await within(goodbye, pause: pause) { await tell(closing, on: link) }
     await awaitClose(of: link, within: goodbye, pause: pause)
+  }
+
+  // Tells the viewer its session ended, and first that another account came in front, where that is why.
+  private static func tell(_ closing: Closing, on link: Link) async {
+    if closing == .otherAccount {
+      try? await link.control.send(.otherAccount(OtherAccount()))
+    }
+    try? await link.control.send(.notice(.ended))
   }
 
   /// Waits until the viewer closes the link, or `limit` passes, whichever comes first.

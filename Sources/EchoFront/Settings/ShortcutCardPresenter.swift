@@ -1,7 +1,7 @@
 import EchoModel
 
-/// The control shortcut's card in Settings, wherever it shows: its keys, or while it records, what to type and why the
-/// last key typed did nothing, with the way back to the shortcut the device starts with.
+/// The control shortcut in Settings, a row on the Mac and a card on iOS: its keys, or while it records, what to
+/// type and why the last key typed did nothing, with the way back to the shortcut the device starts with.
 package enum ShortcutCardPresenter {
   /// The card.
   ///
@@ -26,6 +26,7 @@ package enum ShortcutCardPresenter {
       title: ShortcutWords.takeControl,
       detail: recording ? detail(typed, here: here) : nil,
       change: recording ? ShortcutWords.cancel : ShortcutWords.changeShortcut,
+      changeLabel: recording ? ShortcutWords.cancel : ShortcutWords.changeShortcut,
       reset: shortcut == standard || recording ? nil : ShortcutWords.useShortcut(standard.shown)
     )
   }

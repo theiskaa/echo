@@ -19,10 +19,7 @@ public struct FileLanding: WireMessage {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    guard let outcome = FileOutcome(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self.outcome = outcome
+    outcome = try reader.choice()
     name = try reader.text()
   }
 

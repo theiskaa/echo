@@ -54,6 +54,22 @@ extension HostServiceTests {
     }
   }
 
+  @Test("a no to hearing holds for a session that begins while it still waits to be saved, though the list says yes")
+  func noHoldsUntilSaved() async throws {
+    let (hands, sound) = (FakeHands(), FakeSound())
+    hands.lock(false)
+    let (service, store, _, _) = try make(hands: hands, sounding: sound.sounding)
+    var paired = PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true)
+    paired.mayHear = true
+    try await store.remember(paired)
+    await service.closeHearing(viewerKey)
+    try await visiting(service) { (viewer: Link) async throws in
+      try await SoundViewer.want(1, .local, on: viewer)
+      #expect(try await SoundViewer.answer(on: viewer) == SoundState(request: 1, answer: .denied))
+      await service.endSession()
+    }
+  }
+
   @Test("while a Mac hears this one the menu bar is told, and Stop Sound ends it until the Mac asks again")
   func stopSound() async throws {
     let (hands, sound) = (FakeHands(), FakeSound())

@@ -4,9 +4,9 @@ import EchoWire
 /// Whether this Mac takes the files the other Mac sends for a fetch: only exactly what it offered, so what was judged
 /// against the limit, or shown beside Bring, is what may come, and only when they leave a gigabyte of room; a picture,
 /// or one picture file that comes as one, is held in memory and asks for none.
-public enum TakeGate {
+enum TakeGate {
   /// The answer to the other Mac's offer.
-  public enum Answer: Equatable, Sendable {
+  enum Answer: Equatable, Sendable {
     /// Accepted.
     case take
     /// Refused, for this reason.
@@ -23,7 +23,7 @@ public enum TakeGate {
   ///   - room: The room left where files arrive, nil when it can't be read; a picture doesn't look at it.
   ///   - held: Whether it is held in memory as a picture, as one picture file is on a device that takes it as one.
   /// - Returns: The answer.
-  public static func answer(to offer: FileOffer, offered: FilesOffered, room: Int64?, held: Bool = false) -> Answer {
+  static func answer(to offer: FileOffer, offered: FilesOffered, room: Int64?, held: Bool = false) -> Answer {
     guard offer.purpose == offered.purpose, offer.items == offered.items, offer.bytes == offered.bytes,
       offer.name == offered.name
     else {
@@ -44,7 +44,7 @@ public enum TakeGate {
   ///   - drag: What the other Mac offered on the control lane.
   ///   - room: The room left where files arrive, nil when it can't be read.
   /// - Returns: The answer.
-  public static func answer(to offer: FileOffer, dragged drag: DragOffered, room: Int64?) -> Answer {
+  static func answer(to offer: FileOffer, dragged drag: DragOffered, room: Int64?) -> Answer {
     guard offer.purpose == .dragged, offer.name == drag.items.first?.name, offer.items >= drag.items.count else {
       return .fail(.badEntry)
     }

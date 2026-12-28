@@ -4,22 +4,26 @@ import SwiftUI
 /// Mac, on the page of a Mac that isn't sharing, and on a visit's page once the Mac must forget this device first.
 struct MacSteps: View {
   let steps: [AttributedString]
+  /// What the first step's button shares, to open on the Mac; nil for steps with none.
+  var link: URL?
+  /// What VoiceOver reads for that button.
+  var share = ""
   /// What they stand on; nil for a list's card.
   var ground: Color?
 
   var body: some View {
     FormGroup(look: .page, rowsLead: .icon, ground: ground) {
       ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-        MacStep(number: index + 1, text: step)
+        MacStep(number: index + 1, text: step, link: index == .zero ? link : nil, share: share)
       }
     }
   }
 }
 
 #if DEBUG
-  #Preview("Two steps, light and dark") {
+  #Preview("Three steps, light and dark") {
     LightAndDark {
-      MacSteps(steps: PreviewStates.homeEmpty.steps)
+      MacSteps(steps: PreviewStates.homeEmpty.steps, link: PreviewStates.homeEmpty.link, share: "Share")
         .padding()
         .frame(width: PreviewStates.phoneWidth)
         .background(Colors.listGround)

@@ -238,6 +238,40 @@
     }
 
     @Test(
+      "a Mac looked at with any key is still refused by a dial and a look that expect another",
+      .timeLimit(.minutes(1))
+    )
+    func otherKeyAfterLook() async throws {
+      try await Self.withSharedMac { port, sessions in
+        var sessions = sessions.makeAsyncIterator()
+        // Dialled first, so the shared Mac is known to listen.
+        let first = try await Self.dial(port, keeping: Listening.kept(false))
+        _ = try #require(await sessions.next())
+        #expect(await Self.ask(port, keeping: Listening.kept(false)) == .sharing(Self.host.keyHash))
+        let call = LinkDialer.Call(name: "host", identity: Self.viewer, expecting: .sample("other"))
+        await #expect(throws: LinkError.otherKey("host")) {
+          try await LinkDialer.dial(
+            "127.0.0.1",
+            port: port,
+            call,
+            within: .seconds(10),
+            clock: Listening.clock,
+            keptBy: Listening.kept(false)
+          )
+        }
+        let look = await LinkDialer.ask(
+          "127.0.0.1",
+          port: port,
+          call,
+          clock: Listening.clock,
+          keptBy: Listening.kept(false)
+        )
+        #expect(look != .sharing(Self.host.keyHash))
+        first.discard()
+      }
+    }
+
+    @Test(
       "a look where nothing listens gives no answer in its time",
       .timeLimit(.minutes(1)),
       arguments: Listening.rules

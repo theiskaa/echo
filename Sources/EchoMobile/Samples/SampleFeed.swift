@@ -10,7 +10,6 @@
   final class SampleFeed {
     private let layer: CAMetalLayer
     private let queue: MTLCommandQueue
-    private var link: CADisplayLink?
     private var count = 0
 
     // How many pictures the colour takes to go round its wheel once.
@@ -29,9 +28,8 @@
 
     /// Starts drawing.
     func start() {
-      let link = CADisplayLink(target: self, selector: #selector(refreshed))
-      link.add(to: .main, forMode: .common)
-      self.link = link
+      CADisplayLink(target: self, selector: #selector(refreshed))
+        .add(to: .main, forMode: .common)
     }
 
     @objc private func refreshed(_ link: CADisplayLink) {

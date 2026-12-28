@@ -2,15 +2,16 @@ import SwiftUI
 
 /// A Mac's page as the home on iOS opens it: the Mac on a tile as on the home's rows, its name and where it stands
 /// after its row's dot, then what to do on a Mac that isn't sharing, or this device's name until it first pairs, the
-/// button that opens the Mac, as wide as the page, and what opening it asks. Under them, in groups, that Local Network
-/// is off for Echo and how to reach the Mac away from home, while either keeps it out of reach, a paired Mac's facts,
-/// and the rows that rename and forget it. Its top stands where the page puts it whatever the Mac's news is; what comes
-/// and goes, comes and goes below the button, but for how to turn sharing on, which goes before it. Where the Mac may
-/// not be the one paired a card says so in the button's place (``OtherKeyCard``), and nothing on the page is blue. In a
-/// low room, as on a phone held sideways, the Mac and its button stand at the leading side and everything else about it
-/// beside them, the steps first (``MobileMacPageState/standsBeside(lowRoom:width:largeText:)``), so its facts show with
-/// nothing to scroll; until this device first pairs, its name and the button that sends it stand there together, under
-/// the steps.
+/// button that opens the Mac, as wide as the page but for the small one that takes control beside it
+/// (``ControlCircle``), or under it where text is at an accessibility size (``ControlButton``), and what opening it
+/// asks. Under them, in groups, that Local Network is off for Echo and how to reach the Mac away from home, while
+/// either keeps it out of reach, a paired Mac's facts, and the rows that rename and forget it. Its top stands where the
+/// page puts it whatever the Mac's news is; what comes and goes, comes and goes below the button, but for how to turn
+/// sharing on, which goes before it. Where the Mac may not be the one paired a card says so in the button's place
+/// (``OtherKeyCard``), and nothing on the page is blue. In a low room, as on a phone held sideways, the Mac and its
+/// button stand at the leading side and everything else about it beside them, the steps first
+/// (``MobileMacPageState/standsBeside(lowRoom:width:largeText:)``), so its facts show with nothing to scroll; until
+/// this device first pairs, its name and the button that sends it stand there together, under the steps.
 struct HomeMacPage: View {
   let shown: MobileMacPageState
   /// The room's width; zero where it isn't measured, which stands the page in one column.
@@ -134,6 +135,15 @@ struct HomeMacPage: View {
     .multilineTextAlignment(words)
   }
 
+  // At an accessibility size Open's words need the width, so taking control has a button of its own under it.
+  private var showsControl: Bool {
+    shown.control != nil && !textSize.isAccessibilitySize
+  }
+
+  private var outline: CapsuleButtonStyle.Outline {
+    showsControl ? .shared : .pill(fills: true)
+  }
+
   // What is asked over the button, the button, and the note under it, which come clear of the keyboard together; the
   // steps over them unless they stand beside.
   private func open(steps: Bool) -> some View {
@@ -145,11 +155,21 @@ struct HomeMacPage: View {
       if let naming = shown.naming {
         NameField(field: naming, send: send)
       }
-      Button(shown.page.open) {
-        send(.main(.open(id: shown.page.id)))
+      HStack(spacing: Spacing.s) {
+        Button(shown.page.open) {
+          send(.main(.open(id: shown.page.id)))
+        }
+        .buttonStyle(CapsuleButtonStyle(kind: .primary, size: .page, outline: outline))
+        .disabled(!shown.page.canOpen)
+        if showsControl, let control = shown.control {
+          ControlCircle(name: control) { send(.openControlling(shown.page.id)) }
+            .transition(.opacity)
+        }
       }
-      .buttonStyle(.capsule(.primary, .page, fills: true))
-      .disabled(!shown.page.canOpen)
+      if textSize.isAccessibilitySize, let control = shown.control {
+        ControlButton(name: control) { send(.openControlling(shown.page.id)) }
+          .transition(.opacity)
+      }
       if let note = shown.page.note {
         Text(note)
           .font(Typography.small)

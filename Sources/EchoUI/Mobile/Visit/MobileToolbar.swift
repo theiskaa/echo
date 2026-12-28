@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; Watch and Control as the bar's
-/// width shows them (``MobileBarLayout``), the one control switched in the middle of a visit; one menu the picture's
+/// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; which of its displays shows,
+/// while it has more than one (``DisplayButton``), and Watch and Control, as the bar's width shows them
+/// (``MobileBarLayout``), the two controls switched in the middle of a visit; one menu the picture's
 /// other controls fold into, with what the window adds; and apart from them at the trailing end, in its own glass,
 /// Disconnect, or Cancel before the Mac let this device in. So the bar is the same on a phone, a folding one open, and
 /// an iPad. With no picture to control, a bar more than one column wide has Actions beside Disconnect, as nothing else
@@ -12,8 +13,8 @@ struct MobileToolbar: ToolbarContent {
   let bar: HeaderState
   /// What the window adds to the View menu after the controls; nil for nothing.
   let windowItems: WindowItemsState?
-  /// The saving mark's card, while it is open.
-  let savingCard: SavingCardState?
+  /// Where the saving mark stands in the window, which its card opens from (``SavingPresenting``).
+  @Binding var savingPlace: CGRect
   /// The page's width, which the bar has.
   let width: CGFloat
   /// Whether the window is one column wide.
@@ -32,10 +33,11 @@ struct MobileToolbar: ToolbarContent {
       title
         .id(width)
     }
-    // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar
-    // has room, Watch and Control stand before it as one button, the two one group of even buttons in one glass
-    // capsule, as the system groups its own. Wider, they are two segments on their own face, as the system's glass
-    // behind them would be a second capsule, and the menu a button of the bar's own after them.
+    // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
+    // room, the display and Watch and Control stand before it as a button each, one group of even buttons in one glass
+    // capsule, as the system groups its own. Wider, the display is a button of the bar's own, Watch and Control two
+    // segments on their own face, as the system's glass behind them would be a second capsule, and the menu a button of
+    // the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
@@ -49,6 +51,14 @@ struct MobileToolbar: ToolbarContent {
           foldedControls(controls)
         }
       case .segments:
+        if let shown = controls.shownDisplayName {
+          ToolbarItem(placement: .primaryAction) {
+            DisplayButton(state: controls, shown: shown, look: layout.namesDisplay ? .named : .symbol) {
+              send(.main($0))
+            }
+          }
+          ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
         ToolbarItem(placement: .primaryAction) {
           ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly) { send(.main($0)) }
         }
@@ -93,13 +103,12 @@ struct MobileToolbar: ToolbarContent {
     } label: {
       Image(systemName: KeyRowSymbols.palette)
     }
-    .help(palette)
-    .accessibilityLabel(palette)
+    .named(palette)
     .accessibilityShowsLargeContentViewer()
   }
 
-  // The menu the picture's controls fold into, the window's items after them, and Watch and Control before it or in
-  // it as the bar's width shows them.
+  // The menu the picture's controls fold into, the window's items after them, and the display and Watch and Control
+  // before it or in it as the bar's width shows them.
   private func foldedControls(_ controls: ViewerChromeState) -> some View {
     FoldedControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
       send(.main($0))
@@ -117,8 +126,7 @@ struct MobileToolbar: ToolbarContent {
   private func leaveButton(_ leave: String) -> some View {
     Button(leave, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
       .labelStyle(.iconOnly)
-      .help(leave)
-      .accessibilityLabel(leave)
+      .named(leave)
       .accessibilityShowsLargeContentViewer()
   }
 
@@ -151,18 +159,13 @@ struct MobileToolbar: ToolbarContent {
     }
   }
 
-  // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card
-  // opens from it while the state has one, on the page's ground, in a popover, which a room too narrow for one shows as
-  // a sheet as tall as the card. A phone held sideways has the room, and would show a sheet over its whole screen. Esc
-  // on a keyboard closes it, as a tap outside it does.
+  // The mark that says the device saves, after the bar's words, a button of its own beside their one header.
   private func savingMark(_ saving: SavingMarkState) -> some View {
     SavingMark(state: saving) { send(.openSaving) }
-      .popover(isPresented: Binding(get: { savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
-        if let card = savingCard {
-          SavingCard(state: card, set: { send(.saveEnergy($0)) }, close: { send(.closeSaving) })
-            .presentationBackground(Colors.page)
-            .presentationCompactAdaptation(horizontal: .sheet, vertical: .popover)
-        }
+      .onGeometryChange(for: CGRect.self) { proxy in
+        proxy.frame(in: .global)
+      } action: { place in
+        savingPlace = place
       }
   }
 }

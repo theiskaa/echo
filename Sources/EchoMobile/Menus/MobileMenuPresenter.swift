@@ -10,7 +10,6 @@ nonisolated enum MobileMenuPresenter {
   ///   - visit: The visit as it shows, if one does.
   ///   - keys: The control shortcut, its recording, the remaps, and when the keys row shows.
   ///   - keyboard: Show Keyboard or Hide Keyboard, while either applies (``WindowItems``).
-  ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
   ///   - covered: Whether something covers the picture, as Settings or the list of Macs, so nothing goes to the Mac.
   ///   - addsMac: Whether the sheet for adding a Mac can go up: neither it nor a picker is up.
@@ -26,7 +25,6 @@ nonisolated enum MobileMenuPresenter {
     visit: VisitShown?,
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
-    between: Bool,
     pointing: TouchMode?,
     covered: Bool = false,
     addsMac: Bool = false,
@@ -49,7 +47,6 @@ nonisolated enum MobileMenuPresenter {
       scaleOn: pictureOn,
       showsKeys: !quiet
     )
-    state.between = between
     state.introducing = introducing
     state.keysTitle = keysTitle(keys)
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
@@ -72,7 +69,6 @@ nonisolated enum MobileMenuPresenter {
       ),
       displays: chrome.displays,
       shownDisplay: chrome.shownDisplay,
-      displayIDs: chrome.displayIDs,
       remapped: keys.keyboard.remaps,
       leave: leave
     )

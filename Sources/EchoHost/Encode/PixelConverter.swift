@@ -6,6 +6,8 @@ import VideoToolbox
 final class PixelConverter {
   private let session: VTPixelTransferSession
   private let pool: CVPixelBufferPool
+  // Whether the last picture failed, so failures in a row, as a picture is tried again, are logged once.
+  private var failed = false
 
   /// Creates a converter for pictures of one size.
   ///
@@ -51,12 +53,16 @@ final class PixelConverter {
   func convert(_ source: CVPixelBuffer) -> CVPixelBuffer? {
     var destination: CVPixelBuffer?
     // Unsafe: the pool writes the buffer it hands out through a pointer to a local that outlives the call.
-    guard unsafe CVPixelBufferPoolCreatePixelBuffer(nil, pool, &destination) == kCVReturnSuccess, let destination,
-      VTPixelTransferSessionTransferImage(session, from: source, to: destination) == noErr
-    else {
-      return nil
+    var status = unsafe CVPixelBufferPoolCreatePixelBuffer(nil, pool, &destination)
+    if let destination {
+      status = VTPixelTransferSessionTransferImage(session, from: source, to: destination)
     }
-    return destination
+    let fails = status != noErr
+    if fails, !failed {
+      Log.picture.error("A picture couldn't be converted: \(status, privacy: .public); it is tried again")
+    }
+    failed = fails
+    return fails ? nil : destination
   }
 
   deinit {

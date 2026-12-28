@@ -562,7 +562,7 @@ struct StageInputTouchTests {
     let (input, sent) = StageInput.controlling()
     startCoast(input)
     input.displaySwitched()
-    input.fence.awaitDisplay()
+    input.awaitDisplay()
     input.fingerLanded(at: .milliseconds(40))
     let endings = sent.all.filter { $0 == .scroll(Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended)) }
     #expect(endings.count == 1)
@@ -572,9 +572,9 @@ struct StageInputTouchTests {
   @Test("a tap while a display is awaited counts toward no double click, and the next tap there clicks once")
   func fencedTapCountsNothing() {
     let (input, sent) = StageInput.controlling()
-    input.fence.awaitDisplay()
+    input.awaitDisplay()
     let held = input.tap(Click.primary, at: landed, in: picture, time: .zero)
-    input.fence.displayShown()
+    input.displayShown()
     input.tap(Click.primary, at: landed, in: picture, time: .milliseconds(200))
     let counts = clicks(sent)
       .map(\.count)
@@ -585,12 +585,12 @@ struct StageInputTouchTests {
   @Test("Look Up by fingers or the row's key while a display is awaited looks nowhere, as on the display before")
   func fencedLookUpWaits() {
     let (input, sent) = StageInput.controlling()
-    input.fence.awaitDisplay()
+    input.awaitDisplay()
     input.lookUp(at: landed, in: picture)
     input.row(.press(.lookUp), at: .zero)
     input.row(.lift(.lookUp), at: .zero)
     #expect(!sent.all.contains { if case .systemAction = $0 { true } else { false } })
-    input.fence.displayShown()
+    input.displayShown()
     input.lookUp(at: landed, in: picture)
     #expect(sent.all.contains { if case .systemAction = $0 { true } else { false } })
   }

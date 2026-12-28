@@ -37,9 +37,9 @@ struct ZoomPhaseTests {
     let idle = ZoomPhase.idle
     let following = ZoomPhase.following(pinch)
     #expect(idle.isIdle)
-    #expect(idle.speed(at: 3) == .zero)
+    #expect(idle.velocity(at: 3).speed == .zero)
     #expect(!following.isIdle)
-    #expect(following.speed(at: 3) == .zero)
+    #expect(following.velocity(at: 3).speed == .zero)
   }
 
   @Test("a settle no refresh has stepped goes at the speed it starts at, whenever it is asked")
@@ -47,16 +47,8 @@ struct ZoomPhaseTests {
     let motion = spring(speed: 1)
     let phase = ZoomPhase.settling(landing, motion, began: nil, by: .hand)
     #expect(!phase.isIdle)
-    #expect(phase.speed(at: 10) == motion.speed(at: .zero))
-    #expect(phase.speed(at: 10) > .zero)
-  }
-
-  @Test("a settle under way goes at its spring's speed for the time since it began")
-  func stepped() {
-    let motion = spring(speed: 1)
-    let phase = ZoomPhase.settling(landing, motion, began: 5, by: .typing)
-    #expect(abs(phase.speed(at: 5.1) - motion.speed(at: 0.1)) < 1e-9)
-    #expect(phase.speed(at: 5.1) != phase.speed(at: 5))
+    #expect(phase.velocity(at: 10).speed == motion.velocity(at: .zero).speed)
+    #expect(phase.velocity(at: 10).speed > .zero)
   }
 
   @Test("a settle's first step begins at the refresh before it, and later steps count from there")
@@ -80,9 +72,9 @@ struct ZoomPhaseTests {
     let phase = ZoomPhase.settling(landing, motion, began: 5, by: .hand)
     let now = phase.velocity(at: 5.1)
     let drift = try #require(now.drift)
-    #expect(abs(now.speed - motion.speed(at: 0.1)) < 1e-9)
-    #expect(abs(drift.x - motion.drift(at: 0.1).x) < 1e-9)
-    #expect(abs(drift.y - motion.drift(at: 0.1).y) < 1e-9)
+    #expect(abs(now.speed - motion.velocity(at: 0.1).speed) < 1e-9)
+    #expect(abs(drift.x - motion.velocity(at: 0.1).drift.x) < 1e-9)
+    #expect(abs(drift.y - motion.velocity(at: 0.1).drift.y) < 1e-9)
     let following = ZoomPhase.following(pinch)
     #expect(following.velocity(at: 5.1).drift == nil)
   }

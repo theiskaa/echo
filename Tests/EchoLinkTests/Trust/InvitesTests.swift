@@ -22,17 +22,17 @@ struct InvitesTests {
     #expect(invites.spend(proof(first), mac: mac, viewer: viewer, at: .seconds(70)) == .ranOut)
   }
 
-  @Test("an invite is good once: a second proof for it reads as used until its minute ends, then as ran out")
-  func once() {
+  @Test("the device that used an invite may use it again until its minute ends, as one that left Echo while asked does")
+  func usedAgain() {
     var invites = Invites()
     invites.show(first, at: .zero)
     #expect(invites.spend(proof(first), mac: mac, viewer: viewer, at: .seconds(5)) == nil)
-    #expect(invites.spend(proof(first), mac: mac, viewer: viewer, at: .seconds(6)) == .used)
-    #expect(check(invites, first, at: .seconds(59)) == .used)
+    #expect(invites.spend(proof(first), mac: mac, viewer: viewer, at: .seconds(6)) == nil)
+    #expect(check(invites, first, at: .seconds(59)) == nil)
     #expect(check(invites, first, at: .seconds(60)) == .ranOut)
   }
 
-  @Test("a used invite still reads as used to another device, and after a new one shows")
+  @Test("an invite is good for one device: to another it reads as used, also after a new one shows")
   func usedToAnother() {
     var invites = Invites()
     invites.show(first, at: .zero)

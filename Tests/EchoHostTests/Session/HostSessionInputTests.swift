@@ -189,6 +189,30 @@ struct HostSessionInputTests {
     }
   }
 
+  @Test("what a viewer holds is let go of once it has been silent for five seconds, once each silence")
+  func silent() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      posting: hands.posting,
+      pause: { try await clock.sleep(for: $0) },
+      elapsed: { clock.now.offset }
+    )
+    for silence in 1...2 {
+      #expect(try await SessionFixture.answered(probe: UInt32(silence), on: viewer))
+      for second in 0..<8 {
+        await clock.until(asleep: HostSession.recheck)
+        #expect(hands.posted.withLock { $0.count } == (second < 5 ? silence - 1 : silence))
+        clock.advance(by: HostSession.recheck)
+      }
+    }
+    #expect(hands.posted.withLock { $0 } == [.letGo(LetGo()), .letGo(LetGo())])
+    close()
+    _ = await session
+  }
+
   @Test("control that comes back is reported without waiting for input, so the viewer can take control again")
   func controlBack() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

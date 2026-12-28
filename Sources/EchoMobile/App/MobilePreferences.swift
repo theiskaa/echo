@@ -36,6 +36,7 @@ final class MobilePreferences {
     static let gestureTip = "gestureTip"
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
+    static let arrowsKnown = "arrowsKnown"
     static let typingZoom = "typingZoom"
     static let tailnets = "tailnets"
     static let trackingSpeed = "trackingSpeed"
@@ -43,7 +44,6 @@ final class MobilePreferences {
     static let leftHanded = "leftHanded"
     static let dragLock = "dragLock"
     static let padCornerUsed = "padCornerUsed"
-    static let paletteRecents = "paletteRecents"
   }
 
   // The zoom to type at first: 100%.
@@ -163,6 +163,13 @@ final class MobilePreferences {
     set { shared.saveEnergy = newValue }
   }
 
+  /// Whether a Mac opened from this device is controlled from its first picture, where it lets this device control it,
+  /// as Settings' Start in Control says: off unless the person turned it on.
+  var startsInControl: Bool {
+    get { shared.startsInControl }
+    set { shared.startsInControl = newValue }
+  }
+
   /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this device's own is
   /// its name (``looks``).
   var macLooks: MacLooks {
@@ -179,6 +186,11 @@ final class MobilePreferences {
   /// Whether the keys row's middle has shown that it scrolls, by sliding once or by its tip, as it does once ever.
   var keyRowNudged: Bool {
     didSet { defaults.set(keyRowNudged, forKey: Key.keyRowNudged) }
+  }
+
+  /// Whether the person knows the arrows are slid on: they pressed one so, or the tip said it, as it does once ever.
+  var arrowsKnown: Bool {
+    didSet { defaults.set(arrowsKnown, forKey: Key.arrowsKnown) }
   }
 
   /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
@@ -221,8 +233,8 @@ final class MobilePreferences {
     }
   }
 
-  /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: placed where the
-  /// person works until they choose to save them in the Mac's Downloads, in Echo.
+  /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: saved in the Mac's
+  /// Downloads, in Echo, until the person chooses to place them where they work.
   var sentFiles: SentFiles {
     get { shared.sentFiles }
     set { shared.sentFiles = newValue }
@@ -232,11 +244,6 @@ final class MobilePreferences {
   var introduction: IntroductionProgress {
     get { shared.introduction }
     set { shared.introduction = newValue }
-  }
-
-  /// The actions run lately from the command palette on this device, latest first, which it lists first.
-  var paletteRecents: [PaletteAction] {
-    didSet { defaults.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
   }
 
   /// The Macs each paired Mac handed over from its tailnet, which this device asks as its own tailnet.
@@ -284,6 +291,7 @@ final class MobilePreferences {
     trackpadLessonDone = defaults.bool(forKey: Key.trackpadLesson)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
+    arrowsKnown = defaults.bool(forKey: Key.arrowsKnown)
     typingZoom = defaults.double(forKey: Key.typingZoom)
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
     dragLock = defaults.bool(forKey: Key.dragLock)
@@ -291,7 +299,6 @@ final class MobilePreferences {
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
     )
-    paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
   }

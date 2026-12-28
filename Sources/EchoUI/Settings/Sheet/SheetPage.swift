@@ -35,7 +35,7 @@ struct SheetPage<Content: View>: View {
           }
         }
       }
-      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+      .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
     }
   }
 #endif

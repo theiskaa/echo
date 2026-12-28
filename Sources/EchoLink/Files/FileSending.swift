@@ -5,7 +5,7 @@ import Synchronization
 /// The sender's side of one transfer: the offer, then on accept the steps ``FileMaking`` makes beside it, entries and
 /// file bytes as they are or packed blocks, within the receiver's credit and at the side pace, then done, then what the
 /// receiver says became of it. Credit and the pace count bytes on the wire; progress counts the files' own bytes. A
-/// transfer the link cut is taken up by ``resume(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)``.
+/// transfer the link cut is taken up by a send that opens so (``Opening``).
 public enum FileSending {
   /// The longest a sender waits on a receiver that says nothing: for its answer to the offer, for credit, and, with
   /// the time the files' bytes take at a slow disk's pace on top, for its answer to a resume or its last word. A
@@ -93,7 +93,10 @@ public enum FileSending {
     case watched
   }
 
-  /// Sends a walk: what was dropped.
+  /// Sends a walk as `opening` says: offered, from its start; or taken up where the link cut it, on a stream that
+  /// resumes it. The viewer sent `resume` first: the caller, when that is this Mac. Once the receiver says where it
+  /// stands, the walk goes on after the bytes it holds when they prove to be the file's own, else from the start of
+  /// that item.
   ///
   /// The person cancels through `pace`'s wait, which throws, and through the call `cancelling` is handed, which wakes
   /// a sender waiting for credit; never by cancelling the task, which would end the stream before the other Mac is
@@ -104,97 +107,19 @@ public enum FileSending {
   /// then the stream is given up, so a receiver that never ends it can't hold the drops after it.
   ///
   /// - Parameters:
-  ///   - walk: The entries.
-  ///   - offer: The offer, which counts them.
+  ///   - walk: The entries; for one taken up, as they were walked when the transfer began.
+  ///   - opening: How the send opens, with the offer that counts them.
   ///   - stream: The transfer's stream; the caller ends it after.
   ///   - source: Where files are read.
   ///   - pace: The side pace.
   ///   - cancelling: Handed the call that cancels this transfer; a cancel after done changes nothing.
   ///   - lingering: Waits as long as the receiver is given to end its direction once the transfer is over.
-  ///   - progress: Told the bytes of files handed to the link so far; the pace is told the bytes on the wire.
-  ///   - unreadable: Told the name of what was dropped that holds a file that couldn't be read, as the transfer fails.
-  /// - Returns: How it ended.
-  public static func send(
-    _ walk: FileWalk,
-    as offer: FileOffer,
-    on stream: SideStream<FileMessage>,
-    source: FileSource,
-    pace: Pace,
-    cancelling: (@escaping @Sendable () -> Void) -> Void,
-    lingering: @escaping @Sendable () async -> Void,
-    progress: @escaping @Sendable (_ handed: UInt64) -> Void,
-    unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in }
-  ) async -> FileEnd {
-    await send(
-      walk,
-      opening: .offer(offer),
-      on: stream,
-      source: source,
-      pace: pace,
-      cancelling: cancelling,
-      lingering: lingering,
-      progress: progress,
-      unreadable: unreadable
-    )
-  }
-
-  /// Takes up a transfer the link cut, on a stream that resumes it: once the receiver says where it stands, the walk
-  /// goes on as ``send(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)`` sends one, after the bytes
-  /// the receiver holds when they prove to be the file's own, else from the start of that item. The viewer sent
-  /// `resume` first: the caller, when that is this Mac.
-  ///
-  /// - Parameters:
-  ///   - walk: The entries, as they were walked when the transfer began.
-  ///   - resume: The resume, which names the offer the walk went as.
-  ///   - stream: The stream that resumes it; the caller ends it after.
-  ///   - source: Where files are read.
-  ///   - pace: The side pace.
-  ///   - cancelling: Handed the call that cancels this transfer; a cancel after done changes nothing.
-  ///   - lingering: Waits as long as the receiver is given to end its direction once the transfer is over.
-  ///   - progress: Told the bytes of files the receiver holds or was handed so far, from where it goes on.
-  ///   - unreadable: Told the name of what was dropped that holds a file that couldn't be read, as the transfer fails.
-  /// - Returns: How it ended: landed too when it had before the link went, and refused when the receiver holds nothing
-  ///   of it or won't take it now.
-  public static func resume(
-    _ walk: FileWalk,
-    as resume: FileResume,
-    on stream: SideStream<FileMessage>,
-    source: FileSource,
-    pace: Pace,
-    cancelling: (@escaping @Sendable () -> Void) -> Void,
-    lingering: @escaping @Sendable () async -> Void,
-    progress: @escaping @Sendable (_ handed: UInt64) -> Void,
-    unreadable: @escaping @Sendable (_ root: String) -> Void = { _ in }
-  ) async -> FileEnd {
-    await send(
-      walk,
-      opening: .resume(resume),
-      on: stream,
-      source: source,
-      pace: pace,
-      cancelling: cancelling,
-      lingering: lingering,
-      progress: progress,
-      unreadable: unreadable
-    )
-  }
-
-  /// Sends a walk as `opening` says: with its offer, as
-  /// ``send(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)`` does, or taken up, as
-  /// ``resume(_:as:on:source:pace:cancelling:lingering:progress:unreadable:)`` does.
-  ///
-  /// - Parameters:
-  ///   - walk: The entries.
-  ///   - opening: How the send opens.
-  ///   - stream: The transfer's stream; the caller ends it after.
-  ///   - source: Where files are read.
-  ///   - pace: The side pace.
-  ///   - cancelling: Handed the call that cancels this transfer; a cancel after done changes nothing.
-  ///   - lingering: Waits as long as the receiver is given to end its direction once the transfer is over.
-  ///   - progress: Told the bytes of files handed to the link so far, those the receiver holds included.
+  ///   - progress: Told the bytes of files handed to the link so far, those the receiver holds included; the pace is
+  ///     told the bytes on the wire.
   ///   - unreadable: Told the name of what was dropped that holds a file that couldn't be read, as the transfer fails.
   ///   - answered: Told once the receiver's first answer came, or the person's cancel, or none came in time.
-  /// - Returns: How it ended.
+  /// - Returns: How it ended: for one taken up, landed too when it had before the link went, and refused when the
+  ///   receiver holds nothing of it or won't take it now.
   public static func send(
     _ walk: FileWalk,
     opening: Opening,

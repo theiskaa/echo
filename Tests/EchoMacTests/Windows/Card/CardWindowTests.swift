@@ -38,9 +38,11 @@ struct CardWindowTests {
     #expect(!window.canBecomeKey)
     #expect(window.ignoresMouseEvents)
     #expect(window.accessibilityChildren()?.isEmpty == true)
+    #expect(!window.isAccessibilityElement())
     window.isPutAway = false
     #expect(window.canBecomeKey)
     #expect(!window.ignoresMouseEvents)
+    #expect(window.isAccessibilityElement())
   }
 
   @Test("a card stays on the screen when Echo is hidden")

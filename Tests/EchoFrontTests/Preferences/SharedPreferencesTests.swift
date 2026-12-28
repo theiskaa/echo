@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoLink
 import EchoTestClock
 import EchoTestSupport
 import EchoWire
@@ -29,6 +30,7 @@ struct SharedPreferencesTests {
     #expect(preferences.macLooks == MacLooks())
     #expect(preferences.lastOpened.isEmpty)
     #expect(preferences.sentFiles == .save)
+    #expect(!preferences.startsInControl)
     #expect(suite.defaults.persistentDomain(forName: suite.name)?.isEmpty ?? true)
   }
 
@@ -55,10 +57,12 @@ struct SharedPreferencesTests {
     first.saveEnergy = true
     first.zoomsToType = false
     first.controlShortcut = chosen
+    first.startsInControl = true
     let again = SharedPreferences(.live(suite.defaults), defaults: Self.firsts)
     #expect(again.saveEnergy)
     #expect(!again.zoomsToType)
     #expect(again.controlShortcut == chosen)
+    #expect(again.startsInControl)
   }
 
   @Test("where sent files go reads back as chosen, Place kept over the first Save, and a choice not known saves them")
@@ -83,6 +87,29 @@ struct SharedPreferencesTests {
     #expect(suite.defaults.data(forKey: "zooms") != nil)
     suite.defaults.set(Data("no".utf8), forKey: "zooms")
     #expect(SharedPreferences(store, defaults: Self.firsts).zooms.isEmpty)
+  }
+
+  @Test("a forgotten Mac's key and address are in no list kept here, nor in what is saved, and another Mac's stay")
+  func forgotten() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    let work = PairedMac(name: "work", address: "work.local", key: .sample("work"), mayConnectHere: true)
+    let preferences = SharedPreferences(store, defaults: Self.firsts)
+    for id in [work.choiceID, "work.local", "mini.local"] {
+      preferences.opened(id, at: Date(timeIntervalSince1970: 1))
+      preferences.macLooks.keep(MacLook(name: "Desk"), for: id)
+      preferences.zooms[id] = ["1": KeptZoom(zoom: 2, middle: .zero)]
+    }
+    preferences.forget(work)
+    let again = SharedPreferences(store, defaults: Self.firsts)
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk"), for: "mini.local")
+    for kept in [preferences, again] {
+      #expect(Array(kept.lastOpened.keys) == ["mini.local"])
+      #expect(Array(kept.wireVersions.keys) == ["mini.local"])
+      #expect(Array(kept.zooms.keys) == ["mini.local"])
+      #expect(kept.macLooks == looks)
+    }
   }
 
   @Test("a display's zoom is kept by the Mac on show and the display's number there, and nowhere with no Mac on show")

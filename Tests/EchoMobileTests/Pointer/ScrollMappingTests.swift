@@ -13,11 +13,9 @@ struct ScrollMappingTests {
     #expect(ended == Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none))
   }
 
-  @Test("a wheel's step sends lines, and points while the points of a notch aren't known")
+  @Test("a wheel's step sends points, with no gesture")
   func wheel() {
-    let lines = ScrollMapping.wheel(CGPoint(x: 0, y: -30), pointsPerNotch: 10)
-    #expect(lines == Scroll(dx: 0, dy: -300, lines: true, phase: .none, momentum: .none))
-    let points = ScrollMapping.wheel(CGPoint(x: 0, y: -30), pointsPerNotch: nil)
+    let points = ScrollMapping.wheel(CGPoint(x: 0, y: -30))
     #expect(points == Scroll(dx: 0, dy: -3_000, lines: false, phase: .none, momentum: .none))
   }
 

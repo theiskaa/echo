@@ -48,9 +48,9 @@ extension MobilePresenterTests {
         leftHanded: false,
         dragLock: false,
         saveEnergy: true,
+        startsInControl: false,
         sentFiles: .place,
         version: "1.0",
-        build: "1",
         here: .iPad,
         menuBar: false
       )
@@ -140,9 +140,7 @@ extension MobilePresenterTests {
       actions: "Actions"
     )
     #expect(shown.picture == picture)
-    var bar = try #require(visit.page).0
-    bar.controls?.between = false
-    #expect(shown.bar == bar)
+    #expect(shown.bar == (try #require(visit.page).0))
     #expect(shown.selected == .mac(studio.id))
     #expect(shown.stage == .picture)
     #expect(shown.isOnStage)

@@ -29,6 +29,10 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case swipeKey(Int)
   /// How fingers point on a Mac the person picked no way for: the choice of Touch, by its place.
   case pointing(Int)
+  /// Opens the page of the Mac with that row, from Touch, where it has its own way of pointing: Settings closes.
+  case mac(String)
+  /// How fingers point on the one Mac with that choice id, by the place of its menu's choice.
+  case macPointing(String, Int)
   /// How fast Trackpad mode's pointer goes: the step of the slider.
   case trackingSpeed(Int)
   /// Whether the pad's corner stands on its left: Left Hand's switch in Touch.

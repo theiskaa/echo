@@ -2,14 +2,17 @@ import SwiftUI
 
 /// Over keys, what their presses pop up (``KeyRowPopups``): a pressed key's callout above it, centred over it or, near
 /// an end of what holds the keys, lined up with the key's outer side; and the arrows' dial where the window has room
-/// for it (``KeyRowLayout/dialPlace(over:row:above:)``). None takes a touch, and VoiceOver reads the key itself.
+/// for it (``KeyRowLayout/dialPlace(over:row:above:onRail:)``). None takes a touch, and VoiceOver reads the key itself.
 struct KeyRowPopupLayer: ViewModifier {
+  /// Whether the keys stand on a rail beside a sideways picture.
+  var onRail = false
+
   func body(content: Content) -> some View {
     content
       .overlayPreferenceValue(KeyRowPopups.self) { popups in
         GeometryReader { room in
-          ForEach(popups.indices, id: \.self) { index in
-            popup(popups[index], in: room)
+          ForEach(popups, id: \.key) { shown in
+            popup(shown, in: room)
           }
         }
         .allowsHitTesting(false)
@@ -25,11 +28,18 @@ struct KeyRowPopupLayer: ViewModifier {
       pinned(alignment: stand.alignment, at: CGPoint(x: stand.x, y: key.minY - KeyRowLayout.lift)) {
         KeyRowCallout(cap: cap)
       }
-    case .dial(let lit, let knob):
+    case .dial(let lit, let count, let knob, let leaves):
       let above = room.frame(in: KeyRowLayout.room).minY + key.minY
-      let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above)
+      let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above, onRail: onRail)
       pinned(alignment: place.alignment, at: place.point) {
-        ArrowDial(lit: lit, knob: knob, side: place.side, from: Self.nearest(place.alignment))
+        ArrowDial(
+          lit: lit,
+          count: count,
+          knob: knob,
+          leaves: leaves,
+          side: place.side,
+          from: Self.nearest(place.alignment)
+        )
       }
     }
   }
@@ -39,6 +49,8 @@ struct KeyRowPopupLayer: ViewModifier {
     switch alignment {
     case .bottomLeading: .bottomLeading
     case .bottomTrailing: .bottomTrailing
+    case .leading: .leading
+    case .trailing: .trailing
     default: .bottom
     }
   }

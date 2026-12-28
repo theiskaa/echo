@@ -103,7 +103,7 @@ struct GlanceRuleTests {
 
   @Test("a Mac left longer ago than a scene made again dials for opens at the scale a visit opens at")
   func leftLongAgo() {
-    let ago = TimeInterval(SceneRule.lasting.components.seconds) + 1
+    let ago = TimeInterval(SceneRule.watching.components.seconds) + 1
     let left = StageLeft(choiceID: "studio", scale: .actual, at: now.addingTimeInterval(-ago))
     #expect(step(.mac(choiceID: "studio"), left: left) == .open(choiceID: "studio", scale: nil))
   }

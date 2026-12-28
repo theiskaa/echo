@@ -10,7 +10,7 @@ import Testing
 
 /// What the palette's Bring What … Copied does through a whole visit to a Mac played on the other end of a link in
 /// memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitPaletteBringTests {
   private let clock = ManualClock()
@@ -134,6 +134,26 @@ struct VisitPaletteBringTests {
     // A bring still waiting would have said its line by the time it ends.
     await visit.bringWaits.waiting?.value
     #expect(visit.shown?.chrome.note != PaletteWords.nothingNew("Studio"))
+  }
+
+  @Test("while the Mac may not read what is copied there, each Bring What … Copied says so, until a copy comes")
+  func bringSaysTheSettingEachTime() async throws {
+    let (visit, _, mac, close) = try await controlled()
+    defer { close() }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    try await mac.control.send(.notice(.clipboardNotAllowed))
+    await eventually { visit.shown?.chrome.note == ViewerWords.clipboardNotAllowed("Studio") }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    #expect(visit.shown?.chrome.note == PaletteWords.asking("Studio"))
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 2)))
+    await untilObserved { visit.shown?.chrome.note != PaletteWords.asking("Studio") }
+    #expect(visit.shown?.chrome.note == ViewerWords.clipboardNotAllowed("Studio"))
+    let heard = visit.copiesHeard
+    try await mac.control.send(.clipboard(try #require(ClipboardText("copied"))))
+    await eventually { visit.copiesHeard > heard }
+    visit.bringCopied(heardSince: visit.copiesHeard)
+    try await mac.control.send(.nothingCopied(NothingCopied(heard: 3)))
+    await untilObserved { visit.shown?.chrome.note == PaletteWords.nothingNew("Studio") }
   }
 
   @Test("a second Bring What … Copied that needs no line takes the first one's line away, so it never stays")

@@ -31,7 +31,7 @@ public enum PanelLayout {
   /// The In use capsule's height.
   public static let glyphCapsule: CGFloat = 18
   /// The mark's height in the In use capsule.
-  public static let glyphCapsuleMark: CGFloat = 11
+  public static let glyphCapsuleMark: CGFloat = 12
   /// The room either side of the mark in the In use capsule.
   public static let glyphCapsulePadding: CGFloat = 6
 }

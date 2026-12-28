@@ -32,6 +32,17 @@ struct StageInputFocusTests {
     #expect(wanted.all == [true, false])
   }
 
+  @Test("the Keyboard key brings the keyboard as the finger lifts, not as it lands, and never where it slid off")
+  func keyboardKeyLifts() {
+    let (input, _) = controlling()
+    input.row(.press(.keyboard), at: .zero)
+    #expect(!input.typing)
+    input.row(.cancel(.keyboard), at: .milliseconds(100))
+    #expect(!input.typing)
+    input.tapRow(.keyboard, at: .seconds(1))
+    #expect(input.typing)
+  }
+
   @Test("a hardware keyboard attached takes the on-screen keyboard away, even one the person brought")
   func hardwareKeyboard() {
     let (input, _) = controlling()

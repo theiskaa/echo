@@ -40,8 +40,8 @@ extension StageInput {
   ) -> [PadSign] {
     padStroke = stroke
     padLocks = locks
-    padPractised = practising
-    padSettles = tookOnPad.map { elapsed() - $0 < KeyRowLayout.settle } ?? false
+    padPractised = practising || justNow(lessonEndedAt)
+    padSettles = justNow(tookOnPad)
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
@@ -81,7 +81,9 @@ extension StageInput {
     var signs = cancelled ? [] : overdue(at: sample.time, in: room)
     signs += carry(oneFinger.lifted(sample, cancelled: cancelled), in: room, at: sample.time)
     measure { $0.rested(wobbling: oneFinger.wobble) }
-    let drops = cancelled ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
+    // A practised press whose lesson ended under the finger waits for nothing, as the Mac never had it.
+    let practiceOver = practice.holds && !practising
+    let drops = cancelled || practiceOver ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
     if drops {
       signs += dropped(in: room.picture, at: sample.time, byHand: !cancelled)
     }
@@ -133,6 +135,7 @@ extension StageInput {
     guard press(Click.primary, at: at, in: picture, time: time, by: .touch, reach: touch.reach) == .goes,
       pointer.holds
     else {
+      dragPicked()
       return nil
     }
     padDrag.startedByAction()
@@ -155,6 +158,11 @@ extension StageInput {
     return true
   }
 
+  // Whether that was within the settle (``KeyRowLayout/settle``), on the input's own clock.
+  private func justNow(_ time: Duration?) -> Bool {
+    time.map { elapsed() - $0 < KeyRowLayout.settle } ?? false
+  }
+
   // Decisions whose time passed before a sample later than it was told, in order at their own times, so a wake that
   // came late never lets a later sample decide in its place.
   private func overdue(at time: Duration, in room: PadTravel) -> [PadSign] {
@@ -169,7 +177,7 @@ extension StageInput {
   }
 
   /// The pad is forgotten, as everything held was let go: a preview goes back to where the Mac has the pointer, and
-  /// nothing more of the stroke, the drag or the tap that armed one goes.
+  /// nothing more of the stroke, the drag or the tap that armed one goes. The lesson's drag goes back to its start.
   func forgetPad() {
     if let previewFrom {
       touch.cursor = previewFrom
@@ -177,6 +185,7 @@ extension StageInput {
     previewFrom = nil
     oneFinger = OneFinger()
     padDrag = PadDrag()
+    lessonDragCut()
   }
 
   /// The pad's stroke ended and what it did shows: the move waiting for the screen's next refresh goes now, so the
@@ -216,7 +225,7 @@ extension StageInput {
 
   private func carryPointer(_ step: OneFinger.Step, button: UInt8, in room: PadTravel, at time: Duration) -> [PadSign] {
     let picture = room.picture
-    // A stroke that landed as practice presses and clicks nothing once the lesson ended under it.
+    // A stroke that landed as practice, or just after the lesson ended, presses and clicks nothing.
     let practiceOver = padPractised && !practising
     switch step {
     case .tap where practiceOver || padSettles, .press where practiceOver, .committed where practiceOver:
@@ -238,8 +247,7 @@ extension StageInput {
       guard let place = holdPressed(Click.primary, at: .zero, in: picture, time: time) else {
         return []
       }
-      // A hold that only picked an app in the Mac's switcher is done with it: nothing is held, nothing comes up.
-      guard picking.remove(Click.primary) == nil else {
+      guard !dragPicked() else {
         return []
       }
       padDrag.pressed()
@@ -284,6 +292,7 @@ extension StageInput {
     pointer.startOver()
     let at = pointerPoint(in: picture)
     guard press(Click.primary, at: at, in: picture, time: time, by: .touch, reach: touch.reach) == .goes else {
+      dragPicked()
       return nil
     }
     padDrag.committed()
@@ -291,6 +300,13 @@ extension StageInput {
     decided(.commit, at: time)
     touch.landed(at: time)
     return at
+  }
+
+  // Whether the pad's press only picked an app in the Mac's switcher, which is then done with it: nothing is held and
+  // no release follows it, so left there it would keep the next press's button from coming up.
+  @discardableResult
+  private func dragPicked() -> Bool {
+    picking.remove(Click.primary) != nil
   }
 
   // The pad's button comes up where the pointer is: felt as a drop only where the person made it, by a lift, a tap or

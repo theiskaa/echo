@@ -23,10 +23,11 @@ enum DropReader {
       return .files(files)
     }
     let promises = promises(on: pasteboard)
-    guard let first = promises.first else {
+    guard !promises.isEmpty else {
       return nil
     }
-    return .promised(name: first.fileNames.first ?? "", count: promises.count) {
+    // A promise names its files only once they are asked for.
+    return .promised(name: ViewerWords.items(promises.count), count: promises.count) {
       await handOver(promises, pause: pause)
     }
   }
@@ -63,8 +64,7 @@ enum DropReader {
       try? await pause(Self.patience)
       result.finish()
     }
-    // A promise names its files only once they are asked for, and an older one may name several, so they are counted
-    // as they come.
+    // An older promise may name several files once they are asked for, so they are counted as they come.
     let (files, missed) = await HandedOver.gather(results) {
       promises.reduce(0) { $0 + max(1, $1.fileNames.count) }
     }

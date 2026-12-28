@@ -128,13 +128,17 @@ struct KeyRowEditorPage: View {
     .accessibilityElement()
     .accessibilityLabel(row.spoken)
     .accessibilityActions {
+      if row.movesUp {
+        Button(state.words.moveUp) { send(.step(row.key, -1)) }
+      }
+      if row.movesDown {
+        Button(state.words.moveDown) { send(.step(row.key, 1)) }
+      }
       menuItems(row)
       if row.removable {
         Button(state.words.remove) { send(.remove(row.key)) }
       }
     }
-    .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
-    .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
   }
 
   // The Mac's commands, each with its keys and its switch that puts it on the panel shown while ⌘ is held.
@@ -148,11 +152,13 @@ struct KeyRowEditorPage: View {
                 .font(Typography.rowValue)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-              Toggle(command.item.spoken, isOn: Binding(get: { command.isOn }, set: { send(.command(command.id, $0)) }))
+              Toggle(command.item.name, isOn: Binding(get: { command.isOn }, set: { send(.command(command.id, $0)) }))
                 .toggleStyle(.switch)
                 .labelsHidden()
+                .rowSpoken(command.item.name, detail: command.item.spoken)
             }
           }
+          .spokenByControl()
         }
       }
     }
@@ -185,7 +191,7 @@ struct KeyRowEditorPage: View {
       NavigationStack {
         KeyRowEditorPage(state: PreviewStates.keyRowEditor) { _ in }
       }
-      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+      .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
     }
   }
 #endif

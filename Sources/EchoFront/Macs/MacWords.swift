@@ -17,7 +17,7 @@ package enum MacWords {
   )
   package static let offlineHint = String(
     localized: "Offline. Wake it, or check Tailscale.",
-    comment: "A Mac's row: an offline Mac, under the pointer"
+    comment: "An offline Mac: under the pointer on its row, and under its name on its page on iOS, over Try Again"
   )
   package static let openHere = String(
     localized: "Open here",
@@ -110,8 +110,8 @@ package enum MacWords {
   package static let dontLetOpen = String(
     localized: "Don't Let It Open This Mac",
     comment: """
-      The item that removes a device's pairing, in the menu on its card in the Mac's Settings › Macs, as messages on \
-      that device name it: without its …
+      The item that removes a device's pairing, in its row's menu in the Mac's Settings › Devices, as messages on that \
+      device name it: without its …
       """
   )
 

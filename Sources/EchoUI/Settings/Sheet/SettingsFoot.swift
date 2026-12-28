@@ -3,7 +3,7 @@ import SwiftUI
 /// The foot of Settings' first page on iOS: the app's name and version, and a line on what Echo is under them, small
 /// and quiet in the page's middle, where iOS's own apps say what they are.
 struct SettingsFoot: View {
-  /// "Echo 0.1.0 (1)".
+  /// "Echo 0.1.0".
   let title: String
   /// What Echo is, in a sentence or two.
   let note: String

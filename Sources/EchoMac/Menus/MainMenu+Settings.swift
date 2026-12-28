@@ -2,22 +2,22 @@ import AppKit
 import EchoFront
 
 extension MainMenu {
-  /// Settings' items in View: the previous and next section in the sidebar's order, then each section in that order
-  /// with its key, the one shown ticked.
+  /// Settings' items in View: Back and Forward through the pages seen, then each section in the sidebar's order with
+  /// its key, the one shown ticked.
   static func fillSettings(_ view: NSMenu, _ actions: MainMenuActions) {
     view.addItem(
       MenuAction.item(
-        SettingsWords.previousSection,
-        chord: MenuKeys.settingsPrevious,
-        look: { MenuAction.Look(enabled: actions.settingsMenu()?.hasPrevious == true) }
-      ) { actions.settingsSend(.previous) }
+        SettingsWords.back,
+        chord: MenuKeys.settingsBack,
+        look: { MenuAction.Look(enabled: actions.settingsMenu()?.canGoBack == true) }
+      ) { actions.settingsSend(.back) }
     )
     view.addItem(
       MenuAction.item(
-        SettingsWords.nextSection,
-        chord: MenuKeys.settingsNext,
-        look: { MenuAction.Look(enabled: actions.settingsMenu()?.hasNext == true) }
-      ) { actions.settingsSend(.next) }
+        SettingsWords.forward,
+        chord: MenuKeys.settingsForward,
+        look: { MenuAction.Look(enabled: actions.settingsMenu()?.canGoForward == true) }
+      ) { actions.settingsSend(.forward) }
     )
     view.addItem(.separator())
     for (section, chord) in zip(SettingsPresenter.sections, MenuKeys.settingsSections) {

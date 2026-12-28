@@ -27,6 +27,8 @@ struct MobileControllerScanTests {
   private let dials = Recorder<Dialled>()
   // The haptics the window plays, on a device that plays them.
   private let heard = HapticsHeard()
+  // What VoiceOver was told to say.
+  private let said = Told<String>()
 
   private var studio: PairedMac {
     PairedMac(name: "Studio", address: "studio.local", key: studioKey, mayConnectHere: false)
@@ -56,6 +58,7 @@ struct MobileControllerScanTests {
       },
       playsHaptics: true,
       haptics: heard.player,
+      announce: { [said] in said.record($0) },
       camera: camera
     )
     seams.scanHold = hold
@@ -84,7 +87,7 @@ struct MobileControllerScanTests {
   }
 
   private func read(_ text: String) -> MobileEvent {
-    .scan(.read(CodeText(text)))
+    .scan(.read(HiddenText(text)))
   }
 
   @Test("Scan asks for the camera the first time, and the sheet goes up with its camera running once it is allowed")
@@ -140,10 +143,12 @@ struct MobileControllerScanTests {
     controller.send(.scan(.cancel))
     controller.send(.scan(.open))
     await eventually { waiting.withLock { $0.count } == 2 }
-    waiting.withLock { $0[0].resume() }
+    let first = try #require(waiting.withLock { $0.first })
+    first.resume()
     await settle()
     #expect(controller.state.scan == nil)
-    waiting.withLock { $0[1].resume() }
+    let second = try #require(waiting.withLock { $0.dropFirst().first })
+    second.resume()
     await eventually { controller.state.scan != nil }
   }
 
@@ -233,6 +238,22 @@ struct MobileControllerScanTests {
     #expect(controller.scan.cameraRuns)
   }
 
+  @Test("a camera the system takes away beside another app says so until it is given back, or the sheet goes")
+  func cameraTakenAway() async throws {
+    let (controller, _) = try await scanning()
+    let aim = controller.state.scan?.note
+    controller.send(.scan(.interrupted(true)))
+    #expect(controller.state.scan?.note == MobileWords.cameraInterrupted)
+    #expect(controller.state.scan?.camera == true)
+    controller.send(.scan(.interrupted(false)))
+    #expect(controller.state.scan?.note == aim)
+    controller.send(.scan(.interrupted(true)))
+    controller.send(.scan(.cancel))
+    controller.send(.scan(.open))
+    await untilObserved { controller.state.scan != nil }
+    #expect(controller.state.scan?.note == aim)
+  }
+
   @Test("a read that isn't an Echo code dials nothing, says so for a moment, and leaves the scanner open")
   func notEcho() async throws {
     let (controller, _) = try await scanning()
@@ -245,6 +266,16 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan != nil)
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
+  }
+
+  @Test("what the sheet says of a refused read is said once", .timeLimit(.minutes(1)))
+  func refusedReadSaid() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(read("https://echotail.net/pair"))
+    await said.until { [said] in !said.all.isEmpty }
+    controller.send(.scan(.interrupted(true)))
+    await said.until { [said] in said.all.count > 1 }
+    #expect(said.all == [MobileWords.notEchoCode, MobileWords.cameraInterrupted])
   }
 
   @Test("a read just as the note before it ran out is said for its own moment", .timeLimit(.minutes(1)))

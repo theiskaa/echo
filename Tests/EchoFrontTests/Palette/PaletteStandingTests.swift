@@ -14,11 +14,11 @@ struct PaletteStandingTests {
     #expect(PaletteStanding.of(phase, chrome: chrome) == .reconnecting)
   }
 
-  @Test("a session let in whose picture hasn't drawn yet is still opening, whatever was chosen")
-  func undrawnIsOpening() {
+  @Test("a session let in whose picture hasn't drawn yet waits for it, whatever was chosen, and not to be let in")
+  func undrawnIsNoPicture() {
     let phase = VisitPhase.connected(Watching.sample(drawn: false))
     let chrome = ChromeFacts.chrome(phase) { $0.mode = .controlling }
-    #expect(PaletteStanding.of(phase, chrome: chrome) == .opening)
+    #expect(PaletteStanding.of(phase, chrome: chrome) == .noPicture)
   }
 
   @Test("a live picture stands as controlled only while input reaches the Mac, and as watched otherwise")

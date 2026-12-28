@@ -17,13 +17,13 @@ struct MainMenuActions {
   var sound: () -> Void
   /// Zooms the picture a step: in, or out.
   var zoom: (Bool) -> Void
-  /// Whether the sidebar shows, in Settings or the main window, whichever is key; nil when neither is.
+  /// Whether the main window's sidebar shows, while that window is key; nil while it isn't.
   var sidebarShown: () -> Bool?
   /// Shows or hides that sidebar.
   var toggleSidebar: () -> Void
-  /// Settings' section and whether there is one above and below it, while Settings is key; nil while it isn't.
+  /// The section Settings shows and whether Back and Forward go anywhere, while Settings is key; nil while it isn't.
   var settingsMenu: () -> SettingsMenuState?
-  /// Turns Settings to a section, or the previous or next one.
+  /// Turns Settings to a section, or back or forward.
   var settingsSend: (SettingsEvent) -> Void
   /// Brings the main window forward.
   var showWindow: () -> Void
@@ -59,4 +59,8 @@ struct MainMenuActions {
   /// Whether Look Again applies now, where the palette's item does: with no picture and no page of the introduction on
   /// the main window, and no look under way.
   var lookAgainApplies: () -> Bool = { false }
+  /// Opens the user guide on the web.
+  var openGuide: () -> Void = {}
+  /// Opens the page on getting help with Echo on the web.
+  var openSupport: () -> Void = {}
 }

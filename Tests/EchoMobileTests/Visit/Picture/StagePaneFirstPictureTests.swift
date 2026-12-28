@@ -42,10 +42,10 @@ struct StagePaneFirstPictureTests {
   func tryAgainWaitsAfresh() async throws {
     let (pane, _, lost) = pane()
     await start(pane)
-    await wait(0...StagePane.firstPictureTries)
+    await wait(0...PictureWaits.tries)
     await eventually { lost.all.count == 1 }
     pane.askAgain()
-    await wait(0...StagePane.firstPictureTries)
+    await wait(0...PictureWaits.tries)
     await eventually { lost.all.count == 2 }
     pane.askAgain()
     let image = try #require(CGImage.pixel())
@@ -57,9 +57,9 @@ struct StagePaneFirstPictureTests {
   func newSessionWaitsAfresh() async throws {
     let (pane, _, lost) = pane()
     await start(pane)
-    await wait(1...StagePane.firstPictureTries)
+    await wait(1...PictureWaits.tries)
     pane.newSession()
-    await wait(1...StagePane.firstPictureTries)
+    await wait(1...PictureWaits.tries)
     await settle()
     #expect(lost.all.isEmpty)
   }
@@ -102,7 +102,7 @@ struct StagePaneFirstPictureTests {
     let studio = DisplayInfo.screen(2, width: 2560, height: 1440, scale: 1)
     pane.show(display: studio)
     pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
-    for _ in 1...((StagePane.firstPictureTries + 1) * 2) {
+    for _ in 1...((PictureWaits.tries + 1) * 2) {
       await eventually { clock.sleeping == 1 }
       clock.advance(by: Motion.firstPictureWait / 2)
       await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
@@ -161,6 +161,17 @@ struct StagePaneFirstPictureTests {
     #expect(pane.metalLayer.opacity == 0)
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 3, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
+  }
+
+  @Test("a display switched to that changes size before its picture starts is still asked for again, then says so")
+  func newSizeWhileStartAwaited() async throws {
+    let (pane, _, lost) = pane()
+    await start(pane)
+    pane.show(display: .screen(2, width: 2560, height: 1440, scale: 1))
+    pane.show(display: .screen(2, width: 1920, height: 1080, scale: 1))
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await wait(0...PictureWaits.tries)
+    await eventually { lost.all.count == 1 }
   }
 
   @Test("a frame from before a new size of the display, landing late, brings nothing back, and a new one does")

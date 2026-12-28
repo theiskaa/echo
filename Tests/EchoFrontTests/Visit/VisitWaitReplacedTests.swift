@@ -16,10 +16,7 @@ struct VisitWaitReplacedTests {
   // The visits' waits, which pass only as a test moves it.
   private let clock = ManualClock()
 
-  @Test(
-    "a note said just as the one before it ran out stays for its own few seconds",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a note said just as the one before it ran out stays for its own few seconds")
   func noteSaidAsOneRanOut() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -38,10 +35,7 @@ struct VisitWaitReplacedTests {
     visit.disconnect()
   }
 
-  @Test(
-    "how files ended, said just as the card before it ran out, stays for its own few seconds",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("how files ended, said just as the card before it ran out, stays for its own few seconds")
   func endSaidAsOneRanOut() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }

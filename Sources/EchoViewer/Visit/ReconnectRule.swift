@@ -4,6 +4,8 @@ import EchoLink
 /// seconds for two minutes; anything else ends the visit. A link given up after a silence waits for its first try
 /// too, as a standby was dialled each second already. An end that follows Screen Recording off there is Echo reopening
 /// there, as turning it on makes it do: it is tried again too, never at once, as the copy there is still quitting.
+/// Another account in front there ends it whatever came before: who answers next is that account's Echo, with another
+/// key.
 public struct ReconnectRule: Sendable {
   /// What to do next.
   public enum Step: Equatable, Sendable {
@@ -41,6 +43,8 @@ public struct ReconnectRule: Sendable {
     var tries: Int
     /// Whether the link was given up after a silence, standbys tried meanwhile.
     var givenUp: Bool
+    /// Whether another account came in front there.
+    var otherAccount: Bool
   }
 
   /// The next step after a link ended.
@@ -48,19 +52,22 @@ public struct ReconnectRule: Sendable {
   /// - Parameter end: How it ended, and where the visit's tries stood.
   /// - Returns: Whether to connect again, and when.
   func next(after end: End) -> Step {
+    if end.otherAccount {
+      return .end(.otherAccount)
+    }
     if end.stopped, !end.reopening {
       return .end(.stopped)
     }
     let ending = ViewerEnding(end.error)
     // A real answer from the Mac, such as a no or another key, ends the visit even while it reopens. Tailscale off here
-    // is no answer: the Mac may yet be back on this network.
-    guard end.wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {
+    // is no answer: the Mac may yet be back on this network. A list this device couldn't save may be saved next time.
+    guard end.wasIn, [.cantReach(afterDrop: false), .tailscaleOff, .unsaved].contains(ending) else {
       return .end(ending)
     }
     let after = end.tries == 0 && !end.reopening && !end.givenUp ? Duration.zero : every
     // No try starts past the two minutes, so a Mac's Stop, held a little longer than them, outlasts every try.
     guard end.since + after < lasting else {
-      return .end(.cantReach(afterDrop: true))
+      return .end(ending == .unsaved ? .unsaved : .cantReach(afterDrop: true))
     }
     return .retry(after: after)
   }

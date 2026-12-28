@@ -89,6 +89,19 @@ struct CornerCardPlacementTests {
     #expect(placed.room.height == stats.minY - CornerCardLayout.inset - CornerCardLayout.noteGap)
   }
 
+  @Test("the card keeps clear of the speaker at the picture's top right, at the foot and at the top")
+  func clearOfTheSpeaker() {
+    let atFoot = CornerCardPlacement.place(picture: portraitBesideRail, padOnPicture: true, speaker: true)
+    let top = portraitBesideRail.height - CornerCardLayout.inset - atFoot.room.height
+    #expect(top >= ViewerLayout.soundFoot)
+    let stats = CGRect(x: 12, y: 110, width: 362, height: 110)
+    let atTop = CornerCardPlacement.place(picture: upright, speaker: true, stats: stats)
+    let reach = (ViewerLayout.soundReach - ViewerLayout.soundButton) / 2
+    let speaker = upright.width - ViewerLayout.soundInset - ViewerLayout.soundButton - reach
+    #expect(atTop.atTop)
+    #expect(CornerCardLayout.inset + atTop.room.width <= speaker)
+  }
+
   @Test("a keyboard covering the picture's foot, or the bar its top, leaves the card only the room between")
   func coveredFootAndHead() {
     let placed = CornerCardPlacement.place(picture: upright, foot: 80, head: 20)

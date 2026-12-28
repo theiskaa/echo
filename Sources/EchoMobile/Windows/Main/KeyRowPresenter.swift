@@ -10,7 +10,7 @@ nonisolated enum KeyRowPresenter {
     NoteCardState(
       title: KeyRowWords.pasteTipTitle,
       words: KeyRowWords.pasteTip,
-      action: KeyRowWords.openSettings,
+      action: MobileWords.openSettings,
       close: KeyRowWords.closeTip
     ),
     isAdvice: true
@@ -32,7 +32,7 @@ nonisolated enum KeyRowPresenter {
       close: KeyRowWords.closeTip
     )
     guard miss != .unreadable else {
-      note.action = KeyRowWords.openSettings
+      note.action = MobileWords.openSettings
       return KeyRowTip(note)
     }
     return KeyRowTip(note, action: .pasteMacCopy)
@@ -54,6 +54,9 @@ nonisolated enum KeyRowPresenter {
 
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(NoteCardState(words: KeyRowWords.scrollTip), isAdvice: true)
+
+  /// The tip that says the arrows are slid on, where a tap on them pressed none.
+  static let arrowsTip = KeyRowTip(NoteCardState(words: KeyRowWords.arrowsTip), isAdvice: true)
 
   /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
   ///

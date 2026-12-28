@@ -11,8 +11,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   var symbol: String?
   /// The icon's look, for a section's icon of its own; nil for the look's tile.
   var icon: TileLook?
-  /// The colour of a setting's icon where it has one of its own, as a permission's; nil for the quiet grey. Drawn
-  /// only where the look's tile is a setting's icon.
+  /// The colour of a setting's icon; nil for the look's tile. Drawn only where the look has icons.
   var tint: RowTint?
   /// Whether the symbol is a device's, as a Mac's, which keeps a tile of its own: round where a setting's is an icon,
   /// and the home's square one on a page.
@@ -28,6 +27,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   @ViewBuilder let trailing: Trailing
   /// Whether the control is as wide as its words (``endingWide()``).
   private var endsWide = false
+  /// Whether the control says the row's words for VoiceOver (``spokenByControl()``).
+  private var controlSpeaks = false
   @Environment(\.formLook) private var look
   @Environment(\.rowsLead) private var lead
   @Environment(\.dynamicTypeSize) private var textSize
@@ -41,14 +42,14 @@ struct FormRow<Name: View, Trailing: View>: View {
       }
       if controlMayGoUnder {
         BesideOrUnderLayout(gap: look.tileGap, spacing: Spacing.s) {
-          words
+          spokenWords
           trailing
         }
       } else {
         // One gap between the name and the control, not the row's gap on each side of a spacer as well, so a short name
         // keeps its word whole beside a wide menu.
         HStack(spacing: 0) {
-          words
+          spokenWords
           Spacer(minLength: look.tileGap)
           trailing
         }
@@ -60,8 +61,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   }
 
   // A symbol alone, where its group's rows lead with one; a section's icon in its own look; a device's square tile,
-  // where the look has one; its round tile, where a setting's is an icon; a setting's icon in its colour; or the
-  // look's tile.
+  // where the look has one; its round tile, where a setting's is an icon; a setting's icon in its colour; or a
+  // symbol on a circle.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if lead == .symbol {
       Image(systemName: symbol)
@@ -79,23 +80,27 @@ struct FormRow<Name: View, Trailing: View>: View {
         shape: .square,
         corner: square.corner
       )
-    } else if isDevice && look.tileShape == .icon {
+    } else if isDevice && look.hasIcons {
       Tile(
         symbol: symbol,
         side: look.deviceTile * tileScale,
         iconSize: look.deviceTile * FormLook.deviceSymbolShare * tileScale,
         shape: .circle
       )
-    } else if let tint, look.tileShape == .icon {
+    } else if let tint, look.hasIcons {
       IconTile(symbol: symbol, look: tint.tile, side: look.tile * tileScale)
     } else {
       Tile(
         symbol: symbol,
         side: look.tile * tileScale,
-        iconSize: ControlLayout.formTileIcon * tileScale,
-        shape: look.tileShape
+        iconSize: ControlLayout.formTileIcon * tileScale
       )
     }
+  }
+
+  private var spokenWords: some View {
+    words
+      .accessibilityHidden(while: controlSpeaks)
   }
 
   private var words: some View {
@@ -127,6 +132,14 @@ struct FormRow<Name: View, Trailing: View>: View {
   func endingWide() -> Self {
     var row = self
     row.endsWide = true
+    return row
+  }
+
+  /// The row with its words left to its control, which says them itself (``SwiftUI/View/rowSpoken(_:detail:)``), so
+  /// VoiceOver comes to the row once.
+  func spokenByControl() -> Self {
+    var row = self
+    row.controlSpeaks = true
     return row
   }
 }
@@ -172,24 +185,25 @@ extension FormRow where Name == Text {
 }
 
 #if DEBUG
-  #Preview("With a tile and a switch, in the Mac's Settings") {
+  #Preview("With a tile and a switch, on the main window's card") {
     @Previewable @State var on = true
-    let share = PreviewStates.settingsSharing.share
-    FormRow(symbol: share.symbol, tint: share.tint, title: share.title, detail: share.detail) {
+    let share = PreviewStates.pairAlso.share
+    FormRow(symbol: share.symbol, isDevice: true, title: share.title, detail: share.detail) {
       Toggle(share.title, isOn: $on)
         .labelsHidden()
         .toggleStyle(.switch)
         .controlSize(.small)
     }
-    .frame(width: SettingsLayout.formWidth)
+    .frame(width: PreviewStates.formWidth)
   }
 
-  #Preview("Off, with a hint") {
+  #Preview("Off, with a hint, in the Mac's Settings") {
     let row = PreviewStates.accessibilityTurnedDown
-    FormRow(symbol: row.symbol, title: row.title, detail: row.detail, detailIsWarning: true, hint: row.hint) {
+    FormRow(title: row.title, detail: row.detail, detailIsWarning: true, hint: row.hint) {
       Button("Allow…") {}
         .buttonStyle(.capsule)
     }
-    .frame(width: SettingsLayout.formWidth)
+    .environment(\.formLook, .settings)
+    .sampleSettings()
   }
 #endif

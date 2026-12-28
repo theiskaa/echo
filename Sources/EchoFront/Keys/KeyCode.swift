@@ -5,7 +5,7 @@ package enum KeyCode {
   /// shortcut Echo starts with.
   package static let escape: UInt16 = 53
   package static let tab: UInt16 = 48
-  /// ↑ and ↓: in Settings, the section before or after; in the main window, the row.
+  /// ↑ and ↓: in the main window, the row above or below; in the Mac's Settings, the section.
   package static let up: UInt16 = 126
   package static let down: UInt16 = 125
   package static let space: UInt16 = 49

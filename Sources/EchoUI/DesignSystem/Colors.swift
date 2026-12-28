@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The colours the system has no name for, each in light and dark. Everything else is a system colour: labels,
-/// separators, the accent, green, orange and red.
+/// The colours the system has no name for, each in light and dark, and an edge or a hovered row's stronger where the
+/// person asks for more contrast. Everything else is a system colour: labels, separators, the accent, green, orange and
+/// red.
 public enum Colors {
   /// Tiles and hovered rows.
   static let fill = adaptive(light: .black.withAlphaComponent(0.065), dark: .white.withAlphaComponent(0.09))
@@ -10,7 +11,8 @@ public enum Colors {
   /// A plain button's outline, and a name's field's, strong enough to show on a white group.
   static let controlStroke = adaptive(
     light: .black.withAlphaComponent(0.11),
-    dark: .white.withAlphaComponent(0.08)
+    dark: .white.withAlphaComponent(0.08),
+    strong: .secondaryLabelColor
   )
   /// Behind the prompt's code.
   static let fillSoft = adaptive(light: .black.withAlphaComponent(0.04), dark: .white.withAlphaComponent(0.06))
@@ -19,7 +21,8 @@ public enum Colors {
   /// A group's edge.
   static let groupStroke = adaptive(
     light: .black.withAlphaComponent(0.065),
-    dark: .white.withAlphaComponent(0.06)
+    dark: .white.withAlphaComponent(0.06),
+    strong: .secondaryLabelColor
   )
   /// A selected segment, and a name's field.
   static let segment = adaptive(light: .white, dark: .white.withAlphaComponent(0.17))
@@ -32,6 +35,12 @@ public enum Colors {
   static let accentHeld = adaptive(
     light: PlatformColor.controlAccentColor.withAlphaComponent(0.18),
     dark: PlatformColor.controlAccentColor.withAlphaComponent(0.28)
+  )
+  /// Words in the accent that are a button, on a wash of the accent or of grey, or on none: the accent, darker in light
+  /// and lighter in dark, as alone it is hard to read there.
+  static let accentInk = adaptive(
+    light: PlatformColor(Color.accentColor.mix(with: .black, by: ControlLayout.accentInkDark, in: .device)),
+    dark: PlatformColor(Color.accentColor.mix(with: .white, by: ControlLayout.accentInkLight, in: .device))
   )
   /// The stats and notes drawn on the picture: solid, never blurred.
   static let overlay = Color(platform: ink.withAlphaComponent(0.82))
@@ -70,8 +79,6 @@ public enum Colors {
   static let secondaryLabel = Color(platform: .secondaryLabelColor)
   /// Quieter still, as a dimmed row's symbol: the system's third label colour, for the same reason.
   static let tertiaryLabel = Color(platform: .tertiaryLabelColor)
-  /// A window's own background, as a sheet's.
-  static let window = Color(platform: .windowBackgroundColor)
   /// The dimming over a paused picture.
   static let pausedDim = Color.black.opacity(ViewerLayout.paused)
   /// The picture's tint while files dragged over it would go there.
@@ -86,17 +93,43 @@ public enum Colors {
   static let keyPressed = HierarchicalShapeStyle.tertiary
   /// A control's small drop shadow, its strength set where it is used.
   static let shadow = Color.black
-  private static let ink = PlatformColor(hex: 0x161618)
+  /// Dark words and symbols on a light colour.
+  static let ink = PlatformColor(hex: 0x161618)
 
-  static func adaptive(light: PlatformColor, dark: PlatformColor) -> Color {
+  /// A colour of its own in light and in dark, and in both `strong`, where there is one, while the person asks for more
+  /// contrast. Each is made anew as it is drawn, as a system colour given an alpha is a plain colour from then on: made
+  /// once, a tint of the accent would stay the old one after the person picks another.
+  static func adaptive(
+    light: @autoclosure @escaping @Sendable () -> PlatformColor,
+    dark: @autoclosure @escaping @Sendable () -> PlatformColor,
+    strong: @autoclosure @escaping @Sendable () -> PlatformColor? = nil
+  ) -> Color {
     #if os(macOS)
       Color(
         nsColor: NSColor(name: nil) { appearance in
-          appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+          switch appearance.bestMatch(from: appearances) {
+          case .accessibilityHighContrastAqua: strong() ?? light()
+          case .accessibilityHighContrastDarkAqua: strong() ?? dark()
+          case .darkAqua: dark()
+          default: light()
+          }
         }
       )
     #else
-      Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+      Color(
+        uiColor: UIColor { traits in
+          if traits.accessibilityContrast == .high, let strong = strong() {
+            return strong
+          }
+          return traits.userInterfaceStyle == .dark ? dark() : light()
+        }
+      )
     #endif
   }
+
+  #if os(macOS)
+    private static let appearances: [NSAppearance.Name] = [
+      .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+    ]
+  #endif
 }

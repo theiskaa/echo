@@ -7,7 +7,7 @@ import Foundation
 /// meet, and what came is in the order the items were chosen, however their copies ended. What no copy came of in time
 /// counts as missed.
 nonisolated struct ItemHandOver: Sendable {
-  /// The first item's name, as the card says it while they come.
+  /// What the card calls the items while they come: the name of one, or how many.
   let name: String
   /// How many items are being copied.
   let count: Int
@@ -55,7 +55,7 @@ nonisolated struct ItemHandOver: Sendable {
     )
   }
 
-  /// What a hand-over of items would be called on the card: the first taken item's name, and how many are taken.
+  /// What a hand-over of items would be called on the card, and how many are taken: the name of one, or how many.
   ///
   /// - Parameter items: The items, in the order the app gave them.
   /// - Returns: The name and the count; nil when no item is a file or a picture.
@@ -65,7 +65,7 @@ nonisolated struct ItemHandOver: Sendable {
     guard let (item, choice) = taken.first else {
       return nil
     }
-    return (choice.fileName(named: item.name) ?? item.name ?? "", taken.count)
+    return (ViewerWords.items(taken.count, named: choice.fileName(named: item.name)), taken.count)
   }
 
   /// Stops the copies still going, as nothing will wait for them; what came stays in the folder.

@@ -54,4 +54,16 @@ struct ArrivalFolderTests {
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path(percentEncoded: false))
     #expect(FileManager.default.fileExists(atPath: visit.path(percentEncoded: false)))
   }
+
+  @Test("the room left is read anew each time, so what arrived since counts")
+  func roomReadAnew() throws {
+    let visit = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: visit) }
+    let folder = ArrivalFolder.disk(at: visit, keep: { KeptItems(moved: [], left: $0) })
+    let before = try #require(folder.room())
+    try Data(repeating: 1, count: 64 << 20)
+      .write(to: visit.appending(path: "movie.mov"))
+    #expect(try #require(folder.room()) != before)
+  }
 }

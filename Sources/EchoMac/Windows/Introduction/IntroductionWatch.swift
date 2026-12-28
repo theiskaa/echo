@@ -2,7 +2,7 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// What the main window keeps to follow the introduction: what it last saw of it, and the wait before the next look.
+/// What the introduction's controller keeps to follow it: what it last saw of it, and the wait before the next look.
 struct IntroductionWatch {
   /// Where the person is, and what ends a page or the introduction.
   struct Place: Equatable {

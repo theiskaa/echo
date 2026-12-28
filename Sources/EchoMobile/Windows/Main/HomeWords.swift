@@ -25,6 +25,10 @@ enum HomeWords {
     localized: "Not here?",
     comment: "Home with no Mac yet: the heading over what to do on the Mac, under the Macs found nearby"
   )
+  static let openControlling = String(
+    localized: "Take Control",
+    comment: "Home: in a paired Mac's menu; opens the Mac and controls it at once, where a tap opens it to watch"
+  )
   static let details = String(localized: "Details", comment: "Home: in a paired Mac's menu; shows the Mac's page")
   static let more = String(
     localized: "More",
@@ -63,9 +67,20 @@ enum HomeWords {
   // Whole on one line: at the end of a step it would leave "Mac." alone on the next.
   private static let shareThisMac = SettingLabelWords.shareThisMac.inSentence
 
+  /// The first step on the Mac, while this device knows none: getting Echo there.
+  ///
+  /// - Parameter site: Where Echo is downloaded, "echotail.net".
+  /// - Returns: The step, the address in bold.
+  static func getEcho(_ site: String) -> AttributedString {
+    AttributedString(
+      localized: "Get Echo on your Mac, at **\(site)**.",
+      comment: "Home, while this device knows no Mac: the first step; the web address between ** is bold"
+    )
+  }
+
   static let turnOnSharing = AttributedString(
-    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **\(shareThisMac)**.",
-    comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
+    localized: "Open **Echo's menu** in the menu bar and turn on **\(shareThisMac)**.",
+    comment: "Home, while this device knows no Mac: the second step, on the Mac; the words in ** are bold"
   )
 
   /// What to do on a Mac that isn't sharing, a step each.
@@ -88,6 +103,13 @@ enum HomeWords {
 
   static func watch(_ name: String) -> String {
     String(localized: "Watch \(name)", comment: "Home: the button on the card of the Mac opened last; opens it")
+  }
+
+  static func control(_ name: String) -> String {
+    String(
+      localized: "Control \(name)",
+      comment: "Home: the button on the card of the Mac opened last, with Start in Control on; opens it and controls it"
+    )
   }
 
   static func checkThese(_ name: String) -> String {
@@ -231,6 +253,13 @@ enum HomeWords {
     case .busy:
       showsWhereItStands
     }
+  }
+
+  static func disconnect(_ name: String) -> String {
+    String(
+      localized: "Disconnect from \(name)",
+      comment: "VoiceOver: the button on the card of the Mac open here that leaves it"
+    )
   }
 
   static func shows(_ name: String) -> String {

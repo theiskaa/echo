@@ -15,12 +15,28 @@ public enum KeyRowLayout {
   /// circles, and wider than the 31.5 pt of a key on the system's own keyboard. Six keys, More and the two tools fit so
   /// beside Actions from 365 pt across, under the 374 pt a 390 pt iPhone gives the row.
   static let cellLeast: CGFloat = 33
+  /// How much farther apart the modifiers and the keys beside them are drawn than two keys of one group
+  /// (``KeyRowGroups``): seen as a gap, with the circles of a group's keys still clear of each other.
+  static let groupGap: CGFloat = 6
+  /// The least room left between the circles of two keys of a group, as with ⌘ and ⇧ both held: the gap gives way
+  /// to it where the cells are narrow, or a group has only two keys between two gaps.
+  static let groupClear: CGFloat = 1
+  /// The most gaps a page is parted by: one at each side of the modifiers.
+  static let mostGroupGaps = 2
+  /// How small a key's face gets under the finger, of its size: seen at a glance past the finger's edge, and still
+  /// read.
+  static let pressedScale: CGFloat = 0.82
   /// How many times its width a key's cell spreads at most, where the middle's page has fewer keys than it has
   /// room for: 54 pt apart, so a few keys still read as one group.
   static let spreadMost: CGFloat = 1.5
   /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
   /// row's most pressed, so their card stands a little apart from the keys beside it.
   static let toolExtra: CGFloat = 4
+  /// How much of the Keyboard key's side the arrows beside it take of a finger, past their own cell (``KeyRowReach``).
+  /// Unmeasured.
+  static let arrowsShare: CGFloat = 4
+  /// How far past the row's end the Keyboard key takes a finger, on a row that ends at the window's margin: the margin.
+  static let edgeReach = Spacing.s
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
   /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's, and 3 at
   /// ``cellLeast``.
@@ -53,10 +69,6 @@ public enum KeyRowLayout {
   static let glyphSize: CGFloat = 22
   /// The box every symbol stands centred in, so their optical middles line up whatever their shapes.
   static let glyphBox: CGFloat = 28
-  /// The arrows' face, a step over the other keys' as its text style grows it: a ring with small arrowheads inside
-  /// is mostly empty, so at their size it reads smaller than the keyboard beside it; at this it is as wide as the
-  /// keyboard and still in its box.
-  static let arrowsSize: CGFloat = 28
   /// A word's size on a key at the default text size, on the symbols' middle line.
   static let wordSize: CGFloat = 19
   /// The dot on More while the shortcut keys stand in the middle and a modifier of the person's keys out of sight is
@@ -70,7 +82,7 @@ public enum KeyRowLayout {
   static let calloutPadding = EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
   /// A callout's corner: a capsule's at a cell's height.
   static let calloutCorner = key / 2
-  /// Where across the row a callout or the dial stands centred over its key, as shares of the row's width: nearer an
+  /// Where across the row a callout stands centred over its key, as shares of the row's width: nearer an
   /// end, it lines up with the key's outer side, so it stays on the screen.
   static let popupCentred: ClosedRange<CGFloat> = 0.25...0.75
   /// The panel of the Mac's commands' corners: a tile's, round its padding.
@@ -82,21 +94,20 @@ public enum KeyRowLayout {
   static let panelCellMost: CGFloat = 2.25
   /// How big the panel of the Mac's commands is as it starts to open, and as it has closed, of its size.
   static let panelScale: CGFloat = 0.92
-  /// The arrows' dial over their joystick while a finger holds it, of the key's size: 132 pt at the default text size,
-  /// wider than a thumb's tip, so its arrowheads are as large as a glyph on the row and the dot's lean shows past the
-  /// thumb's edge.
-  static let dialScale: CGFloat = 3
-  /// Between the joystick's key and the dial over it: a thumb's tip reaches about 12 pt above where it touches, half a
-  /// key past the key's top, so the dial stands clear of it, where a callout over a key tapped needs only ``lift``.
-  static let dialLift: CGFloat = 16
-  /// The least the dial shrinks to where the room above its key is short, of the key's size: 88 pt at the default text
-  /// size, still twice the key, so its arrowheads stay as large as the key's glyphs.
-  static let dialLeastScale: CGFloat = 2
-  /// How far a finger slides on the arrows' joystick for its knob to reach the rim, where a haptic marks the edge:
-  /// three times the slide that presses an arrow, so the knob shows the arrow going well before it stops.
-  public static let knobReach: CGFloat = 18
-  /// The least room left between the dial and the top of the row's room.
+  /// The arrows' dial over their joystick while a finger holds it, of the key's size: 64 pt at the default text size,
+  /// half again the key, so it shows which arrow goes and covers little of what is above the row.
+  static let dialScale: CGFloat = 1.45
+  /// Between the joystick's key and the dial over it: near enough to read as the key's own, and clear of the thumb,
+  /// whose tip reaches about 12 pt above where it touches while the key's top is 22 pt above its middle.
+  static let dialLift: CGFloat = 10
+  /// The least the dial shrinks to where the room above its key is short, of the key's size.
+  static let dialLeastScale: CGFloat = 1.2
+  /// The least room left between the dial and the top and the ends of the row's room.
   static let dialMargin = Spacing.s
+  /// How far a finger slides on the arrows for the knob to reach the rim, where any way it points is taken, near a
+  /// diagonal too, and past which the stick's middle trails it (``JoystickPull``): twice the slide that presses an
+  /// arrow. Unmeasured.
+  public static let stickReach: CGFloat = 24
   /// The least room left between the panel of the Mac's commands and the top of the row's room.
   static let panelMargin = Spacing.s
   /// The room the arrows' dial stays inside: the picture's room, under the window's bar, which would cover the dial. A
@@ -104,9 +115,6 @@ public enum KeyRowLayout {
   public static var room: NamedCoordinateSpace {
     .named("KeyRowLayout.room")
   }
-  /// The row's other keys while a finger holds the joystick, of their ink: dim enough that the joystick and its dial
-  /// lead, light enough that the row still reads as there.
-  static let dimmedWhileHeld = 0.35
   /// Each bar across the arrow that makes ⇞ and ⇟, of the up arrow symbol's frame: as wide as half its head, and as
   /// thick as its shaft, 1.7 pt in a frame 22 pt tall at 20 pt.
   static let pageBar = CGSize(width: 0.42, height: 0.077)
@@ -126,11 +134,15 @@ public enum KeyRowLayout {
   public static let hold = Duration.milliseconds(400)
   /// How long after the person takes control a tap may be the second of a quick two on Take Control: the keys that come
   /// in the button's place take no touch then, and where the trackpad may have that place, a tap on it clicks nothing.
-  /// As long as the strip of typed text gives a line that came back. A starting value, not measured.
+  /// And how long after the trackpad's lesson is done or skipped a finger landing there presses nothing. As long as the
+  /// strip of typed text gives a line that came back. A starting value, not measured.
   public static let settle = Duration.milliseconds(500)
   /// How far past its edges a key that takes its press back keeps a finger: as far as the system's own buttons do,
   /// which the keys in a middle that scrolls are, measured on iOS 26.5 and 27.0.
   static let slack: CGFloat = 70
+  /// How far past its edges the Keyboard key keeps a finger, whose lift brings the keyboard up: far less, so one that
+  /// slides to the arrows beside it brings up none, and one that rolls as it lifts still does. Unmeasured.
+  static let nearSlack: CGFloat = 12
   /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
   /// finger can be found.
   public static var rowSpace: NamedCoordinateSpace {

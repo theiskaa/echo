@@ -15,7 +15,7 @@
         id: 1,
         line: """
           Maya's iMac asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls \
-          too. Your answer is kept for next time; Sound in Settings changes it.
+          too. Your answer is kept for next time; you can change it in Settings › Devices.
           """,
         deny: "Don't Allow",
         allow: "Allow"

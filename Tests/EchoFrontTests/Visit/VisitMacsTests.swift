@@ -21,4 +21,11 @@ struct VisitMacsTests {
     )
     #expect(macs == shown)
   }
+
+  @Test("a visit draws a Mac as a Mac whatever its name holds, and an iPad it is made from as an iPad")
+  func byKindNotName() {
+    let macs = VisitMacs(own: "WorkPhone", id: "", thisDevice: "Studio", looks: MacLooks(), here: .iPad)
+    #expect(macs.icon == .laptop)
+    #expect(macs.thisDeviceIcon == .iPad)
+  }
 }

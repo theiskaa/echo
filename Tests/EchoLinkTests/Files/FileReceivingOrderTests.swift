@@ -36,7 +36,7 @@ struct FileReceivingOrderTests {
       ("landed", .landed(FileLanding(outcome: .saved, name: "a"))),
       ("failed", .failed(.couldntWrite)),
       ("credit", .credit(try #require(FileCredit(bytes: 1)))),
-      ("resume", .resume(FileResume(offer: offer))),
+      ("resume", .resume(try #require(FileResume(offer: offer)))),
       ("held", .held(FileHeld(item: 0, offset: 0, digest: digest))),
       ("from", .from(FileFrom(offset: 0))),
     ]

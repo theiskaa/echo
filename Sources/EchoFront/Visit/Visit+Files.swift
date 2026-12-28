@@ -8,7 +8,7 @@ extension Visit {
   // never sends on a closed queue, and what one brings lands only while it is the visit shown. Input reaches only the
   // files it was made with, so a late send from one left behind never reaches the next.
   func beginFilesAndInput() {
-    guard let serial = state.opened?.serial else {
+    guard let opening = state.opened?.opening else {
       return
     }
     // What comes is written through this visit's own input, judged by its own let goes, even once it was left.
@@ -16,10 +16,15 @@ extension Visit {
     let macs = state.macs(front.facts())
     let bringing = Bringing(folder: front.arriving(macs.name), alone: front.bringAlone) {
       [weak self] files, since, claim in
-      await self?.place(files, since: since, from: serial, through: owner.input, claim: claim) ?? .withdrawn
+      await self?.place(files, since: since, from: opening, through: owner.input, claim: claim) ?? .withdrawn
     }
     let files = VisitFiles(
-      takesDrops: { [weak self] in self.map { InputRoute.reaches($0.current) } ?? false },
+      takesDrops: { [weak self] in
+        guard let shown = self?.shown else {
+          return false
+        }
+        return InputRoute.reaches(shown.chrome)
+      },
       takesOnDrop: { [weak self] in self?.takesForFiles ?? false },
       take: { [weak self] in self?.takeForFiles() },
       controlled: { [weak self] in self?.controlHolds() ?? { false } },
@@ -51,7 +56,7 @@ extension Visit {
           return
         }
         let macs = self.state.macs(self.front.facts())
-        self.say(ViewerWords.pasteMissedLine(miss, here: macs.here, mac: macs.name))
+        self.say(ViewerWords.pasteMissedLine(miss, here: macs.here, mac: macs.name.inSentence))
       },
       sendRepeat: { [weak self] key in
         guard let self, self.state.sends(input: made) else {
@@ -109,9 +114,9 @@ extension Visit {
   }
 
   // Whether control holds as files placed now go: the same visit, controlled without a break since now. A reconnect
-  // breaks nothing: the control the person had comes back with its picture.
+  // breaks nothing, nor does leaving Echo for a moment: the control the person had comes back with its picture.
   private func controlHolds() -> @MainActor @Sendable () -> Bool {
-    guard let serial = state.opened?.serial else {
+    guard let opening = state.opened?.opening else {
       return { false }
     }
     let switches = state.switches
@@ -119,7 +124,7 @@ extension Visit {
       guard let state = self?.state else {
         return false
       }
-      return state.opened?.serial == serial && state.switches == switches && state.chosen == .controlling
+      return state.opened?.opening == opening && state.switches == switches && state.chosen == .controlling
     }
   }
 
@@ -167,9 +172,8 @@ extension Visit {
   }
 
   // Lets the files of a visit left go once a copy that came by itself as it was left has come, then its sessions, then
-  // what it brought, so a late copy still lands. Returns what does it, done once all is let go.
-  @discardableResult
-  func drain(_ files: VisitFiles?, sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
+  // what it brought, so a late copy still lands.
+  func drain(_ files: VisitFiles?, sessions: Task<Void, Never>?, left: Int?) {
     let (fetches, folder) = (files?.fetches, files?.folder)
     let held = fetches.map(ObjectIdentifier.init)
     fetches?.leave()
@@ -177,17 +181,8 @@ extension Visit {
       lettingGo[held] = fetches
     }
     let leftInput = files?.input
-    drainingVisits += 1
-    // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
-    // doesn't wait for it.
-    return Task { [weak self, clock, clearing] in
-      try? await clock.sleep(for: LastCopyRule.copy)
-      await withTaskGroup(of: Void.self) { group in
-        group.addTask { await fetches?.settled() }
-        group.addTask { try? await clock.sleep(for: LastCopyRule.fetch - LastCopyRule.copy) }
-        await group.next()
-        group.cancelAll()
-      }
+    startDrain(left: left) { [weak self, clock, clearing] in
+      await Self.lastCopyCame(fetches, on: clock)
       sessions?.cancel()
       await sessions?.value
       await clearing.clear(folder)
@@ -199,8 +194,47 @@ extension Visit {
       if let self, let leftInput, self.input === leftInput, self.files == nil {
         self.input = nil
       }
-      self?.drainingVisits -= 1
+    }
+  }
+
+  // Lets a paused visit's sessions go once a last copy has come. Its files stay, as after a drop: what is on its way
+  // either way waits for the next session. Returns what does it, done once the link has closed; cancelled, it closes
+  // it at once.
+  func drainPaused(_ sessions: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
+    let fetches = files?.fetches
+    return startDrain(left: left) { [clock] in
+      await Self.lastCopyCame(fetches, on: clock)
+      // An offer still waiting for Bring ends with the session that made it: it goes unsaid, as once text is copied.
+      fetches?.textCopied()
+      sessions?.cancel()
+      await sessions?.value
+    }
+  }
+
+  // Lets go of a visit by `work`, kept until it is done, so leaving Echo can wait for it or cut it short.
+  @discardableResult
+  private func startDrain(left: Int?, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+    lastDrain += 1
+    let number = lastDrain
+    // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
+    // doesn't wait for it. Cancelled as Echo quits, as its time in the background runs out, or as a paused visit is
+    // resumed.
+    let drain = Task { [weak self] in
+      await work()
+      self?.drains[number] = nil
       self?.state.drained(left: left)
+    }
+    drains[number] = drain
+    return drain
+  }
+
+  // Returns once a last copy made on the other Mac has had its time, and what is still coming from it settled or had
+  // its own; at once where cancelled.
+  private static func lastCopyCame(_ fetches: Fetches?, on clock: any Clock<Duration>) async {
+    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    try? await pause(LastCopyRule.copy)
+    await within(LastCopyRule.fetch - LastCopyRule.copy, pause: pause) {
+      await fetches?.settled()
     }
   }
 
@@ -211,11 +245,11 @@ extension Visit {
   private func place(
     _ files: ClipboardFiles,
     since: Int,
-    from serial: Int,
+    from opening: Int,
     through input: VisitInput?,
     claim: () -> Bool
   ) -> ClipboardPlacing {
-    guard state.writesCopy(from: serial), let input else {
+    guard state.writesCopy(from: opening), let input else {
       return .withdrawn
     }
     return input.write(files, since: since, claim: claim)

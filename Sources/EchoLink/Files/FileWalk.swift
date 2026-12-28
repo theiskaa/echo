@@ -24,7 +24,10 @@ public struct FileWalk: Sendable {
   public private(set) var linksLeftOut = 0
   /// Whether there were more items than one transfer carries; the walk stopped there.
   public private(set) var tooMany = false
-  /// The first item that couldn't be looked at or listed, or is too deep or oddly named to send; nil when none.
+  /// Whether the walk was stopped before its end: what it holds is only a part, and is never offered.
+  public private(set) var stopped = false
+  /// The first item that couldn't be looked at or listed, is too deep or oddly named to send, or whose name the other
+  /// Mac takes as that of one beside it in its folder, which would end the transfer there; nil when none.
   public private(set) var unreadable: String?
 
   private let limit: Int
@@ -38,7 +41,13 @@ public struct FileWalk: Sendable {
   ///   - dropped: The items dropped, each a file, a folder or a link to one; a dropped link is followed.
   ///   - source: Where they are read.
   ///   - limit: The most items a transfer carries.
-  public init(_ dropped: [URL], source: FileSource, limit: Int = Int(FileOffer.mostItems)) {
+  ///   - stops: Whether to stop, asked before each item is looked at; never unless said.
+  public init(
+    _ dropped: [URL],
+    source: FileSource,
+    limit: Int = Int(FileOffer.mostItems),
+    stops: () -> Bool = { false }
+  ) {
     self.limit = limit
     self.source = source
     var reals: [URL] = []
@@ -52,7 +61,7 @@ public struct FileWalk: Sendable {
       places.append((real.pathComponents, name))
     }
     for (real, root) in zip(reals, roots) {
-      walk(real, as: [root])
+      walk(real, as: [root], stops: stops)
     }
   }
 
@@ -73,7 +82,7 @@ public struct FileWalk: Sendable {
     return dropped.map { url in
       let real = url.resolvingSymlinksInPath()
         .standardizedFileURL
-      let fitted = WireText.fitted(real.lastPathComponent)
+      let fitted = FreeName.fitted(real.lastPathComponent)
       guard !fitted.isEmpty, let name = FreeName.free(fitted, taken: { taken.contains(FileIntake.key($0)) }) else {
         return (real, nil)
       }
@@ -82,8 +91,12 @@ public struct FileWalk: Sendable {
     }
   }
 
-  private mutating func walk(_ url: URL, as path: [String]) {
-    guard !tooMany, unreadable == nil else {
+  private mutating func walk(_ url: URL, as path: [String], stops: () -> Bool) {
+    guard !tooMany, unreadable == nil, !stopped else {
+      return
+    }
+    guard !stops() else {
+      stopped = true
       return
     }
     guard let look = source.look(url), let wirePath = WirePath(path) else {
@@ -100,8 +113,23 @@ public struct FileWalk: Sendable {
         unreadable = url.lastPathComponent
         return
       }
+      var taken: Set<String> = []
       for name in names.sorted() {
-        walk(url.appending(path: name, directoryHint: .notDirectory), as: path + [WireText.fitted(name)])
+        // A walk that ended looks at no more of the folder, which may hold very many.
+        guard !tooMany, unreadable == nil, !stopped else {
+          break
+        }
+        let sent = FreeName.fitted(name)
+        let before = items.count
+        walk(url.appending(path: name, directoryHint: .notDirectory), as: path + [sent], stops: stops)
+        // Only what goes takes a name: a pipe or a link left out takes none.
+        guard items.count > before else {
+          continue
+        }
+        let (isFree, _) = taken.insert(FileIntake.key(sent))
+        if !isFree {
+          unreadable = unreadable ?? name
+        }
       }
     case .link(let target, let changed):
       guard let (up, to) = place(of: target, from: url, as: path), let toPath = WirePath(to) else {
@@ -145,7 +173,7 @@ public struct FileWalk: Sendable {
   private func into(_ real: [String]) -> [String]? {
     for (parts, root) in places where real.count >= parts.count && Array(real.prefix(parts.count)) == parts {
       let inner = real.dropFirst(parts.count)
-        .map(WireText.fitted)
+        .map(FreeName.fitted)
       return [root] + inner
     }
     return nil

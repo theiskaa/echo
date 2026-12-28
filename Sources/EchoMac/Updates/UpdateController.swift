@@ -25,9 +25,9 @@ final class UpdateController {
   @ObservationIgnored private var quitting = false
   // A failure no update may start past (``UpdateFailure/blocksUpdates``), which a check shows instead.
   @ObservationIgnored private var blocked: UpdateFailure?
+  @ObservationIgnored private let offered: () -> Void
   // A verified copy kept while something else stood in the way, so Retry checks it again and installs, without a
   // download.
-  @ObservationIgnored private let offered: () -> Void
   @ObservationIgnored private var kept: StagedUpdate?
 
   /// Creates the controller, idle.
@@ -163,11 +163,12 @@ final class UpdateController {
       phase = .failed(.unconfigured, nil)
       return
     }
-    preferences.lastUpdateCheck = clock.now()
     phase = shown
     let previous = work
     let checking = UpdateCheck(steps: steps, clock: clock, build: build, macOS: macOS) {
       self.phase == .quietCheck
+    } answered: {
+      self.preferences.lastUpdateCheck = self.clock.now()
     } show: {
       self.phase = $0
       if case .available = $0 {
@@ -218,7 +219,7 @@ final class UpdateController {
         staged = try await prepare()
       } catch {
         guard !Task.isCancelled else { return }
-        phase = .failed(error, release)
+        failed(error, release: release)
         return
       }
       let outcome = await install.run(staged, release: release, from: source)
@@ -246,9 +247,14 @@ final class UpdateController {
       }
     case .failed(let failure):
       if failure.blocksUpdates { blocked = failure }
-      phase = .failed(failure, release)
+      failed(failure, release: release)
     case .cancelled:
       break
     }
+  }
+
+  private func failed(_ failure: UpdateFailure, release: UpdateRelease) {
+    Log.updates.error("The update failed: \(String(describing: failure), privacy: .public)")
+    phase = .failed(failure, release)
   }
 }

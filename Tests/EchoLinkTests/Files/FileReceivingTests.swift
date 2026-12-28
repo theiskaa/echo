@@ -8,6 +8,7 @@ import Testing
 
 // A sender that broke the rules of packed blocks: each transfer ends in a bad entry, told to the sender, with the store
 // thrown away.
+@Suite(.timeLimit(.minutes(1)))
 struct FileReceivingTests {
   // A file of log lines, which packs many times smaller, its entry first.
   static let bytes = Data.logLines(200_000)

@@ -32,11 +32,20 @@ struct SceneRuleTests {
     #expect(rule.enter(.active, at: .seconds(121), visitUnderWay: true) == [.draw, .resume])
   }
 
-  @Test("back from the background after more than two minutes ends the visit, and the Mac's page shows")
+  @Test("back after more than two minutes, and up to fifteen, the visit carries on to watch, told how long it was")
+  func backAfterAWhile() {
+    for away in [Duration.seconds(121), .seconds(900)] {
+      var rule = SceneRule()
+      _ = rule.enter(.background, at: .zero, visitUnderWay: true)
+      #expect(rule.enter(.active, at: away, visitUnderWay: true) == [.back, .draw, .resumeWatching(away: away)])
+    }
+  }
+
+  @Test("back from the background after more than fifteen minutes ends the visit, and the Mac's page shows")
   func backLate() {
     var rule = SceneRule()
     _ = rule.enter(.background, at: .zero, visitUnderWay: true)
-    #expect(rule.enter(.active, at: .seconds(121), visitUnderWay: true) == [.back, .draw, .end])
+    #expect(rule.enter(.active, at: .seconds(901), visitUnderWay: true) == [.back, .draw, .end])
   }
 
   @Test("inactive, background, inactive and active in one turn pause the visit and carry it on, in that order")
@@ -58,11 +67,11 @@ struct SceneRuleTests {
     #expect(rule.enter(.active, at: .seconds(1), visitUnderWay: false) == [.back, .draw])
   }
 
-  @Test("a scene made again after iOS ended Echo dials the Mac only within two minutes of leaving")
+  @Test("a scene made again after iOS ended Echo dials the Mac only within fifteen minutes of leaving")
   func relaunch() {
     let left = Date(timeIntervalSinceReferenceDate: 1000)
-    #expect(SceneRule.dials(leftAt: left, now: left.addingTimeInterval(119)))
-    #expect(!SceneRule.dials(leftAt: left, now: left.addingTimeInterval(121)))
+    #expect(SceneRule.dials(leftAt: left, now: left.addingTimeInterval(899)))
+    #expect(!SceneRule.dials(leftAt: left, now: left.addingTimeInterval(901)))
     #expect(!SceneRule.dials(leftAt: left, now: left.addingTimeInterval(-1)))
   }
 }

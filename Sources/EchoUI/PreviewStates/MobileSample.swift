@@ -10,7 +10,7 @@
     // The device it is drawn for.
     private let device: SampleDevice
     // The shape the sample's picture takes at Fit.
-    private let fitShape: CGSize?
+    private var fitShape: CGSize?
     // What the gear shows: the sample's own Settings, or the usual one when the sample has none.
     private let settings: MobileSettingsState
     // The sample's keys row, which Show Keys brings back.
@@ -21,6 +21,12 @@
     private let rowEditor: MacEditorState?
     // Whether its connecting fails a moment after it shows, as by the name ``PreviewStates/connectFails``.
     private let connectingFails: Bool
+    // Whether a Mac opened in it shows its picture a moment later, as by the name ``PreviewStates/connectArrives``.
+    private let connectingArrives: Bool
+    // The shape asked for, which a picture that comes later takes too.
+    private let shape: CGSize?
+    // Whether the Mac being opened is to be controlled from its first picture.
+    private var opensControlling = false
     // The palette the sample opened with, which opening it again brings back; nil for the usual one.
     private let palette: PaletteState?
 
@@ -53,6 +59,8 @@
       savingCard = device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
       rowEditor = device.samples { PreviewStates.mobileRowEditing.home.editor }
       connectingFails = name == PreviewStates.connectFails
+      connectingArrives = name == PreviewStates.connectArrives
+      self.shape = shape
       palette = sample.palette
     }
 
@@ -62,6 +70,31 @@
         return false
       }
       return true
+    }
+
+    /// Whether the sample connects now and shows its picture in a moment (``arrives()``).
+    var arrivesSoon: Bool {
+      guard connectingArrives, case .connecting = state.stage else {
+        return false
+      }
+      return true
+    }
+
+    /// The Mac being opened shows its first picture, watched or controlled as it was opened.
+    mutating func arrives() {
+      guard arrivesSoon else {
+        return
+      }
+      let controls = opensControlling
+      state = device.samples {
+        controls ? PreviewStates.mobileKeys(PreviewStates.keyRow) : PreviewStates.mobileWatching
+      }
+      if let shape {
+        state.picture?.shape = shape
+        state.picture?.trackpadRoom = true
+      }
+      fitShape = state.picture?.shape
+      state.front = .page
     }
 
     /// The sample's connecting fails, as a Mac that doesn't answer: the page says so in connecting's place, under the
@@ -143,6 +176,9 @@
       switch event {
       case .main(let event):
         answer(event)
+      case .openControlling:
+        opens()
+        opensControlling = true
       case .takeOnPad:
         answer(.viewer(.control))
       case .showVisit:
@@ -307,6 +343,7 @@
     // A Mac opened from its row or its page: the page that connects to it comes in front, under the visit's bar.
     private mutating func opens() {
       let connecting = device.samples { PreviewStates.mobileConnecting(PreviewStates.connecting) }
+      opensControlling = false
       state.stage = connecting.stage
       state.bar = connecting.bar
       state.front = .page

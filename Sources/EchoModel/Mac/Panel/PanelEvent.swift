@@ -10,7 +10,7 @@ public enum PanelEvent: Equatable, Sendable {
   case open(id: String)
   /// Brings Echo's window forward.
   case openEcho
-  /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
+  /// Opens Settings at Devices, with the code an iPhone or iPad scans to pair.
   case pairCode
   /// Opens Settings.
   case settings

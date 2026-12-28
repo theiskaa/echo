@@ -2,51 +2,61 @@ import AppKit
 import EchoUI
 import SwiftUI
 
-/// The glyph's images: the Echo mark as a template, so it takes the menu bar's own colour, except In use, a white mark
-/// on a system-blue capsule like the camera and screen recording indicators.
+/// The glyph's images: the Echo mark as a template, so it takes the menu bar's own colour; and while Macs are
+/// connected, on a capsule in the status colour, like the camera and screen recording indicators. The mark itself never
+/// takes that colour: at 13 pt on the menu bar's own ground, blue on grey was hard to make out.
 enum MenuGlyph {
   // A rep for 1x and 2x screens.
   private static let scales = [1.0, 2.0]
 
   static let idle = template(active: false)
   static let sharing = template(active: true)
-  static let inUse = capsule()
+  // The mark on the capsule, drawn once.
+  private static let onCapsule = template(active: true, height: PanelLayout.glyphCapsuleMark)
 
   /// The image for a state; connecting is the idle mark, breathing, and not shared the sharing mark, dim.
-  static func image(_ state: GlyphState) -> NSImage {
+  ///
+  /// - Parameters:
+  ///   - state: What the glyph says.
+  ///   - color: The status colour.
+  /// - Returns: The image.
+  static func image(_ state: GlyphState, in color: StatusColor) -> NSImage {
     switch state {
     case .idle, .connecting: idle
     case .sharing, .notShared: sharing
-    case .inUse, .hearing: inUse
+    case .visiting, .inUse, .hearing: capsule(color)
     }
   }
 
-  private static func template(active: Bool) -> NSImage {
-    let image = render(
-      mark(active: active, height: PanelLayout.glyph, color: Colors.glyphTemplate),
-      size: markSize(PanelLayout.glyph)
-    )
+  private static func template(active: Bool, height: CGFloat = PanelLayout.glyph) -> NSImage {
+    let image = render(mark(active: active, height: height, color: Colors.glyphTemplate), size: markSize(height))
     image.isTemplate = true
     return image
   }
 
-  // The capsule is drawn when shown, so its system blue follows a switch between light and dark; the white mark on it
-  // is drawn once.
-  private static func capsule() -> NSImage {
-    let markSize = markSize(PanelLayout.glyphCapsuleMark)
-    let white = render(
-      mark(active: true, height: PanelLayout.glyphCapsuleMark, color: Colors.glyphOnCapsule),
-      size: markSize
-    )
+  // The capsule and the mark on it take their colours as they are drawn, so both follow a switch between light and
+  // dark. The mark is tinted in a layer of its own, so the ink lands on it alone and not on the capsule under it.
+  private static func capsule(_ color: StatusColor) -> NSImage {
+    let drawn = onCapsule
     let padding = PanelLayout.glyphCapsulePadding
-    let size = CGSize(width: markSize.width + padding * 2, height: PanelLayout.glyphCapsule)
+    let size = CGSize(width: drawn.size.width + padding * 2, height: PanelLayout.glyphCapsule)
+    let (fill, ink) = (color.capsule, color.capsuleInk)
     return NSImage(size: size, flipped: false) { bounds in
-      Colors.glyphCapsule.setFill()
+      guard let context = NSGraphicsContext.current?.cgContext else {
+        return false
+      }
+      fill.setFill()
       NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
         .fill()
-      white.draw(
-        in: NSRect(origin: NSPoint(x: padding, y: (bounds.height - markSize.height) / 2), size: markSize)
+      let place = NSRect(
+        origin: NSPoint(x: padding, y: (bounds.height - drawn.size.height) / 2),
+        size: drawn.size
       )
+      context.beginTransparencyLayer(auxiliaryInfo: nil)
+      drawn.draw(in: place)
+      ink.setFill()
+      place.fill(using: .sourceAtop)
+      context.endTransparencyLayer()
       return true
     }
   }

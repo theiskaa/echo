@@ -73,7 +73,6 @@ struct StageControllerTests {
 
   @Test(
     "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func keepsWireVersion() async throws {
@@ -83,6 +82,23 @@ struct StageControllerTests {
     let id = try #require(stage.visit.shown?.choiceID)
     await eventually { preferences.shared.wireVersions[id] == Int(WireVersion.current) }
     #expect(preferences.lastOpened[id] != nil)
+  }
+
+  @Test(
+    "with Start in Control on in Settings, a Mac's first picture comes controlled, and nothing is felt",
+    .timeLimit(.minutes(1))
+  )
+  func startsInControl() async throws {
+    let heard = HapticsHeard()
+    let (stage, preferences, host, close) = try await pairedStage(heard: heard)
+    defer { close() }
+    preferences.startsInControl = true
+    connect(stage)
+    try await host.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.hasPicture == true }
+    await MainActor.turn()
+    #expect(stage.visit.shown?.chrome.mode == .controlling)
+    #expect(heard.played.isEmpty)
   }
 
   @Test("a scene that goes away and back in one turn carries its visit on, dialling the Mac again")
@@ -100,7 +116,7 @@ struct StageControllerTests {
     #expect(stage.visit.shown?.ended == false)
   }
 
-  @Test("back while the paused link still closes, the visit carries on, and the paused link closes once done")
+  @Test("back while the paused link still closes, it closes at once, and then the visit carries on over a new one")
   func backWhileClosing() async throws {
     let (dial, host, hostAgain, dials, close) = reconnecting()
     defer { close() }
@@ -113,16 +129,63 @@ struct StageControllerTests {
     #expect(system.log.all == ["begin"])
     stage.enter(.inactive)
     stage.enter(.active)
-    let studioAgain = AnsweringMac(hostAgain)
-    try await studioAgain.letIn()
+    try await hostAgain.letIn()
     await eventually { dials.all.count == 2 }
-    #expect(closed.all.isEmpty)
-    // The paused link closes once its last copy has had its time, while the Mac back goes on answering, so the visit
-    // carried on hears no silence.
-    await clock.pass(.seconds(1), answeredBy: studioAgain)
     await eventually { !closed.all.isEmpty }
     await eventually { system.log.all == ["begin", "end"] }
     #expect(stage.visit.shown?.ended == false)
+  }
+
+  @Test("why Echo took control is said once, not again as the picture is back after Echo was left for a moment")
+  func takenSaidOnce() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    try await showPicture(on: stage, from: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    #expect(stage.visit.takeControl(for: .files))
+    await untilObserved { stage.pane.lines.noteShown }
+    stage.pane.hideNote()
+    stage.enter(.background)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.hasPicture == true && stage.visit.shown?.takenFor == .files }
+    await MainActor.turn()
+    #expect(!stage.pane.lines.noteShown)
+  }
+
+  @Test("a scale kept for a Mac opened again is shown at its first picture, though Echo was left before it came")
+  func keepsScaleThroughAPause() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    stage.enter(.active)
+    stage.open("Studio.local", called: "Studio", expecting: hostKey, at: .actual)
+    try await host.letIn()
+    await untilObserved { stage.visit.shown?.letIn == true }
+    stage.enter(.background)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.onStage == true }
+    await untilObserved { stage.visit.shown?.chrome.scale == .actual }
+  }
+
+  @Test("a session starting again after a pause keeps a zoom of 250%, and the visit says it is neither Fit nor 100%")
+  func keepsZoomThroughAPause() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    connect(stage)
+    try await host.showPicture()
+    await untilObserved { stage.visit.shown?.onStage == true }
+    stage.pane.zoomed(to: .zoomed(2.5), middle: CGPoint(x: 0.5, y: 0.5))
+    stage.enter(.background)
+    #expect(stage.visit.shown?.chrome.dimmed == true)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.dimmed == false }
+    #expect(stage.pane.zoom == .zoomed(2.5))
+    #expect(stage.visit.shown?.chrome.between == true)
   }
 
   @Test("the paused link closes at once when the system's time runs out before it has")
@@ -139,10 +202,7 @@ struct StageControllerTests {
     await eventually { !closed.all.isEmpty }
   }
 
-  @Test(
-    "Open on the Mac a scene made again is already opening keeps the scale that Mac was left at",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Open on the Mac a scene made again is already opening keeps the scale that Mac was left at")
   func openAgainKeepsScale() async throws {
     let (stage, _, host, close) = try await pairedStage()
     defer { close() }
@@ -155,8 +215,28 @@ struct StageControllerTests {
   }
 
   @Test(
+    "a Mac opened to control is controlled from its first picture, and felt, and one opened to watch is watched",
+    .timeLimit(.minutes(1))
+  )
+  func opensControlling() async throws {
+    for controls in [true, false] {
+      let heard = HapticsHeard()
+      let (stage, _, host, close) = try await pairedStage(heard: heard)
+      defer { close() }
+      stage.enter(.active)
+      stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, controlling: controls)
+      #expect(stage.visit.shown?.chrome.chosen != .controlling)
+      try await host.showPicture()
+      // Controlled in the same step the picture comes: a step later, the window would show it watched first.
+      await eventually { stage.visit.shown?.onStage == true }
+      #expect(stage.visit.shown?.chrome.chosen == (controls ? .controlling : .watching))
+      await MainActor.turn()
+      #expect(heard.played.isEmpty == !controls)
+    }
+  }
+
+  @Test(
     "leaving a visit with a hardware Delete held lets it go by one let go, with no up of it after",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leavingLetsGoOnce() async throws {
@@ -188,7 +268,6 @@ struct StageControllerTests {
 
   @Test(
     "going inactive and then to the background while controlling lets go of the Mac once",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func inactiveThenBackgroundLetsGoOnce() async throws {
@@ -202,7 +281,6 @@ struct StageControllerTests {
 
   @Test(
     "what is typed just before the person leaves Echo is seen to the Mac, and none of it kept apart once they are back",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leavingKeepsNothingApart() async throws {
@@ -220,7 +298,6 @@ struct StageControllerTests {
 
   @Test(
     "leaving a visit while controlling and then going inactive lets go of the Mac once",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leaveThenInactiveLetsGoOnce() async throws {
@@ -234,7 +311,6 @@ struct StageControllerTests {
 
   @Test(
     "giving control back, taking it and giving it back again with nothing sent between lets go each time",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func eachGivingBackLetsGo() async throws {
@@ -254,7 +330,6 @@ struct StageControllerTests {
 
   @Test(
     "a visit only watched lets go of nothing as it is left",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func watchedLetsGoOfNothing() async throws {
@@ -267,7 +342,7 @@ struct StageControllerTests {
     #expect(await letGos(heard, untilDrained: stage) == 0)
   }
 
-  @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
+  @Test("a visit left is kept until the scene is back: soon it carries on, and after fifteen minutes it ends")
   func keptUntilBack() async throws {
     let (stage, preferences, host, close) = try await pairedStage()
     defer { close() }
@@ -276,13 +351,34 @@ struct StageControllerTests {
     stage.enter(.background)
     #expect(preferences.left?.choiceID == stage.visit.shown?.choiceID)
     // The paused session lets go once its last copy has had its time; then nothing hears the clock but the scene's
-    // count, so the two minutes may pass at once.
+    // count, so the fifteen minutes may pass at once.
     await clock.pass(.seconds(1), answeredBy: studioMac)
     await eventually { stage.visit.drainingVisits == 0 }
-    clock.advance(by: .seconds(120))
+    clock.advance(by: .seconds(15 * 60))
     stage.enter(.active)
     #expect(stage.visit.shown == nil)
     #expect(preferences.left == nil)
+  }
+
+  @Test(
+    "back after some minutes the visit is made again to watch, and keeps how long it was and that control went",
+    .timeLimit(.minutes(1))
+  )
+  func backToWatch() async throws {
+    let (stage, preferences, host, close) = try await pairedStage()
+    defer { close() }
+    try await showPicture(on: stage, from: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    stage.visit.send(.control)
+    await eventually { stage.pane.input.controlling }
+    stage.enter(.background)
+    clock.advance(by: .seconds(6 * 60))
+    stage.enter(.active)
+    let shown = try #require(stage.visit.shown)
+    #expect(shown.chrome.chosen == .watching)
+    #expect(stage.pane.lines.away == AwayReturn(serial: shown.serial, away: .seconds(361), gaveBack: true))
+    #expect(preferences.left == nil)
+    stage.visit.disconnect()
   }
 
   @Test("a visit left is kept by the device's date as the scene went, not as the visit opened")
@@ -561,7 +657,6 @@ struct StageControllerTests {
 
   @Test(
     "taking control is felt firmly and giving it back softly",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func switchesFelt() async throws {
@@ -595,6 +690,27 @@ struct StageControllerTests {
     stage.keys(.closeTip)
     #expect(stage.pane.rowTip == nil)
     #expect(sent.all.isEmpty)
+  }
+
+  @Test("a tap on the arrows says once to slide on them, and never to a person who has slid on them")
+  func arrowsTaught() async throws {
+    for slides in [false, true] {
+      let (stage, _) = try await makeStage()
+      _ = controlling(stage)
+      if slides {
+        stage.keys(.press(.arrows))
+        stage.keys(.slide(CGSize(width: 20, height: 0)))
+        stage.keys(.lift(.arrows))
+      }
+      stage.keys(.press(.arrows))
+      stage.keys(.slide(.zero))
+      stage.keys(.lift(.arrows))
+      #expect((stage.pane.rowTip == KeyRowPresenter.arrowsTip) == !slides)
+      stage.keys(.closeTip)
+      stage.keys(.press(.arrows))
+      stage.keys(.lift(.arrows))
+      #expect(stage.pane.rowTip == nil)
+    }
   }
 
   @Test("the row's Paste while watching shows no tip")
@@ -774,14 +890,14 @@ struct StageControllerTests {
     #expect(facts.footCover == pane.covered.bottom)
   }
 
-  @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
+  @Test("a scene made again takes the visit it left within fifteen minutes, and forgets it either way")
   func takesLeft() async throws {
     let (stage, preferences) = try await makeStage()
     let now = Date(timeIntervalSinceReferenceDate: 786_000_000)
     preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-60))
     #expect(stage.takeLeft(now: now)?.scale == .actual)
     #expect(preferences.left == nil)
-    preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-200))
+    preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-901))
     #expect(stage.takeLeft(now: now) == nil)
     #expect(preferences.left == nil)
   }

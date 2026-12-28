@@ -4,11 +4,13 @@ import EchoUI
 
 /// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, File with Pair… and
 /// Open, Edit, the command palette, a visit's control, stats, sound and scale, or Settings' sections while it is key,
-/// Look Again, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), and Window with the main
-/// window in it. Each of Echo's own items says whether it applies and is on as its menu opens. While controlling, the
-/// picture takes every shortcut but the control shortcut before the menus see it, ⌘N and ⌃⌘S too.
+/// Look Again, the sidebar and full screen, the menu named for the visited Mac (``MacMenu``), Window with the main
+/// window in it, and Help with the user guide and the support page. Each of Echo's own items says whether it applies
+/// and is on as its menu opens. While controlling, the picture takes every shortcut but the control shortcut before the
+/// menus see it, ⌘N and ⌃⌘S too.
 enum MainMenu {
-  /// Builds the menus, and makes Window the menu AppKit lists the windows in.
+  /// Builds the menus, and makes Window the menu AppKit lists the windows in and Help the one it searches the menus
+  /// from.
   ///
   /// - Parameter actions: What the menus' own items read and do.
   /// - Returns: The main menu.
@@ -24,6 +26,12 @@ enum MainMenu {
     let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
     NSApplication.shared.windowsMenu = window.submenu
+    let help = submenu(MainMenuWords.help) { help in
+      help.addItem(MenuAction.item(MainMenuWords.userGuide, chord: nil, action: actions.openGuide))
+      help.addItem(MenuAction.item(MainMenuWords.support, chord: nil, action: actions.openSupport))
+    }
+    menu.addItem(help)
+    NSApplication.shared.helpMenu = help.submenu
     return menu
   }
 
@@ -249,7 +257,7 @@ enum MainMenu {
         action: actions.lookAgain
       )
     )
-    // For the main window or Settings while it is key: Hide while the sidebar shows, beside the card or over it.
+    // For the main window while it is key: Hide while the sidebar shows, beside the card or over it.
     view.addItem(
       MenuAction.item(
         MainWords.hideSidebar,

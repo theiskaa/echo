@@ -1,15 +1,14 @@
 import SwiftUI
 
-/// The home on iOS while this device knows no Mac: the title and what pairing gives, then what to do on the Mac in two
-/// numbered steps, and at the foot that Local Network is off for Echo, while it is, and why the camera can't scan, each
-/// with Open Settings where the person can change that. The bar over it has Echo's mark, so it shows none of its own.
-/// Under the steps it says while a look is under way, in a place kept while no Mac is found, so a look starting or
-/// ending moves nothing.
-/// It takes the whole height it is given, its words standing above the middle, over ``HomeFirstActions`` at the
-/// window's foot; in a low, wide room, as on a phone held sideways, its words stand beside the steps instead, those
-/// buttons under them, so all is in sight at once. There the Macs found nearby lead the steps, which follow under
-/// their own heading; elsewhere the home draws those Macs after it. With room for the list and the page it is the page,
-/// the Macs found leading its steps and its buttons under them (``HomeWelcome``).
+/// The home on iOS while this device knows no Mac: the title and what pairing gives, then what to do on the Mac in
+/// three numbered steps, and at the foot that Local Network is off for Echo, while it is, and why the camera can't
+/// scan, each with Open Settings where the person can change that. The bar over it has Echo's mark, so it shows none of
+/// its own. Under the steps it says while a look is under way, in a place kept while no Mac is found, so a look
+/// starting or ending moves nothing. It takes the whole height it is given, its words standing above the middle, over
+/// ``HomeFirstActions`` at the window's foot; in a low, wide room, as on a phone held sideways, its words stand beside
+/// the steps instead, those buttons under them, so all is in sight at once. There the Macs found nearby lead the steps,
+/// which follow under their own heading; elsewhere the home draws those Macs after it. With room for the list and the
+/// page it is the page, the Macs found leading its steps and its buttons under them (``HomeWelcome``).
 struct HomeEmpty<Found: View>: View {
   let empty: HomeEmptyState
   /// The buttons under its words, which then stand beside its steps rather than over them; nil where the window's foot
@@ -65,7 +64,7 @@ struct HomeEmpty<Found: View>: View {
         Spacer(minLength: .zero)
         VStack(spacing: Spacing.xl) {
           intro(.center, words: .center)
-          MacSteps(steps: empty.steps)
+          MacSteps(steps: empty.steps, link: empty.link, share: empty.share)
           lookingSlot
         }
         // Twice the room over the words, so they stand above the middle.
@@ -96,7 +95,7 @@ struct HomeEmpty<Found: View>: View {
   // nearby.
   private var steps: some View {
     HomeSection(heading: empty.stepsHeading, inset: FormLook.page.titleInset) {
-      MacSteps(steps: empty.steps)
+      MacSteps(steps: empty.steps, link: empty.link, share: empty.share)
     }
   }
 

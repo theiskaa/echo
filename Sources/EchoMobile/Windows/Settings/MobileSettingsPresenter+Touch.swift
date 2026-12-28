@@ -19,13 +19,15 @@ extension MobileSettingsPresenter {
   private static let dragLocks = [false, true]
 
   /// Settings' Touch, with one line under the choices, for the chosen one: what Trackpad or Touch does, or what
-  /// Automatically picks on this device; where one Mac's way is set; Trackpad mode's settings; and Help.
+  /// Automatically picks on this device; the Macs with their own way, or where one Mac's way is set; Trackpad mode's
+  /// settings; and Help.
   ///
   /// - Parameters:
   ///   - pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
   ///   - tracking: How fast the person set Trackpad mode's pointer to go.
   ///   - leftHanded: Whether the pad's corner stands on its left.
   ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
+  ///   - macs: The Macs with their own way of pointing.
   ///   - here: The device it runs on, whose window Automatically goes by.
   /// - Returns: What it draws.
   static func touch(
@@ -33,6 +35,7 @@ extension MobileSettingsPresenter {
     tracking: TrackingSpeed,
     leftHanded: Bool = false,
     dragLock: Bool = false,
+    macs: [MacPointing] = [],
     here: Here
   ) -> MobileTouchSettingsState {
     MobileTouchSettingsState(
@@ -43,7 +46,9 @@ extension MobileSettingsPresenter {
         chosen: pointings.firstIndex(of: pointing) ?? .zero
       ),
       pointingLine: pointingLine(pointing, here: here),
-      pointingFootnote: MobileSettingsWords.pointingForOneMac,
+      macs: macs.map(macRow),
+      pointingFootnote: macs.isEmpty
+        ? MobileSettingsWords.pointingForOneMac : MobileSettingsWords.pointingOwn(macs.map(\.name)),
       trackpadTitle: MobileSettingsWords.trackpadSettings,
       trackingSpeed: SliderRowState(
         title: MobileSettingsWords.trackingSpeed,
@@ -65,6 +70,19 @@ extension MobileSettingsPresenter {
       gestures: MobileSettingsWords.gestures,
       playLesson: GestureWords.playLesson,
       lessonFootnote: GestureWords.lessonFootnote
+    )
+  }
+
+  // The row of a Mac with its own way: to its page, or, for the Mac open now, that page's menu under its name.
+  private static func macRow(_ mac: MacPointing) -> MacPointingState {
+    var menu = mac.isOpen ? pointingMenu(picked: mac.way) : nil
+    menu?.title = mac.name
+    return MacPointingState(
+      id: mac.choiceID,
+      page: mac.id,
+      name: mac.name,
+      way: pointingWord(mac.way),
+      menu: menu
     )
   }
 

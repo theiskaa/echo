@@ -35,7 +35,7 @@ struct PairCodeCard: View {
       PairCodeCard(title: "Pair iPhone or iPad", line: "Scan this code with Echo on your iPhone or iPad.")
         .padding(Spacing.xxl)
         .frame(width: PairCodeLayout.width)
-        .background(Colors.window)
+        .background(PreviewStates.windowGround)
     }
   }
 #endif

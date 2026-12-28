@@ -13,6 +13,10 @@ struct SettingsHandler {
   let guide: Later<GuideController>
   /// Records the control shortcut, in Settings.
   let shortcut: ShortcutRecorder
+  /// Checks for a newer Echo.
+  let checkForUpdates: () -> Void
+  /// Opens a permission's list in System Settings.
+  let openList: (URL) -> Void
 
   /// Does what the person chose.
   ///
@@ -32,6 +36,12 @@ struct SettingsHandler {
       // The guide, never macOS's own prompt: the prompt lists Echo switched off, where dragging it in again may not
       // turn it on.
       guide.now.open(permission, from: origin)
+    case .changePermission(let id):
+      // Only macOS changes a permission, so its list opens there, with no guide: nothing is left to turn on.
+      let permission = Permission(rawValue: id)
+      if let list = permission?.settingsURL {
+        openList(list)
+      }
     case .reopen:
       reopen()
     case .openAtLogin(let on):
@@ -44,8 +54,14 @@ struct SettingsHandler {
       echo.send(.forgetOpened(id: id))
     case .picture(let event):
       preferences.apply(event)
+    case .checkForUpdates:
+      checkForUpdates()
     case .checksForUpdates(let on):
       preferences.checksForUpdates = on
+    case .statusColor(let color):
+      preferences.statusColor = color
+    case .startInControl(let on):
+      preferences.startsInControl = on
     case .systemShortcuts(let on):
       preferences.systemShortcuts = on
     case .zoomToType(let on):
@@ -62,11 +78,10 @@ struct SettingsHandler {
       NSWorkspace.shared.openApplication(at: configuration.tailscaleApp, configuration: NSWorkspace.OpenConfiguration())
     case .showInFinder:
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
-    case .choose, .toggleSidebar, .search, .previous, .next, .editThisMac, .editor, .showPairCode, .closePairCode,
-      .answerScan, .letHear, .letUnlock:
-      // Settings' own, which its window answers and never hands on: its section, the previous and next one, its search,
-      // its sidebar, the draft of this Mac's name and icon, the sheet that pairs an iPhone or iPad, and Sound, whose
-      // press it reads.
+    case .choose, .back, .forward, .editThisMac, .editor, .showPairCode, .closePairCode, .answerScan, .letHear,
+      .letUnlock:
+      // Settings' own, which its window answers and never hands on: the page it shows, the draft of this Mac's name and
+      // icon, the sheet that pairs an iPhone or iPad, and Sound and Unlock, whose press it reads.
       break
     }
   }

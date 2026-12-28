@@ -91,6 +91,21 @@ struct ViewerFetchesTests {
     #expect(card.mark == .problem)
   }
 
+  @Test("of several files that weren't brought, the card says how many, never only the first one's name")
+  func severalNotBrought() throws {
+    let offered = try #require(FilesOffered(id: 1, purpose: .pastedFiles, items: 3, bytes: 300, name: "a.mov"))
+    func ended(_ end: FileEnd) -> CornerCardState {
+      Self.card(FetchReport(offered, stage: .ended(end)))
+    }
+    #expect(ended(.dropped).line == "The connection dropped. 3 items weren't brought.")
+    #expect(ended(.notOpened).line == "work didn't answer in time. 3 items weren't brought.")
+    #expect(ended(.refused(.cantUseFolder)).line == "This Mac couldn't save 3 items.")
+    #expect(ended(.failed(.badEntry)).line == "3 items couldn't be brought from work. Nothing was kept.")
+    let shown = ended(.landed(FileLanding(outcome: .shown, name: "a.mov")))
+    #expect(shown.detail == "You copied something else here, so the 3 items aren't on the clipboard.")
+    #expect(Self.card(try Self.report(.ended(.dropped))).line == "The connection dropped. a.mov wasn't brought.")
+  }
+
   @Test("an offer over the limit shows its size and Bring, with Cancel to put it away")
   func asking() throws {
     let card = Self.card(try Self.report(.asking))
@@ -143,7 +158,7 @@ struct ViewerFetchesTests {
     #expect(noFolder.line == Self.card(try Self.report(.ended(.failed(.couldntWrite)))).line)
     #expect(Self.card(try Self.report(.tooBig, picture: true)).line == ViewerWords.pictureTooBigToBring)
     let leftOff = Self.card(try Self.report(.leftOffClipboard, picture: true))
-    #expect(leftOff.line == ViewerWords.copiedHereMeanwhile("Picture.png"))
+    #expect(leftOff.line == ViewerWords.copiedHereMeanwhile("Picture.png", items: 1))
     let needsAccessibility = Self.card(try Self.report(.ended(.refused(.notAllowed))), control: .needsAccessibility)
     #expect(needsAccessibility.line == ViewerWords.needsAccessibility("work"))
   }

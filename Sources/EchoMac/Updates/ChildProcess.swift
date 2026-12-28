@@ -62,6 +62,7 @@ nonisolated enum ChildProcess {
     }
     let (stop, endStopping) = stopper(process, pause: pause, end: end)
     let timer = Mutex<Task<Void, Never>?>(nil)
+    let overran = Atomic(false)
     defer {
       timer.withLock { $0?.cancel() }
       endStopping()
@@ -81,6 +82,7 @@ nonisolated enum ChildProcess {
         let limiting = Task {
           // A limit that passed just as the tool ended must not stop it: its number may be another process's by then.
           guard (try? await pause(limit)) != nil, !Task.isCancelled else { return }
+          overran.store(true, ordering: .relaxed)
           stop()
         }
         timer.withLock { $0 = limiting }
@@ -95,7 +97,20 @@ nonisolated enum ChildProcess {
         stop()
       }
     }
-    return ended && process.terminationReason == .exit && process.terminationStatus == 0
+    let succeeded = ended && process.terminationReason == .exit && process.terminationStatus == 0
+    if !succeeded, !(stopsWhenCancelled && Task.isCancelled) {
+      let name = URL(filePath: tool).lastPathComponent
+      let how = ended ? ending(of: process) : "it didn't start, or didn't end once killed"
+      let limited = overran.load(ordering: .relaxed) ? ", stopped at its limit" : ""
+      Log.updates.error("\(name, privacy: .public) failed: \(how + limited, privacy: .public)")
+    }
+    return succeeded
+  }
+
+  // Only for a tool that ended: asking one that runs, or never ran, stops Echo.
+  private static func ending(of process: Process) -> String {
+    let kind = process.terminationReason == .exit ? "status" : "signal"
+    return "\(kind) \(process.terminationStatus)"
   }
 
   // The tool, with no input or output.

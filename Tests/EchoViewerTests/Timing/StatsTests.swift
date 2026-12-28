@@ -42,10 +42,11 @@ struct StatsTests {
   @Test("frames older than five seconds are let go as new ones come, whether or not anyone reads the summary")
   func bounded() throws {
     var stats = Stats()
-    for index in 0..<600 {
-      stats.add(try Self.timing(presentedAt: (10_000 + UInt64(index) * 100) * millisecond, glass: 40 * millisecond))
-    }
-    #expect(stats.count <= 51)
+    stats.add(try Self.timing(presentedAt: 10_000 * millisecond, glass: 900 * millisecond))
+    stats.add(try Self.timing(presentedAt: 16_000 * millisecond, glass: 40 * millisecond))
+    // Read as of the first frame, when reading itself lets nothing go.
+    let summary = stats.summary(at: 10_000 * millisecond, arrived: 0)
+    #expect(summary?.glassSlowest == .milliseconds(40))
   }
 
   @Test("percentiles cover five seconds, the rate one, and the slowest twentieth sets the 95th percentile")

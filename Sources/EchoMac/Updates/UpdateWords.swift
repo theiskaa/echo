@@ -85,7 +85,7 @@ enum UpdateWords {
       )
     case .restore:
       String(localized: "Couldn't restore Echo.", comment: "Update card: putting the old version back failed")
-    case .unfinished:
+    case .unfinished, .unfinishedElsewhere:
       String(localized: "An earlier update didn't finish.", comment: "Update card: an earlier install left its folder")
     case .changed: String(localized: "Echo changed on disk.", comment: "Update card: another install replaced Echo")
     case .inUse:
@@ -116,6 +116,11 @@ enum UpdateWords {
       String(
         localized: "Quit Echo, then open it again.",
         comment: "Update card: what to do when an earlier install left its folder; opening again settles it"
+      )
+    case .unfinishedElsewhere:
+      String(
+        localized: "Open Echo in the account that started it, then try again.",
+        comment: "Update card: what to do when an install begun in another account of this Mac left its folder"
       )
     case .save: String(localized: "Check your free disk space.", comment: "Update card: what to do")
     case .network: String(localized: "Check your internet connection.", comment: "Update card: what to do")

@@ -69,10 +69,9 @@ extension ViewerFetchesTests {
     #expect(onMac.transferAction == .bringFiles)
   }
 
-  @Test("files saved here are over and can no longer be cancelled")
+  @Test("files saved here are over")
   func savedIsOver() throws {
     let saved = try Self.report(.saved([Self.folder.appending(path: "secret.mov")], saved: 1, of: 1))
     #expect(saved.isOver)
-    #expect(!saved.isCancellable)
   }
 }

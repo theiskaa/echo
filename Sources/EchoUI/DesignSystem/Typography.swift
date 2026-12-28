@@ -35,7 +35,7 @@ enum Typography {
   static let soundMark = Font.caption
   /// A viewer state's help line, when the fix is on the other Mac.
   static let help = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
-  /// The path in a help line, such as Echo Settings › Macs.
+  /// The path in a help line, such as Echo Settings › Devices.
   static let helpStrong = Platform.pick(
     mac: Font.system(size: 11.5, weight: .semibold),
     mobile: Font.footnote.weight(.semibold)
@@ -60,7 +60,8 @@ enum Typography {
     Font.system(size: size, weight: .semibold)
       .monospacedDigit()
   }
-  /// The stats card.
+  /// The stats card. Fixed on iOS too, where it doesn't grow with the person's text size: at this size already, its
+  /// lines fit a wide Mac's picture on an upright 375-point phone only in two columns.
   static let stats = Font.system(size: 11, weight: .medium)
     .monospacedDigit()
   /// A number to glance at in the stats on the pad.
@@ -76,14 +77,16 @@ enum Typography {
   /// A key's glyph or name on its key in a shortcut's form.
   static let shortcutTile = Font.body.weight(.semibold)
   /// The key caps in notes.
-  static let keyCap = Font.system(size: 11)
+  static let keyCap = Platform.pick(mac: Font.system(size: 11), mobile: Font.caption2)
   /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
   /// key, medium, so symbols and words read as one row. Only iOS draws the row.
   ///
-  /// - Parameter size: Its size, in points.
+  /// - Parameters:
+  ///   - size: Its size, in points.
+  ///   - strong: Whether it is a modifier's, a weight over the other keys', so the eye finds the four first.
   /// - Returns: The font.
-  static func rowKey(_ size: CGFloat) -> Font {
-    Font.system(size: size, weight: .medium)
+  static func rowKey(_ size: CGFloat, strong: Bool = false) -> Font {
+    Font.system(size: size, weight: strong ? .semibold : .medium)
   }
   /// The title over the panel of the Mac's commands.
   static let rowCommandsTitle = Font.subheadline.weight(.semibold)
@@ -109,6 +112,9 @@ enum Typography {
   static let codeSpacing: CGFloat = Platform.pick(mac: 0.28, mobile: 6 / viewerCodeSize)
   /// The least share of its size that words kept on one line shrink to where their room is narrow: a code, an address.
   static let oneLineLeastScale: CGFloat = 0.5
+  /// The least share of its size that where a Mac stands shrinks to under its name, so "Controlling" is whole beside
+  /// the display's button on an iPhone 390 points wide.
+  static let stateLeastScale: CGFloat = 0.8
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
   /// Echo's name beside its mark, the title at the leading end of the home's bar on iOS (``HomeLockup``): larger
@@ -125,6 +131,4 @@ enum Typography {
   static let cardName = Font.title2.bold()
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
-  /// The app's name in the Mac's About.
-  static let aboutTitle = Font.system(size: 20, weight: .bold)
 }

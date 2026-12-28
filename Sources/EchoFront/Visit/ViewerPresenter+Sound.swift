@@ -2,7 +2,7 @@ import EchoModel
 import EchoViewer
 
 extension ViewerPresenter {
-  /// The speaker, over the picture on a Mac and in the bar on iOS, as the session's sound stands.
+  /// The speaker, over the picture or in the bar on iOS, as the session's sound stands.
   ///
   /// - Parameters:
   ///   - standing: Where the session's sound stands.

@@ -14,7 +14,7 @@ struct PanelRouter {
   let addMac: () -> Void
   /// Brings Echo's window forward.
   let openEcho: () -> Void
-  /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
+  /// Opens Settings at Devices, with the code an iPhone or iPad scans to pair.
   let openPairCode: () -> Void
   /// Does what a button in Settings does: a permission's Allow… and Reopen.
   let settings: (SettingsEvent) -> Void

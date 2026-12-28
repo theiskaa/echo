@@ -9,7 +9,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct PresenceTests {
-  @Test("what Presence calls as the person goes away mutes the other Mac's sound", .enabled(if: Frame.pictureDecodes))
+  @Test("what Presence calls as the person goes away mutes the other Mac's sound")
   func goingAwayMutes() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: KeyHash.sample("Studio"))
     defer { close() }
@@ -33,5 +33,20 @@ struct PresenceTests {
     await untilObserved { visit.shown?.chrome.sound?.look == .starting }
     presence.wentAway()
     await untilObserved { visit.shown?.chrome.sound?.look == .muted }
+  }
+
+  @Test("sharing follows the account in front, and a screen that only locks leaves it on")
+  func sharingFollowsTheAccount() {
+    let held = HeldServing()
+    defer { held.endAll() }
+    let echo = EchoController.sharing(held)
+    let presence = Presence(from: .at(locked: false, onConsole: true))
+    presence.sharesInFront(echo)
+    presence.noticed(away: true, behind: false)
+    #expect(echo.service != nil)
+    presence.noticed(away: true, behind: true)
+    #expect(echo.service == nil)
+    presence.noticed(away: true, behind: false)
+    #expect(echo.service != nil)
   }
 }

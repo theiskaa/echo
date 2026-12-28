@@ -223,37 +223,43 @@ actor Offers {
       }
       return nil
     }
-    guard let offered = walked(taken), let offer = offered.offer else {
+    let offered = await walked(taken, since: stops)
+    guard gate.goes(.sends, since: stops) || offered != nil else {
+      Log.files.notice("A dragged item is no longer sent: control or the screen stopped it as it was looked through")
+      // Said, as a stream that only ends reads there as the connection dropping.
+      let refusal = OfferGate.refusal(mayControl: gate.may(.fetches), locked: gate.isLocked)
+      try? await stream.send(refusal.map(FileMessage.refuse) ?? .failed(.cancelled))
+      return nil
+    }
+    guard let offered, let offer = offered.offer else {
       Log.files.notice("A dragged item couldn't be read, or was more than a transfer carries")
       try? await stream.send(.failed(.couldntRead))
       return nil
     }
     Log.files.notice("Offer \(fetch.id, privacy: .public) was fetched")
-    let end = await send(offered, on: stream, since: stops) { pace, cancelling, lingering, progress in
-      await FileSending.send(
-        offered.walk,
-        as: offer,
-        on: stream,
-        source: offered.source,
-        pace: pace,
-        cancelling: cancelling,
-        lingering: lingering,
-        progress: progress
-      )
-    }
+    let end = await send(offered, opening: .offer(offer), on: stream, since: stops)
     await ended(offered, end, since: stops, sent: sent)
     return end.mayBeTakenUp ? (offered, offer) : nil
   }
 
-  // What stands, walked: a copy as it was, a drag now; nil for a drag that can't all be looked at, or is more than a
-  // transfer carries.
-  private func walked(_ standing: Standing) -> Offered? {
+  // What stands, walked: a copy as it was, a drag now, off this actor, as a large folder takes seconds; nil for a drag
+  // that can't all be looked at, is more than a transfer carries, or whose fetch was stopped since `stops`.
+  private func walked(_ standing: Standing, since stops: Int) async -> Offered? {
     switch standing {
     case .copied(let offered):
       return offered
     case .dragged(let urls):
-      return Offered.walked(urls, as: .dragged, files: files)
+      let gate = gate
+      return await Self.walked(urls, files: files) { !gate.goes(.sends, since: stops) }
     }
+  }
+
+  @concurrent private static func walked(
+    _ urls: [URL],
+    files: FileSource,
+    stops: @Sendable () -> Bool
+  ) async -> Offered? {
+    Offered.walked(urls, as: .dragged, files: files, stops: stops)
   }
 
   // Takes up the fetch held for this viewer that began with the resume's offer, only while the viewer may control this
@@ -266,23 +272,7 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     let stops = gate.stops
-    // Not taken up on a session handed over or ending: it stays held for the next, and this stream just ends.
-    guard gate.permits(.resumes) else {
-      Log.files.notice("A resume was left for the next session")
-      return
-    }
-    let (keeper, viewer, gate) = (keeper, viewer, gate)
-    let found = await line.untilAnother {
-      await keeper.take(viewer, offer: resume.offer, while: { gate.permits(.resumes) })
-    }
-    guard case .taken(let offered, let ticket) = found else {
-      // Nothing held: the viewer fetches it afresh. Anything else is left as it is, for the viewer to come back to.
-      guard case .gone = found, gate.permits(.resumes) else {
-        Log.files.notice("A resume was left as it is: still under way, given up, or for the next session")
-        return
-      }
-      Log.files.notice("A resume was refused: nothing is held")
-      try? await stream.send(.refuse(.gone))
+    guard let (offered, ticket) = await keeper.resume(resume, of: viewer, on: stream, before: line, gate: gate) else {
       return
     }
     let refusal = OfferGate.refusal(mayControl: gate.may(.resumes), locked: gate.isLocked)
@@ -301,18 +291,7 @@ actor Offers {
       return
     }
     Log.files.notice("A fetch resumed")
-    let end = await send(offered, on: stream, since: stops) { pace, cancelling, lingering, progress in
-      await FileSending.resume(
-        offered.walk,
-        as: resume,
-        on: stream,
-        source: offered.source,
-        pace: pace,
-        cancelling: cancelling,
-        lingering: lingering,
-        progress: progress
-      )
-    }
+    let end = await send(offered, opening: .resume(resume), on: stream, since: stops)
     await ended(offered, end, since: stops, sent: sent)
     // The viewer took the fetch before a link cut it, so one gone again before it said what it holds still keeps what
     // came: a fetch dropped as it is taken up stays held, as one cut is.
@@ -330,7 +309,7 @@ actor Offers {
     sent: @Sendable (String, Int) async -> Void
   ) async {
     guard case .landed(let landing) = end else {
-      Log.files.notice("A fetch failed: \(Self.logged(end), privacy: .public)")
+      Log.files.notice("A fetch failed: \(end.logged, privacy: .public)")
       let stopped = !gate.goes(.sends, since: stops)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
@@ -343,35 +322,14 @@ actor Offers {
     }
   }
 
-  // How a fetch ended, as the log says it: never a file's name.
-  private static func logged(_ end: FileEnd) -> String {
-    switch end {
-    case .landed(let landing): "landed, \(landing.outcome)"
-    case .refused(let refusal): "refused, \(refusal)"
-    case .failed(let failure): "failed, \(failure)"
-    case .cut: "cut"
-    case .unanswered: "unanswered"
-    case .dropped: "dropped"
-    case .notOpened: "not opened"
-    case .displayChanged: "display changed"
-    case .notKept: "not kept"
-    case .notControlled: "not controlled"
-    }
-  }
-
   // Sends what was offered, from its start or taken up, at the side pace, each message's bytes told to the picture as
   // they leave. It stops once input stopped being taken since `stops`, a lock and an unlock between two pieces too,
   // and a sender waiting on the viewer is woken for it.
   private func send(
     _ offered: Offered,
+    opening: FileSending.Opening,
     on stream: SideStream<FileMessage>,
-    since stops: Int,
-    sending: (
-      _ pace: FileSending.Pace,
-      _ cancelling: (@escaping @Sendable () -> Void) -> Void,
-      _ lingering: @escaping @Sendable () async -> Void,
-      _ progress: @escaping @Sendable (UInt64) -> Void
-    ) async -> FileEnd
+    since stops: Int
   ) async -> FileEnd {
     let (pause, sideSent, gate, elapsed) = (pause, sideSent, gate, elapsed)
     var pace = pacing.begin(
@@ -388,20 +346,24 @@ actor Offers {
     // The bytes of files handed to the link, and when sending was over, for the log line.
     let tally = Mutex((handed: UInt64(0), over: Duration?.none))
     let token = Mutex<Int?>(nil)
-    let end = await sending(
-      pace,
-      { cancel in
+    let end = await FileSending.send(
+      offered.walk,
+      opening: opening,
+      on: stream,
+      source: offered.source,
+      pace: pace,
+      cancelling: { cancel in
         token.withLock { $0 = gate.whenStopped(cancel) }
         // A stop before the cancel could be handed over is passed on at once.
         if gate.stops != stops {
           cancel()
         }
       },
-      {
+      lingering: {
         tally.withLock { $0.over = elapsed() }
         try? await pause(FileGrace.lingering)
       },
-      { handed in tally.withLock { $0.handed = handed } }
+      progress: { handed in tally.withLock { $0.handed = handed } }
     )
     if let token = token.withLock({ $0 }) {
       gate.forget(token)

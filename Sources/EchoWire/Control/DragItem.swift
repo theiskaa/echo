@@ -29,9 +29,7 @@ public struct DragItem: Sendable, Equatable {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    guard let kind = Kind(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
+    let kind: Kind = try reader.choice()
     let name = try reader.text()
     guard WirePath.isAllowed(name) else {
       throw .unknownValue

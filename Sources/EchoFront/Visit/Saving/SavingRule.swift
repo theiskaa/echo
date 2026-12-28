@@ -20,6 +20,8 @@ import EchoWire
 package enum SavingRule {
   /// How long the picture keeps a hot device's screen lit: not at all, whatever changes in it.
   package static let hotQuietAfter = Duration.zero
+  /// The most new pictures a second the Mac is asked for while nothing is saved: as many as it captures.
+  package static let usualCap = FrameCap.sixty
   /// The most new pictures a second the Mac is asked for in Low Power Mode and in Low Data Mode.
   package static let modeCap = FrameCap.thirty
 
@@ -33,7 +35,7 @@ package enum SavingRule {
   package static func saving(_ facts: SavingFacts, heat: Heat, quiet: ScreenQuiet?) -> Saving {
     let asked = facts.saveEnergy
     let inMode = asked && (facts.lowPowerMode || facts.lowDataMode)
-    let cooledCap = inMode ? modeCap : .sixty
+    let cooledCap = inMode ? modeCap : usualCap
     let cap: FrameCap =
       switch heat {
       case .hot: .fifteen

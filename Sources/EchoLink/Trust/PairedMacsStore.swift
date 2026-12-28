@@ -144,13 +144,6 @@ public actor PairedMacsStore {
     return await mac(with: pinned)?.routes ?? []
   }
 
-  /// Adds or updates a Mac and saves the list.
-  ///
-  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
-  public func remember(_ mac: PairedMac) async throws(LinkError) {
-    try await change { $0.remember(mac) }
-  }
-
   /// Adds or updates a Mac and saves the list, only if `stands` still says yes as it is saved: asked holding the lock,
   /// with no wait between it and the save, so whatever it answers to, such as a Forget here that began since, is
   /// either seen or comes after the save.

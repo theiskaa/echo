@@ -14,6 +14,7 @@ extension HostSession {
       let message = try await link.control.receiveKnown(dropped: &dropped)
       // The lane is in order: whatever the viewer said before this, a mute too, has arrived.
       wires.soundGuard.heard()
+      wires.silence.withLock { $0.heard(at: waits.elapsed()) }
       switch message {
       case .viewport(let viewport):
         wires.show(viewport)
@@ -50,7 +51,8 @@ extension HostSession {
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
-        .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate:
+        .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate,
+        .otherAccount:
         throw .garbled
       }
     }

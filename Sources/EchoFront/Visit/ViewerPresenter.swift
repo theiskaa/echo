@@ -139,7 +139,7 @@ package enum ViewerPresenter {
       fullScreen: ViewerWords.fullScreen,
       fullScreenSymbol: enterSymbol,
       displays: [],
-      shownDisplayName: nil,
+      shownDisplay: nil,
       showsStats: facts.showsStats,
       trailing: ViewerWords.disconnect,
       message: nil,

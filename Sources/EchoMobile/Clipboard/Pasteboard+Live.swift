@@ -6,7 +6,7 @@
 
   extension Pasteboard {
     /// The general pasteboard, written only while one of Echo's scenes is on screen, or while it holds the time a
-    /// paused visit was given in the background, and the device's data is open.
+    /// visit paused or left was given in the background, and the device's data is open.
     ///
     /// - Parameter time: The app's background time, which the stage's system holds.
     /// - Returns: The seam over it.
@@ -15,8 +15,8 @@
     }
 
     // Whether Echo may write the clipboard now: while one of its scenes is on screen, beside another app or not, or a
-    // paused visit still lets go of its Mac in the time the system gave it, so a copy made there just before the
-    // person went to another app lands for them to paste there; and only while the device's data is open.
+    // visit paused or left still lets go of its Mac in the time the system gave it, so a copy made there just before
+    // the person went to another app lands for them to paste there; and only while the device's data is open.
     @MainActor private static func echoMayWrite(holding time: BackgroundTime) -> Bool {
       UIApplication.shared.isProtectedDataAvailable
         && (time.isHeld
@@ -54,7 +54,6 @@
           board()
             .setItems([[UTType.utf8PlainText.identifier: text]], options: writing)
         },
-        hasPicture: { board().hasImages },
         putPicture: { png in
           let pasteboard = board()
           let count = pasteboard.changeCount

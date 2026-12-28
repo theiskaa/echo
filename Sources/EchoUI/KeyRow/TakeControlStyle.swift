@@ -16,5 +16,6 @@ struct TakeControlStyle: ButtonStyle {
           .brightness(configuration.isPressed ? ControlLayout.pressedDarken : 0)
       }
       .contentShape(Capsule())
+      .modifier(PointerLight(outline: .capsule))
   }
 }

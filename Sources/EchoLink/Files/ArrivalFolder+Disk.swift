@@ -6,7 +6,7 @@ extension ArrivalFolder {
 
   /// Files that arrive in a folder of Echo's own, made as the first one comes, each transfer in a folder of its own
   /// inside it, and removed by ``clear`` with everything still arriving there; what arrived whole is kept by `keep`
-  /// before it is handed over. Room is read where they arrive.
+  /// before it is handed over. Room is read where they arrive, anew each time.
   ///
   /// - Parameters:
   ///   - folder: The folder of one session or visit, where files arrive.
@@ -31,7 +31,10 @@ extension ArrivalFolder {
         guard made() else {
           return nil
         }
-        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        // A URL keeps the first answer it gave, so a copy that has none is asked.
+        var fresh = folder
+        fresh.removeAllCachedResourceValues()
+        let values = try? fresh.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage
       },
       arrival: {

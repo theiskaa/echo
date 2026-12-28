@@ -15,6 +15,7 @@
       let hint =
         switch action {
         case .open: "Opens \(name)."
+        case .switchTo: "Switches to \(name)."
         case .pair(_, opens: true): "Pairs with \(name)."
         case .page, .pair: "Shows its details."
         case .busy: "Shows where it stands."
@@ -112,6 +113,7 @@
         button: trouble == nil ? "Watch \(mac.summary.name)" : "Try Again",
         buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
         action: mac.action == .busy ? .busy : .open,
+        control: trouble == nil && mac.action == .open ? "Take Control" : nil,
         trouble: trouble,
         more: "More"
       )
@@ -149,12 +151,24 @@
       if let open = home.openNow {
         home.last = nil
         home.macs = macs.filter { $0.id != open.id }
+          .map(switching)
       } else {
         home.last = macs.first.map { last($0) }
         home.macs = Array(macs.dropFirst())
       }
       home.heading = home.macs.isEmpty ? nil : "Other Macs"
       return home
+    }
+
+    // A Mac's row beside a visit, a tap on which leaves the Mac open for it; "Switch" but on one away.
+    private static func switching(_ mac: HomeMacState) -> HomeMacState {
+      guard mac.action == .open else {
+        return mac
+      }
+      var mac = mac
+      mac.hint = "Switches to \(mac.summary.name)."
+      mac.action = mac.summary.isDimmed ? .open : .switchTo("Switch")
+      return mac
     }
 
     /// All of `home`'s paired Macs as rows, the card's first.
@@ -181,6 +195,8 @@
           looking: nil,
           empty: nil,
           menu: MacRowMenuState(
+            openControlling: "Take Control",
+            controllable: ["Office", "studio"],
             rename: "Rename…",
             details: "Details",
             forgets: ["Office": mobileForget("Office"), "studio": mobileForget("Studio")]
@@ -197,6 +213,7 @@
       _ line: String,
       dot: ViewerDot = .live,
       show: String? = "Show",
+      leave: String? = "Disconnect from Studio",
       showsPicture: Bool = true,
       isDimmed: Bool = false
     ) -> OpenNowState {
@@ -209,6 +226,7 @@
         line: line,
         dot: dot,
         show: show,
+        leave: leave,
         showsPicture: showsPicture,
         isDimmed: isDimmed,
         spoken: "Studio. \(spoken(line)).",
@@ -219,11 +237,6 @@
     /// `home` with Studio open here: its card first, the others under "Other Macs".
     static func home(_ home: HomeState, open card: OpenNowState) -> HomeState {
       let macs = allMacs(home)
-        .map { mac in
-          var mac = mac
-          mac.hint = mac.action == .open ? "Switches to \(mac.summary.name)." : mac.hint
-          return mac
-        }
       var home = home
       home.openNow = card
       return arranged(home, macs: macs)
@@ -285,10 +298,13 @@
       HomeEmptyState(
         title: "Add your first Mac",
         detail: "Pair once, then see and use it from this \(SampleDevice.current.name).",
+        link: URL(string: "https://echotail.net"),
+        share: "Share",
         steps: [
+          AttributedString(localized: "Get Echo on your Mac, at **echotail.net**."),
           AttributedString(
             localized: """
-              On your Mac, open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
+              Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
               """
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
@@ -309,7 +325,7 @@
     /// Settings.
     static var homeEmptyCameraDenied: HomeEmptyState {
       var empty = homeEmpty
-      empty.steps[1] = AttributedString(
+      empty.steps[2] = AttributedString(
         localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
       )
       empty.other = nil

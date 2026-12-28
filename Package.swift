@@ -12,6 +12,11 @@ let concurrency: [SwiftSetting] = [
 let nonisolated = concurrency + [.defaultIsolation(nil), .strictMemorySafety()]
 let mainActor = concurrency + [.defaultIsolation(MainActor.self), .strictMemorySafety()]
 let tests = concurrency + [.defaultIsolation(nil)]
+// On iOS 26 SwiftUI also runs views' closures, such as a ForEach's rows and a transition's fade, on its own render
+// thread, where Swift 6's check that main-actor code is on the main thread stops the app. This leaves that check out
+// of EchoUI as it runs; the compiler's own stay. EchoUI alone, as it only draws: elsewhere the check guards what the
+// system calls.
+let drawnOffMain: [SwiftSetting] = [.unsafeFlags(["-Xfrontend", "-disable-dynamic-actor-isolation"])]
 
 let package = Package(
   name: "Echo",
@@ -24,7 +29,7 @@ let package = Package(
   targets: [
     .target(name: "EchoWire", swiftSettings: nonisolated),
     .target(name: "EchoModel", swiftSettings: nonisolated),
-    .target(name: "EchoUI", dependencies: ["EchoModel"], swiftSettings: nonisolated),
+    .target(name: "EchoUI", dependencies: ["EchoModel"], swiftSettings: nonisolated + drawnOffMain),
     .target(name: "EchoLink", dependencies: ["EchoWire"], swiftSettings: nonisolated),
     .target(name: "EchoHost", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),
     .target(name: "EchoViewer", dependencies: ["EchoWire", "EchoLink"], swiftSettings: nonisolated),

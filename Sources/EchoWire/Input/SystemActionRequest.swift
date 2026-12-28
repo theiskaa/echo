@@ -15,12 +15,12 @@ public struct SystemActionRequest: WireMessage {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    action = try SystemAction(from: &reader)
+    action = try reader.choice()
     sent = try reader.u64()
   }
 
   func write(to writer: inout ByteWriter) {
-    action.write(to: &writer)
+    writer.u8(action.rawValue)
     writer.u64(sent)
   }
 }

@@ -1,27 +1,28 @@
 import SwiftUI
 
-/// The Mac using this one, as a row under this Mac in the sidebar: its tile in blue, its name on up to two lines, what
-/// it does here, and Stop; while it hears this Mac, a line under it says so, with the button that stops the sound.
+/// The Mac using this one, as a row under this Mac in the sidebar: its tile in the status colour, its name on up to two
+/// lines, what it does here, and Stop; while it hears this Mac, a line under it says so, with the button that stops the
+/// sound.
 struct ThisMacPersonRow: View {
   let person: PanelPerson
   let send: (PanelEvent) -> Void
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: MainLayout.iconGap) {
-        Tile(symbol: person.symbol, background: .accentColor, foreground: Colors.onAccent)
+        Tile(symbol: person.symbol, background: status.fill, foreground: status.ink)
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           Text(person.name)
             .font(Typography.name)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
-            .help(person.name)
+            .named(person.name)
           Text(person.doing)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .help(person.detail)
-            .accessibilityLabel(person.detail)
+            .named(person.detail)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         Button(person.stop) { send(.stop) }
@@ -43,8 +44,7 @@ struct ThisMacPersonRow: View {
             Image(systemName: "speaker.slash.fill")
           }
           .buttonStyle(.circle(.plain, .small))
-          .help(person.stopSound)
-          .accessibilityLabel(person.stopSound)
+          .named(person.stopSound)
         }
         .font(Typography.caption)
         .foregroundStyle(.secondary)

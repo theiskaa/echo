@@ -78,7 +78,12 @@ package enum KeyRowEditorPresenter {
     return KeyRowEditorState.Row(
       key: key,
       cap: cap,
-      spoken: part.map { KeyRowEditorWords.spoken(cap.name, in: title($0)) } ?? cap.name,
+      // Its place too, so VoiceOver says where a move took it.
+      spoken: KeyRowEditing.step(key, by: 0, in: row)
+        .map { KeyRowEditorWords.spoken(cap.name, in: title($0.part), at: $0.from + 1, of: row[$0.part].count) }
+        ?? cap.name,
+      movesUp: KeyRowEditing.step(key, by: -1, in: row) != nil,
+      movesDown: KeyRowEditing.step(key, by: 1, in: row) != nil,
       removable: KeyRowEditing.canRemove(key, in: row),
       places: KeyRowPart.allCases
         .filter { $0 != part }

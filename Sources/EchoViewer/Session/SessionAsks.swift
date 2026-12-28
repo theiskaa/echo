@@ -6,12 +6,17 @@ import EchoWire
 /// picture starts capped, and the same one again isn't told twice. Each viewport given is numbered, one higher than the
 /// one before, so the Mac's start says which it answers; one asked for again keeps its number.
 struct SessionAsks {
+  // The cap while the picture can't be seen, the lowest there is. What comes is still decoded, so the newest picture
+  // shows at once as the window comes back. On the link bench 10 s of a video in a covered window took 602 pictures,
+  // 3.4 MB and 4.1 s of both Macs' processors at 60 a second, against 154, 2.0 MB and 3.0 s at 15.
+  private static let unseen = FrameCap.fifteen
+
   private var viewport: Viewport?
   // The number of the last viewport given in this session.
   private var asked: UInt32 = 0
   // The last viewport the shared Mac was told in this session.
   private var told: Viewport?
-  private var cap: FrameCap?
+  private var cap = FrameCap.sixty
   private var focus: Bool?
   // The cap the shared Mac holds in this session: 60 until it is told another.
   private var capTold = FrameCap.sixty
@@ -77,14 +82,16 @@ struct SessionAsks {
     return visible != pictureVisible
   }
 
-  /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, then whether focus is
-  /// wanted, each when it isn't what the Mac holds, then the viewport, if a new one waits. The Mac holds it from now.
-  /// While a drop's place is held, a viewport of another display than the Mac was told waits, the newest standing.
+  /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, the lowest while the
+  /// picture can't be seen, then whether focus is wanted, each when it isn't what the Mac holds, then the viewport, if
+  /// a new one waits. The Mac holds it from now. While a drop's place is held, a viewport of another display than the
+  /// Mac was told waits, the newest standing.
   ///
   /// - Parameter holdingDisplay: Whether a drop's offer at a place waits for its answer; not unless said.
   /// - Returns: The message, nil when nothing new waits that may go.
   mutating func next(holdingDisplay: Bool = false) -> ControlMessage? {
-    if let cap, cap != capTold {
+    let cap = pictureVisible ? cap : Self.unseen
+    if cap != capTold {
       capTold = cap
       return .frameCap(cap)
     }

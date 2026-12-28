@@ -240,6 +240,11 @@ package enum KeyRowKeyWords {
         localized: "Pastes what you copied on this device, never the Mac's own copy",
         comment: "Keys row, VoiceOver: the hint of Paste, which sends this device's copy and pastes it on the Mac"
       )
+    case .arrows:
+      String(
+        localized: "Swipe up or down to pick an arrow, then double-tap to press it",
+        comment: "Keys row, VoiceOver: the hint of Arrows, whose four arrows are its actions"
+      )
     default:
       nil
     }

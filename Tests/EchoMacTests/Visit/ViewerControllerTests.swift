@@ -63,7 +63,6 @@ final class ViewerControllerTests {
 
   @Test(
     "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func keepsWireVersion() async throws {
@@ -77,6 +76,22 @@ final class ViewerControllerTests {
     let id = try #require(controller.visit.shown?.choiceID)
     await eventually { preferences.shared.wireVersions[id] == Int(WireVersion.current) }
     #expect(preferences.lastOpened[id] != nil)
+  }
+
+  @Test(
+    "with Start in Control on in Settings, a Mac opened from here is controlled from its first picture",
+    .timeLimit(.minutes(1))
+  )
+  func startsInControl() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    let preferences = Preferences(choices)
+    preferences.startsInControl = true
+    let controller = try await reaching(viewer, preferences)
+    controller.visit.connect(to: "Studio.local", called: "Studio", expecting: KeyHash.sample("Studio"))
+    try await host.showPicture()
+    await untilObserved { controller.visit.shown?.chrome.hasPicture == true }
+    #expect(controller.visit.shown?.chrome.mode == .controlling)
   }
 
   // The main window's controller on a real pane, where no Mac is ever reached.

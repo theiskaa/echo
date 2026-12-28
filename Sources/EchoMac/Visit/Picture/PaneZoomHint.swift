@@ -56,22 +56,21 @@ final class PaneZoomHint: NSView {
     let text = figure.intrinsicContentSize
     let height = max(ZoomHintLook.height, text.height + ZoomHintLook.gap)
     let width = ZoomHintLook.padding * 2 + text.width
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    frame = CGRect(
-      x: round(room.midX - width / 2),
-      y: room.maxY - ZoomHintLook.top - height,
-      width: width,
-      height: height
-    )
-    layer?.cornerRadius = height / 2
-    figure.frame = CGRect(
-      x: ZoomHintLook.padding,
-      y: (height - text.height) / 2,
-      width: text.width,
-      height: text.height
-    )
-    CATransaction.commit()
+    CALayer.atOnce {
+      frame = CGRect(
+        x: round(room.midX - width / 2),
+        y: room.maxY - ZoomHintLook.top - height,
+        width: width,
+        height: height
+      )
+      layer?.cornerRadius = height / 2
+      figure.frame = CGRect(
+        x: ZoomHintLook.padding,
+        y: (height - text.height) / 2,
+        width: text.width,
+        height: text.height
+      )
+    }
     guard !shows else {
       return
     }

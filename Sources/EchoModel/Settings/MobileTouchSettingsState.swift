@@ -1,4 +1,5 @@
-/// Touch in Settings on iOS: how fingers point on a Mac the person picked no way for, with what the chosen way does;
+/// Touch in Settings on iOS: how fingers point on a Mac the person picked no way for, with what the chosen way does,
+/// and the Macs with their own;
 /// Trackpad mode's own settings, how fast its pointer goes, on which side the pad's corner stands and when a drag on
 /// the pad drops; and help, the way to the gestures on the Mac's picture and to the trackpad's lesson again.
 public struct MobileTouchSettingsState: Equatable, Sendable {
@@ -8,7 +9,9 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
   public var pointing: PointingTilesState
   /// Under the choices, in their group: what the chosen one does, or what Automatically picks on this device.
   public var pointingLine: String
-  /// Under the group: that a Mac can have its own way.
+  /// The Macs with their own way, which the choice doesn't change, a row each; none where every Mac follows it.
+  public var macs: [MacPointingState]
+  /// Under the group: that the choice leaves those Macs as they are; with none, that a Mac can have its own way.
   public var pointingFootnote: String
   /// "Trackpad", over Trackpad mode's settings.
   public var trackpadTitle: String
@@ -32,6 +35,7 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
     pointingTitle: String,
     pointing: PointingTilesState,
     pointingLine: String,
+    macs: [MacPointingState] = [],
     pointingFootnote: String,
     trackpadTitle: String,
     trackingSpeed: SliderRowState,
@@ -45,6 +49,7 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
     self.pointingTitle = pointingTitle
     self.pointing = pointing
     self.pointingLine = pointingLine
+    self.macs = macs
     self.pointingFootnote = pointingFootnote
     self.trackpadTitle = trackpadTitle
     self.trackingSpeed = trackingSpeed

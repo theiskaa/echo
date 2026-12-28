@@ -85,17 +85,19 @@ public enum KeptFolder {
   private static func folder(in root: URL, for now: Date) -> URL? {
     let manager = FileManager.default
     let attributes: [FileAttributeKey: Any] = [.posixPermissions: ownerOnly]
-    guard (try? manager.createDirectory(at: root, withIntermediateDirectories: true, attributes: attributes)) != nil
-    else {
-      return nil
-    }
-    let name = Self.name(for: now)
-    for number in 1...FreeName.most {
-      let candidate = number == 1 ? name : FreeName.numbered(name, number)
-      let folder = root.appending(path: candidate, directoryHint: .isDirectory)
-      if (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)) != nil {
-        return folder
+    do {
+      try manager.createDirectory(at: root, withIntermediateDirectories: true, attributes: attributes)
+      for name in FreeName.candidates(Self.name(for: now)) {
+        let folder = root.appending(path: name, directoryHint: .isDirectory)
+        do {
+          try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+          return folder
+        } catch CocoaError.fileWriteFileExists {
+          continue
+        }
       }
+    } catch {
+      Log.files.notice("A folder for kept files couldn't be made: \(error.logged, privacy: .public)")
     }
     return nil
   }

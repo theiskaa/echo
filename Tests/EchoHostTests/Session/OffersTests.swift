@@ -453,7 +453,7 @@ struct OffersTests {
     await stream.end()
     // Kept to be taken up: a resume of it is answered with where to go on from, not refused.
     let resuming = try await viewer.openFileStream()
-    try await resuming.send(.resume(FileResume(offer: offer)))
+    try await resuming.send(.resume(try #require(FileResume(offer: offer))))
     // Nothing of it was held here, so the sender goes on from the start of the first item whatever the digest.
     let nothing = FileDigest(InlineArray(repeating: 0))
     try await resuming.send(.held(FileHeld(item: 0, offset: 0, digest: nothing)))

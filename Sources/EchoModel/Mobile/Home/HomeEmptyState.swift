@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// What the home on iOS says while this device knows no Mac and no look is under way: what to do on the Mac, in two
+/// What the home on iOS says while this device knows no Mac and no look is under way: what to do on the Mac, in three
 /// short steps, the other ways to add a Mac, that Local Network is off for Echo while it is, and why the camera can't
 /// scan where it can't. The one thing to do here is the button at the list's foot (``HomeState/add``), unless a Mac
 /// found nearby is (``HomeMacState/isPrimary``). Where the window has room for the list and the page, the page says all
@@ -13,7 +13,11 @@ public struct HomeEmptyState: Equatable, Sendable {
   public var detail: String
   /// "Not here?", over the steps where they follow the Macs found nearby; nil while none is found.
   public var stepsHeading: String?
-  /// What to do on the Mac, a step each, with the names of what to choose there in bold.
+  /// Where Echo for the Mac is, which the first step's button shares; nil leaves the button out.
+  public var link: URL?
+  /// "Share", which VoiceOver reads for that button.
+  public var share: String
+  /// What to do on the Mac, a step each, getting Echo there first, with the names of what to choose there in bold.
   public var steps: [AttributedString]
   /// The page for adding a Mac, under that button where the device can scan; nil where it already
   /// opens it.
@@ -32,6 +36,8 @@ public struct HomeEmptyState: Equatable, Sendable {
     title: String,
     detail: String,
     stepsHeading: String? = nil,
+    link: URL? = nil,
+    share: String,
     steps: [AttributedString],
     other: HomeAction?,
     localNetwork: LocalNetworkNoteState? = nil,
@@ -42,6 +48,8 @@ public struct HomeEmptyState: Equatable, Sendable {
     self.title = title
     self.detail = detail
     self.stepsHeading = stepsHeading
+    self.link = link
+    self.share = share
     self.steps = steps
     self.other = other
     self.localNetwork = localNetwork

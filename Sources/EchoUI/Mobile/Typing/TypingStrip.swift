@@ -148,6 +148,7 @@ struct TypingStrip: View {
         Image(systemName: KeyRowSymbols.insertAndReturn)
           .font(Typography.small)
           .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
       }
     }
     .padding(.vertical, Spacing.s)

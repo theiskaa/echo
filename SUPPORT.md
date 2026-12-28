@@ -22,8 +22,8 @@ Echo's window. The app stays in the menu bar until you quit it.
 If you're watching from a Mac, press **⌘ Esc** to take control. If that doesn't work, check two
 things on the Mac you're sharing.
 
-1. In **Settings → Macs**, check whether your device can control the Mac or just watch.
-2. In **Settings → Sharing**, check whether macOS lets Echo click and type. The permission is
+1. In **Settings → Devices**, check whether your device can control the Mac or just watch.
+2. In **Settings → Permissions**, check whether macOS lets Echo click and type. The permission is
    called **Accessibility** or **Device Control and Data Access**, depending on your macOS version.
 
 If the Mac is locked, unlock it there first. To unlock it from another device, you'll need
@@ -32,8 +32,8 @@ If the Mac is locked, unlock it there first. To unlock it from another device, y
 ## I can't hear the Mac
 
 Each connection starts muted. Try the speaker button above the picture. If you can't turn it on,
-open **Settings → Macs** on the shared Mac and check **Sound** for your device. Sound stops while
-the Mac is locked.
+open **Settings → Devices** on the shared Mac and check that **Sound** is ticked in the **⋯** menu
+beside your device. Sound stops while the Mac is locked.
 
 ## Echo says I need an update
 

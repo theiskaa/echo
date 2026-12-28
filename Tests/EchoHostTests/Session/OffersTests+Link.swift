@@ -157,7 +157,7 @@ extension OffersTests {
     async let second: Void = Self.serve(nextHost, hands: hands, fetches: fetches, files: files.source, after: after)
     _ = try await Self.answered(on: next)
     let resuming = try await next.openFileStream()
-    try await resuming.send(.resume(FileResume(offer: offer)))
+    try await resuming.send(.resume(try #require(FileResume(offer: offer))))
     let arrival = await FileReceiving.resume(partial, on: resuming)
     #expect(arrival == .arrived(["big"]))
     #expect(target.node("/in/big") == .file(big, runs: false))

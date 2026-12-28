@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The ground and hairline edge of a window's card, as the main window and Settings draw it: its ground darkens while a
-/// visit's picture has it, and its edge shows as much as the window's chrome does.
+/// The ground and hairline edge of the main window's card: its ground darkens while a visit's picture has it, and its
+/// edge shows as much as the window's chrome does.
 struct CardFace: ViewModifier {
   /// Whether a visit's picture has the card.
   let isOnStage: Bool

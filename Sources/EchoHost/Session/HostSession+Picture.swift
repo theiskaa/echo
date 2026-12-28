@@ -6,11 +6,14 @@ extension HostSession {
   /// other than Screen Recording, which needs Echo reopened, is tried again every ``recheck`` until the viewer has a
   /// display to show, and the viewer is told again only when what it finds differs. macOS 26.2 lists no display while
   /// it sleeps, as with the lid closed, and a session begun then saw no change as it woke, so it never got its picture.
+  /// Once a display was found, a listing that fails is only tried again: a picture may be running, which says itself if
+  /// it stops.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func describe(_ wires: Wires) async throws(LinkError) {
     var changes = capturing.displayChanges.makeAsyncIterator()
+    var found = false
     repeat {
       var said: Result<Displays, HostError>?
       while true {
@@ -20,16 +23,24 @@ extension HostSession {
           return
         }
         if listing != said {
-          try await tell(listing, wires)
+          if found, listing == .failure(.captureFailed) {
+            Log.picture.error("The displays couldn't be listed again; they are tried again")
+          } else {
+            try await tell(listing, wires)
+          }
           said = listing
         }
         guard !Self.settles(listing) else {
+          if case .success = listing {
+            found = true
+          }
           break
         }
         guard (try? await waits.pause(Self.recheck)) != nil else {
           return
         }
       }
+      wires.follow.yield(.displays)
     } while await changes.next() != nil
   }
 
@@ -39,7 +50,7 @@ extension HostSession {
     case .success(let displays):
       try await link.control.send(.displays(displays))
     case .failure(let error):
-      try await sayPictureProblem(Self.notice(for: error), wires)
+      try await sayPictureProblem(error.notice, wires)
     }
   }
 
@@ -83,7 +94,7 @@ extension HostSession {
         wires.follow.yield(.shown(Shown(display: started.display, part: started.region != nil)))
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
-        try await sayPictureProblem(Self.notice(for: error), wires)
+        try await sayPictureProblem(error.notice, wires)
       }
     }
   }
@@ -155,18 +166,18 @@ extension HostSession {
   }
 
   // A picture that stopped takes its sound with it, here and at once, before the viewer is told: sound plays only
-  // beside a live picture, and only a new press brings it back.
+  // beside a live picture, and only a new press brings it back. One the person here stopped ends the session as Stop
+  // does, and its goodbye is what the viewer hears.
   private func sayPictureProblem(_ notice: Notice, _ wires: Wires) async throws(LinkError) {
     switch notice {
     case .pictureFailed, .screenRecordingOff:
       wires.soundGuard.expire()
+    case .ended:
+      await ties.told(notice)
+      return
     default:
       break
     }
     try await say(notice)
-  }
-
-  private static func notice(for error: HostError) -> Notice {
-    error == .screenRecordingOff ? .screenRecordingOff : .pictureFailed
   }
 }

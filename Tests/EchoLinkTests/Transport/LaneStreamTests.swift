@@ -5,6 +5,7 @@ import Foundation
 import Synchronization
 import Testing
 
+@Suite(.timeLimit(.minutes(1)))
 struct LaneStreamTests {
   @Test("a message longer than the limit asked for is refused, as before two Macs are paired")
   func limit() async throws {

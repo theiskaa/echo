@@ -17,7 +17,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// The touch on a key ended with no lift, as when the finger slid off it, the system took it or the key went away:
   /// the key comes up, and a modifier's touch counts as no tap.
   case cancel(KeyRowKey)
-  /// The finger on the arrows' joystick is this far from where it landed.
+  /// The finger on the arrows' joystick is this far from the stick's middle: where it landed,
+  /// trailing it once it is past the rim.
   case slide(CGSize)
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
   case activate(KeyRowKey)

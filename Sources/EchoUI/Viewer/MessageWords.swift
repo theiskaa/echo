@@ -18,12 +18,10 @@ struct MessageWords: View {
 
   var body: some View {
     VStack(alignment: alignment, spacing: 0) {
-      BalancedLines {
-        Text(message.title)
-          .font(Typography.stateTitle)
-          .contentTransition(.opacity)
-          .accessibilityAddTraits(.isHeader)
-      }
+      EvenWords(message.title)
+        .font(Typography.stateTitle)
+        .contentTransition(.opacity)
+        .accessibilityAddTraits(.isHeader)
       if !asks {
         line
           .padding(.top, ViewerLayout.bodyGap)
@@ -39,13 +37,11 @@ struct MessageWords: View {
   }
 
   private var line: some View {
-    BalancedLines {
-      Text(message.body)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
-        .contentTransition(.opacity)
-    }
+    EvenWords(message.body)
+      .font(Typography.body)
+      .lineSpacing(Typography.bodyLeading)
+      .foregroundStyle(.secondary)
+      .contentTransition(.opacity)
   }
 }
 

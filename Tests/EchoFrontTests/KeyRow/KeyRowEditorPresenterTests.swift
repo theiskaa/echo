@@ -25,7 +25,7 @@ struct KeyRowEditorPresenterTests {
   @Test("Actions moves from the left card as any key but is never taken off it, and in another part it can be")
   func actions() throws {
     let left = try #require(state().parts[0].rows.first)
-    #expect(left.spoken == "Actions, Left")
+    #expect(left.spoken == "Actions, Left, 1 of 1")
     #expect(!left.removable)
     #expect(left.places.map(\.title) == ["Move to Middle", "Move to Favorites"])
     let moved = state(KeyRowEditing.apply(.move(.palette, to: .middle, before: nil), to: KeyRowChoice()))
@@ -34,13 +34,24 @@ struct KeyRowEditorPresenterTests {
     #expect(moved.parts[1].rows.last?.removable == true)
   }
 
-  @Test("a key reads its name and its part, and can be removed")
+  @Test("a key reads its name, its part and its place there, and can be removed")
   func rows() throws {
     let parts = state().parts
     let middle = try #require(parts.first { $0.part == .middle })
     let shift = try #require(middle.rows.first { $0.key == .shift })
-    #expect(shift.spoken == "Shift, Middle")
+    let place = try #require(middle.rows.firstIndex { $0.key == .shift }) + 1
+    #expect(shift.spoken == "Shift, Middle, \(place) of \(middle.rows.count)")
     #expect(shift.removable)
+  }
+
+  @Test("a key offers to move up its part but where it is first, and down it but where it is last")
+  func moves() {
+    let row = KeyRowArrangement(left: [.palette], middle: [.escape, .tab, .shift], more: [], arrows: true)
+    let parts = state(KeyRowChoice(arrangement: row)).parts
+    #expect(parts[0].rows.map(\.movesUp) == [false])
+    #expect(parts[0].rows.map(\.movesDown) == [false])
+    #expect(parts[1].rows.map(\.movesUp) == [false, true, true])
+    #expect(parts[1].rows.map(\.movesDown) == [true, true, false])
   }
 
   @Test("while the left card holds two keys Move to Left is off, but for Actions, and it shows no empty place")

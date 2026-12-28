@@ -434,10 +434,14 @@ struct AdmissionTests {
     return events.all
   }
 
-  @Test("a Mac that gives no name, or only spaces, is called A Mac, as nothing would show")
+  @Test("a Mac that gives no name, or only characters that draw nothing, is called A Mac")
   func unnamed() {
     #expect(Admission.named("") == "A Mac")
-    #expect(Admission.named("   ") == "A Mac")
+    // Spaces, the Hangul fillers and the blank Braille pattern.
+    for blank in ["   ", "\u{3164}\u{115F}\u{FFA0}", "\u{2800} \u{2800}"] {
+      #expect(Admission.named(blank) == "A Mac")
+    }
+    #expect(Admission.named("\u{3164}work") == "\u{3164}work")
     #expect(Admission.named("work") == "work")
   }
 }

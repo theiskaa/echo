@@ -26,6 +26,8 @@ struct CommandPanelView: View {
   @State private var laidOut: [MacCommand: CGRect] = [:]
   // Where the scrolling part shows in the row's room, once known; nil while nothing scrolls.
   @State private var inSight: CGRect?
+  // VoiceOver goes to the title as the panel opens, as it goes to a sheet's by itself.
+  @AccessibilityFocusState private var titleIsRead: Bool
 
   var body: some View {
     let layout = CommandPanelLayout(
@@ -65,6 +67,9 @@ struct CommandPanelView: View {
     }
     .onChange(of: reach, initial: true) { _, reach in
       send(.commandsLaidOut(reach))
+    }
+    .task {
+      titleIsRead = true
     }
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { send(.closeCommands) }
@@ -140,6 +145,7 @@ struct CommandPanelView: View {
       Text(state.title)
         .font(Typography.rowCommandsTitle)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityFocused($titleIsRead)
       Spacer(minLength: .zero)
       Button {
         send(.closeCommands)

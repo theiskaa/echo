@@ -54,6 +54,9 @@ final class PictureView: NSView {
   /// Whether every key is the other Mac's (``InputRoute/keysAreTheirs(_:covered:)``), over a paused picture too, where
   /// it goes nowhere rather than to a menu.
   var keysAreTheirs: () -> Bool = { false }
+  /// Whether something of Echo's over the picture, as the speaker, the map or the card, takes the pointer at a point in
+  /// the window: the tracking area hears the pointer there too.
+  var isBeneathOthers: (NSPoint) -> Bool = { _ in false }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -100,16 +103,17 @@ final class PictureView: NSView {
       if !shown.isIdentity {
         glide.stop()
       }
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      canvas.setAffineTransform(shown)
-      CATransaction.commit()
+      CALayer.atOnce {
+        canvas.setAffineTransform(shown)
+      }
       // At rest, the part the pictures show stands on whole pixels again.
       if shown.isIdentity {
         placeLayer()
       }
     }
   }
+  /// What VoiceOver says of the picture after its name, asked as it reads it: where the visit stands and what shows.
+  var spokenValue: () -> String? = { nil }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
   var shape = CGSize.zero
   /// Whether the control shortcut's key is down, from its press here to its key up.
@@ -190,6 +194,8 @@ final class PictureView: NSView {
     layer?.addSublayer(canvas)
     let promised = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
     registerForDraggedTypes([.fileURL] + promised)
+    setAccessibilityElement(true)
+    setAccessibilityRole(.image)
   }
 
   /// The shared Mac offered what its drag carries, as the press left the picture: a drag of it begins here, if the
@@ -249,6 +255,10 @@ final class PictureView: NSView {
     true
   }
 
+  override func accessibilityValue() -> Any? {
+    spokenValue()
+  }
+
   override func layout() {
     super.layout()
     standCanvas()
@@ -270,13 +280,12 @@ final class PictureView: NSView {
   ///   - scale: How much larger than laid out the picture shows.
   func roundCorners(_ radius: CGFloat?, scale: CGFloat) {
     let moving = !shown.isIdentity
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    layer?.cornerRadius = moving ? .zero : radius ?? .zero
-    layer?.masksToBounds = !moving && radius != nil
-    canvas.cornerRadius = moving && scale > 0 ? (radius ?? .zero) / scale : .zero
-    canvas.masksToBounds = moving && radius != nil
-    CATransaction.commit()
+    CALayer.atOnce {
+      layer?.cornerRadius = moving ? .zero : radius ?? .zero
+      layer?.masksToBounds = !moving && radius != nil
+      canvas.cornerRadius = moving && scale > 0 ? (radius ?? .zero) / scale : .zero
+      canvas.masksToBounds = moving && radius != nil
+    }
   }
 
   override func viewDidChangeBackingProperties() {
@@ -306,21 +315,19 @@ final class PictureView: NSView {
 
   // What the view holds stands over all of it, and the layer in it over the part the pictures show.
   private func standCanvas() {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    canvas.bounds = bounds
-    CATransaction.commit()
+    CALayer.atOnce {
+      canvas.bounds = bounds
+    }
     placeLayer()
   }
 
   // The layer stands over the part the pictures show, its drawable at their pixels; before any generation is placed,
   // over all of the view at its pixels.
   private func placeLayer() {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    metalLayer.frame = frame(of: placed?.region)
-    metalLayer.drawableSize = placed?.pixels ?? pixels
-    CATransaction.commit()
+    CALayer.atOnce {
+      metalLayer.frame = frame(of: placed?.region)
+      metalLayer.drawableSize = placed?.pixels ?? pixels
+    }
   }
 
   // While a zoom shows the picture larger than the view as laid out, the picture where it shows past the view's own
@@ -349,11 +356,16 @@ final class PictureView: NSView {
   }
 
   override func cursorUpdate(with event: NSEvent) {
-    shownPointer.cursor.set()
+    let shape = pointer(at: event.locationInWindow)
+    shape.cursor.set()
   }
 
   override func mouseMoved(with event: NSEvent) {
-    move(event)
+    if isBeneathOthers(event.locationInWindow) {
+      glide.stop()
+    } else {
+      move(event)
+    }
     showPointer()
   }
 
@@ -445,6 +457,10 @@ final class PictureView: NSView {
   }
 
   override func rightMouseDown(with event: NSEvent) {
+    guard isTakingInput else {
+      bounceControl()
+      return
+    }
     click(event, down: true)
   }
 
@@ -453,6 +469,10 @@ final class PictureView: NSView {
   }
 
   override func otherMouseDown(with event: NSEvent) {
+    guard isTakingInput else {
+      bounceControl()
+      return
+    }
     click(event, down: true)
   }
 

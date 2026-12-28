@@ -28,7 +28,7 @@ struct MobileShortcutPage<Recorder: View>: View {
             EmptyView()
           }
         }
-        .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+        .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
       }
     }
     .preferredColorScheme(.dark)

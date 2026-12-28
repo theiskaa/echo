@@ -103,6 +103,7 @@ struct FixtureBytesTests {
     "v5/control-lid.bin": "e562810911f8a7d0f7c8c6d2a8b73485c6437ae20ba90701f031597014abecc9",
     "v5/control-nothing-copied.bin": "c67ecc8d0d30a2841237d47c598717ee639d1d95e9bc7b5bf18fbeed58a31179",
     "v5/control-notice.bin": "0db051ef48e7c11d2d4effaaebabef660e69e2347c896850de3d3f5b266c0d21",
+    "v5/control-other-account.bin": "901c52d6a39718c7255e94e33189cbeb41f2fa9795279076becd667899684c17",
     "v5/control-pair-commit.bin": "976b8d3599d0fde73c3c5e6f76672c1c7c5905f14577d3d3fd90825a0b3eba7e",
     "v5/control-pair-invite.bin": "380b6b41333f425eeda247a1ec40dda9989e66978c936b0591d4206b39e9b4af",
     "v5/control-pair-result.bin": "88f07a49fec653bc36651477637e192cf4ae2b5f588aac191d7cd47601446ccd",
@@ -167,17 +168,8 @@ struct FixtureBytesTests {
   @Test("the fixture folders hold exactly the files named here, none missing and none added")
   func everyFile() throws {
     let root = try Self.fixtures
-    let prefix = root.path(percentEncoded: false).count
-    let found = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]))
-    let names = try found.compactMap { $0 as? URL }
-      .filter { file in
-        let values = try file.resourceValues(forKeys: [.isRegularFileKey])
-        return values.isRegularFile == true
-      }
-      .map { file in
-        let path = file.path(percentEncoded: false)
-        return String(path.dropFirst(prefix))
-      }
+    let names = try FileManager.default.subpathsOfDirectory(atPath: root.path(percentEncoded: false))
+      .filter { !root.appending(path: $0, directoryHint: .checkFileSystem).hasDirectoryPath }
     #expect(Set(names) == Set(Self.digests.keys))
   }
 

@@ -32,25 +32,46 @@ struct KeyRowLayoutPopupTests {
     #expect(stand.alignment == .bottomLeading)
   }
 
-  @Test("the dial stands over its key at its full size where the window's room above holds it, clear of the thumb")
+  @Test("the dial stands centred over its key at its full size where the room above holds it, clear of the thumb")
   func dialOver() {
-    let place = KeyRowLayout.dialPlace(over: key(at: 352), row: 400, above: 400)
+    let place = KeyRowLayout.dialPlace(over: key(at: 300), row: 400, above: 400)
     #expect(place.side == 40 * KeyRowLayout.dialScale)
-    #expect(place.alignment == .bottomTrailing)
-    #expect(place.point.y == -KeyRowLayout.dialLift)
+    #expect(place.alignment == .bottom)
+    #expect(place.point == CGPoint(x: 320, y: -KeyRowLayout.dialLift))
+  }
+
+  @Test("over a key at an end of the row the dial stays inside the row")
+  func dialInside() {
+    for x in [CGFloat(0), 360] {
+      let place = KeyRowLayout.dialPlace(over: key(at: x), row: 400, above: 400)
+      #expect(place.point.x - place.side / 2 >= KeyRowLayout.dialMargin)
+      #expect(place.point.x + place.side / 2 <= 400 - KeyRowLayout.dialMargin)
+    }
+  }
+
+  @Test("on a rail the dial stands beside its key toward the picture, over none of the keys above and under it")
+  func dialOnRail() {
+    let room: CGFloat = 800
+    for x in [CGFloat(4), 756] {
+      let place = KeyRowLayout.dialPlace(over: key(at: x), row: room, above: 200, onRail: true)
+      let trailing = x > room / 2
+      #expect(place.alignment == (trailing ? .trailing : .leading))
+      #expect(place.point == CGPoint(x: trailing ? x - KeyRowLayout.dialLift : x + 40 + KeyRowLayout.dialLift, y: 20))
+      #expect(place.side == 40 * KeyRowLayout.dialScale)
+    }
   }
 
   @Test("where the room above is short the dial shrinks to stay inside the window, and beside its key when it can't")
   func dialFits() {
-    let short = 40 * KeyRowLayout.dialLeastScale + KeyRowLayout.dialLift + KeyRowLayout.dialMargin + 10
+    let short = 40 * KeyRowLayout.dialLeastScale + KeyRowLayout.dialLift + KeyRowLayout.dialMargin + 5
     let smaller = KeyRowLayout.dialPlace(over: key(at: 352), row: 400, above: short)
     #expect(smaller.side < 40 * KeyRowLayout.dialScale)
     #expect(smaller.side + KeyRowLayout.dialLift <= short - KeyRowLayout.dialMargin)
-    let beside = KeyRowLayout.dialPlace(over: key(at: 352), row: 400, above: 60)
+    let beside = KeyRowLayout.dialPlace(over: key(at: 352), row: 400, above: 50)
     #expect(beside.alignment == .bottomTrailing)
     #expect(beside.point.x < 352)
     #expect(beside.point.y == 40)
-    #expect(beside.side - 40 <= 60 - KeyRowLayout.dialMargin)
+    #expect(beside.side - 40 <= 50 - KeyRowLayout.dialMargin)
     let tight = KeyRowLayout.dialPlace(over: key(at: 352), row: 400, above: 20)
     #expect(tight.side - 40 <= 20 - KeyRowLayout.dialMargin)
     #expect(tight.side >= 40)

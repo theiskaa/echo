@@ -13,12 +13,27 @@ extension HostService {
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; a yes then changes nothing. The caller
   ///   says it, so it never outlives a later answer that was saved.
   public func letHear(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
+    defer {
+      if !allows {
+        hearNoes.end(key)
+      }
+    }
     if !allows {
       answerHearing(key, false)
     }
     try await store.letHear(key, allows)
-    // A Mac let in once keeps no answer, and its session takes no yes.
-    answerHearing(key, allows)
+    // A Mac let in once keeps no answer, and its session takes no yes; nor does one a later no came for meanwhile.
+    answerHearing(key, allows && !hearNoes.holds(key))
+  }
+
+  /// Stops the Mac with this key hearing this one at once: the person here said no, and that holds before any save
+  /// waits, even one for another Mac, for its session now and any it begins until the ``letHear(_:_:)`` saving that no
+  /// ends.
+  ///
+  /// - Parameter key: Its key's hash.
+  public func closeHearing(_ key: KeyHash) {
+    hearNoes.begin(key)
+    answerHearing(key, false)
   }
 
   /// The person here clicked Stop Sound: the Mac connected stops hearing this one, and hears it again only once it

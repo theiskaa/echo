@@ -2,8 +2,9 @@
 public struct PermissionRowState: Equatable, Sendable, Identifiable {
   /// Where it stands, with the words of its control.
   public enum Status: Equatable, Sendable {
-    /// Allowed: "On".
-    case on(String)
+    /// Allowed: "On", a button that opens its list in System Settings, where alone it is changed, with the words that
+    /// say so.
+    case on(String, change: String)
     /// Off: "Allow…".
     case allow(String)
     /// Asked, and maybe turned on already, which this run can't see: "Reopen", and "Allow…"; or on, and given only once
@@ -15,8 +16,10 @@ public struct PermissionRowState: Equatable, Sendable, Identifiable {
 
   /// Its identity in lists.
   public var id: String
-  /// Its symbol.
+  /// Its symbol, on its card's tile, and on the introduction's row.
   public var symbol: String
+  /// That tile's colour.
+  public var tint: RowTint
   /// Its title.
   public var title: String
   /// What it is for, or where it stands.
@@ -27,28 +30,26 @@ public struct PermissionRowState: Equatable, Sendable, Identifiable {
   public var isWarning: Bool
   /// Where it stands.
   public var status: Status
-  /// Its tile's colour where it has one of its own; nil for the quiet grey.
-  public var tint: RowTint?
 
   /// Creates the row.
   public init(
     id: String,
     symbol: String,
+    tint: RowTint,
     title: String,
     detail: String,
     hint: String? = nil,
     isWarning: Bool = false,
-    status: Status,
-    tint: RowTint? = nil
+    status: Status
   ) {
     self.id = id
     self.symbol = symbol
+    self.tint = tint
     self.title = title
     self.detail = detail
     self.hint = hint
     self.isWarning = isWarning
     self.status = status
-    self.tint = tint
   }
 
   /// Whether it is allowed.

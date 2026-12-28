@@ -12,8 +12,8 @@ struct KeyRowPressFeedTests {
   private let told = Told()
 
   init() {
-    showLeft(takesBack: false)
-    feed.show(right, in: .row, at: CGRect(x: 40, y: 0, width: 40, height: 44), takesBack: false) { [told] in
+    showLeft(slack: nil)
+    feed.show(right, in: .row, at: CGRect(x: 40, y: 0, width: 40, height: 44), slack: nil) { [told] in
       told.right.append($0)
     }
   }
@@ -48,7 +48,7 @@ struct KeyRowPressFeedTests {
   func slidesOff() {
     let landing = CGPoint(x: 10, y: 10)
     let near = CGPoint(x: 10, y: 1 - KeyRowLayout.slack)
-    showLeft(takesBack: true)
+    showLeft(slack: KeyRowLayout.slack)
     feed.land(1, at: landing)
     feed.move(1, to: near)
     feed.move(1, to: CGPoint(x: 10, y: near.y - 2))
@@ -61,7 +61,7 @@ struct KeyRowPressFeedTests {
   func slidesBackOn() {
     let landing = CGPoint(x: 10, y: 10)
     let back = CGPoint(x: 20, y: 20)
-    showLeft(takesBack: true)
+    showLeft(slack: KeyRowLayout.slack)
     feed.land(1, at: landing)
     feed.move(1, to: CGPoint(x: 10, y: -200))
     feed.move(1, to: back)
@@ -73,7 +73,7 @@ struct KeyRowPressFeedTests {
   func nextFingerAfterASlideOff() {
     let landing = CGPoint(x: 10, y: 10)
     let next = CGPoint(x: 20, y: 10)
-    showLeft(takesBack: true)
+    showLeft(slack: KeyRowLayout.slack)
     feed.land(1, at: landing)
     feed.move(1, to: CGPoint(x: 10, y: -200))
     feed.land(2, at: next)
@@ -111,7 +111,7 @@ struct KeyRowPressFeedTests {
     feed.hide(left)
     #expect(told.left == [.landed(point), .taken])
     #expect(!feed.takes(point))
-    showLeft(takesBack: false)
+    showLeft(slack: nil)
     feed.lift(1)
     #expect(told.left == [.landed(point), .taken])
   }
@@ -131,8 +131,8 @@ struct KeyRowPressFeedTests {
   }
 
   // The left key shows, taking its press back from a finger that slides off it, as Paste does, or not.
-  private func showLeft(takesBack: Bool) {
-    feed.show(left, in: .row, at: CGRect(x: 0, y: 0, width: 40, height: 44), takesBack: takesBack) { [told] in
+  private func showLeft(slack: CGFloat?) {
+    feed.show(left, in: .row, at: CGRect(x: 0, y: 0, width: 40, height: 44), slack: slack) { [told] in
       told.left.append($0)
     }
   }

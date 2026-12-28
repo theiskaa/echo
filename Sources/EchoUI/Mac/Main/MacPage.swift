@@ -9,6 +9,7 @@ struct MacPage: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     MacPageStand {
@@ -22,7 +23,7 @@ struct MacPage: View {
         )
         VStack(spacing: Spacing.xs) {
           name
-          StateLine(detail: page.line, dot: page.dot?.color)
+          StateLine(detail: page.line, dot: page.dot?.color(status: status))
             .font(Typography.body)
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)
@@ -58,7 +59,7 @@ struct MacPage: View {
     Text(page.name)
       .font(Typography.pageTitle)
       .lineLimit(1)
-      .help(page.name)
+      .named(page.name)
       .accessibilityAddTraits(.isHeader)
       // As much room before the name as the pencil takes after it, so the name is in the page's middle.
       .padding(.horizontal, ControlLayout.smallButton + MainLayout.pencilGap)
@@ -70,8 +71,7 @@ struct MacPage: View {
             Image(systemName: "pencil")
           }
           .buttonStyle(.circle(.quiet, .small))
-          .help(edit)
-          .accessibilityLabel(edit)
+          .named(edit)
           .macEditor(page.editor, for: .mac(page.id), at: .onPage, arrowEdge: .trailing) { send(.editor($0)) }
         }
       }

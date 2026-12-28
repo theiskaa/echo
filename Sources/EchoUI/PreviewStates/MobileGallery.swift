@@ -184,6 +184,12 @@
           }
           sample?.connectingFailed()
         }
+        .task(id: sample?.arrivesSoon) {
+          guard sample?.arrivesSoon == true, (try? await Task.sleep(for: PreviewStates.arrivesAfter)) != nil else {
+            return
+          }
+          sample?.arrives()
+        }
     }
 
     // One column wide when asked; a narrower window has room for two; otherwise the window's own.

@@ -13,7 +13,8 @@ struct ReconnectRuleTests {
     reopening: Bool = false,
     since: Duration = .zero,
     tries: Int = 1,
-    givenUp: Bool = false
+    givenUp: Bool = false,
+    otherAccount: Bool = false
   ) -> ReconnectRule.Step {
     let end = ReconnectRule.End(
       error: error,
@@ -22,7 +23,8 @@ struct ReconnectRuleTests {
       reopening: reopening,
       since: since,
       tries: tries,
-      givenUp: givenUp
+      givenUp: givenUp,
+      otherAccount: otherAccount
     )
     return rule.next(after: end)
   }
@@ -50,6 +52,13 @@ struct ReconnectRuleTests {
     #expect(next(after: .tailscaleOff("a"), wasIn: false) == .end(.tailscaleOff))
     #expect(next(after: .tailscaleOff("a"), since: .seconds(117)) == .retry(after: .seconds(2)))
     #expect(next(after: .tailscaleOff("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
+  }
+
+  @Test("a list this device couldn't save is tried again after a drop, and said once the tries ran out")
+  func unsaved() {
+    #expect(next(after: .pairedMacsUnsaved, wasIn: false) == .end(.unsaved))
+    #expect(next(after: .pairedMacsUnsaved, since: .seconds(117)) == .retry(after: .seconds(2)))
+    #expect(next(after: .pairedMacsUnsaved, since: .seconds(120)) == .end(.unsaved))
   }
 
   @Test("the first try after a drop goes at once, but after a link given up it waits, as standbys were tried already")
@@ -97,6 +106,13 @@ struct ReconnectRuleTests {
     )
     // The copy reopened there answers for itself: a no is a no.
     #expect(next(after: .declined("a"), reopening: true) == .end(.notApproved))
+  }
+
+  @Test("another account in front there ends the visit, even while Echo reopens there")
+  func otherAccount() {
+    for reopening in [false, true] {
+      #expect(next(after: .closed, stopped: true, reopening: reopening, otherAccount: true) == .end(.otherAccount))
+    }
   }
 
   @Test("an end is a reopen only when it follows Screen Recording off there")

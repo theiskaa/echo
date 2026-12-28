@@ -168,6 +168,20 @@ struct InputMessageTests {
     }
   }
 
+  @Test("typed text and a password show in no description or dump of their message, so no log holds them")
+  func typedTextNeverShown() throws {
+    let messages = [
+      InputMessage.text(try #require(TypedText("hunter2"))), InputMessage.unlock(try #require(UnlockText("hunter2"))),
+    ]
+    for message in messages {
+      var dumped = ""
+      dump(message, to: &dumped)
+      for words in [String(describing: message), String(reflecting: message), dumped] {
+        #expect(!words.contains("hunter2"))
+      }
+    }
+  }
+
   @Test("typed text holds 1 to 4,096 bytes and no control, made or read; joiners and direction marks are kept")
   func typedText() {
     #expect(TypedText("👨‍👩‍👧 \u{200F}שלום") != nil)

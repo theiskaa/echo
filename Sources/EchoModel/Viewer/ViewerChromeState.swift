@@ -59,16 +59,16 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var fullScreen: String
   /// The full-screen button's symbol: into full screen, or out of it.
   public var fullScreenSymbol: String
-  /// The other Mac's displays by name, when it has more than one.
-  public var displays: [String]
+  /// The other Mac's displays to choose from, when it has more than one.
+  public var displays: [DisplayChoice]
   /// "Display", which names the list of them in the menu the controls fold into.
   public var displayMenu = ""
+  /// The id of the one of `displays` shown; nil without a choice.
+  public var shownDisplay: UInt32?
   /// The shown display's name, when there is a choice.
-  public var shownDisplayName: String?
-  /// Which of `displays` shows, by place, as two displays may share a name.
-  public var shownDisplay = 0
-  /// The id of each of `displays`, in the same order, which a choice among them names.
-  public var displayIDs: [UInt32] = []
+  public var shownDisplayName: String? {
+    displays.first { $0.id == shownDisplay }?.name
+  }
   /// Whether the stats show.
   public var showsStats: Bool
   /// The toolbar's button: Disconnect, Cancel or Close; nil for none, as once the visit has ended and the message has
@@ -132,8 +132,8 @@ public struct ViewerChromeState: Equatable, Sendable {
     controlsMenu: String,
     fullScreen: String,
     fullScreenSymbol: String,
-    displays: [String],
-    shownDisplayName: String?,
+    displays: [DisplayChoice],
+    shownDisplay: UInt32?,
     showsStats: Bool,
     trailing: String?,
     message: ViewerMessage?,
@@ -164,7 +164,7 @@ public struct ViewerChromeState: Equatable, Sendable {
     self.fullScreen = fullScreen
     self.fullScreenSymbol = fullScreenSymbol
     self.displays = displays
-    self.shownDisplayName = shownDisplayName
+    self.shownDisplay = shownDisplay
     self.showsStats = showsStats
     self.trailing = trailing
     self.message = message

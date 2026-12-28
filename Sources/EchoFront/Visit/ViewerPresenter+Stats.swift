@@ -71,7 +71,7 @@ extension ViewerPresenter {
     duration?.formatted(.units(allowed: [.milliseconds], width: .abbreviated, fractionalPart: .hide)) ?? none
   }
 
-  private static func bytes(_ count: Int) -> String {
+  static func bytes(_ count: Int) -> String {
     ViewerWords.bytes(size(count))
   }
 

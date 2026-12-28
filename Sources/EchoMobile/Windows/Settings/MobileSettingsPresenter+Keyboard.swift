@@ -4,7 +4,7 @@ import Foundation
 
 /// Keyboard in Settings on iOS, one page for every device: the keys row first, the way to Customize Keys, and
 /// Customize Keys itself with the form for a shortcut of the person's own while one is open, Show Keys, Always, When I
-/// touch or Never, and the switch for Echo's haptics where the device plays them; typing, Zoom to Type, on unless
+/// touch or Never; typing, Zoom to Type, on unless
 /// the person turned it off, and Line Typing, off until they turn it on; and what an attached keyboard does, the
 /// control shortcut, on a page of its own, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and Trackpad Swipes, the
 /// key that makes a trackpad's two-finger swipe the Mac's. Each switch says what it does in one line under its name.
@@ -14,7 +14,7 @@ extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
   /// - Parameters:
-  ///   - keys: The person's choices, and whether the device plays haptics.
+  ///   - keys: The person's choices.
   ///   - shortcut: The control shortcut's card.
   ///   - menuBar: Whether the device has a menu bar.
   /// - Returns: What it draws.
@@ -33,7 +33,6 @@ extension MobileSettingsPresenter {
         choices: showKeysChoices.map(showKeysWord),
         chosen: showKeysChoices.firstIndex(of: keys.showKeys) ?? .zero
       ),
-      haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: keysFootnote(never: keys.showKeys == .never, menuBar: menuBar),
       typing: MobileSettingsWords.typing,
       zoomToType: SwitchRowState(
@@ -109,14 +108,5 @@ extension MobileSettingsPresenter {
     case .automatically: MobileSettingsWords.whenITouch
     case .never: MobileSettingsWords.never
     }
-  }
-
-  // The switch for Echo's haptics.
-  private static func haptics(_ isOn: Bool) -> SwitchRowState {
-    SwitchRowState(
-      title: MobileSettingsWords.haptics,
-      detail: MobileSettingsWords.hapticsDetail,
-      isOn: isOn
-    )
   }
 }

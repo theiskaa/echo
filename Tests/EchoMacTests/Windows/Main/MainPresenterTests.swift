@@ -161,6 +161,13 @@ struct MainPresenterTests {
     )
   }
 
+  @Test("the window's status color is the panel's")
+  func statusColor() {
+    var facts = facts()
+    facts.panel.statusColor = .purple
+    #expect(MainPresenter.state(facts, session: MainSession(sidebar: SidebarFit(hidden: false))).statusColor == .purple)
+  }
+
   @Test("the picture's room stays the same as the sidebar shows over the card, so the picture never restarts")
   func pictureRoom() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
@@ -755,7 +762,7 @@ struct MainPresenterTests {
         mayConnectHere: true,
         mayControl: controls
       )
-      let ends = "until you choose Don't Let It Open This Mac in Settings › Macs here."
+      let ends = "until you choose Don't Let It Open This Mac in Settings › Devices here."
       for (sharing, lets) in [
         (true, "Office can still \(may) this Mac"),
         (false, "Whenever this Mac is shared, Office can \(may) it"),

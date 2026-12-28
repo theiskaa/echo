@@ -13,11 +13,11 @@ struct IconTileTests {
   private static let scale: CGFloat = 8
 
   @Test(
-    "every section's symbol, the sharing one with its person beside a screen too, has its ink at its tile's centre",
-    arguments: [SettingsSection.sharing, .macs, .picture, .keyboard, .touch]
+    "every section's symbol, the devices' with its phone beside a laptop too, has its ink at its tile's centre",
+    arguments: [SettingsSection.general, .macs, .picture, .keyboard, .touch, .permissions]
   )
   func centred(section: SettingsSection) throws {
-    for side in [SettingsLayout.sectionTile, SettingsLayout.rowTile, IconLayout.icon] {
+    for side in [SettingsLayout.sectionIcon, IconLayout.icon] {
       let drawn = try pixels(IconTile(symbol: section.symbol, look: section.tile, side: side))
       let bare = try pixels(IconTile(symbol: "", look: section.tile, side: side))
       let ink = try #require(glyph(drawn, bare))
@@ -31,10 +31,10 @@ struct IconTileTests {
   #if canImport(AppKit)
     @Test(
       "in an app's window too, where a symbol drawn as itself sat off its tile's centre, the ink is at the centre",
-      arguments: [SettingsSection.sharing, .macs, .picture, .keyboard, .touch]
+      arguments: [SettingsSection.general, .macs, .picture, .keyboard, .touch, .permissions]
     )
     func centredInAWindow(section: SettingsSection) throws {
-      for side in [SettingsLayout.sectionTile, SettingsLayout.rowTile, IconLayout.icon] {
+      for side in [SettingsLayout.sectionIcon, IconLayout.icon] {
         let drawn = try windowPixels(IconTile(symbol: section.symbol, look: section.tile, side: side), side: side)
         let bare = try windowPixels(IconTile(symbol: "", look: section.tile, side: side), side: side)
         let ink = try #require(glyph(drawn, bare))
@@ -74,8 +74,8 @@ struct IconTileTests {
 
   @Test("a symbol's ink fills its glyph box one way, so wide and round symbols look one size")
   func fillsItsBox() throws {
-    let side = SettingsLayout.sectionTile
-    for section in [SettingsSection.sharing, .macs, .picture, .keyboard, .touch] {
+    let side = IconLayout.icon
+    for section in [SettingsSection.general, .macs, .picture, .keyboard, .touch, .permissions] {
       let drawn = try pixels(IconTile(symbol: section.symbol, look: section.tile, side: side))
       let bare = try pixels(IconTile(symbol: "", look: section.tile, side: side))
       let ink = try #require(glyph(drawn, bare))

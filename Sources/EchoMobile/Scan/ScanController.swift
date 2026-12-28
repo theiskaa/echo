@@ -3,7 +3,6 @@ import EchoLink
 import EchoUI
 import EchoWire
 import Observation
-import SwiftUI
 
 /// The sheet for adding a Mac and its camera: whether Echo may use the camera, asked the first time the sheet goes up
 /// to scan and read again as the scene becomes active; whether the sheet is up and its camera runs, only as
@@ -16,8 +15,10 @@ final class ScanController {
   private var sheet = ScanSheetRule()
   // Whether Echo may use the camera, as the system last said; nil where the device can't scan.
   private var cameraAccess: CameraAccess?
-  // The last read that wasn't a code to act on, while the sheet says so.
-  private var refused: ScanRead?
+  /// The last read that wasn't a code to act on, while the sheet says so.
+  private(set) var refused: ScanRead?
+  // Whether the system keeps the camera from Echo, as another app shares the screen with it.
+  private var isInterrupted = false
   // What the Mac just scanned is called, which the sheet says while it waits on it.
   private var scanned: String?
   // How many times the person chose, in the sheet up now, to type a Mac's name rather than scan.
@@ -25,6 +26,7 @@ final class ScanController {
   @ObservationIgnored private let camera: ScanCamera
   // What the person feels of a code read.
   @ObservationIgnored private let haptics: Haptics
+  @ObservationIgnored private let announce: @MainActor @Sendable (String) -> Void
   #if DEBUG
     // How long a read waits before its dial: nothing, unless the build was launched to hold it.
     @ObservationIgnored private let hold: Duration
@@ -42,12 +44,13 @@ final class ScanController {
   /// Creates the controller, the sheet down.
   ///
   /// - Parameters:
-  ///   - seams: The camera that scans a Mac's code and the clock a read's note is timed on.
+  ///   - seams: The camera that scans a Mac's code, the clock a read's note is timed on and what VoiceOver says.
   ///   - haptics: What the person feels of a code read.
   init(seams: MobileSeams, haptics: Haptics) {
     camera = seams.camera
     noting = Hold(on: seams.clock)
     self.haptics = haptics
+    announce = seams.announce
     #if DEBUG
       hold = seams.scanHold
       clock = seams.clock
@@ -65,10 +68,16 @@ final class ScanController {
       camera: cameraAccess,
       isUp: sheet.isUp,
       showsCamera: sheet.showsCamera,
+      interrupted: interrupted,
       nameAsks: nameAsks,
       refused: refused,
       waitsFor: sheet.waits ? scanned : nil
     )
+  }
+
+  /// Whether the system took the camera away while the sheet shows it.
+  var interrupted: Bool {
+    isInterrupted && sheet.showsCamera
   }
 
   /// Whether the sheet is up.
@@ -103,6 +112,8 @@ final class ScanController {
   /// - Parameter active: Whether the scene is active now.
   func scene(active: Bool) {
     sheet.scene(active: active)
+    // The camera starts afresh as the scene comes back, and is taken away again if it still can't run.
+    isInterrupted = false
     if active {
       readCamera()
       sheet.camera(cameraAccess == .allowed)
@@ -113,6 +124,7 @@ final class ScanController {
   /// aren't asked for the camera.
   func openOtherWays() {
     nameAsks = 0
+    isInterrupted = false
     askingCamera?.cancel()
     sheet.openOtherWays()
   }
@@ -151,6 +163,7 @@ final class ScanController {
     refused = nil
     scanned = nil
     nameAsks = 0
+    isInterrupted = false
     sheet.close()
   }
 
@@ -158,6 +171,14 @@ final class ScanController {
   func failed() {
     cameraAccess = .unavailable
     sheet.camera(false)
+  }
+
+  /// The system took the camera away, as another app shares the screen with Echo, or gave it back: the sheet stays at
+  /// the camera, saying so until it is back.
+  ///
+  /// - Parameter isAway: Whether the camera is away now.
+  func interrupted(_ isAway: Bool) {
+    isInterrupted = isAway
   }
 
   /// The person chose to type a Mac's name: rather than scan, in the sheet, or on the page of a Mac out of reach, for
@@ -218,8 +239,7 @@ final class ScanController {
     haptics.feel(.scanRead)
     let name = Self.name(invite, of: mac)
     scanned = name
-    AccessibilityNotification.Announcement(MobileWords.scanned(name))
-      .post()
+    announce(MobileWords.scanned(name))
     #if DEBUG
       if hold > .zero {
         // Unstructured: a debug launch holds the dial this long after the read, so a code can run out with one

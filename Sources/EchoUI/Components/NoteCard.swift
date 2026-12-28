@@ -23,8 +23,7 @@ struct NoteCard: View {
               .foregroundStyle(.secondary)
           }
           .buttonStyle(.circle(.quiet, .small))
-          .help(name)
-          .accessibilityLabel(name)
+          .named(name)
         }
       }
       if let action = note.action {

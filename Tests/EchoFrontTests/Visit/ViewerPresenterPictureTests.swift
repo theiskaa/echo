@@ -313,6 +313,14 @@ struct ViewerPresenterPictureTests {
     #expect(still.reconnectingDetail == ViewerWords.stillTrying("work"))
   }
 
+  @Test("the stats Settings shows as a sample are the card's first lines, in its order and names")
+  func sampleStats() {
+    let sample = ViewerPresenter.sampleStats.map(\.label)
+    let card = ViewerPresenter.stats(.sample())
+    let first = card.prefix(sample.count)
+    #expect(sample == first.map(\.label))
+  }
+
   @Test("the stats card has the delay, frames, picture, data, round trip, each stage, quality and late frames")
   func stats() {
     var watched = Watching.sample()

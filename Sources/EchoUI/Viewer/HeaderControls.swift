@@ -3,8 +3,8 @@ import SwiftUI
 /// The picture's controls on the Mac's card: the display, Watch · Control, Fit · 100%, the stats and full screen,
 /// glass capsules in one glass container so they are drawn in one pass and never sample each other. Where they don't
 /// all fit, Watch · Control stays and the rest go together into one menu beside it (``HeaderMenu``), so none is lost;
-/// narrower still, the two show their symbols alone. iOS's bar holds Watch · Control alone (``ModeSegments``) and
-/// folds the rest into a menu (``FoldedControls``).
+/// narrower still, the two show their symbols alone. iOS's bar holds the display (``DisplayButton``) and
+/// Watch · Control (``ModeSegments``) and folds the rest into a menu (``FoldedControls``).
 struct HeaderControls: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
@@ -103,8 +103,7 @@ struct HeaderControls: View {
         .animation(Motion.strong(Motion.crossFade), value: selected)
     }
     .buttonStyle(.plain)
-    .help(name)
-    .accessibilityLabel(name)
+    .named(name)
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

@@ -27,32 +27,24 @@ final class PicturePaneDrawingTests {
     let pane = PicturePane.bare(Preferences(choices))
     pane.frame = NSRect(x: 0, y: 0, width: 320, height: 200)
     pane.layoutSubtreeIfNeeded()
-    try draw(on: pane)
+    try await draw(on: pane)
     await eventually { pane.metalLayer.contents != nil }
     let queue = try #require(pane.metalLayer.contents as AnyObject?)
     pane.end()
     #expect(pane.metalLayer.contents as AnyObject? === queue)
-    try draw(on: pane)
+    try await draw(on: pane)
     #expect(pane.metalLayer.contents as AnyObject? === queue)
   }
 
   // A visit as the viewer runs one, a renderer for the pane's layer and a gate of its own, drawing one picture through
   // them.
-  private func draw(on pane: PicturePane) throws {
-    let renderer = try #require(PictureRenderer(layer: pane.metalLayer))
+  private func draw(on pane: PicturePane) async throws {
+    let renderer = try #require(await PictureRenderer(layer: pane.metalLayer))
     let gate = PictureGate()
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
     let sink = gate.sink(renderer)
-    let picture = try #require(Self.picture())
+    let picture = try #require(CVPixelBuffer.small())
     let drawn = sink.draw(picture, PictureTag(generation: 1, frame: 1, qp: 22)) { _, _ in }
     #expect(drawn)
-  }
-
-  // A small 4:4:4 picture, as the decoder hands them over.
-  private static func picture() -> CVPixelBuffer? {
-    let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-    var buffer: CVPixelBuffer?
-    let status = CVPixelBufferCreate(nil, 64, 40, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, attributes, &buffer)
-    return status == kCVReturnSuccess ? buffer : nil
   }
 }

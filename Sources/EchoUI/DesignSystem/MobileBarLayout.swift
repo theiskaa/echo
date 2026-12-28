@@ -15,6 +15,8 @@ struct MobileBarLayout: Equatable {
   let middle: Bool
   /// Whether Watch · Control show their symbols alone, on a bar narrower than ``ViewerLayout/wordsBar``.
   let iconsOnly: Bool
+  /// Whether the display's button says its name, where the bar is wider than the middle, or is its symbol alone.
+  let namesDisplay: Bool
   /// Whether Disconnect stands in a glass of its own: wherever the Mac's controls or Actions stand beside it, so a
   /// thumb going for them never lands on it.
   let leaveApart: Bool
@@ -28,12 +30,14 @@ struct MobileBarLayout: Equatable {
   init(width: CGFloat, oneColumn: Bool, controls: Bool) {
     modeSwitch = ViewerLayout.modeSwitch(width: width, oneColumn: oneColumn)
     middle = !oneColumn && width < ViewerLayout.middleBar
+    namesDisplay = !oneColumn && !middle
     iconsOnly = width < ViewerLayout.wordsBar
     leaveApart = controls
   }
 
   /// Whether the Mac's name stands over its state rather than beside it: beside Watch and Control as one button, and
-  /// on a bar of the middle width, so the state is never cut.
+  /// on a bar of the middle width, so the state is never cut, but beside the display's button too on a bar under
+  /// 390 points (``ViewerLayout/modeSwitch(width:oneColumn:)``).
   var stacked: Bool {
     modeSwitch == .button || middle
   }

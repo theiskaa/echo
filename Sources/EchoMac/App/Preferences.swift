@@ -22,7 +22,7 @@ final class Preferences {
     static let sidebarHidden = "sidebarHidden"
     static let updateCheck = "lastUpdateCheck"
     static let checksForUpdates = "checksForUpdates"
-    static let paletteRecents = "paletteRecents"
+    static let statusColor = "statusColor"
   }
 
   @ObservationIgnored private let defaults: PreferenceStore
@@ -34,7 +34,7 @@ final class Preferences {
   /// Whether the saved choices couldn't be read as kept at launch, so some may read as a first launch's.
   let choicesUnread: Bool
 
-  /// When Echo last checked its update feed.
+  /// When Echo last read its update feed.
   var lastUpdateCheck: Date? {
     get { defaults.object(forKey: Key.updateCheck) as? Date }
     set { defaults.set(newValue, forKey: Key.updateCheck) }
@@ -43,6 +43,11 @@ final class Preferences {
   /// Whether opening the main window checks for a newer Echo by itself, once a day.
   var checksForUpdates: Bool {
     didSet { defaults.set(checksForUpdates, forKey: Key.checksForUpdates) }
+  }
+
+  /// The status colour: macOS's accent unless the person chose one.
+  var statusColor: StatusColor {
+    didSet { defaults.set(statusColor.rawValue, forKey: Key.statusColor) }
   }
 
   /// Whether this Mac is shared, as the person left it.
@@ -77,6 +82,13 @@ final class Preferences {
   var saveEnergy: Bool {
     get { shared.saveEnergy }
     set { shared.saveEnergy = newValue }
+  }
+
+  /// Whether a Mac opened from this one is controlled from its first picture, where it lets this Mac control it, as
+  /// Settings' Start in Control says: off unless the person turned it on.
+  var startsInControl: Bool {
+    get { shared.startsInControl }
+    set { shared.startsInControl = newValue }
   }
 
   /// Whether ⌘Space, ⌘Tab and the like go to the other Mac while its window is key.
@@ -139,11 +151,6 @@ final class Preferences {
     set { shared.macLooks = newValue }
   }
 
-  /// The actions run lately from the command palette on this Mac, latest first, which it lists first.
-  var paletteRecents: [PaletteAction] {
-    didSet { defaults.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
-  }
-
   /// Where the permission guide was, so it is picked up after Echo reopens; nil when no guide runs.
   var guideMark: GuideMark? {
     // A mark that can't be written only means the guide isn't picked up after reopening; the rows still say
@@ -183,11 +190,13 @@ final class Preferences {
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
+    // A colour kept by another version that isn't known here reads as macOS's.
+    let color = defaults.object(forKey: Key.statusColor) as? String
+    statusColor = color.flatMap(StatusColor.init) ?? .system
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)
     asked = Set(Permission.allCases.filter { defaults.bool(forKey: Key.asked + $0.rawValue) })
-    paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // A mark from another version that no longer reads is dropped, as an old one is.
     guideMark = defaults.kept(forKey: Key.guideMark)
     // Someone who has used Echo for long would be welcomed as new.
@@ -200,9 +209,6 @@ final class Preferences {
   /// since launch.
   func readAgain() {
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
-    if let kept = defaults.stringArray(forKey: Key.paletteRecents) {
-      paletteRecents = PaletteRecents.read(kept)
-    }
     shared.readListsAgain()
   }
 
@@ -246,9 +252,11 @@ final class Preferences {
       newMacsControl: newMacsControl,
       showStats: showStats,
       saveEnergy: saveEnergy,
+      startsInControl: startsInControl,
       systemShortcuts: systemShortcuts,
       zoomsToType: zoomsToType,
       checksForUpdates: checksForUpdates,
+      statusColor: statusColor,
       controlShortcut: controlShortcut,
       asked: asked
     )

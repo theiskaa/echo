@@ -71,7 +71,7 @@ extension ArrivalsTests {
     let stream = try await viewer.openFileStream()
     let end = await FileSending.send(
       walk,
-      as: offer,
+      opening: .offer(offer),
       on: stream,
       source: bigTree.source,
       pace: cutting(close),
@@ -86,12 +86,12 @@ extension ArrivalsTests {
   // Takes up the big drop on a new stream, as the viewer does on its next session.
   static func resumeDrop(_ viewer: Link) async throws -> FileEnd {
     let (walk, offer) = try bigDrop()
-    let resume = FileResume(offer: offer)
+    let resume = try #require(FileResume(offer: offer))
     let stream = try await viewer.openFileStream()
     try await stream.send(.resume(resume))
-    let end = await FileSending.resume(
+    let end = await FileSending.send(
       walk,
-      as: resume,
+      opening: .resume(resume),
       on: stream,
       source: bigTree.source,
       pace: pace,
@@ -144,7 +144,7 @@ extension ArrivalsTests {
       let stream = try await viewer.openFileStream()
       let end = await FileSending.send(
         walk,
-        as: offer,
+        opening: .offer(offer),
         on: stream,
         source: Self.bigTree.source,
         pace: Self.pace,
@@ -199,7 +199,7 @@ extension ArrivalsTests {
       let stream = try await viewer.openFileStream()
       let end = await FileSending.send(
         walk,
-        as: paste,
+        opening: .offer(paste),
         on: stream,
         source: Self.bigTree.source,
         pace: Self.cutting(close),

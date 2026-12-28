@@ -73,7 +73,7 @@ struct StageControllerLifetimeTests {
       stage.enter(.active)
       stage.visit.connect(to: "Studio.local", called: "Studio", expecting: studio)
       try await mac.letIn()
-      await Observed.until { stage.visit.shown?.letIn == true }
+      await untilObserved { stage.visit.shown?.letIn == true }
       await followed.told.until { followed.told.all == [true] }
     }
     #expect(visit?.shown == nil)

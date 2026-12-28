@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestClock
 import EchoTestSupport
@@ -18,6 +19,7 @@ struct StageKeysTests {
   private let a = 0x04
   private let v = 0x19
   private let tab = 0x2B
+  private let space = 0x2C
   private let grave = 0x35
   private let leftControl = 0xE0
   private let leftShift = 0xE1
@@ -61,6 +63,16 @@ struct StageKeysTests {
     keys.start(input(sent))
     #expect(try sent.all == [.key(KeyCode.leftShift, true, .shift)])
     #expect(keys.heldModifiers == .shift)
+  }
+
+  @Test("an arrow slid to has gone to the Mac before its tick is felt")
+  func sendsBeforeFeeling() {
+    let (keys, sent) = controlling()
+    var sentAtTick: [Int] = []
+    keys.rowBeat = { _ in sentAtTick.append(sent.all.count) }
+    keys.row { row, held in row.press(.arrows, at: .zero, held: held) }
+    keys.row { row, held in row.slide(CGSize(width: 80, height: 0), held: held) }
+    #expect(sentAtTick == [1])
   }
 
   @Test("while controlling a key goes to the Mac and not on to the system, and the shortcut gives control back")
@@ -638,6 +650,19 @@ struct StageKeysTests {
     #expect(keys.repeats)
     keys.keyboardGone()
     await eventually { clock.sleeping == 0 }
+  }
+
+  @Test("a hardware keyboard going leaves the row's ⌥ known held, so Space once it is back holds no ⌘ on the Mac")
+  func keyboardGoneKeepsTheRowsOption() {
+    let (keys, sent) = controlling()
+    keys.row { $0.press(.option, at: .zero, held: $1) }
+    keys.row { $0.lift(.option, at: .milliseconds(100), held: $1) }
+    keys.keyboardGone()
+    _ = keys.began(.test(space, 0, " "))
+    let commands = sent.all.filter { message in
+      if case .key(let key) = message { key.code == KeyCode.leftCommand } else { false }
+    }
+    #expect(commands.isEmpty)
   }
 
   @Test("the on-screen keyboard's Delete held with ⌘ locked on the row deletes once, never again and again")

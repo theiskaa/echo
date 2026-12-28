@@ -49,24 +49,24 @@ struct HostSessionFocusTests {
     }
   }
 
-  @Test("a shape is sent only when it changed")
+  @Test("a shape is sent only when it changed, and none while macOS gives none")
   func pointerChanges() async throws {
     let hands = FakeHands(readsShape: true)
     let clock = ManualClock()
     try await SessionFixture.visit(hands: hands, on: clock) { viewer in
-      for (read, shape) in [PointerShape.arrow, .arrow, .iBeam].enumerated() {
+      for (read, shape) in [PointerShape.arrow, .arrow, .iBeam, nil, .crosshair].enumerated() {
         hands.shape.withLock { $0.now = shape }
         await eventually { clock.sleeping == 3 }
         clock.advance(by: .milliseconds(50))
         await eventually { hands.shape.withLock { $0.reads } == read + 1 }
       }
       var shapes: [PointerShape] = []
-      while shapes.last != .iBeam {
+      while shapes.last != .crosshair {
         shapes.append(
           try await SessionFixture.next(on: viewer) { if case .pointerShape(let shape) = $0 { shape } else { nil } }
         )
       }
-      #expect(shapes == [.arrow, .iBeam])
+      #expect(shapes == [.arrow, .iBeam, .crosshair])
     }
   }
 
@@ -230,6 +230,23 @@ struct HostSessionFocusTests {
       try await viewer.control.send(.viewport(viewport))
       await eventually { hands.following.withLock { $0 } == [1, 1] }
     }
+  }
+
+  @Test("this Mac's displays listed anew read the bounds of the display followed again, as it may stand elsewhere")
+  func boundsReadAsDisplaysChange() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    defer { close() }
+    let hands = FakeHands()
+    let session = SessionFixture.made(host, hands: hands)
+    let wires = HostSession.Wires(gate: InputGate(true))
+    wires.follow.yield(.shown(HostSession.Shown(display: 1, part: true)))
+    let listing = Task { try? await session.describe(wires) }
+    _ = try await SessionFixture.listing(on: viewer)
+    listing.cancel()
+    await listing.value
+    wires.finish()
+    await session.followFocus(wires)
+    #expect(hands.following.withLock { $0 } == [1, 1])
   }
 
   @Test("the focus is followed only while the viewer may control and the screen is unlocked")

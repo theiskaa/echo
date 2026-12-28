@@ -25,6 +25,7 @@ enum HomePresenter {
   ///   - directory: The paired Macs and whether they are read, where each Mac was found and when it was last opened,
   ///     and how the look goes.
   ///   - menu: The menu of each paired Mac's row.
+  ///   - controls: Whether a Mac opened is controlled from its first picture, which the card's button then says.
   ///   - editor: The editor of a Mac's name and icon, while one is changed.
   ///   - camera: Whether Echo may use the camera, as the system last said; nil where the device can't scan. The home
   ///     with no Mac offers Scan Code first while it can.
@@ -35,6 +36,7 @@ enum HomePresenter {
     visitRow: String?,
     directory: DirectoryFacts,
     menu: MacRowMenuState,
+    controls: Bool = false,
     editor: MacEditorState?,
     camera: CameraAccess?
   ) -> HomeState {
@@ -71,7 +73,7 @@ enum HomePresenter {
       addLabelled: empty != nil,
       settings: MobileWords.settings,
       openNow: card,
-      last: last.map { lastMac($0, directory: directory) },
+      last: last.map { lastMac($0, directory: directory, menu: menu, controls: controls) },
       localNetwork: isAway ? note : nil,
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
@@ -128,9 +130,9 @@ enum HomePresenter {
     return mac
   }
 
-  // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
-  // the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why the
-  // camera can't where it has one, with Open Settings where the person said no and can say yes there.
+  // What the home says with no Mac: what to do on the Mac in three steps, then the other ways to add a Mac, in its
+  // sheet, the button at the foot being Scan Code; or, where the device can't scan, that button being Add a Mac, why
+  // the camera can't where it has one, with Open Settings where the person said no and can say yes there.
   private static func empty(
     here: Here,
     localNetwork: LocalNetworkNoteState?,
@@ -142,7 +144,13 @@ enum HomePresenter {
       title: MacWords.addFirstMac,
       detail: HomeWords.firstMacDetail(here),
       stepsHeading: found ? HomeWords.notHere : nil,
-      steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
+      link: MobilePresenter.download,
+      share: MobileWords.share,
+      steps: [
+        HomeWords.getEcho(MobilePresenter.download?.host() ?? ""),
+        HomeWords.turnOnSharing,
+        HomeWords.pair(scans: canScan),
+      ],
       other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .scan(.otherWays)) : nil,
       localNetwork: localNetwork,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },
@@ -165,6 +173,7 @@ enum HomePresenter {
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
       dot: chrome.dot,
       show: MacWords.show,
+      leave: HomeWords.disconnect(chrome.name.inSentence),
       showsPicture: HomeLive.picture(chrome) != nil,
       isDimmed: chrome.dimmed,
       spoken: HomeWords.spoken(chrome.name, chrome.status, then: route.map(HomeWords.reachedInWords)),
@@ -172,9 +181,15 @@ enum HomePresenter {
     )
   }
 
-  // The card of the Mac opened last: Watch, or, where it didn't answer or isn't sharing, what to do and Try Again. Of
-  // one Local Network hid there is nothing to check on it.
-  private static func lastMac(_ shown: Shown, directory: DirectoryFacts) -> LastMacState {
+  // The card of the Mac opened last: Watch, with control beside it where its menu offers that, or Control where every
+  // Mac opens controlled; or, where it didn't answer or isn't sharing, what to do and Try Again. Of one Local
+  // Network hid there is nothing to check on it.
+  private static func lastMac(
+    _ shown: Shown,
+    directory: DirectoryFacts,
+    menu: MacRowMenuState,
+    controls: Bool
+  ) -> LastMacState {
     let facts = directory.pages
     let name = shown.row.name
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
@@ -186,14 +201,19 @@ enum HomePresenter {
     )
     let isHidden = shown.visit.map(directory.localNetworkHid) ?? false
     let trouble = isHidden ? nil : trouble(standing, name: name.inSentence)
-    let watches = trouble == nil && !isHidden
+    let opens = trouble == nil && !isHidden
+    let (button, symbol) =
+      !opens
+      ? (HomeWords.tryAgain, "arrow.clockwise")
+      : controls ? (HomeWords.control(name), "cursorarrow") : (HomeWords.watch(name), "eye")
     return LastMacState(
       heading: facts.opened(shown.mac) == nil ? nil : HomeWords.lastOpened,
       id: shown.mac.id,
       summary: summary(shown, standing: standing, facts: facts),
-      button: watches ? HomeWords.watch(name) : HomeWords.tryAgain,
-      buttonSymbol: watches ? "eye" : "arrow.clockwise",
+      button: button,
+      buttonSymbol: symbol,
       action: trouble == nil && tap == .busy ? .busy : .open,
+      control: opens && menu.controllable.contains(shown.mac.id) ? menu.openControlling : nil,
       trouble: trouble,
       more: HomeWords.more
     )
@@ -234,7 +254,8 @@ enum HomePresenter {
       id: shown.mac.id,
       choiceID: shown.mac.choiceID,
       summary: summary(shown, standing: standing, facts: directory.pages),
-      action: tap.action,
+      // One away may not answer, so its row doesn't hold out a switch.
+      action: tap == .switchTo && standing.away ? .open : tap.action,
       hint: HomeWords.hint(tap, name: name.inSentence),
       info: HomeWords.detailsOf(name)
     )

@@ -24,6 +24,7 @@ struct SidebarMacRow: View {
   let send: (MainEvent) -> Void
   // A sidebar out of sight is disabled, and so is one under a page over the whole window.
   @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.statusColor) private var status
 
   var body: some View {
     row
@@ -43,7 +44,7 @@ struct SidebarMacRow: View {
 
   @ViewBuilder private var row: some View {
     if let editor, editor.shows(target, at: .inPlace) {
-      MacRowLabel(symbol: mac.symbol, detail: mac.detail, dot: mac.dot?.color, isDimmed: mac.isDimmed) {
+      MacRowLabel(symbol: mac.symbol, detail: mac.detail, dot: mac.dot?.color(status: status), isDimmed: mac.isDimmed) {
         MacRenameField(editor: editor) { send(.editor($0)) }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +62,7 @@ struct SidebarMacRow: View {
             symbol: mac.symbol,
             name: mac.name,
             detail: mac.detail,
-            dot: mac.dot?.color,
+            dot: mac.dot?.color(status: status),
             isDimmed: mac.isDimmed
           )
           // Keeps the button's room in the row, which is a button itself and can't hold it.

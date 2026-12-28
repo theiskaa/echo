@@ -1,14 +1,16 @@
-/// The side pace through one transfer, a second at a time, for its log line: the rate it allowed, what went on the
+/// The side pace through one transfer, a second at a time, for its log lines: the rate it allowed, what went on the
 /// wire, the queue it read against its target over its base, and its cuts, so a slow transfer shows what held it.
 struct PaceTrace {
   private static let second: UInt64 = 1_000_000_000
+  // The system log keeps about 1,024 bytes of a message: one of 120 seconds was cut at the 44th or 45th.
+  static let perLine = 30
 
   private var last: UInt64?
   private var wire: UInt64 = 0
   private var cuts: Int
   private var seconds: [Second] = []
 
-  // One second as noted, written out only for the line, so noting does no more than copy numbers.
+  // One second as noted, written out only for the lines, so noting does no more than copy numbers.
   private struct Second {
     let rate: Int
     let went: UInt64
@@ -62,9 +64,15 @@ struct PaceTrace {
     cuts = pace.cuts
   }
 
-  /// Each second as rate/sent KB/s, queue/target+base ms and cuts.
-  var line: String {
-    seconds.map(\.text)
-      .joined(separator: " ")
+  /// Each second as rate/sent KB/s, queue/target+base ms and cuts, in lines of ``perLine``, each after the second it
+  /// starts at, counted from 0.
+  var lines: [String] {
+    stride(from: 0, to: seconds.count, by: Self.perLine)
+      .map { start in
+        let group = seconds[start..<min(start + Self.perLine, seconds.count)]
+          .map(\.text)
+          .joined(separator: " ")
+        return "\(start): \(group)"
+      }
   }
 }

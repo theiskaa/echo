@@ -49,7 +49,7 @@ nonisolated enum GestureWords {
   static let wantScroll = String(localized: "Scroll", comment: "Help › Gestures: scrolling on the Mac")
   static let wantZoom = String(
     localized: "Zoom",
-    comment: "Help › Gestures: switching the Mac's picture between Fit and Actual Size"
+    comment: "Help › Gestures: making the Mac's picture larger or smaller here, by any amount"
   )
   static let wantMovePicture = String(
     localized: "Move a Zoomed Picture",

@@ -57,10 +57,12 @@ struct MobileSettingsPresenterTests {
     let keyboard = state.keyboard
     #expect(state.saveEnergy.symbol == SettingsRowSymbols.saveEnergy)
     #expect(state.saveEnergy.tint == .green)
+    #expect(state.haptics?.symbol == SettingsRowSymbols.haptics)
+    #expect(state.haptics?.tint == .pink)
     #expect(state.files.symbol == SettingsRowSymbols.sentFiles)
     #expect(state.files.tint == .blue)
     let plain = [
-      keyboard.showKeys.symbol, keyboard.haptics?.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
+      keyboard.showKeys.symbol, keyboard.zoomToType.symbol, keyboard.lineTyping.symbol,
       keyboard.remaps.symbol, keyboard.periodEscapes.symbol, keyboard.swipeKey.symbol, state.touch.leftHanded.symbol,
       state.touch.dragging.symbol,
     ]
@@ -104,6 +106,21 @@ struct MobileSettingsPresenterTests {
         == "Uses Trackpad on this iPad, or Touch when it's upright and the Mac's screen leaves no room for the trackpad."
     )
     #expect(iPad.pointingFootnote == "A Mac can have its own way of pointing, on its page.")
+  }
+
+  @Test("a Mac with its own way of pointing has a row that opens its page, and the Mac open now its page's menu")
+  func macsWithTheirOwnWay() throws {
+    let studio = MacPointing(choiceID: "key", id: "Studio.local", name: "Studio", way: .touch, isOpen: false)
+    let work = MacPointing(choiceID: "other", id: "Work.local", name: "Work", way: .trackpad, isOpen: true)
+    let one = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio], here: .iPhone)
+    #expect(one.macs == [MacPointingState(id: "key", page: "Studio.local", name: "Studio", way: "Touch")])
+    #expect(one.pointingFootnote == "Studio has its own way of pointing, so the choice above doesn't change it.")
+    let both = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, macs: [studio, work], here: .iPhone)
+    #expect(
+      both.pointingFootnote == "These Macs have their own way of pointing, so the choice above doesn't change them."
+    )
+    let menu = try #require(both.macs.last?.menu)
+    #expect(menu == MenuRowState(title: "Work", choices: ["Default", "Trackpad", "Touch"], chosen: 1))
   }
 
   @Test("Pointing's choices set Trackpad, Touch and Automatically, by their places")
@@ -151,10 +168,10 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(pointing: nil).gestures.opensOnTouch)
   }
 
-  @Test("the first page's foot names the app with its version and build, over a line on what Echo is")
+  @Test("the first page's foot names the app with its version alone, over a line on what Echo is")
   func about() {
     let state = settings()
-    #expect(state.aboutTitle == "Echo 1.0 (7)")
+    #expect(state.aboutTitle == "Echo 1.0")
     #expect(state.aboutNote == "Your Mac's screen comes straight to you. No account, no servers.")
   }
 
@@ -289,8 +306,8 @@ struct MobileSettingsPresenterTests {
 
   @Test("the haptics switch shows only where the device plays haptics")
   func hapticsSwitch() {
-    #expect(settings().keyboard.haptics == nil)
-    let haptics = settings(MobileKeysChoice(haptics: false, playsHaptics: true)).keyboard.haptics
+    #expect(settings().haptics == nil)
+    let haptics = settings(MobileKeysChoice(haptics: false, playsHaptics: true)).haptics
     #expect(haptics?.title == "Haptics")
     #expect(haptics?.isOn == false)
   }
@@ -316,6 +333,18 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(here: .iPhone).keyboard.lineTyping.isOn)
   }
 
+  @Test("Start in Control's switch stands on the first page with what it does under it, off until it is turned on")
+  func startInControl() {
+    let off = settings()
+    #expect(off.startInControl.title == "Start in Control")
+    #expect(off.startInControl.detail == nil)
+    #expect(off.startInControl.symbol == SettingsRowSymbols.control)
+    #expect(off.startInControl.tint == .blue)
+    #expect(!off.startInControl.isOn)
+    #expect(off.startInControlNote == "Take control as soon as a Mac opens, when it lets you.")
+    #expect(settings(startsInControl: true).startInControl.isOn)
+  }
+
   @Test("Save Energy's switch stands on the first page with what it does under it, on while it saves and off once not")
   func saveEnergy() {
     let on = settings()
@@ -327,13 +356,14 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(saveEnergy: false).saveEnergy.isOn)
   }
 
-  // Settings with this iPad's name, the keys, the way to point and the pages open as given, at version 1.0, build 7.
+  // Settings with this iPad's name, the keys, the way to point and the pages open as given, at version 1.0.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
     name: String? = nil,
     editing: MacEdit? = nil,
     pointing: TouchMode? = .trackpad,
     saveEnergy: Bool = true,
+    startsInControl: Bool = false,
     sentFiles: SentFiles = .place,
     path: [MobileSettingsPage] = [],
     kind: DeviceKind = .iPad,
@@ -351,9 +381,9 @@ struct MobileSettingsPresenterTests {
         leftHanded: false,
         dragLock: false,
         saveEnergy: saveEnergy,
+        startsInControl: startsInControl,
         sentFiles: sentFiles,
         version: "1.0",
-        build: "7",
         here: here,
         menuBar: menuBar
       )

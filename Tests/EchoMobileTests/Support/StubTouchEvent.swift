@@ -16,5 +16,9 @@
     override var allTouches: Set<UITouch>? {
       touches
     }
+
+    override func touches(for gesture: UIGestureRecognizer) -> Set<UITouch>? {
+      touches
+    }
   }
 #endif

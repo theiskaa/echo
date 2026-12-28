@@ -11,8 +11,6 @@ nonisolated enum HapticMoment: Hashable {
   case latchLocked
   /// An arrow went from the joystick, a repeat too.
   case arrowStep
-  /// The joystick's knob reached its rim leaning to this arrow.
-  case joystickRim(KeyRowKey)
   /// ⌘ held still opened the panel of the Mac's commands.
   case commandsShown
   /// The finger that opened that panel came over another of its commands.
@@ -62,7 +60,7 @@ nonisolated enum HapticMoment: Hashable {
     case .keyDown, .click, .holdFull, .zoomStop, .edgeReached, .systemSwipe, .lineSent, .commandsShown: .light
     case .latchLocked, .tookControl, .secondaryClick: .medium
     case .arrowStep, .commandUnder, .appStep: .selection
-    case .joystickRim, .grab: .rigid
+    case .grab: .rigid
     case .place, .drop, .gaveBack: .soft
     case .pasteRefused: .warning
     case .lessonStep, .scanRead, .answered: .success
@@ -85,7 +83,6 @@ nonisolated enum HapticMoment: Hashable {
   var stroke: HapticStroke? {
     switch self {
     case .keyDown(let key): .key(key)
-    case .joystickRim: .key(.arrows)
     case .place, .grab, .drop, .holdFull, .edgeReached, .systemSwipe: .stage
     default: nil
     }

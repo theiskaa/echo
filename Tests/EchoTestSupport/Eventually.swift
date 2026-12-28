@@ -1,7 +1,9 @@
 import Testing
 
 /// Waits for `condition` by letting other tasks run, and records an issue instead of hanging when it never holds, or
-/// as the test is cancelled, as at its time limit. It counts turns, not time, so it never depends on the real clock.
+/// as the test is cancelled, as at its time limit. It counts turns, not time, which is a fair limit only for work on
+/// Swift's own threads: what the decoder, the GPU or the network does can take longer than any count of turns. Each
+/// turn asks the condition again, so a wait on observable state is cheaper by ``untilObserved(sourceLocation:_:)``.
 ///
 /// - Parameters:
 ///   - turns: How many times other tasks may run before giving up.

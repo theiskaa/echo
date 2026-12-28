@@ -62,7 +62,7 @@ extension SideStream<FileMessage> {
     )
     let end = await FileSending.send(
       FileWalk(files, source: source),
-      as: offer,
+      opening: .offer(offer),
       on: self,
       source: source,
       pace: Self.unpaced(),

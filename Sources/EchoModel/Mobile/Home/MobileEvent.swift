@@ -6,6 +6,8 @@ public enum MobileEvent: Equatable, Sendable {
   /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
   /// bar and messages send.
   case main(MainEvent)
+  /// Opens a Mac, by its row's id, and takes control as its picture first shows, from its row's menu.
+  case openControlling(String)
   /// Shows the visit under way again where it was left, from the home's card of the Mac open here.
   case showVisit
   /// Whether the home's card of the Mac open here is in sight, told as it comes on screen and as it goes.
@@ -67,6 +69,8 @@ public enum MobileEvent: Equatable, Sendable {
   /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page, by the Mac's id there and
   /// the choice's place.
   case macPointing(String, Int)
+  /// Opens a Mac's page from Settings, which closes, by the id of its row.
+  case macPage(String)
   /// How fast Trackpad mode's pointer goes: the step of Settings' slider.
   case trackingSpeed(Int)
   /// Whether the pad's corner stands on its left: Left Hand's switch in Settings › Touch.

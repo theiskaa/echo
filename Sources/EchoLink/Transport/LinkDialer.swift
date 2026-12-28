@@ -48,36 +48,6 @@ public enum LinkDialer {
     )
   }
 
-  /// Connects to the Mac at `address` as ``dial(_:name:identity:expecting:within:)`` does, its time counted on `clock`.
-  ///
-  /// - Parameters:
-  ///   - address: A host name or address.
-  ///   - name: The Mac's name, for the sentence when it can't be reached.
-  ///   - identity: This Mac's certificate.
-  ///   - expecting: The key it was paired with, or nil to accept any key while pairing.
-  ///   - limit: How long to try.
-  ///   - clock: The clock the dial's time is counted on.
-  /// - Returns: The link.
-  /// - Throws: What ``dial(_:name:identity:expecting:within:)`` throws.
-  public static func dial(
-    _ address: String,
-    name: String,
-    identity: Identity,
-    expecting: KeyHash?,
-    within limit: Duration,
-    clock: some Clock<Duration>
-  ) async throws(LinkError) -> Link {
-    let call = Call(name: name, identity: identity, expecting: expecting)
-    return try await dial(
-      address,
-      port: LinkParameters.port,
-      call,
-      within: limit,
-      clock: clock,
-      keptBy: EndedConnections.kept
-    )
-  }
-
   #if DEBUG
     /// Connects through a relay on this Mac at `address` and `port`, as ``dial(_:name:identity:expecting:within:)``
     /// connects to a Mac, the key still proven by the Mac's own handshake: a debug build's way to make a real stall.
@@ -170,26 +140,14 @@ public enum LinkDialer {
   ///   - expecting: The only key taken, as at a paired Mac's route; any when nil.
   /// - Returns: Its key's hash when it answered within two seconds, or why it didn't.
   public static func ask(_ address: String, identity: Identity, expecting: KeyHash?) async -> ProbeAnswer {
-    await ask(address, identity: identity, expecting: expecting, clock: ContinuousClock())
-  }
-
-  /// Whether the Mac at `address` is sharing now, as ``ask(_:identity:expecting:)`` asks, its two seconds counted on
-  /// `clock`.
-  ///
-  /// - Parameters:
-  ///   - address: A host name or address.
-  ///   - identity: This Mac's certificate.
-  ///   - expecting: The only key taken; any when nil.
-  ///   - clock: The clock the probe's time is counted on.
-  /// - Returns: Its key's hash when it answered in time, or why it didn't.
-  public static func ask(
-    _ address: String,
-    identity: Identity,
-    expecting: KeyHash?,
-    clock: some Clock<Duration>
-  ) async -> ProbeAnswer {
     let call = Call(name: address, identity: identity, expecting: expecting)
-    return await ask(address, port: LinkParameters.port, call, clock: clock, keptBy: EndedConnections.kept)
+    return await ask(
+      address,
+      port: LinkParameters.port,
+      call,
+      clock: ContinuousClock(),
+      keptBy: EndedConnections.kept
+    )
   }
 
   // Where a probe goes: Echo's port, or in a test another on this Mac.
@@ -206,7 +164,7 @@ public enum LinkDialer {
       let key = try await attempt(endpoint, call, within: probeLimit, clock: clock, keptBy: kept) { answer in
         unanswered.withLock { $0 = answer }
       } reaching: { (dialled: DialledConnection) async throws(LinkError) -> KeyHash in
-        try await dialled.shake()
+        try checked(try await dialled.shake(), for: call)
       }
       return .sharing(key)
     } catch {
@@ -222,6 +180,21 @@ public enum LinkDialer {
   /// - Returns: Whether the handshake goes on.
   static func accepts(_ key: KeyHash, expecting: KeyHash?) -> Bool {
     expecting.map { $0 == key } ?? true
+  }
+
+  /// The key a finished connection shows, taken by the same rule once more: only the handshake's own check of the
+  /// certificate would refuse another otherwise.
+  ///
+  /// - Parameters:
+  ///   - key: The key the connection shows.
+  ///   - call: Who was dialled, and the key it must prove.
+  /// - Returns: The key.
+  /// - Throws: ``LinkError/otherKey(_:)`` when the dial doesn't take it.
+  static func checked(_ key: KeyHash, for call: Call) throws(LinkError) -> KeyHash {
+    guard accepts(key, expecting: call.expecting) else {
+      throw .otherKey(call.name)
+    }
+    return key
   }
 
   /// Whether a dial that nobody answered found Tailscale off here. An address in Tailscale's own ranges is reached only

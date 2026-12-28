@@ -22,8 +22,10 @@
         controlsMenu: "View",
         fullScreen: "Full Screen",
         fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
-        displays: ["Built-in Retina Display", "Studio Display"],
-        shownDisplayName: "Built-in Retina Display",
+        displays: [
+          DisplayChoice(id: 1, name: "Built-in Retina Display"), DisplayChoice(id: 2, name: "Studio Display"),
+        ],
+        shownDisplay: 1,
         showsStats: true,
         trailing: "Disconnect",
         message: nil,
@@ -96,7 +98,16 @@
     static let ended = retryMessage(
       symbol: "stop.fill",
       title: "Studio ended the session",
-      body: "It was stopped on Studio. You can open it again while it's shared.",
+      body: """
+        It was stopped on Studio, or another device opened it. After a stop, you can open it again in about 3 minutes.
+        """,
+      button: "Open Again"
+    )
+
+    static let otherAccount = retryMessage(
+      symbol: "person.2.fill",
+      title: "Studio switched away from your account",
+      body: "Echo shares only the account in front. Switch back to yours on Studio, then open it again.",
       button: "Open Again"
     )
 
@@ -124,7 +135,10 @@
     static let notAllowed = retryMessage(
       symbol: "hand.raised.fill",
       title: "Studio didn't allow this Mac",
-      body: "Nobody allowed it there in time. Ask again when someone is at Studio.",
+      body: """
+        It was turned down, nobody answered in time, or Studio was busy with another request. Wait a minute, then ask \
+        again when someone is there.
+        """,
       button: "Ask Again"
     )
 
@@ -132,7 +146,7 @@
       symbol: "link.badge.plus",
       title: "Studio needs to pair again",
       body: "This Mac lost its pairing, and Studio still has the old one. Remove it there, then try again.",
-      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › \("Don't Let It Open This Mac".unbroken)"
+      helpPath: "Echo Settings › Devices › \("MacBook Pro".inSentence) › \("Don't Let It Open This Mac".unbroken)"
     )
 
     static let otherKey = ViewerMessage(
@@ -140,8 +154,8 @@
       badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
       title: "This may not be your Studio",
       body:
-        "It answered with a different key, as it does after Echo is installed again. Pair again only if you know that "
-        + "happened.",
+        "It answered with a different key. If another account is in front there, switch back to yours. Pair again "
+        + "only if you know Echo was installed again.",
       secondary: ViewerAction(title: "Pair Again…", event: .pairAgain),
       action: ViewerAction(title: "Close", event: .close, isDefault: true),
       escape: .close
@@ -239,14 +253,14 @@
       title: "Studio is locked",
       body: "Echo can't unlock Studio from here. Once someone unlocks it at Studio, the picture comes back by itself.",
       help: "On Studio:",
-      helpPath: "Echo Settings › Macs › MacBook Air › Unlock",
+      helpPath: "Echo Settings › Devices › MacBook Air › Unlock",
       waiting: "Waiting for Studio to unlock…"
     )
 
     /// Every viewer state without a picture, one of each.
     static let everyState = [
-      ended, cantReach, lost, notAllowed, lostPairing, otherKey, newer, older, screenRecordingOff, reopening,
-      pictureStopped, cantDecode, cantDraw, compare, matched, codesDiffer, locked,
+      ended, otherAccount, cantReach, lost, notAllowed, lostPairing, otherKey, newer, older, screenRecordingOff,
+      reopening, pictureStopped, cantDecode, cantDraw, compare, matched, codesDiffer, locked,
     ]
 
     /// A picture paused a moment ago, as the link went silent while controlling: dimmed, with Reconnecting in the

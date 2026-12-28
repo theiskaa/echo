@@ -7,8 +7,10 @@ extension ViewerPresenter {
   static func ended(_ ending: ViewerEnding, _ facts: ChromeFacts) -> Said {
     switch ending {
     case .stopped: stopped(facts)
+    case .otherAccount: otherAccount(facts)
     case .cantReach(let afterDrop): cantReach(afterDrop: afterDrop, facts)
     case .tailscaleOff: tailscaleOff(facts)
+    case .unsaved: unsaved(facts)
     case .notApproved: notApproved(facts)
     case .lostPairing: lostPairing(facts)
     case .otherKey where facts.code?.isNew == true: anotherMacAnswered(facts)
@@ -34,7 +36,19 @@ extension ViewerPresenter {
       device: facts.otherFigure,
       badge: grey(ViewerFigure.stopped),
       title: ViewerWords.stopped(facts.name),
-      body: ViewerWords.stoppedBody(facts.name, here: facts.here),
+      body: ViewerWords.stoppedBody(facts.name),
+      secondary: close,
+      action: next(ViewerWords.openAgain, .again)
+    )
+    return Said(status: ViewerWords.stoppedState, message: message)
+  }
+
+  private static func otherAccount(_ facts: ChromeFacts) -> Said {
+    let message = ViewerMessage(
+      device: facts.otherFigure,
+      badge: grey(ViewerFigure.otherAccount),
+      title: ViewerWords.otherAccount(facts.name),
+      body: ViewerWords.otherAccountBody(facts.name),
       secondary: close,
       action: next(ViewerWords.openAgain, .again)
     )
@@ -75,6 +89,18 @@ extension ViewerPresenter {
       action: dialAgain(facts)
     )
     return Said(status: ViewerWords.cantReachState, message: message)
+  }
+
+  private static func unsaved(_ facts: ChromeFacts) -> Said {
+    let message = ViewerMessage(
+      device: facts.hereFigure,
+      badge: grey(ViewerFigure.failed),
+      title: ViewerWords.unsaved(facts.name),
+      body: ViewerWords.unsavedBody(facts.name, here: facts.here),
+      secondary: close,
+      action: dialAgain(facts)
+    )
+    return Said(status: ViewerWords.unsavedState, message: message)
   }
 
   private static func notApproved(_ facts: ChromeFacts) -> Said {

@@ -2,20 +2,17 @@
 public enum SettingsEvent: Equatable, Sendable {
   /// Turns Settings to a section.
   case choose(SettingsSection)
-  /// Hides or shows Settings' sidebar.
-  case toggleSidebar
-  /// What is typed in the search at the top of Settings' sidebar.
-  case search(String)
-  /// Turns Settings to the section above the one shown in the sidebar, where there is one.
-  case previous
-  /// Turns Settings to the section below the one shown in the sidebar, where there is one.
-  case next
+  /// Goes back to the page seen before this one, or forward to the one Back left.
+  case back
+  case forward
   /// Turns Share this Mac on or off.
   case share(Bool)
   /// Whether a new Mac may control this one, as the prompt starts.
   case newMacsControl(Bool)
   /// Opens the guide to allow a permission, by its row's id.
   case allow(String)
+  /// Opens a permission's list in System Settings, where it is switched off and on, by its row's id.
+  case changePermission(String)
   /// Reopens Echo, so it sees a permission turned on, or can share again.
   case reopen
   /// Turns Open at Login on or off.
@@ -30,8 +27,14 @@ public enum SettingsEvent: Equatable, Sendable {
   case letUnlock(String, Bool)
   /// A switch of how a Mac's picture shows turned on or off.
   case picture(PictureEvent)
+  /// Checks for an update now.
+  case checkForUpdates
   /// Turns checking for updates by itself on or off.
   case checksForUpdates(Bool)
+  /// Chooses the status colour.
+  case statusColor(StatusColor)
+  /// Whether a Mac opened is controlled from its first picture, where it allows that, rather than watched.
+  case startInControl(Bool)
   /// Whether system shortcuts, such as ⌘Space, go to the other Mac while controlling.
   case systemShortcuts(Bool)
   /// Whether typing at Fit into text too small to read zooms the other Mac in about where the person types.

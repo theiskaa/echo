@@ -17,11 +17,14 @@ struct PanelHeader: View {
           .font(Typography.caption)
           .foregroundStyle(.secondary)
       }
+      // Left to the switch, which says them itself, so VoiceOver comes to them once.
+      .accessibilityHidden(true)
       Spacer(minLength: 0)
       Toggle(title, isOn: Binding(get: { isOn }, set: { share($0) }))
         .toggleStyle(.switch)
         .controlSize(.small)
         .labelsHidden()
+        .rowSpoken(title, detail: detail)
         .disabled(!isEnabled)
     }
     .padding(.vertical, PanelLayout.headerPadding)

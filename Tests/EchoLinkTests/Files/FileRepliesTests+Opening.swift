@@ -67,8 +67,9 @@ extension FileRepliesTests {
       finishes: finishes
     )
     let cancels = Recorder<@Sendable () -> Void>()
+    let resume = try #require(FileResume(offer: offer))
     async let end = walk.send(
-      .resume(FileResume(offer: offer)),
+      .resume(resume),
       on: stream,
       from: Self.small.source,
       cancelling: cancels.record
@@ -191,7 +192,8 @@ extension FileRepliesTests {
     source: FileTree = small,
     cancelling: (@escaping @Sendable () -> Void) -> Void = { _ in }
   ) async -> FileEnd {
-    let opening: FileSending.Opening = resumed ? .resume(FileResume(offer: offer)) : .offer(offer)
+    let resume = resumed ? FileResume(offer: offer) : nil
+    let opening = resume.map(FileSending.Opening.resume) ?? .offer(offer)
     return await walk.send(opening, on: stream, from: source.source, cancelling: cancelling, lingering: {})
   }
 }

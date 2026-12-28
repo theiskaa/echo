@@ -259,7 +259,7 @@ struct StageInputDeleteTests {
       }
       input.typeDelete()
     }
-    #expect(input.keyboardStart < input.buffer.length)
+    #expect(input.keyboardStart < input.words.buffer.length)
     let held = Array(sent.all.dropFirst(before))
     let presses = Array(repeating: [try up, try down], count: 15)
       .flatMap(\.self)

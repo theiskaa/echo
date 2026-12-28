@@ -53,7 +53,7 @@ extension MainPresenter {
   }
 
   /// Forget… for a Mac opened from here, on its page and in its row's menu, saying what follows in the words of its
-  /// card in Settings; for a Mac let in here too, also that it still is, and where to end that; for the Mac open here,
+  /// row in Settings; for a Mac let in here too, also that it still is, and where to end that; for the Mac open here,
   /// also that it is left first. None for any other Mac.
   ///
   /// - Parameters:

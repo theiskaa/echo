@@ -2,7 +2,8 @@ import EchoFront
 import EchoUI
 
 /// What the person keeps on this device that the window draws by: this device's name as typed and what the Macs call
-/// it meanwhile, the pad's corner, the keys row's cards and how fingers point on each paired Mac.
+/// it meanwhile, the pad's corner, the keys row's cards, how fingers point on each paired Mac, and whether a Mac opens
+/// controlled.
 nonisolated struct PreferenceFacts {
   /// This device's name as typed, if it was; its field shows until this device first pairs.
   var name: String?
@@ -16,4 +17,6 @@ nonisolated struct PreferenceFacts {
   var rowWanted = true
   /// How fingers point on each paired Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   var picks: [String: TouchMode] = [:]
+  /// Whether a Mac opened is controlled from its first picture, as Settings' Start in Control says.
+  var startsInControl = false
 }

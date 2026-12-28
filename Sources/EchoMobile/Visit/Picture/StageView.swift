@@ -11,8 +11,8 @@
   /// lands on the picture acts. While the person controls a zoomed Mac it doesn't scroll itself, as the scrolls are the
   /// Mac's, and the pointer resting near an edge glides it instead. While they control the Mac, and while the picture
   /// pans past Fit, a finger goes back a page only from the window's left edge (``SwipeBackGuard``). To VoiceOver it is
-  /// one element: the Mac's screen, valued by where the visit stands, which takes touches directly, and hinted as a
-  /// trackpad while it is one.
+  /// one element: the Mac's screen, valued by where the visit stands, which takes touches directly, while the person
+  /// controls the Mac only once they double-tap it.
   final class StageView: StageResponder {
     /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
     let typer: StageTyping
@@ -128,6 +128,16 @@
     /// VoiceOver's Drop while the pad holds its button.
     private(set) lazy var dropAction = UIAccessibilityCustomAction(name: MobileWords.dropAction) { [weak self] _ in
       self?.dropAtPointer() ?? false
+    }
+    /// VoiceOver's Show Map, as its button shows it.
+    private(set) lazy var showMapAction = UIAccessibilityCustomAction(name: MobileWords.showMap) { [weak self] _ in
+      self?.mapButtons.showMap()
+      return true
+    }
+    /// VoiceOver's Back to Last Click, as its button goes there.
+    private(set) lazy var backToClickAction = UIAccessibilityCustomAction(name: MobileWords.backToClick) {
+      [weak self] _ in
+      self?.backToClick() ?? false
     }
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
@@ -334,7 +344,6 @@
       keepSwipeBack()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
-      accessibilityHint = pane.input.padIsLive ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
       if let chrome = pane.chrome, zoomActions.isEmpty {
         zoomActions = zoomActions(fit: chrome.fit)
       }
@@ -413,7 +422,7 @@
         }
       }
       // This app's keyboard going and the scene going each let everything held come up on the Mac; the stage's own
-      // window losing the key does as the stage is no longer in front (``StageInput/keyChanged(_:inFront:for:)``).
+      // window losing the key does as the stage is no longer in front (``StageInput/keyChanged(_:inFront:in:for:)``).
       for name in [UIResponder.keyboardWillHideNotification, UIScene.didDisconnectNotification] {
         center.removeObserver(self, name: name, object: nil)
       }

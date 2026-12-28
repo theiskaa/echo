@@ -459,7 +459,11 @@ struct LinkEstimate {
     floor = (at, Int(cut))
   }
 
-  private mutating func recover(at: UInt64) {
+  /// No queue shows: a cut rate climbs back, by a step for each ``cutEvery`` since it last changed, until it holds
+  /// nothing back.
+  ///
+  /// - Parameter at: Now, in host time.
+  mutating func recover(at: UInt64) {
     guard let cap, at >= lastChange + Self.cutEvery else {
       return
     }

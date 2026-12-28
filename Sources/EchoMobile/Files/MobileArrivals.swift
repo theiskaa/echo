@@ -10,8 +10,6 @@ import EchoViewer
 struct MobileArrivals: Sendable {
   /// What comes by itself: a picture, or one picture file as one.
   static let alone = BringAlone.picture
-  /// Nowhere to arrive: every transfer is refused, and nothing is written.
-  static let refusing = MobileArrivals { _ in .refusing }
 
   /// The folder one visit's brought files arrive in, given the name of the Mac they come from.
   var folder: @MainActor @Sendable (_ mac: String) -> ArrivalFolder

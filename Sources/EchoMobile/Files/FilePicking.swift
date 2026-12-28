@@ -4,8 +4,8 @@
   import UniformTypeIdentifiers
 
   /// The Files picker, while Send Files… has it up: several files, and folders where the picker offers them, go to the
-  /// Mac as files let go on its picture do, under the name of the first, once copied into a folder of Echo's own; a
-  /// picker that failed says so, apart from what was picked.
+  /// Mac as files let go on its picture do, once copied into a folder of Echo's own; a picker that failed says so,
+  /// apart from what was picked.
   struct FilePicking: ViewModifier {
     /// Whether it is up.
     let isPresented: Bool

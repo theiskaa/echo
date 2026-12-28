@@ -9,6 +9,13 @@
     /// Try Again (``connectingLasts``).
     static let connectFails = "connect-fails"
 
+    /// The home whose Macs, opened, connect for a moment and then show their picture, watched or controlled as they
+    /// were opened (``arrivesAfter``).
+    static let connectArrives = "connect-arrives"
+
+    /// How long a Mac opened in the sample by ``connectArrives`` connects before its picture comes.
+    static let arrivesAfter = Duration.seconds(1)
+
     /// How long the sample by ``connectFails`` connects before it fails.
     static let connectingLasts = Duration.seconds(3)
 
@@ -64,10 +71,12 @@
         PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
         PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
         PreviewSample(name: connectFails, state: mobileConnecting(connecting)),
+        PreviewSample(name: connectArrives, state: mobileHome),
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
         PreviewSample(name: "waiting-for-allow", state: mobilePairing(mobileMatched)),
         PreviewSample(name: "watching", state: mobileWatching),
         PreviewSample(name: "watching-reconnecting", state: mobileWatchingReconnecting),
+        PreviewSample(name: "watching-back", state: mobileWatchingBack),
         PreviewSample(name: "controlling", state: mobileControlling),
         PreviewSample(name: "lesson-move", state: mobileTrackpadLesson(0)),
         PreviewSample(name: "lesson-click", state: mobileTrackpadLesson(1)),
@@ -140,7 +149,8 @@
         PreviewSample(name: "reopening", state: mobileMidVisit(mobileReopening, "Reconnecting", dot: .waiting)),
         PreviewSample(name: "picture-stopped", state: mobileMidVisit(mobilePictureStopped, "No picture")),
         PreviewSample(name: "cant-decode", state: mobileMidVisit(mobileCantDecode, "No picture")),
-        PreviewSample(name: "ended", state: mobileEnded(mobileStopped, "Ended")),
+        PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
+        PreviewSample(name: "other-account", state: mobileEnded(otherAccount, "Ended")),
         PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
         PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
         PreviewSample(name: "not-allowed", state: mobileEnded(mobileNotAllowed, "Not allowed")),

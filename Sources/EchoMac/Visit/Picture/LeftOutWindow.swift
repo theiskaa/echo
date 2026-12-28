@@ -4,23 +4,27 @@ import EchoHost
 /// The window a visit shows in, left out of the picture this Mac shares while it does, so another Mac's screen never
 /// goes on to a Mac watching this one; its picture may show only once every picture running has left it out, and it is
 /// put back only once nothing of it is on the screen.
-final class LeftOutWindow: NSObject {
+final class LeftOutWindow {
   // The refreshes the window waits before going back: the first one after the pane hid can still be drawing it, and
   // by the next the screen shows it hidden.
   private static let refreshes = 2
 
   private let leftOut: HiddenWindows
+  private let screen: ScreenRefreshes
   private weak var window: NSWindow?
   private var number: Int?
-  private var puttingBack: CADisplayLink?
+  private var puttingBack: (@MainActor @Sendable () -> Void)?
   private var waited = 0
   private var confirming: Task<Void, Never>?
 
   /// Creates it, leaving nothing out yet.
   ///
-  /// - Parameter leftOut: Where windows are left out of the picture this Mac shares.
-  init(_ leftOut: HiddenWindows) {
+  /// - Parameters:
+  ///   - leftOut: Where windows are left out of the picture this Mac shares.
+  ///   - screen: The refreshes counted before the window goes back; the screen's own unless given.
+  init(_ leftOut: HiddenWindows, screen: ScreenRefreshes = .live) {
     self.leftOut = leftOut
+    self.screen = screen
   }
 
   /// Leaves `window` out, before a visit shows in it; putting it back from the last visit is called off. `confirmed`
@@ -64,12 +68,12 @@ final class LeftOutWindow: NSObject {
       return
     }
     stopPuttingBack()
-    let link = window.displayLink(target: self, selector: #selector(refreshed))
-    link.add(to: .main, forMode: .common)
-    puttingBack = link
+    puttingBack = screen.follow(window) { _ in
+      self.refreshed()
+    }
   }
 
-  @objc private func refreshed(_ link: CADisplayLink) {
+  private func refreshed() {
     waited += 1
     if waited >= Self.refreshes {
       putBackNow()
@@ -87,7 +91,7 @@ final class LeftOutWindow: NSObject {
   }
 
   private func stopPuttingBack() {
-    puttingBack?.invalidate()
+    puttingBack?()
     puttingBack = nil
     waited = 0
   }

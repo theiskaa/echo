@@ -70,8 +70,8 @@ final class PairCodeController {
     self.changed = changed
   }
 
-  /// The person asked for a code: on Sharing's row in Settings, on the introduction's page, or with the sheet's own
-  /// button while the sheet is up, the only place it can be asked then.
+  /// The person asked for a code: in Settings, in the menu bar panel, on the introduction's page, or with the sheet's
+  /// own button while the sheet is up, the only place it can be asked then.
   func ask() {
     show(fromSheet: session?.isShown == true)
   }

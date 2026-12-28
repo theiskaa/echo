@@ -39,11 +39,19 @@ extension Colors {
   /// page's ground.
   static let codeBox = Platform.pick(mac: fillSoft, mobile: card)
   /// The card's edge.
-  static let cardStroke = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.07))
+  static let cardStroke = adaptive(
+    light: .black.withAlphaComponent(0.08),
+    dark: .white.withAlphaComponent(0.07),
+    strong: .secondaryLabelColor
+  )
   /// The card while another Mac's picture is on it, in either appearance.
   static let cardOnStage = Color(hex: 0x18191D)
   /// The card's edge while a picture is on it.
-  static let cardStrokeOnStage = Color.white.opacity(0.07)
+  static let cardStrokeOnStage = adaptive(
+    light: .white.withAlphaComponent(0.07),
+    dark: .white.withAlphaComponent(0.07),
+    strong: .white.withAlphaComponent(0.55)
+  )
   /// The header's words on the dark card, as words on the picture.
   static let inkOnStage = overlayText
   /// The header's state on the dark card.
@@ -55,7 +63,11 @@ extension Colors {
   /// The selection's shadow, in light only.
   static let selectionShadow = adaptive(light: .black.withAlphaComponent(0.1), dark: .clear)
   /// A sidebar row under the pointer.
-  static let rowHover = adaptive(light: .black.withAlphaComponent(0.035), dark: .white.withAlphaComponent(0.035))
+  static let rowHover = adaptive(
+    light: .black.withAlphaComponent(0.035),
+    dark: .white.withAlphaComponent(0.035),
+    strong: PlatformColor(fillPressed)
+  )
   /// A sidebar row or a round button while pressed.
   static let controlPressed = adaptive(light: .black.withAlphaComponent(0.11), dark: .white.withAlphaComponent(0.16))
   /// A round glyph button under the pointer.

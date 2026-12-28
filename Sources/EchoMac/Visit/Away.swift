@@ -18,6 +18,11 @@ nonisolated struct Away: Equatable {
     !reasons.isEmpty
   }
 
+  /// Whether another user's session is in front.
+  var isBehind: Bool {
+    reasons.contains(.otherUser)
+  }
+
   /// How this Mac stands as watching begins, before any notice: away while its screen is locked or another account is
   /// in front. Asleep isn't asked, as nothing runs then.
   ///

@@ -1,4 +1,5 @@
 import EchoModel
+import EchoViewer
 
 /// What the View menu shows of the open visit: which items apply now, and which are on.
 package struct ViewerMenuState: Equatable {
@@ -6,6 +7,8 @@ package struct ViewerMenuState: Equatable {
   package var connected: Bool
   /// Whether control may be taken.
   package var canControl: Bool
+  /// Whether the Mac lets this device control it, as it last said, a pause of the picture aside.
+  package var leave = ControlLeave.allowed
   /// Whether the person controls the other Mac now.
   package var controlling: Bool
   /// Whether the stats show.

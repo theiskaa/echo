@@ -2,10 +2,10 @@ import SwiftUI
 
 /// A page of the keys row's middle where its keys don't all show, the person's keys or the shortcut keys, on the
 /// middle's glass (``KeyRowMiddle``): its keys, each one cell wide as on the other cards, scroll sideways and rest on
-/// whole keys, those cut at the edges fading as they scroll, its latches pinned (``KeyRowPins``) and its presses
-/// waiting (``KeyRowTouch``); it stands still under a finger that held ⌘ until the panel of the Mac's commands opened,
-/// which slides to one. The person's page comes back where it rested, and slides once toward its keys waiting the first
-/// time it scrolls.
+/// whole keys, those cut at the edges fading as they scroll and its latches pinned (``KeyRowMiddleEdges``), and its
+/// presses waiting (``KeyRowTouch``); it stands still under a finger that held ⌘ until the panel of the Mac's commands
+/// opened, which slides to one. The person's page comes back where it rested, and slides once toward its keys waiting
+/// the first time it scrolls.
 struct KeyRowMiddlePage: View {
   /// Its keys, in order.
   let keys: [KeyRowKey]
@@ -20,16 +20,17 @@ struct KeyRowMiddlePage: View {
   @State private var touch = KeyRowTouch()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
-    ScrollView(.horizontal) {
+    let groups = KeyRowGroups(keys, key: layout.key, cell: layout.cell)
+    return ScrollView(.horizontal) {
       HStack(spacing: .zero) {
         ForEach(state.caps(keys), id: \.key) { cap in
           KeyRowKeyFace(
             cap: cap,
             width: pitch,
             height: layout.key,
+            shift: groups.shift(cap.key),
             panel: state.panel != nil,
             waiting: waiting,
             send: send
@@ -55,115 +56,13 @@ struct KeyRowMiddlePage: View {
         send(.middleStart(position.viewID(type: KeyRowKey.self)))
       }
     }
-    .mask { mask }
-    .overlay { marks }
+    .modifier(KeyRowMiddleEdges(keys: keys, layout: layout, state: state, offset: $offset, send: send))
     .onAppear(perform: appear)
   }
 
   // Where the middle's keys tell their touches, each key's its own.
   private var waiting: KeyRowWaiting {
-    KeyRowWaiting(
-      land: { key in
-        touch.land(key, moving: phase != .idle)
-          .forEach(send)
-      },
-      stay: { key in
-        touch.stayed(key)
-          .forEach(send)
-      },
-      lift: { key in
-        touch.lift(key, moving: phase != .idle)
-          .forEach(send)
-        return !touch.phases.isEmpty
-      },
-      end: { key in
-        touch.end(key, panel: state.panel != nil)
-          .forEach(send)
-      },
-      slide: { key, change in
-        touch.slide(key, change)
-          .forEach(send)
-      }
-    )
-  }
-
-  // What shows over the keys at the edges: the pins.
-  private var marks: some View {
-    HStack(spacing: .zero) {
-      pinned(pins.leading, dotted: pins.more && pins.trailing.isEmpty)
-      Spacer(minLength: .zero)
-      pinned(pins.trailing.reversed(), dotted: pins.more && !pins.trailing.isEmpty)
-    }
-  }
-
-  private func pinned(_ keys: [KeyRowKey], dotted: Bool) -> some View {
-    HStack(spacing: .zero) {
-      ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, panel: state.panel != nil, send: send)
-          .modifier(KeyRowDot(shows: dotted && cap.key == keys.last))
-          // The key reads once, where it stands in the middle.
-          .accessibilityHidden(true)
-      }
-    }
-  }
-
-  // The keys shown under the mask: none under a pin, each cut key fading to its edge or, under Increase Contrast,
-  // left out.
-  private var mask: some View {
-    HStack(spacing: .zero) {
-      Color.clear
-        .frame(width: CGFloat(pins.leading.count) * pitch)
-      edge(leadingCut, from: .leading)
-      Color.black
-      edge(trailingCut, from: .trailing)
-      Color.clear
-        .frame(width: CGFloat(pins.trailing.count) * pitch)
-    }
-  }
-
-  @ViewBuilder private func edge(_ room: CGFloat, from end: UnitPoint) -> some View {
-    if contrast == .increased {
-      Color.clear
-        .frame(width: room)
-    } else {
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .clear, location: .zero),
-          Gradient.Stop(color: .black, location: min(KeyRowLayout.fade / max(room, 1), 1)),
-        ],
-        startPoint: end,
-        endPoint: end == .leading ? .trailing : .leading
-      )
-      .frame(width: room)
-    }
-  }
-
-  // The cut keys' room at each edge, none where a pin stands over it.
-  private var leadingCut: CGFloat {
-    pins.leading.isEmpty ? cut.leading : .zero
-  }
-
-  private var trailingCut: CGFloat {
-    pins.trailing.isEmpty ? cut.trailing : .zero
-  }
-
-  private var cut: KeyRowCut {
-    KeyRowCut(count: keys.count, key: pitch, offset: offset, view: view)
-  }
-
-  private var pins: KeyRowPins {
-    KeyRowPins.of(
-      keys,
-      latches: state.latches,
-      key: pitch,
-      offset: offset,
-      view: view,
-      whole: layout.whole
-    )
-  }
-
-  private var view: CGFloat {
-    CGFloat(layout.whole) * pitch
+    KeyRowWaiting(touch: $touch, phase: $phase, panel: state.panel != nil, send: send)
   }
 
   // A key's width in it: a cell, as on every card.

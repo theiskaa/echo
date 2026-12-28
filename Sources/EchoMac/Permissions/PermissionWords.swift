@@ -8,7 +8,7 @@ enum PermissionWords {
   )
   static let othersSee = String(
     localized: "So your other devices can see this screen.",
-    comment: "The introduction and the permission guide, under Screen Recording while it is off: what it is for"
+    comment: "Settings, the introduction and the permission guide, under Screen Recording: what it is for"
   )
   static let shortcutsGo = String(
     localized: "So ⌘Space and ⌘Tab go to your other Macs.",

@@ -43,7 +43,7 @@ struct QRCodeGhost: View {
         QRCodeGhost(isComing: true)
       }
       .padding(Spacing.xl)
-      .background(Colors.window)
+      .background(PreviewStates.windowGround)
     }
   }
 #endif

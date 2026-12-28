@@ -53,17 +53,36 @@ extension ViewerPresenter {
     }
   }
 
-  // The Mac's displays to choose from, once it has more than one, each by its name or its place.
+  // Each display's name, or its place where it has none. Those that share a name are numbered by their IDs, not their
+  // places, so making another one the main display, which the Mac lists first, swaps no numbers; a number that would
+  // give another display's own name is passed over.
+  private static func names(of displays: [DisplayInfo]) -> [String] {
+    let own = displays.enumerated()
+      .map { index, display in display.name.isEmpty ? ViewerWords.display(index + 1) : display.name }
+    var names = own
+    for index in displays.indices.sorted(by: { displays[$0].id < displays[$1].id }) {
+      let name = own[index]
+      guard own.count(where: { $0 == name }) > 1 else {
+        continue
+      }
+      var number = 1
+      while own.contains(ViewerWords.display(name, number)) || names.contains(ViewerWords.display(name, number)) {
+        number += 1
+      }
+      names[index] = ViewerWords.display(name, number)
+    }
+    return names
+  }
+
+  // The Mac's displays to choose from, once it has more than one, in the order the Mac lists them.
   private static func nameDisplays(_ state: inout ViewerChromeState, _ watching: Watching) {
     guard watching.displays.count > 1 else {
       return
     }
-    state.displays = watching.displays.enumerated()
-      .map { index, display in display.name.isEmpty ? ViewerWords.display(index + 1) : display.name }
-    state.displayIDs = watching.displays.map(\.id)
-    let shown = watching.displays.firstIndex { $0.id == watching.display?.id } ?? 0
-    state.shownDisplayName = state.displays[shown]
-    state.shownDisplay = shown
+    state.displays = zip(watching.displays, names(of: watching.displays))
+      .map { DisplayChoice(id: $0.id, name: $1) }
+    let shown = state.displays.first { $0.id == watching.display?.id } ?? state.displays.first
+    state.shownDisplay = shown?.id
   }
 
   // Why the session's picture doesn't come, if something stops it. Only a locked Mac, a closed one, or one without

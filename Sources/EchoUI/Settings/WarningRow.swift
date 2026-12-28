@@ -1,41 +1,36 @@
 import SwiftUI
 
-/// A problem as its own row under the switch it belongs to, in a ``FormGroup``: a warning in a tile's width, so the
-/// line starts under the names, one line, and the step that fixes it.
+/// A problem as its own row under the row it belongs to in the Mac's Settings: a warning, what is wrong, and the step
+/// that fixes it.
 struct WarningRow: View {
   let row: WarningRowState
   let send: (SettingsEvent) -> Void
-  @Environment(\.formLook) private var look
 
   var body: some View {
-    HStack(spacing: look.tileGap) {
+    HStack(spacing: Spacing.s) {
       Image(systemName: "exclamationmark.triangle.fill")
-        .font(.system(size: ControlLayout.warningSymbol))
         .foregroundStyle(Colors.waiting)
-        .frame(width: look.tile)
         .accessibilityHidden(true)
       Text(row.text)
-        .font(Typography.small)
         .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: Spacing.s)
+      Spacer(minLength: SettingsLayout.rowGap)
       if let action = row.action {
         Button(action.title) { send(action.event) }
           .buttonStyle(.capsule(.quiet, .small))
       }
     }
-    .padding(look.rowInset)
-    .frame(minHeight: look.rowHeight)
+    .font(Typography.settingsDetail)
+    .padding(SettingsLayout.problemInset)
     .accessibilityElement(children: .contain)
   }
 }
 
 #if DEBUG
-  #Preview("Under the share switch") {
-    FormGroup(look: .card) {
-      SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
-      WarningRow(row: PreviewStates.cantListen) { _ in }
+  #Preview("Under Open at login") {
+    FormGroup(look: .settings, rowsLead: .nothing) {
+      SwitchRow(row: PreviewStates.settingsLoginProblem.openAtLogin) { _ in }
+      WarningRow(row: PreviewStates.openAtLoginProblem) { _ in }
     }
-    .padding()
-    .frame(width: SettingsLayout.formWidth)
+    .sampleSettings()
   }
 #endif

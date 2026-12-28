@@ -9,7 +9,8 @@
   /// the words the zoom is for; with no pad, in the map's place on the overlay chips' ground, as the map is. Each has
   /// its own place whether the other shows or not, so neither comes under the finger that tapped the other. They fade
   /// in once the keyboard and the pad on it rest, glide to where the pad's foot takes them while they show, and fade
-  /// out where they stand. Each is reachable across ``ZoomHintLook/reach``.
+  /// out where they stand. Each is reachable across ``ZoomHintLook/reach``. VoiceOver has both as the stage's
+  /// actions.
   final class StageMapButtons: UIView {
     /// How large the two are side by side, as they stand on the pad.
     static let pair = CGSize(width: ZoomHintLook.button * 2 + ZoomHintLook.mapInset, height: ZoomHintLook.button)
@@ -27,15 +28,11 @@
     /// Creates the buttons, hidden.
     init() {
       super.init(frame: .zero)
-      for (button, symbol, name) in [
-        (map, ZoomHintLook.showMapSymbol, MobileWords.showMap),
-        (back, ZoomHintLook.backToClickSymbol, MobileWords.backToClick),
-      ] {
+      for (button, symbol) in [(map, ZoomHintLook.showMapSymbol), (back, ZoomHintLook.backToClickSymbol)] {
         let size = UIImage.SymbolConfiguration(pointSize: ZoomHintLook.buttonSymbol, weight: .medium)
         button.setImage(UIImage(systemName: symbol, withConfiguration: size), for: .normal)
         button.layer.cornerRadius = ZoomHintLook.button / 2
         button.layer.cornerCurve = .continuous
-        button.accessibilityLabel = name
         button.alpha = .zero
         addSubview(button)
       }

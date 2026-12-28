@@ -27,28 +27,25 @@ package struct ThisDevice {
   /// Reads this device's key and paired Macs from its keychain, making the key the first time.
   ///
   /// - Parameters:
-  ///   - name: The name its certificate carries.
   ///   - file: Where a copy of the paired list is kept for older builds of Echo, as on a Mac; nil for none.
   ///   - lock: The lock every copy of Echo takes to change the list, as on a Mac; none by default.
   /// - Returns: This device.
   /// - Throws: ``LinkError/identityUnavailable`` when the keychain can't give or keep the key.
   package static func keychain(
-    name: String,
     file: URL? = nil,
     lock: ListLock = ListLock(nil)
   ) throws(LinkError) -> ThisDevice {
-    try read(name: name, file: file, lock: lock, key: Identity.keychain(name:), keeping: .keychain())
+    try read(file: file, lock: lock, key: Identity.keychain, keeping: .keychain())
   }
 
   // The same, with the key and the list's keeping given, as a test gives them.
   static func read(
-    name: String,
     file: URL?,
     lock: ListLock,
-    key: (String) throws(LinkError) -> (identity: Identity, moved: Bool),
+    key: () throws(LinkError) -> (identity: Identity, moved: Bool),
     keeping: ListKeeping
   ) throws(LinkError) -> ThisDevice {
-    let (identity, moved) = try key(name)
+    let (identity, moved) = try key()
     let store = PairedMacsStore(keeping: keeping, seal: identity.seal, file: file, lock: lock)
     return ThisDevice(identity: identity, store: store, keyMoved: moved)
   }

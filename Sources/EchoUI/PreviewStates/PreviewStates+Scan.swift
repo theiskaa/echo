@@ -209,7 +209,10 @@
         scanEnding(
           "scan-not-allowed",
           title: "Studio didn't allow this \(device)",
-          body: "Nobody allowed it there in time. Show a new code on Studio, then scan again.",
+          body: """
+            It was turned down, nobody answered in time, or Studio was busy with another request. Wait a minute, then \
+            scan a new code there.
+            """,
           status: "Not allowed",
           symbol: "hand.raised.fill"
         ),

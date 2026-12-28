@@ -169,9 +169,7 @@ final class RecordedFront {
       surface: VisitSurface(
         renderer: { [self] in
           record(.renderer)
-          var renderer = PictureRenderer(layer: layer)
-          renderer?.drew = { [kept] in kept.drew($0, $1) }
-          return renderer
+          return await PictureRenderer(layer: layer) { [kept] in kept.drew($0, $1) }
         },
         begin: { [self] _ in record(.begin) },
         end: { [self] in record(.end) },

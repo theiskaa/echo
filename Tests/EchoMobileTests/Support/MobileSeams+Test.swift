@@ -12,7 +12,7 @@ extension MobileSeams {
   /// device up since zero, whose date and time stay at ``testDate`` unless the test moves them, a cool device on its
   /// own Wi-Fi unless the test scripts its signals, haptics as the test says, none unless it does, played where the
   /// test hears them, Settings opening as the test records it, a camera that can't scan unless the test gives one,
-  /// version 1.0, build 7, a path through a tunnel, which only the app's own search asks: a test gives its search a
+  /// version 1.0, a path through a tunnel, which only the app's own search asks: a test gives its search a
   /// tunnel of its own, and no speaker.
   ///
   /// - Parameters:
@@ -23,6 +23,7 @@ extension MobileSeams {
   ///   - signals: What the device says of itself.
   ///   - playsHaptics: Whether the device plays haptics.
   ///   - haptics: What plays them.
+  ///   - announce: Has VoiceOver say something.
   ///   - openSettings: Opens Echo's page in the system's Settings.
   ///   - openUpdates: Opens the app Echo is updated in.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
@@ -41,6 +42,7 @@ extension MobileSeams {
     signals: DeviceSignals = .cool,
     playsHaptics: Bool = false,
     haptics: HapticPlayer = .none,
+    announce: @escaping @MainActor @Sendable (String) -> Void = { _ in },
     openSettings: @escaping @MainActor @Sendable () -> Void = {},
     openUpdates: @escaping @MainActor @Sendable () -> Void = {},
     hardwareKeyboard: Bool = true,
@@ -62,12 +64,13 @@ extension MobileSeams {
       signals: signals,
       playsHaptics: playsHaptics,
       haptics: haptics,
+      announce: announce,
       openSettings: openSettings,
       openUpdates: openUpdates,
       hardwareKeyboard: { hardwareKeyboard },
       hardwareKeyboardChanges: { keyboardChanges },
       camera: camera,
-      version: ("1.0", "7"),
+      version: "1.0",
       tunnel: { true },
       soundOutput: .none
     )

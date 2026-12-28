@@ -323,7 +323,7 @@ enum KeyRowFit {
     return key * KeyRowLayout.toolExtra / KeyRowLayout.key
   }
 
-  /// The row's layout for its keys card by card (``layout(width:key:left:middle:right:)``).
+  /// The row's layout for its keys card by card (``layout(width:key:left:middle:right:shortcuts:stacks:)``).
   ///
   /// - Parameters:
   ///   - width: The row's width.

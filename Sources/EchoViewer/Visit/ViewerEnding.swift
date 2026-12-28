@@ -6,6 +6,8 @@ public enum ViewerEnding: Equatable, Sendable {
   case cantReach(afterDrop: Bool)
   /// It didn't answer, and Tailscale is off on this device, so only a Mac on this network could have.
   case tailscaleOff
+  /// It let this device in, which couldn't save it among its paired Macs, as each visit does.
+  case unsaved
   /// The person there said no, or didn't answer in time.
   case notApproved
   /// The other Mac still knows this one, but this one lost its pairing: asking again can't help, removing it there
@@ -13,7 +15,10 @@ public enum ViewerEnding: Equatable, Sendable {
   case lostPairing
   /// The person there ended the session.
   case stopped
-  /// The Mac at that address isn't the one paired: a clean install there, or another Mac.
+  /// Another account came in front there, and Echo shares only the account in front.
+  case otherAccount
+  /// The Mac at that address isn't the one paired: a clean install there, another account in front, or
+  /// another Mac.
   case otherKey
   /// It runs another version of Echo: a newer one than this Mac's, or an older one.
   case otherVersion(newer: Bool)
@@ -35,6 +40,8 @@ public enum ViewerEnding: Equatable, Sendable {
     switch error {
     case .tailscaleOff:
       self = .tailscaleOff
+    case .pairedMacsUnsaved:
+      self = .unsaved
     // A Mac that ends a try before its welcome said no to nothing, as one closing for an update: that is a link that
     // went, as any drop. Only a no the person there gave is one.
     case .declined:

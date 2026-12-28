@@ -17,7 +17,8 @@ extension PicturePane {
       return
     }
     let room = scroller.frame
-    hint.show(ViewerWords.zoomHint(value, fit: fit), in: room, reduceMotion: reduceMotion())
+    let words = restsAtActualUnderFit ? ViewerWords.actualSizeHint : ViewerWords.zoomHint(value, fit: fit)
+    hint.show(words, in: room, reduceMotion: reduceMotion())
     if hintTimer == nil, let wait = zooms.hint.goes(after: now) {
       hintTimer = hintGoes(after: wait)
     }
@@ -125,6 +126,10 @@ extension PicturePane {
     guard zooms.phase.isIdle, !resizes else {
       return
     }
+    // Not as the room changes size, when the clip view keeps the corner of what shows rather than its middle.
+    if zoomRoom == zooms.room {
+      keepMiddle()
+    }
     if zooms.handMoves {
       moveAsks()
     } else {
@@ -151,12 +156,6 @@ extension PicturePane {
 
   // Acts on the pane after `wait` on its clock, unless cancelled first or the pane is gone.
   func after(_ wait: Duration, then: @escaping @MainActor (PicturePane) -> Void) -> Task<Void, Never> {
-    // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
-    Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
-        return
-      }
-      then(self)
-    }
+    clock.after(wait, on: self, then: then)
   }
 }

@@ -19,7 +19,7 @@ struct PadSearch: View {
           .font(Typography.small)
           .foregroundStyle(.secondary)
           .opacity(state.showsDetail ? 1 : 0)
-          .accessibilityHidden(!state.showsDetail)
+          .accessibilityHidden(while: !state.showsDetail)
       }
       .multilineTextAlignment(.center)
       .frame(maxWidth: PadSearchLayout.width)

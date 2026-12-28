@@ -4,7 +4,7 @@ public enum ScanEvent: Equatable, Sendable {
   /// the other ways, scanning where the camera can.
   case open
   /// The camera read a code.
-  case read(CodeText)
+  case read(HiddenText)
   /// The sheet's ✕, Cancel after a read, or the sheet put away.
   case cancel
   /// Other ways to add a Mac, on the home with no Mac or in the introduction: opens the sheet with them and no camera,
@@ -15,4 +15,6 @@ public enum ScanEvent: Equatable, Sendable {
   case typeName
   /// The camera couldn't start, or stopped by itself.
   case failed
+  /// The system took the camera away, as another app shares the screen with Echo, or gave it back.
+  case interrupted(Bool)
 }

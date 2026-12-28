@@ -82,10 +82,10 @@ struct MessageTail: View {
   // that is broken.
   @ViewBuilder private func helpLine(_ lead: String, path: String?) -> some View {
     // Secondary, not tertiary: tertiary is under 2.3:1 on the stage in either appearance.
-    let lead = Text(lead)
-      .font(Typography.help)
-      .foregroundStyle(.secondary)
     if let path {
+      let lead = Text(lead)
+        .font(Typography.help)
+        .foregroundStyle(.secondary)
       let strong = Text(path)
         .font(Typography.helpStrong)
         .foregroundStyle(.secondary)
@@ -99,9 +99,9 @@ struct MessageTail: View {
       }
       .accessibilityElement(children: .combine)
     } else {
-      BalancedLines {
-        lead
-      }
+      EvenWords(lead)
+        .font(Typography.help)
+        .foregroundStyle(.secondary)
     }
   }
 }

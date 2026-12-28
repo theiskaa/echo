@@ -51,6 +51,7 @@ extension ControlMessage: LaneMessage {
     case MayUnlock.kind: .mayUnlock(try Framing.decode(MayUnlock.self, from: body))
     case Lid.kind: .lid(try Framing.decode(Lid.self, from: body))
     case TypesLate.kind: .typesLate(try Framing.decode(TypesLate.self, from: body))
+    case OtherAccount.kind: .otherAccount(try Framing.decode(OtherAccount.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -96,6 +97,7 @@ extension ControlMessage: LaneMessage {
     case .mayUnlock(let message): Framing.encode(message)
     case .lid(let message): Framing.encode(message)
     case .typesLate(let message): Framing.encode(message)
+    case .otherAccount(let message): Framing.encode(message)
     }
   }
 
@@ -107,7 +109,7 @@ extension ControlMessage: LaneMessage {
       .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
       .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace, .sound,
-      .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate:
+      .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate, .otherAccount:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

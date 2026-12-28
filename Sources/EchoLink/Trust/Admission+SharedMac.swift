@@ -133,7 +133,7 @@ extension Admission {
       try await say(.pairResult(PairResult(allowed: false)), on: link, pause: pause)
       throw .declined(viewer)
     }
-    // The one exchange at a time, which `begin` limited: it waits on the person, not at the door.
+    // The one exchange at a time, which `begin` limited: from here it waits on the person, not at the door.
     link.cleared()
   }
 

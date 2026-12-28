@@ -21,10 +21,7 @@ struct VisitLeftBehindTests {
     PairedMac(name: "Work", address: "Work.local", key: workKey, mayConnectHere: false)
   }
 
-  @Test(
-    "a copy made on a Mac just left still lands here when control was taken there",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a copy made on a Mac just left still lands here when control was taken there")
   func lastCopyLands() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -38,10 +35,7 @@ struct VisitLeftBehindTests {
     await drained(visit)
   }
 
-  @Test(
-    "a copy made here after a Mac was left is kept: that Mac's last copy coming after it never replaces it",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a copy made here after a Mac was left is kept: that Mac's last copy coming after it never replaces it")
   func newerCopyHereKept() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -55,10 +49,7 @@ struct VisitLeftBehindTests {
     #expect(front.clipboard.written.isEmpty)
   }
 
-  @Test(
-    "a copy made on a Mac switched from lands here, judged by that Mac's let go and never the next one's",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a copy made on a Mac switched from lands here, judged by that Mac's let go and never the next one's")
   func switchedFromCopyLands() async throws {
     let ((first, studioMac), (second, workMac), close) = RecordedFront.studioPairs(then: workKey)
     defer { close() }
@@ -79,10 +70,7 @@ struct VisitLeftBehindTests {
     #expect(front.clipboard.written == [copy])
   }
 
-  @Test(
-    "a picture still coming from a Mac switched from lands here once it comes, while the next Mac is only watched",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture still coming from a Mac switched from lands here once it comes, while the next Mac is only watched")
   func switchedFromPictureLands() async throws {
     let (front, visit, studioMac, workMac, closing) = try await switchingWithPicture()
     defer { closing() }
@@ -99,10 +87,7 @@ struct VisitLeftBehindTests {
     #expect(front.clipboard.placed.count == 1)
   }
 
-  @Test(
-    "a picture still coming from a Mac switched from never lands once the next Mac is controlled",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture still coming from a Mac switched from never lands once the next Mac is controlled")
   func switchedFromPictureStops() async throws {
     let (front, visit, studioMac, workMac, closing) = try await switchingWithPicture()
     defer { closing() }
@@ -122,10 +107,7 @@ struct VisitLeftBehindTests {
     #expect(front.clipboard.placed.isEmpty)
   }
 
-  @Test(
-    "a copy made on a Mac only watched never lands here, during the visit or as it is left",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a copy made on a Mac only watched never lands here, during the visit or as it is left")
   func watchedCopyNeverLands() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -256,6 +238,24 @@ struct VisitLeftBehindTests {
     #expect(visit.drainingVisits == 1)
     _ = try await mac.saidUntilAnswered()
     await drained(visit)
+    await #expect(throws: LinkError.self) {
+      while true {
+        _ = try await mac.control.receive()
+      }
+    }
+  }
+
+  @Test("Echo quitting just after a visit was left closes its link at once, a last copy's time not waited out")
+  func quitAfterLeaving() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let front = try await RecordedFront.paired(over: link)
+    let visit = front.openStudio(on: clock)
+    try await mac.welcome()
+    await untilObserved { visit.shown?.letIn == true }
+    visit.disconnect()
+    await visit.leave()
+    #expect(visit.drainingVisits == 0)
     await #expect(throws: LinkError.self) {
       while true {
         _ = try await mac.control.receive()

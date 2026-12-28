@@ -24,7 +24,15 @@ struct UpdateCheckTests {
       recover: { true }
     )
     let clock = AppClock(now: { .distantPast }, pause: { try await pauses.pause($0) })
-    return UpdateCheck(steps: steps, clock: clock, build: build, macOS: macOS, isQuiet: { quiet }, show: show)
+    return UpdateCheck(
+      steps: steps,
+      clock: clock,
+      build: build,
+      macOS: macOS,
+      isQuiet: { quiet },
+      answered: {},
+      show: show
+    )
   }
 
   @Test("a check the person asked for that finds nothing newer says so for a moment, then says nothing")

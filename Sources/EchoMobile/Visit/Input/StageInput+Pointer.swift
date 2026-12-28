@@ -48,17 +48,24 @@ extension StageInput {
       // A button the pad's drag holds comes up before a mouse or the Pencil presses it again, so one owner lets it go.
       if button == Click.primary, padDrag.letGo() {
         release(button, at: point, in: picture)
+        lessonDragCut()
       }
-      let messages = pointer.press(button, at: point, in: picture, time: time, reach: reach)
-      // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
-      if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
-        pressed.insert(button)
-        if !practises(input) {
-          clicked(button, at: point, in: picture)
+      let row = pointer.row
+      for message in pointer.press(button, at: point, in: picture, time: time, reach: reach) {
+        let landed = send(message, by: input)
+        // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
+        guard case .click = message else {
+          continue
         }
-      }
-      for message in messages {
-        send(message, by: input)
+        if landed {
+          clicked(button, at: point, in: picture)
+        } else if !practises(input) {
+          // It landed nowhere: it holds nothing and counts in no row.
+          send(pointer.release(button, at: point, in: picture), by: input)
+          pointer.row = row
+          return .watching
+        }
+        pressed.insert(button)
       }
     case .picksApp:
       picking.insert(button)
@@ -75,7 +82,8 @@ extension StageInput {
     /// It only picked the app under the pointer in the Mac's switcher.
     case picksApp
     /// It went nowhere: the person only watches and Control bounced, the list of Macs covered the picture and went, or
-    /// a display switched to isn't shown yet, so it counts toward no double click either.
+    /// the picture takes no click until a new start's, or a display switched to, shows, so it counts toward no double
+    /// click either.
     case watching
   }
 
@@ -138,7 +146,7 @@ extension StageInput {
     }
     guard controlling else {
       // Over a paused picture it was meant to go, so what is typed after it is for where it would have clicked.
-      hold.acts(at: elapsed())
+      words.hold.acts(at: elapsed())
       if !keysAreTheirs {
         events.watchingInput()
       }
@@ -274,7 +282,7 @@ extension StageInput {
       return
     }
     keys.row { $0.interrupt(held: $1) }
-    for message in pointer.wheel(translation, pointsPerNotch: nil) {
+    for message in pointer.wheel(translation) {
       send(message, by: .keyOrClick)
     }
     keys.row { $0.use(held: $1) }

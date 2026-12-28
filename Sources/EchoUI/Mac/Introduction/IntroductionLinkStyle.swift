@@ -5,7 +5,7 @@ import SwiftUI
 struct IntroductionLinkStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .foregroundStyle(Colors.introductionLink)
+      .foregroundStyle(Colors.accentInk)
       .contentShape(.rect)
       .modifier(HeldScale(isHeld: configuration.isPressed))
   }

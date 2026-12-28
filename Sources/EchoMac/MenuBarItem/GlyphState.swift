@@ -4,7 +4,9 @@ enum GlyphState: Equatable {
   case idle
   /// Approved Macs can open this one.
   case sharing
-  /// Someone is watching or controlling this Mac: the one coloured state.
+  /// Another Mac is open here, watched or controlled: drawn as in use.
+  case visiting
+  /// Someone is watching or controlling this Mac: a capsule in the status colour.
   case inUse
   /// The Mac using this one hears its sound too, by its name: drawn as in use, and said so.
   case hearing(String)

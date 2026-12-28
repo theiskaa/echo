@@ -19,6 +19,8 @@ extension Configuration {
       build: build,
       app: app ?? folder.appending(path: "Echo.app", directoryHint: .isDirectory),
       releases: nil,
+      userGuide: nil,
+      support: nil,
       updateSource: source,
       tailscaleDownload: nil,
       tailscaleApp: folder.appending(path: "Tailscale.app", directoryHint: .isDirectory),

@@ -30,4 +30,22 @@ final class DropReaderTests {
     pasteboard.setString("words", forType: .string)
     #expect(DropReader.dropped(on: pasteboard) == nil)
   }
+
+  @Test("files an app promises, whose names it gives only once they are asked for, are called by how many they are")
+  func promisedAreCounted() throws {
+    for (count, name) in [(1, "1 item"), (3, "3 items")] {
+      pasteboard.clearContents()
+      for _ in 0..<count {
+        let promise = NSFilePromiseProvider()
+        promise.fileType = "public.jpeg"
+        pasteboard.writeObjects([promise])
+      }
+      guard case .promised(let said, let promised, _) = try #require(DropReader.dropped(on: pasteboard)) else {
+        Issue.record("no promise was read")
+        return
+      }
+      #expect(said == name)
+      #expect(promised == count)
+    }
+  }
 }

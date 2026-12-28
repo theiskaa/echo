@@ -59,6 +59,38 @@ struct PickedCopyTests {
     #expect(copied == nil)
   }
 
+  @Test(
+    "a visit that ends while a picked file still waits for its app to write it stops waiting",
+    .timeLimit(.minutes(1))
+  )
+  func endedVisitStopsWaiting() async throws {
+    let root = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let (asked, ask) = AsyncStream.makeStream(of: Void.self)
+    let writer = UnsavedFile(try Self.file("report", in: root), neverSaves: { ask.yield() })
+    NSFileCoordinator.addFilePresenter(writer)
+    defer { NSFileCoordinator.removeFilePresenter(writer) }
+    let copy = Task { await PickedCopy.lent([writer.file]) }
+    await asked.first { true }
+    copy.cancel()
+    #expect(await copy.value == nil)
+  }
+
+  @Test("a file its app is still writing is copied once it is whole, picked by itself or inside a folder")
+  func copiedOnceWritten() async throws {
+    let root = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let folder = root.appending(path: "folder", directoryHint: .isDirectory)
+    let writers = [try Self.file("report", in: root), try Self.file("notes", in: folder)]
+      .map { UnsavedFile($0) }
+    writers.forEach(NSFileCoordinator.addFilePresenter)
+    defer { writers.forEach(NSFileCoordinator.removeFilePresenter) }
+    let copied = try #require(await PickedCopy.lent([writers[0].file, folder]))
+    defer { try? FileManager.default.removeItem(at: copied.folder) }
+    #expect(try Data(contentsOf: copied.files[0]) == UnsavedFile.whole)
+    #expect(try Data(contentsOf: copied.files[1].appending(path: "notes")) == UnsavedFile.whole)
+  }
+
   @Test("a Files picker that picked nothing gives nothing")
   @MainActor
   func nothingPickedGivesNothing() {

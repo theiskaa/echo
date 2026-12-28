@@ -1,13 +1,12 @@
-/// A section as Settings lists it: in the Mac's sidebar, its name; on iOS's first page, also where it stands.
+/// A section as Settings lists it, in the Mac's sidebar and on iOS's first page: its name, and where it stands.
 public struct SettingsSectionRow: Equatable, Sendable, Identifiable {
   /// The section.
   public var section: SettingsSection
-  /// Its name: "Sharing".
+  /// Its name: "Devices".
   public var title: String
-  /// Where it stands, before the chevron on iOS's first page: "Trackpad"; nil for nothing.
+  /// Where it stands: before the chevron on iOS's first page, "Trackpad"; in the Mac's sidebar, what it waits for,
+  /// which a dot at the row's end says; nil for nothing.
   public var value: String?
-  /// The names on its page the Mac's search found, under it in the sidebar while something is searched.
-  public var found: [String]
 
   /// Its identity in lists.
   public var id: SettingsSection {
@@ -15,10 +14,9 @@ public struct SettingsSectionRow: Equatable, Sendable, Identifiable {
   }
 
   /// Creates the row.
-  public init(section: SettingsSection, title: String, value: String? = nil, found: [String] = []) {
+  public init(section: SettingsSection, title: String, value: String? = nil) {
     self.section = section
     self.title = title
     self.value = value
-    self.found = found
   }
 }

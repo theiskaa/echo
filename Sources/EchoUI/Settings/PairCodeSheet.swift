@@ -73,21 +73,21 @@ struct PairCodeSheet: View {
   #Preview("The code, light and dark") {
     LightAndDark(alignment: .top) {
       PairCodeSheet(state: PreviewStates.pairCode) { _ in }
-        .background(Colors.window)
+        .background(PreviewStates.windowGround)
     }
   }
 
   #Preview("Tailscale off on this Mac, light and dark") {
     LightAndDark(alignment: .top) {
       PairCodeSheet(state: PreviewStates.pairCodeNoRoute) { _ in }
-        .background(Colors.window)
+        .background(PreviewStates.windowGround)
     }
   }
 
   #Preview("A device scanned the code: Allow, light and dark") {
     LightAndDark(alignment: .top) {
       PairCodeSheet(state: PreviewStates.pairCodeAllow) { _ in }
-        .background(Colors.window)
+        .background(PreviewStates.windowGround)
     }
   }
 
@@ -97,6 +97,6 @@ struct PairCodeSheet: View {
       PairCodeSheet(state: PreviewStates.pairCodeStopped) { _ in }
       PairCodeSheet(state: PreviewStates.pairCodeSharingOff) { _ in }
     }
-    .background(Colors.window)
+    .background(PreviewStates.windowGround)
   }
 #endif

@@ -38,8 +38,10 @@ extension Visit {
       return
     }
     // A switch between watching and controlling is published in one transaction, so the card, the bar and Watch ·
-    // Control's selection move together, as the ring drawn for it this same turn does.
-    let switched = shown != nil && next != nil && next?.chrome.chosen != shown?.chrome.chosen
+    // Control's selection move together, as the ring drawn for it this same turn does. A first picture that comes
+    // controlled is no switch, nor is the end of a visit that was: neither has a picture to turn on both sides of it.
+    let staged = shown?.onStage == true && next?.onStage == true
+    let switched = staged && next?.chrome.chosen != shown?.chrome.chosen
     if switched, let switching = front.switching {
       switching { shown = next }
     } else {
@@ -49,9 +51,10 @@ extension Visit {
 
   // The screen stays lit for a picture in sight: under the list of Macs or Settings it sleeps by its own idle timer,
   // as a Mac that never stops changing would otherwise keep it lit for good, behind a page that shows a small still of
-  // it at most.
+  // it at most. It stays lit for files on their way to the other Mac too, whatever is over the picture, as a device
+  // that locks by itself leaves the visit and stops them.
   func lightScreen() {
-    let lit = state.screenAwake && !covered
+    let lit = state.screenAwake && !covered || files?.isSending == true
     if lit != screenAwake {
       screenAwake = lit
     }

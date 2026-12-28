@@ -7,8 +7,8 @@ import EchoFront
 nonisolated struct PickRequest: Equatable {
   /// The picker.
   let picker: FilePicker
-  /// The visit it was opened for, by its serial.
-  let serial: Int
+  /// The visit it was opened for, by its opening, which stays as Echo is left for a moment with the picker up.
+  let opening: Int
   /// How often the person had switched between watching and controlling as it opened.
   let switches: Int
   /// Whether the person controlled the Mac as it opened.
@@ -25,7 +25,7 @@ nonisolated struct PickRequest: Equatable {
   ///   - place: Where the picture lands now; nil while no display is drawn.
   init(_ picker: FilePicker, over shown: VisitShown, at place: DisplayPlace?) {
     self.picker = picker
-    serial = shown.serial
+    opening = shown.opening
     switches = shown.switches
     controlled = shown.chrome.mode == .controlling
     self.place = place
@@ -39,7 +39,7 @@ nonisolated struct PickRequest: Equatable {
     guard let shown, !shown.ended else {
       return false
     }
-    return shown.serial == serial
+    return shown.opening == opening
   }
 
   /// Whether Echo may take control for files picked now: opened while watching, over the same visit, which no switch

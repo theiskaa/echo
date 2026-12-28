@@ -9,6 +9,7 @@ import Testing
 
 // A transfer cut short, then taken up on a new stream: the receiver says where it stands, the sender proves the bytes
 // held are its file's, and what lands is the file whole.
+@Suite(.timeLimit(.minutes(1)))
 struct FileResumeTests {
   private static let size = 1_000_000
 
@@ -78,8 +79,9 @@ struct FileResumeTests {
     _ partial: PartialArrival
   ) async throws -> (sent: FileEnd, received: FileArrival, written: Int) {
     let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
-    try await viewer.send(.resume(FileResume(offer: partial.offer)))
-    async let sent = walk.send(.resume(FileResume(offer: partial.offer)), on: viewer, from: source.source)
+    let resume = try #require(FileResume(offer: partial.offer))
+    try await viewer.send(.resume(resume))
+    async let sent = walk.send(.resume(resume), on: viewer, from: source.source)
     guard case .resume = try await host.next() else {
       Issue.record("no resume came")
       return (await sent, .failed(.badEntry), 0)
@@ -259,7 +261,9 @@ struct FileResumeTests {
     ] {
       let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
       try await host.send(.held(held))
-      let end = await walk.send(.resume(FileResume(offer: try walk.dropOffer())), on: viewer, from: source.source)
+      let offer = try walk.dropOffer()
+      let resume = try #require(FileResume(offer: offer))
+      let end = await walk.send(.resume(resume), on: viewer, from: source.source)
       #expect(end == .failed(.badEntry))
     }
   }
@@ -322,10 +326,10 @@ struct FileResumeTests {
   func firstAnswer() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("abc".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
-    let drop = FileResume(offer: try walk.dropOffer())
-    let copy = FileResume(
-      offer: try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 3, name: "a"))
-    )
+    let dropped = try walk.dropOffer()
+    let drop = try #require(FileResume(offer: dropped))
+    let copied = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 3, name: "a"))
+    let copy = try #require(FileResume(offer: copied))
     let landing = FileLanding(outcome: .saved, name: "a")
     let cases: [(FileResume, FileMessage?, FileEnd)] = [
       (drop, .landed(landing), .landed(landing)), (drop, .refuse(.noRoom), .refused(.noRoom)),

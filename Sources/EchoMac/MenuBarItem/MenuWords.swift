@@ -32,7 +32,7 @@ enum MenuWords {
     comment: "Panel: the title of the problem when sharing couldn't start"
   )
   static let anotherCopy = String(
-    localized: "Another copy of Echo may be open. Quit it, then try again.",
+    localized: "Another copy of Echo may be open, here or in another account. Quit it, then try again.",
     comment: "Panel: why sharing couldn't start, and what to do"
   )
   static let tryAgain = String(localized: "Try Again", comment: "Panel: starts sharing again after it couldn't start")
@@ -51,7 +51,7 @@ enum MenuWords {
   static let listLost = String(
     localized: """
       This Mac's list of paired Macs was lost, so Echo started a new one. On each Mac paired with this one, remove \
-      this Mac with the ⋯ menu on its card in Settings › Macs, then pair again.
+      this Mac with the ⋯ menu beside it in Settings › Devices, then pair again.
       """,
     comment: "Settings and the introduction: the saved list of paired Macs was gone or couldn't be trusted at launch"
   )
@@ -102,6 +102,10 @@ enum MenuWords {
       comment: "Menu bar item, spoken: another Mac uses this one and hears what it plays"
     )
   }
+  static let visiting = String(
+    localized: "Connected to another Mac",
+    comment: "Menu bar item, spoken: this Mac shows another one"
+  )
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
 
   static let controlling = String(

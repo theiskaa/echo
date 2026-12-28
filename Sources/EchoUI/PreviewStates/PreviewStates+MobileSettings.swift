@@ -36,6 +36,13 @@
         filesFootnote: """
           Where files you send or paste to a Mac go. Files you drag onto its screen land where you drop them.
           """,
+        haptics: SwitchRowState(
+          title: "Haptics",
+          detail: "A light tap for keys and clicks",
+          isOn: true,
+          symbol: SettingsRowSymbols.haptics,
+          tint: .pink
+        ),
         saveEnergy: SwitchRowState(
           title: "Save Energy",
           detail: nil,
@@ -44,13 +51,20 @@
           tint: .green
         ),
         saveEnergyNote: "Fewer frames a second in Low Power Mode and Low Data Mode.",
+        startInControl: SwitchRowState(
+          title: "Start in Control",
+          detail: nil,
+          isOn: false,
+          symbol: SettingsRowSymbols.control,
+          tint: .blue
+        ),
+        startInControlNote: "Take control as soon as a Mac opens, when it lets you.",
         keyboard: MobileKeyboardSettingsState(
           keys: "Keys",
           customize: "Customize Keys",
           editor: keyRowEditor,
           shortcutForm: shortcutEditor,
           showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "When I touch", "Never"], chosen: 1),
-          haptics: SwitchRowState(title: "Haptics", detail: "A light tap for keys, clicks and gestures", isOn: true),
           keysFootnote: "Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.",
           typing: "Typing",
           zoomToType: SwitchRowState(title: "Zoom to Type", detail: "The picture follows where you type", isOn: true),
@@ -63,6 +77,7 @@
             title: "Take or give back control",
             detail: nil,
             change: "Change Shortcut…",
+            changeLabel: "Change Shortcut…",
             reset: nil
           ),
           shortcutShown: "⌘ /",
@@ -91,7 +106,8 @@
             chosen: 0
           ),
           pointingLine: "Slide to move the pointer, tap to click.",
-          pointingFootnote: "A Mac can have its own way of pointing, on its page.",
+          macs: [MacPointingState(id: "studio", page: "studio", name: "Studio", way: "Touch")],
+          pointingFootnote: "Studio has its own way of pointing, so the choice above doesn't change it.",
           trackpadTitle: "Trackpad",
           trackingSpeed: SliderRowState(title: "Speed", steps: 5, step: 2, spoken: "3 of 5"),
           leftHanded: SwitchRowState(title: "Left Hand", detail: "Right click moves to the left corner", isOn: false),
@@ -106,7 +122,7 @@
           lessonFootnote: lessonAgain.footnote
         ),
         gestures: gestures,
-        aboutTitle: "Echo 0.1.0 (1)",
+        aboutTitle: "Echo 0.1.0",
         aboutNote: "Your Mac's screen comes straight to you. No account, no servers."
       )
     }

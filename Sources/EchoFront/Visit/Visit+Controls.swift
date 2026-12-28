@@ -99,7 +99,7 @@ extension Visit {
     case .wantSound(let wanted):
       session?.wantSound(wanted)
     case .unlock(let password):
-      unlock(password)
+      unlock(password.text)
     }
   }
 
@@ -303,13 +303,18 @@ extension Visit {
     }
     state.choose(next)
     if next == .controlling {
-      input?.tookControl()
-      // This visit has the clipboard now: what the visits left behind still bring by themselves stops.
-      for fetches in lettingGo.values {
-        fetches.withdraw()
-      }
+      hasControl()
     }
     redraw()
+  }
+
+  // Control was taken: this visit has the clipboard now, and what the visits left behind still bring by themselves
+  // stops.
+  func hasControl() {
+    input?.tookControl()
+    for fetches in lettingGo.values {
+      fetches.withdraw()
+    }
   }
 
   // Asks for the picture again, as Try Again under a stopped one does, or as the Mac's lid opens or it unlocks.
@@ -334,6 +339,13 @@ extension Visit {
     guard state.tryAgain() else {
       return
     }
+    restart()
+  }
+
+  // Begins the ended visit's sessions anew, its state already open again: as Try Again does, or once it is paired
+  // again.
+  func restart() {
+    opensAsChosen()
     visiting = state.visiting
     renewFilesAndInput()
     beginPicture()

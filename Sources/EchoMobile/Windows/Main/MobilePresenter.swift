@@ -27,7 +27,7 @@ import Foundation
 /// leads nowhere, so the page of a Mac with one says that Local Network is off too. While the introduction shows
 /// (``MobileIntroductionPresenter``) nothing stands on the page or in its bar under it, also as a visit pairs there.
 enum MobilePresenter {
-  private static let download = URL(string: "https://echotail.net")
+  static let download = URL(string: "https://echotail.net")
 
   /// The window.
   ///
@@ -38,7 +38,8 @@ enum MobilePresenter {
   ///   - picture: What the stage knows of the visit's picture now.
   ///   - overlays: What stands over the window and the picture: Settings, Help, the saving card, the keys row, the
   ///     strip and the View menu's items.
-  ///   - preferences: This device's name, the pad's corner, the keys row's cards and how fingers point on each Mac.
+  ///   - preferences: This device's name, the pad's corner, the keys row's cards, how fingers point on each Mac, and
+  ///     whether a Mac opens controlled.
   ///   - introduction: What the introduction's page goes by, while one shows; nil otherwise.
   /// - Returns: What the window draws.
   static func state(
@@ -76,6 +77,9 @@ enum MobilePresenter {
     let (opening, visiting) = visit?.letIn == true && visitPage != nil ? (nil, live) : (live, nil)
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
     let forgets = forgets(macs, paired: paired, looks: looks, here: facts.here)
+    // Where every Mac opens controlled, a tap does what Take Control would, so it isn't offered beside it.
+    let controllable =
+      preferences.startsInControl ? [] : controllable(rows, opening: opening, visiting: visiting)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
     // it to another page; with no Mac paired or chosen, nothing is, and the page says how to add the first one.
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
@@ -103,7 +107,6 @@ enum MobilePresenter {
     let showsVisit = selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked)
     if introduction == nil, showsVisit, let page = visitPage {
       (bar, visitStage) = Self.shown(page.0, page.1)
-      bar?.controls?.between = picture.between
     }
     if isHidden, case .message(let ending) = visitStage {
       visitStage = .message(blamingLocalNetwork(ending))
@@ -150,6 +153,7 @@ enum MobilePresenter {
           editor: editor
         ),
         steps: availability == .notSharing ? HomeWords.turnOnSharing(row.name) : [],
+        control: controllable.contains(mac.id) ? HomeWords.openControlling : nil,
         // It stays while the Mac is asked once more, so the page doesn't change under the finger for a moment.
         otherKey: mac.otherKey && visiting != mac.id ? otherKeyNote : nil,
         naming: field
@@ -202,7 +206,14 @@ enum MobilePresenter {
         visit: visit,
         visitRow: visitRow,
         directory: directory,
-        menu: MacRowMenuState(rename: MobileWords.rename, details: HomeWords.details, forgets: forgets),
+        menu: MacRowMenuState(
+          openControlling: HomeWords.openControlling,
+          controllable: controllable,
+          rename: MobileWords.rename,
+          details: HomeWords.details,
+          forgets: forgets
+        ),
+        controls: preferences.startsInControl,
         editor: editor,
         camera: selection.scan.camera
       ),
@@ -242,12 +253,18 @@ enum MobilePresenter {
     return LocalNetworkNoteState(text: MobileWords.localNetworkOff, openSettings: MobileWords.openSettings)
   }
 
-  /// What the scan sheet says of a read that wasn't a code to act on.
+  /// What the scan sheet says over the camera in the place of how to scan: that the system took the camera away, or
+  /// what was wrong with a read that wasn't a code to act on.
   ///
-  /// - Parameter refused: The read, if the last one was such.
+  /// - Parameters:
+  ///   - refused: The last read that wasn't a code to act on, while the sheet says so.
+  ///   - interrupted: Whether the system took the camera away.
   /// - Returns: The words; nil for none, or for a code to act on.
-  static func scanNote(_ refused: ScanRead?) -> String? {
-    switch refused {
+  static func scanNote(_ refused: ScanRead?, interrupted: Bool) -> String? {
+    guard !interrupted else {
+      return MobileWords.cameraInterrupted
+    }
+    return switch refused {
     case .notEcho: MobileWords.notEchoCode
     case .newer: MobileWords.newerCode
     case .open, .pair, nil: nil
@@ -270,7 +287,7 @@ enum MobilePresenter {
         scanned: MobileWords.scannedMac(name),
         mac: (visit?.icon ?? .laptop).symbol,
         device: (here.inHand.ownIcon ?? .iPad).symbol,
-        title: asks ? MobileWords.clickAllow(name) : MobileWords.connectingTo(name),
+        title: asks ? ViewerWords.allowTitle(name, here: here) : MobileWords.connectingTo(name),
         detail: asks ? MobileWords.sheetAsks(here) : nil,
         waiting: ViewerWords.waitingTitle(name),
         cancel: MobileWords.cancel
@@ -281,7 +298,7 @@ enum MobilePresenter {
       close: MobileWords.closeScan,
       camera: scan.showsCamera,
       aim: MobileWords.scanAim,
-      note: scanNote(scan.refused),
+      note: scanNote(scan.refused, interrupted: scan.interrupted),
       typeName: scan.keepsCamera ? MobileWords.typeName : nil,
       nameAsks: scan.nameAsks,
       page: page,
@@ -300,6 +317,19 @@ enum MobilePresenter {
       note: MobileWords.cameraNote(camera, here: here),
       openSettings: camera == .denied ? MobileWords.openSettings : nil
     )
+  }
+
+  // The paired Macs a tap would open to watch, by their rows' ids, one that didn't answer a look too, and one being
+  // opened: what offers it stays in place beside Watch, never gone from under a thumb as a look ends. Not one that
+  // answered with another key, which the visit only explains, nor one with no address to try.
+  private static func controllable(_ rows: [ListedRow], opening: String?, visiting: String?) -> Set<String> {
+    let there = rows.map(\.mac)
+      .filter { mac in
+        let tap = HomeTap.of(mac, opening: opening == mac.id, visiting: false, hasPaired: true)
+        let opens = tap == .open || tap == .busy
+        return opens && mac.pairedKey != nil && visiting != mac.id && !mac.otherKey && mac.address != nil
+      }
+    return Set(there.map(\.id))
   }
 
   // Forget for each paired Mac listed, by its row's id.
@@ -362,13 +392,15 @@ enum MobilePresenter {
       saysOpened: false,
       status: .line(HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords)))
     )
-    // While another Mac is open here, opening this one leaves it, as its row says.
+    // While another Mac is open here, opening this one leaves it, as its row says. One never paired pairs, as its row
+    // on the home says.
     let name = row.name.inSentence
-    let opens = visiting == nil ? MobileWords.open(name) : row.open
+    let pairs = mac.pairedKey == nil && visiting != mac.id
+    let opens = pairs ? MobileWords.pairWith(name) : visiting == nil ? MobileWords.open(name) : row.open
     let tryAgain = visiting == nil ? HomeWords.tryAgain : row.open
     switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
     case .offline:
-      page.line = MobileWords.offlineWakeIt
+      page.line = MacWords.offlineHint
       (page.open, page.canOpen) = mac.address == nil ? (MobileWords.offlineButton, false) : (tryAgain, true)
     case .outOfReach:
       (page.line, page.open, page.note) = (MobileWords.cantReachHere, tryAgain, nil)

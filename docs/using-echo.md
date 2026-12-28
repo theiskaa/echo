@@ -18,7 +18,7 @@ Echo will ask for a few permissions as you set it up.
 | Click and type on this Mac | Accessibility, called Device Control and Data Access on newer versions of macOS |
 | Find nearby devices | Local Network |
 
-You can check the screen and control permissions in **Echo → Settings → Sharing**.
+You can check the screen and control permissions in **Echo → Settings → Permissions**.
 If Echo offers to **Reopen**, click it to apply the change.
 
 ## From another Mac
@@ -32,25 +32,30 @@ If Echo offers to **Reopen**, click it to apply the change.
 
 Next time, double-click the Mac in the sidebar, or select it and choose **Open**. You start out
 watching. Press **⌘ Esc** to take control, then press it again to go back to watching. You can
-change the shortcut in Settings.
+change the shortcut in Settings. To take control as soon as a Mac opens, turn on
+**Settings → Keyboard → Start in Control**.
 
 You can have one Mac open at a time. If you pick another in the sidebar, or choose **Pair…**, Echo
-asks before leaving the one that's open.
+asks before leaving the one that's open. A shared Mac shows its screen to one device at a time:
+when another device opens it, the first one is disconnected.
 
 ## From an iPhone or iPad
 
 1. On the shared Mac, click Echo in the menu bar and choose **Pair iPhone or iPad…**.
 2. On your iPhone or iPad, open Echo, tap **Scan Code** and point the camera at the code on the Mac.
-   The first time you open Echo, tap **Get Started**, then **Other Ways to Add a Mac** and
-   **Scan its code** instead.
+   If Echo already has a Mac, tap the scan symbol instead: it's at the bottom of the list, or in the
+   bar when the list is long or the screen is low. The first time you open Echo, tap
+   **Get Started**, then **Other Ways to Add a Mac** and **Scan its code**.
 3. Wait until your iPhone or iPad says **Click Allow**. Check the request on the Mac, then click
-   **Allow** if it's yours. Keep the code private.
-4. Tap the Mac in Echo to open it.
+   **Allow** if it's yours. The Mac then opens by itself. Keep the code private.
 
 Prefer to pair without the camera? Pick a Mac from the list or enter its Tailscale name.
 Echo will ask you to compare the codes on both screens.
 
 ### Point and type
+
+You start out watching: tap **Take Control** to use the Mac. To take control as soon as a Mac
+opens, turn on **Start in Control** in **Settings**.
 
 Tap the picture directly or move the pointer with the trackpad below it. You can type with the
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with
@@ -83,13 +88,21 @@ If you let a MacBook open your iMac, the iMac still needs your approval to open 
 You make these choices on the Mac you're sharing.
 
 - **Control** lets the device click and type. Leave it off if you only want to share the view.
-- **Remember** lets the device reconnect without asking you each time.
+  For an iPhone or iPad that scans a code this isn't asked: before you show the code, open
+  **Settings → This Mac** and set **New devices can** to **Watch**.
+- **Remember** lets the device reconnect without asking you each time. An iPhone or iPad that
+  scanned a code is always remembered.
 - **Sound** lets a remembered device hear everything your Mac plays, including calls and alerts.
   Each connection starts muted. Use the speaker button above the picture to listen.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 
-Sound and Unlock are off by default. You can change them later in **Settings → Macs**.
+Sound and Unlock are off by default. You can change them later in **Settings → Devices**,
+in the **⋯** menu on the device's card.
+
+If your Mac has more than one account, Echo shares only the one in front. When someone switches to
+another account, the connection ends and your device says why. Open the Mac again once your account is
+back in front. A device keeps its pairing with one account on a Mac at a time.
 
 When your Mac locks, file transfers, clipboard sharing and sound stop. Regular clicks and
 keystrokes won't go through until you unlock the Mac. You can do that at the Mac itself or use
@@ -99,6 +112,7 @@ keystrokes won't go through until you unlock the Mac. You can do that at the Mac
 
 | To do this | On the Mac you're using |
 | --- | --- |
+| See another of the Mac's displays | Choose it from the display's name above the picture. On an iPhone or iPad, tap the button with two displays (in a narrow window it's in the **⋯** menu) |
 | See the whole display | Choose **View → Fit** |
 | See text at its original size | Choose **View → Actual Size** |
 | Paste text or files into the other Mac | Take control, click where you want them and press **⌘ V** |
@@ -132,10 +146,10 @@ picture pauses, they do nothing until it's back. Only the key for taking control
 ## Disconnect or remove access
 
 Choose **Disconnect** on the device you're using or click **Stop** in the banner on the shared
-Mac. A remembered device can still reconnect.
+Mac. After **Stop**, a remembered device can reconnect in about 3 minutes.
 
-To make it ask again, open **Settings → Macs** on the shared Mac and choose **Don't Let It Open
-This Mac…** from the **⋯** menu on the device's card. To stop sharing with everyone, turn off
+To make it ask again, open **Settings → Devices** on the shared Mac and choose **Don't Let It
+Open This Mac…** from the **⋯** menu beside the device. To stop sharing with everyone, turn off
 **Share this Mac**.
 
 [Get help](../SUPPORT.md) · [Read the privacy policy](https://echotail.net/privacy) · [Back to Echo](../README.md)

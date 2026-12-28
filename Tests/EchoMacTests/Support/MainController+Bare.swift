@@ -52,7 +52,6 @@ extension MainController {
     if introduced {
       preferences.shared.introduction.resolve(paired: true)
     }
-    let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-main-nowhere")
     let hidden = HiddenWindows()
     let pane = PicturePane.bare(preferences, leftOut: hidden)
     let clock = ManualClock()
@@ -73,19 +72,28 @@ extension MainController {
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      folders: DropFolders(arrivals: nowhere, kept: nowhere, sent: nowhere),
+      folders: .nowhere,
       serving: serving
     )
     if let visit {
       echo.viewer?.visit.shown = visit
     }
+    let configuration = Configuration.fixture(source: nil)
     return MainController(
       echo: echo,
       preferences: preferences,
       permissions: permissions,
-      configuration: .fixture(source: nil),
-      presence: Presence(from: .at(locked: false, onConsole: true)),
-      clock: AppClock(now: { .now }, pause: pause),
+      configuration: configuration,
+      introduction: IntroductionController(
+        echo: echo,
+        preferences: preferences,
+        permissions: permissions,
+        configuration: configuration,
+        presence: Presence(from: .at(locked: false, onConsole: true)),
+        clock: AppClock(now: { .now }, pause: pause),
+        settings: settings,
+        checkUpdates: checkUpdates
+      ),
       pane: pane,
       router: PanelRouter(
         echo: echo,
@@ -97,8 +105,6 @@ extension MainController {
         openPairCode: openPairCode,
         settings: settings
       ),
-      settings: settings,
-      checkUpdates: checkUpdates,
       toggleFullScreen: toggleFullScreen
     )
   }

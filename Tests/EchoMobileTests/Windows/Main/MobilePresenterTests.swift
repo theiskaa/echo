@@ -49,7 +49,6 @@ struct MobilePresenterTests {
     lift: CGFloat = 0,
     last: LastInput? = nil,
     savingOpen: Bool = false,
-    between: Bool = false,
     typed: String = "",
     scan: ScanFacts = ScanFacts(),
     here: Here = .iPad,
@@ -62,6 +61,7 @@ struct MobilePresenterTests {
     zoomMoves: Bool = false,
     rowCards: KeyRowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:],
+    startsInControl: Bool = false,
     forgetFailed: (id: String, why: String)? = nil,
     introduction: MobileIntroductionFacts? = nil
   ) -> MobileMainState {
@@ -91,7 +91,6 @@ struct MobilePresenterTests {
         lines: lines,
         lift: lift,
         last: last,
-        between: between,
         trackpadRoom: trackpadRoom,
         lesson: lesson,
         padLocked: padLocked,
@@ -104,7 +103,8 @@ struct MobilePresenterTests {
         name: name,
         ownName: DeviceKind.iPad.defaultName,
         rowCards: rowCards,
-        picks: picks
+        picks: picks,
+        startsInControl: startsInControl
       ),
       introduction: introduction
     )
@@ -151,7 +151,8 @@ struct MobilePresenterTests {
     scale: ViewerScale = .fit,
     keys: String = "",
     saving: SavingShown? = nil,
-    mode: ViewerMode = .watching
+    mode: ViewerMode = .watching,
+    startedControlled: Bool = false
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -179,6 +180,7 @@ struct MobilePresenterTests {
       ended: ended,
       onStage: onStage ?? chrome.hasPicture,
       pulse: 0,
+      startedControlled: startedControlled,
       typed: typed,
       scanned: scanned
     )
@@ -216,6 +218,41 @@ struct MobilePresenterTests {
     #expect(forget.title == "Forget")
     #expect(forget.question == "Forget Studio?")
     #expect(forget.event == .forgetOpened(ListedMac.choiceID(key: studioKey)))
+  }
+
+  @Test("control on opening is offered, in a row's menu and on the card, only for a paired Mac a tap would open")
+  func menuOffersControl() {
+    var there = studio
+    there.pairedKey = studioKey
+    var notSharing = there
+    (notSharing.id, notSharing.online, notSharing.sharing) = ("Off.local", true, false)
+    var otherKey = there
+    (otherKey.id, otherKey.otherKey) = ("Other.local", true)
+    var away = there
+    (away.id, away.online, away.sharing) = ("Away.local", false, nil)
+    var nowhere = away
+    (nowhere.id, nowhere.address) = ("Nowhere.local", nil)
+    var found = studio
+    found.id = "Desk.local"
+    let menu = state([there, notSharing, otherKey, away, nowhere, found], paired: [pairedStudio.known]).home.menu
+    #expect(menu.controllable == ["Studio.local", "Away.local"])
+    let cards = [there, notSharing, away].map { state([$0], paired: [pairedStudio.known]).home.last?.control }
+    #expect(cards == ["Take Control", nil, "Take Control"])
+    let connecting = state([there], paired: [pairedStudio.known], visit: visit(.connecting)).home
+    #expect(connecting.menu.controllable == ["Studio.local"])
+  }
+
+  @Test("with Start in Control on the card's button says Control, and nothing beside it offers the same")
+  func cardSaysControl() {
+    var there = studio
+    there.pairedKey = studioKey
+    var notSharing = there
+    (notSharing.online, notSharing.sharing) = (true, false)
+    let homes = [there, notSharing].map { state([$0], paired: [pairedStudio.known], startsInControl: true).home }
+    #expect(homes.map(\.last?.button) == ["Control Studio", "Try Again"])
+    #expect(homes.map(\.last?.buttonSymbol) == ["cursorarrow", "arrow.clockwise"])
+    #expect(homes.map(\.last?.control) == [nil, nil])
+    #expect(homes.map(\.menu.controllable) == [[], []])
   }
 
   @Test("a Mac changed from its row has the editor at that row, and every place shows the draft")
@@ -390,7 +427,7 @@ struct MobilePresenterTests {
       var opening = visit(phase)
       opening.chrome.message = nil
       let shown = try #require(page(state([studio], chosen: chosen, visit: opening)))
-      #expect(shown.page.open == "Open Studio")
+      #expect(shown.page.open == "Pair with Studio")
       #expect(!shown.page.canOpen)
       #expect(shown.page.line == MacWords.connecting)
     }
@@ -464,12 +501,13 @@ struct MobilePresenterTests {
     #expect(shown.page.note == nil)
   }
 
-  @Test("a Mac not paired has no facts, and its note says what Open asks")
+  @Test("a Mac not paired has no facts, and its button and note say what pairing asks")
   func unpairedPage() throws {
     let found = PageFacts(here: .iPad, unpaired: [studio.id])
     let shown = try #require(page(state([studio], chosen: chosen, facts: found)))
     #expect(shown.facts == nil)
     #expect(shown.links == nil)
+    #expect(shown.page.open == "Pair with Studio")
     #expect(shown.page.note == MacWords.asksToAllow(here: .iPad))
   }
 
@@ -1111,6 +1149,28 @@ struct MobilePresenterTests {
     #expect(going.search?.detail == MobileWords.keepsTrying)
   }
 
+  @Test("back after some minutes the pad says how long, until the pause goes on; the note, why control was given back")
+  func backAfterAWhile() throws {
+    func picture(_ phase: VisitPhase, _ away: AwayReturn, still: Bool = false) throws -> MobilePictureState {
+      var visit = visit(phase, reconnectingShown: true)
+      visit.chrome.reconnectingDetail = still ? "Still trying" : nil
+      var lines = StageLines()
+      lines.away = away
+      return try #require(state([studio], chosen: chosen, visit: visit, lines: lines).picture)
+    }
+    let serial = visit(.connected(watching)).serial
+    var away = AwayReturn(serial: serial, away: .seconds(6 * 60 + 40), gaveBack: true)
+    let search = try #require(try picture(.reconnecting(watching), away).search)
+    #expect(search.title == "Reconnecting to Studio")
+    #expect(search.detail == "You were away for 6 minutes. It opens to watch. Take control when you're ready.")
+    #expect(search.showsDetail)
+    #expect(try picture(.reconnecting(watching), away, still: true).search?.title == "Looking for Studio")
+    let watched = AwayReturn(serial: serial, away: .seconds(180), gaveBack: false)
+    #expect(try picture(.reconnecting(watching), watched).search?.detail == "You were away for 3 minutes.")
+    away.isBack = true
+    #expect(try picture(.reconnecting(watching), away).search?.title == "Looking for Studio")
+  }
+
   @Test("the list of Macs is away while a picture shows and beside the page while none does")
   func pictureHasTheWindow() {
     #expect(state([studio], chosen: chosen, visit: visit(.connected(watching))).columns == .page)
@@ -1225,14 +1285,6 @@ struct MobilePresenterTests {
     #expect(offered.bar?.controls?.canControl == true)
   }
 
-  @Test("a zoom past Fit shows neither Fit nor 100% chosen in the bar, and Fit again once it is back")
-  func zoomPastFitChoosesNeither() throws {
-    let zoomed = state([studio], chosen: chosen, visit: visit(.connected(watching)), between: true)
-    #expect(try #require(zoomed.bar?.controls).shownScale == nil)
-    let fit = state([studio], chosen: chosen, visit: visit(.connected(watching)))
-    #expect(try #require(fit.bar?.controls).shownScale == .fit)
-  }
-
   @Test("control beginning puts no note over the picture, but the lesson's shows while the stage holds it")
   func noNoteAsControlBegins() throws {
     let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
@@ -1274,6 +1326,14 @@ struct MobilePresenterTests {
     )
     let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
     #expect(try #require(shown.picture).hint == hint)
+  }
+
+  @Test("the line about the keys that switch the Mac's apps shows on a Mac that opened controlled")
+  func switchLineWhereItOpenedControlled() throws {
+    let visit = visit(.connected(watching), mode: .controlling, startedControlled: true)
+    let line = StageLines(switchLine: .appSwitcher, plays: 1)
+    let shown = [StageLines(), line].map { state([studio], chosen: chosen, visit: visit, lines: $0) }
+    #expect(shown.map(\.picture?.hint?.keys) == [nil, "⌥ ⇥"])
   }
 
   @Test("the trackpad's lesson shows its step while the room is a trackpad, naming the Mac, and never off it")

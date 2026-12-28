@@ -71,10 +71,22 @@ struct MobileArrivalsTests {
     #expect(Self.exists(saved.appending(path: "Studio/kept.txt")))
   }
 
-  @Test("nothing arrives anywhere for a front that refuses brought files")
-  func refusing() {
-    let folder = MobileArrivals.refusing.folder("Studio")
-    #expect(folder.room() == nil)
-    #expect(folder.arrival() == nil)
+  @Test("what was still arriving as Echo was stopped goes as the next launch begins, and what was saved stays")
+  func leftoversGo() throws {
+    let (root, saved, arriving) = Self.folders()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let half = arriving.appending(path: "visit/transfer/half.mov")
+    let kept = saved.appending(path: "Studio/kept.txt")
+    for file in [half, kept] {
+      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data("a".utf8)
+        .write(to: file)
+    }
+    let folder = MobileArrivals.disk(saving: saved, arrivingIn: arriving)
+      .folder("Studio")
+    #expect(!Self.exists(half))
+    #expect(Self.exists(kept))
+    let arrival = try #require(folder.arrival())
+    #expect(Self.exists(arrival.folder))
   }
 }

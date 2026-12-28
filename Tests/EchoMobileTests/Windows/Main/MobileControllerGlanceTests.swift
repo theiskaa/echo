@@ -25,7 +25,7 @@ struct MobileControllerGlanceTests {
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
   private let mini = PairedMac(name: "Mini", address: "Mini.local", key: .sample("Mini"), mayConnectHere: false)
   // Longer than a visit left carries on for.
-  private let long = SceneRule.lasting + .seconds(1)
+  private let long = SceneRule.watching + .seconds(1)
   private let soon = Duration.seconds(30)
 
   private func id(_ mac: PairedMac) -> String {
@@ -201,7 +201,7 @@ struct MobileControllerGlanceTests {
 
   @Test("a scene made again opens the Mac it left as long ago by the device's date as a visit carries on, and no later")
   func leftWithinLasting() async throws {
-    let lasting = SceneRule.lasting / .seconds(1)
+    let lasting = SceneRule.watching / .seconds(1)
     let leftAt = { (ago: Double) in MobileSeams.testDate.addingTimeInterval(-ago) }
     let (late, lateKept) = try await made()
     lateKept.left = StageLeft(choiceID: id(studio), scale: .actual, at: leftAt(lasting + 1))

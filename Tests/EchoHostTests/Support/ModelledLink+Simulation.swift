@@ -94,7 +94,7 @@ extension ModelledLink {
       for capture in stride(from: start, to: end, by: Int(Self.captureEvery)) {
         push(capture, .capture)
       }
-      for probe in stride(from: start, to: end + 3_000 * Self.millisecond, by: Int(Self.probeEvery)) {
+      for probe in stride(from: start, to: end + 10_000 * Self.millisecond, by: Int(Self.probeEvery)) {
         push(probe, .probe)
       }
     }

@@ -12,6 +12,8 @@ struct PalettePresenting: ViewModifier {
   let state: PaletteState?
   /// Whether it is in sight, or coming into it: the window draws the keys row away then, on the same curve.
   @Binding var risen: Bool
+  /// How long it waits unseen for the on-screen keyboard before it comes alone.
+  let wait: Wait
   let send: (PaletteEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.keyboardRoom) private var keyboardRoom
@@ -26,9 +28,15 @@ struct PalettePresenting: ViewModifier {
   // How tall the room is whatever a keyboard covers, as it last laid out.
   @State private var whole: CGFloat = .zero
 
-  init(state: PaletteState?, risen: Binding<Bool> = .constant(false), send: @escaping (PaletteEvent) -> Void) {
+  init(
+    state: PaletteState?,
+    risen: Binding<Bool> = .constant(false),
+    wait: Wait = .paletteKeyboard(),
+    send: @escaping (PaletteEvent) -> Void
+  ) {
     self.state = state
     _risen = risen
+    self.wait = wait
     self.send = send
   }
 
@@ -93,8 +101,7 @@ struct PalettePresenting: ViewModifier {
           return
         }
         // Its field never brought the keyboard up: it comes alone.
-        try? await Task.sleep(for: Motion.paletteKeyboardWait)
-        if !Task.isCancelled, waits {
+        if await wait.lasts(), waits {
           rise(on: Motion.paletteIn)
         }
       }

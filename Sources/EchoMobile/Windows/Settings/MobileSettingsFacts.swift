@@ -10,6 +10,8 @@ nonisolated struct MobileSettingsFacts {
   var keys: MobileKeysChoice
   /// How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
   var pointing: TouchMode?
+  /// The Macs with their own way of pointing.
+  var macs: [MacPointing] = []
   /// How fast Trackpad mode's pointer goes, as the person set it.
   var tracking: TrackingSpeed
   /// Whether the pad's corner stands on its left.
@@ -18,12 +20,12 @@ nonisolated struct MobileSettingsFacts {
   var dragLock: Bool
   /// Whether Echo saves in Low Power Mode and Low Data Mode.
   var saveEnergy: Bool
+  /// Whether a Mac opened is controlled from its first picture, where it allows that.
+  var startsInControl: Bool
   /// Where files sent or pasted go on every Mac, as the person chose.
   var sentFiles: SentFiles
   /// The app's version.
   var version: String
-  /// The app's build.
-  var build: String
   /// The device, which Settings' words name, and whose system a refused shortcut names.
   var here: Here
   /// Whether the device has a menu bar; with none, Never says the keyboard comes from the visit's ⋯ menu.

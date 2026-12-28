@@ -10,11 +10,4 @@ public struct Nearby: Sendable {
   public init(look: @escaping @Sendable () async -> NearbyLook) {
     self.look = look
   }
-
-  /// Creates a neighbourhood from how to list its Macs, whose browse is under way at once.
-  ///
-  /// - Parameter macs: Lists the Macs.
-  public init(macs: @escaping @Sendable () async -> [FoundMac]) {
-    self.init { NearbyLook(macs: await macs(), browse: .underWay(after: .zero)) }
-  }
 }

@@ -130,7 +130,7 @@ struct FetchQueue {
   ///   - session: The session that offered it.
   ///   - writes: Whether this Mac's clipboard may take what comes.
   ///   - holding: This device's clipboard's change count now, while it holds the other Mac; nil while it doesn't.
-  ///   - now: When, on the clock ``letGo(at:since:)`` was told by.
+  ///   - now: When, on the clock ``letGo(at:since:asked:)`` was told by.
   /// - Returns: What becomes of it, and the loop's wake-up when it is fetched now.
   mutating func offer(
     _ offered: FilesOffered,

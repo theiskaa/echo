@@ -1,12 +1,7 @@
 import Foundation
 
-/// The words of the keyboard's part of Settings, wherever it shows: the control shortcut's card, and the group of what
-/// the keys do while controlling.
+/// The words of the control shortcut's row or card in Settings, wherever it shows.
 package enum ShortcutWords {
-  package static let whileControlling = String(
-    localized: "While you control",
-    comment: "Settings: the group of what the keys do while controlling"
-  )
   package static let takeControl = String(
     localized: "Take or give back control",
     comment: "Settings: the control shortcut"
@@ -25,7 +20,7 @@ package enum ShortcutWords {
   )
   package static let changeShortcut = String(
     localized: "Change Shortcut…",
-    comment: "Settings: records another control shortcut"
+    comment: "Settings: records another control shortcut; on the Mac, only what VoiceOver calls Change…"
   )
   package static let cancel = String(
     localized: "Cancel",

@@ -126,6 +126,8 @@ public actor HostService {
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false
+  // What a Mac let in as sharing is turned off is told, as the session running is.
+  var farewell = Closing.goodbye
   // Set once sharing closed for an app update: a Mac arriving from then on is told nothing, as the update is no Stop.
   var closedForUpdate = false
   // Fires once this Mac keeps too much of what connections left (`EndedConnections`): no Mac more is let in, while
@@ -135,10 +137,13 @@ public actor HostService {
   var letIn = 0
   // Macs the person here stopped, and when.
   var stopped: [KeyHash: Duration] = [:]
-  // How many choices that a Mac may not unlock this one are being saved, by its key: until they are, it may not.
-  var unlockClosing: [KeyHash: Int] = [:]
+  // The noes to a Mac unlocking this one, and to one hearing it, still being saved.
+  var unlockNoes = NoesSaving()
+  var hearNoes = NoesSaving()
   // The picture a session left running, a moment, for its viewer's next session.
   var warm = WarmCapture()
+  // How far the copies made here went to the last session's viewer.
+  private var copiesSeen = CopiesSeen()
   // How long a new session of the same viewer waits for the one it replaces to leave its picture: that takes a turn
   // or two once the old session's input has let go, so this only bounds one slow to end.
   static let keptWait = Duration.milliseconds(500)
@@ -348,6 +353,7 @@ public actor HostService {
   public func stopSession() {
     if let key = current?.key {
       stopped[key] = elapsed()
+      state.stops += 1
       forget(key)
       stopWarm(for: key)
     }
@@ -372,17 +378,21 @@ public actor HostService {
     current.end.yield(closing)
     current.end.finish()
     // Handing over, the same viewer's next session follows at once: this Mac's banner doesn't flicker for it.
-    if closing == .goodbye {
+    if closing != .handOver {
       clearViewer()
     }
   }
 
   /// Ends the current session, telling the viewer, and returns once it is over: what turning sharing off does before
   /// it stops listening, so the viewer hears the session ended instead of trying to reconnect.
-  public func stop() async {
+  ///
+  /// - Parameter otherAccount: Whether it stops as another account came in front on this Mac, which the viewer is told.
+  public func stop(otherAccount: Bool = false) async {
+    let closing: Closing = otherAccount ? .otherAccount : .goodbye
     sharingStops = true
+    farewell = closing
     // Before anything is waited for: the session, or one seated and waiting to start, ends now, and its input with it.
-    endSession()
+    end(closing)
     endInvites()
     stopWarm()
     await drops.close()
@@ -392,24 +402,27 @@ public actor HostService {
     }
     await withCheckedContinuation { finished in
       stopping.append(finished)
-      endSession()
+      end(closing)
     }
   }
 
-  /// A Mac may no longer open this one without asking, and its session ends if it is the one connected; one being let
-  /// in as it is forgotten is turned away once in.
+  /// A Mac may no longer open this one without asking, and its session ends at once if it is the one connected, even
+  /// when the list then can't be saved; one being let in as it is forgotten is turned away once in.
   ///
   /// - Parameter key: Its key's hash.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved.
   public func stopAllowing(_ key: KeyHash) async throws(LinkError) {
-    if current?.key == key {
-      current?.soundGrant.withdraw()
-      current?.unlockGrant.withdraw()
-    }
     revocations.revoke(key)
+    // Before the save, which may wait for another copy of Echo or fail.
+    endVisit(of: key)
     try await store.stopAllowing(key)
     await drops.drop(key)
     await fetches.drop(key)
+    // Back while the list still allowed it, the Mac may have been let in again.
+    endVisit(of: key)
+  }
+
+  private func endVisit(of key: KeyHash) {
     stopWarm(for: key)
     if current?.key == key {
       endSession()
@@ -427,6 +440,17 @@ public actor HostService {
       lastEnded = elapsed()
       clearViewer()
     }
+  }
+
+  // A session starts to read the copies made here: from where its viewer's last session left them, if it is back at
+  // once.
+  func beginCopies(_ number: Int, for key: KeyHash) -> Int? {
+    copiesSeen.begin(number, for: key, at: elapsed())
+  }
+
+  // A session let go of everything, having seen the copies made here up to `count`.
+  func endCopies(_ number: Int, for key: KeyHash, through count: Int) {
+    copiesSeen.end(number, for: key, through: count, at: elapsed())
   }
 
   // Once no session runs and no Mac is still being let in or told goodbye, stop() returns.

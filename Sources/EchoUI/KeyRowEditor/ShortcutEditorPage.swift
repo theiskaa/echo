@@ -61,7 +61,7 @@ struct ShortcutEditorPage: View {
       NavigationStack {
         ShortcutEditorPage(state: PreviewStates.shortcutEditor) { _ in }
       }
-      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+      .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
     }
   }
 #endif

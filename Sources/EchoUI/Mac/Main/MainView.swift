@@ -27,7 +27,7 @@ public struct MainView<Picture: View>: View {
       // Disabled, so nothing in it offers the splash's disc a place either.
       window
         .disabled(state.introduction != nil)
-        .accessibilityHidden(state.introduction != nil)
+        .accessibilityHidden(while: state.introduction != nil)
         .environment(\.isUnderIntroduction, state.introduction != nil)
       introduction
     }
@@ -35,10 +35,6 @@ public struct MainView<Picture: View>: View {
     .sheet(isPresented: showsCode) {
       if let code = state.introduction?.code {
         PairCodeSheet(state: code, send: settings)
-          #if os(macOS)
-            // Reopen under this sheet quits Echo, which AppKit stops while a sheet is up.
-            .presentationPreventsAppTermination(false)
-          #endif
       }
     }
   }
@@ -61,6 +57,7 @@ public struct MainView<Picture: View>: View {
     }
     .background(Colors.groundRecessed)
     .environment(\.hoverPaused, state.isResizing)
+    .environment(\.statusColor, state.statusColor)
     .ignoresSafeArea()
   }
 

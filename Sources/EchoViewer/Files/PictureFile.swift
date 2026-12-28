@@ -59,10 +59,10 @@ enum PictureFile {
     return !over && !overAgain && bytes <= decodedBudget
   }
 
-  /// The picture a file holds, made afresh as a PNG the right way up, as a photo is saved on its side with the turn it
-  /// is shown at: only one of a kind that goes, as ImageIO reads it, whose size ``fits(width:height:)`` before it is
-  /// decoded, and whose PNG is no larger than a picture held. Made afresh, what goes on the clipboard is always a PNG
-  /// ImageIO wrote, whatever the file held around its picture.
+  /// The picture a file shows, not always its first, made afresh as a PNG the right way up, as a photo is saved on its
+  /// side with the turn it is shown at: only one of a kind that goes, as ImageIO reads it, whose size
+  /// ``fits(width:height:)`` before it is decoded, and whose PNG is no larger than a picture held. Made afresh, what
+  /// goes on the clipboard is always a PNG ImageIO wrote, whatever the file held around its picture.
   ///
   /// - Parameter bytes: The file's bytes.
   /// - Returns: What became of it.
@@ -71,8 +71,12 @@ enum PictureFile {
       CGImageSourceGetCount(source) > 0,
       let identifier = CGImageSourceGetType(source),
       let type = UTType(identifier as String),
-      goes(type),
-      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+      goes(type)
+    else {
+      return .unreadable
+    }
+    let shown = CGImageSourceGetPrimaryImageIndex(source)
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(source, shown, nil) as? [CFString: Any],
       let width = properties[kCGImagePropertyPixelWidth] as? Int,
       let height = properties[kCGImagePropertyPixelHeight] as? Int
     else {
@@ -87,7 +91,7 @@ enum PictureFile {
       kCGImageSourceThumbnailMaxPixelSize: max(width, height),
     ]
     let made = NSMutableData()
-    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, whole as CFDictionary),
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, shown, whole as CFDictionary),
       let destination = CGImageDestinationCreateWithData(made, UTType.png.identifier as CFString, 1, nil)
     else {
       return .unreadable

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 
@@ -75,5 +76,39 @@ struct FileReadDiskTests {
     #expect(Self.pieces(read) == [Data("1234".utf8), Data("56".utf8), Data()])
     #expect(store.read(["f"]) == nil)
     #expect(store.read(["gone"]) == nil)
+  }
+
+  @Test("a long file read to its end without a wait keeps none of what was read in memory")
+  func readingKeepsNothing() throws {
+    let root = try Self.folder(Data())
+    defer { try? FileManager.default.removeItem(at: root) }
+    let long = root.appending(path: "a")
+    let size = 256 << 20
+    let handle = try FileHandle(forWritingTo: long)
+    try handle.truncate(atOffset: UInt64(size))
+    try handle.close()
+    let file = try #require(FileSource.disk.open(long))
+    defer { file.close() }
+    let before = try #require(Self.footprint())
+    var count = 0
+    while let read = file.read(1 << 20), !read.isEmpty {
+      count += read.count
+    }
+    let after = try #require(Self.footprint())
+    #expect(count == size)
+    // Half the file: tests run beside this one hold memory of their own.
+    #expect(after < before + size / 2)
+  }
+
+  // The memory this process holds now, in bytes.
+  private static func footprint() -> Int? {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+    let result = withUnsafeMutablePointer(to: &info) { info in
+      info.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    return result == KERN_SUCCESS ? Int(info.phys_footprint) : nil
   }
 }

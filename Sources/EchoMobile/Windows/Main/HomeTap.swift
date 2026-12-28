@@ -46,7 +46,8 @@ enum HomeTap: Equatable {
   /// What the tap sends, and what the row's end shows for it.
   var action: HomeRowAction {
     switch self {
-    case .open, .switchTo: .open
+    case .open: .open
+    case .switchTo: .switchTo(MacWords.switchTo)
     case .pair: .pair(MobileWords.pair, opens: true)
     case .nameFirst: .pair(MobileWords.pair, opens: false)
     case .page: .page

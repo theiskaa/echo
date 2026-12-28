@@ -24,6 +24,7 @@ extension ViewerPresenter {
     here: Here
   ) -> ViewerChromeState {
     var state = chrome
+    let name = chrome.name.inSentence
     if files.dragging, state.hasPicture, state.message == nil {
       // Files go where input reaches, whether or not the window is in front, as a drag is the person's own act; while
       // another display is on its way, they wait for it, and the note says nothing of control. Where letting go takes
@@ -33,8 +34,8 @@ extension ViewerPresenter {
       state.dropping = (reaches || takes) && files.placed
       state.note =
         state.dropping
-        ? takes ? ViewerWords.dropToTake(chrome.name) : ViewerWords.dropHere(chrome.name)
-        : reaches ? nil : refusal(chrome.name, control)
+        ? takes ? ViewerWords.dropToTake(name) : ViewerWords.dropHere(name)
+        : reaches ? nil : refusal(name, control)
     }
     guard state.message == nil else {
       return state
@@ -42,12 +43,12 @@ extension ViewerPresenter {
     if let getting = files.getting {
       state.transfer = CornerCardState(line: ViewerWords.getting(getting), mark: .going)
     } else if let fetch = files.fetch, showsFetch(files) {
-      state.transfer = Self.fetch(fetch, from: chrome.name, here: here, control: control)
+      state.transfer = Self.fetch(fetch, from: name, here: here, control: control)
       if case .saved = fetch.stage {
         state.transferAction = .shareFiles
       }
     } else if let transfer = files.transfer {
-      state.transfer = Self.transfer(transfer, to: chrome.name, control: control, here: here)
+      state.transfer = Self.transfer(transfer, to: name, control: control, here: here)
       if transfer.sendsAgain {
         state.transferAction = .sendAgain
       }
@@ -189,13 +190,13 @@ extension ViewerPresenter {
     case .failed(let failure):
       return problem(failed(failure, report, name: name, here: here))
     case .cut, .dropped:
-      return problem(ViewerWords.linkDropped(file))
+      return problem(ViewerWords.linkDropped(file, count: count))
     case .unanswered:
-      return problem(ViewerWords.unanswered(name, file))
+      return problem(ViewerWords.unanswered(name, file, count: count))
     case .notOpened:
-      return problem(ViewerWords.notOpened(name, file))
+      return problem(ViewerWords.notOpened(name, file, count: count))
     case .displayChanged:
-      return problem(ViewerWords.displayChanged(file))
+      return problem(ViewerWords.displayChanged(file, count: count))
     case .notKept:
       return problem(ViewerWords.notKept(name))
     case .notControlled:
@@ -261,7 +262,7 @@ extension ViewerPresenter {
       ViewerWords.couldntPaste(name, file, count: count, picture: report.purpose == .pastedPicture)
     case .couldntWrite where count > 1, .noRoom where count > 1: ViewerWords.couldntWriteAll(name)
     case .couldntWrite, .noRoom: ViewerWords.couldntWrite(name, file)
-    case .badEntry: ViewerWords.notSent(file, name)
+    case .badEntry: ViewerWords.notSent(ViewerWords.items(count, named: file), name)
     }
   }
 

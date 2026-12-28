@@ -35,12 +35,12 @@ struct SettingsFacts {
   var canLook = true
   /// What went wrong, if anything.
   var problem: Problem?
-  /// Whether Echo is reopening.
+  /// Whether Echo is about to open again: reopening, or closed for an update.
   var reopening = false
   /// Whether an install holds the sharing switch as it hands sharing over.
   var handingOver = false
-  /// The app's version and build.
-  var version: (number: String, build: String)
+  /// The app's version.
+  var version: String
   /// Whether this build can update itself.
   var updates: Bool
   /// The version of macOS, which names the permissions.

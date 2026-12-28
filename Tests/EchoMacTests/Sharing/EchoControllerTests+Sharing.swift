@@ -150,5 +150,7 @@ extension EchoControllerTests {
     await held.ran(2)
     #expect(echo.problem == .reopenFailed)
     #expect(echo.sharing)
+    echo.beginReopen()
+    #expect(echo.problem == nil)
   }
 }

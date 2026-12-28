@@ -121,6 +121,7 @@ extension VisitState {
         pulse: pulse,
         switches: switches,
         takenFor: mode == .controlling ? takenFor : nil,
+        startedControlled: cameControlled && chosen == .controlling,
         typed: opened.typed,
         scanned: opened.scanned,
         icon: icon
@@ -138,6 +139,7 @@ extension VisitState {
     return ViewerMenuState(
       connected: chrome.hasPicture,
       canControl: chrome.canControl || chrome.controlReturns,
+      leave: watched?.control ?? .allowed,
       controlling: chrome.chosen == .controlling,
       showsStats: showsStats,
       scale: scale,

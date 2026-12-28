@@ -111,6 +111,17 @@ struct SessionAsksTests {
     #expect(!changed)
   }
 
+  @Test("a picture that can't be seen is asked for at 15 a second, and at the cap given, even meanwhile, once it can")
+  func unseenIsCapped() {
+    var asks = SessionAsks()
+    _ = asks.picture(visible: false)
+    #expect(Self.told(&asks) == [.frameCap(.fifteen)])
+    asks.cap(.thirty)
+    #expect(Self.told(&asks).isEmpty)
+    _ = asks.picture(visible: true)
+    #expect(Self.told(&asks) == [.frameCap(.thirty)])
+  }
+
   // Everything to tell the Mac now, in order, as the session takes it one message at a time.
   private static func told(_ asks: inout SessionAsks) -> [ControlMessage] {
     var messages: [ControlMessage] = []

@@ -15,7 +15,7 @@ struct VisitState {
     /// is nothing to let go of or copy: the link goes now, and the prompt there with it, rather than staying until its
     /// time runs out or, on a switch, getting in beside the next visit.
     let stopsAttempt: Bool
-    /// The serial of the visit left, if control was taken in it: only then may its last copy still arrive here.
+    /// The opening of the visit left, if control was taken in it: only then may its last copy still arrive here.
     let left: Int?
   }
 
@@ -49,14 +49,16 @@ struct VisitState {
   private(set) var passingNote: String?
   /// Where typing the other Mac's password at its lock screen stands.
   var unlockTry = UnlockTry.ready
-  /// Whether the lid opened or the Mac unlocked while a picture asked again was on its way, so it is asked once more if
-  /// that one stops too: the Mac's display may not have been on yet when it was asked.
-  var pictureOwed = false
-  /// The picture last drawn when the picture was asked for again, while no newer one has drawn since: the ask is on its
-  /// way, started or not. Nil when none is.
-  var pictureAskedOver: UInt32??
+  /// The picture asked for again, while the ask is on its way.
+  var pictureAsk: PictureAsk?
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
+  /// Whether Start in Control was on as the Mac was opened, until its first picture comes: control is then taken as
+  /// that picture draws, in the same step, so the window never shows it watched first.
+  private(set) var startsControlled = false
+  /// Whether the person asked to control this Mac as they opened it, until its first picture comes, which brings
+  /// control the same way.
+  private(set) var opensControlling = false
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
   /// Whether the person took control in this visit: only then does a copy made there come back here.
@@ -85,6 +87,9 @@ struct VisitState {
   /// What Echo took control for, as the person asked for it by name while watching, until they choose Watch or
   /// Control themselves or the visit ends.
   var takenFor: TakeReason?
+  /// Whether control came with the visit's first picture, as Settings' Start in Control says, and the person
+  /// hasn't chosen Watch or Control themselves since.
+  var cameControlled = false
   /// The first picture the visit is on its way to, and the time since its dial began, until it draws or the visit
   /// stops trying.
   var first: (picture: FirstPicture, since: @Sendable () -> Duration)?
@@ -99,7 +104,7 @@ struct VisitState {
   /// Whether the visit's sessions run, one after another: from the Mac being opened, or tried again, until the visit
   /// is left, paused or told the codes differ. An ended visit ran out of sessions by itself.
   private(set) var runs = false
-  /// The serial of the visit just left or paused, for the moment its last copy may still arrive, if control was taken
+  /// The opening of the visit just left or paused, for the moment its last copy may still arrive, if control was taken
   /// in it.
   var leaving: Int?
   // Counts each visit, and each time one goes on cut off from its session.
@@ -134,6 +139,37 @@ struct VisitState {
     runs = true
   }
 
+  /// A Mac is opened, or opened again, as Start in Control says now, whatever it said at a try before.
+  ///
+  /// - Parameter chosen: Whether it is on.
+  mutating func startControlled(_ chosen: Bool) {
+    startsControlled = chosen
+  }
+
+  /// The person asked to control the Mac being opened: kept through a try that failed, until its first picture comes
+  /// or the person goes elsewhere. Nothing once a picture has the stage.
+  mutating func openControlling() {
+    opensControlling = !onStage
+  }
+
+  /// The person went elsewhere, or chose to watch, before the first picture came: it is watched when it does.
+  mutating func openWatching() {
+    opensControlling = false
+  }
+
+  /// Whether control is to be taken now, as the first picture comes: only once, and only where the Mac allows it then,
+  /// never later.
+  ///
+  /// - Parameter allowed: Whether the Mac allows it.
+  /// - Returns: Whether to take it.
+  mutating func takesControl(allowed: Bool) -> Bool {
+    defer {
+      startsControlled = false
+      opensControlling = false
+    }
+    return (startsControlled || opensControlling) && allowed
+  }
+
   /// Leaves the visit: nothing of it stays, for the View menu or a scale chosen after it.
   ///
   /// - Returns: What letting go of the Mac takes; nil when there was no visit.
@@ -165,6 +201,19 @@ struct VisitState {
       again()
     }
     return leaving
+  }
+
+  /// The paused visit comes back watched, by itself and not by the person's hand, so it counts as no switch of theirs.
+  ///
+  /// - Returns: Whether the person had control, or had asked for it.
+  mutating func giveBackPaused() -> Bool {
+    let had = chosen == .controlling || opensControlling || startsControlled
+    paused?.mode = .watching
+    mode = .watching
+    takenFor = nil
+    opensControlling = false
+    startsControlled = false
+    return had
   }
 
   /// Carries on with the paused visit.
@@ -215,7 +264,8 @@ struct VisitState {
   }
 
   /// The key pinned at the Mac's address was forgotten: the visit opens it with no key to expect, under a new serial
-  /// and counting its data from nothing, as a visit opened anew does.
+  /// and counting its data from nothing, as a visit opened anew does. Control the person asked for of the Mac before
+  /// is not taken of one paired just now; whether Start in Control takes it is said anew (``startControlled(_:)``).
   ///
   /// - Parameter serial: The visit that asked, which must still be the one shown.
   /// - Returns: Whether it is, and its sessions run again.
@@ -225,6 +275,7 @@ struct VisitState {
     }
     cutOff()
     opened?.key = nil
+    opensControlling = false
     again()
     earlier = []
     runs = true
@@ -248,7 +299,7 @@ struct VisitState {
   /// A visit left has let go of its session and files, so no last copy of its comes any more. Another left since
   /// is still waited on.
   ///
-  /// - Parameter left: The serial it was left under, if control was taken in it.
+  /// - Parameter left: The opening of the visit left, if control was taken in it.
   mutating func drained(left: Int?) {
     if let left, leaving == left {
       leaving = nil
@@ -361,12 +412,16 @@ struct VisitState {
   }
 
   /// The visit ended by itself: nothing stays paused, the person watches, and no first picture is counted. A code
-  /// scanned is kept only while asking again with it can still help.
+  /// scanned is kept only while asking again with it can still help. A Mac lost while it was controlled is controlled
+  /// again from its first picture if the person tries it again.
   ///
   /// - Parameter ending: Why.
   mutating func end(_ ending: ViewerEnding) {
     if let opened, !ScannedCode.isKept(after: ending, age: opened.codeAge()) {
       self.opened?.invite = nil
+    }
+    if ending == .cantReach(afterDrop: true), chosen == .controlling {
+      opensControlling = true
     }
     onStage = false
     paused = nil
@@ -377,23 +432,18 @@ struct VisitState {
   }
 
   /// The wait the window shows is looked at again: one that began, changed or ended is counted from now, with
-  /// nothing said of how long it has lasted.
+  /// nothing said of how long it has lasted. A paused visit's is counted from its return, not from leaving.
   ///
   /// - Returns: Whether the wait moved on, so ``waited`` is counted down afresh.
   mutating func waitMovedOn() -> Bool {
     let wait = VisitWait(shownPhase)
-    guard wait != waited else {
+    guard runs || isEnded, wait != waited else {
       return false
     }
     waited = wait
     reconnectingShown = false
     stillWaiting = false
     return true
-  }
-
-  /// No wait is counted for now: a paused visit's is counted from its return, not from leaving.
-  mutating func stopCounting() {
-    waited = nil
   }
 
   /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
@@ -411,6 +461,7 @@ struct VisitState {
     gotInto = nil
     mode = .watching
     takenFor = nil
+    cameControlled = false
     tookControl = false
   }
 
@@ -499,7 +550,7 @@ struct VisitState {
       case .connected, .ended: false
       case .connecting, .waiting, .reconnecting: true
       }
-    leaving = tookControl ? opened?.serial : nil
+    leaving = tookControl ? opened?.opening : nil
     runs = false
     waited = nil
     return Leaving(stopsAttempt: stopsAttempt, left: leaving)

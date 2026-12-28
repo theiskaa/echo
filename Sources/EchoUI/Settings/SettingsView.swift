@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Settings, in the main window's own parts: the sections in a sidebar on the window's ground, which folds away with
-/// the toggle beside the window buttons, and the chosen section's page on the card beside it, under the previous and
-/// next section's buttons and the section's name. A section turns at once, with no motion.
+/// The Mac's Settings: this Mac and the sections in a sidebar, and beside it the chosen one's page, under Back, Forward
+/// and its name on the window buttons' line. A page turns at once, with no motion; one taller than the window scrolls.
 public struct SettingsView: View {
   let state: SettingsState
   let send: (SettingsEvent) -> Void
@@ -19,25 +18,26 @@ public struct SettingsView: View {
 
   /// The view's content.
   public var body: some View {
-    SidebarSplit(
-      mode: state.sidebar.mode,
-      windowButtons: state.windowButtons,
-      toggleWords: state.sidebar.toggle,
-      toggle: { send(.toggleSidebar) }
-    ) { _ in
+    HStack(spacing: .zero) {
       SettingsSidebar(state: state.sidebar, send: send)
-    } card: { slide in
-      SettingsPane(state: state, slide: slide, send: send)
+      VStack(spacing: .zero) {
+        SettingsHeader(state: state.header, send: send)
+        ScrollView {
+          SettingsPageView(page: state.page, send: send)
+            .padding(SettingsLayout.pageInset)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // What scrolls away fades under the title band, which has no edge of its own; at rest nothing stands there.
+        .fadingEdges(top: SettingsLayout.pageInset.top)
+        // Each section's page is its own, so one starts at its top and none keeps what was open on another.
+        .id(state.sidebar.selected)
+      }
+      .background(Colors.settingsPage)
     }
-    .background(Colors.groundRecessed)
     .ignoresSafeArea()
     .sheet(isPresented: pairCodeShown) {
       if let pairCode = state.pairCode {
         PairCodeSheet(state: pairCode, send: send)
-          #if os(macOS)
-            // A sheet keeps its app from quitting unless it says otherwise, and Reopen quits with this one up.
-            .presentationPreventsAppTermination(false)
-          #endif
       }
     }
   }
@@ -54,11 +54,11 @@ public struct SettingsView: View {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.settingsSections, id: \.name) { sample in
           SettingsView(state: sample.state) { _ in }
-            .frame(width: SettingsLayout.size.width, height: SettingsLayout.size.height)
+            .frame(width: SettingsLayout.window.width, height: SettingsLayout.window.height)
         }
       }
     }
-    .frame(height: SettingsLayout.size.height)
+    .frame(height: SettingsLayout.window.height)
   }
 
   #Preview("Every section") {
@@ -68,14 +68,5 @@ public struct SettingsView: View {
   #Preview("Every section, dark") {
     settingsSections()
       .preferredColorScheme(.dark)
-  }
-
-  #Preview("The sidebar folded away") {
-    SettingsView(state: PreviewStates.settingsFolded) { _ in }
-      .frame(width: SettingsLayout.size.width, height: SettingsLayout.size.height)
-  }
-
-  #Preview("Sections and the sidebar, as the window turns them") {
-    SettingsMotionSample()
   }
 #endif

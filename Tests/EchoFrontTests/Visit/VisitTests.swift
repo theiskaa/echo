@@ -68,7 +68,7 @@ struct VisitTests {
       showsStats: true,
       display: studioDisplay.name
     )
-    let opening: [RecordedFront.Call] = [.present, .renderer, .begin, .cover(false), .draw(connecting)]
+    let opening: [RecordedFront.Call] = [.present, .begin, .cover(false), .draw(connecting), .renderer]
     let shown =
       opening + [
         .changed, .newSession, .display(builtIn.id), .draw(shows(builtIn)),
@@ -117,7 +117,7 @@ struct VisitTests {
     let otherKey = Drawn(status: ViewerWords.otherKeyState, scale: .fit, showsStats: false)
     let again: [RecordedFront.Call] = [.begin, .cover(false), .draw(connecting)]
     #expect(
-      front.calls == [.present, .renderer] + again + [.end, .draw(cantReach), .changed]
+      front.calls == [.present] + again + [.renderer, .end, .draw(cantReach), .changed]
         + again + [.end, .draw(otherKey), .changed]
         + [.changed] + again + [.end, .draw(cantReach), .changed]
     )
@@ -140,7 +140,7 @@ struct VisitTests {
     let differ = Drawn(status: ViewerWords.codesDifferState, scale: .fit, showsStats: false)
     #expect(
       front.calls == [
-        .present, .renderer, .begin, .cover(false), .draw(connecting), .draw(comparing), .end, .draw(differ), .changed,
+        .present, .begin, .cover(false), .draw(connecting), .renderer, .draw(comparing), .end, .draw(differ), .changed,
       ]
     )
   }
@@ -250,9 +250,7 @@ struct VisitTests {
     #expect(visit.input !== input)
   }
 
-  @Test(
-    "a visit draws a name, icon or control shortcut chosen meanwhile at once, and opens with the stats as chosen"
-  )
+  @Test("a visit draws a name, icon or control shortcut chosen meanwhile at once, and opens with the stats as chosen")
   func followsChoices() async throws {
     let front = try await RecordedFront.home(dials: [.failure(.unreachable("Studio"))])
     front.facts.showsStats = true
@@ -546,10 +544,7 @@ struct VisitTests {
     #expect(!front.calls.contains(.end))
   }
 
-  @Test(
-    "a visit says how long its first picture took once, with what came before its dial, and again when carried on",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a visit says how long its first picture took once, with what came before its dial, and again when carried on")
   func firstPicture() async throws {
     let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
     defer { close() }
@@ -692,6 +687,17 @@ struct VisitTests {
     try await mac.control.send(.keyRepeatPace(.off))
     await eventually { front.paces == [.standard, quick, .off] }
     visit.disconnect()
+  }
+
+  @Test("a visit whose link ends right after its Mac said another account came in front ends for that too")
+  func otherAccountWithoutNotice() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    let (_, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: [.success(link)])
+    try await mac.control.send(.otherAccount(OtherAccount()))
+    await eventually { visit.state.watched?.otherAccount == true }
+    close()
+    await untilObserved { visit.shown?.ended == true }
+    #expect(visit.state.phase == .ended(.otherAccount))
   }
 
   @Test("the visit's input knows that the Mac types what came late once the Mac says so, and when its replies are late")

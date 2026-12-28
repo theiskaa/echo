@@ -50,16 +50,7 @@ public struct FetchReport: Equatable, Sendable {
       case .clipboardAway: "clipboard away"
       case .placed: "placed"
       case .saved: "saved"
-      case .ended(.landed(let landing)): "landed, \(landing.outcome)"
-      case .ended(.refused(let refusal)): "refused, \(refusal)"
-      case .ended(.failed(let failure)): "failed, \(failure)"
-      case .ended(.cut): "cut"
-      case .ended(.unanswered): "unanswered"
-      case .ended(.dropped): "dropped"
-      case .ended(.notOpened): "not opened"
-      case .ended(.displayChanged): "display changed"
-      case .ended(.notKept): "not kept"
-      case .ended(.notControlled): "not controlled"
+      case .ended(let end): end.logged
       }
     }
   }
@@ -113,14 +104,6 @@ public struct FetchReport: Equatable, Sendable {
     switch stage {
     case .asking, .getting, .paused: false
     case .tooBig, .leftOffClipboard, .clipboardAway, .placed, .saved, .ended: true
-    }
-  }
-
-  /// Whether it is coming, or waits to, and so may be cancelled.
-  public var isCancellable: Bool {
-    switch stage {
-    case .getting, .paused: true
-    case .asking, .tooBig, .leftOffClipboard, .clipboardAway, .placed, .saved, .ended: false
     }
   }
 }

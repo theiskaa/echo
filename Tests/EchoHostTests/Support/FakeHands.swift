@@ -33,6 +33,9 @@ final class FakeHands: Sendable {
   let reads = Mutex<(count: @Sendable () async -> Int, copied: @Sendable () async -> ClipboardCopy?)?>(nil)
   /// Whether a look at the clipboard waits for ``letRead()``, as a read macOS is slow to give, and the looks waiting.
   let readsHeld = Hold((false, []))
+  /// The change count of the last copy that goes no more, and the one each session was told to go on from, in turn.
+  let copiesSeen = Mutex(0)
+  let skippedThrough = Told<Int?>()
   /// Runs as what is on the clipboard now is taken as seen, once `copies` is emptied.
   let skipping = Mutex<(@Sendable () -> Void)?>(nil)
   /// How many times files or a picture were handed back to go again.
@@ -61,8 +64,8 @@ final class FakeHands: Sendable {
   let dragCounts = Mutex(0)
   /// How many times what the drag pasteboard names was looked at.
   let dragLooks = Mutex(0)
-  /// The pointer's shape there now, and how many times it was read.
-  let shape = Mutex((now: PointerShape.arrow, reads: 0))
+  /// The pointer's shape there now, nil for none given, and how many times it was read.
+  let shape = Mutex((now: PointerShape?.some(.arrow), reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
   let following = Mutex<[UInt32?]>([])
   /// When the focus followed was last newly placed, as the poster's watch would know it at once; nil for none followed.
@@ -245,10 +248,12 @@ final class FakeHands: Sendable {
         }
         return await reads.count()
       },
-      skipCopies: {
+      skipCopies: { count in
         self.copies.withLock { $0 = [] }
+        self.skippedThrough.record(count)
         self.skipping.withLock { $0 }?()
       },
+      copiesSeen: { self.copiesSeen.withLock { $0 } },
       paste: { pasted, goes in
         self.pasteTurns.withLock { $0 += 1 }
         await Self.waitIfHeld(self.pastesHeld)
@@ -399,7 +404,7 @@ final class FakeHands: Sendable {
     }
   }
 
-  @Sendable private func readShape() -> PointerShape {
+  @Sendable private func readShape() -> PointerShape? {
     shape.withLock { shape in
       shape.reads += 1
       return shape.now

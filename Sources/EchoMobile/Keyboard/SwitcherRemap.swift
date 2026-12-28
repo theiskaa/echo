@@ -88,9 +88,14 @@ nonisolated struct SwitcherRemap: Equatable {
   /// Everything was let go on the Mac: a remap under way ends there, and the ⌥ keys still held here are no longer held
   /// there.
   mutating func letGo() {
+    keyboardGone()
+    rowOptions = []
+  }
+
+  /// The hardware keyboard went: a remap under way ends there, and only the ⌥ keys the keys row holds stay held.
+  mutating func keyboardGone() {
     options = []
     commands = []
-    rowOptions = []
     remapping = false
   }
 

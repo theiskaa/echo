@@ -36,12 +36,4 @@ package enum ModifierSides {
       }
     }
   }
-
-  /// The left key of a modifier.
-  ///
-  /// - Parameter modifier: One modifier of a pair.
-  /// - Returns: Its left key; nil for Caps Lock, Fn or more than one.
-  package static func left(_ modifier: Modifiers) -> UInt16? {
-    lefts.first { $0.modifier == modifier }?.code
-  }
 }

@@ -22,10 +22,7 @@ struct VisitSwitchingTests {
   private let clock = ManualClock()
   private let studioKey = KeyHash.sample("Studio")
 
-  @Test(
-    "a switch between watching and controlling is published inside the front's transaction, once and at once",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a switch between watching and controlling is published inside the front's transaction, once and at once")
   func publishedInside() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }

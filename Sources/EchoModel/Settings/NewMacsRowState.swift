@@ -1,36 +1,28 @@
-/// The row choosing what a new device may do, as the prompt first offers it: watch and control, or only watch.
+/// The card choosing what a new device may do, as the prompt first offers it: watch, or watch and control.
 public struct NewMacsRowState: Equatable, Sendable {
-  /// "New devices can".
+  /// "New devices can", over the two, and what VoiceOver calls them together.
   public var title: String
   /// That each new device still asks.
   public var detail: String
-  /// Its symbol.
-  public var symbol: String
+  /// "Watch".
+  public var watch: String
   /// "Watch and control".
   public var watchAndControl: String
-  /// "Only watch".
-  public var onlyWatch: String
   /// Whether a new device may control, as the prompt starts.
   public var control: Bool
-  /// Its tile's colour where it has one of its own; nil for the quiet grey.
-  public var tint: RowTint?
 
-  /// Creates the row.
+  /// Creates the card.
   public init(
     title: String,
     detail: String,
-    symbol: String,
+    watch: String,
     watchAndControl: String,
-    onlyWatch: String,
-    control: Bool,
-    tint: RowTint? = nil
+    control: Bool
   ) {
     self.title = title
     self.detail = detail
-    self.symbol = symbol
+    self.watch = watch
     self.watchAndControl = watchAndControl
-    self.onlyWatch = onlyWatch
     self.control = control
-    self.tint = tint
   }
 }

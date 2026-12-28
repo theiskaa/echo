@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// A symbol on a soft square or circle, before a row's name; or a setting's row icon, the quiet grey one
-/// (``IconTile``, ``TileLook/row``).
+/// A symbol on a soft square or circle, before a row's name.
 struct Tile: View {
   enum Shape {
     case square
     case circle
-    /// A setting's icon, in a row's quiet grey.
-    case icon
   }
 
   let symbol: String
@@ -20,17 +17,12 @@ struct Tile: View {
   var foreground = Colors.label
 
   var body: some View {
-    switch shape {
-    case .square, .circle:
-      Image(systemName: symbol)
-        .font(.system(size: iconSize))
-        .foregroundStyle(foreground)
-        .frame(width: side, height: side)
-        .background(background, in: RoundedRectangle(cornerRadius: shape == .circle ? side / 2 : corner))
-        .accessibilityHidden(true)
-    case .icon:
-      IconTile(symbol: symbol, look: .row, side: side)
-    }
+    Image(systemName: symbol)
+      .font(.system(size: iconSize))
+      .foregroundStyle(foreground)
+      .frame(width: side, height: side)
+      .background(background, in: RoundedRectangle(cornerRadius: shape == .circle ? side / 2 : corner))
+      .accessibilityHidden(true)
   }
 }
 

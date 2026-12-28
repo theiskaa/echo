@@ -21,6 +21,8 @@ extension VisitState {
     /// Whether a session just got in, or the visit learned which paired Mac it is, so the paired Macs are read again
     /// and the Mac counts as answering.
     var gotIn = false
+    /// Whether control was taken as the first picture came, as the Mac was opened to be controlled.
+    var tookControl = false
     /// Whether to say the person at the Mac is asked about sound, as they just began to be.
     var soundAsked = false
     /// Whether to say the person at the Mac didn't allow sound, as they just answered no.
@@ -64,7 +66,19 @@ extension VisitState {
       heard.ask = ask
       heard.clipboardUnread = notes.clipboard
       heard.filesUnread = notes.files
-      heard.cameOnStage = onStage && !wasOnStage ? opened?.choiceID : nil
+      if onStage, !wasOnStage {
+        heard.cameOnStage = opened?.choiceID
+        let asked = opensControlling
+        if takesControl(allowed: watching.control == .allowed) {
+          // Control the person asked for as they opened the Mac is a switch of theirs, and felt as one.
+          if asked {
+            choose(.controlling)
+          } else {
+            comeControlled()
+          }
+          heard.tookControl = true
+        }
+      }
     }
     return heard
   }
@@ -75,24 +89,22 @@ extension VisitState {
   private mutating func pictureMayBeBack(from before: Watching?, to watching: Watching) -> Bool {
     let opened = before?.lidClosed == true && !watching.lidClosed
     let unlocked = before?.locked == true && !watching.locked
-    if watching.retrying, pictureAskedOver == nil {
-      pictureAskedOver = .some(before?.drawnGeneration ?? watching.drawnGeneration)
+    if watching.retrying, pictureAsk == nil {
+      pictureAsk = PictureAsk(over: before?.drawnGeneration ?? watching.drawnGeneration)
     }
-    if let over = pictureAskedOver, watching.drawnGeneration != over {
-      pictureAskedOver = nil
-      pictureOwed = false
+    if let asked = pictureAsk, watching.drawnGeneration != asked.over {
+      pictureAsk = nil
     }
-    if opened || unlocked, pictureAskedOver != nil {
-      pictureOwed = true
+    if opened || unlocked {
+      pictureAsk?.isOwed = true
     }
     guard watching.pictureProblem == .pictureFailed else {
       return false
     }
     defer {
-      pictureOwed = false
-      pictureAskedOver = nil
+      pictureAsk = nil
     }
-    return opened || unlocked || pictureOwed
+    return opened || unlocked || pictureAsk?.isOwed == true
   }
 
   // The marks the Mac's session shows it reached are passed. Returns the count once the picture drew, which ends it.
@@ -164,13 +176,28 @@ extension VisitState {
     }
     mode = next
     takenFor = nil
+    cameControlled = false
     if next == .controlling {
-      tookControl = true
-      if leaving != opened?.serial {
-        leaving = nil
-      }
+      takeClipboard()
     } else {
       paused?.mode = .watching
+    }
+  }
+
+  /// Control comes with the visit's first picture, as Settings' Start in Control says. Nobody's hand switched to
+  /// it then, so it counts as no switch of the person's, and it stands as it came until they choose Watch or Control
+  /// themselves.
+  mutating func comeControlled() {
+    mode = .controlling
+    cameControlled = true
+    takeClipboard()
+  }
+
+  // Control gives this visit the clipboard: the last copy of a visit left before it is no longer waited on.
+  private mutating func takeClipboard() {
+    tookControl = true
+    if leaving != opened?.opening {
+      leaving = nil
     }
   }
 
@@ -202,8 +229,7 @@ extension VisitState {
     requested = nil
     displaySwitch = nil
     freshSession = true
-    pictureOwed = false
-    pictureAskedOver = nil
+    pictureAsk = nil
   }
 
   /// The session's Mac's last start: none while the picture is still the session before's.
@@ -261,8 +287,7 @@ extension VisitState {
     phase = .reconnecting(picture)
     mode = .watching
     unlockTry = .ready
-    pictureOwed = false
-    pictureAskedOver = nil
+    pictureAsk = nil
   }
 
   /// A session reported it is in, with what it shows. Control the person had comes back once its picture draws, unless
@@ -321,10 +346,10 @@ extension VisitState {
   /// Whether what a session copied on the other Mac is written here: only from the visit under way, or the one just
   /// left while its last copy may still arrive.
   ///
-  /// - Parameter serial: The serial the session began under.
+  /// - Parameter opening: The opening of the visit the session was of.
   /// - Returns: Whether to write it.
-  func writesCopy(from serial: Int) -> Bool {
-    writesCopy(current: isCurrent(serial), justLeft: leaving == serial)
+  func writesCopy(from opening: Int) -> Bool {
+    writesCopy(current: opened?.opening == opening, justLeft: leaving == opening)
   }
 
   /// Whether text copied on the other Mac is written here: only from a visit in which the person took control, this

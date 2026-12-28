@@ -119,12 +119,6 @@ struct HereTests {
         "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be Studio."
     ),
     Said(
-      { ViewerWords.stoppedBody("Studio", here: $0) },
-      "You can open it again while Studio is shared.",
-      iPhone: "You can open it again while Studio is shared.",
-      onMac: "It was stopped on Studio. You can open it again while it's shared."
-    ),
-    Said(
       { ViewerWords.noPictureBody("Studio", here: $0) },
       "Someone on Studio needs to turn on Screen Recording for Echo. Echo picks up by itself.",
       iPhone: "Someone on Studio needs to turn on Screen Recording for Echo. Echo picks up by itself.",

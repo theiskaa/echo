@@ -18,6 +18,7 @@ nonisolated struct UpdateRelease: Decodable, Equatable, Sendable {
   let path: String
   let size: Int
   let sha256: String
+  /// What the release changes, shown nowhere: every copy refuses a feed without it, so it stays in the feed.
   let notes: String
   /// The version of the wire between Echo devices it speaks; nil from a feed that doesn't say.
   let wire: Int?

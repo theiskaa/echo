@@ -11,8 +11,6 @@ struct KeyRowMiddle<Fixed: View>: View {
   let state: KeyRowState
   /// The glass's corner.
   let corner: CGFloat
-  /// Whether its pages are dimmed, as while a finger holds the arrows.
-  var dimmed = false
   let send: (KeyRowEvent) -> Void
   /// The keys fixed at its end, drawn as the row draws them.
   @ViewBuilder let fixed: Fixed
@@ -27,7 +25,6 @@ struct KeyRowMiddle<Fixed: View>: View {
       }
       .frame(width: CGFloat(layout.whole) * layout.cell)
       .clipped()
-      .opacity(dimmed ? KeyRowLayout.dimmedWhileHeld : 1)
       fixed
     }
     .padding(KeyRowLayout.padding)
@@ -61,12 +58,20 @@ struct KeyRowMiddle<Fixed: View>: View {
     }
   }
 
-  // Keys that stand still side by side.
+  // Keys that stand still side by side, the modifiers parted from the others.
   private func still(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
-    HStack(spacing: .zero) {
+    let groups = KeyRowGroups(keys, key: layout.key, cell: cell)
+    return HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: cell, height: layout.key, panel: state.panel != nil, send: send)
-          .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
+        KeyRowKeyFace(
+          cap: cap,
+          width: cell,
+          height: layout.key,
+          shift: groups.shift(cap.key),
+          panel: state.panel != nil,
+          send: send
+        )
+        .anchorPreference(key: AllKeysPlace.self, value: .bounds) { cap.key == .allKeys ? $0 : nil }
       }
     }
   }

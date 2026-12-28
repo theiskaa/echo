@@ -1,7 +1,8 @@
 # Developing Echo
 
 You can build Echo and run the Mac tests on one Apple silicon Mac running macOS 26 or later.
-Install the full version of Xcode. If you plan to work on the iPhone or iPad app, install iOS
+Install the full version of Xcode 27.2 or later: Echo uses types that Xcode 26 doesn't have, and we
+haven't tried anything between the two. If you plan to work on the iPhone or iPad app, install iOS
 platform support and an iOS simulator runtime in Xcode too.
 
 We use Xcode 27.2 in [CI](../.github/workflows/check.yml). [Package.swift](../Package.swift)
@@ -41,6 +42,13 @@ These commands check formatting, run the Mac tests and build the release executa
 you need for these checks is in the public repository. You can ignore references to the
 maintainers' `internal/` directory.
 
+The tests that open real connections between two ends on your Mac are left out of `swift test`. Run
+them after a change to how Macs connect or how Echo updates:
+
+```sh
+ECHO_LOOPBACK_TESTS=1 swift test --no-parallel --filter Loopback
+```
+
 Maintainers package the executable into `Echo.app`, sign it and submit it to Apple for notarization.
 If you just want to use Echo, [download the signed app](https://echotail.net).
 
@@ -50,9 +58,6 @@ If `xcodebuild` says you're using Command Line Tools, run `xcode-select -p` to s
 installation is active. To use Xcode in this shell, run
 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Adjust the path if you keep
 Xcode somewhere else.
-
-If `FixtureBytesTests` reports truncated paths like `ixtures/v5/…` in a temporary checkout under
-`/private/tmp`, retry from a fresh checkout in your home directory. Leave the fixtures intact.
 
 ## Mobile builds and tests
 
@@ -82,7 +87,8 @@ The commands below create a temporary iPad simulator and remove it when the test
 )
 ```
 
-Check that all three suites ran. The [CI workflow](../.github/workflows/check.yml) also checks the
+Check that all three suites ran. To run them on an iPhone as well, as the checks do, use `iPhone-17`
+in place of `iPad-A16`. The [CI workflow](../.github/workflows/check.yml) also checks the
 Release build of the mobile app for debug-only samples.
 
 ## Code and test conventions

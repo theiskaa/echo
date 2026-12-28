@@ -39,6 +39,21 @@ struct VisitStateTests {
     #expect(!state.menu(ViewerPresenter.chrome(.sample(.connected(picture)))).sends)
   }
 
+  @Test("the Mac's commands say why they rest: Accessibility off there, or a watched picture that is paused")
+  func whyTheCommandsRest() {
+    var state = VisitState()
+    var picture = Watching.sample()
+    let reason = { (phase: VisitPhase) in
+      state.phase = phase
+      return MacItemsPresenter.reason(state.menu(ViewerPresenter.chrome(.sample(phase))), recording: false)
+    }
+    #expect(reason(.reconnecting(picture)) == MacMenuWords.paused)
+    picture.control = .needsAccessibility
+    #expect(reason(.connected(picture)) == MacMenuWords.needsAccessibility)
+    picture.control = .watchOnly
+    #expect(reason(.connected(picture)) == MacMenuWords.watchOnly)
+  }
+
   @Test("the View menu's sound item says and asks what the speaker over the picture does, and is gone without one")
   func soundItemFollowsTheSpeaker() {
     var state = VisitState()
@@ -62,6 +77,68 @@ struct VisitStateTests {
     let paused = state.menu(ViewerPresenter.chrome(.sample(.reconnecting(picture))))
     #expect(paused.soundTitle == nil)
     #expect(paused.soundHears == nil)
+  }
+
+  @Test("control asked for as a Mac opens is the person's switch as its first picture comes, and never comes later")
+  func controlNeverComesLate() {
+    let mac = VisitOpened(
+      address: "Studio.local",
+      name: "Studio",
+      key: nil,
+      typed: false,
+      scanned: false,
+      invite: nil,
+      codeAge: { .zero }
+    )
+    for allowed in [true, false] {
+      var state = VisitState()
+      state.open(mac, showsStats: false)
+      state.openControlling()
+      let came = state.heard(.connected(watching(first, control: allowed ? .allowed : .watchOnly)))
+      #expect(came?.tookControl == allowed)
+      #expect(state.switches == (allowed ? 1 : 0))
+      let later = state.heard(.connected(watching(first)))
+      #expect(later?.tookControl == false)
+      #expect(state.mode == (allowed ? .controlling : .watching))
+    }
+  }
+
+  @Test("a Mac paired again is watched, though control was asked for as it was opened")
+  func pairedAgainWatches() {
+    var state = VisitState()
+    state.open(
+      VisitOpened(
+        address: "Studio.local",
+        name: "Studio",
+        key: nil,
+        typed: false,
+        scanned: false,
+        invite: nil,
+        codeAge: { .zero }
+      ),
+      showsStats: false
+    )
+    state.openControlling()
+    let runs = state.pairAgain(from: state.opened?.serial ?? 0)
+    #expect(runs)
+    #expect(state.heard(.connected(watching(first)))?.tookControl == false)
+  }
+
+  @Test("Try Again on a Mac lost while it was controlled takes control again, and on one lost while watched watches")
+  func triedAgainAsBefore() {
+    for controls in [true, false] {
+      var state = VisitState()
+      _ = state.heard(.connected(watching(first)))
+      if controls {
+        state.choose(.controlling)
+      }
+      state.retry(from: watching(first))
+      state.end(.cantReach(afterDrop: true))
+      _ = state.tryAgain()
+      #expect(state.mode == .watching)
+      let back = state.heard(.connected(watching(first)))
+      #expect(back?.tookControl == controls)
+    }
   }
 
   private func watching(

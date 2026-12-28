@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The trackpad's lesson: its sizes, and where it stands, on the pad where the pad has room for it, else in a card
 /// over the picture's foot, as on a phone held sideways, where the whole room is the trackpad. Pure.
-public enum TrackpadLessonLayout {
+enum TrackpadLessonLayout {
   /// Where the lesson stands.
-  public enum Place: Equatable, Sendable {
+  enum Place: Equatable {
     /// On the pad, filling it, in this frame of the picture's room.
     case pad(CGRect)
     /// In a card over the picture's foot.
@@ -39,6 +39,8 @@ public enum TrackpadLessonLayout {
   /// Between the lesson's parts, and between its two lines.
   static let gap = Spacing.m
   static let lineGap = Spacing.xs
+  /// The least Skip takes a touch across and down, as large as the bar's controls do.
+  static let skipTouch = ViewerLayout.control + ViewerLayout.controlTouchRoom * 2
   /// The dots of its steps: a dot's size, the step under way's width, and the room between them.
   static let dot: CGFloat = 6
   static let dotNow: CGFloat = 18
@@ -99,7 +101,7 @@ public enum TrackpadLessonLayout {
   ///
   /// - Parameter pad: The pad's frame in the picture's room (``DeckRule``); nil where none shows.
   /// - Returns: The place.
-  public static func place(pad: CGRect?) -> Place {
+  static func place(pad: CGRect?) -> Place {
     guard let pad, pad.height >= roomy else {
       return .card
     }

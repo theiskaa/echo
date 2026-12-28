@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let undoneText = UndoneText()
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    // A name still being typed is kept, as when its window closes.
+    settings?.made?.keepEdit()
+    mainController?.keepLook()
     guard let container, !container.updates.handedOff else {
       return .terminateNow
     }
@@ -168,7 +171,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       loginItem: LoginItemState(.live),
       configuration: container.configuration,
       guide: guide,
-      shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() }
+      shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() },
+      checkForUpdates: checkUpdates,
+      openList: { NSWorkspace.shared.open($0) }
     )
     self.handler = handler
     let settings = Later { [weak self] in
@@ -192,12 +197,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       preferences: container.preferences,
       permissions: container.permissions,
       configuration: container.configuration,
-      presence: container.presence,
-      clock: .live,
+      introduction: IntroductionController(
+        echo: echo,
+        preferences: container.preferences,
+        permissions: container.permissions,
+        configuration: container.configuration,
+        presence: container.presence,
+        clock: .live,
+        settings: { handler.handle($0, from: .introduction) },
+        checkUpdates: { [updates = container.updates] in updates.checkWhenOpened() }
+      ),
       pane: container.pane,
       router: router(container, handler: handler, settings: settings) { echo.open($0) },
-      settings: { handler.handle($0, from: .introduction) },
-      checkUpdates: { [updates = container.updates] in updates.checkWhenOpened() },
       toggleFullScreen: { [weak self] in self?.main?.toggleFullScreen(nil) }
     )
     mainController = controller
@@ -222,6 +233,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     actions.palette = palette.toggle
     actions.paletteApplies = { palette.applies }
     actions.paletteChord = { palette.chord }
+    actions.openGuide = { [page = container.configuration.userGuide] in Self.open(page) }
+    actions.openSupport = { [page = container.configuration.support] in Self.open(page) }
     NSApplication.shared.mainMenu = MainMenu.make(actions)
     #if DEBUG
       NSApplication.shared.mainMenu?.addItem(DebugMenu.make { echo.viewer?.holdLink(for: $0) })
@@ -294,13 +307,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       return
     }
     guard container.configuration.updateSource != nil else {
-      if let releases = container.configuration.releases {
-        NSWorkspace.shared.open(releases)
-      }
+      Self.open(container.configuration.releases)
       return
     }
     presentMain()
     container.updates.check()
+  }
+
+  // Opens a page of Echo's on the web.
+  private static func open(_ page: URL?) {
+    if let page {
+      NSWorkspace.shared.open(page)
+    }
   }
 
   // The main window is made the first time it is wanted, not at every launch, and only the one a launch opens with has
@@ -331,7 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       refreshes: .live,
       reduceMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     )
-    controller.makePairCode(
+    controller.introduction.makePairCode(
       on: .over(window),
       sharing: .live(container.echo, presence: container.presence),
       hidden: container.hidden
@@ -344,7 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   // either may be made first, and does nothing until both are.
   private func showOneCode(_ settings: PairCodeController?) {
     if let settings {
-      mainController?.pairCode?.takesTurns(with: settings)
+      mainController?.introduction.pairCode?.takesTurns(with: settings)
     }
   }
 
@@ -365,7 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       reopened: container.configuration.isReopened
     )
     if resumes || container.configuration.isReopened {
-      mainController?.cameBack()
+      mainController?.introduction.cameBack()
     }
     switch launch {
     case .guide:
@@ -385,11 +403,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  // Brings back the window the permission guide was opened from: Settings on Sharing, or the main window, with the
-  // introduction's page if that shows.
+  // Brings back the window the permission guide was opened from: Settings on the page it was left on, or on Permissions
+  // once Echo reopened, or the main window, with the introduction's page if that shows.
   private func show(_ origin: GuideMark.Origin) {
     switch origin {
-    case .settings: settings?.now.show(section: .sharing)
+    case .settings:
+      // Read before Settings is asked for, as asking makes it.
+      let reopened = settings?.made == nil
+      settings?.now.show(section: reopened ? .permissions : nil)
     case .introduction, .main: presentMain()
     }
   }

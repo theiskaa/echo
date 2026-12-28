@@ -113,6 +113,14 @@ struct SwitcherRemapTests {
     #expect(remaps.key(try key(leftOption, false), fromKeyboard: false) == [try key(leftOption, false)])
   }
 
+  @Test("a hardware keyboard that goes leaves the keys row's ⌥ latched, so Space on it once back is no remap")
+  func rowOptionOutlivesTheKeyboard() throws {
+    var remaps = SwitcherRemap(isOn: true)
+    _ = remaps.key(try key(leftOption, true, .option), fromKeyboard: false)
+    remaps.keyboardGone()
+    #expect(remaps.key(try key(space, true, .option)) == [try key(space, true, .option)])
+  }
+
   @Test("the keys row's ⌥ goes as its own through a remap, its up included, and the Mac's ⌘ comes up beside it")
   func rowOptionThroughRemap() throws {
     var remaps = SwitcherRemap(isOn: true)

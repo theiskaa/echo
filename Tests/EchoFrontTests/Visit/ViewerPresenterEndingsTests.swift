@@ -11,8 +11,8 @@ import Testing
 struct ViewerPresenterEndingsTests {
   private let endings: [ViewerEnding] = [
     .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
-    .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
-    .inviteSpent(used: true), .inviteSpent(used: false), .otherMacPaired,
+    .otherAccount, .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
+    .inviteSpent(used: true), .inviteSpent(used: false), .otherMacPaired, .unsaved,
   ]
 
   @Test("a code that ran out says to show a new one, and one another device used says to click Don't Allow there")
@@ -136,6 +136,14 @@ struct ViewerPresenterEndingsTests {
     #expect(message?.action == ViewerAction(title: ViewerWords.openAgain, event: .again, isDefault: true))
   }
 
+  @Test("another account in front there says so, not that the session was ended, and offers Open Again")
+  func otherAccount() {
+    let message = ChromeFacts.chrome(.ended(.otherAccount)).message
+    #expect(message?.title == ViewerWords.otherAccount("work"))
+    #expect(message?.body == ViewerWords.otherAccountBody("work"))
+    #expect(message?.action == ViewerAction(title: ViewerWords.openAgain, event: .again, isDefault: true))
+  }
+
   @Test("a Mac never reached offers Try Again; one lost after two minutes of tries says the connection was lost")
   func cantReach() {
     let never = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false)))
@@ -172,6 +180,16 @@ struct ViewerPresenterEndingsTests {
     #expect(off.message?.action == never.message?.action)
   }
 
+  @Test("a list of Macs this device couldn't save is said of this device, never as a Mac that can't be reached")
+  func unsaved() {
+    #expect(ViewerEnding(.pairedMacsUnsaved) == .unsaved)
+    let state = ChromeFacts.chrome(.ended(.unsaved), here: .iPad)
+    #expect(state.status == ViewerWords.unsavedState)
+    #expect(state.message?.title == ViewerWords.unsaved("work"))
+    #expect(state.message?.body == ViewerWords.unsavedBody("work", here: .iPad))
+    #expect(state.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
+  }
+
   @Test("a Mac that didn't allow this one offers Ask Again as the default")
   func notAllowed() {
     let state = ChromeFacts.chrome(.ended(.notApproved))
@@ -189,7 +207,7 @@ struct ViewerPresenterEndingsTests {
     )
     #expect(message?.help == ViewerWords.onMac("work"))
     let item = "Don't Let It Open This Mac".unbroken
-    #expect(message?.helpPath == "Echo Settings › Macs › \("home iMac".unbroken) › \(item)")
+    #expect(message?.helpPath == "Echo Settings › Devices › \("home iMac".unbroken) › \(item)")
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 
@@ -199,7 +217,7 @@ struct ViewerPresenterEndingsTests {
     #expect(message?.title == "Pair with work again")
     #expect(
       message?.steps.map { String($0.characters) } == [
-        "On work, open Echo Settings, then Macs.",
+        "On work, open Echo Settings, then Devices.",
         "Click ··· beside home iMac, then Don't Let It Open This Mac.", "Come back here and pair.",
       ]
     )
@@ -250,7 +268,7 @@ struct ViewerPresenterEndingsTests {
     let newer = ChromeFacts.chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
     #expect(newer?.action == ViewerAction(title: "Open TestFlight", event: .download, isDefault: true))
-    #expect(newer?.device == ChromeFacts.here)
+    #expect(newer?.device == MacIcon.iPad.symbol)
     let older = ChromeFacts.chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
     #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
     #expect(ChromeFacts.chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))

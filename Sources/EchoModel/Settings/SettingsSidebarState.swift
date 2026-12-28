@@ -1,37 +1,36 @@
-/// Settings' sidebar: the search at its top, the sections in their groups or what the search found, and the version
-/// at its foot.
+/// The sidebar of the Mac's Settings: this Mac at its top, with the switch that shares it, and the sections under it.
 public struct SettingsSidebarState: Equatable, Sendable {
-  /// Beside the page or hidden.
-  public var mode: SidebarMode
-  /// The toggle's words.
-  public var toggle: SidebarToggleState
-  /// The search at its top.
-  public var search: SettingsSearchState
-  /// The sections, in their groups, in order; while something is searched, only those that match, with what matched.
-  public var sections: [[SettingsSectionRow]]
+  /// This Mac's name.
+  public var name: String
+  /// The SF Symbol for its icon.
+  public var symbol: String
+  /// The switch that shares this Mac, whose detail says whether it is shared: "Shared".
+  public var share: SwitchRowState
+  /// Whether something keeps this Mac from being shared or needs the person there, which its page says.
+  public var hasProblem: Bool
+  /// The sections, in groups that stand apart. A value says what one waits for: "Echo needs a permission".
+  public var groups: [[SettingsSectionRow]]
   /// The section chosen.
   public var selected: SettingsSection
-  /// What VoiceOver calls the list of sections.
+  /// What VoiceOver calls the sidebar.
   public var label: String
-  /// "Echo 1.0", quietly at the foot.
-  public var version: String
 
   /// Creates the sidebar.
   public init(
-    mode: SidebarMode,
-    toggle: SidebarToggleState,
-    search: SettingsSearchState,
-    sections: [[SettingsSectionRow]],
+    name: String,
+    symbol: String,
+    share: SwitchRowState,
+    hasProblem: Bool,
+    groups: [[SettingsSectionRow]],
     selected: SettingsSection,
-    label: String,
-    version: String
+    label: String
   ) {
-    self.mode = mode
-    self.toggle = toggle
-    self.search = search
-    self.sections = sections
+    self.name = name
+    self.symbol = symbol
+    self.share = share
+    self.hasProblem = hasProblem
+    self.groups = groups
     self.selected = selected
     self.label = label
-    self.version = version
   }
 }

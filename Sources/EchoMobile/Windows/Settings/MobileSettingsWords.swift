@@ -32,11 +32,11 @@ enum MobileSettingsWords {
   )
   static let haptics = String(
     localized: "Haptics",
-    comment: "Settings › Keyboard: the switch for every haptic Echo plays"
+    comment: "Settings: the switch for every haptic Echo plays"
   )
   static let hapticsDetail = String(
-    localized: "A light tap for keys, clicks and gestures",
-    comment: "Settings › Keyboard: under the switch for every haptic Echo plays, what they are for"
+    localized: "A light tap for keys and clicks",
+    comment: "Settings: under the switch for every haptic Echo plays, what they are for"
   )
   static let zoomToTypeDetail = String(
     localized: "The picture follows where you type",
@@ -143,6 +143,23 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: under Pointing's group, where the way to point is set for one Mac"
   )
 
+  /// Under Pointing's group, over whose choice these Macs' own ways stand.
+  ///
+  /// - Parameter macs: The Macs' names, one at the least.
+  /// - Returns: The line, naming the Mac where there is one alone.
+  static func pointingOwn(_ macs: [String]) -> String {
+    guard macs.count == 1, let name = macs.first?.inSentence else {
+      return String(
+        localized: "These Macs have their own way of pointing, so the choice above doesn't change them.",
+        comment: "Settings › Touch: under the rows of two Macs or more whose way to point the person set"
+      )
+    }
+    return String(
+      localized: "\(name) has its own way of pointing, so the choice above doesn't change it.",
+      comment: "Settings › Touch: under the row of the one Mac whose way to point the person set"
+    )
+  }
+
   /// What Automatically picks on this device, from the shape of its window: Trackpad on a phone, and on an iPad
   /// Trackpad either way up, but Touch upright where the Mac's screen leaves no room for the trackpad under it.
   static func pointingAutomaticallyLine(_ here: Here) -> String {
@@ -239,16 +256,14 @@ enum MobileSettingsWords {
     comment: "Settings: at the foot of its first page, under the app's name and version"
   )
 
-  /// The app's name with its version and build, at the foot of Settings: "Echo 0.1.0 (1)".
+  /// The app's name with its version, at the foot of Settings: "Echo 0.1.0".
   ///
-  /// - Parameters:
-  ///   - number: The version.
-  ///   - build: The build.
+  /// - Parameter number: The version.
   /// - Returns: The line.
-  static func aboutTitle(_ number: String, _ build: String) -> String {
+  static func aboutTitle(_ number: String) -> String {
     String(
-      localized: "Echo \(number) (\(build))",
-      comment: "Settings: at the foot of its first page, the app's name, its version and, in brackets, its build"
+      localized: "Echo \(number)",
+      comment: "Settings: at the foot of its first page, the app's name and its version"
     )
   }
 

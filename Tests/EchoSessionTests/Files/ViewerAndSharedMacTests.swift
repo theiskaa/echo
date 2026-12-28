@@ -10,6 +10,7 @@ import Testing
 @testable import EchoViewer
 
 /// A viewer and a shared Mac against each other in one process, through the in-memory link.
+@Suite(.timeLimit(.minutes(1)))
 struct ViewerAndSharedMacTests {
   let seal = TestSeal.make()
   static func transfers(from source: FileTree) -> Transfers {

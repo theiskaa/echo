@@ -10,7 +10,7 @@ import Testing
 @testable import EchoFront
 
 /// Files dragged and dropped on a visit's picture: taken only where input reaches the Mac, and read only once taken.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitDropTests {
   // The visits' waits, which pass only as a test moves it.
@@ -35,10 +35,13 @@ struct VisitDropTests {
   }
 
   // Drops a promised file on the picture, which the app hands over only as `hand` yields.
-  private func dropPromised(on files: VisitFiles) -> AsyncStream<HandedOver?>.Continuation {
+  private func dropPromised(
+    on files: VisitFiles,
+    named name: String = "Notes.txt"
+  ) -> AsyncStream<HandedOver?>.Continuation {
     let (handed, hand) = AsyncStream<HandedOver?>.makeStream()
     files.drop(x: 10, y: 10) {
-      .promised(name: "Notes.txt", count: 1) {
+      .promised(name: name, count: 1) {
         for await next in handed {
           return next
         }
@@ -134,6 +137,60 @@ struct VisitDropTests {
     visit.disconnect()
   }
 
+  @Test("a promised drop still coming stays on the card as a later one fails, and why it failed shows after it")
+  func promisedStillComing() async throws {
+    let (visit, files, close) = try await controlling()
+    defer { close() }
+    visit.keyChanged(true)
+    let first = dropPromised(on: files, named: "First.txt")
+    let second = dropPromised(on: files, named: "Second.txt")
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.getting("Second.txt"))
+    second.yield(nil)
+    await untilObserved { visit.shown?.chrome.transfer?.line == ViewerWords.getting("First.txt") }
+    clock.advance(by: Visit.passingNote)
+    // Let go of once handed over, so no card of its own takes the place of the other's.
+    visit.send(.watch)
+    first.yield(try handedOver())
+    await untilObserved { visit.shown?.chrome.transfer?.line == ViewerWords.couldntRead("Second.txt") }
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.couldntRead("Second.txt"))
+    visit.disconnect()
+  }
+
+  @Test("promised files handed over while the picture is paused are kept, and go once the link is back")
+  func promisedWaitForTheLink() async throws {
+    let (first, mac, closeFirst) = RecordedFront.studioPair()
+    let (second, macAgain, closeSecond) = RecordedFront.studioPair()
+    defer { closeSecond() }
+    let front = try await RecordedFront.home(
+      paired: [RecordedFront.studio],
+      dials: [.success(first), .success(second)]
+    )
+    let visit = front.openStudio(on: clock)
+    try await mac.letInWithPicture()
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    let files = try #require(visit.files)
+    let hand = dropPromised(on: files)
+    closeFirst()
+    await untilObserved { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    let file = try handedOver()
+    defer { try? FileManager.default.removeItem(at: file.folder) }
+    hand.yield(file)
+    await untilObserved { visit.shown != nil && files.getting == nil }
+    #expect(exists(file.folder))
+    var streams = macAgain.fileStreams()
+      .makeAsyncIterator()
+    try await macAgain.letInWithPicture()
+    let stream = try #require(await streams.next())
+    guard case .offer(let offer) = try await stream.next() else {
+      Issue.record("the file wasn't offered")
+      return
+    }
+    #expect(offer.name == "Notes.txt")
+    await stream.end()
+    visit.disconnect()
+  }
+
   @Test("promised files still being handed over as the visit ends are no longer waited for")
   func promisedStopAsTheVisitEnds() async throws {
     let (visit, files, close) = try await controlling()
@@ -181,7 +238,7 @@ struct VisitDropTests {
     hand.yield(file)
     await eventually { !exists(file.folder) }
     #expect(!exists(file.folder))
-    let why = ViewerWords.displayChanged("Notes.txt")
+    let why = ViewerWords.displayChanged("Notes.txt", count: 1)
     await eventually { visit.shown?.chrome.transfer?.line == why }
     #expect(visit.shown?.chrome.transfer?.line == why)
     visit.disconnect()
@@ -218,11 +275,11 @@ struct VisitDropTests {
     visit.send(.control)
     try await stream.send(.refuse(.noRoom))
     await stream.end()
-    let cancelled = TransferReport.Stage.ended(.failed(.cancelled))
+    let notControlled = TransferReport.Stage.ended(.notControlled)
     await untilObserved {
-      visit.shown != nil && files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled
+      visit.shown != nil && files.transfer?.name == "Two.txt" && files.transfer?.stage == notControlled
     }
-    #expect(files.transfer?.name == "Two.txt" && files.transfer?.stage == cancelled)
+    #expect(files.transfer?.name == "Two.txt" && files.transfer?.stage == notControlled)
     visit.disconnect()
   }
 }

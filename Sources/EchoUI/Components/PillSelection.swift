@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The selection a sidebar row stands on: a raised white capsule with a fine rim in light, a faint fill in dark; or the
-/// same in another shape, under a chosen icon.
+/// same in another shape, under a chosen icon. More contrast rings it.
 struct PillSelection<Outline: InsettableShape>: View {
   var outline: Outline
 
@@ -12,6 +12,7 @@ struct PillSelection<Outline: InsettableShape>: View {
         outline
           .strokeBorder(Colors.selectionStroke, lineWidth: ControlLayout.hairline)
       }
+      .chosenEdge(true, outline: outline)
       .elevation(.selection)
   }
 }

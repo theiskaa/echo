@@ -17,7 +17,8 @@ struct FileOrderTests {
       .data(try #require(FileData(Data([1])))),
       .block(try #require(FileBlock(method: .lzfse, unpacked: 100, packed: 50))),
       .packed(try #require(FilePacked(Data([1])))), .done, .landed(FileLanding(outcome: .saved, name: "a")),
-      .failed(.couldntWrite), .credit(try #require(FileCredit(bytes: 1))), .resume(FileResume(offer: offer)),
+      .failed(.couldntWrite), .credit(try #require(FileCredit(bytes: 1))),
+      .resume(try #require(FileResume(offer: offer))),
       .held(FileHeld(item: 0, offset: 0, digest: digest)), .from(FileFrom(offset: 0)),
     ]
   }
@@ -25,8 +26,10 @@ struct FileOrderTests {
   // The messages each place takes, by their place in ``messages()``; every other is out of turn but a refusal.
   @Test("each place takes only its own messages and a failure, and a copy taken up ends at a refusal it allows")
   func verdicts() throws {
-    let copy = FileResume(offer: try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 9, name: "a")))
-    let drop = FileResume(offer: try #require(FileOffer(purpose: .dropped, items: 1, bytes: 9, name: "a")))
+    let copyOffer = try #require(FileOffer(purpose: .pastedFiles, items: 1, bytes: 9, name: "a"))
+    let copy = try #require(FileResume(offer: copyOffer))
+    let dropOffer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 9, name: "a"))
+    let drop = try #require(FileResume(offer: dropOffer))
     var inBlock = FileOrder(resumed: nil)
     inBlock.took(try Self.messages()[7])
     let places: [(FileOrder, Set<Int>, [Int: FileRefusal])] = [
@@ -49,7 +52,8 @@ struct FileOrderTests {
 
   @Test("where it goes on from leads a resumed transfer to receiving, a block's header into the block, whole out of it")
   func moves() throws {
-    let drop = FileResume(offer: try #require(FileOffer(purpose: .dropped, items: 1, bytes: 9, name: "a")))
+    let dropOffer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 9, name: "a"))
+    let drop = try #require(FileResume(offer: dropOffer))
     var order = FileOrder(resumed: drop)
     #expect(order.stand == .resuming(drop))
     order.took(.from(FileFrom(offset: 0)))

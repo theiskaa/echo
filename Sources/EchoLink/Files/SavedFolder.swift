@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 
 /// A folder the person keeps brought files in, one for each Mac, as an iPhone or iPad keeps them in its Documents,
@@ -7,18 +8,15 @@ import Foundation
 public enum SavedFolder {
   // What a Mac's folder is called when nothing of its name can be used.
   private static let unnamed = "Mac"
-  // A name is at most this many bytes on APFS.
+  // A folder's name is at most this many bytes, which every file system here takes.
   private static let longest = 255
 
-  /// Whether a name stays inside the folder it is put in: not empty, not `.` or `..`, and with no `/` or NUL, byte
-  /// for byte, as the file system reads it.
+  /// Whether a name stays inside the folder it is put in: one part of a path (``WirePath/isAllowed(_:)``), with no NUL.
   ///
   /// - Parameter name: The name.
   /// - Returns: Whether it does.
   public static func isPlain(_ name: String) -> Bool {
-    let bytes = Array(name.utf8)
-    return !bytes.isEmpty && bytes != Array(".".utf8) && bytes != Array("..".utf8)
-      && !bytes.contains(UInt8(ascii: "/")) && !bytes.contains(0)
+    WirePath.isAllowed(name) && !name.utf8.contains(0)
   }
 
   /// The folder's name for a Mac's own: as the Mac is called, each `/`, `:` and NUL made a `-`, scalar by scalar, so
